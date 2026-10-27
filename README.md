@@ -1,0 +1,116 @@
+# code-factory
+
+A Claude Code plugin that takes a project from milestone to stacked draft PRs with little human
+involvement. You write the purpose, invariants, and milestone exit criteria. The factory breaks the
+milestone into tickets, checks each spec before code is written, implements, reviews, tests, opens
+draft PRs, keeps CI green, and runs retros that turn past rework into better rules.
+
+Humans stay in charge of design decisions, PR review, and merging. The factory never merges or marks a
+PR ready.
+
+## Install
+
+Requires Claude Code with plugin support, git 2.42 or newer, and `gh` authenticated to your GitHub host.
+
+**GitHub only.** The code repo must be hosted on github.com or GitHub Enterprise Server. PRs, review
+comments, and stacking all go through `gh`, and the CI babysitter reads GitHub Actions runs
+(`gh run view`, `gh run rerun`). GitLab, Bitbucket, and other CI systems are not supported.
+
+### Marketplace install
+
+The repo is its own marketplace. In Claude Code:
+
+```
+/plugin marketplace add NicholasKChoi/code-factory
+/plugin install code-factory@code-factory
+```
+
+### Local clone
+
+Use this where managed settings block third-party marketplaces (`strictKnownMarketplaces`).
+
+```bash
+git clone https://github.com/NicholasKChoi/code-factory.git ~/code-factory
+claude --plugin-dir ~/code-factory
+```
+
+`--plugin-dir` loads the plugin for that session only, so pass it each time you start Claude Code, or
+add a shell alias: `alias claude='claude --plugin-dir ~/code-factory'`. To pin a version, check out a
+tag (`git -C ~/code-factory checkout v0.1.0`). To update, run `git -C ~/code-factory pull` and restart
+Claude Code.
+
+## Quick start
+
+```
+/code-factory:init                 # once per repo: state worktree + REPO.md from your build/CI/style files
+/code-factory:new-project payments # interview, scaffold project files, plan milestone 1 into tickets
+/code-factory:manage payments drive
+```
+
+## How it works
+
+### Layers
+
+| Layer | Lives in | Owns |
+|-------|----------|------|
+| Engine | this plugin | agents, the manager, templates, shared rules |
+| Repo profile | state dir: `REPO.md`, `LESSONS.md` | commands, review bot, style sources, CI notes |
+| Project | state dir: `projects/<slug>/` | context, invariants, checklist, milestones, graph, tickets, retros |
+
+The plugin holds no state. Each repo's state lives on an orphan branch (`code-factory-state`) checked out
+as a worktree beside the repo, so state commits never touch code branches or PR diffs. Task worktrees go
+under the state dir's `worktrees/` (gitignored).
+
+State dir resolution: `$CODE_FACTORY_DIR`, then `stateDir` in `<repo>/.claude/code-factory.json`
+(relative to the repo root), then `<repo-parent>/<repo-name>-factory`.
+
+### Pipeline
+
+```mermaid
+flowchart LR
+  M[milestone] --> P[planner] --> T[ticket] --> SG{spec-gate}
+  SG -- NEEDS_SPEC --> T
+  SG -- READY --> I[implementer] --> SR{spec-review} --> AT{acceptance-test} --> CR{code-review}
+  SR -- NEEDS_SPEC --> T
+  AT -- spec-gap --> T
+  SR & AT & CR -- defect --> I
+  CR --> S[simplify] --> U{suite} --> TL{tech-lead} --> PR[stacked draft PRs] --> B[babysitter]
+  B -- defect --> I
+  PR -. history .-> R[retro] -. proposals .-> L[lessons, checklists, engine issues]
+```
+
+- **Spec before code.** spec-gate rejects tickets an implementer would have to guess at. Gates that find
+  a spec gap send the task to re-spec instead of re-implementation. Repeated rework on the same criterion
+  triggers a re-spec automatically.
+- **House style before the PR.** code-review runs the linter and the repo's local review-bot CLI,
+  applies the bot's rule file and the repo's style sources, and compares every changed file with its
+  nearest existing siblings.
+- **Learning.** `/code-factory:manage retro` mines rework, PR comments, and escalations, finds the gate
+  each failure slipped past, and proposes edits to the right layer. Engine-level proposals become
+  issues on this repo.
+
+### Agents
+
+| Agent | Role |
+|-------|------|
+| planner | milestone into ticket outlines, criteria coverage, spec gaps |
+| ticket | writes or re-specs one ticket |
+| spec-gate | readiness check before code |
+| implementer | one ticket, unit tests, clean build/lint/codegen |
+| spec-review | diff against invariants, checklist, contract |
+| acceptance-test | harness tests for the acceptance criteria |
+| code-review | linter, review bot, rules, nearby-code conventions, correctness |
+| suite | full CI-parity unit suite |
+| tech-lead | human-review decision; opens stacked draft PRs |
+| babysitter | one CI tick per PR |
+| rebase | cascades a rebase up a stack and repairs PR footers |
+| retro | history mining and improvement proposals |
+
+## Developing
+
+```bash
+claude plugin validate .
+claude --plugin-dir . plugin details code-factory
+```
+
+Load a working copy into a session with `claude --plugin-dir ~/code-factory`.

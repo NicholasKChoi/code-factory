@@ -1,0 +1,8 @@
+{
+  "name": "code-factory",
+  "description": "Autonomous milestone-to-PR pipeline: plans milestones into tickets, gates specs before code, implements, reviews, tests, opens stacked draft PRs, babysits CI, and runs retros that improve the factory.",
+  "version": "0.1.0",
+  "author": { "name": "NicholasKChoi" },
+  "repository": "https://github.com/NicholasKChoi/code-factory",
+  "keywords": ["agents", "orchestration", "code-review", "pull-requests", "planning"]
+}

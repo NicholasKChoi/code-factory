@@ -1,0 +1,32 @@
+# <ID>: <imperative title>
+
+- **Type**: Bug | Task | Sub-task
+- **Component**: <one of PROJECT.md components>
+- **Milestone / criteria**: <M1 / M1.2, M1.3>
+- **Priority**: blocker | high | medium | low
+- **LOC estimate**: <n> (<basis: files/functions; business logic only>)
+- **Depends on**: <IDs or none>
+- **Source**: <milestone criterion, bug report, failing test, or design-doc section>
+
+## Context
+
+<1-3 sentences: why this exists and the behavior or invariant at stake.>
+
+## Scope
+
+<What changes: specific files, packages, functions found during exploration.>
+
+**Out of scope:** <explicit list>
+
+## Diagrams
+
+<Per the diagram rules, or exactly: "Single-component change outside the core control loop; no diagram required.">
+
+## Acceptance criteria
+
+- [ ] <observable, testable outcome>
+- [ ] No INVARIANTS.md regressions
+
+## Open questions
+
+<Anything the owner must decide. Never answered by the ticket author.>

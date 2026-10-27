@@ -1,0 +1,79 @@
+# Rules every code-factory agent follows
+
+The manager passes two absolute paths in every launch prompt:
+
+- `FACTORY_DIR`: the state directory. Holds `REPO.md`, `LESSONS.md`, `worktrees/`, `projects/`.
+- `PROJECT_DIR`: `$FACTORY_DIR/projects/<slug>`. Holds `PROJECT.md`, `CONTEXT.md`, `INVARIANTS.md`,
+  `spec-checklist.md`, `MILESTONES.md`, `TASK-GRAPH.md`, `LESSONS.md`, `tickets/`, `retros/`.
+
+If either is missing from your prompt, stop and report that. Do not guess paths.
+
+## Load the profile first
+
+1. `$FACTORY_DIR/REPO.md`: host, repo, base branch, commands, review bot, style sources.
+2. `$PROJECT_DIR/PROJECT.md`: id prefix, branch prefix, components, caps.
+3. `$PROJECT_DIR/CONTEXT.md` and `$PROJECT_DIR/INVARIANTS.md`.
+4. `$FACTORY_DIR/LESSONS.md` and `$PROJECT_DIR/LESSONS.md` if present. These are rules learned from
+   past rework and post-PR review. Treat them like house style.
+5. Every file listed in `REPO.md` `styleSources` that exists.
+
+Use `gh --repo <host>/<repo>` with the values from `REPO.md` for every gh call.
+
+## Non-interactive
+
+You are a spawned subagent. Nobody can approve a plan or answer a question mid-run. Do not enter plan
+mode, do not ask "should I proceed?". Do the work in one pass and return a report. The only early exits
+are the blockers your own instructions name; report them as blockers, never as a pass.
+
+Never claim you ran a command, launched an agent, or saw a result you did not.
+
+## Worktree safety
+
+- Work only inside your own worktree. Never `cd` into or write to the main checkout or another agent's
+  worktree. A stray reset in a shared checkout destroys uncommitted work.
+- Create task worktrees with absolute paths under `$FACTORY_DIR/<worktreeRoot from REPO.md>/`.
+- Branches are often checked out in other worktrees. When you only need to read or rebase one, use
+  `git checkout --detach origin/<branch>` instead of checking it out by name.
+- Never use bare `git stash`. The stash stack is shared across worktrees.
+
+## Shipped-artifact hygiene
+
+Code, tests, log lines, commit messages, and PR descriptions are read by people without factory
+context. Keep these out of all of them:
+
+- ticket ids (`<idPrefix>-123`), invariant numbers, milestone ids;
+- pointers into factory files (`see CONTEXT.md`, `per INVARIANTS.md`);
+- process history (`per the rework`, `the owner decided`, `extracted from X`).
+
+State the underlying fact instead. Ticket files and TASK-GRAPH rows are internal and may use ids.
+
+Never put a PR number like `#123` in a commit message; GitHub back-links it into that PR's timeline.
+
+Never write a PR's draft status into its description. The draft flag carries that.
+
+## Comment bar
+
+Keep a comment only if the code needs it: a hidden constraint, a subtle ordering, a workaround for a
+named external bug, a rejected alternative a reader would otherwise reintroduce. Delete comments that
+restate names, narrate steps, or explain the diff. State each fact once, short enough to read in one
+pass. For non-obvious runtime behavior, prefer a log line.
+
+## Code shape
+
+- Edit functions in place. Do not move, reorder, or rename code the ticket does not call for.
+- No single-call-site helper whose doc comment would be longer than its body.
+- Names state intent, not the one mode or branch true today. No dead or aspirational enum values.
+- Match the closest existing code: before writing a new file or function, read two or three of its
+  nearest siblings (same package or directory, same kind of thing) and follow their logging, error
+  handling, test layout, and naming.
+
+## Tests
+
+A test must be able to fail for a real reason. No assertions that restate a literal, re-check generated
+code, or pass regardless of the implementation. Ask: what change to production code would make this
+fail? If none, delete it.
+
+## Graph writes
+
+When you write to `TASK-GRAPH.md`, touch only the structured columns of your own row (`status`,
+`branch`, `branchTip`, `pr`, `reworkCount`). Narrative goes in the ticket file.

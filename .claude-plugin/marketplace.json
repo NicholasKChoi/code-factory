@@ -1,0 +1,13 @@
+{
+  "name": "code-factory",
+  "description": "code-factory plugin",
+  "owner": { "name": "NicholasKChoi" },
+  "plugins": [
+    {
+      "name": "code-factory",
+      "source": "./",
+      "description": "Autonomous milestone-to-PR pipeline with spec, review, and test gates and a retro loop.",
+      "version": "0.1.0"
+    }
+  ]
+}
