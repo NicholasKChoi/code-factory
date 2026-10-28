@@ -16,9 +16,8 @@ Requires Claude Code with plugin support, git 2.42 or newer, and `gh` authentica
 comments, and stacking all go through `gh`, and the CI babysitter reads GitHub Actions runs
 (`gh run view`, `gh run rerun`). GitLab, Bitbucket, and other CI systems are not supported.
 
-Stacked PRs use GitHub's native stacks when the `gh-stack` extension is installed and stacked PRs are
-enabled for the repo (`stacking: gh-stack` in REPO.md; a preview feature at the time of writing).
-Otherwise each PR carries a stack list in its body.
+Stacked PRs use GitHub's native stacks through the `gh-stack` extension (`stacking: gh-stack`, the
+default). With `stacking: footer`, each PR carries a stack list in its body instead.
 
 ### Marketplace install
 
@@ -58,15 +57,17 @@ Claude Code.
 | Layer | Lives in | Owns |
 |-------|----------|------|
 | Engine | this plugin | agents, the manager, templates, shared rules |
-| Repo profile | state dir: `REPO.md`, `LESSONS.md` | commands, review bot, style sources, CI notes |
+| Repo profile | state dir: `REPO.md`, `LESSONS.md`, `BACKLOG.md` | commands, review bot, style sources, CI notes |
 | Project | state dir: `projects/<slug>/` | context, invariants, checklist, milestones, graph, tickets, retros |
 
 The plugin holds no state. Each repo's state lives on an orphan branch (`code-factory-state`) checked out
-as a worktree beside the repo, so state commits never touch code branches or PR diffs. Task worktrees go
+as a worktree at `<repo>/.claude/code-factory` (listed in `.git/info/exclude`), so state commits never touch
+code branches or PR diffs, and sandboxed sessions can write to it. Task worktrees go
 under the state dir's `worktrees/` (gitignored).
 
 State dir resolution: `$CODE_FACTORY_DIR`, then `stateDir` in `<repo>/.claude/code-factory.json`
-(relative to the repo root), then `<repo-parent>/<repo-name>-factory`.
+(relative to the repo root), then `<repo>/.claude/code-factory`. A legacy `<repo-parent>/<repo-name>-factory`
+dir is still found; `/code-factory:init` offers to move it.
 
 ### Pipeline
 

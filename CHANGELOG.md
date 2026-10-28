@@ -12,7 +12,12 @@
   ticket, and implementer.
 - Simplify runs once per batch; tech-lead runs a reduced check on all-low-risk batches.
 - Per-repo `babysit` switch in REPO.md to turn CI watching off.
-- Optional native GitHub stacks (`stacking: gh-stack`).
+- Native GitHub stacks (`stacking: gh-stack`), now the default.
+- State dir defaults to `<repo>/.claude/code-factory` so sandboxed sessions can write it; legacy sibling dirs
+  are still found and init offers to move them.
+- Init: review checklist is review steps grouped by area, not a bug list. Review reads code;
+  acceptance exercises behavior. Defects and missing docs or harnesses go to `BACKLOG.md`, which
+  new-project turns into tickets.
 - Retro gathers PR comments with `scripts/pr-comments.sh` and runs at cap hits and milestone close.
 - REPO.md review checklist drafted by init for the repo's stack.
 

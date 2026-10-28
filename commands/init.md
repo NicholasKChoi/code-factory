@@ -14,6 +14,12 @@ FACTORY_DIR=${ARGUMENTS:-$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/locate.sh")}
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/init-state.sh" "$FACTORY_DIR"
 ```
 
+The default state dir is `<repo>/.claude/code-factory`, inside the repo so sandboxed sessions can write and
+commit to it; `init-state.sh` adds it to `.git/info/exclude`. If `locate.sh` returned a legacy
+`<repo-parent>/<repo-name>-factory` dir, offer to move it in, with the user running it themselves
+(it writes outside the sandbox): `! git worktree move <legacy-dir> <repo>/.claude/code-factory`, then rerun
+`init-state.sh` for the exclude entry.
+
 Arguments: `$ARGUMENTS`. If a state dir was given and it is not the default, tell the user that other
 sessions find it only through `CODE_FACTORY_DIR` or `.claude/code-factory.json`
 (`{"stateDir": "<path>"}`, relative to the repo root), and offer to write that file.
@@ -31,34 +37,61 @@ each came from:
 - `commands`: Makefile, package.json scripts, justfile, Taskfile, and what CI workflows actually run for
   build, lint, unit tests, codegen, and any integration or acceptance suite. Prefer the command CI runs.
 - `acceptanceHarness`: where integration-style tests live and what they boot (API server, database,
-  HTTP server).
+  HTTP server). See "Review versus acceptance" below.
 - `reviewBot`: the config or rule file the PR bot reads, whether a local review CLI is installed
-  (`command -v`, then its `--help`), and the bot's comment login from a few recent merged PRs.
+  (`command -v`, then its `--help`), and the bot's comment login from a few recent merged PRs. Leave
+  `botLogin` empty when the only commenter is a deploy or status bot (preview links, coverage).
 - `styleSources`: AGENTS.md, CLAUDE.md, CONTRIBUTING.md, REVIEW.md, `.cursor/rules/`, linter configs,
   docs those files link to.
 - `criticalPaths`: anything the repo's own docs call production-critical.
 - CI behavior: required checks, typical CI duration, and flake notes if the repo documents any.
 - `babysit`: ask the user whether the factory should watch CI on the PRs it opens. Default true when
   CI runs GitHub Actions, false when there are no Actions workflows.
-- `stacking`: `gh-stack` if `gh extension list` shows `github/gh-stack` and the user confirms stacked
-  PRs are enabled for the repo; otherwise `footer`. Offer `gh extension install github/gh-stack`.
+- `stacking`: `gh-stack` by default; GitHub stacked PRs need no per-repo setup. If `gh extension list`
+  does not show `github/gh-stack`, offer `gh extension install github/gh-stack`; use `footer` only if
+  the user declines.
 - Stack: languages and frameworks (from go.mod, package.json, pyproject.toml, Cargo.toml, pom.xml, and
   the like) and the runtime model of the main code (HTTP service, CLI, library, background workers,
   event consumers, reconcilers or control loops, UI, data pipelines), each with the paths it covers.
+- Areas: the pages, services, or packages a diff can touch, each with its path globs and its design
+  doc if one exists.
 - Recurring review findings: correctness and lifecycle issues human reviewers or the PR bot raised on
-  recent merged PRs (`gh pr list --state merged --limit 20`, then their review comments).
+  recent merged PRs (`gh pr list --state merged --limit 20`, then their review comments). With no
+  review comments, use fix commits (`git log`) instead.
 
-From the stack and recurring findings, draft the `## Review checklist` section of REPO.md: five to
-fifteen bullets, each naming a concrete failure for this stack and the paths it applies to (for
-example, for a Go service: "goroutine started in a handler with no cancellation path"; for a React
-app: "effect that subscribes without a cleanup return"). Prefer failures the repo has actually shipped
-or been flagged for. Do not repeat the generic checks in `agents/review.md` section 5 or rules
-the linter already enforces.
+### Review versus acceptance
 
-Write `$FACTORY_DIR/REPO.md` and `$FACTORY_DIR/LESSONS.md` (heading only: `# Repo lessons`). Show the
-user the frontmatter with the source of each value, the review checklist with the evidence behind each
-item, and every field left empty. Ask them to
-confirm or correct before continuing.
+These are separate gates. Keep them separate in REPO.md.
+
+- **Review** reads the diff and the code around it. It never runs the app. The `## Review checklist`
+  says how to read a change in this repo.
+- **Acceptance test** exercises the behavior: it starts the app or calls the API and checks the
+  ticket's acceptance criteria. `acceptanceHarness` and `commands.acceptance` say how. With neither
+  set, the gate reports SKIPPED on every ticket. Tell the user so, and add a backlog item to build one.
+
+### Review checklist
+
+Draft `## Review checklist` as review steps grouped by area: `### Every diff`, one `###` section per
+area, and `### Shared code`. Each area section starts with a `Paths:` line of globs and names the
+area's design doc. Each bullet says what to read or trace to judge a change there, for example "trace
+a changed form field through the handler, the model, and the response to the component that renders
+it", or for a Go service "for each goroutine a handler starts, find its cancellation path". Every step
+must be doable by reading code; anything that needs the app running belongs to acceptance. Base the
+steps on how the repo has actually broken. Do not repeat the generic checks in `agents/review.md`
+section 5 or rules the linter already enforces.
+
+Never list existing defects in the checklist. A bug in the current code, a missing design doc, or a
+missing acceptance harness goes in `$FACTORY_DIR/BACKLOG.md` (heading `# Backlog`), one bullet each
+with the file and the evidence. `/code-factory:new-project` turns these into tickets. When an area has
+no design doc, say so in its section and name the backlog item; do not tell review to bounce changes
+for the missing doc.
+
+### Confirm
+
+Write `$FACTORY_DIR/REPO.md`, `$FACTORY_DIR/BACKLOG.md`, and `$FACTORY_DIR/LESSONS.md` (heading only:
+`# Repo lessons`). In your reply, print the frontmatter with the source of each value, every field left
+empty, the full review checklist, and the backlog. Then ask the user to confirm or correct. Never ask
+for confirmation in a question dialog alone; the dialog hides your reply.
 
 ## 3. Verify
 

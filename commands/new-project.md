@@ -30,6 +30,9 @@ point at before asking more.
 
 Do not invent answers. Leave a section with a TODO marker when the owner has none yet.
 
+If `$FACTORY_DIR/BACKLOG.md` has items, show them and ask which belong to this project. Pass the chosen
+items to the planner in step 3 as required outlines, and remove them from BACKLOG.md.
+
 ## 2. Scaffold
 
 Copy each template from `${CLAUDE_PLUGIN_ROOT}/templates/` into `$PROJECT_DIR/` and fill it:

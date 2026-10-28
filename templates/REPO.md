@@ -33,9 +33,8 @@ criticalPaths: []                 # globs that make a ticket high risk (stronges
 
 babysit: true                     # watch CI on opened PRs, rerun flakes, push mechanical fixes;
                                   #   false leaves CI on open PRs entirely to humans
-stacking: footer                  # gh-stack: link PRs as a native GitHub stack (needs the gh-stack
-                                  #   extension and stacked PRs enabled on the repo); footer: base
-                                  #   branches plus a stack list in each PR body
+stacking: gh-stack                # gh-stack: link PRs as a native GitHub stack (needs the gh-stack
+                                  #   extension); footer: base branches plus a stack list in each PR body
 
 tracker:
   kind: none                      # none | jira | github
@@ -63,9 +62,10 @@ prAuthor: "@me"
 
 ## Review checklist
 
-<!-- Stack-specific checks the review gate applies on top of its generic correctness pass.
-Drafted by /code-factory:init from the repo's languages, frameworks, and runtime model, then extended
-by retro. One bullet each: the failure to look for, and the code it applies to. -->
+<!-- How to review a change here, by reading code (acceptance tests exercise behavior; this does not).
+Drafted by /code-factory:init, then extended by retro. Sections: `### Every diff`, one per area with a
+`Paths:` line and its design doc, and `### Shared code`. Each bullet is a review step: what to read or
+trace. No known bugs here; those go in BACKLOG.md. -->
 
 ## Conventions not captured in styleSources
 

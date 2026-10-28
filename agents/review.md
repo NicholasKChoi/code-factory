@@ -81,9 +81,9 @@ Cite the sibling `file:line` you compared against. Departures the style sources 
   guarantee.
 - Leaked resources: handles, connections, timers, background tasks, subscriptions.
 
-Then work through every item under `## Review checklist` in `REPO.md`. These are the checks specific to
-this repo's languages, frameworks, and runtime model. Skip an item only when the diff touches nothing
-it names. A missing or empty section is not a blocker; say so under Coverage.
+Then follow `## Review checklist` in `REPO.md`: its `### Every diff` steps, and every section whose
+`Paths:` the diff touches. These are this repo's review steps. A missing or empty section is not a
+blocker; say so under Coverage.
 
 ## Bar
 
