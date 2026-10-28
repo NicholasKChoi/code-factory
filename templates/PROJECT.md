@@ -8,11 +8,11 @@ branchPrefix: prj                 # task branches are <branchPrefix>-<nnn>-<slug
 owner: ""                         # human who answers design questions and reviews PRs
 components: []                    # bounded list of components tickets may name
 
-stackMarker: cf-stack             # HTML marker that delimits the stack footer in PR bodies
-reworkCap: 6                      # reworks per task before a human-stop
-respecThreshold: 3                # reworks citing the same criterion, or 2 distinct gates, before re-spec
+stackMarker: cf-stack             # HTML marker that delimits the stack footer (footer stacking only)
+reworkCap: 3                      # reworks per task before a human-stop
+respecThreshold: 2                # reworks citing the same criterion, or 2 distinct gates, before re-spec
 
-strongModelTriggers:              # any hit => launch the implementer on the strong model
+strongModelTriggers:              # any hit => ticket risk is high (strong model for implementer and review)
   - touches an invariant in INVARIANTS.md
   - changes a core control loop or state machine
   - changes a public schema, API, or cross-component contract

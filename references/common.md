@@ -4,18 +4,26 @@ The manager passes two absolute paths in every launch prompt:
 
 - `FACTORY_DIR`: the state directory. Holds `REPO.md`, `LESSONS.md`, `worktrees/`, `projects/`.
 - `PROJECT_DIR`: `$FACTORY_DIR/projects/<slug>`. Holds `PROJECT.md`, `CONTEXT.md`, `INVARIANTS.md`,
-  `spec-checklist.md`, `MILESTONES.md`, `TASK-GRAPH.md`, `LESSONS.md`, `tickets/`, `retros/`.
+  `spec-checklist.md`, `MILESTONES.md`, `TASK-GRAPH.md`, `LESSONS.md`, `tickets/`, `reports/`, `retros/`.
 
 If either is missing from your prompt, stop and report that. Do not guess paths.
 
 ## Load the profile first
 
-1. `$FACTORY_DIR/REPO.md`: host, repo, base branch, commands, review bot, style sources.
-2. `$PROJECT_DIR/PROJECT.md`: id prefix, branch prefix, components, caps.
-3. `$PROJECT_DIR/CONTEXT.md` and `$PROJECT_DIR/INVARIANTS.md`.
-4. `$FACTORY_DIR/LESSONS.md` and `$PROJECT_DIR/LESSONS.md` if present. These are rules learned from
-   past rework and post-PR review. Treat them like house style.
-5. Every file listed in `REPO.md` `styleSources` that exists.
+Load only what your role needs, in this order (repo-wide files first, so the shared prefix caches
+across agents):
+
+| File | Loaded by |
+|------|-----------|
+| `$FACTORY_DIR/REPO.md`: host, repo, base branch, commands, review bot, CI notes | everyone |
+| `$FACTORY_DIR/LESSONS.md` | everyone except suite, babysitter, rebase |
+| every `REPO.md` `styleSources` file that exists | implementer, review, acceptance-test, simplify |
+| `$PROJECT_DIR/PROJECT.md`: id prefix, branch prefix, components, caps | everyone except suite, babysitter, rebase |
+| `$PROJECT_DIR/CONTEXT.md`, `$PROJECT_DIR/INVARIANTS.md` | everyone except suite, babysitter, rebase |
+| `$PROJECT_DIR/LESSONS.md` | everyone except suite, babysitter, rebase, tech-lead |
+
+LESSONS.md entries are rules learned from past rework and post-PR review. Treat them like house style.
+Read anything else only when your instructions name it or the task leads you to it.
 
 Use `gh --repo <host>/<repo>` with the values from `REPO.md` for every gh call.
 
@@ -72,6 +80,14 @@ pass. For non-obvious runtime behavior, prefer a log line.
 A test must be able to fail for a real reason. No assertions that restate a literal, re-check generated
 code, or pass regardless of the implementation. Ask: what change to production code would make this
 fail? If none, delete it.
+
+## Reports
+
+Write your full report to `$PROJECT_DIR/reports/<id>-<agent>-<n>.md`: `<id>` is the ticket id (or
+`batch-<date>`, `pr-<number>`), `n` the next free number. Planner and retro write their plan or retro
+file instead. Return to the manager a short summary: verdict,
+the report path, one line per blocking finding, and anything the manager must act on. Nothing else. The manager
+reads the full report only when it needs more.
 
 ## Graph writes
 

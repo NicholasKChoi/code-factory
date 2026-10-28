@@ -34,10 +34,12 @@ each came from:
   HTTP server).
 - `reviewBot`: the config or rule file the PR bot reads, whether a local review CLI is installed
   (`command -v`, then its `--help`), and the bot's comment login from a few recent merged PRs.
-- `styleSources`: AGENTS.md, CLAUDE.md, CONTRIBUTING.md, `.cursor/rules/`, linter configs, docs those
-  files link to.
+- `styleSources`: AGENTS.md, CLAUDE.md, CONTRIBUTING.md, REVIEW.md, `.cursor/rules/`, linter configs,
+  docs those files link to.
 - `criticalPaths`: anything the repo's own docs call production-critical.
-- CI behavior: required checks, and flake notes if the repo documents any.
+- CI behavior: required checks, typical CI duration, and flake notes if the repo documents any.
+- `stacking`: `gh-stack` if `gh extension list` shows `github/gh-stack` and the user confirms stacked
+  PRs are enabled for the repo; otherwise `footer`. Offer `gh extension install github/gh-stack`.
 - Stack: languages and frameworks (from go.mod, package.json, pyproject.toml, Cargo.toml, pom.xml, and
   the like) and the runtime model of the main code (HTTP service, CLI, library, background workers,
   event consumers, reconcilers or control loops, UI, data pipelines), each with the paths it covers.
@@ -48,7 +50,7 @@ From the stack and recurring findings, draft the `## Review checklist` section o
 fifteen bullets, each naming a concrete failure for this stack and the paths it applies to (for
 example, for a Go service: "goroutine started in a handler with no cancellation path"; for a React
 app: "effect that subscribes without a cleanup return"). Prefer failures the repo has actually shipped
-or been flagged for. Do not repeat the generic checks in `agents/code-review.md` section 5 or rules
+or been flagged for. Do not repeat the generic checks in `agents/review.md` section 5 or rules
 the linter already enforces.
 
 Write `$FACTORY_DIR/REPO.md` and `$FACTORY_DIR/LESSONS.md` (heading only: `# Repo lessons`). Show the

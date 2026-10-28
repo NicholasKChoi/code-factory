@@ -1,6 +1,6 @@
 # <Project title>: Spec-review checklist
 
-The spec-review gate holds every diff to this list in addition to INVARIANTS.md. Group by area; each
+The review gate holds every diff to this list in addition to INVARIANTS.md. Group by area; each
 item is something a reviewer can confirm or refute from the diff.
 
 ## Contracts

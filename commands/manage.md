@@ -29,7 +29,11 @@ the base, and the line: "Pre-approved. Do not plan or ask; do the work and repor
 `code-factory:<agent>`.
 
 Delegate reads of PRs, CI logs, and large files to subagents that return summaries. They are the
-biggest context cost.
+biggest context cost. Agents write full reports to `$PROJECT_DIR/reports/` and return a short summary;
+open a report only when routing needs more than the summary. Every launch prompt names the report path.
+
+All state lives in files. If this session's context grows large, tell the user they can `/clear` and
+rerun the same mode; it resumes from `TASK-GRAPH.md` and `checkpoint.json`.
 
 ## Talking to the user
 
@@ -56,15 +60,14 @@ Row schema and statuses are in the TASK-GRAPH.md header. Rules:
 |-----------|--------------|--------|----------------|
 | `draft`, `needs_spec` after re-spec | spec-gate | `spec_ready` | NEEDS_SPEC → re-spec or owner |
 | `ready` | implementer | `needs_review` | `bounced`, `needs_spec` |
-| `needs_review` | spec-review | `reviewed` | REQUEST CHANGES → rework; NEEDS_SPEC |
+| `needs_review` | review | `reviewed` | REQUEST CHANGES → rework; NEEDS_SPEC; BLOCKER → `blocked` |
 | `reviewed` | acceptance-test | `tested` | impl-defect → rework; spec-gap → needs_spec |
-| `tested` | code-review | stays `tested`, cleared | REQUEST CHANGES → rework; BLOCKER → `blocked` |
-| batch of cleared `tested` | simplify, suite, tech-lead | `in_review` (draft PRs) | see Batch gate |
+| batch of `tested` | simplify, suite, tech-lead | `in_review` (draft PRs) | see Batch gate |
 | `in_review` | babysit | stays | defect → rework |
 | PR un-drafted / merged | plan reconcile | `awaiting_merge` / `integrated` | |
 
-A rework re-enters at spec-review. Record the code-review clearance on the ticket so the batch gate can
-check it.
+acceptance-test is skipped for a `low` risk task that changes no public surface (API, schema, CLI,
+config); it goes straight from `reviewed` to `tested`. Log the skip.
 
 ### Rework in place
 
@@ -73,7 +76,11 @@ For a defect in the same unit of work:
 1. Append `## Rework N - <date> (<gate>)` to the ticket: Findings with `file:line`, and a Required-fixes
    checklist. Update top-of-ticket Scope and Acceptance to the corrected end state, tagging changed
    criteria `(rework N)`.
+   Record the gate that bounced it and the branch tip each earlier gate passed.
 2. Set `rework`, bump `reworkCount`, relaunch the implementer on the same branch.
+3. After the implementer, the rework re-enters at review. The gate that bounced the task runs in full.
+   Every gate that had already passed the task runs in delta mode: pass it the tip it passed, and it
+   checks only the change since then.
 
 Cut a new ticket only for a distinct unit of work: another component, or a fix large enough to be its
 own chunk.
@@ -97,11 +104,22 @@ as specific questions, and the task waits. After re-spec, run spec-gate again; o
 A rework that would push `reworkCount` above `reworkCap` becomes a human-stop. When a task hits the cap,
 recommend a retro.
 
-### Model choice
+### Risk and model choice
 
-Launch the implementer on `sonnet` only when the ticket is small, local, and fully specified and no
-`strongModelTriggers` item or `criticalPaths` glob applies. Otherwise `opus`. Unsure means `opus`. A
-rework re-evaluates against the bounce reason. Log the choice.
+Every ticket carries `Risk: low | standard | high` (set by the ticket agent, checked by spec-gate). Before
+each launch, confirm it: any `strongModelTriggers` item or `criticalPaths` glob makes it `high`
+regardless of what the ticket says. Copy the risk into the graph's `risk` column. Unsure means the
+higher tier.
+
+| agent | low | standard | high |
+|-------|-----|----------|------|
+| implementer | sonnet | sonnet | opus |
+| review | sonnet | opus | opus |
+| ticket | sonnet (new), opus (re-spec) | same | same |
+
+Pass the model in the launch. Every other agent uses the model in its own frontmatter. A rework
+re-evaluates risk against the bounce reason: a correctness or invariant bounce on a `sonnet`
+implementation relaunches on `opus`. Log every choice.
 
 ## Mode: `milestone <id>`
 
@@ -133,17 +151,16 @@ One pass over every gate, in this order, launching each gate's eligible tasks in
 
 1. spec-gate on `draft` and re-specced `needs_spec` tasks.
 2. implementer on the ready set (one per task, each in its own worktree).
-3. spec-review on `needs_review`.
+3. review on `needs_review`.
 4. acceptance-test on `reviewed`.
-5. code-review on uncleared `tested`.
-6. Batch gate on any dependency-closed batch of cleared `tested` tasks.
+5. Batch gate on any dependency-closed batch of `tested` tasks.
 
 Route every return per the gate table. Then report and return to the user.
 
 ## Mode: `drive`
 
-Repeat `run` passes without returning until a terminal condition. Start the babysit loop for each batch
-that opens PRs, without blocking on it.
+Repeat `run` passes without returning until a terminal condition. Start babysitting (below) for each
+batch that opens PRs, without blocking on it.
 
 Terminal conditions:
 
@@ -158,13 +175,16 @@ A pass with no state change and no eligible work is drained. Never loop on an un
 
 ## Batch gate
 
-1. **Batch**: cleared `tested` tasks whose dependencies are all in the batch or `integrated`.
-2. **Simplify**: in each task's worktree, run `/simplify` (or a general-purpose agent in that worktree
-   with the same brief), quality only, plus the comment bar from
-   `${CLAUDE_PLUGIN_ROOT}/references/common.md`. Commit the trim to the task branch.
+1. **Batch**: `tested` tasks whose dependencies are all in the batch or `integrated`.
+2. **Simplify**: one general-purpose agent (model `sonnet`) for the whole batch, with the task worktrees
+   bottom-up. Brief: run `/simplify` in each worktree in order (quality only, plus the comment bar from
+   `${CLAUDE_PLUGIN_ROOT}/references/common.md`), commit the trim to that task branch, then
+   `git rebase` the next branch up onto the new tip before moving on. No PRs exist yet, so nothing is
+   pushed. Skip `low` risk tasks. Record the new tips.
 3. **Suite**: `code-factory:suite` (`isolation: worktree`) on the top of the stack. stale-test or
    impl-defect → rework that task; spec-gap → `needs_spec`; BLOCKER → `blocked`. No PRs on a red suite.
-4. **Tech-lead**: exactly one `code-factory:tech-lead` with the task-to-branch-to-base list. No
+4. **Tech-lead**: exactly one `code-factory:tech-lead` with the task-to-branch-to-base list and each
+   task's risk. When every task is `low`, launch it on `sonnet` (it runs its reduced check). No
    blockers → record each PR on its row, set `in_review`, start babysitting the bottom PR. Blockers →
    rework the offending tasks. Not a linear stack → have the branches linearized, then rerun.
 
@@ -173,32 +193,35 @@ Skip tasks that already have a PR. One tech-lead run per batch.
 ### Rebases
 
 When a branch under an open stack moves, launch `code-factory:rebase` (`isolation: worktree`) with the
-moved branch, its new tip, and the stack above it. Record new tips. Aborted branches go to rework or the
-human.
+moved branch, its new tip, the stack above it, and `REPO.md` `stacking`. Record new tips. Aborted
+branches go to rework or the human.
 
 ## Mode: `babysit <PR>`
 
-Run under `/loop` with a short prompt, so the manager is not reloaded every tick:
+No model runs while CI is in flight. Wait with a background shell command, which notifies you when it
+exits:
 
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/ci-wait.sh" <host>/<repo> <PR> <interval>   # run_in_background
 ```
-/loop 10m code-factory babysit tick PR <PR> project <slug>: launch one code-factory:babysitter (model sonnet, isolation worktree, background) with FACTORY_DIR, PROJECT_DIR, the expected head SHA, and checkpoint.json openPRs.<PR>.rerunTally; act on its verdict per /code-factory:manage babysit rules; on GREEN or ESCALATE stop the loop.
-```
 
-Match the interval to CI duration. On each verdict:
+Match the interval to CI duration (default 60s). When it exits:
 
-- GREEN: record it, stop the loop, move to the next PR up the stack.
-- PENDING: reschedule.
-- RERAN: persist the tally to `checkpoint.json`, reschedule.
-- FIXED: log the fix and new SHA, reschedule.
-- ESCALATE with a scoped defect tied to the diff: append a `## Rework` with the failing check, set the
-  task `in_review → rework`, relaunch the implementer. Restart babysitting after it clears the gates.
-- ESCALATE otherwise: stop the loop and surface it to the user.
+- Exit 0: GREEN. Record it, move to the next PR up the stack.
+- Anything else: launch one `code-factory:babysitter` (`isolation: worktree`) with `FACTORY_DIR`,
+  `PROJECT_DIR`, the PR, the expected head SHA, and `checkpoint.json` `openPRs.<PR>.rerunTally`. On
+  its verdict:
+  - GREEN: as above (the failure had already been retried, or there were no checks).
+  - PENDING, RERAN, FIXED: persist the tally or log the fix and new SHA, then start `ci-wait.sh` again.
+  - ESCALATE with a scoped defect tied to the diff: append a `## Rework` with the failing check, set the
+    task `in_review → rework`, relaunch the implementer. Restart babysitting after it clears the gates.
+  - ESCALATE otherwise: stop and surface it to the user.
 
 Never merge, never un-draft.
 
 ## Mode: `retro`
 
-Also recommend it when a task hits its cap, every 5 newly integrated tasks, and at milestone close.
+Recommend it when a task hits its cap and at milestone close.
 
 1. Launch `code-factory:retro` with the window (default: since `checkpoint.json` `retro.lastRun`).
 2. Present the metrics and numbered proposals grouped by layer. Ask which to apply.

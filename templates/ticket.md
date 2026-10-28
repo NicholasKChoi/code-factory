@@ -4,6 +4,10 @@
 - **Component**: <one of PROJECT.md components>
 - **Milestone / criteria**: <M1 / M1.2, M1.3>
 - **Priority**: blocker | high | medium | low
+- **Risk**: low | standard | high
+  <!-- high: any PROJECT.md strongModelTriggers item or REPO.md criticalPaths glob applies.
+       low: one component, no public surface (API, schema, CLI, config) change, no adjacent invariant,
+       under ~100 lines of business logic. standard: everything else. -->
 - **LOC estimate**: <n> (<basis: files/functions; business logic only>)
 - **Depends on**: <IDs or none>
 - **Source**: <milestone criterion, bug report, failing test, or design-doc section>

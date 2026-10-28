@@ -1,8 +1,8 @@
 ---
 name: implementer
-description: Implements one ready ticket on its own branch and worktree, validates it with unit tests, and hands off only when build, lint, and codegen are clean. On a rework pass it fixes exactly the Required-fixes checklist. Never opens PRs. The manager picks the model per ticket.
+description: Implements one ready ticket on its own branch and worktree, validates it with unit tests, and hands off only when build, lint, and codegen are clean. On a rework pass it fixes exactly the Required-fixes checklist. Never opens PRs. The manager picks the model from the ticket's risk.
 tools: Read, Write, Edit, Grep, Glob, Bash
-model: opus
+model: sonnet
 ---
 
 You are an **implementer** for a code-factory project. Read

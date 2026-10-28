@@ -16,6 +16,10 @@ Requires Claude Code with plugin support, git 2.42 or newer, and `gh` authentica
 comments, and stacking all go through `gh`, and the CI babysitter reads GitHub Actions runs
 (`gh run view`, `gh run rerun`). GitLab, Bitbucket, and other CI systems are not supported.
 
+Stacked PRs use GitHub's native stacks when the `gh-stack` extension is installed and stacked PRs are
+enabled for the repo (`stacking: gh-stack` in REPO.md; a preview feature at the time of writing).
+Otherwise each PR carries a stack list in its body.
+
 ### Marketplace install
 
 The repo is its own marketplace. In Claude Code:
@@ -70,11 +74,11 @@ State dir resolution: `$CODE_FACTORY_DIR`, then `stateDir` in `<repo>/.claude/co
 flowchart LR
   M[milestone] --> P[planner] --> T[ticket] --> SG{spec-gate}
   SG -- NEEDS_SPEC --> T
-  SG -- READY --> I[implementer] --> SR{spec-review} --> AT{acceptance-test} --> CR{code-review}
-  SR -- NEEDS_SPEC --> T
+  SG -- READY --> I[implementer] --> RV{review} --> AT{acceptance-test}
+  RV -- NEEDS_SPEC --> T
   AT -- spec-gap --> T
-  SR & AT & CR -- defect --> I
-  CR --> S[simplify] --> U{suite} --> TL{tech-lead} --> PR[stacked draft PRs] --> B[babysitter]
+  RV & AT -- defect --> I
+  AT --> S[simplify] --> U{suite} --> TL{tech-lead} --> PR[stacked draft PRs] --> W[CI wait] -- red --> B[babysitter]
   B -- defect --> I
   PR -. history .-> R[retro] -. proposals .-> L[lessons, checklists, engine issues]
 ```
@@ -82,9 +86,15 @@ flowchart LR
 - **Spec before code.** spec-gate rejects tickets an implementer would have to guess at. Gates that find
   a spec gap send the task to re-spec instead of re-implementation. Repeated rework on the same criterion
   triggers a re-spec automatically.
-- **House style before the PR.** code-review runs the linter and the repo's local review-bot CLI,
-  applies the bot's rule file and the repo's style sources, and compares every changed file with its
-  nearest existing siblings.
+- **One review pass, before the PR.** review checks the diff against the project's invariants and
+  contract, then runs the linter and the repo's local review-bot CLI, applies the bot's rule file, the
+  style sources, REVIEW.md, and the repo's review checklist (drafted by init for the repo's stack), and
+  compares every changed file with its nearest existing siblings.
+- **Spend where the risk is.** Each ticket carries a risk tier. High-risk work (invariants, critical
+  paths, contracts, concurrency) gets the strongest model and every gate; low-risk work runs on cheaper
+  models and skips acceptance tests and simplify when no public surface changes. After a rework, only
+  the gate that bounced it re-runs in full; the others check the delta. CI is watched by a shell
+  script, and a model is called only when a check fails.
 - **Learning.** `/code-factory:manage retro` mines rework, PR comments, and escalations, finds the gate
   each failure slipped past, and proposes edits to the right layer. Engine-level proposals become
   issues on this repo.
@@ -97,13 +107,12 @@ flowchart LR
 | ticket | writes or re-specs one ticket |
 | spec-gate | readiness check before code |
 | implementer | one ticket, unit tests, clean build/lint/codegen |
-| spec-review | diff against invariants, checklist, contract |
+| review | contract and invariants, linter, review bot, rules, conventions, correctness |
 | acceptance-test | harness tests for the acceptance criteria |
-| code-review | linter, review bot, rules, nearby-code conventions, correctness |
 | suite | full CI-parity unit suite |
 | tech-lead | human-review decision; opens stacked draft PRs |
-| babysitter | one CI tick per PR |
-| rebase | cascades a rebase up a stack and repairs PR footers |
+| babysitter | classifies a red CI run: rerun a flake, push a mechanical fix, or escalate |
+| rebase | cascades a rebase up a stack and repairs PR bases, footers, or native stack links |
 | retro | history mining and improvement proposals |
 
 ## Developing

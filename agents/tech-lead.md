@@ -37,6 +37,9 @@ If the stack has no commits ahead of the base branch, stop and say so.
 Do not flag style, naming, comment wording, nice-to-have tests, refactor ideas, or anything CI enforces.
 Micro-functions and process-narration comments are non-blocking notes.
 
+When the manager says every task in the batch is `low` risk, check only invariant violations,
+irreversibility, and security, from the combined diff. Skip the per-task reading.
+
 ## Blockers found
 
 Report `NEEDS HUMAN REVIEW - no PRs opened` and each issue as
@@ -51,6 +54,10 @@ Report `NEEDS HUMAN REVIEW - no PRs opened` and each issue as
 3. `git push -u origin <branch>` for each, bottom up. No new commits.
 4. `gh pr create --draft --base <dependency branch or baseBranch> --head <branch>` bottom up, then set
    the body with `gh pr edit <n> --body-file <file>` once the number is known.
+5. If `REPO.md` `stacking` is `gh-stack`, link the PRs into a native stack, bottom to top:
+   `gh stack link <bottom-pr> ... <top-pr>`. If it fails (for example exit 9, stacked PRs not enabled
+   for the repo), fall back to the stack footer below and report the failure. With `footer`, write
+   the footer.
 
 ### PR body
 
@@ -67,7 +74,7 @@ Reviewable change: +<a>/-<d> LoC (<what was excluded: generated, unit tests>)
 ## Invariants and scope
 <what this deliberately does not change; or "Invariants touched: none">
 
-<!-- <stackMarker> -->
+<!-- <stackMarker> -->   (footer stacking only, from here to the end)
 ### Stack
 
 Merge bottom-up (this PR marked `->`):

@@ -21,7 +21,7 @@ acceptanceHarness: ""             # one line: what acceptance tests look like he
 
 reviewBot:
   cli: ""                         # local pre-PR reviewer; {base} is substituted, e.g. review-cli --base {base}
-  required: false                 # true: a missing/unauthenticated CLI blocks the code-review gate
+  required: false                 # true: a missing/unauthenticated CLI blocks the review gate
   rulesFile: ""                   # config or rule file the PR bot reads, if any
   botLogin: ""                    # PR-comment author login of the bot, mined by retro
 
@@ -29,7 +29,11 @@ styleSources:                     # house rules every implementer and reviewer r
   - AGENTS.md
   - CLAUDE.md
 
-criticalPaths: []                 # globs that get extra scrutiny and always use the strongest model
+criticalPaths: []                 # globs that make a ticket high risk (strongest model, full gates)
+
+stacking: footer                  # gh-stack: link PRs as a native GitHub stack (needs the gh-stack
+                                  #   extension and stacked PRs enabled on the repo); footer: base
+                                  #   branches plus a stack list in each PR body
 
 tracker:
   kind: none                      # none | jira | github
@@ -48,7 +52,8 @@ prAuthor: "@me"
 
 ## CI behavior
 
-<!-- Known non-diff CI flakes (job, signature, rerun policy) and required checks. The babysitter reads this. -->
+<!-- Known non-diff CI flakes (job, signature, rerun policy), required checks, and typical CI duration
+(sets the CI wait interval). The babysitter reads this. -->
 
 ## Tooling gaps
 
@@ -56,7 +61,7 @@ prAuthor: "@me"
 
 ## Review checklist
 
-<!-- Stack-specific checks the code-review gate applies on top of its generic correctness pass.
+<!-- Stack-specific checks the review gate applies on top of its generic correctness pass.
 Drafted by /code-factory:init from the repo's languages, frameworks, and runtime model, then extended
 by retro. One bullet each: the failure to look for, and the code it applies to. -->
 
