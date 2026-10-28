@@ -31,6 +31,8 @@ styleSources:                     # house rules every implementer and reviewer r
 
 criticalPaths: []                 # globs that make a ticket high risk (strongest model, full gates)
 
+babysit: true                     # watch CI on opened PRs, rerun flakes, push mechanical fixes;
+                                  #   false leaves CI on open PRs entirely to humans
 stacking: footer                  # gh-stack: link PRs as a native GitHub stack (needs the gh-stack
                                   #   extension and stacked PRs enabled on the repo); footer: base
                                   #   branches plus a stack list in each PR body

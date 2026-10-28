@@ -63,7 +63,7 @@ Row schema and statuses are in the TASK-GRAPH.md header. Rules:
 | `needs_review` | review | `reviewed` | REQUEST CHANGES → rework; NEEDS_SPEC; BLOCKER → `blocked` |
 | `reviewed` | acceptance-test | `tested` | impl-defect → rework; spec-gap → needs_spec |
 | batch of `tested` | simplify, suite, tech-lead | `in_review` (draft PRs) | see Batch gate |
-| `in_review` | babysit | stays | defect → rework |
+| `in_review` | babysit (when `REPO.md` `babysit` is true) | stays | defect → rework |
 | PR un-drafted / merged | plan reconcile | `awaiting_merge` / `integrated` | |
 
 acceptance-test is skipped for a `low` risk task that changes no public surface (API, schema, CLI,
@@ -159,7 +159,7 @@ Route every return per the gate table. Then report and return to the user.
 
 ## Mode: `drive`
 
-Repeat `run` passes without returning until a terminal condition. Start babysitting (below) for each
+Repeat `run` passes without returning until a terminal condition. If `babysit` is true, start babysitting (below) for each
 batch that opens PRs, without blocking on it.
 
 Terminal conditions:
@@ -185,7 +185,7 @@ A pass with no state change and no eligible work is drained. Never loop on an un
    impl-defect → rework that task; spec-gap → `needs_spec`; BLOCKER → `blocked`. No PRs on a red suite.
 4. **Tech-lead**: exactly one `code-factory:tech-lead` with the task-to-branch-to-base list and each
    task's risk. When every task is `low`, launch it on `sonnet` (it runs its reduced check). No
-   blockers → record each PR on its row, set `in_review`, start babysitting the bottom PR. Blockers →
+   blockers → record each PR on its row, set `in_review`, start babysitting the bottom PR if `babysit` is true. Blockers →
    rework the offending tasks. Not a linear stack → have the branches linearized, then rerun.
 
 Skip tasks that already have a PR. One tech-lead run per batch.
@@ -197,6 +197,10 @@ moved branch, its new tip, the stack above it, and `REPO.md` `stacking`. Record 
 branches go to rework or the human.
 
 ## Mode: `babysit <PR>`
+
+When `REPO.md` `babysit` is false, the factory never watches CI on its own: PRs stay `in_review` until a
+human acts, and CI failures reach the owner through GitHub. This mode still runs when the user asks for
+it by name.
 
 No model runs while CI is in flight. Wait with a background shell command, which notifies you when it
 exits:

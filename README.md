@@ -111,7 +111,7 @@ flowchart LR
 | acceptance-test | harness tests for the acceptance criteria |
 | suite | full CI-parity unit suite |
 | tech-lead | human-review decision; opens stacked draft PRs |
-| babysitter | classifies a red CI run: rerun a flake, push a mechanical fix, or escalate |
+| babysitter | classifies a red CI run: rerun a flake, push a mechanical fix, or escalate (off with `babysit: false`) |
 | rebase | cascades a rebase up a stack and repairs PR bases, footers, or native stack links |
 | retro | history mining and improvement proposals |
 

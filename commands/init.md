@@ -38,6 +38,8 @@ each came from:
   docs those files link to.
 - `criticalPaths`: anything the repo's own docs call production-critical.
 - CI behavior: required checks, typical CI duration, and flake notes if the repo documents any.
+- `babysit`: ask the user whether the factory should watch CI on the PRs it opens. Default true when
+  CI runs GitHub Actions, false when there are no Actions workflows.
 - `stacking`: `gh-stack` if `gh extension list` shows `github/gh-stack` and the user confirms stacked
   PRs are enabled for the repo; otherwise `footer`. Offer `gh extension install github/gh-stack`.
 - Stack: languages and frameworks (from go.mod, package.json, pyproject.toml, Cargo.toml, pom.xml, and
