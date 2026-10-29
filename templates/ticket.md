@@ -10,6 +10,7 @@
        under ~100 lines of business logic. standard: everything else. -->
 - **LOC estimate**: <n> (<basis: files/functions; business logic only>)
 - **Depends on**: <IDs or none>
+- **On merge**: <state-dir updates once this merges, e.g. "REPO.md commands.unit: npm test", or none>
 - **Source**: <milestone criterion, bug report, failing test, or design-doc section>
 
 ## Context

@@ -73,7 +73,7 @@ dir is still found; `/code-factory:init` offers to move it.
 
 ```mermaid
 flowchart LR
-  M[milestone] --> P[planner] --> T[ticket] --> SG{spec-gate}
+  M[milestone] --> D[designer] --> P[planner] --> T[ticket] --> SG{spec-gate}
   SG -- NEEDS_SPEC --> T
   SG -- READY --> I[implementer] --> RV{review} --> AT{acceptance-test}
   RV -- NEEDS_SPEC --> T
@@ -84,6 +84,9 @@ flowchart LR
   PR -. history .-> R[retro] -. proposals .-> L[lessons, checklists, engine issues]
 ```
 
+- **Design before tickets.** Once a milestone's exit criteria are set, the designer fixes module seams,
+  shared contracts with exact names, and extension points for later milestones. The owner approves it,
+  and every ticket uses its names.
 - **Spec before code.** spec-gate rejects tickets an implementer would have to guess at. Gates that find
   a spec gap send the task to re-spec instead of re-implementation. Repeated rework on the same criterion
   triggers a re-spec automatically.
@@ -104,6 +107,7 @@ flowchart LR
 
 | Agent | Role |
 |-------|------|
+| designer | milestone technical design: modules, contracts, extension points |
 | planner | milestone into ticket outlines, criteria coverage, spec gaps |
 | ticket | writes or re-specs one ticket |
 | spec-gate | readiness check before code |

@@ -23,12 +23,17 @@ and the project files alone?
    meanwhile.
 4. **Invariants.** The ticket names the INVARIANTS.md entries it is adjacent to, and its criteria do
    not contradict any.
-5. **Contracts.** Any schema, API, metric, or config name the ticket introduces matches CONTEXT.md, or
-   the ticket adds it there.
+5. **Contracts.** Any schema, API, metric, config, type, or function name the ticket introduces or uses
+   matches `$PROJECT_DIR/design/<milestone>.md` Contracts, CONTEXT.md, and its Depends-on tickets, or
+   the ticket adds it to CONTEXT.md. A mismatch with a dependency is a gap.
 6. **Dependencies and size.** Dependencies are stated; business-logic size is under ~400 lines.
 7. **Diagrams.** Present when the diagram triggers fire.
 8. **Lessons.** No LESSONS.md entry predicts a failure this ticket walks into.
-9. **Risk.** The ticket's `Risk` matches the definitions in the ticket template. Any `strongModelTriggers`
+9. **Decisions.** The body agrees with CONTEXT.md Decisions and the design. A question the owner has
+   answered no longer appears in Open questions or as an undecided point in the body.
+10. **On merge.** A ticket that adds a command, harness, or design doc the factory should use names it
+   under `On merge`.
+11. **Risk.** The ticket's `Risk` matches the definitions in the ticket template. Any `strongModelTriggers`
    item or `criticalPaths` glob means `high`. An understated risk is a gap.
 
 ## Report back

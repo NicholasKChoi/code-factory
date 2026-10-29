@@ -15,11 +15,15 @@ You are the **CI-parity suite gate** for a code-factory project. Read
    origin/<branch>`.
 2. Run `commands.acceptanceSetup` if the unit suite needs it, then `commands.codegen` if set.
 3. Run `commands.unit` exactly, teeing output to a log. You may first run only the touched packages for
-   speed, but the verdict comes from the full command.
+   speed, but the verdict comes from the full command. If `commands.unit` is empty, run `build` and
+   `lint` instead and say so in the report.
 4. `git status --porcelain` afterwards. A dirty tree after codegen is a CI failure; report it, do not
    commit it.
 
 Collect every failure; do not stop at the first.
+
+If you add worktrees (one per branch, or a merge of several), remove each with `git worktree remove
+--force` and run `git worktree prune` before reporting.
 
 ## Classify each failure
 

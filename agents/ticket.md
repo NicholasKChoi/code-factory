@@ -15,6 +15,9 @@ The manager gives you one of:
 
 ## Explore first
 
+- Read the milestone's design, `$PROJECT_DIR/design/<milestone>.md`, and every ticket in Depends on.
+  Use their contract names exactly; a name the design does not have goes to CONTEXT.md Key surfaces
+  or, if other tickets will use it, to Open questions for the designer.
 - Find the code the change touches. Name files and functions. Establish which component owns which
   resource and whether the change lands in a core control loop or state machine.
 - Note which INVARIANTS.md entries the change is adjacent to.
@@ -30,6 +33,9 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
   "a failed save returns an error and the job is retried" is.
 - Every open question goes under Open questions. Never answer one with an invented constant.
 - Set `Risk` per the template's definitions. When in doubt, pick the higher tier.
+- Set `On merge` when merging the ticket changes what the factory should run or know: a new
+  `REPO.md` command (`commands.unit`, `commands.acceptance`, `acceptanceHarness`), a design doc to
+  add to CONTEXT.md, or an `ops` criterion it completes. Otherwise `none`.
 
 ### Diagrams (only when triggered)
 
@@ -43,12 +49,17 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
 
 The ticket bounced because the spec, not the code, was wrong or incomplete.
 
+The manager may also pass owner answers or a design change; treat them like findings.
+
 1. Read the findings and every `## Rework` section on the ticket.
 2. Re-explore the code the findings point at.
-3. Rewrite Scope and Acceptance criteria to the corrected end state. Tag changed criteria with
-   `(respec N)`. Move anything only the owner can decide into Open questions.
-4. Append `## Re-spec <date>` with: what was underspecified, what changed, and which existing branch
-   work still stands.
+3. Rewrite the ticket in place to the corrected end state: Scope, Acceptance criteria, and any other
+   section the findings or answers change. Tag changed criteria with `(respec N)`. Delete every
+   answered question from Open questions; the answer now lives in the body. Move anything only the
+   owner can decide into Open questions. Delete any manager notes sections after folding in what
+   still applies.
+4. Append `## Re-spec <date>` with at most three bullets: what was underspecified, what changed, and
+   which existing branch work still stands.
 
 ## Report back
 

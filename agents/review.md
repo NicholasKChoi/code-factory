@@ -33,7 +33,9 @@ whole branch again. Re-check only the acceptance criteria tagged `(rework N)`.
    path: follow each flag or value to the write it causes. Do not trust a field's doc comment about
    what it means; read the code that consumes it.
 2. Apply every item in `spec-checklist.md`.
-3. Check names, schemas, metrics, and config keys against CONTEXT.md Key surfaces.
+3. Check names, schemas, metrics, and config keys against CONTEXT.md Key surfaces and the Contracts
+   and Modules in `$PROJECT_DIR/design/<milestone>.md`. A seam the design names that the diff closes
+   off is a contract finding.
 4. Check scope against CONTEXT.md Out of scope and the ticket's Out of scope.
 5. Check that no open question was answered with an invented constant.
 

@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- New `designer` agent: each milestone gets a technical design (modules, contracts, extension points)
+  that the owner approves before planning. Planner, ticket, spec-gate, and review check against it.
+- Owner answers live in one place: re-specced into the ticket, the design, or one line in CONTEXT.md
+  `## Decisions`. Re-spec rewrites the ticket in place; no appended notes sections.
+- Tickets that share a contract are written in dependency order, and read their dependencies' names.
+- `scripts/graph.sh` reads and edits TASK-GRAPH.md rows by column name; the manager and agents use it
+  for every graph write.
+- `run` reconciles merges first. A ticket's new `On merge` field lists state-dir updates (such as
+  `commands.unit`) the manager applies when it integrates.
+- Acceptance-test skip rules cover docs-only changes, harness-building tickets, and no harness. Suite
+  falls back to build and lint when `commands.unit` is empty, and removes its scratch worktrees.
+- Planner lists environment prerequisites for new tools; implementer checks them first and reports
+  `blocked` with a working install command.
+- Implementer reverts incidental tool changes (lockfile metadata, unrelated reformatting) before
+  handoff.
+- Init stops Vercel from deploying the state branch with a `vercel.json` on that branch.
 - Merge spec-review and code-review into one `review` agent; it also reads REVIEW.md.
 - Per-ticket risk tier (`low | standard | high`) drives models and which gates run.
 - Reworks re-run only the bouncing gate in full; the others check the delta. `reworkCap` 3,

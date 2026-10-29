@@ -17,6 +17,12 @@
 | Topic | Doc | Authoritative for |
 |-------|-----|-------------------|
 
+## Decisions
+
+<!-- Owner answers that apply project-wide, one line each with the date. Answers about one ticket go
+     into that ticket; answers about contracts go into the milestone design. Delete a line once a design
+     doc in the repo states it. -->
+
 ## Open questions
 
 <!-- Decisions the owner has not made. Agents must not answer these with an invented constant. -->

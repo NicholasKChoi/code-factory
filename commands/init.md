@@ -88,10 +88,25 @@ for the missing doc.
 
 ### Confirm
 
-Write `$FACTORY_DIR/REPO.md`, `$FACTORY_DIR/BACKLOG.md`, and `$FACTORY_DIR/LESSONS.md` (heading only:
-`# Repo lessons`). In your reply, print the frontmatter with the source of each value, every field left
+Write `$FACTORY_DIR/REPO.md`, `$FACTORY_DIR/BACKLOG.md`, `$FACTORY_DIR/LESSONS.md` (heading only:
+`# Repo lessons`), and `vercel.json` if Preview deploys below calls for it. In your reply, print the frontmatter with the source of each value, every field left
 empty, the full review checklist, and the backlog. Then ask the user to confirm or correct. Never ask
 for confirmation in a question dialog alone; the dialog hides your reply.
+
+### Preview deploys
+
+A host that deploys every pushed branch also deploys the state branch, which has no app code, so each
+state push adds a failed deployment. Check for one: a `vercel` bot on recent PRs, `vercel.json`, or
+`.vercel/`. For Vercel, write `$FACTORY_DIR/vercel.json` on the state branch:
+
+```json
+{ "git": { "deploymentEnabled": { "code-factory-state": false } } }
+```
+
+Use the real state branch name if it differs. Vercel reads this file from the pushed commit, so it goes
+on the state branch, not the base branch. For another per-branch deploy host (Netlify, Cloudflare
+Pages, Render), tell the user to exclude the state branch in the host's settings, and record it under
+CI behavior in REPO.md.
 
 ## 3. Verify
 

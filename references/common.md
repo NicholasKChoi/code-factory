@@ -4,7 +4,8 @@ The manager passes two absolute paths in every launch prompt:
 
 - `FACTORY_DIR`: the state directory. Holds `REPO.md`, `LESSONS.md`, `worktrees/`, `projects/`.
 - `PROJECT_DIR`: `$FACTORY_DIR/projects/<slug>`. Holds `PROJECT.md`, `CONTEXT.md`, `INVARIANTS.md`,
-  `spec-checklist.md`, `MILESTONES.md`, `TASK-GRAPH.md`, `LESSONS.md`, `tickets/`, `reports/`, `retros/`.
+  `spec-checklist.md`, `MILESTONES.md`, `TASK-GRAPH.md`, `LESSONS.md`, `design/`, `tickets/`,
+  `reports/`, `retros/`.
 
 If either is missing from your prompt, stop and report that. Do not guess paths.
 
@@ -20,6 +21,7 @@ across agents):
 | every `REPO.md` `styleSources` file that exists | implementer, review, acceptance-test, simplify |
 | `$PROJECT_DIR/PROJECT.md`: id prefix, branch prefix, components, caps | everyone except suite, babysitter, rebase |
 | `$PROJECT_DIR/CONTEXT.md`, `$PROJECT_DIR/INVARIANTS.md` | everyone except suite, babysitter, rebase |
+| `$PROJECT_DIR/design/<milestone>.md` for the ticket's milestone only | designer, planner, ticket, spec-gate, implementer, review |
 | `$PROJECT_DIR/LESSONS.md` | everyone except suite, babysitter, rebase, tech-lead |
 
 LESSONS.md entries are rules learned from past rework and post-PR review. Treat them like house style.
@@ -92,4 +94,6 @@ reads the full report only when it needs more.
 ## Graph writes
 
 When you write to `TASK-GRAPH.md`, touch only the structured columns of your own row (`status`,
-`branch`, `branchTip`, `pr`, `reworkCount`). Narrative goes in the ticket file.
+`branch`, `branchTip`, `pr`, `reworkCount`), and only with
+`bash ${CLAUDE_PLUGIN_ROOT}/scripts/graph.sh $PROJECT_DIR/TASK-GRAPH.md set <id> col=value ...`.
+Narrative goes in the ticket file.

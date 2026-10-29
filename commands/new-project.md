@@ -37,22 +37,18 @@ items to the planner in step 3 as required outlines, and remove them from BACKLO
 
 Copy each template from `${CLAUDE_PLUGIN_ROOT}/templates/` into `$PROJECT_DIR/` and fill it:
 `PROJECT.md`, `CONTEXT.md`, `INVARIANTS.md`, `spec-checklist.md`, `MILESTONES.md`, `TASK-GRAPH.md`.
-Create `tickets/`, `plans/`, `retros/`, an empty `LESSONS.md` (`# Project lessons`), and
+Create `tickets/`, `plans/`, `design/`, `retros/`, an empty `LESSONS.md` (`# Project lessons`), and
 `checkpoint.json` containing `{"openPRs": {}, "retro": {}}`.
 
 Turn each invariant into a spec-checklist item too, phrased as something checkable in a diff.
 
 Show the user INVARIANTS.md and the milestone's exit-criteria table, and ask them to confirm.
 
-## 3. Plan the first milestone
+## 3. Design, plan, and ticket the first milestone
 
-Launch `code-factory:planner` with `FACTORY_DIR`, `PROJECT_DIR`, and the milestone id. Present its plan:
-outlines, criteria coverage, spec gaps, human actions. Ask the owner to approve, edit, or close the
-spec gaps first.
-
-On approval, launch one `code-factory:ticket` per outline in parallel, assigning ids
-`<idPrefix>-001` upward in dependency order. Add a `draft` row per ticket to TASK-GRAPH.md with its
-milestone, criteria, and dependsOn, and fill the milestone table's `covered by` column.
+Follow the manager's `milestone <id>` mode (`${CLAUDE_PLUGIN_ROOT}/commands/manage.md`): designer, owner
+approval, planner, tickets, then one round of owner questions routed per its Owner answers section.
+Assign ticket ids `<idPrefix>-001` upward in dependency order.
 
 ## 4. Commit
 

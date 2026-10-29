@@ -22,7 +22,8 @@ PROJECT_DIR="$FACTORY_DIR/projects/<slug>"
 ```
 
 Read `REPO.md`, `PROJECT.md`, `CONTEXT.md`, `INVARIANTS.md`, `MILESTONES.md`, `TASK-GRAPH.md`, and
-`checkpoint.json`. Re-read `TASK-GRAPH.md` before every decision; agents change it.
+`checkpoint.json`. Re-read `TASK-GRAPH.md` before every decision; agents change it. Read the active
+milestone's `design/<milestone>.md` only when routing a design question.
 
 Every launch prompt includes the absolute `FACTORY_DIR` and `PROJECT_DIR`, the ticket path, the branch,
 the base, and the line: "Pre-approved. Do not plan or ask; do the work and report." Agents are named
@@ -45,9 +46,38 @@ transition each wave: launched, gated, bounced, escalated.
 After each wave or mode, commit the state dir with a message naming what changed, and push the state
 branch when `pushState` is true. Never put a PR number in a commit message.
 
+## Owner answers
+
+Every answer lives in exactly one place, so files stay small and agents never read two versions:
+
+- **Affects one ticket**: re-spec that ticket with the answer (`code-factory:ticket`, re-spec mode). The
+  ticket author folds it into Scope and Acceptance criteria and deletes the question. Never paste an
+  answer into a ticket's Open questions section and leave the body as it was.
+- **Affects a contract or seam**: relaunch `code-factory:designer` with the change, then re-spec every
+  ticket that uses a changed contract.
+- **Affects the whole project**: one line in CONTEXT.md `## Decisions`, then re-spec the tickets it
+  changes. Delete the line once a design doc in the repo states the rule.
+
+When the answers touch several tickets, collect them all first, then launch the re-specs together,
+then spec-gate. Never message a running agent to change its task; let it finish and re-spec.
+
+Do not append notes sections to tickets. A non-blocking gate note that changes what the implementer
+does goes in through a re-spec; one that does not is dropped.
+
 ## Graph
 
-Row schema and statuses are in the TASK-GRAPH.md header. Rules:
+Row schema and statuses are in the TASK-GRAPH.md header. Edit rows only with the graph script, never
+with sed or ad hoc scripts:
+
+```bash
+G="bash ${CLAUDE_PLUGIN_ROOT}/scripts/graph.sh $PROJECT_DIR/TASK-GRAPH.md"
+$G list status dependsOn                       # ready-set scan
+$G get <id>                                    # one row as col=value lines
+$G set <id> status=in_progress branch=<branch> # change cells
+$G add id=<id> title="<title>" milestone=M1 criteria=M1.2 risk=standard dependsOn=<ids> status=draft ticket=tickets/<file>
+```
+
+Rules:
 
 - `title` is fixed at creation. No free-form prose in any cell; narrative goes in the ticket.
 - A task is **ready** when it is `spec_ready` and every `dependsOn` is `integrated`, or is `tested` or
@@ -59,15 +89,30 @@ Row schema and statuses are in the TASK-GRAPH.md header. Rules:
 | status in | gate (agent) | pass → | other outcomes |
 |-----------|--------------|--------|----------------|
 | `draft`, `needs_spec` after re-spec | spec-gate | `spec_ready` | NEEDS_SPEC → re-spec or owner |
-| `ready` | implementer | `needs_review` | `bounced`, `needs_spec` |
+| `ready` | implementer | `needs_review` | `bounced`, `needs_spec`, `blocked` (missing prerequisite) |
 | `needs_review` | review | `reviewed` | REQUEST CHANGES → rework; NEEDS_SPEC; BLOCKER → `blocked` |
 | `reviewed` | acceptance-test | `tested` | impl-defect → rework; spec-gap → needs_spec |
 | batch of `tested` | simplify, suite, tech-lead | `in_review` (draft PRs) | see Batch gate |
 | `in_review` | babysit (when `REPO.md` `babysit` is true) | stays | defect → rework |
 | PR un-drafted / merged | plan reconcile | `awaiting_merge` / `integrated` | |
 
-acceptance-test is skipped for a `low` risk task that changes no public surface (API, schema, CLI,
-config); it goes straight from `reviewed` to `tested`. Log the skip.
+acceptance-test is skipped, and the task goes straight from `reviewed` to `tested`, when any of these
+hold. Log the skip and its reason.
+
+- the task is `low` risk and changes no public surface (API, schema, CLI, config);
+- `REPO.md` `acceptanceHarness` and `commands.acceptance` are both empty;
+- the diff changes only docs or comments;
+- the task builds or changes the acceptance harness itself; its own run of the harness, checked in
+  review, is the evidence.
+
+A task `blocked` on a missing prerequisite returns to `ready` once the user reports it fixed; the
+implementer resumes on the existing branch.
+
+### On merge
+
+A ticket's `On merge` field lists state-dir updates that become true when its PR merges, for example
+`REPO.md commands.unit: npm test`. When a row moves to `integrated`, apply each one, mark the
+milestone criteria it satisfies, and include them in that wave's state commit.
 
 ### Rework in place
 
@@ -123,9 +168,19 @@ implementation relaunches on `opus`. Log every choice.
 
 ## Mode: `milestone <id>`
 
-Launch `code-factory:planner` for the milestone. Present outlines, coverage, spec gaps, and human
-actions. On approval, write tickets with `code-factory:ticket` in parallel, add `draft` rows, and fill
-the milestone's `covered by` column. Spec gaps go to the owner before their tickets are written.
+The milestone's exit criteria must be confirmed by the owner first.
+
+1. **Design**: launch `code-factory:designer` for the milestone. Present the contracts, extension
+   points, and owner decisions. Write the owner's answers into the design (relaunch the designer if
+   they change a contract) and get approval before planning.
+2. **Plan**: launch `code-factory:planner`. Present outlines, coverage, spec gaps, and human actions.
+   Spec gaps go to the owner before their tickets are written.
+3. **Tickets**: on approval, launch `code-factory:ticket` per outline. Outlines that share a contract
+   with an outline they depend on wait for that ticket, so they read its final names; independent
+   outlines run in parallel. Add `draft` rows with the graph script and fill the milestone's
+   `covered by` column.
+4. **Questions**: collect every ticket's Open questions, ask the owner once, and route the answers per
+   Owner answers before the first spec-gate.
 
 ## Mode: `plan`
 
@@ -135,7 +190,8 @@ Reconcile, report, change nothing else.
 2. **Merges**: `git fetch -q origin <baseBranch>`. If the base tip equals `checkpoint.json`
    `lastBaseSha`, no PR can have merged; only check for un-drafted PRs with one `gh pr list` call.
    Otherwise one batched `gh pr list --json number,state,isDraft,mergedAt,headRefName` for the tracked
-   PRs. Merged → `integrated`. Human review signal (`humanReviewSignal`) → `awaiting_merge`.
+   PRs. Merged → `integrated`, then apply the ticket's `On merge` items. Human review signal
+   (`humanReviewSignal`) → `awaiting_merge`.
 3. **Retire**: move `superseded` or `discarded` rows whose successor is closed, and `integrated` rows
    that no live row depends on, to `ARCHIVE.md` as one-line tombstones. Never archive a row a live row
    still depends on; the ready-set scan ignores the archive.
@@ -149,6 +205,8 @@ Reconcile, report, change nothing else.
 
 One pass over every gate, in this order, launching each gate's eligible tasks in parallel:
 
+0. Reconcile: `plan` steps 1 and 2 (new tickets, merges and their `On merge` items), so the ready set
+   reflects PRs merged since the last pass.
 1. spec-gate on `draft` and re-specced `needs_spec` tasks.
 2. implementer on the ready set (one per task, each in its own worktree).
 3. review on `needs_review`.
@@ -164,9 +222,9 @@ batch that opens PRs, without blocking on it.
 
 Terminal conditions:
 
-- **Human-stop**: tech-lead NEEDS HUMAN REVIEW, a cap hit, an owner question, a BLOCKER, or any design
-  ambiguity. Report the task, findings, what was tried, and what the human must decide. Leave the graph
-  accurate.
+- **Human-stop**: tech-lead NEEDS HUMAN REVIEW, a cap hit, an owner question, a BLOCKER, a missing
+  prerequisite, or any design ambiguity. Report the task, findings, what was tried, and what the
+  human must decide. Leave the graph accurate.
 - **Drained**: no task is in a gate-eligible status and no batch is pending. Report the graph, PRs
   opened this run, blocked tasks with reasons, and milestone coverage. A drained graph with uncovered
   milestone criteria is not done: say which criteria need tickets (`milestone <id>`) or human action.

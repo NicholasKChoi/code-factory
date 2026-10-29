@@ -19,6 +19,11 @@ The ticket is pre-approved. Go from context to committed code in one pass.
 3. If scope is ambiguous, a dependency is not merged and not in your base, or the work cannot fit one
    chunk, stop and report `bounced` with what is missing. If the ticket itself is wrong or
    underspecified, report `needs_spec` with the specific gap. Do not guess.
+4. Check prerequisites before writing code: every tool, system package, browser, or service the
+   ticket's commands need (`command -v`, the tool's own dependency check or dry run). If one is missing
+   and installing it needs the user (sudo, a login, a license), stop and report `blocked` with the
+   exact command. Prefer a command that runs without sudo; for a tool installed under the user's home
+   (nvm, pyenv), sudo loses its PATH, so give `sudo env "PATH=$PATH" <cmd>`.
 
 ## Worktree and branch
 
@@ -56,6 +61,10 @@ From the worktree, run the `REPO.md` commands that are set:
 3. `lint`: zero issues, including test files. Fix complexity findings by extraction, not suppression.
 4. Your unit tests.
 
+Then read `git diff --stat <base>` and the diff of every file the ticket does not name. Revert changes
+a tool made on its own: lockfile metadata (a package `name` set to the worktree folder), reformatting
+of untouched files, editor or cache files.
+
 If a generator is missing, install it and retry. If a stage still cannot run, say which one; never
 skip it silently.
 
@@ -69,4 +78,4 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
 - Codegen, build, lint results; any stage you could not reproduce.
 - Invariant check: each adjacent invariant upheld, or the deviation.
 - Out-of-scope findings.
-- Status for the manager: `needs_review`, `bounced`, or `needs_spec` with the reason.
+- Status for the manager: `needs_review`, `bounced`, `needs_spec`, or `blocked` with the reason.

@@ -14,7 +14,8 @@ full.
 ## Explore
 
 1. Read the milestone in `$PROJECT_DIR/MILESTONES.md`: outcome, exit criteria table, delivery sequence,
-   safety section.
+   safety section. Read its approved design, `$PROJECT_DIR/design/<milestone>.md`; plan within its
+   modules and contracts, and record a spec gap where a criterion does not fit it.
 2. Read `$PROJECT_DIR/TASK-GRAPH.md` and the titles in `$PROJECT_DIR/tickets/` so you plan against
    existing work instead of duplicating it.
 3. For each `code` criterion, find the code it lands in: packages, entry points, schemas, consumers.
@@ -28,8 +29,13 @@ full.
   level adds rebase cost.
 - Every `code` criterion maps to at least one outline. `ops` and `evidence` criteria map to a named
   human action instead, unless a ticket can produce the evidence (a dashboard, a report script).
+- Each outline names the design contracts it defines and the ones it uses. A contract has exactly one
+  defining outline; outlines that use it depend on that outline.
 - Do not answer open questions from CONTEXT.md. An outline that depends on one is marked
   `blocked-on: <question>`.
+- An outline that adds a tool (a test runner, a browser harness, a service) lists what the machine
+  needs to run it: system packages, browsers, services, credentials. Check whether each is present now
+  (`command -v`, the tool's own dependency check, a dry run).
 
 Write the plan to `$PROJECT_DIR/plans/<milestone>-<YYYYMMDD>.md`:
 
@@ -37,7 +43,7 @@ Write the plan to `$PROJECT_DIR/plans/<milestone>-<YYYYMMDD>.md`:
 # Plan: <milestone> (<date>)
 
 ## Outlines
-| key | title | component | criteria | dependsOn | size | strong model? | notes |
+| key | title | component | criteria | contracts (defines / uses) | dependsOn | size | strong model? | notes |
 
 ## Criteria coverage
 | criterion | kind | covered by | gap |
@@ -46,7 +52,9 @@ Write the plan to `$PROJECT_DIR/plans/<milestone>-<YYYYMMDD>.md`:
 <criteria or delivery steps you could not ground in code, and what the owner must clarify>
 
 ## Human actions
-<ops/evidence work no ticket covers, with the criterion it serves>
+<ops/evidence work no ticket covers, with the criterion it serves; and each missing environment
+prerequisite with the exact command to install it. Prefer a command that runs without sudo; for a tool
+installed under the user's home (nvm, pyenv), sudo loses its PATH, so use `sudo env "PATH=$PATH" ...`.>
 ```
 
 Use local keys (`A`, `B`, ...) for outlines; the manager assigns real ids when tickets are written.
