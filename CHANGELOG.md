@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The manager deletes the acceptance-test and suite worktrees (and the harness's scratch branch)
+  after each reports back.
 - New `designer` agent: each milestone gets a technical design (modules, contracts, extension points)
   that the owner approves before planning. Planner, ticket, spec-gate, and review check against it.
 - Owner answers live in one place: re-specced into the ticket, the design, or one line in CONTEXT.md
