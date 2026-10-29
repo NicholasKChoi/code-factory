@@ -105,6 +105,19 @@ hold. Log the skip and its reason.
 - the task builds or changes the acceptance harness itself; its own run of the harness, checked in
   review, is the evidence.
 
+When acceptance-test or suite reports back, route its return, then delete any worktree it ran in or
+added. With `isolation: worktree`, the Agent result names the worktree path and branch when the
+harness kept them:
+
+```bash
+git worktree remove --force <path>
+git branch -D <branch>   # the harness's scratch branch only, never a task branch
+git worktree prune
+```
+
+Never remove a task's implementer worktree under `$FACTORY_DIR/<worktreeRoot>/`; simplify and rework
+still use it.
+
 A task `blocked` on a missing prerequisite returns to `ready` once the user reports it fixed; the
 implementer resumes on the existing branch.
 
