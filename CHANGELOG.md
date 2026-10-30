@@ -4,7 +4,9 @@
 
 - New per-project question board `QUESTIONS.md` (`templates/QUESTIONS.md`) and `bot/board.py` to
   read and edit it (`list`, `get`, `add`, `set`, `answer`, `delete`). Writes are locked and atomic,
-  ids are never reused, and an answer from a stale thread or for a deleted item is refused. It is the
+  ids are never reused, and an answer from a stale thread or for a deleted item is refused. `add` and
+  `set` gloss each bare id in `blocks` with its title from the graph, archive, or milestones. Items
+  stand alone on a phone: options name their tradeoffs, and the body holds at most three findings. It is the
   base for the Discord question bot; the manager does not use it yet. Tests:
   `python3 -m unittest discover -s bot/tests`.
 - New `REPO.md` `questionResearch` (`none | low | medium | high`, default `none`) and `research`

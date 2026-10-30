@@ -153,6 +153,68 @@ class Edit(unittest.TestCase):
             board.add(b, "two\nlines", {})
 
 
+GRAPH = """# Sim: Task graph
+
+| id | title | status |
+|----|-------|--------|
+| SGS-014 | Gather-rate data file | draft |
+"""
+
+MILESTONES = """# Sim: Milestones
+
+## M2: AoE4 Build Order Simulator (English)
+
+| id | criterion | kind | covered by | status |
+|----|-----------|------|------------|--------|
+| M2.1 | Simulates an English build order to the second, from versioned data files only | code | | open |
+"""
+
+
+class Gloss(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        for name, text in [("TASK-GRAPH.md", GRAPH), ("MILESTONES.md", MILESTONES),
+                           ("ARCHIVE.md", "| id | title |\n|----|-------|\n| SGS-003 | Old task |\n")]:
+            with open(os.path.join(self.dir, name), "w") as f:
+                f.write(text)
+        self.names = board.load_names(self.dir)
+
+    def tearDown(self):
+        shutil.rmtree(self.dir)
+
+    def test_names_from_graph_archive_and_milestones(self):
+        self.assertEqual(self.names["SGS-014"], "Gather-rate data file")
+        self.assertEqual(self.names["SGS-003"], "Old task")
+        self.assertEqual(self.names["M2"], "AoE4 Build Order Simulator (English)")
+        self.assertTrue(self.names["M2.1"].startswith("Simulates an English"))
+        self.assertNotIn("----", self.names)
+
+    def test_gloss(self):
+        self.assertEqual(board.gloss("SGS-014, M2, XYZ-1", self.names),
+                         "SGS-014 (Gather-rate data file), M2 (AoE4 Build Order Simulator (English)), XYZ-1")
+        once = board.gloss("SGS-014", self.names)
+        self.assertEqual(board.gloss(once, self.names), once)
+        long = board.gloss("M2.1", self.names)
+        self.assertTrue(long.endswith("…)"))
+        self.assertLessEqual(len(long), len("M2.1 ()") + board.GLOSS_MAX)
+
+    def test_add_and_set_gloss_blocks(self):
+        b = board.parse(SAMPLE)
+        qid = board.add(b, "Q?", {"blocks": "SGS-014"}, names=self.names)
+        self.assertEqual(b.get(qid).fields["blocks"], "SGS-014 (Gather-rate data file)")
+        board.set_fields(b, "Q6", {"blocks": "M2, SGS-003"}, self.names)
+        self.assertEqual(b.get("Q6").fields["blocks"],
+                         "M2 (AoE4 Build Order Simulator (English)), SGS-003 (Old task)")
+
+    def test_cli_glosses_from_files_beside_the_board(self):
+        path = os.path.join(self.dir, "QUESTIONS.md")
+        shutil.copy(TEMPLATE, path)
+        r = subprocess.run([sys.executable, SCRIPT, path, "add", "question=Which rates?",
+                            "blocks=SGS-014"], input="", capture_output=True, text=True)
+        self.assertEqual(r.stdout.strip(), "Q1", r.stderr)
+        self.assertIn("blocks: SGS-014 (Gather-rate data file)", read(path))
+
+
 class File(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()

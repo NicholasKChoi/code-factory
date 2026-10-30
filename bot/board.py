@@ -7,6 +7,9 @@ Usage:
   board.py <QUESTIONS.md> add question=<q> key=value ...
                                                     append an item, body from stdin; prints the id
   board.py <QUESTIONS.md> set <id> key=value ...    change fields of one item (empty value deletes)
+
+add and set gloss each bare id in blocks with its title from TASK-GRAPH.md, ARCHIVE.md, or
+MILESTONES.md beside the board: "SGS-014" becomes "SGS-014 (gather-rate data file)".
   board.py <QUESTIONS.md> answer <id> <source> [thread]
                                                     record the answer from stdin; prints set,
                                                     unchanged, or gone
@@ -28,6 +31,7 @@ HEADING = re.compile(r"^## (Q\d+): (.*)$", re.M)
 FIELD = re.compile(r"^([a-z]+): ?(.*)$")
 ANSWER = re.compile(r"^### Answer[ \t]*\n?", re.M)
 NEXT = re.compile(r"^next: Q(\d+)[ \t]*$", re.M)
+GLOSS_MAX = 60
 FIELD_ORDER = ["kind", "blocks", "options", "recommendation", "research", "thread", "answered"]
 
 
@@ -100,10 +104,51 @@ def ordered(fields):
     return {k: fields[k] for k in known + [k for k in fields if k not in FIELD_ORDER]}
 
 
-def add(board, question, fields, body=""):
+def load_names(project_dir):
+    """Maps task, milestone, and criterion ids to their titles from the project files."""
+    names = {}
+    for name in ("ARCHIVE.md", "TASK-GRAPH.md", "MILESTONES.md"):
+        try:
+            with open(os.path.join(project_dir, name)) as f:
+                text = f.read()
+        except FileNotFoundError:
+            continue
+        for m in re.finditer(r"^## (M\d+): (.+)$", text, re.M):
+            names[m.group(1)] = m.group(2).strip()
+        cols = None
+        for line in text.splitlines():
+            if not line.startswith("|"):
+                cols = None
+                continue
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if cols is None:
+                cols = cells
+            elif "id" in cols and set(cells) - {""} and not set("".join(cells)) <= set("-: "):
+                row = dict(zip(cols, cells))
+                title = row.get("title") or row.get("criterion")
+                if row.get("id") and title:
+                    names[row["id"]] = title
+    return names
+
+
+def gloss(value, names):
+    out = []
+    for token in (t.strip() for t in value.split(",")):
+        title = names.get(token)
+        if title and "(" not in token:
+            if len(title) > GLOSS_MAX:
+                title = title[:GLOSS_MAX - 1].rstrip() + "…"
+            token = f"{token} ({title})"
+        out.append(token)
+    return ", ".join(t for t in out if t)
+
+
+def add(board, question, fields, body="", names=None):
     check_value(question)
     for v in fields.values():
         check_value(v)
+    if fields.get("blocks") and names:
+        fields = dict(fields, blocks=gloss(fields["blocks"], names))
     m = NEXT.search(board.preamble)
     used = [int(i.id[1:]) for i in board.items]
     n = max([int(m.group(1)) if m else 1] + [u + 1 for u in used])
@@ -123,12 +168,14 @@ def add(board, question, fields, body=""):
     return qid
 
 
-def set_fields(board, qid, fields):
+def set_fields(board, qid, fields, names=None):
     item = board.get(qid)
     if item is None:
         raise KeyError(qid)
     for v in fields.values():
         check_value(v)
+    if fields.get("blocks") and names:
+        fields = dict(fields, blocks=gloss(fields["blocks"], names))
     new = dict(item.fields)
     for k, v in fields.items():
         if v:
@@ -245,9 +292,11 @@ def main(argv):
             if not question:
                 raise ValueError("add needs question=<text>")
             body = "" if sys.stdin.isatty() else sys.stdin.read()
-            print(update(path, lambda b: add(b, question, kv, body)))
+            names = load_names(os.path.dirname(os.path.abspath(path)))
+            print(update(path, lambda b: add(b, question, kv, body, names)))
         elif cmd == "set" and len(args) >= 2:
-            update(path, lambda b: set_fields(b, args[0], pairs(args[1:])))
+            names = load_names(os.path.dirname(os.path.abspath(path)))
+            update(path, lambda b: set_fields(b, args[0], pairs(args[1:]), names))
         elif cmd == "answer" and len(args) in (2, 3):
             text = sys.stdin.read()
             if not text.strip():
