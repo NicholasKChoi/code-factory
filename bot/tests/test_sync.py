@@ -1,0 +1,168 @@
+import asyncio
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import board  # noqa: E402
+from fake import FakeTransport  # noqa: E402
+from sync import Answer, Sync  # noqa: E402
+
+BOT = os.path.join(os.path.dirname(__file__), "..")
+TEMPLATE = os.path.join(BOT, "..", "templates", "QUESTIONS.md")
+
+
+def read(path):
+    with open(path) as f:
+        return f.read()
+
+
+class SyncTest(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.path = os.path.join(self.dir, "QUESTIONS.md")
+        self.state = os.path.join(self.dir, "threads.json")
+        shutil.copy(TEMPLATE, self.path)
+        self.notified = []
+        self.t = FakeTransport()
+        self.sync = self.new_sync(self.t)
+
+    def tearDown(self):
+        shutil.rmtree(self.dir)
+
+    def new_sync(self, transport):
+        async def answered(qid):
+            self.notified.append(qid)
+        return Sync(self.path, transport, "owner", self.state, answered)
+
+    def add(self, question="Which rates?", **fields):
+        return board.update(self.path, lambda b: board.add(b, question, fields))
+
+    def item(self, qid):
+        return board.parse(read(self.path)).get(qid)
+
+    async def test_posts_new_items_once(self):
+        qid = self.add(options="A) net: simple | B) gross: needs walk time")
+        await self.sync.reconcile()
+        await self.sync.reconcile()
+        self.assertEqual(list(self.t.posts), ["1001"])
+        self.assertEqual(self.item(qid).fields["thread"], "1001")
+        self.assertEqual(self.sync.threads, {"1001": qid})
+
+    async def test_deleted_item_closes_its_thread(self):
+        qid = self.add()
+        await self.sync.reconcile()
+        board.update(self.path, lambda b: board.delete(b, qid))
+        await self.sync.reconcile()
+        self.assertEqual(self.t.closed, [("1001", f"{qid} is closed.")])
+        self.assertEqual(self.sync.threads, {})
+
+    async def test_owner_reply_records_answer_and_notifies(self):
+        qid = self.add()
+        await self.sync.reconcile()
+        await self.sync.handle(Answer("1001", "Net rate,\nwith walk time later.", "owner"))
+        self.assertEqual(self.item(qid).answer, "Net rate,\nwith walk time later.")
+        self.assertTrue(self.item(qid).fields["answered"].endswith(" discord"))
+        self.assertEqual(self.t.replies, [("1001", f"Recorded for {qid}.")])
+        self.assertEqual(self.notified, [qid])
+
+    async def test_same_answer_again_does_not_notify(self):
+        qid = self.add()
+        await self.sync.reconcile()
+        await self.sync.handle(Answer("1001", "A", "owner"))
+        await self.sync.handle(Answer("1001", "A", "owner"))
+        self.assertEqual(self.notified, [qid])
+        self.assertEqual(self.t.replies[-1], ("1001", f"{qid} already has this answer."))
+
+    async def test_stranger_is_ignored(self):
+        qid = self.add()
+        await self.sync.reconcile()
+        before = read(self.path)
+        await self.sync.handle(Answer("1001", "A", "stranger"))
+        self.assertEqual(read(self.path), before)
+        self.assertEqual((self.t.replies, self.notified), ([], []))
+
+    async def test_button_stores_option_text(self):
+        qid = self.add(options="A) net: simple | B) gross: needs walk time")
+        await self.sync.reconcile()
+        await self.sync.handle(Answer("1001", "B", "owner", option="B"))
+        self.assertEqual(self.item(qid).answer, "B) gross: needs walk time")
+
+    async def test_reply_to_unknown_or_raced_thread(self):
+        qid = self.add()
+        await self.sync.reconcile()
+        await self.sync.handle(Answer("999", "A", "owner"))
+        self.assertEqual(self.t.replies[-1], ("999", "This thread has no open question."))
+        board.update(self.path, lambda b: board.delete(b, qid))  # deleted, not yet reconciled
+        await self.sync.handle(Answer("1001", "A", "owner"))
+        self.assertEqual(self.t.replies[-1], ("1001", f"{qid} is closed; this answer was not recorded."))
+        self.assertEqual(self.notified, [])
+
+    async def test_restart_catches_up_without_reposting(self):
+        qid = self.add()
+        await self.sync.reconcile()
+        later = FakeTransport()
+        later.ids = iter(range(2001, 3000))
+        later.pending = [Answer("1001", "A", "owner"), Answer("1001", "noise", "stranger")]
+        second = self.add("Pinned patch?")
+        await self.new_sync(later).start()
+        self.assertEqual(list(later.posts), ["2001"])
+        self.assertEqual(self.item(second).fields["thread"], "2001")
+        self.assertEqual(self.item(qid).answer, "A")
+        self.assertEqual(self.notified, [qid])
+
+    async def test_item_deleted_while_posting_is_withdrawn(self):
+        qid = self.add()
+        post = self.t.post
+
+        async def racing_post(item):
+            board.update(self.path, lambda b: board.delete(b, item.id))
+            return await post(item)
+        self.t.post = racing_post
+        await self.sync.reconcile()
+        self.assertEqual(self.t.closed, [("1001", f"{qid} was withdrawn.")])
+        self.assertEqual(self.sync.threads, {})
+
+    async def test_hand_set_thread_is_adopted(self):
+        qid = self.add(thread="555")
+        await self.sync.reconcile()
+        self.assertEqual((self.t.posts, self.sync.threads), ({}, {"555": qid}))
+
+    async def test_watch_reacts_to_board_edits(self):
+        task = asyncio.create_task(self.sync.watch(0.05))
+        await asyncio.sleep(0.1)
+        qid = self.add()
+        await asyncio.sleep(0.3)
+        task.cancel()
+        self.assertEqual(self.sync.threads, {"1001": qid})
+
+
+class Driver(unittest.TestCase):
+    def test_terminal_driver_session(self):
+        d = tempfile.mkdtemp()
+        try:
+            path = os.path.join(d, "QUESTIONS.md")
+            shutil.copy(TEMPLATE, path)
+            board.update(path, lambda b: board.add(b, "Which rates?", {"options": "A) net | B) gross"}))
+            r = subprocess.run([sys.executable, os.path.join(BOT, "fake.py"), path,
+                                os.path.join(d, "s.json")],
+                               input="tap Q1 b\nstranger Q1 hi\nthreads\nbogus\nquit\n",
+                               capture_output=True, text=True, timeout=20)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(r.stdout.splitlines(), [
+                "post 1001: Q1: Which rates? | blocks:  [A] [B]",
+                "reply 1001: Recorded for Q1.",
+                "notify manager: Q1 answered",
+                "1001\tQ1",
+                "unknown: bogus",
+            ])
+            self.assertEqual(board.parse(read(path)).get("Q1").answer, "B) gross")
+        finally:
+            shutil.rmtree(d)
+
+
+if __name__ == "__main__":
+    unittest.main()

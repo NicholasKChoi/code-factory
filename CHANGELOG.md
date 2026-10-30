@@ -9,6 +9,10 @@
   stand alone on a phone: options name their tradeoffs, and the body holds at most three findings. It is the
   base for the Discord question bot; the manager does not use it yet. Tests:
   `python3 -m unittest discover -s bot/tests`.
+- `bot/sync.py` keeps the board and a chat transport in step: posts new items, closes threads of
+  deleted ones, records only the owner's replies and button presses, catches up on replies missed
+  while down, and calls a hook when an answer lands. `bot/fake.py` is a terminal stand-in for
+  Discord to try it without a server.
 - New `REPO.md` `questionResearch` (`none | low | medium | high`, default `none`) and `research`
   agent: before asking the owner a decision question, the manager runs one researcher per question
   (low: repo only on haiku; medium: adds web on sonnet; high: adds extended search and scratch

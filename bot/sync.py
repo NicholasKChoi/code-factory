@@ -1,0 +1,138 @@
+"""Keeps a QUESTIONS.md board and a chat transport in step.
+
+The board is the source of truth. Each item without a thread gets posted; each thread whose item the
+manager deleted gets closed; each owner reply or button press becomes the item's answer through
+board.set_answer. A transport only moves messages: Discord in production, FakeTransport in tests and
+the terminal driver (fake.py).
+"""
+import asyncio
+import json
+import os
+import re
+from dataclasses import dataclass
+from typing import Awaitable, Callable, Protocol
+
+import board
+
+OPTION = re.compile(r"^\s*([A-Z])\)\s*(.+?)\s*$")
+
+
+@dataclass
+class Answer:
+    thread: str
+    text: str
+    author: str
+    option: str | None = None  # option letter when the owner pressed a button
+
+
+class Transport(Protocol):
+    async def post(self, item: board.Item) -> str:
+        """Opens a thread for the item and returns its id."""
+
+    async def reply(self, thread: str, text: str) -> None: ...
+
+    async def close(self, thread: str, text: str) -> None:
+        """Posts text, then archives the thread."""
+
+    async def missed(self, threads: dict[str, str]) -> list[Answer]:
+        """Returns owner replies sent to these threads while the bot was not running."""
+
+
+def options(item):
+    """Splits "A) x | B) y" into [("A", "x"), ("B", "y")]."""
+    out = []
+    for part in item.fields.get("options", "").split(" | "):
+        if m := OPTION.match(part):
+            out.append((m.group(1), m.group(2)))
+    return out
+
+
+class Sync:
+    def __init__(self, board_path, transport: Transport, owner: str, state_path,
+                 on_answer: Callable[[str], Awaitable[None]] | None = None):
+        self.path = board_path
+        self.transport = transport
+        self.owner = owner
+        self.state_path = state_path
+        self.on_answer = on_answer
+        self.threads = {}  # thread id -> question id, for every thread the bot has open
+        self.lock = asyncio.Lock()
+        try:
+            with open(state_path) as f:
+                self.threads = json.load(f)
+        except FileNotFoundError:
+            pass
+
+    def save(self):
+        tmp = self.state_path + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(self.threads, f, indent=1, sort_keys=True)
+        os.replace(tmp, self.state_path)
+
+    def read(self):
+        with open(self.path) as f:
+            return board.parse(f.read())
+
+    async def reconcile(self):
+        async with self.lock:
+            for item in self.read().items:
+                thread = item.fields.get("thread")
+                if thread:
+                    self.threads.setdefault(thread, item.id)
+                    continue
+                thread = await self.transport.post(item)
+                try:
+                    board.update(self.path, lambda b: board.set_fields(b, item.id, {"thread": thread}))
+                except KeyError:  # deleted while posting
+                    await self.transport.close(thread, f"{item.id} was withdrawn.")
+                    continue
+                self.threads[thread] = item.id
+            live = {i.fields.get("thread") for i in self.read().items}
+            for thread, qid in list(self.threads.items()):
+                if thread not in live:
+                    await self.transport.close(thread, f"{qid} is closed.")
+                    del self.threads[thread]
+            self.save()
+
+    async def handle(self, answer: Answer):
+        if answer.author != self.owner:
+            return
+        async with self.lock:
+            qid = self.threads.get(answer.thread)
+            if qid is None:
+                await self.transport.reply(answer.thread, "This thread has no open question.")
+                return
+            text = answer.text
+            item = self.read().get(qid)
+            if answer.option and item:
+                text = next((f"{k}) {v}" for k, v in options(item) if k == answer.option), text)
+            outcome = board.update(
+                self.path, lambda b: board.set_answer(b, qid, text, "discord", answer.thread))
+        if outcome == "set":
+            await self.transport.reply(answer.thread, f"Recorded for {qid}.")
+            if self.on_answer:
+                await self.on_answer(qid)
+        elif outcome == "unchanged":
+            await self.transport.reply(answer.thread, f"{qid} already has this answer.")
+        else:
+            await self.transport.reply(answer.thread, f"{qid} is closed; this answer was not recorded.")
+
+    async def start(self):
+        """Catches up after downtime: posts and closes threads, then applies missed replies."""
+        await self.reconcile()
+        for answer in await self.transport.missed(dict(self.threads)):
+            await self.handle(answer)
+
+    async def watch(self, interval=2.0):
+        """Reconciles whenever the board file changes."""
+        seen = None
+        while True:
+            try:
+                st = os.stat(self.path)
+                stamp = (st.st_mtime_ns, st.st_size, st.st_ino)
+            except FileNotFoundError:
+                stamp = None
+            if stamp and stamp != seen:
+                seen = stamp
+                await self.reconcile()
+            await asyncio.sleep(interval)
