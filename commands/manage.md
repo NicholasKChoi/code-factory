@@ -38,8 +38,46 @@ rerun the same mode; it resumes from `TASK-GRAPH.md` and `checkpoint.json`.
 
 ## Talking to the user
 
-Gloss every ticket id on first mention in a message: "PRJ-004 (add the retry budget)". Log every state
-transition each wave: launched, gated, bounced, escalated.
+Gloss every ticket id on first mention in a message: "PRJ-004 (add the retry budget)". Between waves,
+say in a line or two what launched and what came back. The run log, not the chat, is the record.
+
+### Run log
+
+`run`, `drive`, and `babysit` keep a log at `$PROJECT_DIR/reports/run-<YYYYMMDD-HHMM>.md`. At the start
+of the mode, resume the newest `run-*.md` if it has no `ended` line (a `/clear` mid-drive); otherwise
+create one whose first lines are the mode and the starting status of every live row
+(`$G list status`). Append with `printf ... >> "$LOG"`, one line per event, as it happens:
+
+```text
+14:02 SGS-004 review: REQUEST CHANGES -> rework (dice cap off by one; missing reroll test)
+14:31 SGS-004 acceptance-test: PASS -> tested
+14:50 batch SGS-004,SGS-009 tech-lead: opened #18, #19
+15:05 needs-you: #19 click Fight! with 10/0/5 vs 0/10/5 on the preview
+15:06 issue: auto mode blocked git worktree remove; left 2 scratch worktrees
+```
+
+Log every gate return and status change, every owner question or decision you need (`needs-you:`),
+and every problem with the factory itself (`issue:`): a blocked command, a workaround, an agent that
+could not do its job, leftovers on disk. When the mode ends, append `ended <HH:MM> <terminal
+condition>` and commit the log with the state.
+
+### Final summary
+
+When `run`, `drive`, or `babysit` returns to the user, build the message from the run log, not from
+memory, so it covers every pass of the session. Use these sections in this order, and omit a section
+that would be empty, except Needs you:
+
+1. **Headline**: one sentence on where things stand and whether the user is needed.
+2. **Needs you**: numbered, most urgent first. Each item names the PR or task, the decision or action,
+   and where to do it. With nothing open, write "Nothing."
+3. **PRs**: opened or changed this session, in stack order: link, task (glossed), merge risk, base.
+4. **Progress**: one line per task that moved, `<id> (<gloss>): <start status> -> <end status>`, with
+   a reason only for bounces and blocks.
+5. **Next**: what starts next and what it waits on.
+6. **Factory issues**: the `issue:` lines, one short bullet each, and the run log path.
+
+Everything above Factory issues fits in about 25 lines and contains no process narration: how an
+agent did its work, workarounds, and cleanup belong in Factory issues or the log.
 
 ## Commits
 
@@ -236,11 +274,12 @@ batch that opens PRs, without blocking on it.
 Terminal conditions:
 
 - **Human-stop**: tech-lead NEEDS HUMAN REVIEW, a cap hit, an owner question, a BLOCKER, a missing
-  prerequisite, or any design ambiguity. Report the task, findings, what was tried, and what the
-  human must decide. Leave the graph accurate.
-- **Drained**: no task is in a gate-eligible status and no batch is pending. Report the graph, PRs
-  opened this run, blocked tasks with reasons, and milestone coverage. A drained graph with uncovered
-  milestone criteria is not done: say which criteria need tickets (`milestone <id>`) or human action.
+  prerequisite, or any design ambiguity. In the final summary's Needs you, give the task, findings,
+  what was tried, and what the human must decide. Leave the graph accurate.
+- **Drained**: no task is in a gate-eligible status and no batch is pending. The final summary adds
+  blocked tasks with reasons and milestone coverage. A drained graph with uncovered milestone
+  criteria is not done: say under Needs you which criteria need tickets (`milestone <id>`) or human
+  action.
 
 A pass with no state change and no eligible work is drained. Never loop on an unchanged graph.
 

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The manager keeps a run log in `reports/run-<timestamp>.md` (gate returns, owner asks, factory
+  issues) and builds its final summary from it in a fixed order: headline, needs you, PRs,
+  progress, next, factory issues. Retro reads the logs' `issue:` lines.
 - PR bodies open with a merge-risk rating (low, medium, high, from stated factors) and up to three
   review-focus line ranges, or `No hotspots:` with a reason when none qualify.
 - The manager deletes the acceptance-test and suite worktrees (and the harness's scratch branch)

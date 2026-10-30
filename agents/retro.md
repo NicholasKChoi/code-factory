@@ -26,7 +26,8 @@ whole history. The manager may pass an explicit window.
    from humans. Ignore the author's own replies except as signals that a finding was accepted or
    declined.
 3. **Gate reports** in `$PROJECT_DIR/reports/` for the tickets in the window, when a ticket section
-   does not say enough.
+   does not say enough. **Run logs** (`reports/run-*.md`) in the window: every `issue:` line is a
+   factory-friction finding.
 4. **Graph history**: human-stops, cap hits, needs_spec bounces, rebase aborts, babysitter escalations
    and rerun tallies (`git -C "$FACTORY_DIR" log <sha>..HEAD --format='%h %s'`).
 5. **Prior retros** in `$PROJECT_DIR/retros/` so you can tell a new pattern from a repeat, and whether a
