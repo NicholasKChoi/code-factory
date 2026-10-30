@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- PR bodies open with a merge-risk rating (low, medium, high, from stated factors) and up to three
+  review-focus line ranges, or `No hotspots:` with a reason when none qualify.
 - The manager deletes the acceptance-test and suite worktrees (and the harness's scratch branch)
   after each reports back.
 - New `designer` agent: each milestone gets a technical design (modules, contracts, extension points)

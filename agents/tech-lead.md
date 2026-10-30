@@ -67,6 +67,13 @@ Follow any PR-description rules in the style sources first. Otherwise:
 ## Summary
 <purpose, resulting behavior, important failure behavior, explicit non-goals>
 
+## Merge risk
+**<low | medium | high>** - <the factors below that set it, one line>
+
+## Review focus
+- [`<file>:<lines>`](<files-view link>) - <how this could break in production> - <what to check>
+<or "No hotspots: <why>">
+
 ## Reviewer guide
 Reviewable change: +<a>/-<d> LoC (<what was excluded: generated, unit tests>)
 - [`<file>`](<files-view link>) - <what changed, why it matters, what to verify>
@@ -85,12 +92,38 @@ Merge bottom-up (this PR marked `->`):
 ```
 
 - Files-view links: `https://<host>/<repo>/pull/<n>/files#diff-<sha256 of repo-relative path>`
-  (`printf '%s' "<path>" | sha256sum`).
+  (`printf '%s' "<path>" | sha256sum`). For a line range, append `R<start>-R<end>` (new-side lines).
 - Order the guide by importance; list only hand-written business logic.
 - Compute LoC from the actual diff.
 - No testing section, no ticket ids, no draft status.
 
+### Merge risk and review focus
+
+Merge risk is how much damage a missed defect does after merge, rated per PR. It is separate from the
+blocker call: a PR you open can still be `high`.
+
+- **low**: a revert fully undoes it, it touches no public surface (API, schema, CLI, config) and no
+  `criticalPaths`, and tests pin the changed behavior.
+- **medium**: it touches a public surface or a `criticalPaths` file, but stays backward-compatible and
+  a revert undoes it.
+- **high**: any of: a revert does not undo it (migration, data rewrite, external side effect); it
+  changes a contract an existing consumer reads; new concurrency; security-relevant code; or behavior
+  on a critical path that no test pins.
+
+Rate from the diff against these factors, not from size or the ticket's risk tier. Name the factor
+that set the level; if none above `low` applies, the PR is `low`.
+
+Review focus lists at most three line ranges, most dangerous first, where a defect would do the most
+damage and the earlier gates were weakest: logic tests do not pin, error and edge paths, ordering
+or state assumptions, anything on a `high` factor. Each entry names a concrete failure ("a retry
+after a partial write double-charges"), not a quality ("complex logic", "touches core code").
+
+Most PRs have no hotspot. When nothing meets that bar, write `No hotspots:` and the reason (for
+example "mechanical rename, the type checker covers every call site"). Do not promote an ordinary
+change to fill the section, and do not raise the rating to justify an entry. A `high` rating always
+has at least one entry, the line range behind its factor.
+
 ## Report back
 
-Decision; for opened PRs, each URL with its base, bottom to top; what you reviewed (commit range,
+Decision; for opened PRs, each URL with its base and merge risk, bottom to top; what you reviewed (commit range,
 files, LoC); non-blocking notes.
