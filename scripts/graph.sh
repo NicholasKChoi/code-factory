@@ -5,6 +5,8 @@
 #   graph.sh <TASK-GRAPH.md> set <id> col=value ...    change cells of one row
 #   graph.sh <TASK-GRAPH.md> add id=<id> col=value ... append a row (unnamed cells stay empty)
 #   graph.sh <TASK-GRAPH.md> list [col ...]            print id and the named columns, tab-separated
+#   graph.sh <TASK-GRAPH.md> archive <id>              move the row to ARCHIVE.md beside the graph;
+#                                                      refused while a live row depends on it
 # Values may not contain "|" or newlines.
 set -euo pipefail
 
@@ -17,7 +19,7 @@ done
 
 id=""
 case $cmd in
-  get) [[ $# -eq 1 ]] || { echo "usage: get <id>" >&2; exit 1; }; id=$1; shift ;;
+  get|archive) [[ $# -eq 1 ]] || { echo "usage: $cmd <id>" >&2; exit 1; }; id=$1; shift ;;
   set) [[ $# -ge 2 ]] || { echo "usage: set <id> col=value ..." >&2; exit 1; }; id=$1; shift ;;
   add) for a in "$@"; do [[ $a == id=* ]] && id=${a#id=}; done
        [[ -n $id ]] || { echo "usage: add id=<id> col=value ..." >&2; exit 1; } ;;
@@ -26,8 +28,8 @@ case $cmd in
 esac
 
 args=$(printf '%s\037' "$@")
-tmp=$(mktemp)
-trap 'rm -f "$tmp"' EXIT
+tmp=$(mktemp) row=$(mktemp)
+trap 'rm -f "$tmp" "$row"' EXIT
 
 awk -v cmd="$cmd" -v id="$id" -v args="$args" '
 function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
@@ -85,6 +87,18 @@ END {
     split("", c); cells(line[found], c); apply(c); line[found] = render(c)
     total = NR
   }
+  if (cmd == "archive") {
+    if (!found) fail("no row: " id)
+    if ("dependsOn" in col) for (r = hdr + 2; r <= NR; r++) if ((r in isrow) && r != found) {
+      split("", c); cells(line[r], c)
+      if (c[col["status"]] ~ /^(integrated|superseded|discarded)$/) continue
+      nd = split(c[col["dependsOn"]], d, /[ ,]+/)
+      for (i = 1; i <= nd; i++) if (d[i] == id) fail("live row " c[1] " depends on " id)
+    }
+    print line[found] > rowout
+    for (r = found; r < NR; r++) line[r] = line[r + 1]
+    total = NR - 1
+  }
   if (cmd == "add") {
     if (found) fail("row exists: " id)
     for (i = 1; i <= ncol; i++) c[i] = ""
@@ -94,6 +108,14 @@ END {
     line[at + 1] = render(c); total = NR + 1
   }
   for (r = 1; r <= total; r++) print line[r] > out
-}' out="$tmp" "$file"
+}' out="$tmp" rowout="$row" "$file"
 
-if [[ $cmd == set || $cmd == add ]]; then cat "$tmp" > "$file"; fi
+if [[ $cmd == archive ]]; then
+  archive=$(dirname "$file")/ARCHIVE.md
+  if [[ ! -f $archive ]]; then
+    { printf '# Archive\n\nRetired task-graph rows. The ready-set scan ignores this file.\n\n'
+      awk '/^\| *id *\|/ { print; getline; print; exit }' "$file"; } > "$archive"
+  fi
+  cat "$row" >> "$archive"
+fi
+if [[ $cmd == set || $cmd == add || $cmd == archive ]]; then cat "$tmp" > "$file"; fi

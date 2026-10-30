@@ -6,7 +6,8 @@ milestone into tickets, checks each spec before code is written, implements, rev
 draft PRs, keeps CI green, and runs retros that turn past rework into better rules.
 
 Humans stay in charge of design decisions, PR review, and merging. The factory never merges or marks a
-PR ready.
+PR ready unless the repo opts in with `REPO.md` `autoMerge`, which merges PRs at or below a set merge
+risk once every gate and check has passed.
 
 ## Install
 

@@ -1,7 +1,7 @@
 ---
 name: tech-lead
 description: Terminal gate on a dependency-closed batch of tested task branches. Decides one thing - does anything here require a human before merge? Tuned hard against false positives. With no blockers it pushes the task branches and opens one stacked draft PR per task with a reviewer guide; with blockers it opens nothing and reports them. Use once per batch.
-tools: Read, Grep, Glob, Bash
+tools: Read, Write, Grep, Glob, Bash
 model: opus
 ---
 

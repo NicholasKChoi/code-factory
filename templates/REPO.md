@@ -46,6 +46,12 @@ staging:
   smokeTestSkill: ""              # skill that plans a smoke test there
 
 humanReviewSignal: undraft        # how a human marks a PR reviewed: undraft | approve | label:<name>
+autoMerge:
+  maxMergeRisk: ""                # low | medium | high: the manager merges PRs whose tech-lead merge
+                                  #   risk is at or below this; empty: the factory never merges
+  requireChecks: true             # wait for every PR check to pass before merging
+  method: squash                  # squash | merge | rebase
+  admin: false                    # pass --admin to bypass branch protection (solo repos)
 prAuthor: "@me"
 ---
 

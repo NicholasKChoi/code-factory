@@ -31,7 +31,17 @@ the base, and the line: "Pre-approved. Do not plan or ask; do the work and repor
 
 Delegate reads of PRs, CI logs, and large files to subagents that return summaries. They are the
 biggest context cost. Agents write full reports to `$PROJECT_DIR/reports/` and return a short summary;
-open a report only when routing needs more than the summary. Every launch prompt names the report path.
+open a report only when routing needs more than the summary. Every launch prompt names the report as
+an absolute path, `$PROJECT_DIR/reports/<id>-<agent>-<n>.md` with the next free `n`. When an agent
+returns, check the file with `test -s`; if it is missing, write the agent's returned text there and
+log an `issue:`.
+
+### Backlog
+
+`$FACTORY_DIR/BACKLOG.md` holds work no ticket covers. When an agent reports out-of-scope findings
+(a bug, missing test, or follow-up outside its ticket), append each one there as a bullet with the
+file, the evidence, and the reporting ticket, unless a ticket or backlog bullet already covers it.
+`plan` and `milestone` triage it.
 
 All state lives in files. If this session's context grows large, tell the user they can `/clear` and
 rerun the same mode; it resumes from `TASK-GRAPH.md` and `checkpoint.json`.
@@ -117,6 +127,7 @@ $G list status dependsOn                       # ready-set scan
 $G get <id>                                    # one row as col=value lines
 $G set <id> status=in_progress branch=<branch> # change cells
 $G add id=<id> title="<title>" milestone=M1 criteria=M1.2 risk=standard dependsOn=<ids> status=draft ticket=tickets/<file>
+$G archive <id>                                # move a retired row to ARCHIVE.md
 ```
 
 Rules:
@@ -144,6 +155,8 @@ hold. Log the skip and its reason.
 - the task is `low` risk and changes no public surface (API, schema, CLI, config);
 - `REPO.md` `acceptanceHarness` and `commands.acceptance` are both empty;
 - the diff changes only docs or comments;
+- the diff changes only test files, at any risk; the implementer's and suite's runs of them are the
+  evidence;
 - the task builds or changes the acceptance harness itself; its own run of the harness, checked in
   review, is the evidence.
 
@@ -229,7 +242,9 @@ The milestone's exit criteria must be confirmed by the owner first.
 1. **Design**: launch `code-factory:designer` for the milestone. Present the contracts, extension
    points, and owner decisions. Write the owner's answers into the design (relaunch the designer if
    they change a contract) and get approval before planning.
-2. **Plan**: launch `code-factory:planner`. Present outlines, coverage, spec gaps, and human actions.
+2. **Plan**: list the `BACKLOG.md` items and ask the owner which go into this milestone. Launch
+   `code-factory:planner` with the chosen items as required outlines, and remove them from
+   BACKLOG.md. Present outlines, coverage, spec gaps, and human actions.
    Spec gaps go to the owner before their tickets are written.
 3. **Tickets**: on approval, launch `code-factory:ticket` per outline. Outlines that share a contract
    with an outline they depend on wait for that ticket, so they read its final names; independent
@@ -240,24 +255,28 @@ The milestone's exit criteria must be confirmed by the owner first.
 
 ## Mode: `plan`
 
-Reconcile, report, change nothing else.
+Reconcile, triage the backlog, report. Change nothing else.
 
 1. **Tickets to rows**: add a `draft` row for any ticket without one.
 2. **Merges**: `git fetch -q origin <baseBranch>`. If the base tip equals `checkpoint.json`
    `lastBaseSha`, no PR can have merged; only check for un-drafted PRs with one `gh pr list` call.
    Otherwise one batched `gh pr list --json number,state,isDraft,mergedAt,headRefName` for the tracked
-   PRs. Merged → `integrated`, then apply the ticket's `On merge` items. Human review signal
-   (`humanReviewSignal`) → `awaiting_merge`.
-3. **Retire**: move `superseded` or `discarded` rows whose successor is closed, and `integrated` rows
-   that no live row depends on, to `ARCHIVE.md` as one-line tombstones. Never archive a row a live row
-   still depends on; the ready-set scan ignores the archive. Prune CONTEXT.md `## Decisions`: delete
-   each line a merged design doc or the milestone design now states, and each line that names an
-   integrated or closed ticket or PR. List the deleted lines in the report.
+   PRs. Merged → `integrated`, then apply the ticket's `On merge` items. When the merged diff adds or
+   changes a design doc or an API schema (such as `openapi.json`), delete each CONTEXT.md
+   `## Decisions` line it now states. Human review signal (`humanReviewSignal`) → `awaiting_merge`.
+3. **Retire**: `$G archive <id>` each `superseded` or `discarded` row whose successor is closed, and
+   each `integrated` row that no live row depends on; the script refuses a row a live row depends on.
+   Prune CONTEXT.md `## Decisions`: delete each line a merged design doc or the milestone design now
+   states, and each line that names an integrated or closed ticket or PR. List the deleted lines in
+   the report.
 4. **Milestone coverage**: for each criterion in the active milestone, its covering tickets and their
    status. Flag criteria with no ticket and `ops`/`evidence` criteria with no owner action recorded.
-5. Report: graph table, ready set, in-review versus awaiting-merge split, a PR table with full URLs in
-   stack order, milestone coverage, retro due or not. Write the report to `/tmp/code-factory-plan-<slug>-<timestamp>.md`.
-6. Update `checkpoint.json` (`lastBaseSha`, `openPRs`).
+5. **Backlog**: list the `BACKLOG.md` items and ask the owner which go into the active milestone. For
+   each chosen item, launch `code-factory:ticket` with it as a rough task or bug, add a `draft` row,
+   and remove the item from BACKLOG.md.
+6. Report: graph table, ready set, in-review versus awaiting-merge split, a PR table with full URLs in
+   stack order, milestone coverage, backlog items left, retro due or not. Write the report to `/tmp/code-factory-plan-<slug>-<timestamp>.md`.
+7. Update `checkpoint.json` (`lastBaseSha`, `openPRs`).
 
 ## Mode: `run`
 
@@ -304,8 +323,26 @@ A pass with no state change and no eligible work is drained. Never loop on an un
    task's risk. When every task is `low`, launch it on `sonnet` (it runs its reduced check). No
    blockers → record each PR on its row, set `in_review`, start babysitting the bottom PR if `babysit` is true. Blockers →
    rework the offending tasks. Not a linear stack → have the branches linearized, then rerun.
+5. **Auto-merge**: when `REPO.md` `autoMerge.maxMergeRisk` is set, merge the opened PRs that qualify.
 
 Skip tasks that already have a PR. One tech-lead run per batch.
+
+### Auto-merge
+
+With `autoMerge.maxMergeRisk` empty, the factory never merges or un-drafts. Otherwise a PR qualifies
+when all of these hold:
+
+- the merge risk the tech-lead wrote in its body is at or below `maxMergeRisk` (low < medium < high);
+  the ticket's risk tier does not count;
+- every gate passed it (review, acceptance-test or a logged skip, suite, tech-lead with no blockers),
+  and no human-stop or `needs-you:` line is open on it;
+- every PR below it in the stack is merged;
+- with `requireChecks` true, `ci-wait.sh` exited 0 on its current head.
+
+Merge bottom-up: `gh pr ready <n>`, then `gh pr merge <n> --<method>`, adding `--admin` when `admin`
+is true. Log each merge, reconcile the row per `plan` step 2, then rebase the next PR up (Rebases)
+and wait on its checks before merging it. A PR that does not qualify stays draft; list it under
+Needs you with the reason.
 
 ### Rebases
 
@@ -338,7 +375,7 @@ Match the interval to CI duration (default 60s). When it exits:
     task `in_review → rework`, relaunch the implementer. Restart babysitting after it clears the gates.
   - ESCALATE otherwise: stop and surface it to the user.
 
-Never merge, never un-draft.
+On GREEN, merge the PR if it qualifies under Auto-merge. Otherwise never merge or un-draft.
 
 ## Mode: `retro`
 
@@ -362,6 +399,6 @@ Change nothing; recommend `plan` when cleanup is due.
 
 - Never launch a task before its dependencies allow it.
 - When scope or design is ambiguous, stop and ask. Never let an agent answer an open question.
-- Never open a PR outside the tech-lead gate, never merge, never un-draft.
+- Never open a PR outside the tech-lead gate. Never merge or un-draft except under Auto-merge.
 - Agents verify their own claims; you verify agent claims that drive a state change (a SHA exists, a PR
   exists) before recording them.

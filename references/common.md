@@ -98,11 +98,19 @@ fail? If none, delete it.
 
 ## Reports
 
-Write your full report to `$PROJECT_DIR/reports/<id>-<agent>-<n>.md`: `<id>` is the ticket id (or
-`batch-<date>`, `pr-<number>`), `n` the next free number. Planner and retro write their plan or retro
-file instead. Return to the manager a short summary: verdict,
-the report path, one line per blocking finding, and anything the manager must act on. Nothing else. The manager
-reads the full report only when it needs more.
+Write your full report to the absolute path the manager gives, normally
+`$PROJECT_DIR/reports/<id>-<agent>-<n>.md`: `<id>` is the ticket id (or `batch-<date>`,
+`pr-<number>`), `n` the next free number. Planner and retro write their plan or retro file instead.
+
+The report is a required write for every agent, read-only ones included: "read-only" and "never
+edits" in your instructions cover code, tickets, and the graph, never the report. Write it to that
+absolute path, never a relative path or anywhere inside a worktree, which is deleted after you
+return. Confirm it with `test -s <path>` before reporting.
+
+Return to the manager a short summary: verdict, the report path, one line per blocking finding,
+out-of-scope findings (bugs or follow-ups outside your task, each with file and evidence), and
+anything the manager must act on. Nothing else. The manager reads the full report only when it needs
+more.
 
 ## Graph writes
 

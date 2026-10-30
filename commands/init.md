@@ -47,6 +47,8 @@ each came from:
 - CI behavior: required checks, typical CI duration, and flake notes if the repo documents any.
 - `babysit`: ask the user whether the factory should watch CI on the PRs it opens. Default true when
   CI runs GitHub Actions, false when there are no Actions workflows.
+- `autoMerge`: ask the user whether the factory may merge its own PRs, up to which merge risk, and
+  whether branch protection needs `--admin`. Default: `maxMergeRisk` empty (never merge).
 - `stacking`: `gh-stack` by default; GitHub stacked PRs need no per-repo setup. If `gh extension list`
   does not show `github/gh-stack`, offer `gh extension install github/gh-stack`; use `footer` only if
   the user declines.

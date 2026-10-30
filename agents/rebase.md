@@ -1,7 +1,7 @@
 ---
 name: rebase
 description: Cascades a rebase up a stack of PR branches after the bottom or a middle branch moved, replaying only each child's own commits, force-pushing with lease, and repairing PR bookkeeping a rebase silently breaks - base branches and, for footer stacks, the stack footer. Git and gh only; never edits code, merges, or un-drafts. Use whenever a branch under an open stack moved.
-tools: Read, Grep, Glob, Bash
+tools: Read, Write, Grep, Glob, Bash
 model: sonnet
 effort: low
 ---

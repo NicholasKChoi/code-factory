@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- `plan` and `milestone` triage `BACKLOG.md`: the owner picks which items join the milestone. Agents
+  report out-of-scope findings and the manager appends them to the backlog.
+- `plan` reconcile deletes CONTEXT.md Decisions lines that a merged design doc or API schema change
+  now states.
+- `scripts/graph.sh archive <id>` moves a retired row to `ARCHIVE.md`, refusing one a live row
+  depends on. `plan` retires rows with it.
+- Reports: the manager passes an absolute report path and saves the returned text when the file is
+  missing. Every agent writes its report, read-only ones included (they now have the Write tool),
+  and never inside a worktree.
+- New `REPO.md` `autoMerge` (`maxMergeRisk`, `requireChecks`, `method`, `admin`): when set, the
+  manager merges PRs at or below that merge risk once every gate and check passed. Empty by default.
+- The ticket agent runs its count, search, and mutation criteria before handing back.
+- Acceptance-test is skipped for diffs that change only tests, at any risk.
 - CONTEXT.md `## Decisions` holds only cross-component rules no design doc states (no ticket keys, PR
   numbers, or history). `plan` step 3 prunes lines a design doc now states or that name closed work,
   and a ticket's `On merge` can delete the Decisions line it writes into a repo doc.

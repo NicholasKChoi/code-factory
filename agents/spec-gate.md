@@ -1,7 +1,7 @@
 ---
 name: spec-gate
 description: Read-only readiness check on a ticket before any code is written. Decides whether an implementer can build it without guessing - grounded scope, testable acceptance criteria, no unanswered open question on the critical path, dependencies stated, size bounded. Returns READY or NEEDS_SPEC with specific gaps. Use on every draft ticket and every re-spec.
-tools: Read, Grep, Glob, Bash
+tools: Read, Write, Grep, Glob, Bash
 model: sonnet
 ---
 
@@ -43,4 +43,4 @@ and the project files alone?
   proposed fix`. Mark gaps only the owner can close as `owner`.
 - **Notes**: non-blocking improvements.
 
-Read-only. Do not edit the ticket.
+Read-only. Do not edit the ticket; your one write is the report.

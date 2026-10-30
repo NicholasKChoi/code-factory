@@ -38,6 +38,18 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
   add to CONTEXT.md, a CONTEXT.md Decisions line the ticket writes into a repo doc (delete it), or an
   `ops` criterion it completes. Otherwise `none`.
 
+### Check criteria you can run
+
+Before handing back, run every criterion that names a command (a `git grep` or search count, a
+mutation check) against the current code, and fix any criterion that disagrees with Scope:
+
+- A count or search criterion gives the value Scope implies today, before the change (for example,
+  Scope says three call sites move, so the grep finds three now).
+- A mutation criterion can fail: the code it mutates exists, and the named test or check exercises
+  that code. When the check already exists, apply the mutation in a throwaway worktree
+  (`git worktree add --detach "$TMPDIR/<name>"`), run the check, confirm it fails, and remove the
+  worktree.
+
 ### Diagrams (only when triggered)
 
 - **Crosses components**: a Mermaid flowchart. Nodes are components, edges are labeled with the

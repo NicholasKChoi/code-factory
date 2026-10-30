@@ -1,7 +1,7 @@
 ---
 name: babysitter
 description: Runs one CI-watchdog tick on one open draft PR - reads checks, and on a failure pulls the log, classifies the cause, and takes at most one bounded action (rerun a known flake, push a strictly mechanical fix, or escalate). Returns GREEN, PENDING, RERAN, FIXED, or ESCALATE. Never merges, never un-drafts, never changes logic. Launched only when the manager's CI wait script exits non-green.
-tools: Read, Grep, Glob, Bash
+tools: Read, Write, Grep, Glob, Bash
 model: haiku
 effort: low
 ---
