@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- New per-project question board `QUESTIONS.md` (`templates/QUESTIONS.md`) and `bot/board.py` to
+  read and edit it (`list`, `get`, `add`, `set`, `answer`, `delete`). Writes are locked and atomic,
+  ids are never reused, and an answer from a stale thread or for a deleted item is refused. It is the
+  base for the Discord question bot; the manager does not use it yet. Tests:
+  `python3 -m unittest discover -s bot/tests`.
 - New `REPO.md` `questionResearch` (`none | low | medium | high`, default `none`) and `research`
   agent: before asking the owner a decision question, the manager runs one researcher per question
   (low: repo only on haiku; medium: adds web on sonnet; high: adds extended search and scratch

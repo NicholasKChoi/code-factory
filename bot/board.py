@@ -1,0 +1,272 @@
+#!/usr/bin/env python3
+"""Reads and edits a project's QUESTIONS.md board (format: templates/QUESTIONS.md).
+
+Usage:
+  board.py <QUESTIONS.md> list                      id, kind, state, blocks, question; tab-separated
+  board.py <QUESTIONS.md> get <id>                  fields as key=value lines, then body and answer
+  board.py <QUESTIONS.md> add question=<q> key=value ...
+                                                    append an item, body from stdin; prints the id
+  board.py <QUESTIONS.md> set <id> key=value ...    change fields of one item (empty value deletes)
+  board.py <QUESTIONS.md> answer <id> <source> [thread]
+                                                    record the answer from stdin; prints set,
+                                                    unchanged, or gone
+  board.py <QUESTIONS.md> delete <id>               remove an item once its answer is routed
+
+Every write holds a lock beside the system temp dir and replaces the file atomically, so the bot and
+the manager's scripts never interleave. Field values may not contain newlines.
+"""
+import hashlib
+import os
+import re
+import sys
+import tempfile
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+
+HEADING = re.compile(r"^## (Q\d+): (.*)$", re.M)
+FIELD = re.compile(r"^([a-z]+): ?(.*)$")
+ANSWER = re.compile(r"^### Answer[ \t]*\n?", re.M)
+NEXT = re.compile(r"^next: Q(\d+)[ \t]*$", re.M)
+FIELD_ORDER = ["kind", "blocks", "options", "recommendation", "research", "thread", "answered"]
+
+
+@dataclass
+class Item:
+    id: str
+    question: str
+    fields: dict = field(default_factory=dict)
+    body: str = "\n"
+    answer_raw: str | None = None
+    raw: str | None = None  # source text; None once edited, so render rebuilds it
+
+    @property
+    def answer(self):
+        return (self.answer_raw or "").strip()
+
+    def render(self):
+        if self.raw is not None:
+            return self.raw
+        out = f"## {self.id}: {self.question}\n"
+        out += "".join(f"{k}: {v}\n" for k, v in self.fields.items())
+        out += self.body if self.body.strip() else "\n"
+        out += "### Answer\n" + (self.answer_raw or "")
+        return out.rstrip("\n") + "\n\n"
+
+
+@dataclass
+class Board:
+    preamble: str
+    items: list
+
+    def get(self, qid):
+        return next((i for i in self.items if i.id == qid), None)
+
+    def render(self):
+        text = self.preamble + "".join(i.render() for i in self.items)
+        return text.rstrip("\n") + "\n"
+
+
+def parse(text):
+    heads = list(HEADING.finditer(text))
+    if not heads:
+        return Board(text, [])
+    items = []
+    for n, m in enumerate(heads):
+        end = heads[n + 1].start() if n + 1 < len(heads) else len(text)
+        items.append(parse_item(m.group(1), m.group(2), text[m.start():end]))
+    return Board(text[:heads[0].start()], items)
+
+
+def parse_item(qid, question, chunk):
+    lines = chunk.splitlines(keepends=True)[1:]
+    fields = {}
+    while lines and (m := FIELD.match(lines[0].rstrip("\n"))):
+        fields[m.group(1)] = m.group(2).strip()
+        lines.pop(0)
+    rest = "".join(lines)
+    m = ANSWER.search(rest)
+    body, answer_raw = (rest[:m.start()], rest[m.end():]) if m else (rest, None)
+    return Item(qid, question.strip(), fields, body, answer_raw, raw=chunk)
+
+
+def check_value(v):
+    if "\n" in v or "\r" in v:
+        raise ValueError(f"value may not contain a newline: {v!r}")
+
+
+def ordered(fields):
+    known = [k for k in FIELD_ORDER if k in fields]
+    return {k: fields[k] for k in known + [k for k in fields if k not in FIELD_ORDER]}
+
+
+def add(board, question, fields, body=""):
+    check_value(question)
+    for v in fields.values():
+        check_value(v)
+    m = NEXT.search(board.preamble)
+    used = [int(i.id[1:]) for i in board.items]
+    n = max([int(m.group(1)) if m else 1] + [u + 1 for u in used])
+    qid = f"Q{n}"
+    if m:
+        board.preamble = board.preamble[:m.start()] + f"next: Q{n + 1}" + board.preamble[m.end():]
+    else:
+        board.preamble = board.preamble.rstrip("\n") + f"\n\nnext: Q{n + 1}\n"
+    if not board.preamble.endswith("\n\n"):
+        board.preamble = board.preamble.rstrip("\n") + "\n\n"
+    body = body.strip("\n")
+    item = Item(qid, question.strip(), ordered({k: v for k, v in fields.items() if v}),
+                f"\n{body}\n\n" if body else "\n", "", raw=None)
+    if board.items and board.items[-1].raw is not None:
+        board.items[-1].raw = board.items[-1].raw.rstrip("\n") + "\n\n"
+    board.items.append(item)
+    return qid
+
+
+def set_fields(board, qid, fields):
+    item = board.get(qid)
+    if item is None:
+        raise KeyError(qid)
+    for v in fields.values():
+        check_value(v)
+    new = dict(item.fields)
+    for k, v in fields.items():
+        if v:
+            new[k] = v
+        else:
+            new.pop(k, None)
+    if new != item.fields:
+        item.fields = ordered(new)
+        item.raw = None
+
+
+def escape_answer(text):
+    # A reply line starting with "#" could read as the next item's heading; "\#" renders the same.
+    return "\n".join("\\" + l if l.lstrip().startswith("#") else l for l in text.strip().splitlines())
+
+
+def set_answer(board, qid, text, source, thread=None, now=None):
+    """Records the owner's answer. Returns "set", "unchanged", or "gone".
+
+    "gone" means the item was deleted, or its id now belongs to a different thread, so a late
+    reply in an old thread never answers a newer question.
+    """
+    item = board.get(qid)
+    if item is None or (thread and item.fields.get("thread") not in (None, "", thread)):
+        return "gone"
+    text = escape_answer(text)
+    check_value(source)
+    if item.answer == text:
+        return "unchanged"
+    when = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%MZ")
+    fields = dict(item.fields, answered=f"{when} {source}")
+    if thread:
+        fields["thread"] = thread
+    item.fields = ordered(fields)
+    item.answer_raw = text + "\n"
+    item.raw = None
+    return "set"
+
+
+def delete(board, qid):
+    item = board.get(qid)
+    if item is None:
+        raise KeyError(qid)
+    board.items.remove(item)
+
+
+@contextmanager
+def locked(path):
+    import fcntl
+    key = hashlib.sha1(os.path.realpath(path).encode()).hexdigest()[:16]
+    with open(os.path.join(tempfile.gettempdir(), f"code-factory-board-{key}.lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def update(path, fn):
+    """Applies fn(board) under the lock and writes only when the text changed. Returns fn's result."""
+    with locked(path):
+        with open(path) as f:
+            text = f.read()
+        board = parse(text)
+        result = fn(board)
+        new = board.render()
+        if new != text:
+            fd, tmp = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(path)), prefix=".board-")
+            try:
+                with os.fdopen(fd, "w") as f:
+                    f.write(new)
+                os.chmod(tmp, os.stat(path).st_mode & 0o777)
+                os.replace(tmp, path)
+            except BaseException:
+                os.unlink(tmp)
+                raise
+        return result
+
+
+def pairs(args):
+    out = {}
+    for a in args:
+        k, sep, v = a.partition("=")
+        if not sep:
+            raise ValueError(f"expected key=value: {a}")
+        out[k] = v
+    return out
+
+
+def main(argv):
+    if len(argv) < 2:
+        print(__doc__.strip(), file=sys.stderr)
+        return 1
+    path, cmd, args = argv[0], argv[1], argv[2:]
+    if not os.path.isfile(path):
+        print(f"no such file: {path}", file=sys.stderr)
+        return 1
+    try:
+        if cmd == "list":
+            with open(path) as f:
+                for i in parse(f.read()).items:
+                    state = "answered" if i.answer else "open"
+                    print("\t".join([i.id, i.fields.get("kind", ""), state,
+                                     i.fields.get("blocks", ""), i.question]))
+        elif cmd == "get" and len(args) == 1:
+            with open(path) as f:
+                item = parse(f.read()).get(args[0])
+            if item is None:
+                raise KeyError(args[0])
+            print(f"question={item.question}")
+            for k, v in item.fields.items():
+                print(f"{k}={v}")
+            print(f"--- body\n{item.body.strip()}\n--- answer\n{item.answer}")
+        elif cmd == "add" and args:
+            kv = pairs(args)
+            question = kv.pop("question", "")
+            if not question:
+                raise ValueError("add needs question=<text>")
+            body = "" if sys.stdin.isatty() else sys.stdin.read()
+            print(update(path, lambda b: add(b, question, kv, body)))
+        elif cmd == "set" and len(args) >= 2:
+            update(path, lambda b: set_fields(b, args[0], pairs(args[1:])))
+        elif cmd == "answer" and len(args) in (2, 3):
+            text = sys.stdin.read()
+            if not text.strip():
+                raise ValueError("answer text on stdin is empty")
+            thread = args[2] if len(args) == 3 else None
+            print(update(path, lambda b: set_answer(b, args[0], text, args[1], thread)))
+        elif cmd == "delete" and len(args) == 1:
+            update(path, lambda b: delete(b, args[0]))
+        else:
+            print(f"unknown command or wrong arguments: {cmd}", file=sys.stderr)
+            return 1
+    except KeyError as e:
+        print(f"no such item: {e.args[0]}", file=sys.stderr)
+        return 1
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

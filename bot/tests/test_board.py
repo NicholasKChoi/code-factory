@@ -1,0 +1,212 @@
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from datetime import datetime, timezone
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import board  # noqa: E402
+
+ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
+TEMPLATE = os.path.join(ROOT, "templates", "QUESTIONS.md")
+SCRIPT = os.path.join(ROOT, "bot", "board.py")
+NOW = datetime(2026, 10, 30, 14, 2, tzinfo=timezone.utc)
+
+
+def read(path):
+    with open(path) as f:
+        return f.read()
+
+SAMPLE = """# Sim: Questions
+
+Intro text.
+
+next: Q8
+
+## Q6: Who builds automatic houses?
+kind: decision
+blocks: M2
+options: A) 1 from wood | B) 1 from food
+recommendation: A: wood is idle early
+research: reports/M2-research-2.md
+
+Houses are placed automatically.
+Keep  odd   spacing here.
+
+### Answer
+
+## Q7: Gather-rate convention
+kind: decision
+blocks: M2, SGS-014
+thread: 111
+
+Why it matters.
+
+### Answer
+B
+"""
+
+
+class Parse(unittest.TestCase):
+    def test_roundtrip_is_exact(self):
+        self.assertEqual(board.parse(SAMPLE).render(), SAMPLE)
+
+    def test_template_roundtrips_and_has_no_items(self):
+        text = read(TEMPLATE)
+        b = board.parse(text)
+        self.assertEqual(b.items, [])
+        self.assertEqual(b.render(), text)
+
+    def test_fields_body_answer(self):
+        b = board.parse(SAMPLE)
+        q6, q7 = b.items
+        self.assertEqual(q6.question, "Who builds automatic houses?")
+        self.assertEqual(q6.fields["options"], "A) 1 from wood | B) 1 from food")
+        self.assertIn("Keep  odd   spacing here.", q6.body)
+        self.assertEqual(q6.answer, "")
+        self.assertEqual(q7.answer, "B")
+        self.assertEqual(q7.fields["thread"], "111")
+
+
+class Edit(unittest.TestCase):
+    def test_answer_touches_only_its_item(self):
+        b = board.parse(SAMPLE)
+        self.assertEqual(board.set_answer(b, "Q6", "A", "discord", "222", NOW), "set")
+        out = b.render()
+        q7_start = SAMPLE.index("## Q7")
+        self.assertTrue(out.endswith(SAMPLE[q7_start:]))
+        self.assertTrue(out.startswith(SAMPLE[:SAMPLE.index("## Q6")]))
+        q6 = board.parse(out).get("Q6")
+        self.assertEqual(q6.answer, "A")
+        self.assertEqual(q6.fields["answered"], "2026-10-30T14:02Z discord")
+        self.assertEqual(q6.fields["thread"], "222")
+        self.assertIn("Keep  odd   spacing here.", q6.body)
+
+    def test_same_answer_twice_is_unchanged(self):
+        b = board.parse(SAMPLE)
+        board.set_answer(b, "Q6", "A", "discord", now=NOW)
+        once = b.render()
+        later = datetime(2026, 10, 31, tzinfo=timezone.utc)
+        self.assertEqual(board.set_answer(b, "Q6", "A", "discord", now=later), "unchanged")
+        self.assertEqual(b.render(), once)
+
+    def test_revised_answer_replaces(self):
+        b = board.parse(SAMPLE)
+        self.assertEqual(board.set_answer(b, "Q7", "A after all", "discord", "111", NOW), "set")
+        self.assertEqual(board.parse(b.render()).get("Q7").answer, "A after all")
+
+    def test_multiline_answer_with_headings_stays_one_item(self):
+        b = board.parse(SAMPLE)
+        text = "Option B.\n\n## Q99: not a question\n### Answer\nsecond paragraph"
+        board.set_answer(b, "Q6", text, "discord", now=NOW)
+        again = board.parse(b.render())
+        self.assertEqual([i.id for i in again.items], ["Q6", "Q7"])
+        self.assertIn("second paragraph", again.get("Q6").answer)
+        self.assertIn("\\## Q99", again.get("Q6").answer)
+        self.assertEqual(again.get("Q7").answer, "B")
+
+    def test_deleted_question_is_gone(self):
+        b = board.parse(SAMPLE)
+        board.delete(b, "Q6")
+        self.assertEqual(board.set_answer(b, "Q6", "A", "discord", now=NOW), "gone")
+        self.assertEqual([i.id for i in board.parse(b.render()).items], ["Q7"])
+
+    def test_reply_from_another_thread_is_gone(self):
+        b = board.parse(SAMPLE)
+        self.assertEqual(board.set_answer(b, "Q7", "A", "discord", "999", NOW), "gone")
+        self.assertEqual(b.render(), SAMPLE)
+
+    def test_add_uses_next_and_never_reuses_ids(self):
+        b = board.parse(SAMPLE)
+        board.delete(b, "Q7")
+        qid = board.add(b, "Which triggers in v1?", {"kind": "decision", "blocks": "M2"}, "Body.")
+        self.assertEqual(qid, "Q8")
+        out = board.parse(b.render())
+        self.assertEqual([i.id for i in out.items], ["Q6", "Q8"])
+        self.assertIn("next: Q9", out.preamble)
+        self.assertEqual(out.get("Q8").body.strip(), "Body.")
+        self.assertEqual(board.parse(out.render()).render(), out.render())
+
+    def test_add_to_template(self):
+        b = board.parse(read(TEMPLATE))
+        self.assertEqual(board.add(b, "First?", {"kind": "confirmation"}), "Q1")
+        self.assertEqual(board.add(b, "Second?", {"kind": "decision"}), "Q2")
+        out = board.parse(b.render())
+        self.assertEqual([i.id for i in out.items], ["Q1", "Q2"])
+        self.assertIn("next: Q3", out.preamble)
+
+    def test_set_field_and_delete_field(self):
+        b = board.parse(SAMPLE)
+        board.set_fields(b, "Q7", {"thread": "", "research": "reports/x.md"})
+        q7 = board.parse(b.render()).get("Q7")
+        self.assertNotIn("thread", q7.fields)
+        self.assertEqual(list(q7.fields), ["kind", "blocks", "research"])
+
+    def test_newline_in_field_is_refused(self):
+        b = board.parse(SAMPLE)
+        with self.assertRaises(ValueError):
+            board.set_fields(b, "Q6", {"blocks": "M2\nM3"})
+        with self.assertRaises(ValueError):
+            board.add(b, "two\nlines", {})
+
+
+class File(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.path = os.path.join(self.dir, "QUESTIONS.md")
+        with open(self.path, "w") as f:
+            f.write(SAMPLE)
+
+    def tearDown(self):
+        shutil.rmtree(self.dir)
+
+    def run_cli(self, *args, stdin=""):
+        return subprocess.run([sys.executable, SCRIPT, self.path, *args], input=stdin,
+                              capture_output=True, text=True)
+
+    def test_noop_update_leaves_file_alone(self):
+        before = os.stat(self.path).st_mtime_ns
+        board.update(self.path, lambda b: board.set_answer(b, "Q7", "B", "discord", "111"))
+        self.assertEqual(os.stat(self.path).st_mtime_ns, before)
+
+    def test_concurrent_answers_all_land(self):
+        def answer(qid, text):
+            board.update(self.path, lambda b: board.set_answer(b, qid, text, "discord"))
+
+        threads = [threading.Thread(target=answer, args=(q, t))
+                   for q, t in [("Q6", "A"), ("Q7", "A"), ("Q6", "A")]]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        b = board.parse(read(self.path))
+        self.assertEqual((b.get("Q6").answer, b.get("Q7").answer), ("A", "A"))
+        self.assertEqual(os.listdir(self.dir), ["QUESTIONS.md"])
+
+    def test_cli_flow(self):
+        r = self.run_cli("add", "question=Pinned patch or several?", "kind=decision",
+                         "blocks=M2", stdin="Patches change numbers.\n")
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "Q8"), r.stderr)
+        self.assertEqual(self.run_cli("set", "Q8", "thread=333").returncode, 0)
+        r = self.run_cli("answer", "Q8", "discord", "333", stdin="One pinned patch.\n")
+        self.assertEqual(r.stdout.strip(), "set", r.stderr)
+        r = self.run_cli("list")
+        self.assertIn("Q8\tdecision\tanswered\tM2\tPinned patch or several?", r.stdout)
+        r = self.run_cli("get", "Q8")
+        self.assertIn("thread=333", r.stdout)
+        self.assertIn("One pinned patch.", r.stdout)
+        self.assertEqual(self.run_cli("delete", "Q8").returncode, 0)
+        self.assertEqual(self.run_cli("answer", "Q8", "discord", stdin="x").stdout.strip(), "gone")
+
+    def test_cli_errors(self):
+        self.assertEqual(self.run_cli("get", "Q42").returncode, 1)
+        self.assertEqual(self.run_cli("set", "Q6", "nokey").returncode, 1)
+        self.assertEqual(self.run_cli("answer", "Q6", "discord", stdin="  ").returncode, 1)
+        self.assertEqual(self.run_cli("bogus").returncode, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
