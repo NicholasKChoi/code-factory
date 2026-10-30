@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Every agent stops the servers and browsers it starts before reporting back, kills spawned process
+  groups, and bounds waits with `timeout` (`references/common.md` `## Processes`).
 - The manager keeps a run log in `reports/run-<timestamp>.md` (gate returns, owner asks, factory
   issues) and builds its final summary from it in a fixed order: headline, needs you, PRs,
   progress, next, factory issues. Each PR in it carries the tech-lead's merge risk and review focus.

@@ -46,6 +46,19 @@ Never claim you ran a command, launched an agent, or saw a result you did not.
   `git checkout --detach origin/<branch>` instead of checking it out by name.
 - Never use bare `git stash`. The stash stack is shared across worktrees.
 
+## Processes
+
+- Stop every process you start (dev server, preview, Playwright or browser, watcher, database)
+  before you report back, on failure paths too. A leftover server holds its port and stalls the
+  next agent's run.
+- Start a long-running process in the background, record its PID (`cmd > "$LOG" 2>&1 & PID=$!`),
+  and `kill $PID` when done. When the tool spawns children (`next dev`, `npm run`), start it with
+  `setsid` and kill the process group: `kill -- -$PID`.
+- Prefer a harness that starts and stops its own server (Playwright `webServer`) over starting one
+  by hand.
+- Bound every wait on a server or test with `timeout`. Never block on a process that does not exit.
+- Before reporting, confirm nothing you started still runs or listens on a port.
+
 ## Shipped-artifact hygiene
 
 Code, tests, log lines, commit messages, and PR descriptions are read by people without factory
