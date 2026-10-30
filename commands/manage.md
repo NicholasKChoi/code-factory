@@ -70,13 +70,16 @@ that would be empty, except Needs you:
 1. **Headline**: one sentence on where things stand and whether the user is needed.
 2. **Needs you**: numbered, most urgent first. Each item names the PR or task, the decision or action,
    and where to do it. With nothing open, write "Nothing."
-3. **PRs**: opened or changed this session, in stack order: link, task (glossed), merge risk, base.
+3. **PRs**: opened or changed this session, in stack order: link, task (glossed), base, then the
+   tech-lead's risk summary for that PR as written in its body: the merge-risk level and its factor,
+   and each Review focus entry (linked line range, how it could break, what to check) or its
+   `No hotspots:` line.
 4. **Progress**: one line per task that moved, `<id> (<gloss>): <start status> -> <end status>`, with
    a reason only for bounces and blocks.
 5. **Next**: what starts next and what it waits on.
 6. **Factory issues**: the `issue:` lines, one short bullet each, and the run log path.
 
-Everything above Factory issues fits in about 25 lines and contains no process narration: how an
+Everything above Factory issues, apart from the PR risk summaries, fits in about 25 lines and contains no process narration: how an
 agent did its work, workarounds, and cleanup belong in Factory issues or the log.
 
 ## Commits

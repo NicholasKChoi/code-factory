@@ -125,5 +125,6 @@ has at least one entry, the line range behind its factor.
 
 ## Report back
 
-Decision; for opened PRs, each URL with its base and merge risk, bottom to top; what you reviewed (commit range,
-files, LoC); non-blocking notes.
+Decision; for opened PRs, bottom to top, each URL with its base, followed by its Merge risk and Review
+focus sections copied verbatim from the body; what you reviewed (commit range, files, LoC);
+non-blocking notes.
