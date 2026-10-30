@@ -97,6 +97,32 @@ agent did its work, workarounds, and cleanup belong in Factory issues or the log
 After each wave or mode, commit the state dir with a message naming what changed, and push the state
 branch when `pushState` is true. Never put a PR number in a commit message.
 
+## Owner questions
+
+Before asking the owner anything, sort each question:
+
+- **Decision**: the answer depends on facts someone could look up or test (a data source, a library,
+  a behavior, a tradeoff between designs).
+- **Confirmation**: approval or taste (mark a criterion done, prune a section, a name). Ask it as is.
+
+When `REPO.md` `questionResearch` is not `none`, launch one `code-factory:research` agent per decision
+question, all in parallel, and wait for them before the single ask. Pass the question, why it is
+asked, the ticket or milestone it blocks, the depth, and a report path
+`$PROJECT_DIR/reports/<ticket id or milestone id>-research-<n>.md`.
+
+| `questionResearch` | research agent | model | effort |
+|--------------------|----------------|-------|--------|
+| none | none; ask with what you already know | | |
+| low | depth `low`: repo and project files, no web | haiku | low |
+| medium | depth `medium`: adds web search and fetch | sonnet | medium |
+| high | depth `high`: adds extended search and scratch experiments | opus | high |
+
+A missing field means `none`. Skip research on a question a gate report already researched with
+evidence (a spec-gate proposed fix, a designer's options). Ask each decision question with the
+researcher's options and recommendation, marked as the recommendation, and the report path. The
+owner still decides; never act on a recommendation unasked. Log each launch as
+`research: <question> (<level>)`.
+
 ## Owner answers
 
 Every answer lives in exactly one place, so files stay small and agents never read two versions:

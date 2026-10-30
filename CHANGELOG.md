@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- New `REPO.md` `questionResearch` (`none | low | medium | high`, default `none`) and `research`
+  agent: before asking the owner a decision question, the manager runs one researcher per question
+  (low: repo only on haiku; medium: adds web on sonnet; high: adds extended search and scratch
+  experiments on opus) and asks with its options and recommendation. Confirmations are asked as is.
 - `plan` and `milestone` triage `BACKLOG.md`: the owner picks which items join the milestone. Agents
   report out-of-scope findings and the manager appends them to the backlog.
 - `plan` reconcile deletes CONTEXT.md Decisions lines that a merged design doc or API schema change

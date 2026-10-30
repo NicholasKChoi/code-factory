@@ -120,6 +120,7 @@ flowchart LR
 | babysitter | classifies a red CI run: rerun a flake, push a mechanical fix, or escalate (off with `babysit: false`) |
 | rebase | cascades a rebase up a stack and repairs PR bases, footers, or native stack links |
 | retro | history mining and improvement proposals |
+| research | options and a recommendation for one owner question, at the `REPO.md` `questionResearch` depth |
 
 ## Developing
 

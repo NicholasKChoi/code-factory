@@ -49,6 +49,9 @@ each came from:
   CI runs GitHub Actions, false when there are no Actions workflows.
 - `autoMerge`: ask the user whether the factory may merge its own PRs, up to which merge risk, and
   whether branch protection needs `--admin`. Default: `maxMergeRisk` empty (never merge).
+- `questionResearch`: ask the user how much research the factory should do on each decision question
+  before asking it: `none`, `low` (repo only, haiku), `medium` (adds web, sonnet), or `high` (adds
+  experiments, opus). Default: `none`.
 - `stacking`: `gh-stack` by default; GitHub stacked PRs need no per-repo setup. If `gh extension list`
   does not show `github/gh-stack`, offer `gh extension install github/gh-stack`; use `footer` only if
   the user declines.

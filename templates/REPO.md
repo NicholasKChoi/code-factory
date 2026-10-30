@@ -45,6 +45,9 @@ staging:
   name: ""                        # environment merged behavior is validated in, if any
   smokeTestSkill: ""              # skill that plans a smoke test there
 
+questionResearch: none            # none | low | medium | high: how much research the manager runs on
+                                  #   each owner decision question before asking it (manage.md
+                                  #   "Owner questions")
 humanReviewSignal: undraft        # how a human marks a PR reviewed: undraft | approve | label:<name>
 autoMerge:
   maxMergeRisk: ""                # low | medium | high: the manager merges PRs whose tech-lead merge
