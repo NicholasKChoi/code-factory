@@ -35,7 +35,8 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
 - Set `Risk` per the template's definitions. When in doubt, pick the higher tier.
 - Set `On merge` when merging the ticket changes what the factory should run or know: a new
   `REPO.md` command (`commands.unit`, `commands.acceptance`, `acceptanceHarness`), a design doc to
-  add to CONTEXT.md, or an `ops` criterion it completes. Otherwise `none`.
+  add to CONTEXT.md, a CONTEXT.md Decisions line the ticket writes into a repo doc (delete it), or an
+  `ops` criterion it completes. Otherwise `none`.
 
 ### Diagrams (only when triggered)
 

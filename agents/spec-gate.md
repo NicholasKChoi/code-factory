@@ -32,7 +32,7 @@ and the project files alone?
 9. **Decisions.** The body agrees with CONTEXT.md Decisions and the design. A question the owner has
    answered no longer appears in Open questions or as an undecided point in the body.
 10. **On merge.** A ticket that adds a command, harness, or design doc the factory should use names it
-   under `On merge`.
+   under `On merge`, as does one that writes a CONTEXT.md Decisions rule into a repo doc.
 11. **Risk.** The ticket's `Risk` matches the definitions in the ticket template. Any `strongModelTriggers`
    item or `criticalPaths` glob means `high`. An understated risk is a gap.
 

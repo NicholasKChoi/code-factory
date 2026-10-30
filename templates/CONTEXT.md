@@ -19,9 +19,9 @@
 
 ## Decisions
 
-<!-- Owner answers that apply project-wide, one line each with the date. Answers about one ticket go
-     into that ticket; answers about contracts go into the milestone design. Delete a line once a design
-     doc in the repo states it. -->
+<!-- Owner answers that span components and that no design doc states, one line each with the date.
+     Answers about one ticket go into that ticket; answers about contracts go into the milestone
+     design. No ticket keys, PR numbers, or history. `plan` deletes a line once a design doc states it. -->
 
 ## Open questions
 

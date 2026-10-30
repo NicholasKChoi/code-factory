@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- CONTEXT.md `## Decisions` holds only cross-component rules no design doc states (no ticket keys, PR
+  numbers, or history). `plan` step 3 prunes lines a design doc now states or that name closed work,
+  and a ticket's `On merge` can delete the Decisions line it writes into a repo doc.
 - Every agent stops the servers and browsers it starts before reporting back, kills spawned process
   groups, and bounds waits with `timeout` (`references/common.md` `## Processes`).
 - The manager keeps a run log in `reports/run-<timestamp>.md` (gate returns, owner asks, factory

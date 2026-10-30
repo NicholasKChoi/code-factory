@@ -97,7 +97,8 @@ Every answer lives in exactly one place, so files stay small and agents never re
 - **Affects a contract or seam**: relaunch `code-factory:designer` with the change, then re-spec every
   ticket that uses a changed contract.
 - **Affects the whole project**: one line in CONTEXT.md `## Decisions`, then re-spec the tickets it
-  changes. Delete the line once a design doc in the repo states the rule.
+  changes. Only a rule that spans components and that no design doc states goes there; never a ticket
+  key, PR number, contract field, or record of what happened. `plan` step 3 prunes the section.
 
 When the answers touch several tickets, collect them all first, then launch the re-specs together,
 then spec-gate. Never message a running agent to change its task; let it finish and re-spec.
@@ -165,8 +166,9 @@ implementer resumes on the existing branch.
 ### On merge
 
 A ticket's `On merge` field lists state-dir updates that become true when its PR merges, for example
-`REPO.md commands.unit: npm test`. When a row moves to `integrated`, apply each one, mark the
-milestone criteria it satisfies, and include them in that wave's state commit.
+`REPO.md commands.unit: npm test` or `CONTEXT.md Decisions: delete "<line>"`. When a row moves to
+`integrated`, apply each one, mark the milestone criteria it satisfies, and include them in that wave's
+state commit.
 
 ### Rework in place
 
@@ -248,7 +250,9 @@ Reconcile, report, change nothing else.
    (`humanReviewSignal`) → `awaiting_merge`.
 3. **Retire**: move `superseded` or `discarded` rows whose successor is closed, and `integrated` rows
    that no live row depends on, to `ARCHIVE.md` as one-line tombstones. Never archive a row a live row
-   still depends on; the ready-set scan ignores the archive.
+   still depends on; the ready-set scan ignores the archive. Prune CONTEXT.md `## Decisions`: delete
+   each line a merged design doc or the milestone design now states, and each line that names an
+   integrated or closed ticket or PR. List the deleted lines in the report.
 4. **Milestone coverage**: for each criterion in the active milestone, its covering tickets and their
    status. Flag criteria with no ticket and `ops`/`evidence` criteria with no owner action recorded.
 5. Report: graph table, ready set, in-review versus awaiting-merge split, a PR table with full URLs in
