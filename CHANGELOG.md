@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Implementer and acceptance-test break the code under each test, confirm it fails, undo the break,
+  and list these mutation checks in their report.
+- Spec-gate item 12 and a matching ticket rule: every doc the change makes untrue is fixed within
+  the ticket.
+- The designer runs a completeness check before reporting: starting state, the input behind each
+  error code, first and last samples, and every allowed value present in its type.
+- Reports: a general rule against writing report files does not cover the manager's report, and the
+  report is written before the agent removes any worktree or scratch folder.
+- `scripts/pr-comments.sh` drops the `-c` flag `gh api` rejects and also prints conversation
+  comments (`kind: "conversation"`).
+
 - New per-project question board `QUESTIONS.md` (`templates/QUESTIONS.md`) and `bot/board.py` to
   read and edit it (`list`, `get`, `add`, `set`, `answer`, `delete`). Writes are locked and atomic,
   ids are never reused, and an answer from a stale thread or for a deleted item is refused. `add` and

@@ -37,6 +37,16 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/DESIGN.md`.
 On a revision, rewrite the affected sections in place and list which contracts changed in your
 report, so the manager can re-spec the tickets that use them. Do not append a change log to the doc.
 
+## Check before reporting
+
+Confirm the doc states each of these, and fix it if not:
+
+- The starting state: what exists before the milestone's first ticket lands.
+- For each error code or error case, the input that produces it.
+- For each sequence, range, or ordered set, its first and last sample.
+- Every allowed value the doc names exists in its type or enum, and the type has no value the doc
+  does not allow.
+
 ## Report back
 
 The design path, the contracts it fixes (names only), the extension points, the owner decisions with

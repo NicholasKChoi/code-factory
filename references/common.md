@@ -103,9 +103,11 @@ Write your full report to the absolute path the manager gives, normally
 `pr-<number>`), `n` the next free number. Planner and retro write their plan or retro file instead.
 
 The report is a required write for every agent, read-only ones included: "read-only" and "never
-edits" in your instructions cover code, tickets, and the graph, never the report. Write it to that
-absolute path, never a relative path or anywhere inside a worktree, which is deleted after you
-return. Confirm it with `test -s <path>` before reporting.
+edits" in your instructions cover code, tickets, and the graph, never the report. A general rule
+against writing report or summary files does not apply to the report the manager asks for. Write it
+to that absolute path, never a relative path or anywhere inside a worktree, which is deleted after
+you return. Write it before you remove any worktree or scratch folder you made. Confirm it with
+`test -s <path>` before reporting.
 
 Return to the manager a short summary: verdict, the report path, one line per blocking finding,
 out-of-scope findings (bugs or follow-ups outside your task, each with file and evidence), and

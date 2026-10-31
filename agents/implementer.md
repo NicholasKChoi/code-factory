@@ -52,6 +52,10 @@ owns those. Do not write tests that only restate schema markers or generated cod
 
 If a test can only pass by violating an invariant, the code is wrong.
 
+For each test you write, break the production code it covers (flip a condition, drop a call, return
+early), run the test, confirm it fails, then undo the break. A test that still passes is rewritten or
+deleted. Never commit a break.
+
 ## Clean before handoff
 
 From the worktree, run the `REPO.md` commands that are set:
@@ -75,6 +79,7 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
 - Ticket, branch, tip SHA, worktree path.
 - Files touched, one line each.
 - Tests run with pass/fail counts and the invariants they encode.
+- Mutation checks: per test, the break you made and confirmation it failed and was undone.
 - Codegen, build, lint results; any stage you could not reproduce.
 - Invariant check: each adjacent invariant upheld, or the deviation.
 - Out-of-scope findings.

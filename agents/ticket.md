@@ -31,6 +31,8 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
 - Every scope line is grounded in something you saw: a file, a failing test, a design-doc statement.
 - Acceptance criteria are observable and testable. "Handles errors correctly" is not a criterion;
   "a failed save returns an error and the job is retried" is.
+- Every doc the change makes untrue goes in Scope and is fixed in this ticket. Grep for the names
+  and behaviors it changes (README, design docs, usage text, comments at the seam).
 - Every open question goes under Open questions. Never answer one with an invented constant.
 - Set `Risk` per the template's definitions. When in doubt, pick the higher tier.
 - Set `On merge` when merging the ticket changes what the factory should run or know: a new

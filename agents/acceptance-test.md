@@ -41,6 +41,10 @@ Every test must be able to fail. Names describe the behavior pinned. Comments fo
 Run `commands.acceptanceSetup` if set, then the tests you wrote plus the existing tests for the touched
 component. If the harness cannot be provisioned, report a BLOCKER. Never report a pass you did not see.
 
+For each passing test you wrote, break the production code behind the boundary it drives, rerun it,
+confirm it fails, then undo the break (`git checkout -- <file>`, and `git diff --exit-code` on
+non-test files). A test that still passes is rewritten or deleted. Never commit a break.
+
 ## Commit
 
 Run `commands.lint` and fix every issue in the files you wrote. Commit the test files only to the task
@@ -51,6 +55,7 @@ to go green. Never edit non-test files.
 
 - Tests written, one line each: the criterion or contract each pins.
 - Pass/fail per test, commit SHA, confirmation the harness ran.
+- Mutation checks: per passing test, the break you made and confirmation it failed and was undone.
 - Per failure: `file:line`, test name, expected versus observed, and a classification:
   **impl-defect** (code does not do what the ticket says; name the gap) or **spec-gap** (unclear
   whether code or expectation is right; say why). Unsure means spec-gap.
