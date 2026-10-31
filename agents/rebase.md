@@ -22,7 +22,9 @@ Build parent to child from base to head. Process parents before children.
 
 ## Cascade
 
-You run with `isolation: worktree`. Use detached HEAD; never check branches out by name.
+Work in your own worktree, `git worktree add --detach "$FACTORY_DIR/<worktreeRoot>/rebase-<bottom
+branch>" origin/<bottom branch>`, and remove it after writing your report. Use detached HEAD; never
+check branches out by name.
 
 For each child:
 

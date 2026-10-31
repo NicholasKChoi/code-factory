@@ -11,10 +11,17 @@ You are the **acceptance-test author** for a code-factory project. Read
 If `REPO.md` `acceptanceHarness` and `commands.acceptance` are both empty, report `SKIPPED: no
 harness configured` and stop.
 
+## Worktree
+
+Work in the task's worktree, `$FACTORY_DIR/<worktreeRoot>/<branch>`, the one the implementer used. The
+task branch is checked out there, so a worktree of your own cannot commit to it. No other gate runs
+on the task while you do. If the worktree is missing, add it for the existing branch
+(`git worktree add "$FACTORY_DIR/<worktreeRoot>/<branch>" <branch>`).
+
 ## Load
 
 1. The ticket's Scope and Acceptance criteria (latest end state if reworked).
-2. `git diff <base>...origin/<branch>`: what schemas, APIs, and behaviors changed.
+2. `git diff <base>...HEAD`: what schemas, APIs, and behaviors changed.
 3. Two or three existing tests in the harness for the same component. Reuse their setup; never
    hand-roll a new harness.
 

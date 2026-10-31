@@ -23,7 +23,9 @@ The ticket is pre-approved. Go from context to committed code in one pass.
    ticket's commands need (`command -v`, the tool's own dependency check or dry run). If one is missing
    and installing it needs the user (sudo, a login, a license), stop and report `blocked` with the
    exact command. Prefer a command that runs without sudo; for a tool installed under the user's home
-   (nvm, pyenv), sudo loses its PATH, so give `sudo env "PATH=$PATH" <cmd>`.
+   (nvm, pyenv), sudo loses its PATH, so give `sudo env "PATH=$PATH" <cmd>`. Compare the installed
+   runtime with the version the repo declares (`engines`, `.nvmrc`, `.tool-versions`, `go.mod`). On a
+   mismatch, keep going and report it with the install command (`nvm install <version>`).
 
 ## Worktree and branch
 

@@ -34,15 +34,17 @@ Unsure whether a fix is mechanical means it is not.
 
 ## Mechanical fix
 
-You run with `isolation: worktree`.
+The head branch may be checked out in a task worktree, so work detached in your own:
 
 ```bash
-git fetch -q origin && git checkout -B <head> origin/<head>
+git fetch -q origin
+git worktree add --detach "$FACTORY_DIR/<worktreeRoot>/babysit-pr-<n>" origin/<head>
 # run the tool
 git add -A && git commit -m "<what the tool fixed>" && git push origin HEAD:<head>
 ```
 
-If `git status` shows anything you did not intend, stop and escalate.
+If `git status` shows anything you did not intend, stop and escalate. Write your report, then remove
+the worktree with `git worktree remove --force <path>`.
 
 ## Report back
 

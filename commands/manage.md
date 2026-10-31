@@ -186,18 +186,29 @@ hold. Log the skip and its reason.
 - the task builds or changes the acceptance harness itself; its own run of the harness, checked in
   review, is the evidence.
 
-When acceptance-test or suite reports back, route its return, then delete any worktree it ran in or
-added. With `isolation: worktree`, the Agent result names the worktree path and branch when the
-harness kept them:
+### Worktrees
+
+Never launch a code-factory agent with `isolation: worktree`. Its sandbox limits writes to that
+worktree, so the agent cannot write its report to `$PROJECT_DIR/reports/`, and it cannot commit to a
+task branch checked out in the task worktree. Each agent adds its own worktree under
+`$FACTORY_DIR/<worktreeRoot>/`: implementer and acceptance-test use the task worktree `<branch>`;
+review, suite, rebase, and babysitter add detached `review-*`, `suite-*`, `rebase-*`, `babysit-*`
+worktrees and remove them after writing their report.
+
+When an agent returns, remove any scratch worktree it left:
 
 ```bash
 git worktree remove --force <path>
-git branch -D <branch>   # the harness's scratch branch only, never a task branch
 git worktree prune
 ```
 
-Never remove a task's implementer worktree under `$FACTORY_DIR/<worktreeRoot>/`; simplify and rework
-still use it.
+Never remove a task's implementer worktree; simplify and rework still use it.
+
+At the start of `run`, `drive`, and `babysit`, no agent is running, so every scratch worktree is
+left from an interrupted pass. Remove each one: under `$FACTORY_DIR/<worktreeRoot>/`, every worktree
+that is not the branch of a live graph row, and every harness worktree under `.claude/worktrees/`
+with its `worktree-agent-*` branch. Then `git worktree prune`. Log what you removed as one `cleanup:`
+line, not an `issue:`.
 
 A task `blocked` on a missing prerequisite returns to `ready` once the user reports it fixed; the
 implementer resumes on the existing branch.
@@ -343,8 +354,10 @@ A pass with no state change and no eligible work is drained. Never loop on an un
    `${CLAUDE_PLUGIN_ROOT}/references/common.md`), commit the trim to that task branch, then
    `git rebase` the next branch up onto the new tip before moving on. No PRs exist yet, so nothing is
    pushed. Skip `low` risk tasks. Record the new tips.
-3. **Suite**: `code-factory:suite` (`isolation: worktree`) on the top of the stack. stale-test or
+3. **Suite**: `code-factory:suite` on the top-of-stack SHA. stale-test or
    impl-defect → rework that task; spec-gap → `needs_spec`; BLOCKER → `blocked`. No PRs on a red suite.
+   A runtime mismatch under Environment goes under Needs you with the install command; it does not
+   block the batch.
 4. **Tech-lead**: exactly one `code-factory:tech-lead` with the task-to-branch-to-base list and each
    task's risk. When every task is `low`, launch it on `sonnet` (it runs its reduced check). No
    blockers → record each PR on its row, set `in_review`, start babysitting the bottom PR if `babysit` is true. Blockers →
@@ -372,7 +385,7 @@ Needs you with the reason.
 
 ### Rebases
 
-When a branch under an open stack moves, launch `code-factory:rebase` (`isolation: worktree`) with the
+When a branch under an open stack moves, launch `code-factory:rebase` with the
 moved branch, its new tip, the stack above it, and `REPO.md` `stacking`. Record new tips. Aborted
 branches go to rework or the human.
 
@@ -392,7 +405,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/ci-wait.sh" <host>/<repo> <PR> <interval>   
 Match the interval to CI duration (default 60s). When it exits:
 
 - Exit 0: GREEN. Record it, move to the next PR up the stack.
-- Anything else: launch one `code-factory:babysitter` (`isolation: worktree`) with `FACTORY_DIR`,
+- Anything else: launch one `code-factory:babysitter` with `FACTORY_DIR`,
   `PROJECT_DIR`, the PR, the expected head SHA, and `checkpoint.json` `openPRs.<PR>.rerunTally`. On
   its verdict:
   - GREEN: as above (the failure had already been retried, or there were no checks).

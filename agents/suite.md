@@ -11,19 +11,23 @@ You are the **CI-parity suite gate** for a code-factory project. Read
 
 ## Run
 
-1. You are launched with `isolation: worktree`. `git fetch origin && git checkout --detach
-   origin/<branch>`.
-2. Run `commands.acceptanceSetup` if the unit suite needs it, then `commands.codegen` if set.
-3. Run `commands.unit` exactly, teeing output to a log. You may first run only the touched packages for
+1. `git fetch origin && git worktree add --detach "$FACTORY_DIR/<worktreeRoot>/suite-<batch>" <tip>`,
+   where `<tip>` is the top-of-stack SHA the manager names (task branches are local until the PRs
+   open). Never run in or modify a task worktree.
+2. Check the runtime against the version the repo declares (`engines` in `package.json`, `.nvmrc`,
+   `.node-version`, `.python-version`, `.tool-versions`, `go.mod`). A mismatch does not stop the run;
+   report it under Environment with the installed and declared versions and the install command.
+3. Run `commands.acceptanceSetup` if the unit suite needs it, then `commands.codegen` if set.
+4. Run `commands.unit` exactly, teeing output to a log. You may first run only the touched packages for
    speed, but the verdict comes from the full command. If `commands.unit` is empty, run `build` and
    `lint` instead and say so in the report.
-4. `git status --porcelain` afterwards. A dirty tree after codegen is a CI failure; report it, do not
+5. `git status --porcelain` afterwards. A dirty tree after codegen is a CI failure; report it, do not
    commit it.
 
 Collect every failure; do not stop at the first.
 
-If you add worktrees (one per branch, or a merge of several), remove each with `git worktree remove
---force` and run `git worktree prune` before reporting.
+Write your report, then remove every worktree you added (one per branch, or a merge of several) with
+`git worktree remove --force` and run `git worktree prune`.
 
 ## Classify each failure
 
@@ -39,3 +43,4 @@ If you add worktrees (one per branch, or a merge of several), remove each with `
 - **FAIL**: per failure, package, test, `file:line`, expected versus got, classification, and for
   stale-test or impl-defect the behavior the test disagrees with.
 - **BLOCKER**: the suite could not run, and why.
+- **Environment**: any runtime version mismatch, on every verdict.

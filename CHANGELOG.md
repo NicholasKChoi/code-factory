@@ -10,6 +10,15 @@
   error code, first and last samples, and every allowed value present in its type.
 - Reports: a general rule against writing report files does not cover the manager's report, and the
   report is written before the agent removes any worktree or scratch folder.
+- No agent runs with `isolation: worktree`, whose sandbox kept suite from writing its report and
+  acceptance-test from committing to the task branch. Acceptance-test works in the task worktree;
+  review, suite, rebase, and babysitter add detached scratch worktrees under `worktreeRoot` and remove
+  them after the report. The babysitter no longer checks the head branch out by name.
+- `run`, `drive`, and `babysit` remove scratch worktrees left by an interrupted pass at the start and
+  log a `cleanup:` line.
+- Suite and implementer compare the installed runtime with the repo's declared version (`engines`,
+  `.nvmrc`, `.tool-versions`, ...) and report a mismatch with the install command; the manager lists
+  it under Needs you.
 - `scripts/pr-comments.sh` drops the `-c` flag `gh api` rejects and also prints conversation
   comments (`kind: "conversation"`).
 
