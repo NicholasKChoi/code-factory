@@ -154,7 +154,12 @@ reply in the thread; the next manager pass applies the answer.
    The log is `~/.local/state/code-factory/bot.log`. The bot stops when the machine does; the next
    `run` starts it again, and it catches up on replies sent meanwhile.
 
-Each thread name starts with the project's slug. `bot/fake.py` runs the same sync loop in a terminal,
+Each thread name starts with the project's slug.
+
+To keep a project moving without a terminal, add `driveOnAnswer: true`. Each answer then starts
+`scripts/drive-loop.sh`, which runs fresh headless Sonnet `run` passes until one changes nothing
+(manage.md, Fresh-session loop). You can also start it by hand:
+`scripts/drive-loop.sh <state dir>/projects/<slug>`. `bot/fake.py` runs the same sync loop in a terminal,
 with no Discord.
 
 ## Developing

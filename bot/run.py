@@ -13,6 +13,7 @@ import asyncio
 import hashlib
 import logging
 import os
+import re
 import sys
 
 import discord
@@ -23,6 +24,7 @@ from sync import Sync
 ENV_DEFAULT = "~/.config/code-factory/discord.env"
 STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME", "~/.local/state"), "code-factory")
 log = logging.getLogger("code-factory-bot")
+DRIVE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "drive-loop.sh")
 
 
 def load_env(path):
@@ -36,10 +38,34 @@ def load_env(path):
         pass
 
 
+def drive_on_answer(project):
+    try:
+        with open(os.path.join(project, "PROJECT.md")) as f:
+            return re.search(r"^driveOnAnswer:\s*true\b", f.read(), re.M) is not None
+    except FileNotFoundError:
+        return False
+
+
 def state_path(board):
     key = hashlib.sha1(os.path.realpath(board).encode()).hexdigest()[:16]
     os.makedirs(os.path.expanduser(STATE_DIR), exist_ok=True)
     return os.path.join(os.path.expanduser(STATE_DIR), f"threads-{key}.json")
+
+
+def answered_in(board):
+    """The Sync hook for one board: logs the answer and, if the project opted in, starts a pass."""
+    project = os.path.dirname(board)
+
+    async def answered(qid):
+        log.info("answer recorded: %s", qid)
+        if not drive_on_answer(project):
+            return
+        with open(os.path.join(os.path.expanduser(STATE_DIR), "drive-loop.log"), "a") as out:
+            # Detached, so a long loop outlives a bot restart; the loop serializes itself.
+            await asyncio.create_subprocess_exec("bash", DRIVE, "--from-answer", project,
+                                                 stdout=out, stderr=out, start_new_session=True)
+        log.info("drive loop requested for %s", project)
+    return answered
 
 
 def main(argv):
@@ -66,9 +92,6 @@ def main(argv):
     router = Router(channel, owner)
     tasks = []  # keeps the watchers referenced
 
-    async def answered(qid):
-        log.info("answer recorded: %s", qid)
-
     async def watch(sync):
         while True:  # a Discord error in one reconcile must not stop the board from syncing
             try:
@@ -83,7 +106,8 @@ def main(argv):
             return
         for b in boards:
             label = os.path.basename(os.path.dirname(b))
-            sync = Sync(b, DiscordTransport(client, channel, label), owner, state_path(b), answered)
+            sync = Sync(b, DiscordTransport(client, channel, label), owner, state_path(b),
+                        answered_in(b))
             router.syncs.append(sync)
             await sync.start()
             tasks.append(asyncio.create_task(watch(sync)))

@@ -379,7 +379,8 @@ batch that opens PRs, without blocking on it.
 
 Terminal conditions:
 
-- **Human-stop**: tech-lead NEEDS HUMAN REVIEW, a cap hit, an owner question, a BLOCKER, a missing
+- **Human-stop**: tech-lead NEEDS HUMAN REVIEW, a cap hit, an owner question (filed instead when
+  `questionBoard` is true, see Question board), a BLOCKER, a missing
   prerequisite, or any design ambiguity. In the final summary's Needs you, give the task, findings,
   what was tried, and what the human must decide. Leave the graph accurate.
 - **Drained**: no task is in a gate-eligible status and no batch is pending. The final summary adds
@@ -388,6 +389,21 @@ Terminal conditions:
   action.
 
 A pass with no state change and no eligible work is drained. Never loop on an unchanged graph.
+
+### Fresh-session loop
+
+`drive` keeps one session, so its context grows pass by pass. `scripts/drive-loop.sh <PROJECT_DIR>`
+instead runs each pass as a new headless `run` session (`claude -p`, Sonnet by default), since all
+state lives in files. It stops after a pass that changes neither the graph nor the board, at a cap of
+20 passes, and logs each pass's session, cost, and headline to `reports/drive-<time>.md`. Only one loop
+runs per project. Use it with `questionBoard: true`, so a question waits on the board instead of
+ending the loop. With `driveOnAnswer: true` too, the question bot starts the loop when the owner
+answers. It waits a minute so answers sent together share a pass.
+
+Keep `plan`, `milestone`, `retro`, and design-change re-specs in an interactive session; they need
+judgment the routing table does not cover. Do not put `model:` on this command to save cost: a model
+switch re-reads the whole conversation with no cache hits. `/loop` reuses one session, so it does not
+help either.
 
 ## Batch gate
 

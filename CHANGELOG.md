@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `scripts/drive-loop.sh <PROJECT_DIR>` runs manager `run` passes as fresh headless sessions
+  (`claude -p`, Sonnet by default) until a pass changes neither the graph nor the board, one loop per
+  project, logging each pass's session, cost, and headline to `reports/drive-<time>.md`. New
+  `PROJECT.md` `driveOnAnswer` (default `false`): when true, the question bot starts the loop on each
+  owner answer, a minute later so answers sent together share a pass.
+- `drive` no longer stops at an owner question when `questionBoard` is true.
+
 - `scripts/question-bot.sh start|stop|status|forget` runs the Discord bot in the background: it sets
   up discord.py on first start, serves every registered board from one process, restarts it when the
   board set or plugin version changes, and restarts it after a crash. `run`, `drive`, and `babysit`

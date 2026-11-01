@@ -1,3 +1,4 @@
+import asyncio
 import os
 import shutil
 import sys
@@ -8,6 +9,7 @@ from types import SimpleNamespace as NS
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 try:
     import discord  # noqa: F401
+    import run  # noqa: E402
     from discord_transport import BUTTON, DiscordTransport, Router  # noqa: E402
 except ImportError:
     discord = None
@@ -138,6 +140,42 @@ class DiscordTest(unittest.IsolatedAsyncioTestCase):
         await self.sync.reconcile()
         self.assertTrue(thread.archived)
         self.assertEqual(thread.sent[-1][0], f"{qid} is closed.")
+
+
+@unittest.skipIf(discord is None, "discord.py not installed")
+class DriveHookTest(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.project = os.path.join(self.dir, "proj")
+        os.makedirs(self.project)
+        self.called = os.path.join(self.dir, "called")
+        stub = os.path.join(self.dir, "drive.sh")
+        with open(stub, "w") as f:
+            f.write(f'echo "$@" > {self.called}\n')
+        self.saved = run.DRIVE, run.STATE_DIR
+        run.DRIVE, run.STATE_DIR = stub, self.dir
+
+    def tearDown(self):
+        run.DRIVE, run.STATE_DIR = self.saved
+        shutil.rmtree(self.dir)
+
+    async def answer(self, project_md):
+        with open(os.path.join(self.project, "PROJECT.md"), "w") as f:
+            f.write(project_md)
+        await run.answered_in(os.path.join(self.project, "QUESTIONS.md"))("Q1")
+        for _ in range(50):
+            if os.path.exists(self.called):
+                break
+            await asyncio.sleep(0.05)
+
+    async def test_answer_starts_the_loop_when_the_project_opted_in(self):
+        await self.answer("questionBoard: true\ndriveOnAnswer: true  # on\n")
+        with open(self.called) as f:
+            self.assertEqual(f.read().split(), ["--from-answer", self.project])
+
+    async def test_answer_does_nothing_when_the_project_did_not_opt_in(self):
+        await self.answer("driveOnAnswer: false\n")
+        self.assertFalse(os.path.exists(self.called))
 
 
 if __name__ == "__main__":
