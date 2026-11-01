@@ -21,7 +21,7 @@ and the project files alone?
 3. **Open questions.** If an open question (ticket or CONTEXT.md) decides behavior on the main path,
    the ticket is not ready. Open questions about edge behavior can stay if the ticket says what to do
    meanwhile.
-4. **Invariants.** The ticket names the INVARIANTS.md entries it is adjacent to, and its criteria do
+4. **Invariants.** The ticket's `Invariants` field names the INVARIANTS.md entries it is adjacent to, and its criteria do
    not contradict any.
 5. **Contracts.** Any schema, API, metric, config, type, or function name the ticket introduces or uses
    matches `$PROJECT_DIR/design/<milestone>.md` Contracts, CONTEXT.md, and its Depends-on tickets, or

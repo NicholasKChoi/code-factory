@@ -39,8 +39,8 @@ For each finding, record:
 
 - **Root cause**: spec gap, owner design change, convention miss, correctness miss, test gap, stack or
   rebase cost, CI flake, tooling gap, agent behavior (stall, scope creep, wrong model or risk tier).
-- **Escape point**: the earliest gate that should have caught it (spec-gate, implementer, review,
-  acceptance-test, suite, tech-lead, or none possible). Found after the PR opened by the bot
+- **Escape point**: the earliest gate that should have caught it (designer, planner, ticket,
+  spec-gate, implementer, review, acceptance-test, suite, tech-lead, or none possible). Found after the PR opened by the bot
   or a human means it escaped every local gate; those matter most.
 
 A pattern is a cause that recurs (two or more tickets, or the same finding raised again after a fix).

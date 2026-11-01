@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Agent rules made consistent. Only the manager writes `TASK-GRAPH.md`; it sets `ready` once
+  dependencies allow, `in_progress` at implementer launch, and routes `bounced`, an acceptance-test
+  BLOCKER, and an environmental suite failure. Tickets gain an `Invariants` field (spec-gate check 4)
+  and mark each open question `owner` or `designer`. Delta-mode review and acceptance-test also
+  re-check `(respec N)` criteria, and the implementer handles a re-spec on an existing branch. The
+  ticket agent's mutation worktree moves under `worktreeRoot` so cleanup finds it. The model rule
+  names research and tech-lead as manager-set. Retro escape points include designer, planner, and
+  ticket.
+
 - `scripts/drive-loop.sh <PROJECT_DIR>` runs manager `run` passes as fresh headless sessions
   (`claude -p`, Sonnet by default) until a pass changes neither the graph nor the board, one loop per
   project, logging each pass's session, cost, and headline to `reports/drive-<time>.md`. New

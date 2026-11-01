@@ -8,6 +8,7 @@
   <!-- high: any PROJECT.md strongModelTriggers item or REPO.md criticalPaths glob applies.
        low: one component, no public surface (API, schema, CLI, config) change, no adjacent invariant,
        under ~100 lines of business logic. standard: everything else. -->
+- **Invariants**: <INVARIANTS.md entries this change is adjacent to, or none>
 - **LOC estimate**: <n> (<basis: files/functions; business logic only>)
 - **Depends on**: <IDs or none>
 - **On merge**: <state-dir updates once this merges, e.g. "REPO.md commands.unit: npm test", 'CONTEXT.md Decisions: delete "<line>"', or none>
@@ -34,4 +35,5 @@
 
 ## Open questions
 
-<Anything the owner must decide. Never answered by the ticket author.>
+<Anything the owner or designer must decide, each marked `owner` or `designer`. Never answered by the
+ticket author.>

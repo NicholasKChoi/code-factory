@@ -17,10 +17,10 @@ The manager gives you one of:
 
 - Read the milestone's design, `$PROJECT_DIR/design/<milestone>.md`, and every ticket in Depends on.
   Use their contract names exactly; a name the design does not have goes to CONTEXT.md Key surfaces
-  or, if other tickets will use it, to Open questions for the designer.
+  or, if other tickets will use it, to the ticket's Open questions marked `designer`.
 - Find the code the change touches. Name files and functions. Establish which component owns which
   resource and whether the change lands in a core control loop or state machine.
-- Note which INVARIANTS.md entries the change is adjacent to.
+- Note which INVARIANTS.md entries the change is adjacent to; they go in the `Invariants` field.
 - Size it in business-logic lines (exclude tests and generated files). If it clearly exceeds ~400 lines
   or spans components as one unit, propose a split instead of writing one oversized ticket.
 
@@ -49,8 +49,8 @@ mutation check) against the current code, and fix any criterion that disagrees w
   Scope says three call sites move, so the grep finds three now).
 - A mutation criterion can fail: the code it mutates exists, and the named test or check exercises
   that code. When the check already exists, apply the mutation in a throwaway worktree
-  (`git worktree add --detach "$TMPDIR/<name>"`), run the check, confirm it fails, and remove the
-  worktree.
+  (`git worktree add --detach "$FACTORY_DIR/<worktreeRoot>/ticket-<id>"`), run the check, confirm it
+  fails, and remove the worktree.
 
 ### Diagrams (only when triggered)
 
@@ -79,4 +79,5 @@ The manager may also pass owner answers or a design change; treat them like find
 ## Report back
 
 The file path, a one-paragraph summary (title, component, size, dependencies, criteria covered), which
-diagrams you included, open questions, and any overlap with existing tickets.
+diagrams you included, open questions (marked `owner` or `designer`), and any overlap with existing
+tickets.

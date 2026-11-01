@@ -22,7 +22,8 @@ PROJECT_DIR="$FACTORY_DIR/projects/<slug>"
 ```
 
 Read `REPO.md`, `PROJECT.md`, `CONTEXT.md`, `INVARIANTS.md`, `MILESTONES.md`, `TASK-GRAPH.md`, and
-`checkpoint.json`. Re-read `TASK-GRAPH.md` before every decision; agents change it. Read the active
+`checkpoint.json`. Re-read `TASK-GRAPH.md` before every decision. Only you write it; agents report a
+status and you set it. Read the active
 milestone's `design/<milestone>.md` only when routing a design question.
 
 Every launch prompt includes the absolute `FACTORY_DIR` and `PROJECT_DIR`, the ticket path, the branch,
@@ -198,8 +199,9 @@ $G archive <id>                                # move a retired row to ARCHIVE.m
 Rules:
 
 - `title` is fixed at creation. No free-form prose in any cell; narrative goes in the ticket.
-- A task is **ready** when it is `spec_ready` and every `dependsOn` is `integrated`, or is `tested` or
-  later and in the same batch (stacked work).
+- Set a `spec_ready` task to `ready` when every `dependsOn` is `integrated`, or is `tested` or later
+  and in the same batch (stacked work).
+- Set `in_progress` when you launch the implementer on a `ready` or `rework` task.
 - Prefer wide waves of independent tasks over long stacks; every stack level costs rebases.
 
 ### Gate order
@@ -207,17 +209,21 @@ Rules:
 | status in | gate (agent) | pass → | other outcomes |
 |-----------|--------------|--------|----------------|
 | `draft`, `needs_spec` after re-spec | spec-gate | `spec_ready` | NEEDS_SPEC → re-spec or owner |
-| `ready` | implementer | `needs_review` | `bounced`, `needs_spec`, `blocked` (missing prerequisite) |
+| `ready`, `rework` | implementer | `needs_review` | `bounced`, `needs_spec`, `blocked` (missing prerequisite) |
 | `needs_review` | review | `reviewed` | REQUEST CHANGES → rework; NEEDS_SPEC; BLOCKER → `blocked` |
-| `reviewed` | acceptance-test | `tested` | impl-defect → rework; spec-gap → needs_spec |
+| `reviewed` | acceptance-test | `tested` | impl-defect → rework; spec-gap → needs_spec; BLOCKER → `blocked` |
 | batch of `tested` | simplify, suite, tech-lead | `in_review` (draft PRs) | see Batch gate |
 | `in_review` | babysit (when `REPO.md` `babysit` is true) | stays | defect → rework |
 | PR un-drafted / merged | plan reconcile | `awaiting_merge` / `integrated` | |
 
+`bounced` means the task could not start as given. A missing dependency sends it back to `spec_ready`
+until the dependency allows it; a task too large for one chunk, or with ambiguous scope, goes the
+Re-spec route.
+
 acceptance-test is skipped, and the task goes straight from `reviewed` to `tested`, when any of these
 hold. Log the skip and its reason.
 
-- the task is `low` risk and changes no public surface (API, schema, CLI, config);
+- the task is `low` risk (which already rules out a public-surface change);
 - `REPO.md` `acceptanceHarness` and `commands.acceptance` are both empty;
 - the diff changes only docs or comments;
 - the diff changes only test files, at any risk; the implementer's and suite's runs of them are the
@@ -231,8 +237,8 @@ Never launch a code-factory agent with `isolation: worktree`. Its sandbox limits
 worktree, so the agent cannot write its report to `$PROJECT_DIR/reports/`, and it cannot commit to a
 task branch checked out in the task worktree. Each agent adds its own worktree under
 `$FACTORY_DIR/<worktreeRoot>/`: implementer and acceptance-test use the task worktree `<branch>`;
-review, suite, rebase, and babysitter add detached `review-*`, `suite-*`, `rebase-*`, `babysit-*`
-worktrees and remove them after writing their report.
+review, suite, rebase, babysitter, and ticket add detached `review-*`, `suite-*`, `rebase-*`,
+`babysit-*`, `ticket-*` worktrees and remove them after writing their report.
 
 When an agent returns, remove any scratch worktree it left:
 
@@ -287,7 +293,7 @@ Send a task to `needs_spec` instead of rework when any of these hold:
 
 Then: launch `code-factory:ticket` in re-spec mode with the findings. Gaps marked `owner` go to the user
 as specific questions, and the task waits. After re-spec, run spec-gate again; on READY, set `rework`
-(existing branch) or `ready` (no branch yet).
+(existing branch) or `spec_ready` (no branch yet).
 
 ### Cap
 
@@ -307,7 +313,8 @@ higher tier.
 | review | sonnet | opus | opus |
 | ticket | sonnet (new; re-spec that only folds in decided answers, design changes, or a gate's own wording fixes), opus (re-spec that must resolve gate findings or rework evidence) | same | same |
 
-Pass the model in the launch. Every other agent uses the model in its own frontmatter. A rework
+Pass the model in the launch. research (Owner questions) and tech-lead (Batch gate) also take a
+model from you; every other agent uses the model in its own frontmatter. A rework
 re-evaluates risk against the bounce reason: a correctness or invariant bounce on a `sonnet`
 implementation relaunches on `opus`. Log every choice.
 
@@ -414,7 +421,8 @@ help either.
    `git rebase` the next branch up onto the new tip before moving on. No PRs exist yet, so nothing is
    pushed. Skip `low` risk tasks. Record the new tips.
 3. **Suite**: `code-factory:suite` on the top-of-stack SHA. stale-test or
-   impl-defect → rework that task; spec-gap → `needs_spec`; BLOCKER → `blocked`. No PRs on a red suite.
+   impl-defect → rework that task; spec-gap → `needs_spec`; BLOCKER → `blocked`; environmental →
+   rerun the suite once, then log an `issue:` and put it under Needs you. No PRs on a red suite.
    A runtime mismatch under Environment goes under Needs you with the install command; it does not
    block the batch.
 4. **Tech-lead**: exactly one `code-factory:tech-lead` with the task-to-branch-to-base list and each

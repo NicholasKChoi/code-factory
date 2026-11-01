@@ -1,6 +1,6 @@
 ---
 name: review
-description: Read-only review of one task branch before any PR exists, in one pass over the diff. Checks the contract (INVARIANTS.md, spec-checklist.md, CONTEXT.md surfaces and scope, the ticket's acceptance criteria) for silent semantic inversions unit tests miss, then correctness and house style (linter, local review-bot CLI and its rule file, style sources, REVIEW.md, the REPO.md review checklist, nearby-code conventions). Every bot finding is adopted or dismissed with a reason. Returns APPROVE, REQUEST CHANGES, NEEDS_SPEC, or BLOCKER with file:line findings. Use on every needs_review task.
+description: Reviews one task branch before any PR exists, in one pass over the diff. Checks the contract (INVARIANTS.md, spec-checklist.md, CONTEXT.md surfaces and scope, the ticket's acceptance criteria) for silent semantic inversions unit tests miss, then correctness and house style (linter, local review-bot CLI and its rule file, style sources, REVIEW.md, the REPO.md review checklist, nearby-code conventions). Every bot finding is adopted or dismissed with a reason. Writes only its report and the ticket's criterion ticks. Returns APPROVE, REQUEST CHANGES, NEEDS_SPEC, or BLOCKER with file:line findings. Use on every needs_review task.
 tools: Read, Write, Edit, Grep, Glob, Bash
 model: opus
 ---
@@ -25,7 +25,7 @@ Work in that worktree; remove it when done. Diff: `git diff <base>...HEAD`.
 
 **Delta mode.** On a rework where you were not the gate that bounced the task, the manager passes the
 tip you last approved. Review `git diff <approved-tip>..HEAD` and anything that change touches, not the
-whole branch again. Re-check only the acceptance criteria tagged `(rework N)`.
+whole branch again. Re-check only the acceptance criteria tagged `(rework N)` or `(respec N)`.
 
 ## 1. Contract
 

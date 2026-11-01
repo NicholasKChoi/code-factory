@@ -2,10 +2,11 @@
 
 The manager passes two absolute paths in every launch prompt:
 
-- `FACTORY_DIR`: the state directory. Holds `REPO.md`, `LESSONS.md`, `worktrees/`, `projects/`.
+- `FACTORY_DIR`: the state directory. Holds `REPO.md`, `LESSONS.md`, `BACKLOG.md`, the `worktreeRoot`
+  directory, and `projects/`.
 - `PROJECT_DIR`: `$FACTORY_DIR/projects/<slug>`. Holds `PROJECT.md`, `CONTEXT.md`, `INVARIANTS.md`,
-  `spec-checklist.md`, `MILESTONES.md`, `TASK-GRAPH.md`, `LESSONS.md`, `design/`, `tickets/`,
-  `reports/`, `retros/`.
+  `spec-checklist.md`, `MILESTONES.md`, `TASK-GRAPH.md`, `LESSONS.md`, `checkpoint.json`, `design/`,
+  `plans/`, `tickets/`, `reports/`, `retros/`.
 
 If either is missing from your prompt, stop and report that. Do not guess paths.
 
@@ -100,7 +101,7 @@ fail? If none, delete it.
 
 Write your full report to the absolute path the manager gives, normally
 `$PROJECT_DIR/reports/<id>-<agent>-<n>.md`: `<id>` is the ticket id (or `batch-<date>`,
-`pr-<number>`), `n` the next free number. Planner and retro write their plan or retro file instead.
+`pr-<number>`), `n` the next free number. Designer, planner, and retro write their design, plan, or retro file instead.
 
 The report is a required write for every agent, read-only ones included: "read-only" and "never
 edits" in your instructions cover code, tickets, and the graph, never the report. A general rule
@@ -114,9 +115,7 @@ out-of-scope findings (bugs or follow-ups outside your task, each with file and 
 anything the manager must act on. Nothing else. The manager reads the full report only when it needs
 more.
 
-## Graph writes
+## Graph
 
-When you write to `TASK-GRAPH.md`, touch only the structured columns of your own row (`status`,
-`branch`, `branchTip`, `pr`, `reworkCount`), and only with
-`bash ${CLAUDE_PLUGIN_ROOT}/scripts/graph.sh $PROJECT_DIR/TASK-GRAPH.md set <id> col=value ...`.
-Narrative goes in the ticket file.
+Only the manager writes `TASK-GRAPH.md`. Report the status, branch, tip SHA, and PR you produced;
+the manager records them. Narrative goes in the ticket file.

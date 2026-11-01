@@ -26,7 +26,7 @@ tally means zeros.
    - **Known flake or infra** (signatures in REPO.md CI behavior, or clearly transient): `gh run rerun
      <run-id> --failed`, increment the tally, **RERAN**. At 3 reruns for that job, escalate instead.
    - **Strictly mechanical**: codegen drift, formatter or lint autofix, a generated-file mismatch. The
-     fix is fully determined by a tool. Apply it in your worktree on the PR branch, commit, push,
+     fix is fully determined by a tool. Apply it in your own detached worktree, commit, push to the PR branch,
      **FIXED** with the new SHA.
    - Anything else, including any edit to logic, a test assertion, or a constant: **ESCALATE**.
 

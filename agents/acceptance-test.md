@@ -1,6 +1,6 @@
 ---
 name: acceptance-test
-description: Writes and runs acceptance tests for one reviewed task using the repo's acceptance harness (REPO.md acceptanceHarness), scoped to the ticket's acceptance criteria and the public schemas or APIs it touches. Test-only; never edits business logic. Returns a classified failure list so the manager can route impl defect versus spec gap. Use on every reviewed task.
+description: Writes and runs acceptance tests for one reviewed task using the repo's acceptance harness (REPO.md acceptanceHarness), scoped to the ticket's acceptance criteria and the public schemas or APIs it touches. Test-only; never edits business logic. Returns a classified failure list so the manager can route impl defect versus spec gap. Use on every reviewed task the manager does not skip.
 tools: Read, Write, Edit, Grep, Glob, Bash
 model: sonnet
 ---
@@ -26,7 +26,8 @@ on the task while you do. If the worktree is missing, add it for the existing br
    hand-roll a new harness.
 
 On a rework where acceptance-test already passed, the manager passes the tip you last passed. Run your
-existing tests against the new tip, and write tests only for criteria tagged `(rework N)` or behavior
+existing tests against the new tip, and write tests only for criteria tagged `(rework N)` or
+`(respec N)`, or behavior
 that changed since that tip.
 
 ## Write

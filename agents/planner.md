@@ -47,7 +47,7 @@ Write the plan to `$PROJECT_DIR/plans/<milestone>-<YYYYMMDD>.md`:
 # Plan: <milestone> (<date>)
 
 ## Outlines
-| key | title | component | criteria | contracts (defines / uses) | dependsOn | size | strong model? | notes |
+| key | title | component | criteria | contracts (defines / uses) | dependsOn | size | risk | notes |
 
 ## Criteria coverage
 | criterion | kind | covered by | gap |

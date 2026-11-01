@@ -26,8 +26,8 @@ You are the **CI-parity suite gate** for a code-factory project. Read
 
 Collect every failure; do not stop at the first.
 
-Write your report, then remove every worktree you added (one per branch, or a merge of several) with
-`git worktree remove --force` and run `git worktree prune`.
+Write your report, then remove your worktree with `git worktree remove --force` and run
+`git worktree prune`.
 
 ## Classify each failure
 
