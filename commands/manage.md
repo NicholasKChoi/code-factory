@@ -127,17 +127,23 @@ owner still decides; never act on a recommendation unasked. Log each launch as
 
 Every answer lives in exactly one place, so files stay small and agents never read two versions:
 
-- **Affects one ticket**: re-spec that ticket with the answer (`code-factory:ticket`, re-spec mode). The
+- **Affects one ticket**: re-spec that ticket with the answer (`code-factory:ticket`, re-spec mode, on
+  `sonnet`: it transcribes a decided answer). The
   ticket author folds it into Scope and Acceptance criteria and deletes the question. Never paste an
   answer into a ticket's Open questions section and leave the body as it was.
 - **Affects a contract or seam**: relaunch `code-factory:designer` with the change, then re-spec every
-  ticket that uses a changed contract.
+  ticket that uses a changed contract or behavior rule.
 - **Affects the whole project**: one line in CONTEXT.md `## Decisions`, then re-spec the tickets it
   changes. Only a rule that spans components and that no design doc states goes there; never a ticket
   key, PR number, contract field, or record of what happened. `plan` step 3 prunes the section.
 
 When the answers touch several tickets, collect them all first, then launch the re-specs together,
-then spec-gate. Never message a running agent to change its task; let it finish and re-spec.
+then spec-gate.
+
+Hold re-specs while a designer pass is running or another is queued. Once the last one returns,
+re-spec each affected ticket once with every change since its last re-spec, so no ticket is
+rewritten once per designer pass. Never message a running agent to change its task; let it finish
+and re-spec.
 
 Do not append notes sections to tickets. A non-blocking gate note that changes what the implementer
 does goes in through a re-spec; one that does not is dropped.
@@ -266,7 +272,7 @@ higher tier.
 |-------|-----|----------|------|
 | implementer | sonnet | sonnet | opus |
 | review | sonnet | opus | opus |
-| ticket | sonnet (new), opus (re-spec) | same | same |
+| ticket | sonnet (new; re-spec that only folds in decided answers or design changes), opus (re-spec from gate findings or rework) | same | same |
 
 Pass the model in the launch. Every other agent uses the model in its own frontmatter. A rework
 re-evaluates risk against the bounce reason: a correctness or invariant bounce on a `sonnet`
@@ -281,12 +287,16 @@ The milestone's exit criteria must be confirmed by the owner first.
    they change a contract) and get approval before planning.
 2. **Plan**: list the `BACKLOG.md` items and ask the owner which go into this milestone. Launch
    `code-factory:planner` with the chosen items as required outlines, and remove them from
-   BACKLOG.md. Present outlines, coverage, spec gaps, and human actions.
+   BACKLOG.md. Present outlines, coverage, design questions, spec gaps, and human actions.
    Spec gaps go to the owner before their tickets are written.
+   **Design questions**: when the plan lists any, relaunch the designer once with all of them before
+   any ticket is written. Owner decisions it returns go to the owner with the spec gaps; write the
+   answers into the design.
 3. **Tickets**: on approval, launch `code-factory:ticket` per outline. Outlines that share a contract
    with an outline they depend on wait for that ticket, so they read its final names; independent
-   outlines run in parallel. Add `draft` rows with the graph script and fill the milestone's
-   `covered by` column.
+   outlines run in parallel. When ticket agents still raise questions for the designer, wait for the
+   rest of the wave, then run one designer pass for all of them before the next wave starts. Add
+   `draft` rows with the graph script and fill the milestone's `covered by` column.
 4. **Questions**: collect every ticket's Open questions, ask the owner once, and route the answers per
    Owner answers before the first spec-gate.
 

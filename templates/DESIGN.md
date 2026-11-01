@@ -1,8 +1,8 @@
 # <milestone id>: Technical design
 
-<!-- Written by the designer, approved by the owner before planning. Keep it under ~150 lines: it is
-     loaded by the planner, every ticket author, spec-gate, the implementer, and review. Decide shapes
-     and seams, not implementations. -->
+<!-- Written by the designer, approved by the owner before planning. It is loaded by the planner,
+     every ticket author, spec-gate, the implementer, and review: prefer tables to prose. Decide shapes,
+     seams, and behavior rules, not implementations. -->
 
 ## Summary
 
@@ -18,6 +18,14 @@
 <!-- Every name more than one ticket or a caller outside the milestone will depend on: types, fields,
      endpoints, request and response shapes, error formats, config keys, function signatures. Exact
      names. Tickets copy these; they do not rename them. -->
+
+## Behavior rules
+
+<!-- For each operation of an engine, state machine, or pipeline: ordering, conflicts, repeats, no
+     valid target, pause/cancel/failure. One row per case. Tickets copy these; they never invent one. -->
+
+| operation | case | rule |
+|-----------|------|------|
 
 ## Data flow
 
@@ -39,4 +47,4 @@
 
 ## Left to tickets
 
-<!-- Choices a single ticket can make without affecting another. -->
+<!-- Choices a single ticket can make without affecting another ticket or an observable result. -->

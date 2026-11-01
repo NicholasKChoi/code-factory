@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Fewer re-specs from design churn. The designer writes behavior rules (ordering, conflicts,
+  repeats, no target, pause/cancel/failure; new `## Behavior rules` table in `templates/DESIGN.md`),
+  drops the ~150-line cap, and answers every raised design question in one pass. The planner lists
+  each outline's design questions, and `milestone` runs one designer pass on them before any ticket is
+  written. Ticket waves batch their designer questions, and the manager holds re-specs until the last
+  designer pass returns.
+- Re-specs that only fold in decided answers or design changes run on sonnet; re-specs from gate
+  findings or rework stay on opus.
+
 - Implementer and acceptance-test break the code under each test, confirm it fails, undo the break,
   and list these mutation checks in their report.
 - Spec-gate item 12 and a matching ticket rule: every doc the change makes untrue is fixed within

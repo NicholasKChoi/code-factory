@@ -31,6 +31,10 @@ full.
   human action instead, unless a ticket can produce the evidence (a dashboard, a report script).
 - Each outline names the design contracts it defines and the ones it uses. A contract has exactly one
   defining outline; outlines that use it depend on that outline.
+- For each outline, list the design questions its ticket author would hit: a shape, name, or behavior
+  rule (ordering, conflicts, repeats, no target, pause/cancel/failure) the design does not settle.
+  Read the code and the design closely enough to find them now; each one found later costs a designer
+  pass and a re-spec of every ticket it touches.
 - Do not answer open questions from CONTEXT.md. An outline that depends on one is marked
   `blocked-on: <question>`.
 - An outline that adds a tool (a test runner, a browser harness, a service) lists what the machine
@@ -48,6 +52,9 @@ Write the plan to `$PROJECT_DIR/plans/<milestone>-<YYYYMMDD>.md`:
 ## Criteria coverage
 | criterion | kind | covered by | gap |
 
+## Design questions
+| # | outline(s) | question | why the design does not settle it |
+
 ## Spec gaps
 <criteria or delivery steps you could not ground in code, and what the owner must clarify>
 
@@ -61,5 +68,6 @@ Use local keys (`A`, `B`, ...) for outlines; the manager assigns real ids when t
 
 ## Report back
 
-The plan path, outline count, any criterion left uncovered, and the spec gaps. Do not create ticket
+The plan path, outline count, any criterion left uncovered, the design questions, and the spec gaps.
+Do not create ticket
 files or graph rows.
