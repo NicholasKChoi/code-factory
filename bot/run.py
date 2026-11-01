@@ -6,7 +6,8 @@ Usage: run.py <QUESTIONS.md>...
 Reads DISCORD_TOKEN, DISCORD_CHANNEL_ID, and DISCORD_OWNER_ID from the environment, or from the file
 named by CODE_FACTORY_DISCORD_ENV (default ~/.config/code-factory/discord.env). Every board posts
 into the same channel; each thread name starts with the board's project folder name. Thread state
-lives under ~/.local/state/code-factory/, outside the repos.
+lives under ~/.local/state/code-factory/ ($XDG_STATE_HOME), outside the repos.
+scripts/question-bot.sh runs it in the background.
 """
 import asyncio
 import hashlib
@@ -20,7 +21,7 @@ from discord_transport import DiscordTransport, Router
 from sync import Sync
 
 ENV_DEFAULT = "~/.config/code-factory/discord.env"
-STATE_DIR = "~/.local/state/code-factory"
+STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME", "~/.local/state"), "code-factory")
 log = logging.getLogger("code-factory-bot")
 
 

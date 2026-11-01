@@ -139,8 +139,12 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
     recommendation="<letter>: <why>" research=reports/<file>.md
 ```
 
-- **`run`, `drive`, `babysit`**: file each owner question with `$B add` instead of stopping, after its
-  research. Each item stands alone on a phone (the template's preamble says how). Skip a question
+- **`run`, `drive`, `babysit`**: at the start, run
+  `bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start $PROJECT_DIR/QUESTIONS.md`. It starts the
+  bot, or leaves it running when it already serves this board. If it fails (no Discord settings),
+  log an `issue:`, put the setup (README, Answering questions from Discord) under Needs you, and keep
+  filing on the board; the bot posts the items once it runs. File each owner question with `$B add`
+  instead of stopping, after its research. Each item stands alone on a phone (the template's preamble says how). Skip a question
   `$B list` already shows open for the same task. Log `needs-you: Q<n> <question>`. The tasks it
   blocks wait; keep working on everything else. A pass whose remaining work all waits on the board is
   drained; list each `Q<n>` under Needs you.
@@ -301,7 +305,7 @@ higher tier.
 |-------|-----|----------|------|
 | implementer | sonnet | sonnet | opus |
 | review | sonnet | opus | opus |
-| ticket | sonnet (new; re-spec that only folds in decided answers or design changes), opus (re-spec from gate findings or rework) | same | same |
+| ticket | sonnet (new; re-spec that only folds in decided answers, design changes, or a gate's own wording fixes), opus (re-spec that must resolve gate findings or rework evidence) | same | same |
 
 Pass the model in the launch. Every other agent uses the model in its own frontmatter. A rework
 re-evaluates risk against the bounce reason: a correctness or invariant bounce on a `sonnet`

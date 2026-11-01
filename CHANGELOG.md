@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- `scripts/question-bot.sh start|stop|status|forget` runs the Discord bot in the background: it sets
+  up discord.py on first start, serves every registered board from one process, restarts it when the
+  board set or plugin version changes, and restarts it after a crash. `run`, `drive`, and `babysit`
+  start it when `questionBoard` is true.
+
+- Fewer Opus implementers on new work. The default `strongModelTriggers` count a contract only when
+  it changes one current callers depend on (a new contract the design already names does not count),
+  raise the line trigger to 250 and leave out UI components, tests, schema JSON, and data, and narrow
+  the invariant and control-loop triggers to changed behavior. A re-spec that only applies a gate's
+  own wording fixes runs on Sonnet.
+
 - Discord question bot: `bot/discord_transport.py` opens one thread per board item in a channel,
   with a button per option (the recommendation highlighted), records only the owner's replies and
   taps, catches up on replies sent while it was down, and archives a thread when its item is

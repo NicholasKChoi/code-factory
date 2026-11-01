@@ -140,13 +140,19 @@ reply in the thread; the next manager pass applies the answer.
    DISCORD_OWNER_ID=<your user id; only your answers count>
    ```
 
-3. Install discord.py into its own environment and start the bot with every board it should watch:
+3. Set `questionBoard: true` in the project's `PROJECT.md`. `run`, `drive`, and `babysit` then start
+   the bot themselves with `scripts/question-bot.sh start <board>`. On first start it installs
+   discord.py into `~/.local/share/code-factory/bot-venv`. One background process serves every
+   registered board and restarts itself if it exits.
 
    ```bash
-   uv venv ~/.local/share/code-factory/bot-venv
-   uv pip install --python ~/.local/share/code-factory/bot-venv/bin/python -r bot/requirements.txt
-   ~/.local/share/code-factory/bot-venv/bin/python bot/run.py <state dir>/projects/<slug>/QUESTIONS.md
+   scripts/question-bot.sh status           # running or not, and the boards it serves
+   scripts/question-bot.sh stop
+   scripts/question-bot.sh forget <board>   # stop serving one project
    ```
+
+   The log is `~/.local/state/code-factory/bot.log`. The bot stops when the machine does; the next
+   `run` starts it again, and it catches up on replies sent meanwhile.
 
 Each thread name starts with the project's slug. `bot/fake.py` runs the same sync loop in a terminal,
 with no Discord.

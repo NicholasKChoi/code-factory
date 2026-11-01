@@ -14,11 +14,13 @@ respecThreshold: 2                # reworks citing the same criterion, or 2 dist
 questionBoard: false              # true: unattended modes file owner questions on QUESTIONS.md (Discord bot)
 
 strongModelTriggers:              # any hit => ticket risk is high (strong model for implementer and review)
-  - touches an invariant in INVARIANTS.md
-  - changes a core control loop or state machine
-  - changes a public schema, API, or cross-component contract
-  - concurrency or ordering
-  - estimated over 150 lines of business logic
+  # Not triggers alone: docs, data snapshots, dependency/config upgrades, dead-code deletion, UI styling, test-only.
+  - changes behavior an invariant in INVARIANTS.md guards
+  - changes an existing core control loop or state machine
+  - changes an existing public schema, API, or cross-component contract that current callers depend on
+    (a new contract the design doc already specifies, with exact names, does not count)
+  - concurrency, or the order of operations a result depends on
+  - estimated over 250 lines of business logic (UI components, tests, generated or schema JSON, and data excluded)
 ---
 
 # Project notes
