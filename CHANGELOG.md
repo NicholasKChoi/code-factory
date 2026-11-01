@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- New `PROJECT.md` `questionBoard` (default `false`). When true, `run`, `drive`, and `babysit` file
+  owner questions on `QUESTIONS.md` with `bot/board.py` instead of stopping, keep working on tasks the
+  questions do not block, and every mode starts by routing answered items and deleting them.
+
 - Fewer re-specs from design churn. The designer writes behavior rules (ordering, conflicts,
   repeats, no target, pause/cancel/failure; new `## Behavior rules` table in `templates/DESIGN.md`),
   drops the ~150-line cap, and answers every raised design question in one pass. The planner lists

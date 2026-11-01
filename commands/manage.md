@@ -66,7 +66,8 @@ create one whose first lines are the mode and the starting status of every live 
 15:06 issue: auto mode blocked git worktree remove; left 2 scratch worktrees
 ```
 
-Log every gate return and status change, every owner question or decision you need (`needs-you:`),
+Log every gate return and status change, every owner question or decision you need (`needs-you:`,
+with its `Q<n>` when it is on the board),
 and every problem with the factory itself (`issue:`): a blocked command, a workaround, an agent that
 could not do its job, leftovers on disk. When the mode ends, append `ended <HH:MM> <terminal
 condition>` and commit the log with the state.
@@ -122,6 +123,34 @@ evidence (a spec-gate proposed fix, a designer's options). Ask each decision que
 researcher's options and recommendation, marked as the recommendation, and the report path. The
 owner still decides; never act on a recommendation unasked. Log each launch as
 `research: <question> (<level>)`.
+
+### Question board
+
+When `PROJECT.md` `questionBoard` is true, owner questions also go through `$PROJECT_DIR/QUESTIONS.md`,
+which the Discord bot mirrors to the owner's phone. Edit it only through the board script; if it is
+missing, copy `${CLAUDE_PLUGIN_ROOT}/templates/QUESTIONS.md` there and put the project title in its
+heading.
+
+```bash
+B="python3 ${CLAUDE_PLUGIN_ROOT}/bot/board.py $PROJECT_DIR/QUESTIONS.md"
+printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
+  $B add question="<one line>" kind=decision blocks=<ids> \
+    options="A) <option>: <tradeoff> | B) <option>: <tradeoff>" \
+    recommendation="<letter>: <why>" research=reports/<file>.md
+```
+
+- **`run`, `drive`, `babysit`**: file each owner question with `$B add` instead of stopping, after its
+  research. Each item stands alone on a phone (the template's preamble says how). Skip a question
+  `$B list` already shows open for the same task. Log `needs-you: Q<n> <question>`. The tasks it
+  blocks wait; keep working on everything else. A pass whose remaining work all waits on the board is
+  drained; list each `Q<n>` under Needs you.
+- **Other modes**: the owner is present, so ask in chat. When a chat answer covers an open board item,
+  route it and `$B delete` the item.
+- **At the start of every mode**, `$B list`. For each `answered` item, `$B get <id>`, route the answer
+  per Owner answers, then `$B delete <id>`, which closes its thread. Log `answer: Q<n> -> <where it
+  went>`.
+- Delete an open item that no longer applies (its task was discarded or the question was answered
+  another way).
 
 ## Owner answers
 
