@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Runs the Discord question bot for one or more QUESTIONS.md boards.
+
+Usage: run.py <QUESTIONS.md>...
+
+Reads DISCORD_TOKEN, DISCORD_CHANNEL_ID, and DISCORD_OWNER_ID from the environment, or from the file
+named by CODE_FACTORY_DISCORD_ENV (default ~/.config/code-factory/discord.env). Every board posts
+into the same channel; each thread name starts with the board's project folder name. Thread state
+lives under ~/.local/state/code-factory/, outside the repos.
+"""
+import asyncio
+import hashlib
+import logging
+import os
+import sys
+
+import discord
+
+from discord_transport import DiscordTransport, Router
+from sync import Sync
+
+ENV_DEFAULT = "~/.config/code-factory/discord.env"
+STATE_DIR = "~/.local/state/code-factory"
+log = logging.getLogger("code-factory-bot")
+
+
+def load_env(path):
+    try:
+        with open(os.path.expanduser(path)) as f:
+            for line in f:
+                key, sep, value = line.strip().partition("=")
+                if sep and not key.startswith("#"):
+                    os.environ.setdefault(key.strip(), value.strip())
+    except FileNotFoundError:
+        pass
+
+
+def state_path(board):
+    key = hashlib.sha1(os.path.realpath(board).encode()).hexdigest()[:16]
+    os.makedirs(os.path.expanduser(STATE_DIR), exist_ok=True)
+    return os.path.join(os.path.expanduser(STATE_DIR), f"threads-{key}.json")
+
+
+def main(argv):
+    if not argv:
+        print(__doc__.strip(), file=sys.stderr)
+        return 1
+    load_env(os.environ.get("CODE_FACTORY_DISCORD_ENV", ENV_DEFAULT))
+    missing = [k for k in ("DISCORD_TOKEN", "DISCORD_CHANNEL_ID", "DISCORD_OWNER_ID")
+               if not os.environ.get(k)]
+    if missing:
+        print(f"missing settings: {', '.join(missing)}", file=sys.stderr)
+        return 1
+    boards = [os.path.abspath(b) for b in argv]
+    for b in boards:
+        if not os.path.isfile(b):
+            print(f"no such board: {b}", file=sys.stderr)
+            return 1
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+
+    intents = discord.Intents.default()
+    intents.message_content = True
+    client = discord.Client(intents=intents)
+    channel, owner = os.environ["DISCORD_CHANNEL_ID"], os.environ["DISCORD_OWNER_ID"]
+    router = Router(channel, owner)
+    tasks = []  # keeps the watchers referenced
+
+    async def answered(qid):
+        log.info("answer recorded: %s", qid)
+
+    async def watch(sync):
+        while True:  # a Discord error in one reconcile must not stop the board from syncing
+            try:
+                await sync.watch()
+            except Exception:
+                log.exception("sync failed for %s; retrying", sync.path)
+                await asyncio.sleep(10)
+
+    @client.event
+    async def on_ready():
+        if router.syncs:  # on_ready fires again after every reconnect
+            return
+        for b in boards:
+            label = os.path.basename(os.path.dirname(b))
+            sync = Sync(b, DiscordTransport(client, channel, label), owner, state_path(b), answered)
+            router.syncs.append(sync)
+            await sync.start()
+            tasks.append(asyncio.create_task(watch(sync)))
+            log.info("watching %s as %s", b, label)
+
+    client.event(router.on_message)
+    client.event(router.on_interaction)
+    client.run(os.environ["DISCORD_TOKEN"], log_handler=None)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

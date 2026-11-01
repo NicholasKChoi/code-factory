@@ -1,0 +1,118 @@
+"""Discord side of the question bot: one thread per board item in one channel.
+
+DiscordTransport implements sync.Transport for one board. Several boards can share a channel and a
+client; Router sends each owner message or button press to the board that owns its thread.
+"""
+import discord
+
+from sync import Answer, options
+
+BUTTON = "cfq:"  # custom_id prefix; the option letter follows
+TEXT_MAX = 1900  # Discord caps a message at 2000 characters
+
+
+def render(item, label):
+    lines = [f"**{label} {item.id}: {item.question}**"]
+    for key in ("blocks", "recommendation", "research"):
+        if item.fields.get(key):
+            lines.append(f"{key}: {item.fields[key]}")
+    if body := item.body.strip():
+        lines += ["", body]
+    if opts := options(item):
+        lines += ["", *(f"{k}) {v}" for k, v in opts)]
+    lines += ["", "Tap an option or reply in this thread."]
+    text = "\n".join(lines)
+    return text if len(text) <= TEXT_MAX else text[:TEXT_MAX - 1] + "…"
+
+
+def buttons(item):
+    view = discord.ui.View(timeout=None)
+    rec = item.fields.get("recommendation", "")[:1]
+    for k, v in options(item)[:25]:
+        style = discord.ButtonStyle.primary if k == rec else discord.ButtonStyle.secondary
+        view.add_item(discord.ui.Button(label=f"{k}) {v}"[:80], style=style, custom_id=BUTTON + k))
+    return view
+
+
+class DiscordTransport:
+    def __init__(self, client, channel_id, label):
+        self.client = client
+        self.channel_id = int(channel_id)
+        self.label = label  # prefixes each question id, so boards sharing a channel stay apart
+
+    async def channel(self, cid):
+        return self.client.get_channel(int(cid)) or await self.client.fetch_channel(int(cid))
+
+    async def post(self, item):
+        parent = await self.channel(self.channel_id)
+        thread = await parent.create_thread(name=f"{self.label} {item.id}: {item.question}"[:100],
+                                            type=discord.ChannelType.public_thread,
+                                            auto_archive_duration=10080)
+        await thread.send(render(item, self.label), view=buttons(item) if options(item) else None)
+        return str(thread.id)
+
+    async def reply(self, thread, text):
+        await (await self.channel(thread)).send(text)
+
+    async def close(self, thread, text):
+        try:
+            t = await self.channel(thread)
+        except discord.NotFound:
+            return
+        await t.send(text)
+        await t.edit(archived=True)
+
+    async def missed(self, threads):
+        """Owner messages after the bot's last message in each thread, oldest first.
+
+        The bot replies to every message it handles, so anything after its last one went unseen.
+        Button presses made while the bot was down expire on Discord's side and are lost.
+        """
+        out = []
+        me = self.client.user.id
+        for thread in threads:
+            try:
+                t = await self.channel(thread)
+            except discord.NotFound:
+                continue
+            pending = []
+            async for msg in t.history(limit=50):  # newest first
+                if msg.author.id == me:
+                    break
+                pending.append(Answer(thread, msg.content, str(msg.author.id)))
+            out += reversed(pending)
+        return out
+
+
+class Router:
+    """Sends Discord events to the Sync that owns the thread."""
+
+    def __init__(self, channel_id, owner):
+        self.channel_id = int(channel_id)
+        self.owner = str(owner)
+        self.syncs = []
+
+    def owner_of(self, thread):
+        return next((s for s in self.syncs if thread in s.threads), None)
+
+    def ours(self, channel):
+        return getattr(channel, "parent_id", None) == self.channel_id  # threads only
+
+    async def on_message(self, msg):
+        if msg.author.bot or not self.ours(msg.channel) or not msg.content.strip():
+            return
+        answer = Answer(str(msg.channel.id), msg.content, str(msg.author.id))
+        sync = self.owner_of(answer.thread)
+        if sync:
+            await sync.handle(answer)
+        elif answer.author == self.owner and self.syncs:
+            await self.syncs[0].handle(answer)  # tells the owner the thread has no open question
+
+    async def on_interaction(self, interaction):
+        cid = (interaction.data or {}).get("custom_id", "")
+        if not cid.startswith(BUTTON) or not self.ours(interaction.channel):
+            return
+        await interaction.response.defer()
+        if sync := self.owner_of(str(interaction.channel.id)):
+            await sync.handle(Answer(str(interaction.channel.id), "", str(interaction.user.id),
+                                     option=cid[len(BUTTON):]))

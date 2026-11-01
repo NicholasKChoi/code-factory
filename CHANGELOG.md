@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Discord question bot: `bot/discord_transport.py` opens one thread per board item in a channel,
+  with a button per option (the recommendation highlighted), records only the owner's replies and
+  taps, catches up on replies sent while it was down, and archives a thread when its item is
+  deleted. `bot/run.py` runs it for one or more boards, reading the token, channel, and owner from
+  `~/.config/code-factory/discord.env`. Setup is in the README.
+
 - New `PROJECT.md` `questionBoard` (default `false`). When true, `run`, `drive`, and `babysit` file
   owner questions on `QUESTIONS.md` with `bot/board.py` instead of stopping, keep working on tasks the
   questions do not block, and every mode starts by routing answered items and deleting them.

@@ -122,11 +122,41 @@ flowchart LR
 | retro | history mining and improvement proposals |
 | research | options and a recommendation for one owner question, at the `REPO.md` `questionResearch` depth |
 
+## Answering questions from Discord
+
+With `questionBoard: true` in a project's `PROJECT.md`, unattended runs put owner questions on
+`QUESTIONS.md` instead of stopping, and a bot mirrors each one to a Discord thread. Tap an option or
+reply in the thread; the next manager pass applies the answer.
+
+1. In the Discord Developer Portal, create an application with a bot. Under **Installation**, enable
+   Guild Install with the `bot` scope and these permissions: View Channels, Send Messages, Create
+   Public Threads, Send Messages in Threads, Manage Threads, Read Message History. Open the install
+   link and add the bot to your server. Under **Bot**, turn on Message Content Intent.
+2. Put the settings in `~/.config/code-factory/discord.env` (mode 600, outside every repo):
+
+   ```text
+   DISCORD_TOKEN=<bot token>
+   DISCORD_CHANNEL_ID=<channel for question threads>
+   DISCORD_OWNER_ID=<your user id; only your answers count>
+   ```
+
+3. Install discord.py into its own environment and start the bot with every board it should watch:
+
+   ```bash
+   uv venv ~/.local/share/code-factory/bot-venv
+   uv pip install --python ~/.local/share/code-factory/bot-venv/bin/python -r bot/requirements.txt
+   ~/.local/share/code-factory/bot-venv/bin/python bot/run.py <state dir>/projects/<slug>/QUESTIONS.md
+   ```
+
+Each thread name starts with the project's slug. `bot/fake.py` runs the same sync loop in a terminal,
+with no Discord.
+
 ## Developing
 
 ```bash
 claude plugin validate .
 claude --plugin-dir . plugin details code-factory
+python3 -m unittest discover -s bot/tests   # Discord tests run when discord.py is installed
 ```
 
 Load a working copy into a session with `claude --plugin-dir ~/code-factory`.
