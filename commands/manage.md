@@ -303,7 +303,8 @@ recommend a retro.
 ### Risk and model choice
 
 Every ticket carries `Risk: low | standard | high` (set by the ticket agent, checked by spec-gate). Before
-each launch, confirm it: any `strongModelTriggers` item or `criticalPaths` glob makes it `high`
+each launch, confirm it: any `strongModelTriggers` item or applying `criticalPaths` entry (a listed symbol's behavior or
+signature changes) makes it `high`
 regardless of what the ticket says. Copy the risk into the graph's `risk` column. Unsure means the
 higher tier.
 

@@ -5,7 +5,9 @@
 - **Milestone / criteria**: <M1 / M1.2, M1.3>
 - **Priority**: blocker | high | medium | low
 - **Risk**: low | standard | high
-  <!-- high: any PROJECT.md strongModelTriggers item or REPO.md criticalPaths glob applies.
+  <!-- high: any PROJECT.md strongModelTriggers item or REPO.md criticalPaths entry applies (the
+       REPO.md template says when an entry applies; a listed symbol counts only if its behavior or
+       signature changes).
        low: one component, no public surface (API, schema, CLI, config) change, no adjacent invariant,
        under ~100 lines of business logic. standard: everything else. -->
 - **Invariants**: <INVARIANTS.md entries this change is adjacent to, or none>

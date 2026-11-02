@@ -43,7 +43,9 @@ each came from:
   `botLogin` empty when the only commenter is a deploy or status bot (preview links, coverage).
 - `styleSources`: AGENTS.md, CLAUDE.md, CONTRIBUTING.md, REVIEW.md, `.cursor/rules/`, linter configs,
   docs those files link to.
-- `criticalPaths`: anything the repo's own docs call production-critical.
+- `criticalPaths`: the few functions and types the repo's docs or invariants make production-critical,
+  as `path` + `symbols` + `why` entries. Prefer symbols over whole files or directories: an entry that
+  covers most of the code makes every ticket high risk.
 - CI behavior: required checks, typical CI duration, and flake notes if the repo documents any.
 - `babysit`: ask the user whether the factory should watch CI on the PRs it opens. Default true when
   CI runs GitHub Actions, false when there are no Actions workflows.

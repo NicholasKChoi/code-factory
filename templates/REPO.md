@@ -29,7 +29,17 @@ styleSources:                     # house rules every implementer and reviewer r
   - AGENTS.md
   - CLAUDE.md
 
-criticalPaths: []                 # globs that make a ticket high risk (strongest model, full gates)
+criticalPaths: []                 # code whose change makes a ticket high risk (strongest model, full
+                                  #   gates) and a PR at least medium merge risk. Keep it short: name
+                                  #   the functions and types where a defect silently changes results.
+                                  #   An entry applies when a change alters what a listed symbol decides
+                                  #   (control flow, ordering, timing, amounts) or its signature; calling
+                                  #   it, recording extra output, or editing elsewhere in the file does
+                                  #   not count. No `symbols` (or a bare glob string) means any non-test
+                                  #   change in the file.
+                                  # - path: "src/engine/loop.ts"
+                                  #   symbols: [tick, schedule]
+                                  #   why: event loop; ordering decides every result
 
 babysit: true                     # watch CI on opened PRs, rerun flakes, push mechanical fixes;
                                   #   false leaves CI on open PRs entirely to humans

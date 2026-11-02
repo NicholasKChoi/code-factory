@@ -37,7 +37,8 @@ and the project files alone?
 10. **On merge.** A ticket that adds a command, harness, or design doc the factory should use names it
    under `On merge`, as does one that writes a CONTEXT.md Decisions rule into a repo doc.
 11. **Risk.** The ticket's `Risk` matches the definitions in the ticket template. Any `strongModelTriggers`
-   item or `criticalPaths` glob means `high`. An understated risk is a gap.
+   item or applying `criticalPaths` entry (the symbol's behavior or signature changes, not just its
+   file) means `high`. An understated risk is a gap.
 12. **Docs.** Every doc the change makes untrue (README, design doc, usage text, code comments at
    the seam) is in Scope and fixed within the ticket. Grep for the names and behaviors the ticket
    changes; a stale doc left for later is a gap.

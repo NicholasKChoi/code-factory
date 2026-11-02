@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `criticalPaths` entries can name `symbols` (functions, types) with a `why`. A ticket is high risk,
+  and a PR at least medium merge risk, only when it changes a listed symbol's behavior or signature,
+  not when it merely touches the file. Bare globs still cover whole files. Init drafts symbol entries.
+
 - Retro proposals from strategy-game-sim. Tickets that change a default or add behavior existing
   tests assert is absent state a rule for those tests (the changed behavior's tests get new values,
   others pin the old setting), and spec-gate checks it. The implementer runs the full unit suite

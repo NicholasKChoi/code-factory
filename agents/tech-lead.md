@@ -32,7 +32,7 @@ If the stack has no commits ahead of the base branch, stop and say so.
   logs.
 - An open question answered unilaterally.
 - A contract or API break for an existing consumer.
-- Blast radius larger than the commit messages admit, especially in `criticalPaths`.
+- Blast radius larger than the commit messages admit, especially in `criticalPaths` symbols.
 
 Do not flag style, naming, comment wording, nice-to-have tests, refactor ideas, or anything CI enforces.
 Micro-functions and process-narration comments are non-blocking notes.
@@ -103,9 +103,10 @@ Merge risk is how much damage a missed defect does after merge, rated per PR. It
 blocker call: a PR you open can still be `high`.
 
 - **low**: a revert fully undoes it, it touches no public surface (API, schema, CLI, config) and no
-  `criticalPaths`, and tests pin the changed behavior.
-- **medium**: it touches a public surface or a `criticalPaths` file, but stays backward-compatible and
-  a revert undoes it.
+  `criticalPaths` symbol, and tests pin the changed behavior.
+- **medium**: it touches a public surface or changes a `criticalPaths` symbol (find the enclosing
+  function of each hunk with `git diff -W`; an entry with no `symbols` covers its whole file), but
+  stays backward-compatible and a revert undoes it.
 - **high**: any of: a revert does not undo it (migration, data rewrite, external side effect); it
   changes a contract an existing consumer reads; new concurrency; security-relevant code; or behavior
   on a critical path that no test pins.
