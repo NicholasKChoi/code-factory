@@ -97,6 +97,19 @@ A test must be able to fail for a real reason. No assertions that restate a lite
 code, or pass regardless of the implementation. Ask: what change to production code would make this
 fail? If none, delete it.
 
+## Input validation
+
+Input that crosses a trust boundary (API request body or query, uploaded or pasted file, config file,
+environment, CLI arguments, queue payload) is validated with the schema library named in `REPO.md`
+`schemaLibrary` when its structure has more than 5 fields or any nested object (an array of objects
+counts; an array of strings does not). Infer the type from the schema (`z.infer`, a pydantic model)
+instead of declaring it twice, express cross-field rules as refinements on the schema, and map the
+library's errors onto the repo's existing error shape. A flat structure of 5 fields or fewer may be
+checked by hand. When `schemaLibrary` is empty, the first ticket that needs one adds the stack's
+standard (zod for TypeScript, pydantic for Python) and sets `schemaLibrary` under `On merge`. A
+hand-rolled validator over the threshold moves to the library in the ticket that adds or changes its
+fields; untouched ones go to BACKLOG.md.
+
 ## Reports
 
 Write your full report to the absolute path the manager gives, normally

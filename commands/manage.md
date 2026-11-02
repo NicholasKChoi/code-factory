@@ -285,7 +285,7 @@ own chunk.
 
 Send a task to `needs_spec` instead of rework when any of these hold:
 
-- a gate returns NEEDS_SPEC, or acceptance-test classifies a failure as spec-gap;
+- a gate (tech-lead included) returns NEEDS_SPEC, or acceptance-test classifies a failure as spec-gap;
 - the implementer reports `needs_spec`;
 - `reworkCount` reaches `respecThreshold` and two reworks cite the same criterion or come from two
   different gates;
@@ -312,7 +312,7 @@ higher tier.
 |-------|-----|----------|------|
 | implementer | sonnet | sonnet | opus |
 | review | sonnet | opus | opus |
-| ticket | sonnet (new; re-spec that only folds in decided answers, design changes, or a gate's own wording fixes), opus (re-spec that must resolve gate findings or rework evidence) | same | same |
+| ticket | sonnet (new; re-spec that only folds in decided answers, design changes, a gate's own wording fixes, or tech-lead test cases), opus (re-spec that must resolve gate findings or rework evidence) | same | same |
 
 Pass the model in the launch. research (Owner questions) and tech-lead (Batch gate) also take a
 model from you; every other agent uses the model in its own frontmatter. A rework
@@ -429,7 +429,8 @@ help either.
 4. **Tech-lead**: exactly one `code-factory:tech-lead` with the task-to-branch-to-base list and each
    task's risk. When every task is `low`, launch it on `sonnet` (it runs its reduced check). No
    blockers → record each PR on its row, set `in_review`, start babysitting the bottom PR if `babysit` is true. Blockers →
-   rework the offending tasks. Not a linear stack → have the branches linearized, then rerun.
+   rework the offending tasks. NEEDS_SPEC (untested hotspots) → `needs_spec` for each named task, re-spec
+   with its test cases, and the batch reruns once they are `tested` again. Not a linear stack → have the branches linearized, then rerun.
 5. **Auto-merge**: when `REPO.md` `autoMerge.maxMergeRisk` is set, merge the opened PRs that qualify.
 
 Skip tasks that already have a PR. One tech-lead run per batch.

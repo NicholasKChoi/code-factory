@@ -98,6 +98,9 @@ Always blocking, as `contract` and `test` findings:
 - a doc or comment sentence the diff adds or edits that the code contradicts;
 - a test whose name claims a check its assertions do not make, or that cannot fail (common.md, Tests).
 
+Always blocking as a `convention` finding: input the diff adds or changes at a trust boundary that is
+hand-validated past the threshold in common.md, Input validation.
+
 ## Verdicts
 
 - **APPROVE**: no blocking findings.

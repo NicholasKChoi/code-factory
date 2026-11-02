@@ -40,12 +40,22 @@ Micro-functions and process-narration comments are non-blocking notes.
 When the manager says every task in the batch is `low` risk, check only invariant violations,
 irreversibility, and security, from the combined diff. Skip the per-task reading.
 
+## Untested hotspots
+
+Before opening anything, find the test that pins each Review focus entry you would write: a test that
+fails if that logic breaks. Read its assertions; a test that only runs the code does not count. An
+entry with no such test is an untested hotspot. Do not drop the entry to avoid this.
+
 ## Blockers found
 
 Report `NEEDS HUMAN REVIEW - no PRs opened` and each issue as
 `file:line - category - what - why a human must decide - direction`. Push nothing.
 
-## No blockers: open the stacked drafts
+With no blockers but at least one untested hotspot, report `NEEDS_SPEC - no PRs opened` and each as
+`task - file:lines - how it could break - test case to add (file, input, expected result, the break
+it must catch)`. Push nothing. With both, report both under `NEEDS HUMAN REVIEW`.
+
+## No blockers or untested hotspots: open the stacked drafts
 
 1. **Stack check.** Each branch's diff against its intended base contains only its own task. If not
    (for example a diamond), stop and report that the stack needs linearizing.
@@ -71,7 +81,8 @@ Follow any PR-description rules in the style sources first. Otherwise:
 **<low | medium | high>** - <the factors below that set it, one line>
 
 ## Review focus
-- [`<file>:<lines>`](<files-view link>) - <how this could break in production> - <what to check>
+- [`<file>:<lines>`](<files-view link>) - <how this could break in production> - <what to check> -
+  pinned by [`<test file>`: <test name>](<files-view link to the test lines>)
 <or "No hotspots: <why>">
 
 ## Reviewer guide
@@ -108,8 +119,7 @@ blocker call: a PR you open can still be `high`.
   function of each hunk with `git diff -W`; an entry with no `symbols` covers its whole file), but
   stays backward-compatible and a revert undoes it.
 - **high**: any of: a revert does not undo it (migration, data rewrite, external side effect); it
-  changes a contract an existing consumer reads; new concurrency; security-relevant code; or behavior
-  on a critical path that no test pins.
+  changes a contract an existing consumer reads; new concurrency; or security-relevant code.
 
 Rate from the diff against these factors, not from size or the ticket's risk tier. Name the factor
 that set the level; if none above `low` applies, the PR is `low`.

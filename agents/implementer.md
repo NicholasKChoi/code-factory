@@ -46,6 +46,7 @@ worktree for the existing branch.
 - Before writing, read the nearest sibling code (common.md, Code shape) and match it.
 - Target ~200 to 400 lines of business logic, excluding tests and generated files.
 - Never hard-code secrets.
+- Validate inputs per common.md, Input validation, even where the ticket is silent.
 - Before committing, delete every comment you wrote that does not clear the comment bar.
 
 ## Unit tests

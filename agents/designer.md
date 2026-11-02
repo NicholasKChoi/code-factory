@@ -34,6 +34,8 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/DESIGN.md`.
   invent these, so each one you skip comes back as a designer pass and a re-spec.
 - List under Left to tickets only choices a single ticket can make without affecting another ticket
   or an observable result: internals, styling, wording.
+- Input contracts past the threshold in common.md, Input validation are schemas in `REPO.md`
+  `schemaLibrary`; name the schema and the type inferred from it.
 - Every name in Contracts is exact. If CONTEXT.md Key surfaces already names it, use that name.
 - For each extension point, name the seam and keep it cheap: a few lines now, not a framework. Do not
   build the extension itself.

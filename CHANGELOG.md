@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Every PR Review focus entry links the test that pins it. When the tech-lead finds no such test, it
+  opens nothing and returns NEEDS_SPEC with the test case to add; the manager re-specs those tasks.
+  Tickets name a test case for logic a reviewer would check by eye.
+- New `REPO.md` `schemaLibrary` and common.md `## Input validation`: input at a trust boundary with
+  more than 5 fields or any nesting is validated with a schema library and typed from it, not by
+  hand. The first ticket that needs it adds the stack's standard. Ticket, spec-gate (check 13),
+  implementer, review, designer, and init follow it.
+
 - `criticalPaths` entries can name `symbols` (functions, types) with a `why`. A ticket is high risk,
   and a PR at least medium merge risk, only when it changes a listed symbol's behavior or signature,
   not when it merely touches the file. Bare globs still cover whole files. Init drafts symbol entries.

@@ -29,6 +29,9 @@ styleSources:                     # house rules every implementer and reviewer r
   - AGENTS.md
   - CLAUDE.md
 
+schemaLibrary: ""                 # runtime schema library for validated, typed inputs (zod, pydantic, ...);
+                                  #   required past 5 fields or any nesting (common.md, Input validation)
+
 criticalPaths: []                 # code whose change makes a ticket high risk (strongest model, full
                                   #   gates) and a PR at least medium merge risk. Keep it short: name
                                   #   the functions and types where a defect silently changes results.

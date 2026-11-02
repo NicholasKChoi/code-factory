@@ -43,6 +43,10 @@ and the project files alone?
    the seam) is in Scope and fixed within the ticket. Grep for the names and behaviors the ticket
    changes; a stale doc left for later is a gap.
 
+13. **Input validation.** Input the ticket adds or changes at a trust boundary meets common.md, Input
+   validation: past 5 fields or any nesting, Scope uses `schemaLibrary` (or adds it). Scope that
+   extends a hand-rolled validator over the threshold is a gap.
+
 ## Report back
 
 - **Verdict**: READY or NEEDS_SPEC.

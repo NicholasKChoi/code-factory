@@ -37,6 +37,12 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
   rule for existing tests instead of listing them, because a sibling ticket may add more first: a test
   of the changed behavior gets the new expected value; any other test keeps its expected value and
   pins the old setting in its setup. The implementer lists every test it edits.
+- Input the change adds or changes at a trust boundary follows common.md, Input validation: past the
+  threshold, Scope names the schema to write with `REPO.md` `schemaLibrary` (or adds the library when
+  it is empty) and moves any hand-rolled validator whose fields the ticket changes.
+- Logic a reviewer would have to check by eye (a `criticalPaths` symbol, ordering, an error or edge
+  path) gets a criterion naming the test case that pins it: input, expected result, and the break it
+  must catch.
 - Every open question goes under Open questions. Never answer one with an invented constant.
 - Set `Risk` per the template's definitions. When in doubt, pick the higher tier.
 - Set `On merge` when merging the ticket changes what the factory should run or know: a new
@@ -79,7 +85,8 @@ The manager may also pass owner answers or a design change; treat them like find
    section the findings or answers change. Tag changed criteria with `(respec N)`. Delete every
    answered question from Open questions; the answer now lives in the body. Move anything only the
    owner can decide into Open questions. Delete any manager notes sections after folding in what
-   still applies.
+   still applies. A tech-lead untested-hotspot finding becomes a `(respec N)` criterion naming the
+   test file and the case it lists.
 4. Append `## Re-spec <date>` with at most three bullets: what was underspecified, what changed, and
    which existing branch work still stands.
 

@@ -46,6 +46,9 @@ each came from:
 - `criticalPaths`: the few functions and types the repo's docs or invariants make production-critical,
   as `path` + `symbols` + `why` entries. Prefer symbols over whole files or directories: an entry that
   covers most of the code makes every ticket high risk.
+- `schemaLibrary`: the runtime schema library the code already validates inputs with (zod, valibot,
+  pydantic, ...), from the dependency files and its imports. A JSON Schema validator used only for
+  docs or tests does not count. Empty when there is none; the first ticket that needs one adds it.
 - CI behavior: required checks, typical CI duration, and flake notes if the repo documents any.
 - `babysit`: ask the user whether the factory should watch CI on the PRs it opens. Default true when
   CI runs GitHub Actions, false when there are no Actions workflows.
