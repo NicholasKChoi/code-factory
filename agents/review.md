@@ -99,7 +99,9 @@ Always blocking, as `contract` and `test` findings:
 - a test whose name claims a check its assertions do not make, or that cannot fail (common.md, Tests).
 
 Always blocking as a `convention` finding: input the diff adds or changes at a trust boundary that is
-hand-validated past the threshold in common.md, Input validation.
+hand-validated past the threshold in common.md, Input validation; and three or more test blocks
+the diff adds that differ only in input and expected value, or repeat the same setup, instead of a
+table or helper (common.md, Tests). Name the table or helper to use.
 
 ## Verdicts
 

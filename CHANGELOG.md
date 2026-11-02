@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- `drive-loop.sh` loads its own plugin with `--plugin-dir` when code-factory is not installed, so the
+  question bot no longer needs a wrapper `CLAUDE_BIN`. Passes run with `stream-json`, and a pass that
+  fails (CLI error, error result, or `/code-factory:manage` not loaded) no longer counts as a pass
+  that changed nothing: it is retried once after `CODE_FACTORY_DRIVE_RETRY_WAIT` seconds, and a second
+  failure in a row, or a missing plugin, stops the loop with exit 1 and leaves the answers queued.
+- Tests are written once: cases differing only in input and expected value go in one table, setup
+  shared by three or more tests goes in a helper, and data-file tests loop over entries (common.md
+  `## Tests`). Review blocks three or more such copied test blocks as a `convention` finding.
+- In interactive sessions the manager asks owner questions as `AskUserQuestion` polls, up to four
+  per call, with the recommended option first; open-ended questions stay in chat.
+
 - Every PR Review focus entry links the test that pins it. When the tech-lead finds no such test, it
   opens nothing and returns NEEDS_SPEC with the test case to add; the manager re-specs those tasks.
   Tickets name a test case for logic a reviewer would check by eye.

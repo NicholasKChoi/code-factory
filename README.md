@@ -158,7 +158,9 @@ Each thread name starts with the project's slug.
 
 To keep a project moving without a terminal, add `driveOnAnswer: true`. Each answer then starts
 `scripts/drive-loop.sh`, which runs fresh headless Sonnet `run` passes until one changes nothing
-(manage.md, Fresh-session loop). You can also start it by hand:
+(manage.md, Fresh-session loop). It loads the plugin it ships in with `--plugin-dir` when code-factory
+is not installed, so no wrapper is needed. A failed pass stops the loop and is logged in
+`reports/drive-<time>.md`. You can also start it by hand:
 `scripts/drive-loop.sh <state dir>/projects/<slug>`. `bot/fake.py` runs the same sync loop in a terminal,
 with no Discord.
 

@@ -125,6 +125,13 @@ researcher's options and recommendation, marked as the recommendation, and the r
 owner still decides; never act on a recommendation unasked. Log each launch as
 `research: <question> (<level>)`.
 
+When the owner is present (an interactive session, not a `claude -p` pass), ask with
+`AskUserQuestion`, as a series of polls: up to 4 questions per call, one per question, in urgency
+order. Each question stands alone: the task or milestone it blocks, why it is asked, and the research
+report path. Each option is a short label with its tradeoff as the description; the recommended
+option goes first with ` (Recommended)` on its label. A question with no enumerable options (a name,
+a number, free text) goes in chat instead. Route answers per Owner answers.
+
 ### Question board
 
 When `PROJECT.md` `questionBoard` is true, owner questions also go through `$PROJECT_DIR/QUESTIONS.md`,
@@ -149,7 +156,7 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
   `$B list` already shows open for the same task. Log `needs-you: Q<n> <question>`. The tasks it
   blocks wait; keep working on everything else. A pass whose remaining work all waits on the board is
   drained; list each `Q<n>` under Needs you.
-- **Other modes**: the owner is present, so ask in chat. When a chat answer covers an open board item,
+- **Other modes**: the owner is present, so ask with polls (Owner questions). When a chat answer covers an open board item,
   route it and `$B delete` the item.
 - **At the start of every mode**, `$B list`. For each `answered` item, `$B get <id>`, route the answer
   per Owner answers, then `$B delete <id>`, which closes its thread. Log `answer: Q<n> -> <where it
@@ -403,7 +410,10 @@ A pass with no state change and no eligible work is drained. Never loop on an un
 `drive` keeps one session, so its context grows pass by pass. `scripts/drive-loop.sh <PROJECT_DIR>`
 instead runs each pass as a new headless `run` session (`claude -p`, Sonnet by default), since all
 state lives in files. It stops after a pass that changes neither the graph nor the board, at a cap of
-20 passes, and logs each pass's session, cost, and headline to `reports/drive-<time>.md`. Only one loop
+20 passes, and logs each pass's session, cost, and headline to `reports/drive-<time>.md`. When
+code-factory is not installed, it loads its own plugin with `--plugin-dir`. A failed pass (CLI error,
+error result, or `/code-factory:manage` not loaded) never counts as unchanged: it is retried once, and
+a second failure, or a missing plugin, stops the loop with exit 1. Only one loop
 runs per project. Use it with `questionBoard: true`, so a question waits on the board instead of
 ending the loop. With `driveOnAnswer: true` too, the question bot starts the loop when the owner
 answers. It waits a minute so answers sent together share a pass.

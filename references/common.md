@@ -97,6 +97,13 @@ A test must be able to fail for a real reason. No assertions that restate a lite
 code, or pass regardless of the implementation. Ask: what change to production code would make this
 fail? If none, delete it.
 
+Write each test once. Cases that differ only in input and expected value are rows in one table
+(`it.each`, `test.each`, `pytest.mark.parametrize`, a Go table test), not copied blocks. Setup shared
+by three or more tests goes in a fixture or builder helper in the test file, or in the package's
+existing test helpers. A test over a data file loops over its entries and checks the rule every entry
+must satisfy; spot-check a specific value only when that value is what the ticket changes. Follow the
+table and helper style of the nearest existing tests.
+
 ## Input validation
 
 Input that crosses a trust boundary (API request body or query, uploaded or pasted file, config file,
