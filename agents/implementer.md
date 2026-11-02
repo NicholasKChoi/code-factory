@@ -67,7 +67,9 @@ From the worktree, run the `REPO.md` commands that are set:
 1. `codegen`, then `git diff --exit-code` after committing generated output.
 2. `build` for the whole module, not just your package.
 3. `lint`: zero issues, including test files. Fix complexity findings by extraction, not suppression.
-4. Your unit tests.
+4. Your unit tests, then `commands.unit` (the full suite) when set. A pre-existing test that fails
+   follows the ticket's rule for existing tests; without one, change no assertion and report
+   `needs_spec` with the test and the behavior it asserts.
 
 Then read `git diff --stat <base>` and the diff of every file the ticket does not name. Revert changes
 a tool made on its own: lockfile metadata (a package `name` set to the worktree folder), reformatting
@@ -83,6 +85,7 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
 - Ticket, branch, tip SHA, worktree path.
 - Files touched, one line each.
 - Tests run with pass/fail counts and the invariants they encode.
+- Every pre-existing test you edited: `file:test`, what changed, and the ticket rule that allowed it.
 - Mutation checks: per test, the break you made and confirmation it failed and was undone.
 - Codegen, build, lint results; any stage you could not reproduce.
 - Invariant check: each adjacent invariant upheld, or the deviation.

@@ -93,6 +93,11 @@ Flag only with a specific line and a material impact. Unsure means a non-blockin
 invariant violations, swallowed errors on a write path, lock leaks, and races: one concrete occurrence
 is enough.
 
+Always blocking, as `contract` and `test` findings:
+
+- a doc or comment sentence the diff adds or edits that the code contradicts;
+- a test whose name claims a check its assertions do not make, or that cannot fail (common.md, Tests).
+
 ## Verdicts
 
 - **APPROVE**: no blocking findings.
@@ -107,7 +112,7 @@ is enough.
 Full report to `$PROJECT_DIR/reports/<id>-review-<n>.md`:
 
 - Blocking findings: `file:line - category - what - why it matters - direction`. Categories:
-  contract, invariant, correctness, error-handling, concurrency, lifecycle, convention, lint,
+  contract, invariant, correctness, error-handling, concurrency, lifecycle, convention, test, lint,
   bot(<rule>), checklist(<item>).
 - Spec gaps (NEEDS_SPEC).
 - Acceptance criteria pass/fail, and invariants touched with whether each holds.

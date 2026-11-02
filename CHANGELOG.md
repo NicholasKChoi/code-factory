@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Retro proposals from strategy-game-sim. Tickets that change a default or add behavior existing
+  tests assert is absent state a rule for those tests (the changed behavior's tests get new values,
+  others pin the old setting), and spec-gate checks it. The implementer runs the full unit suite
+  before handoff and lists every pre-existing test it edits. Ticket and spec-gate check search, diff,
+  and test criteria against the end state Scope requires, not only today's code. Review blocks on a
+  doc sentence the diff edits that the code contradicts and on a test whose name overstates it.
+
 - Agent rules made consistent. Only the manager writes `TASK-GRAPH.md`; it sets `ready` once
   dependencies allow, `in_progress` at implementer launch, and routes `bounced`, an acceptance-test
   BLOCKER, and an environmental suite failure. Tickets gain an `Invariants` field (spec-gate check 4)

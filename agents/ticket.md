@@ -33,6 +33,10 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
   "a failed save returns an error and the job is retried" is.
 - Every doc the change makes untrue goes in Scope and is fixed in this ticket. Grep for the names
   and behaviors it changes (README, design docs, usage text, comments at the seam).
+- When the change alters a default, or adds behavior existing tests assert is absent, Scope states a
+  rule for existing tests instead of listing them, because a sibling ticket may add more first: a test
+  of the changed behavior gets the new expected value; any other test keeps its expected value and
+  pins the old setting in its setup. The implementer lists every test it edits.
 - Every open question goes under Open questions. Never answer one with an invented constant.
 - Set `Risk` per the template's definitions. When in doubt, pick the higher tier.
 - Set `On merge` when merging the ticket changes what the factory should run or know: a new
@@ -42,11 +46,14 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
 
 ### Check criteria you can run
 
-Before handing back, run every criterion that names a command (a `git grep` or search count, a
-mutation check) against the current code, and fix any criterion that disagrees with Scope:
+Before handing back, run every criterion that names a command (a `git grep` or search count, a diff
+check, a mutation check) against the current code, and fix any criterion that disagrees with Scope:
 
 - A count or search criterion gives the value Scope implies today, before the change (for example,
   Scope says three call sites move, so the grep finds three now).
+- Every search, diff, or test criterion also holds in the end state Scope requires. Read it against
+  each Scope line: a criterion that forbids a file, name, or pattern Scope adds or keeps contradicts
+  it.
 - A mutation criterion can fail: the code it mutates exists, and the named test or check exercises
   that code. When the check already exists, apply the mutation in a throwaway worktree
   (`git worktree add --detach "$FACTORY_DIR/<worktreeRoot>/ticket-<id>"`), run the check, confirm it

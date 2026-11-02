@@ -17,7 +17,10 @@ and the project files alone?
 1. **Grounded scope.** Every file or function the scope names exists, or the ticket says it is new.
    Spot-check by reading them.
 2. **Testable criteria.** Each acceptance criterion has an observable outcome a test or reviewer can
-   confirm. Flag vague ones and propose a rewrite.
+   confirm. Flag vague ones and propose a rewrite. Each search, diff, or test criterion holds in the
+   end state Scope requires; one that forbids what Scope adds or keeps is a gap.
+   When the change alters a default or adds behavior existing tests assert is absent, Scope states
+   the rule for existing tests (ticket agent, Write); a list of today's tests instead is a gap.
 3. **Open questions.** If an open question (ticket or CONTEXT.md) decides behavior on the main path,
    the ticket is not ready. Open questions about edge behavior can stay if the ticket says what to do
    meanwhile.
