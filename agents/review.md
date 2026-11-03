@@ -118,7 +118,9 @@ Full report to `$PROJECT_DIR/reports/<id>-review-<n>.md`:
 
 - Blocking findings: `file:line - category - what - why it matters - direction`. Categories:
   contract, invariant, correctness, error-handling, concurrency, lifecycle, convention, test, lint,
-  bot(<rule>), checklist(<item>).
+  bot(<rule>), checklist(<item>). When the fix is text only (a doc or comment sentence, a
+  user-facing message, prose in a README), the direction is the exact replacement text, quoted, so it
+  can be applied verbatim, and the finding is marked `(text)`.
 - Spec gaps (NEEDS_SPEC).
 - Acceptance criteria pass/fail, and invariants touched with whether each holds.
 - Bot reconciliation: each bot finding with adopted or dismissed and the reason.

@@ -14,7 +14,8 @@ The ticket is pre-approved. Go from context to committed code in one pass.
 
 1. Read the ticket. If it has `## Rework` sections, this is a corrective pass: work on the existing
    branch, treat the top-of-ticket Scope and Acceptance as the end state, implement exactly the latest
-   Required-fixes checklist, tick each box, and do not rewrite what review did not flag. If the
+   Required-fixes checklist, tick each box, and do not rewrite what review did not flag. Apply a
+   fix that gives exact replacement text verbatim. If the
    newest section is `## Re-spec` and the branch exists, bring the branch to the rewritten Scope and
    Acceptance, keeping the work that section says still stands.
 2. Read only the design docs CONTEXT.md maps to this ticket.

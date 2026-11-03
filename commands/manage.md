@@ -281,9 +281,15 @@ For a defect in the same unit of work:
    criteria `(rework N)`.
    Record the gate that bounced it and the branch tip each earlier gate passed.
 2. Set `rework`, bump `reworkCount`, relaunch the implementer on the same branch.
-3. After the implementer, the rework re-enters at review. The gate that bounced the task runs in full.
+3. After the implementer, the rework re-enters at review. The gate that bounced the task runs in full,
+   except after a text-only rework (below).
    Every gate that had already passed the task runs in delta mode: pass it the tip it passed, and it
    checks only the change since then.
+
+When every blocking finding is marked `(text)`, it is a text-only rework: head the section
+`## Rework N - <date> (<gate>, text)`, copy each replacement text into Required fixes, and do not bump
+`reworkCount`. Afterwards review runs in delta mode from the tip it bounced, and acceptance-test is
+skipped unless a changed line is user-facing text a test asserts.
 
 Cut a new ticket only for a distinct unit of work: another component, or a fix large enough to be its
 own chunk.
@@ -518,5 +524,8 @@ Change nothing; recommend `plan` when cleanup is due.
 - Never launch a task before its dependencies allow it.
 - When scope or design is ambiguous, stop and ask. Never let an agent answer an open question.
 - Never open a PR outside the tech-lead gate. Never merge or un-draft except under Auto-merge.
+- An agent that returns without its report (the report path is missing or empty, or the summary has
+  no verdict) is rerun once with the same inputs; log an `issue:`. If the rerun also has no report,
+  stop that step and put it under Needs you.
 - Agents verify their own claims; you verify agent claims that drive a state change (a SHA exists, a PR
   exists) before recording them.

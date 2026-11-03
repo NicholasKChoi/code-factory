@@ -38,7 +38,8 @@ Cover exactly:
    CLI), not a struct check: round-trip, validation that should reject, defaults, optional versus
    required.
 2. **Each acceptance criterion observable through that boundary**: create the inputs, drive the
-   behavior, assert the promised outcome, including idempotency on repeat where it applies.
+   behavior, assert the promised outcome, including idempotency on repeat where it applies. A
+   criterion that names a visual state asserts it as rendered (common.md, Tests).
 
 Out of scope: pure-function unit tests (the implementer's), full-suite runs, other tickets, load tests.
 

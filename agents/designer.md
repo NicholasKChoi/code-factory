@@ -32,6 +32,10 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/DESIGN.md`.
   engine, state machine, or pipeline: ordering, what wins on a conflict, what a repeat does, what
   happens with no valid target, and what pause, cancel, or failure leave behind. Ticket authors may not
   invent these, so each one you skip comes back as a designer pass and a re-spec.
+- For each UI the milestone adds or changes, add the same rules per screen or component: what each
+  state visibly changes, what each control does with invalid input (rejected, disabled, or an error
+  shown, and where), and keyboard behavior (focus order, Enter, Escape, shortcuts). Message text
+  stays with tickets.
 - List under Left to tickets only choices a single ticket can make without affecting another ticket
   or an observable result: internals, styling, wording.
 - Input contracts past the threshold in common.md, Input validation are schemas in `REPO.md`

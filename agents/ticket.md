@@ -29,6 +29,10 @@ The manager gives you one of:
 Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id>-<slug>.md`.
 
 - Every scope line is grounded in something you saw: a file, a failing test, a design-doc statement.
+- Name code by file and symbol (function, type, constant), never by line number. Code that a Depends
+  on ticket adds or changes and that is not yet `integrated` is described as its end state from that
+  ticket, not as it reads today.
+- A criterion about a user-facing message gives its exact text.
 - Acceptance criteria are observable and testable. "Handles errors correctly" is not a criterion;
   "a failed save returns an error and the job is retried" is.
 - Every doc the change makes untrue goes in Scope and is fixed in this ticket. Grep for the names

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Text-only rework: review gives the exact replacement text for findings whose fix is wording only
+  and marks them `(text)`. When every blocking finding is `(text)`, the implementer applies them
+  verbatim, `reworkCount` is not bumped, and review re-checks in delta mode.
+- Tests of a visual state assert what is rendered (computed style, visibility, text), not only the
+  class or attribute meant to cause it (common.md `## Tests`, acceptance-test).
+- Tickets name code by file and symbol, never by line number, describe code from unmerged
+  dependencies as its end state, and give the exact text of user-facing messages.
+- The designer writes UI behavior rules: what each state visibly changes, invalid input per control,
+  and keyboard behavior.
+- The manager reruns an agent once when it returns without its report, logs an `issue:`, and stops
+  that step on a second miss.
+
 - `drive-loop.sh` loads its own plugin with `--plugin-dir` when code-factory is not installed, so the
   question bot no longer needs a wrapper `CLAUDE_BIN`. Passes run with `stream-json`, and a pass that
   fails (CLI error, error result, or `/code-factory:manage` not loaded) no longer counts as a pass

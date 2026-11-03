@@ -22,7 +22,8 @@
 ## Behavior rules
 
 <!-- For each operation of an engine, state machine, or pipeline: ordering, conflicts, repeats, no
-     valid target, pause/cancel/failure. One row per case. Tickets copy these; they never invent one. -->
+     valid target, pause/cancel/failure. For a UI: what each state visibly changes, invalid input per
+     control, keyboard behavior. One row per case. Tickets copy these; they never invent one. -->
 
 | operation | case | rule |
 |-----------|------|------|

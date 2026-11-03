@@ -97,6 +97,10 @@ A test must be able to fail for a real reason. No assertions that restate a lite
 code, or pass regardless of the implementation. Ask: what change to production code would make this
 fail? If none, delete it.
 
+A test of a visual state (hidden, disabled, selected, active, error) asserts what the user sees: a
+computed style, visibility, or the rendered text. A class, attribute, or prop that is meant to cause
+the state is not enough on its own, since the test passes even when no style applies.
+
 Write each test once. Cases that differ only in input and expected value are rows in one table
 (`it.each`, `test.each`, `pytest.mark.parametrize`, a Go table test), not copied blocks. Setup shared
 by three or more tests goes in a fixture or builder helper in the test file, or in the package's
