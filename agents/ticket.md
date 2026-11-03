@@ -33,6 +33,18 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
   on ticket adds or changes and that is not yet `integrated` is described as its end state from that
   ticket, not as it reads today.
 - A criterion about a user-facing message gives its exact text.
+- Criteria hold whatever merges first. Each states a rule or a property, never a number or list that
+  goes stale when a sibling ticket lands or the code is tuned:
+  - Search criteria state the end state ("no `text` field is posted under `acceptance/`", "every
+    match is in `route.ts`"), not a match count.
+  - Never write a simulated or computed output (a count at a time, a finish time, a resource total)
+    you worked out by hand. State the property the output must have (no `farm-idle` warning, done
+    before 1200 s), or say the test pins the value the engine returns once Scope's inputs are set and
+    the implementer records it in the report. A literal that is an input or a design-doc constant is
+    fine.
+  - Exports, tests to edit, or files to touch are given as a rule ("every test that pins the
+    response key list", "the module's exports plus the helpers it now needs"), not a closed list. A
+    list in Scope may give examples, marked as such.
 - Docs describe behavior and rules, not measured results (timings, counts, run-out times) that change
   whenever the code or data is tuned. Measured results go in the report and PR body. When a doc must
   quote one, Scope names the format it is shown in, matching the product's display.
@@ -62,8 +74,8 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
 Before handing back, run every criterion that names a command (a `git grep` or search count, a diff
 check, a mutation check) against the current code, and fix any criterion that disagrees with Scope:
 
-- A count or search criterion gives the value Scope implies today, before the change (for example,
-  Scope says three call sites move, so the grep finds three now).
+- A search criterion matches what Scope implies today, before the change (Scope says call sites in
+  `a.ts` and `b.ts` move, so the grep finds them there now), and states no count.
 - Every search, diff, or test criterion also holds in the end state Scope requires. Read it against
   each Scope line: a criterion that forbids a file, name, or pattern Scope adds or keeps contradicts
   it.

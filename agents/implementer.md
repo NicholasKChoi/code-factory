@@ -91,6 +91,8 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
 - Doc claims: every doc or comment sentence you added or changed, quoted, with the `file:symbol`
   (or command output) that makes it true. Before listing one, reread that code; a sentence that says
   more than the code does ("every", "never", "always", "as before") is narrowed or deleted.
+- Pinned outputs: each value a test pins because the ticket said to pin what the engine returns,
+  with the test name and the inputs that produce it.
 - Mutation checks: per test, the break you made and confirmation it failed and was undone.
 - Codegen, build, lint results; any stage you could not reproduce.
 - Invariant check: each adjacent invariant upheld, or the deviation.

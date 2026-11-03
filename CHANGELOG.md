@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- From the strategy-game-sim re-specs, many caused by numbers that went stale or were wrong.
+  Ticket criteria state rules and properties: no match counts, no hand-computed simulation outputs
+  (the test pins what the engine returns and the implementer records it), and no closed lists of
+  exports, tests, or files. Spec-gate flags any of these as a gap.
+
 - From the strategy-game-sim reworks, where about half the required fixes were doc wording. The
   implementer reports Doc claims (each doc or comment sentence it added, with the code that makes it
   true), and review checks that list. Tickets keep measured results out of docs and in the report and

@@ -21,6 +21,9 @@ and the project files alone?
    end state Scope requires; one that forbids what Scope adds or keeps is a gap.
    When the change alters a default or adds behavior existing tests assert is absent, Scope states
    the rule for existing tests (ticket agent, Write); a list of today's tests instead is a gap.
+   A criterion that pins a number or list that goes stale (a match count, a line number, a
+   hand-computed simulation output, a closed list of exports, tests, or files) is a gap; propose the
+   rule or property that replaces it. Inputs and design-doc constants are fine.
 3. **Open questions.** If an open question (ticket or CONTEXT.md) decides behavior on the main path,
    the ticket is not ready. Open questions about edge behavior can stay if the ticket says what to do
    meanwhile.
