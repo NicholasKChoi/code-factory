@@ -95,7 +95,8 @@ is enough.
 
 Always blocking, as `contract` and `test` findings:
 
-- a doc or comment sentence the diff adds or edits that the code contradicts;
+- a doc or comment sentence the diff adds or edits that the code contradicts. Check each one in the
+  implementer's Doc claims list against the code it cites, and any the list leaves out;
 - a test whose name claims a check its assertions do not make, or that cannot fail (common.md, Tests).
 
 Always blocking as a `convention` finding: input the diff adds or changes at a trust boundary that is
@@ -120,7 +121,8 @@ Full report to `$PROJECT_DIR/reports/<id>-review-<n>.md`:
   contract, invariant, correctness, error-handling, concurrency, lifecycle, convention, test, lint,
   bot(<rule>), checklist(<item>). When the fix is text only (a doc or comment sentence, a
   user-facing message, prose in a README), the direction is the exact replacement text, quoted, so it
-  can be applied verbatim, and the finding is marked `(text)`.
+  can be applied verbatim, and the finding is marked `(text)`. Check that text against the code
+  before writing it, and write any number as the product displays it (its rounding and format).
 - Spec gaps (NEEDS_SPEC).
 - Acceptance criteria pass/fail, and invariants touched with whether each holds.
 - Bot reconciliation: each bot finding with adopted or dismissed and the reason.

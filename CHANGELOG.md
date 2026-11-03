@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- From the strategy-game-sim reworks, where about half the required fixes were doc wording. The
+  implementer reports Doc claims (each doc or comment sentence it added, with the code that makes it
+  true), and review checks that list. Tickets keep measured results out of docs and in the report and
+  PR body. Review checks its replacement text against the code and the product's display format.
+  Rework Required fixes hold only blocking findings; non-blocking notes go to the backlog.
+
 - Text-only rework: review gives the exact replacement text for findings whose fix is wording only
   and marks them `(text)`. When every blocking finding is `(text)`, the implementer applies them
   verbatim, `reworkCount` is not bumped, and review re-checks in delta mode.

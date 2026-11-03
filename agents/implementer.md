@@ -88,6 +88,9 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
 - Files touched, one line each.
 - Tests run with pass/fail counts and the invariants they encode.
 - Every pre-existing test you edited: `file:test`, what changed, and the ticket rule that allowed it.
+- Doc claims: every doc or comment sentence you added or changed, quoted, with the `file:symbol`
+  (or command output) that makes it true. Before listing one, reread that code; a sentence that says
+  more than the code does ("every", "never", "always", "as before") is narrowed or deleted.
 - Mutation checks: per test, the break you made and confirmation it failed and was undone.
 - Codegen, build, lint results; any stage you could not reproduce.
 - Invariant check: each adjacent invariant upheld, or the deviation.

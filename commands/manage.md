@@ -279,7 +279,8 @@ For a defect in the same unit of work:
 1. Append `## Rework N - <date> (<gate>)` to the ticket: Findings with `file:line`, and a Required-fixes
    checklist. Update top-of-ticket Scope and Acceptance to the corrected end state, tagging changed
    criteria `(rework N)`.
-   Record the gate that bounced it and the branch tip each earlier gate passed.
+   Record the gate that bounced it and the branch tip each earlier gate passed. Required fixes hold
+   only the gate's blocking findings; its non-blocking notes go to the backlog, never into the rework.
 2. Set `rework`, bump `reworkCount`, relaunch the implementer on the same branch.
 3. After the implementer, the rework re-enters at review. The gate that bounced the task runs in full,
    except after a text-only rework (below).

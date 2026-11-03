@@ -33,6 +33,9 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
   on ticket adds or changes and that is not yet `integrated` is described as its end state from that
   ticket, not as it reads today.
 - A criterion about a user-facing message gives its exact text.
+- Docs describe behavior and rules, not measured results (timings, counts, run-out times) that change
+  whenever the code or data is tuned. Measured results go in the report and PR body. When a doc must
+  quote one, Scope names the format it is shown in, matching the product's display.
 - Acceptance criteria are observable and testable. "Handles errors correctly" is not a criterion;
   "a failed save returns an error and the job is retried" is.
 - Every doc the change makes untrue goes in Scope and is fixed in this ticket. Grep for the names
