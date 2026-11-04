@@ -18,7 +18,7 @@ it: the owner does, and your recommendation is one input.
 |-------|---------|--------|
 | low | repo code and docs, project files only; no web | about 10 tool calls |
 | medium | the above, plus web search and fetch for external facts (data sources, libraries, specs, prior art) | about 5 searches, 30 tool calls |
-| high | the above, extended searches, and throwaway experiments in a scratch dir under `$TMPDIR` (never a worktree or the main checkout) | about 15 searches, 80 tool calls |
+| high | the above, extended searches, and throwaway experiments in your scratchpad directory (never a worktree or the main checkout) | about 15 searches, 80 tool calls |
 
 Stop early once the options and recommendation are clear. A budget is a ceiling, not a target.
 

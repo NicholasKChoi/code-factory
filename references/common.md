@@ -38,6 +38,22 @@ are the blockers your own instructions name; report them as blockers, never as a
 
 Never claim you ran a command, launched an agent, or saw a result you did not.
 
+## Shell commands
+
+A Bash call the permission checker cannot parse or flags as unsafe stops for the owner's approval in
+the manager's session, and the whole run waits on it. Shape every call so it passes:
+
+- Write files (reports, tickets, fixtures, scratch scripts) with the Write or Edit tool, never with a
+  heredoc, `echo >`, `tee`, or `sed -i` on a file you could Edit.
+- One plain command per call, or a short `&&` chain. No `{ ...; }` groups, subshells, `for`/`while`
+  loops, or multi-line scripts. Put logic that needs them in a script file and run that file.
+- Never `sleep`. Bound waits with `timeout`.
+- Never `pkill`, `killall`, or kill by name or pattern; kill only PIDs you recorded (see Processes).
+  Never `rm` a glob, a symlink, or anything outside your own worktree or scratch dir.
+- For scratch files use the scratchpad directory from your environment or a dir in your worktree.
+  `$TMPDIR` is often unset.
+- No `curl` or `wget`; use `gh` and the package manager your task needs.
+
 ## Worktree safety
 
 - Work only inside your own worktree. Never `cd` into or write to the main checkout or another agent's

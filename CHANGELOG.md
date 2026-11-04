@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Agents follow a new Shell commands section in `references/common.md`: files go through
+  Write/Edit, never heredocs or redirects; Bash calls stay one plain command; no `sleep`, `pkill`,
+  glob or symlink `rm`, or `curl`; scratch files go in the scratchpad, not an unset `$TMPDIR`. In a
+  strategy-game-sim run, a tech-lead heredoc report write and a symlink `rm` each stopped for the
+  owner's approval in the manager session. The research agent's `$TMPDIR` scratch dir is now the
+  scratchpad.
 - The question bot mentions the owner in each new thread's first message, so Discord adds them to
   the thread and pings them. Before, a new thread notified only its members, so whether a question
   reached the owner depended on their channel notification settings.
