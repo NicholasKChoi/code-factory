@@ -25,8 +25,9 @@ class FakeThread:
         self.id, self.parent_id = tid, parent_id
         self.sent, self.archived, self._history = [], False, list(history)
 
-    async def send(self, text, view=None):
+    async def send(self, text, view=None, allowed_mentions=None):
         self.sent.append((text, view))
+        self.mentions = allowed_mentions
 
     async def edit(self, archived):
         self.archived = archived
@@ -72,7 +73,7 @@ class DiscordTest(unittest.IsolatedAsyncioTestCase):
         shutil.copy(TEMPLATE, self.path)
         self.client = FakeClient()
         self.router = Router(CHANNEL, OWNER)
-        self.sync = Sync(self.path, DiscordTransport(self.client, CHANNEL, "sim"), OWNER,
+        self.sync = Sync(self.path, DiscordTransport(self.client, CHANNEL, "sim", OWNER), OWNER,
                          os.path.join(self.dir, "threads.json"))
         self.router.syncs.append(self.sync)
 
@@ -97,6 +98,9 @@ class DiscordTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(thread.name, f"sim {qid}: Which rule?")
         text, view = thread.sent[0]
         self.assertIn("A) one: cheap", text)
+        self.assertTrue(text.startswith(f"<@{OWNER}> "))  # pings the owner and joins them to the thread
+        self.assertEqual([u.id for u in thread.mentions.users], [int(OWNER)])
+        self.assertFalse(thread.mentions.everyone)
         ids = [b.custom_id for b in view.children]
         self.assertEqual(ids, [BUTTON + "A", BUTTON + "B"])
         styles = [b.style for b in view.children]

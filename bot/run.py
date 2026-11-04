@@ -106,7 +106,7 @@ def main(argv):
             return
         for b in boards:
             label = os.path.basename(os.path.dirname(b))
-            sync = Sync(b, DiscordTransport(client, channel, label), owner, state_path(b),
+            sync = Sync(b, DiscordTransport(client, channel, label, owner), owner, state_path(b),
                         answered_in(b))
             router.syncs.append(sync)
             await sync.start()

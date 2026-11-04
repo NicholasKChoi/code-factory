@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- The question bot mentions the owner in each new thread's first message, so Discord adds them to
+  the thread and pings them. Before, a new thread notified only its members, so whether a question
+  reached the owner depended on their channel notification settings.
+- With `questionBoard: true`, `run`, `drive`, and `babysit` file every owner question on the board
+  even in an interactive session; polls are for other modes or boardless projects. Load state says
+  so up front, and the run log records `questionBoard:` in its header so the rule survives `/clear`
+  and compaction. A strategy-game-sim `run` had asked by poll while the bot was running.
+
 - From the strategy-game-sim re-specs, many caused by numbers that went stale or were wrong.
   Ticket criteria state rules and properties: no match counts, no hand-computed simulation outputs
   (the test pins what the engine returns and the implementer records it), and no closed lists of

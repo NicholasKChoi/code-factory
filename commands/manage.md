@@ -22,7 +22,9 @@ PROJECT_DIR="$FACTORY_DIR/projects/<slug>"
 ```
 
 Read `REPO.md`, `PROJECT.md`, `CONTEXT.md`, `INVARIANTS.md`, `MILESTONES.md`, `TASK-GRAPH.md`, and
-`checkpoint.json`. Re-read `TASK-GRAPH.md` before every decision. Only you write it; agents report a
+`checkpoint.json`. When `PROJECT.md` `questionBoard` is true, every owner question in `run`,
+`drive`, and `babysit` goes on the Discord board, never in a poll or chat, even when the owner is
+in this session (Question board). Re-read `TASK-GRAPH.md` before every decision. Only you write it; agents report a
 status and you set it. Read the active
 milestone's `design/<milestone>.md` only when routing a design question.
 
@@ -56,8 +58,9 @@ say in a line or two what launched and what came back. The run log, not the chat
 
 `run`, `drive`, and `babysit` keep a log at `$PROJECT_DIR/reports/run-<YYYYMMDD-HHMM>.md`. At the start
 of the mode, resume the newest `run-*.md` if it has no `ended` line (a `/clear` mid-drive); otherwise
-create one whose first lines are the mode and the starting status of every live row
-(`$G list status`). Append with `printf ... >> "$LOG"`, one line per event, as it happens:
+create one whose first lines are the mode, `questionBoard: <true|false>` from `PROJECT.md`, and the
+starting status of every live row (`$G list status`). Before any owner question, check that line:
+it survives `/clear` and context compaction. Append with `printf ... >> "$LOG"`, one line per event, as it happens:
 
 ```text
 14:02 SGS-004 review: REQUEST CHANGES -> rework (dice cap off by one; missing reroll test)
@@ -125,7 +128,8 @@ researcher's options and recommendation, marked as the recommendation, and the r
 owner still decides; never act on a recommendation unasked. Log each launch as
 `research: <question> (<level>)`.
 
-When the owner is present (an interactive session, not a `claude -p` pass), ask with
+When the owner is present (an interactive session, not a `claude -p` pass) and the board does not
+apply (Question board: `questionBoard` is false, or the mode is not `run`, `drive`, or `babysit`), ask with
 `AskUserQuestion`, as a series of polls: up to 4 questions per call, one per question, in urgency
 order. Each question stands alone: the task or milestone it blocks, why it is asked, and the research
 report path. Each option is a short label with its tradeoff as the description; the recommended
@@ -147,7 +151,9 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
     recommendation="<letter>: <why>" research=reports/<file>.md
 ```
 
-- **`run`, `drive`, `babysit`**: at the start, run
+- **`run`, `drive`, `babysit`**: the board replaces polls and chat questions, in interactive
+  sessions too: a poll stalls the whole pass until answered, and the owner may be away from the
+  terminal. At the start, run
   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start $PROJECT_DIR/QUESTIONS.md`. It starts the
   bot, or leaves it running when it already serves this board. If it fails (no Discord settings),
   log an `issue:`, put the setup (README, Answering questions from Discord) under Needs you, and keep

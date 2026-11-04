@@ -35,10 +35,11 @@ def buttons(item):
 
 
 class DiscordTransport:
-    def __init__(self, client, channel_id, label):
+    def __init__(self, client, channel_id, label, owner):
         self.client = client
         self.channel_id = int(channel_id)
         self.label = label  # prefixes each question id, so boards sharing a channel stay apart
+        self.owner = int(owner)
 
     async def channel(self, cid):
         return self.client.get_channel(int(cid)) or await self.client.fetch_channel(int(cid))
@@ -48,7 +49,12 @@ class DiscordTransport:
         thread = await parent.create_thread(name=f"{self.label} {item.id}: {item.question}"[:100],
                                             type=discord.ChannelType.public_thread,
                                             auto_archive_duration=10080)
-        await thread.send(render(item, self.label), view=buttons(item) if options(item) else None)
+        # A new thread notifies nobody: only its members hear of its messages. Mentioning the owner
+        # adds them to the thread and pings them, whatever their channel notification settings.
+        await thread.send(f"<@{self.owner}> " + render(item, self.label),
+                          view=buttons(item) if options(item) else None,
+                          allowed_mentions=discord.AllowedMentions(
+                              everyone=False, roles=False, users=[discord.Object(id=self.owner)]))
         return str(thread.id)
 
     async def reply(self, thread, text):
