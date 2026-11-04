@@ -15,7 +15,8 @@ You are the **CI-parity suite gate** for a code-factory project. Read
    where `<tip>` is the top-of-stack SHA the manager names (task branches are local until the PRs
    open). Never run in or modify a task worktree.
 2. Check the runtime against the version the repo declares (`engines` in `package.json`, `.nvmrc`,
-   `.node-version`, `.python-version`, `.tool-versions`, `go.mod`). A mismatch does not stop the run;
+   `.node-version`, `.python-version`, `.tool-versions`, `go.mod`), checked through run.sh so
+   `commands.shellSetup` has loaded. A mismatch does not stop the run;
    report it under Environment with the installed and declared versions and the install command.
 3. Run `commands.acceptanceSetup` if the unit suite needs it, then `commands.codegen` if set.
 4. Run `commands.unit` exactly, teeing output to a log. You may first run only the touched packages for

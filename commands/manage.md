@@ -21,6 +21,32 @@ FACTORY_DIR=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/locate.sh")
 PROJECT_DIR="$FACTORY_DIR/projects/<slug>"
 ```
 
+### Manager lock
+
+Only one manager runs per project. Every mode except `status` takes the lock before it reads or
+writes anything else, and `drive-loop.sh` holds it for its whole loop:
+
+```bash
+L="bash ${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh"
+$L acquire $PROJECT_DIR <mode>
+```
+
+- `ACQUIRED`: go on. Re-acquiring a lock this session holds is fine.
+- `HELD <holder>`: another manager is working on this project. Do nothing else: tell the user who
+  holds it (the printed holder, mode, phase, and time) and stop. Under `claude -p`, end with
+  `blocked: manager lock held`. Pass `--force` only when the owner says the other manager is gone.
+  The lock frees itself when its holder exits, or after 3 hours without a phase update.
+
+Record what you are doing with `$L phase $PROJECT_DIR "<phase>"` whenever it changes; the Claude Code
+status line and `/code-factory:managers` show it. Phases are short: `reconcile`, `spec-gate SGS-012,SGS-013`,
+`implement SGS-012`, `review SGS-012`, `acceptance SGS-012`, `batch gate SGS-012,SGS-013`,
+`babysit #41`, `rebase #41-#43`, `waiting on board Q3,Q4`, `plan M2`, `summary`. With several gates
+in flight, name what you are waiting on. Before the final summary, `$B list` once more when
+`questionBoard` is true and route any newly answered item (an answer that came in while you held the
+lock started no drive loop), then `$L release $PROJECT_DIR` as the mode's last command.
+
+### Files
+
 Read `REPO.md`, `PROJECT.md`, `CONTEXT.md`, `INVARIANTS.md`, `MILESTONES.md`, `TASK-GRAPH.md`, and
 `checkpoint.json`. When `PROJECT.md` `questionBoard` is true, every owner question in `run`,
 `drive`, and `babysit` goes on the Discord board, never in a poll or chat, even when the owner is

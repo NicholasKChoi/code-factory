@@ -53,6 +53,9 @@ the manager's session, and the whole run waits on it. Shape every call so it pas
 - For scratch files use the scratchpad directory from your environment or a dir in your worktree.
   `$TMPDIR` is often unset.
 - No `curl` or `wget`; use `gh` and the package manager your task needs.
+- Run REPO.md `commands.*` and any toolchain command (node, npm, pnpm, npx, python, go, playwright)
+  through `bash ${CLAUDE_PLUGIN_ROOT}/scripts/run.sh <dir> "<command>"`. It loads
+  `commands.shellSetup` (nvm, a venv) first, so never chain `nvm use` or `source` yourself.
 
 ## Worktree safety
 
@@ -68,8 +71,12 @@ the manager's session, and the whole run waits on it. Shape every call so it pas
 - Stop every process you start (dev server, preview, Playwright or browser, watcher, database)
   before you report back, on failure paths too. A leftover server holds its port and stalls the
   next agent's run.
-- Start a long-running process in the background, record its PID (`cmd > "$LOG" 2>&1 & PID=$!`),
-  and `kill $PID` when done. When the tool spawns children (`next dev`, `npm run`), start it with
+- Start a dev server or preview with
+  `bash ${CLAUDE_PLUGIN_ROOT}/scripts/serve.sh start <dir> <port> "<command>" [timeout-s]`. It runs the
+  command through run.sh in its own process group, waits until the port listens, and on failure
+  prints the log tail. Stop it with `serve.sh stop <port>`; `serve.sh status <port>` checks it.
+- For another long-running process, start it in the background, record its PID
+  (`cmd > "$LOG" 2>&1 & PID=$!`), and `kill $PID` when done. When it spawns children, start it with
   `setsid` and kill the process group: `kill -- -$PID`.
 - Prefer a harness that starts and stops its own server (Playwright `webServer`) over starting one
   by hand.

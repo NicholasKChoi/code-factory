@@ -1,0 +1,16 @@
+---
+description: List the code-factory managers running now, on any repo, with their mode, phase, and last update.
+---
+
+# code-factory: managers
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" status
+```
+
+Each output line is one live manager lock as JSON; locks whose process died are dropped. Print a
+table: slug, repo, kind (`interactive` or `drive`), mode, phase, started, and how long since
+`updated`. With no lines, say no manager is running.
+
+A lock stays held while its process lives, even if that session is idle. To take one over, tell the
+next `/code-factory:manage` run the other manager is gone; it then acquires with `--force`.

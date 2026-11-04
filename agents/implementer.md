@@ -28,7 +28,7 @@ The ticket is pre-approved. Go from context to committed code in one pass.
    exact command. Prefer a command that runs without sudo; for a tool installed under the user's home
    (nvm, pyenv), sudo loses its PATH, so give `sudo env "PATH=$PATH" <cmd>`. Compare the installed
    runtime with the version the repo declares (`engines`, `.nvmrc`, `.tool-versions`, `go.mod`). On a
-   mismatch, keep going and report it with the install command (`nvm install <version>`).
+   mismatch after `commands.shellSetup` (run.sh loads it), keep going and report it with the install command (`nvm install <version>`).
 
 ## Worktree and branch
 

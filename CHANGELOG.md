@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- New `scripts/run.sh <dir> "<cmd>"` runs a command after REPO.md's new `commands.shellSetup` (nvm, a
+  venv), and `scripts/serve.sh start|stop|status` starts a dev server in its own process group, waits
+  for its port, and stops it. `references/common.md` sends toolchain commands and dev servers through
+  them. In one repo's transcripts subagents ran `nvm use` about 2850 times and hand-rolled about 2860
+  dev-server starts, chains the permission checker often cannot parse.
+- New `scripts/allow.sh [--with-run]` merges allow rules for the plugin scripts and the state dir
+  into `.claude/settings.local.json`; `/code-factory:init` offers it and detects `shellSetup`.
+- New `scripts/lock.sh`: one manager per project. `/code-factory:manage` takes the lock in every mode
+  but `status`, records its phase, and releases it at the end; `drive-loop.sh` holds it across its
+  passes, so an interactive manager and a drive loop no longer run on the same project at once. A
+  lock whose process died is taken over.
+- The plugin ships a status-line mod (`hooks/register.ts`) that shows each running manager on the
+  session's repo with its mode, phase, and last update, and `/code-factory:managers` lists them all.
 - Agents follow a new Shell commands section in `references/common.md`: files go through
   Write/Edit, never heredocs or redirects; Bash calls stay one plain command; no `sleep`, `pkill`,
   glob or symlink `rm`, or `curl`; scratch files go in the scratchpad, not an unset `$TMPDIR`. In a

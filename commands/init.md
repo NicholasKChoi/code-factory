@@ -34,6 +34,10 @@ guesses. Delegate the exploration to an Explore agent and have it return only th
 each came from:
 
 - `host`, `repo`, `baseBranch`: `gh repo view --json nameWithOwner,defaultBranchRef,url`.
+- `commands.shellSetup`: what a fresh shell needs before the toolchain runs, from `.nvmrc`,
+  `.node-version`, package.json `engines`, `.python-version`, or a checked-in venv, e.g.
+  `source ~/.nvm/nvm.sh && nvm use 24`. Check that it works in a plain `bash -c`. Empty when the
+  default PATH already has the right versions.
 - `commands`: Makefile, package.json scripts, justfile, Taskfile, and what CI workflows actually run for
   build, lint, unit tests, codegen, and any integration or acceptance suite. Prefer the command CI runs.
 - `acceptanceHarness`: where integration-style tests live and what they boot (API server, database,
@@ -117,6 +121,19 @@ Use the real state branch name if it differs. Vercel reads this file from the pu
 on the state branch, not the base branch. For another per-branch deploy host (Netlify, Cloudflare
 Pages, Render), tell the user to exclude the state branch in the host's settings, and record it under
 CI behavior in REPO.md.
+
+### Permissions
+
+Subagents run many plugin scripts. Each one that is not allowed stops for the owner's approval in
+the manager session. Offer to add allow rules for them to `.claude/settings.local.json`:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh" [--with-run] "$(git rev-parse --show-toplevel)"
+```
+
+The base rules cover the read-only and bookkeeping scripts and the state dir's files. `--with-run`
+also allows `run.sh` and `serve.sh start`, which run any command string; ask before adding it. It
+is the rule that removes most prompts (toolchain and dev-server calls). Print the rules it added.
 
 ## 3. Verify
 

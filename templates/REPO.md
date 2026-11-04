@@ -10,6 +10,7 @@ pushState: true                   # push the state branch after each commit so t
 worktreeRoot: worktrees           # task worktrees, relative to the state dir (gitignored there)
 
 commands:
+  shellSetup: ""                  # run before every command, e.g. source ~/.nvm/nvm.sh && nvm use 24
   build: ""                       # e.g. make build
   lint: ""                        # must report zero issues before handoff
   unit: ""                        # full CI-parity unit suite, e.g. make test
