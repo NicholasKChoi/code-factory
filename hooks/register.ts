@@ -1,7 +1,10 @@
+import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
-// Status line entry for code-factory managers running on this session's repo.
+// A dim label in the prompt footer's mode list for code-factory managers on this
+// session's repo: idle, or each running manager's mode, phase, and last update.
 // Reads the locks scripts/lock.sh writes (`lock.sh status` also drops dead ones).
+// Shown only in repos that have a code-factory state dir.
 
 type Lock = {
   slug?: string
@@ -13,6 +16,10 @@ type Lock = {
 }
 
 const POLL_MS = 10_000
+const IDLE = '◇ factory: idle'
+const RUNNING = '◆ factory:'
+
+const label = atom({ plugin: 'code-factory', key: 'manager' } as const, null)
 
 function age(seconds: number): string {
   if (seconds < 90) return `${Math.max(0, Math.round(seconds))}s`
@@ -28,28 +35,43 @@ function parse(line: string): Lock | undefined {
   }
 }
 
-export const register: Register = on => {
-  let repo: string | undefined
-  let last: string | undefined
+function clip(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text
+}
 
+export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
+    const root = $.plugin.root
+    let repo: string | undefined
     try {
       const git = await $.process.run(
         ['git', '-C', e.cwd, 'rev-parse', '--path-format=absolute', '--git-common-dir'],
         { timeoutMs: 5000 },
       )
       if (git.exitCode === 0) repo = git.stdout.trim().replace(/\/[^/]+\/?$/, '')
+      const loc = await $.process.run(['bash', `${root}/scripts/locate.sh`], {
+        cwd: e.cwd,
+        timeoutMs: 5000,
+      })
+      const state = loc.stdout.trim()
+      if (loc.exitCode !== 0 || state === '' || !(await $.fs.exists(`${state}/REPO.md`))) {
+        repo = undefined
+      }
     } catch {
       repo = undefined
     }
-    if (repo === undefined) return started
+    if (repo === undefined) {
+      await update($, label, () => null)
+      return started
+    }
 
-    const lockSh = `${$.plugin.root}/scripts/lock.sh`
     const poll = async () => {
-      let text: string | undefined
+      let text = IDLE
       try {
-        const ran = await $.process.run(['bash', lockSh, 'status'], { timeoutMs: 8000 })
+        const ran = await $.process.run(['bash', `${root}/scripts/lock.sh`, 'status'], {
+          timeoutMs: 8000,
+        })
         const now = (await $.clock.now()) / 1000
         const mine = ran.stdout
           .split('\n')
@@ -58,23 +80,25 @@ export const register: Register = on => {
         if (mine.length > 0) {
           const each = mine.map(l => {
             const parts = [`${l.slug ?? '?'} ${l.mode ?? l.kind ?? ''}`.trim()]
-            if (l.phase) parts.push(l.phase)
-            if (l.updatedEpoch) parts.push(`${age(now - l.updatedEpoch)} ago`)
+            if (l.phase) parts.push(clip(l.phase, 40))
+            if (l.updatedEpoch) parts.push(age(now - l.updatedEpoch))
             return parts.join(' · ')
           })
-          text = `manager: ${each.join('  |  ')}`
+          text = `${RUNNING} ${each.join(', ')}`
         }
       } catch {
-        text = undefined
+        text = IDLE
       }
-      if (text !== last) {
-        last = text
-        $.ui.status(text)
-      }
+      await update($, label, () => text)
     }
 
     await poll()
     $.clock.every(POLL_MS, poll)
     return started
+  })
+
+  on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
+    const text = await read($, label)
+    return text === null ? next(e) : next({ ...e, props: { ...e.props, modes: [...e.props.modes, text] } })
   })
 }

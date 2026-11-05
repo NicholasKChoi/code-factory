@@ -13,8 +13,9 @@
   but `status`, records its phase, and releases it at the end; `drive-loop.sh` holds it across its
   passes, so an interactive manager and a drive loop no longer run on the same project at once. A
   lock whose process died is taken over.
-- The plugin ships a status-line mod (`hooks/register.ts`) that shows each running manager on the
-  session's repo with its mode, phase, and last update, and `/code-factory:managers` lists them all.
+- The plugin ships a mod (`hooks/register.ts`) that adds a dim label to the prompt footer in repos
+  with a code-factory state dir: `◇ factory: idle`, or `◆ factory: <slug> <mode> · <phase> · <age>`
+  for each running manager. `/code-factory:managers` lists managers on every repo.
 - Agents follow a new Shell commands section in `references/common.md`: files go through
   Write/Edit, never heredocs or redirects; Bash calls stay one plain command; no `sleep`, `pkill`,
   glob or symlink `rm`, or `curl`; scratch files go in the scratchpad, not an unset `$TMPDIR`. In a
