@@ -124,8 +124,9 @@ flowchart LR
 
 ## Answering questions from Discord
 
-With `questionBoard: true` in a project's `PROJECT.md`, unattended runs put owner questions on
-`QUESTIONS.md` instead of stopping, and a bot mirrors each one to a Discord thread. Tap an option or
+With `questionBoard: true` in a project's `PROJECT.md`, every manager mode puts owner questions on
+`QUESTIONS.md` instead of asking with polls, and a bot mirrors each one to a Discord thread. An
+answer typed in the terminal counts too. Tap an option or
 reply in the thread; the next manager pass applies the answer.
 
 1. In the Discord Developer Portal, create an application with a bot. Under **Installation**, enable
@@ -140,8 +141,8 @@ reply in the thread; the next manager pass applies the answer.
    DISCORD_OWNER_ID=<your user id; only your answers count>
    ```
 
-3. Set `questionBoard: true` in the project's `PROJECT.md`. `run`, `drive`, and `babysit` then start
-   the bot themselves with `scripts/question-bot.sh start <board>`. On first start it installs
+3. Set `questionBoard: true` in the project's `PROJECT.md` (`/code-factory:new-project` does this
+   when `discord.env` exists). Every mode but `status` then starts the bot itself with `scripts/question-bot.sh start <board>`. On first start it installs
    discord.py into `~/.local/share/code-factory/bot-venv`. One background process serves every
    registered board and restarts itself if it exits.
 

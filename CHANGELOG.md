@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- With `questionBoard: true`, every manager mode files owner questions on the board, not just `run`,
+  `drive`, and `babysit`. `milestone`, `plan`, and `retro` file a step's questions at once (approvals
+  as `approve | change` items), finish the work that does not depend on them, and stop; the next
+  turn picks up answers. Answers typed in chat are recorded with `board.py answer <id> chat` and
+  routed like Discord answers. Every mode but `status` starts the bot. `AskUserQuestion` polls remain
+  only for projects without a board. `/code-factory:new-project` sets `questionBoard: true` when
+  `discord.env` exists.
+
 - New `scripts/run.sh <dir> "<cmd>"` runs a command after REPO.md's new `commands.shellSetup` (nvm, a
   venv), and `scripts/serve.sh start|stop|status` starts a dev server in its own process group, waits
   for its port, and stops it. `references/common.md` sends toolchain commands and dev servers through

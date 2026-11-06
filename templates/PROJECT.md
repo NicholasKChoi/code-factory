@@ -11,7 +11,7 @@ components: []                    # bounded list of components tickets may name
 stackMarker: cf-stack             # HTML marker that delimits the stack footer (footer stacking only)
 reworkCap: 3                      # reworks per task before a human-stop
 respecThreshold: 2                # reworks citing the same criterion, or 2 distinct gates, before re-spec
-questionBoard: false              # true: unattended modes file owner questions on QUESTIONS.md (Discord bot)
+questionBoard: false              # true: every mode files owner questions on QUESTIONS.md (Discord bot), not polls
 driveOnAnswer: false              # true (needs questionBoard): an owner answer starts scripts/drive-loop.sh
 
 strongModelTriggers:              # any hit => ticket risk is high (strong model for implementer and review)

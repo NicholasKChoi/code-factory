@@ -48,9 +48,9 @@ lock started no drive loop), then `$L release $PROJECT_DIR` as the mode's last c
 ### Files
 
 Read `REPO.md`, `PROJECT.md`, `CONTEXT.md`, `INVARIANTS.md`, `MILESTONES.md`, `TASK-GRAPH.md`, and
-`checkpoint.json`. When `PROJECT.md` `questionBoard` is true, every owner question in `run`,
-`drive`, and `babysit` goes on the Discord board, never in a poll or chat, even when the owner is
-in this session (Question board). Re-read `TASK-GRAPH.md` before every decision. Only you write it; agents report a
+`checkpoint.json`. When `PROJECT.md` `questionBoard` is true, every owner question in every mode
+goes on the Discord board, never in an `AskUserQuestion` poll, even when the owner is in this
+session (Question board). Re-read `TASK-GRAPH.md` before every decision. Only you write it; agents report a
 status and you set it. Read the active
 milestone's `design/<milestone>.md` only when routing a design question.
 
@@ -154,8 +154,8 @@ researcher's options and recommendation, marked as the recommendation, and the r
 owner still decides; never act on a recommendation unasked. Log each launch as
 `research: <question> (<level>)`.
 
-When the owner is present (an interactive session, not a `claude -p` pass) and the board does not
-apply (Question board: `questionBoard` is false, or the mode is not `run`, `drive`, or `babysit`), ask with
+The board is the default channel for owner questions (Question board). Only when `questionBoard` is
+false and the owner is present (an interactive session, not a `claude -p` pass), ask with
 `AskUserQuestion`, as a series of polls: up to 4 questions per call, one per question, in urgency
 order. Each question stands alone: the task or milestone it blocks, why it is asked, and the research
 report path. Each option is a short label with its tradeoff as the description; the recommended
@@ -164,8 +164,10 @@ a number, free text) goes in chat instead. Route answers per Owner answers.
 
 ### Question board
 
-When `PROJECT.md` `questionBoard` is true, owner questions also go through `$PROJECT_DIR/QUESTIONS.md`,
-which the Discord bot mirrors to the owner's phone. Edit it only through the board script; if it is
+When `PROJECT.md` `questionBoard` is true, every owner question, decision or confirmation, in every
+mode, goes through `$PROJECT_DIR/QUESTIONS.md`, which the Discord bot mirrors to the owner's phone.
+A poll stalls the session until answered, vanishes with it, and needs the owner at the terminal; a
+board item survives `/clear`, reaches the owner anywhere, and keeps its research beside it. Edit it only through the board script; if it is
 missing, copy `${CLAUDE_PLUGIN_ROOT}/templates/QUESTIONS.md` there and put the project title in its
 heading.
 
@@ -177,20 +179,26 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
     recommendation="<letter>: <why>" research=reports/<file>.md
 ```
 
-- **`run`, `drive`, `babysit`**: the board replaces polls and chat questions, in interactive
-  sessions too: a poll stalls the whole pass until answered, and the owner may be away from the
-  terminal. At the start, run
+- **Bot**: at the start of every mode but `status`, run
   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start $PROJECT_DIR/QUESTIONS.md`. It starts the
   bot, or leaves it running when it already serves this board. If it fails (no Discord settings),
   log an `issue:`, put the setup (README, Answering questions from Discord) under Needs you, and keep
-  filing on the board; the bot posts the items once it runs. File each owner question with `$B add`
-  instead of stopping, after its research. Each item stands alone on a phone (the template's preamble says how). Skip a question
-  `$B list` already shows open for the same task. Log `needs-you: Q<n> <question>`. The tasks it
-  blocks wait; keep working on everything else. A pass whose remaining work all waits on the board is
-  drained; list each `Q<n>` under Needs you.
-- **Other modes**: the owner is present, so ask with polls (Owner questions). When a chat answer covers an open board item,
-  route it and `$B delete` the item.
-- **At the start of every mode**, `$B list`. For each `answered` item, `$B get <id>`, route the answer
+  filing on the board; the bot posts the items once it runs.
+- **Filing**: file each owner question with `$B add` after its research, never as a poll. A
+  confirmation gets options too (`A) approve | B) change: <what>`). Each item stands alone on a phone
+  (the template's preamble says how). Skip a question `$B list` already shows open for the same task
+  or milestone. Log `needs-you: Q<n> <question>`, and name each new `Q<n>` with its question in one
+  chat line, so an owner at the terminal can answer there too.
+- **`run`, `drive`, `babysit`**: never stop for a question. The tasks it blocks wait; keep working
+  on everything else. A pass whose remaining work all waits on the board is drained; list each
+  `Q<n>` under Needs you.
+- **`milestone`, `plan`, `retro`**: file every question of the step at once, finish the work that
+  does not depend on them, then return to the user with the open `Q<n>` list and stop. The next
+  turn, or the next run of the mode, picks up the answers with `$B list`. Never sleep or loop waiting
+  on the board.
+- **Chat answers**: when the owner answers an open item in chat, record it with
+  `printf '%s\n' "<answer>" | $B answer <id> chat`, then route and delete it like a board answer.
+- **At the start of every mode, and of every turn that resumes one**, `$B list`. For each `answered` item, `$B get <id>`, route the answer
   per Owner answers, then `$B delete <id>`, which closes its thread. Log `answer: Q<n> -> <where it
   went>`.
 - Delete an open item that no longer applies (its task was discarded or the question was answered
@@ -367,7 +375,8 @@ implementation relaunches on `opus`. Log every choice.
 
 ## Mode: `milestone <id>`
 
-The milestone's exit criteria must be confirmed by the owner first.
+The milestone's exit criteria must be confirmed by the owner first. Every approval and question in
+this mode goes through Owner questions: on the board when `questionBoard` is true.
 
 1. **Design**: launch `code-factory:designer` for the milestone. Present the contracts, extension
    points, and owner decisions. Write the owner's answers into the design (relaunch the designer if
@@ -405,7 +414,7 @@ Reconcile, triage the backlog, report. Change nothing else.
    the report.
 4. **Milestone coverage**: for each criterion in the active milestone, its covering tickets and their
    status. Flag criteria with no ticket and `ops`/`evidence` criteria with no owner action recorded.
-5. **Backlog**: list the `BACKLOG.md` items and ask the owner which go into the active milestone. For
+5. **Backlog**: list the `BACKLOG.md` items and ask the owner (Owner questions) which go into the active milestone. For
    each chosen item, launch `code-factory:ticket` with it as a rough task or bug, add a `draft` row,
    and remove the item from BACKLOG.md.
 6. Report: graph table, ready set, in-review versus awaiting-merge split, a PR table with full URLs in
@@ -539,7 +548,8 @@ On GREEN, merge the PR if it qualifies under Auto-merge. Otherwise never merge o
 Recommend it when a task hits its cap and at milestone close.
 
 1. Launch `code-factory:retro` with the window (default: since `checkpoint.json` `retro.lastRun`).
-2. Present the metrics and numbered proposals grouped by layer. Ask which to apply.
+2. Present the metrics and numbered proposals grouped by layer. Ask which to apply (Owner
+   questions; on the board, one item per proposal).
 3. Apply approved proposals:
    - **project** and **repo** layers: edit the files in the state dir (or a style source in the code
      repo, which goes through a normal ticket and PR).

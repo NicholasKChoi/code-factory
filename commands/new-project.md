@@ -40,6 +40,10 @@ Copy each template from `${CLAUDE_PLUGIN_ROOT}/templates/` into `$PROJECT_DIR/` 
 Create `tickets/`, `plans/`, `design/`, `retros/`, an empty `LESSONS.md` (`# Project lessons`), and
 `checkpoint.json` containing `{"openPRs": {}, "retro": {}}`.
 
+Set `questionBoard: true` in PROJECT.md when `~/.config/code-factory/discord.env` exists, so owner
+questions go on the Discord board instead of polls from step 3 on; otherwise leave it false and
+mention the README's Answering questions from Discord. The interview above stays in chat.
+
 Turn each invariant into a spec-checklist item too, phrased as something checkable in a diff.
 
 Show the user INVARIANTS.md and the milestone's exit-criteria table, and ask them to confirm.
