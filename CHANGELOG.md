@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `milestone` mode records its step and the board items it waits on in `checkpoint.json`
+  `milestone`, and resumes there ("resuming M2 at step 2b; waiting on Q3") instead of looking like a
+  restart. `status` shows it. Spec gaps and owner-only design questions go on the board the moment the
+  planner returns, before anything else. The backlog question joins the design-approval round.
+- The designer's first pass fills a new Criteria map (files, owning module, contracts, test approach
+  per criterion) and Layouts section in `templates/DESIGN.md`, and runs a planner check before
+  reporting, so the questions the planner used to raise reach the owner in the first round. The
+  planner plans within both sections.
+
 - With `questionBoard: true`, every manager mode files owner questions on the board, not just `run`,
   `drive`, and `babysit`. `milestone`, `plan`, and `retro` file a step's questions at once (approvals
   as `approve | change` items), finish the work that does not depend on them, and stop; the next

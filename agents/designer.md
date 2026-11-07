@@ -36,6 +36,11 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/DESIGN.md`.
   state visibly changes, what each control does with invalid input (rejected, disabled, or an error
   shown, and where), and keyboard behavior (focus order, Enter, Escape, shortcuts). Message text
   stays with tickets.
+- Fill the Criteria map: for each `code` exit criterion, the files it lands in, the module that
+  owns it, the contracts it defines (each contract has exactly one owning module), and how it is
+  tested (unit or acceptance harness, and the fixture or data it needs). Fill Layouts with every new
+  file or directory and the shape of each data file or fixture. The planner splits work along these
+  and the ticket authors copy them; one it has to ask for costs the owner a second wait.
 - List under Left to tickets only choices a single ticket can make without affecting another ticket
   or an observable result: internals, styling, wording.
 - Input contracts past the threshold in common.md, Input validation are schemas in `REPO.md`
@@ -62,6 +67,10 @@ Confirm the doc states each of these, and fix it if not:
   does not allow.
 - Every operation in Behavior rules has its ordering, conflict, repeat, no-target, and
   pause/cancel/failure cases, or says why one cannot occur.
+- Planner check: walk each `code` criterion as the planner would (`${CLAUDE_PLUGIN_ROOT}/agents/planner.md`,
+  Plan). Split it into 200-to-400-line outlines in your head and list the shape, name, owner, test,
+  or behavior rule each outline's author would still have to ask about. Settle each one in the doc,
+  or put it under Owner decisions, so the owner answers it in this round, not after planning.
 
 ## Report back
 

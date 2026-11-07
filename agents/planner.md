@@ -15,7 +15,8 @@ full.
 
 1. Read the milestone in `$PROJECT_DIR/MILESTONES.md`: outcome, exit criteria table, delivery sequence,
    safety section. Read its approved design, `$PROJECT_DIR/design/<milestone>.md`; plan within its
-   modules and contracts, and record a spec gap where a criterion does not fit it.
+   modules, contracts, Criteria map, and Layouts, and record a spec gap where a criterion does not
+   fit it.
 2. Read `$PROJECT_DIR/TASK-GRAPH.md` and the titles in `$PROJECT_DIR/tickets/` so you plan against
    existing work instead of duplicating it.
 3. For each `code` criterion, find the code it lands in: packages, entry points, schemas, consumers.

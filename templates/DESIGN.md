@@ -19,6 +19,19 @@
      endpoints, request and response shapes, error formats, config keys, function signatures. Exact
      names. Tickets copy these; they do not rename them. -->
 
+## Criteria map
+
+<!-- One row per `code` exit criterion. Each contract has exactly one owning module. The planner
+     splits outlines along this table. -->
+
+| criterion | lands in (files) | owning module | contracts it defines | how it is tested (level, harness, fixture) |
+|-----------|------------------|---------------|----------------------|--------------------------------------------|
+
+## Layouts
+
+<!-- Every new file or directory, and the shape of each data file or fixture (one sample row or
+     object). -->
+
 ## Behavior rules
 
 <!-- For each operation of an engine, state machine, or pipeline: ordering, conflicts, repeats, no

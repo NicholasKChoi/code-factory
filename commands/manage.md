@@ -378,16 +378,27 @@ implementation relaunches on `opus`. Log every choice.
 The milestone's exit criteria must be confirmed by the owner first. Every approval and question in
 this mode goes through Owner questions: on the board when `questionBoard` is true.
 
+**Step record**: this mode spans several owner waits, so it records where it is in `checkpoint.json`
+`milestone`: `{"id": "<milestone>", "step": "<step>", "waiting": ["Q<n>", ...]}`, with `step` one
+of `1 design`, `1b design approval`, `2 plan`, `2b design questions`, `3 tickets`, `4 questions`.
+Write it, and commit the state, on every step change and whenever `waiting` changes, before
+returning to the user. At the start of the mode, when `milestone.id` matches, resume at that step:
+route answered items first, then say in one line "resuming <milestone> at step <step>; waiting on
+<Q ids>", never restart from step 1. Delete `milestone` when step 4 finishes.
+
 1. **Design**: launch `code-factory:designer` for the milestone. Present the contracts, extension
-   points, and owner decisions. Write the owner's answers into the design (relaunch the designer if
-   they change a contract) and get approval before planning.
-2. **Plan**: list the `BACKLOG.md` items and ask the owner which go into this milestone. Launch
-   `code-factory:planner` with the chosen items as required outlines, and remove them from
-   BACKLOG.md. Present outlines, coverage, design questions, spec gaps, and human actions.
-   Spec gaps go to the owner before their tickets are written.
-   **Design questions**: when the plan lists any, relaunch the designer once with all of them before
-   any ticket is written. Owner decisions it returns go to the owner with the spec gaps; write the
-   answers into the design.
+   points, criteria map, and owner decisions. Write the owner's answers into the design (relaunch the
+   designer if they change a contract) and get approval before planning (`1b design approval`). Ask
+   the backlog question of step 2 in the same round, so the owner has one wait, not two.
+2. **Plan**: launch `code-factory:planner` with the backlog items the owner chose as required
+   outlines, and remove them from BACKLOG.md. The moment it returns, before anything else and even
+   if the session is about to end, file each spec gap and each owner-only design question on the
+   board (Question board) and record their ids in `milestone.waiting`. Then present outlines,
+   coverage, design questions, spec gaps, and human actions. Spec gaps go to the owner before their
+   tickets are written.
+   **Design questions** (`2b design questions`): when the plan lists any, relaunch the designer once
+   with all of them before any ticket is written. Owner decisions it returns go to the owner with the
+   spec gaps; write the answers into the design.
 3. **Tickets**: on approval, launch `code-factory:ticket` per outline. Outlines that share a contract
    with an outline they depend on wait for that ticket, so they read its final names; independent
    outlines run in parallel. When ticket agents still raise questions for the designer, wait for the
@@ -559,7 +570,9 @@ Recommend it when a task hits its cap and at milestone close.
 
 ## Mode: `status`
 
-Read-only: graph table, ready set, open human-stops, milestone coverage, retire-eligible rows, retro due.
+Read-only: graph table, ready set, open human-stops, milestone coverage, a `milestone` mode in
+progress (`checkpoint.json` `milestone`: its step and the `Q<n>` it waits on), retire-eligible rows,
+retro due.
 Change nothing; recommend `plan` when cleanup is due.
 
 ## Rules
