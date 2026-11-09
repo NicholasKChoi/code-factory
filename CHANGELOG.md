@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `/code-factory:manage` with no mode now runs the new `next` mode: it finds the active milestone and
+  does its next step (resume or start `milestone`, a `run` pass, planning uncovered criteria, or the
+  close-out `retro`). It ends with no work only when the project has no milestone. `drive-loop.sh`
+  still passes `run` explicitly.
 - `milestone` mode records its step and the board items it waits on in `checkpoint.json`
   `milestone`, and resumes there ("resuming M2 at step 2b; waiting on Q3") instead of looking like a
   restart. `status` shows it. Spec gaps and owner-only design questions go on the board the moment the

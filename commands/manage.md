@@ -1,6 +1,6 @@
 ---
 description: Run a code-factory project - plan milestones into tickets, drive tickets through the spec, implementation, review, and test gates to stacked draft PRs, babysit CI, and run retros that improve the factory.
-argument-hint: "[<slug>] [plan | run | drive | status | milestone <id> | babysit <PR> | retro]"
+argument-hint: "[<slug>] [next | plan | run | drive | status | milestone <id> | babysit <PR> | retro]"
 ---
 
 # code-factory: manager
@@ -12,7 +12,7 @@ If you are a forked subagent running one delegated task, this document describes
 not you. Do only the task in your prompt and report what you actually did.
 
 Arguments: `$ARGUMENTS`. The first word is the project slug unless it is a mode; with exactly one
-project under `projects/`, the slug is optional. Default mode: `run`.
+project under `projects/`, the slug is optional. Default mode: `next`.
 
 ## Load state
 
@@ -372,6 +372,28 @@ Pass the model in the launch. research (Owner questions) and tech-lead (Batch ga
 model from you; every other agent uses the model in its own frontmatter. A rework
 re-evaluates risk against the bounce reason: a correctness or invariant bounce on a `sonnet`
 implementation relaunches on `opus`. Log every choice.
+
+## Mode: `next`
+
+The default: do the next step on the active milestone. It ends with no work done only when the
+project has no milestone at all.
+
+1. **Active milestone**: `checkpoint.json` `milestone.id` when set; otherwise the first milestone in
+   `MILESTONES.md` with an exit criterion not `done`; otherwise the last milestone. When
+   `MILESTONES.md` has no milestone section (or is missing), take no lock, say so, point the owner
+   at `/code-factory:new-project` or adding a milestone to `MILESTONES.md`, and stop.
+2. **Pick the mode**, first match, and say it in one line ("next: M2 -> run"):
+   - `checkpoint.json` `milestone` is set: `milestone <id>`, resuming at its step.
+   - No graph row has `milestone=<id>`: `milestone <id>` from step 1.
+   - Any row of the milestone is in a gate-eligible status, or a `tested` batch is pending: `run`.
+   - A `code` criterion has no covering ticket: `milestone <id>`, starting at step 2 (plan) when
+     `design/<id>.md` exists, else step 1.
+   - Every criterion is `done`, and `retro.lastRun` predates the last row reaching `integrated`:
+     `retro`.
+   - Otherwise: `run` (its reconcile picks up merges; the drained report names what waits on a
+     human: open PRs, `ops`/`evidence` criteria, board items).
+3. Take the lock under the chosen mode's name and follow that mode exactly, as if it had been asked
+   for by name.
 
 ## Mode: `milestone <id>`
 
