@@ -1,6 +1,6 @@
 ---
 description: Run a code-factory project - plan milestones into tickets, drive tickets through the spec, implementation, review, and test gates to stacked draft PRs, babysit CI, and run retros that improve the factory.
-argument-hint: "[<slug>] [next | plan | run | drive | status | milestone <id> | babysit <PR> | retro]"
+argument-hint: "[<slug>] [next | plan | run | drive [once] | status | milestone <id> | babysit <PR> | retro]"
 ---
 
 # code-factory: manager
@@ -193,7 +193,8 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
   on everything else. A pass whose remaining work all waits on the board is drained; list each
   `Q<n>` under Needs you.
 - **`milestone`, `plan`, `retro`**: file every question of the step at once, finish the work that
-  does not depend on them, then return to the user with the open `Q<n>` list and stop. The next
+  does not depend on them, then return to the user with the open `Q<n>` list and stop (inside a
+  `drive`, end the pass instead; see Mode: `drive`). The next
   turn, or the next run of the mode, picks up the answers with `$B list`. Never sleep or loop waiting
   on the board.
 - **Chat answers**: when the owner answers an open item in chat, record it with
@@ -398,7 +399,7 @@ project has no milestone at all.
    - Otherwise: `run` (its reconcile picks up merges; the drained report names what waits on a
      human: open PRs, `ops`/`evidence` criteria, board items).
 3. Take the lock under the chosen mode's name and follow that mode exactly, as if it had been asked
-   for by name.
+   for by name. A `drive` pass keeps its `drive` lock and stops at terminal picks (Mode: `drive`).
 
 ## Mode: `milestone <id>`
 
@@ -475,11 +476,33 @@ Route every return per the gate table. Then report and return to the user.
 
 ## Mode: `drive`
 
-Repeat `run` passes without returning until a terminal condition. If `babysit` is true, start babysitting (below) for each
-batch that opens PRs, without blocking on it.
+Repeat drive passes without returning until a terminal condition. If `babysit` is true, start babysitting (below) for each
+batch that opens PRs, without blocking on it. `drive once` runs a single pass and returns;
+`drive-loop.sh` runs each pass that way.
+
+A **drive pass** is `next` step 2's pick, run as that mode, unless the pick is a terminal phase:
+
+| pick | drive |
+|------|-------|
+| `run` | runs |
+| `milestone <id>` resuming `checkpoint.json` `milestone` | runs, from its recorded step |
+| `milestone <id>` covering a `code` criterion of a milestone that already has graph rows | runs |
+| `milestone <id>` for a milestone with no graph rows and no `checkpoint.json` record (starting it) | terminal: **new milestone** |
+| `retro` (every criterion `done`) | terminal: **milestone close** |
+| no milestone in `MILESTONES.md` | terminal: **no milestone** |
+
+So a drive takes a milestone through design, plan, tickets, and questions, then through the gates,
+and stops when the milestone closes or before one starts: confirming a new milestone's exit criteria,
+the retro, and its proposals stay with the owner. Inside a drive, `milestone` follows the drive
+rules for questions (Question board): it files every question of its step, records them in
+`milestone.waiting`, and the pass ends instead of returning to the user. A step whose `waiting`
+items are all still open changes nothing, so it drains the pass. Log each pick as
+`pick: <mode> (<why>)`; a terminal pick ends the drive with `ended <HH:MM> <terminal phase>`, and
+the final summary's Needs you names the mode the owner runs next (`milestone <id>` or `retro`).
 
 Terminal conditions:
 
+- **Terminal phase**: a pick the table marks terminal.
 - **Human-stop**: tech-lead NEEDS HUMAN REVIEW, a cap hit, an owner question (filed instead when
   `questionBoard` is true, see Question board), a BLOCKER, a missing
   prerequisite, or any design ambiguity. In the final summary's Needs you, give the task, findings,
@@ -494,8 +517,9 @@ A pass with no state change and no eligible work is drained. Never loop on an un
 ### Fresh-session loop
 
 `drive` keeps one session, so its context grows pass by pass. `scripts/drive-loop.sh <PROJECT_DIR>`
-instead runs each pass as a new headless `run` session (`claude -p`, Sonnet by default), since all
-state lives in files. It stops after a pass that changes neither the graph nor the board, at a cap of
+instead runs each pass as a new headless `drive once` session (`claude -p`, Sonnet by default), since all
+state lives in files. It stops after a pass that changes none of the graph, the board, and
+`checkpoint.json` `milestone` (a terminal pick changes none of them), at a cap of
 20 passes, and logs each pass's session, cost, and headline to `reports/drive-<time>.md`. When
 code-factory is not installed, it loads its own plugin with `--plugin-dir`. A failed pass (CLI error,
 error result, or `/code-factory:manage` not loaded) never counts as unchanged: it is retried once, and
@@ -504,8 +528,9 @@ runs per project. Use it with `questionBoard: true`, so a question waits on the 
 ending the loop. With `driveOnAnswer: true` too, the question bot starts the loop when the owner
 answers. It waits a minute so answers sent together share a pass.
 
-Keep `plan`, `milestone`, `retro`, and design-change re-specs in an interactive session; they need
-judgment the routing table does not cover. Do not put `model:` on this command to save cost: a model
+Keep `plan`, `retro`, and starting a milestone in an interactive session; they need judgment the
+routing table does not cover. A drive runs an open milestone's steps: the designer and planner bring
+their own models, and every owner decision waits on the board. Do not put `model:` on this command to save cost: a model
 switch re-reads the whole conversation with no cache hits. `/loop` reuses one session, so it does not
 help either.
 

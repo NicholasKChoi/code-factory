@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Runs manager passes as fresh headless sessions until a pass changes nothing, one loop per project
-# at a time. Each pass reads its state from the files, so no conversation carries over.
+# Runs manager passes (`drive once`: the next step on the active milestone, stopping at its terminal
+# phases) as fresh headless sessions until a pass changes nothing, one loop per project at a time.
+# Each pass reads its state from the files, so no conversation carries over.
 # Usage: drive-loop.sh [--from-answer] <PROJECT_DIR>
 #   --from-answer  started by the question bot: wait CODE_FACTORY_DRIVE_DEBOUNCE seconds (default
 #                  60) so answers sent together share a pass; if a loop is already running, ask it
@@ -64,7 +65,14 @@ $from_answer && sleep "${CODE_FACTORY_DRIVE_DEBOUNCE:-60}"
 
 mkdir -p "$project/reports"
 log=$project/reports/drive-$(date +%Y%m%d-%H%M).md
-fingerprint() { cat "$project/TASK-GRAPH.md" "$project/QUESTIONS.md" 2>/dev/null | sha1sum || true; }
+# A pass changed something when the graph, the board, or the milestone-mode step record moved.
+fingerprint() {
+  {
+    cat "$project/TASK-GRAPH.md" "$project/QUESTIONS.md" 2>/dev/null
+    python3 -c 'import json, sys; print(json.dumps(json.load(open(sys.argv[1])).get("milestone")))' \
+      "$project/checkpoint.json" 2>/dev/null
+  } | sha1sum || true
+}
 
 cd "$repo"
 # An installed, enabled code-factory (any scope visible from the repo) serves the command itself.
@@ -119,7 +127,7 @@ for ((n = 1; n <= max; n++)); do
   before=$(fingerprint)
   bash "$lock_sh" phase "$project" "drive-loop pass $n of $max starting"
   rc=0
-  "$claude" -p "/code-factory:manage $slug run" --model "$model" "${plugin_args[@]}" \
+  "$claude" -p "/code-factory:manage $slug drive once" --model "$model" "${plugin_args[@]}" \
     --output-format stream-json --verbose > "$stream" 2>&1 || rc=$?
   read -r result line < <(summarize "$stream" "$rc")
   changed=yes

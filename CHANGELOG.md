@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `drive` advances milestones. Each drive pass is `next`'s pick: `run`, or `milestone` resuming its
+  recorded step or covering criteria of a milestone that already has tickets. Terminal phases end the
+  drive: starting a milestone with no tickets (new milestone), the close-out `retro` (milestone
+  close), and no milestone. Inside a drive, `milestone` files its step's questions and ends the pass
+  instead of returning. New `drive once` runs one pass; `drive-loop.sh` runs `drive once` instead of
+  `run`, and also counts a change to `checkpoint.json` `milestone` as progress.
 - Ticket format is standardized and checked. New `scripts/ticket-lint.py` (no dependencies) checks
   header fields, section order, history headings, tags, On merge, and Open questions, and with
   `--graph` checks Risk against the graph row. History headings are now `## Rework N - <date>
@@ -18,8 +24,7 @@
   failing assertion.
 - `/code-factory:manage` with no mode now runs the new `next` mode: it finds the active milestone and
   does its next step (resume or start `milestone`, a `run` pass, planning uncovered criteria, or the
-  close-out `retro`). It ends with no work only when the project has no milestone. `drive-loop.sh`
-  still passes `run` explicitly.
+  close-out `retro`). It ends with no work only when the project has no milestone.
 - `milestone` mode records its step and the board items it waits on in `checkpoint.json`
   `milestone`, and resumes there ("resuming M2 at step 2b; waiting on Q3") instead of looking like a
   restart. `status` shows it. Spec gaps and owner-only design questions go on the board the moment the
