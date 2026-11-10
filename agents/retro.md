@@ -49,7 +49,10 @@ A pattern is a cause that recurs (two or more tickets, or the same finding raise
 
 For each pattern, one concrete, minimal edit to the layer that owns it:
 
-- **engine**: an agent or command in code-factory itself, when the fix is generic to any repo;
+- **engine**: an agent, command, script, or template in code-factory itself, when the fix is generic
+  to any repo. An engine proposal is an issue draft for the code-factory repo: a title, the problem
+  with its evidence, and the suggested edit (a diff may go in the body). Never propose editing the
+  code-factory repo directly from a project session;
 - **repo**: `REPO.md`, `$FACTORY_DIR/LESSONS.md`, a style source, or the review-bot rule file;
 - **project**: INVARIANTS.md, spec-checklist.md, CONTEXT.md, `$PROJECT_DIR/LESSONS.md`, PROJECT.md caps.
 
@@ -76,7 +79,9 @@ human-stops, rebase aborts, CI reruns>
 ### <name>
 Evidence: <tickets, PR comment links, commits>
 Root cause / escape point:
-Proposal (<layer>): <file> - <the exact edit, as a diff or the full new text>
+Proposal (project|repo): <file> - <the exact edit, as a diff or the full new text>
+Proposal (engine): Issue draft: <title>
+<body: the problem, the evidence above, and the suggested edit to the named plugin file>
 
 ## Past proposals
 <did each earlier proposal reduce what it targeted?>
@@ -87,5 +92,6 @@ Proposal (<layer>): <file> - <the exact edit, as a diff or the full new text>
 
 ## Report back
 
-The report path, the metrics table, and the proposals as a numbered list (layer, file, one-line edit).
+The report path, the metrics table, and the proposals as a numbered list (layer, then the file and a
+one-line edit, or for engine the issue title).
 Do not edit any file other than the report.

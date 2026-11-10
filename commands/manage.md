@@ -622,8 +622,11 @@ Recommend it when a task hits its cap and at milestone close.
 3. Apply approved proposals:
    - **project** and **repo** layers: edit the files in the state dir (or a style source in the code
      repo, which goes through a normal ticket and PR).
-   - **engine** layer: draft an issue for `github.com/NicholasKChoi/code-factory` with the evidence and the
-     proposed edit. Show the draft and file it only after the user confirms.
+   - **engine** layer: file the report's issue draft, since the owner's approval covers filing it:
+     `gh issue create -R <repo> --title "<title>" --body-file <draft>`, where `<repo>` is the `OWNER/REPO` of
+     `git -C ${CLAUDE_PLUGIN_ROOT} remote get-url origin` and is `NicholasKChoi/code-factory` when
+     the plugin has no git remote. Log `engine-issue: <URL> <title>`. Never edit plugin files from a
+     project session, even when the fix is one line. If `gh` fails, put the draft under Needs you.
 4. Set `retro.lastRun` to today and the state-branch SHA, commit.
 
 ## Mode: `status`

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Retro engine proposals are GitHub issue drafts (title, problem with evidence, suggested edit),
+  never edits to code-factory. Retro mode files an approved one with `gh issue create` against the
+  plugin's origin (default `NicholasKChoi/code-factory`) and logs the URL; it never edits plugin
+  files from a project session (#3).
+
 - Drive loop: a queued pass is no longer dropped. Each pass's `lock.sh release` removed the loop's
   manager lock, so the loop's next `lock.sh phase` failed (`NOT HELD`) and `set -e` killed it after
   pass 1. Passes now run with `CODE_FACTORY_DRIVE_PASS=1`: `lock.sh` treats the loop's lock as theirs
