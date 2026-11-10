@@ -12,7 +12,9 @@
 # When code-factory is not an installed plugin, each pass loads this script's own plugin with
 # --plugin-dir. A failed pass (CLI error, error result, or manage command not loaded) never counts as
 # a pass that changed nothing: it is retried once, and the loop stops with exit 1 on a second failure
-# in a row, or at once when the plugin did not load.
+# in a row, or at once when the plugin did not load. Each pass runs with CODE_FACTORY_DRIVE_PASS=1,
+# so its own lock release leaves the loop's lock in place. An answer queued after the last pass
+# (while the loop was ending) starts the loop again.
 set -euo pipefail
 
 from_answer=false
@@ -60,7 +62,8 @@ if ! held=$(bash "$lock_sh" acquire "$project" drive-loop); then
   exit 1
 fi
 trap 'bash "$lock_sh" release "$project" >/dev/null' EXIT
-$from_answer && bash "$lock_sh" phase "$project" "waiting ${CODE_FACTORY_DRIVE_DEBOUNCE:-60}s for more answers"
+phase() { bash "$lock_sh" phase "$project" "$1" >/dev/null || true; }
+$from_answer && phase "waiting ${CODE_FACTORY_DRIVE_DEBOUNCE:-60}s for more answers"
 $from_answer && sleep "${CODE_FACTORY_DRIVE_DEBOUNCE:-60}"
 
 mkdir -p "$project/reports"
@@ -125,9 +128,9 @@ failed=0
 for ((n = 1; n <= max; n++)); do
   rm -f "$rerun"   # this pass sees every answer recorded so far
   before=$(fingerprint)
-  bash "$lock_sh" phase "$project" "drive-loop pass $n of $max starting"
+  phase "drive-loop pass $n of $max starting"
   rc=0
-  "$claude" -p "/code-factory:manage $slug drive once" --model "$model" "${plugin_args[@]}" \
+  CODE_FACTORY_DRIVE_PASS=1 "$claude" -p "/code-factory:manage $slug drive once" --model "$model" "${plugin_args[@]}" \
     --output-format stream-json --verbose > "$stream" 2>&1 || rc=$?
   read -r result line < <(summarize "$stream" "$rc")
   changed=yes
@@ -141,7 +144,7 @@ for ((n = 1; n <= max; n++)); do
       status=1
       break
     fi
-    bash "$lock_sh" phase "$project" "drive-loop pass $n failed; retrying in ${retry_wait}s"
+    phase "drive-loop pass $n failed; retrying in ${retry_wait}s"
     sleep "$retry_wait"
     continue
   fi
@@ -154,4 +157,15 @@ done
 (( n > max )) && printf '%s stopped at the %d-pass cap\n' "$(date +%H:%M)" "$max" >> "$log"
 printf '%s ended\n' "$(date +%H:%M)" >> "$log"
 echo "$log"
+if (( status == 0 && n <= max )); then
+  # An answer that arrived after the last pass looked found the loop still running and only queued
+  # a pass. Drop both locks first, then check, so a later answer starts its own loop instead.
+  bash "$lock_sh" release "$project" >/dev/null
+  trap - EXIT
+  exec 9>&-
+  if [[ -f $rerun ]]; then
+    echo "an answer arrived as the loop ended; starting again"
+    exec bash "${BASH_SOURCE[0]}" "$project"
+  fi
+fi
 exit "$status"

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Drive loop: a queued pass is no longer dropped. Each pass's `lock.sh release` removed the loop's
+  manager lock, so the loop's next `lock.sh phase` failed (`NOT HELD`) and `set -e` killed it after
+  pass 1. Passes now run with `CODE_FACTORY_DRIVE_PASS=1`: `lock.sh` treats the loop's lock as theirs
+  without the start-time check (a sandboxed pass may not see the loop's process) and leaves its
+  release to the loop. The loop's phase updates can no longer kill it, and an answer queued while
+  the loop is ending starts it again.
+- Closing board check: every mode re-runs `$B list` after its last step and before the final
+  summary, and routes answers that arrived while it ran, instead of reporting them open.
+- `question-bot.sh`: the bot's wrapper holds `bot.lock`, and `status`/`start` check that lock instead
+  of the pid file, which a start from a sandboxed session filled with a PID from its own namespace
+  (`status` said "not running" while the bot ran). `stop` kills only a PID whose command line is the
+  bot. `drive-loop.log` lines from the bot carry a timestamp and the answered item.
+
 - `drive` advances milestones. Each drive pass is `next`'s pick: `run`, or `milestone` resuming its
   recorded step or covering criteria of a milestone that already has tickets. Terminal phases end the
   drive: starting a milestone with no tickets (new milestone), the close-out `retro` (milestone

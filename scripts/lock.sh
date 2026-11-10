@@ -16,6 +16,9 @@
 # the parent shell. A lock is live while that PID runs with the same start time, so a crashed or
 # closed session never blocks the next one. An interactive lock not updated for
 # $CODE_FACTORY_LOCK_STALE seconds (default 10800) is also stale: an interrupted session left open.
+# A drive-loop pass (CODE_FACTORY_DRIVE_PASS=1) works under the loop's lock: acquire and phase
+# update it without checking the holder's start time (a sandboxed pass may not see the loop's
+# process), and release leaves it to the loop.
 # Lock files: ${XDG_STATE_HOME:-~/.local/state}/code-factory/manager-<hash of PROJECT_DIR>.json
 set -euo pipefail
 
@@ -64,12 +67,21 @@ def load(path):
 
 STALE = int(os.environ.get("CODE_FACTORY_LOCK_STALE", "10800"))
 
+PASS = os.environ.get("CODE_FACTORY_DRIVE_PASS") == "1"
+
+def loop_lock(lock):
+    return PASS and lock is not None and lock.get("kind") == "drive" and lock["pid"] == holder
+
 def live(lock):
+    if loop_lock(lock):
+        return True
     if lock is None or start_time(lock["pid"]) != lock.get("pidStart"):
         return False
     return lock.get("kind") != "interactive" or time.time() - lock.get("updatedEpoch", 0) < STALE
 
 def mine(lock):
+    if loop_lock(lock):
+        return True
     return lock is not None and lock["pid"] == holder and lock.get("pidStart") == start_time(holder)
 
 def save(path, lock):
@@ -96,6 +108,9 @@ if cmd == "acquire":
     if live(lock) and not mine(lock) and "--force" not in args[2:]:
         print("HELD " + summary(lock))
         sys.exit(3)
+    if PASS and lock is None:
+        print("ACQUIRED")   # the loop dropped its lock; never write one with the wrong start time
+        sys.exit(0)
     if mine(lock):
         lock.update(mode=args[1], updated=now)
     else:
@@ -120,6 +135,9 @@ elif cmd == "release":
     need(1, "release <PROJECT_DIR>")
     _, path = path_for(args[0])
     lock = load(path)
+    if loop_lock(lock):
+        print("RELEASED (kept by the drive loop)")
+        sys.exit(0)
     if lock is not None and (mine(lock) or not live(lock)):
         os.remove(path)
     print("RELEASED")

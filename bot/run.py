@@ -15,6 +15,7 @@ import logging
 import os
 import re
 import sys
+import time
 
 import discord
 
@@ -61,6 +62,10 @@ def answered_in(board):
         if not drive_on_answer(project):
             return
         with open(os.path.join(os.path.expanduser(STATE_DIR), "drive-loop.log"), "a") as out:
+            # Timestamped, so old lines are not read as current.
+            out.write("%s answer %s: drive-loop --from-answer %s\n"
+                      % (time.strftime("%Y-%m-%d %H:%M:%S"), qid, project))
+            out.flush()
             # Detached, so a long loop outlives a bot restart; the loop serializes itself.
             await asyncio.create_subprocess_exec("bash", DRIVE, "--from-answer", project,
                                                  stdout=out, stderr=out, start_new_session=True)

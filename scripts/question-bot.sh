@@ -16,14 +16,31 @@ boards=$state/bot-boards   # one absolute QUESTIONS.md path per line
 pidfile=$state/bot.pid
 sigfile=$state/bot.signature
 log=$state/bot.log
+botlock=$state/bot.lock   # held by the running bot's wrapper, whatever PID namespace started it
 mkdir -p "$state"
 touch "$boards"
 
-running() { [[ -f $pidfile ]] && kill -0 "$(cat "$pidfile")" 2>/dev/null; }
+# The bot runs while its lock is held. The pid file alone can lie: a start from a sandboxed session
+# records a PID from that session's namespace.
+running() { ! flock -n "$botlock" true; }
+# The recorded PID, only when it is this plugin's bot wrapper in this namespace.
+bot_pid() {
+  local pid
+  pid=$(cat "$pidfile" 2>/dev/null) || return 1
+  [[ $pid =~ ^[0-9]+$ ]] && tr '\0' ' ' 2>/dev/null < "/proc/$pid/cmdline" | grep -q 'bot/run.py' ||
+    return 1
+  echo "$pid"
+}
 
 stop() {
+  local pid i
+  if pid=$(bot_pid); then
+    kill -- "-$pid" 2>/dev/null || kill "$pid" 2>/dev/null || true
+  fi
+  for ((i = 0; i < 50; i++)); do running || break; sleep 0.1; done
   if running; then
-    kill -- "-$(cat "$pidfile")" 2>/dev/null || kill "$(cat "$pidfile")"
+    echo "the bot runs outside this session's view (log $log); stop it with question-bot.sh stop from a normal shell" >&2
+    return 1
   fi
   rm -f "$pidfile" "$sigfile"
 }
@@ -57,17 +74,18 @@ start() {
   # Restart when the board set or the plugin version (its path) changed; otherwise leave it running.
   sig=$(printf '%s\n' "$root" "${list[@]}" | sha1sum | cut -c1-16)
   if running && [[ $(cat "$sigfile" 2>/dev/null) == "$sig" ]]; then
-    echo "running (pid $(cat "$pidfile")), ${#list[@]} board(s)"
+    echo "running (pid $(bot_pid || echo '?')), ${#list[@]} board(s)"
     return
   fi
-  stop
+  stop || exit 1
   ensure_venv
   setsid bash -c '
+    flock -n 7 || exit 0
     while :; do
       "$0" "$1/bot/run.py" "${@:2}"
       echo "bot exited with $?; restarting in 10s"
       sleep 10
-    done' "$venv/bin/python" "$root" "${list[@]}" >> "$log" 2>&1 < /dev/null &
+    done' "$venv/bin/python" "$root" "${list[@]}" >> "$log" 2>&1 < /dev/null 7> "$botlock" &
   echo $! > "$pidfile"
   echo "$sig" > "$sigfile"
   echo "started (pid $!), ${#list[@]} board(s); log: $log"
@@ -83,7 +101,9 @@ case ${1:-} in
     start ;;
   stop) stop; echo "stopped" ;;
   status)
-    if running; then echo "running (pid $(cat "$pidfile"))"; else echo "not running"; fi
+    if ! running; then echo "not running"
+    elif pid=$(bot_pid); then echo "running (pid $pid)"
+    else echo "running (started from another session; log $log)"; fi
     cat "$boards" ;;
   forget)
     b=$(realpath "${2:?board path}")

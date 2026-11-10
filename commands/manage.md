@@ -41,9 +41,8 @@ Record what you are doing with `$L phase $PROJECT_DIR "<phase>"` whenever it cha
 status line and `/code-factory:managers` show it. Phases are short: `reconcile`, `spec-gate SGS-012,SGS-013`,
 `implement SGS-012`, `review SGS-012`, `acceptance SGS-012`, `batch gate SGS-012,SGS-013`,
 `babysit #41`, `rebase #41-#43`, `waiting on board Q3,Q4`, `plan M2`, `summary`. With several gates
-in flight, name what you are waiting on. Before the final summary, `$B list` once more when
-`questionBoard` is true and route any newly answered item (an answer that came in while you held the
-lock started no drive loop), then `$L release $PROJECT_DIR` as the mode's last command.
+in flight, name what you are waiting on. Before the final summary, do the closing board check
+(Question board), then `$L release $PROJECT_DIR` as the mode's last command.
 
 ### Files
 
@@ -104,8 +103,8 @@ condition>` and commit the log with the state.
 
 ### Final summary
 
-When `run`, `drive`, or `babysit` returns to the user, build the message from the run log, not from
-memory, so it covers every pass of the session. Use these sections in this order, and omit a section
+When `run`, `drive`, or `babysit` returns to the user, first do the closing board check (Question
+board). Then build the message from the run log, not from memory, so it covers every pass of the session. Use these sections in this order, and omit a section
 that would be empty, except Needs you:
 
 1. **Headline**: one sentence on where things stand and whether the user is needed.
@@ -199,6 +198,11 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
   on the board.
 - **Chat answers**: when the owner answers an open item in chat, record it with
   `printf '%s\n' "<answer>" | $B answer <id> chat`, then route and delete it like a board answer.
+- **Closing board check**: the start-of-mode `$B list` is not enough. After the mode's last step
+  and before the final summary (also when a `drive once` pass or a `milestone` step ends on open
+  questions), run `$B list` again and route every item answered since, as below. An answer that
+  arrives while you hold the lock starts no pass of its own, so an item you skip here waits. If one
+  unblocks work, do that work before ending; never report an item open that the list shows answered.
 - **At the start of every mode, and of every turn that resumes one**, `$B list`. For each `answered` item, `$B get <id>`, route the answer
   per Owner answers, then `$B delete <id>`, which closes its thread. Log `answer: Q<n> -> <where it
   went>`.
@@ -524,9 +528,11 @@ state lives in files. It stops after a pass that changes none of the graph, the 
 code-factory is not installed, it loads its own plugin with `--plugin-dir`. A failed pass (CLI error,
 error result, or `/code-factory:manage` not loaded) never counts as unchanged: it is retried once, and
 a second failure, or a missing plugin, stops the loop with exit 1. Only one loop
-runs per project. Use it with `questionBoard: true`, so a question waits on the board instead of
+runs per project. Each pass runs with `CODE_FACTORY_DRIVE_PASS=1`, so the pass's `$L release` leaves
+the loop's lock in place. Use it with `questionBoard: true`, so a question waits on the board instead of
 ending the loop. With `driveOnAnswer: true` too, the question bot starts the loop when the owner
-answers. It waits a minute so answers sent together share a pass.
+answers. It waits a minute so answers sent together share a pass. An answer that arrives while a
+loop runs queues one more pass, including one that arrives as the loop ends.
 
 Keep `plan`, `retro`, and starting a milestone in an interactive session; they need judgment the
 routing table does not cover. A drive runs an open milestone's steps: the designer and planner bring
