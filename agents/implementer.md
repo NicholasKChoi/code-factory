@@ -59,8 +59,10 @@ owns those. Do not write tests that only restate schema markers or generated cod
 If a test can only pass by violating an invariant, the code is wrong.
 
 For each test you write, break the production code it covers (flip a condition, drop a call, return
-early), run the test, confirm it fails, then undo the break. A test that still passes is rewritten or
-deleted. Never commit a break.
+early), run the test, confirm it fails on the assertion that names the behavior (not a setup error,
+a timeout, or another assertion), then undo the break. Break the line the test exercises: a break in
+code the test never reaches proves nothing. A test that still passes is rewritten or deleted. Never
+commit a break.
 
 ## Clean before handoff
 
@@ -93,7 +95,8 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
   more than the code does ("every", "never", "always", "as before") is narrowed or deleted.
 - Pinned outputs: each value a test pins because the ticket said to pin what the engine returns,
   with the test name and the inputs that produce it.
-- Mutation checks: per test, the break you made and confirmation it failed and was undone.
+- Mutation checks: per test, the break you made (`file:line`), the assertion that failed, and
+  confirmation it was undone.
 - Codegen, build, lint results; any stage you could not reproduce.
 - Invariant check: each adjacent invariant upheld, or the deviation.
 - Out-of-scope findings.

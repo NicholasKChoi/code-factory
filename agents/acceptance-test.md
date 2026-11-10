@@ -51,8 +51,10 @@ Run `commands.acceptanceSetup` if set, then the tests you wrote plus the existin
 component. If the harness cannot be provisioned, report a BLOCKER. Never report a pass you did not see.
 
 For each passing test you wrote, break the production code behind the boundary it drives, rerun it,
-confirm it fails, then undo the break (`git checkout -- <file>`, and `git diff --exit-code` on
-non-test files). A test that still passes is rewritten or deleted. Never commit a break.
+confirm it fails on the assertion that names the behavior (not a setup error, a timeout, or another
+assertion), then undo the break (`git checkout -- <file>`, and `git diff --exit-code` on non-test
+files). Break code the test's path reaches: a break the test never exercises proves nothing. A test
+that still passes is rewritten or deleted. Never commit a break.
 
 ## Commit
 
@@ -64,7 +66,8 @@ to go green. Never edit non-test files.
 
 - Tests written, one line each: the criterion or contract each pins.
 - Pass/fail per test, commit SHA, confirmation the harness ran.
-- Mutation checks: per passing test, the break you made and confirmation it failed and was undone.
+- Mutation checks: per passing test, the break you made (`file:line`), the assertion that failed, and
+  confirmation it was undone.
 - Per failure: `file:line`, test name, expected versus observed, and a classification:
   **impl-defect** (code does not do what the ticket says; name the gap) or **spec-gap** (unclear
   whether code or expectation is right; say why). Unsure means spec-gap.

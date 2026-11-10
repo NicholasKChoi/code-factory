@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Tests that cannot fail: `references/common.md` "Tests" now rules out assertions on a state that
+  already holds before the action and inputs a wrong implementation gets right, and makes a
+  data-dependent test assert its precondition so a later data or tuning change fails it loudly.
+  The implementer's and acceptance-test's mutation check must break a line the test reaches and fail
+  on the assertion that names the behavior; their reports give the break's `file:line` and the
+  failing assertion.
 - `/code-factory:manage` with no mode now runs the new `next` mode: it finds the active milestone and
   does its next step (resume or start `milestone`, a `run` pass, planning uncovered criteria, or the
   close-out `retro`). It ends with no work only when the project has no milestone. `drive-loop.sh`

@@ -120,6 +120,15 @@ A test must be able to fail for a real reason. No assertions that restate a lite
 code, or pass regardless of the implementation. Ask: what change to production code would make this
 fail? If none, delete it.
 
+An assertion on a state that already holds before the action (initial render, a default value, a
+button already disabled, an input already sorted) cannot fail. Assert the change: check the opposite
+state first, act, then check. Pick inputs a wrong implementation would get wrong (unsorted for a
+sort, a non-integer for integer math). `not.toBeNull()` passes on `undefined`; check the value.
+
+A test whose meaning depends on the data (a deposit runs out by 3600 s, an entry exists, a list has
+more than one row) first asserts that condition, so a later data or tuning change fails it loudly
+instead of leaving it passing while it checks nothing.
+
 A test of a visual state (hidden, disabled, selected, active, error) asserts what the user sees: a
 computed style, visibility, or the rendered text. A class, attribute, or prop that is meant to cause
 the state is not enough on its own, since the test passes even when no style applies.
