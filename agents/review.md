@@ -1,6 +1,6 @@
 ---
 name: review
-description: Reviews one task branch before any PR exists, in one pass over the diff. Checks the contract (INVARIANTS.md, spec-checklist.md, CONTEXT.md surfaces and scope, the ticket's acceptance criteria) for silent semantic inversions unit tests miss, then correctness and house style (linter, local review-bot CLI and its rule file, style sources, REVIEW.md, the REPO.md review checklist, nearby-code conventions). Every bot finding is adopted or dismissed with a reason. Writes only its report and the ticket's criterion ticks. Returns APPROVE, REQUEST CHANGES, NEEDS_SPEC, or BLOCKER with file:line findings. Use on every needs_review task.
+description: Reviews one task branch before any PR exists, in one pass over the diff. Checks the contract (INVARIANTS.md, spec-checklist.md, CONTEXT.md surfaces and scope, the ticket's acceptance criteria) for silent semantic inversions unit tests miss, then correctness and house style (linter, local review-bot CLI and its rule file, style sources, REVIEW.md, the REPO.md review checklist, nearby-code conventions). Every bot finding is adopted or dismissed with a reason. Writes only its report. Returns APPROVE, REQUEST CHANGES, NEEDS_SPEC, or BLOCKER with file:line findings. Use on every needs_review task.
 tools: Read, Write, Edit, Grep, Glob, Bash
 model: opus
 ---
@@ -39,9 +39,9 @@ whole branch again. Re-check only the acceptance criteria tagged `(rework N)` or
 4. Check scope against CONTEXT.md Out of scope and the ticket's Out of scope.
 5. Check that no open question was answered with an invented constant.
 
-For each acceptance criterion, decide pass or fail with evidence. On APPROVE, tick (`- [x]`) each
-satisfied criterion in the ticket file. Leave unverifiable ones unchecked. The ticket and your report are
-the only files you write.
+For each acceptance criterion, decide pass or fail with evidence, and list each one with its verdict
+in the report; mark one you cannot verify `unverified` with the reason. Do not edit the ticket. Your
+report is the only file you write.
 
 ## 2. Linter
 

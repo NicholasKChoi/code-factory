@@ -106,8 +106,16 @@ The manager may also pass owner answers or a design change; treat them like find
    owner can decide into Open questions. Delete any manager notes sections after folding in what
    still applies. A tech-lead untested-hotspot finding becomes a `(respec N)` criterion naming the
    test file and the case it lists.
-4. Append `## Re-spec <date>` with at most three bullets: what was underspecified, what changed, and
-   which existing branch work still stands.
+4. Append `## Re-spec N - <date>` (N is the count of existing Re-spec sections + 1, the same N as the
+   step 3 tags) with at most three bullets: what was underspecified, what changed, and which existing
+   branch work still stands. Rename any history heading in an older format to the template's format,
+   renumbering oldest first and updating its tags to match.
+
+## Lint
+
+Last, in both modes, run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py <ticket file>` and fix
+every error it prints before you report. It checks the template's header fields, section order,
+history headings and numbering, tags, On merge, and Open questions.
 
 ## Report back
 

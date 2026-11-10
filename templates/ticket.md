@@ -13,7 +13,7 @@
 - **Invariants**: <INVARIANTS.md entries this change is adjacent to, or none>
 - **LOC estimate**: <n> (<basis: files/functions; business logic only>)
 - **Depends on**: <IDs or none>
-- **On merge**: <state-dir updates once this merges, e.g. "REPO.md commands.unit: npm test", 'CONTEXT.md Decisions: delete "<line>"', or none>
+- **On merge**: <exactly `none`, or `; `-separated state-dir updates, e.g. `REPO.md commands.unit: npm test; CONTEXT.md Decisions: delete "<line>"`. No prose after `none`.>
 - **Source**: <milestone criterion, bug report, failing test, or design-doc section>
 
 ## Context
@@ -37,5 +37,21 @@
 
 ## Open questions
 
-<Anything the owner or designer must decide, each marked `owner` or `designer`. Never answered by the
-ticket author.>
+<Exactly `none`, or one bullet per question starting `owner:` or `designer:`. Never answered by the
+ticket author; an answer is folded into Scope and Acceptance criteria and the question deleted.>
+
+<!-- History sections. Only these h2 headings may follow Open questions, appended oldest first:
+
+## Rework N - <YYYY-MM-DD> (<gate>)          or (<gate>, text) for a text-only rework
+   N is the count of Rework sections + 1 (independent of reworkCount). <gate> is one of review,
+   acceptance-test, suite, tech-lead, babysit, owner, rebase. Body: Findings with file:line, the
+   branch tip each earlier gate passed, and a `- [ ]` Required-fixes checklist.
+
+## Re-spec N - <YYYY-MM-DD>
+   N is the count of Re-spec sections + 1. At most three bullets: what was underspecified, what
+   changed, which existing branch work still stands.
+
+Criteria changed by a rework or re-spec are tagged `(rework N)` / `(respec N)` with the same N.
+Tags go on acceptance criteria only, never on header fields.
+Check with: python3 ${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py <ticket> -->
+

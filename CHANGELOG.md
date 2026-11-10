@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Ticket format is standardized and checked. New `scripts/ticket-lint.py` (no dependencies) checks
+  header fields, section order, history headings, tags, On merge, and Open questions, and with
+  `--graph` checks Risk against the graph row. History headings are now `## Rework N - <date>
+  (<gate>)` and `## Re-spec N - <date>`, numbered by section count and appended oldest first, so
+  `(rework N)`/`(respec N)` tags always resolve. The ticket agent lints as its last step and migrates
+  old-format headings on re-spec; the manager lints after writing a Rework section and after each
+  re-spec, and a lint fix is not a new re-spec round. Review no longer ticks criteria in the ticket;
+  its report carries the per-criterion verdicts. `allow.sh` allows the lint.
 - Tests that cannot fail: `references/common.md` "Tests" now rules out assertions on a state that
   already holds before the action and inputs a wrong implementation gets right, and makes a
   data-dependent test assert its precondition so a later data or tuning change fails it loudly.
