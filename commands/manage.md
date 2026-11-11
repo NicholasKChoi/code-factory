@@ -397,7 +397,8 @@ higher tier.
 Pass the model in the launch. research (Owner questions) and tech-lead (Batch gate) also take a
 model from you; every other agent uses the model in its own frontmatter. A rework
 re-evaluates risk against the bounce reason: a correctness or invariant bounce on a `sonnet`
-implementation relaunches on `opus`. Log every choice.
+implementation relaunches on `opus`. A delta review after a text-only rework runs on `sonnet` at any
+risk. Log every choice.
 
 ## Mode: `next`
 
@@ -490,7 +491,9 @@ One pass over every gate, in this order, launching each gate's eligible tasks in
 2. implementer on the ready set (one per task, each in its own worktree).
 3. review on `needs_review`.
 4. acceptance-test on `reviewed`.
-5. Batch gate on any dependency-closed batch of `tested` tasks.
+5. Batch gate on any dependency-closed batch of `tested` tasks. Launch it as soon as such a batch
+   exists, without waiting for other gates of the pass to return; tasks that reach `tested` later
+   form the next batch.
 
 Route every return per the gate table. Then report and return to the user.
 
@@ -561,7 +564,7 @@ help either.
 1. **Batch**: `tested` tasks whose dependencies are all in the batch or `integrated`.
 2. **Simplify**: one general-purpose agent (model `sonnet`) for the whole batch, with the task worktrees
    bottom-up. Brief: run `/simplify` in each worktree in order (quality only, plus the comment bar from
-   `${CLAUDE_PLUGIN_ROOT}/references/common.md`), commit the trim to that task branch, then
+   `${CLAUDE_PLUGIN_ROOT}/references/common.md`), run only unit tests, never browser or end-to-end tests, commit the trim to that task branch, then
    `git rebase` the next branch up onto the new tip before moving on. No PRs exist yet, so nothing is
    pushed. Skip `low` risk tasks. Record the new tips.
 3. **Suite**: `code-factory:suite` on the top-of-stack SHA. stale-test or

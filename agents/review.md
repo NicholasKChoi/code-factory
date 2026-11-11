@@ -30,6 +30,10 @@ text-only rework (`## Rework N - <date> (<gate>, text)`), the manager runs you i
 tip you bounced, even when you bounced it: check that each Required fix landed verbatim and that the
 change touches nothing else.
 
+Do not run `commands.acceptance` or any browser or end-to-end tests; acceptance-test owns them.
+Judge acceptance coverage by reading the tests. The exception is a task that builds or changes the
+acceptance harness itself: check the implementer's recorded run of it.
+
 ## 1. Contract
 
 1. For every INVARIANTS.md entry the diff could touch, decide whether it still holds. Trace the data

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Wall-clock cuts from the WOTR session timing review: only acceptance-test runs browser and
+  end-to-end tests (review, implementer, and simplify no longer rerun them, except for a task that
+  changes the harness); test commands run in the foreground under `timeout`, never polled in the
+  background; the Batch gate launches as soon as a dependency-closed batch is `tested`, without
+  waiting for sibling gates; a delta review after a text-only rework runs on `sonnet`.
+
 - Retro 2026-11-10 engine proposals (#4): review never downgrades a test that cannot fail to a note,
   names the change a dictated test fails on, and blocks on visible UI defects; the launch prompt makes
   the report the deliverable; reports are never overwritten and batch reports are named by ticket

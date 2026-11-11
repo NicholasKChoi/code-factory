@@ -82,6 +82,9 @@ the manager's session, and the whole run waits on it. Shape every call so it pas
 - Prefer a harness that starts and stops its own server (Playwright `webServer`) over starting one
   by hand.
 - Bound every wait on a server or test with `timeout`. Never block on a process that does not exit.
+- Run test commands in the foreground under `timeout`, with the Bash tool timeout set to match (up to
+  10 minutes). Never start a test run in the background and poll it with sleeps. A run longer than
+  that is split by test file.
 - Before reporting, confirm nothing you started still runs or listens on a port.
 
 ## Shipped-artifact hygiene
