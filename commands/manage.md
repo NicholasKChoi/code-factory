@@ -408,7 +408,9 @@ project has no milestone at all.
    at `/code-factory:new-project` or adding a milestone to `MILESTONES.md`, and stop.
 2. **Pick the mode**, first match, and say it in one line ("next: M2 -> run"):
    - `checkpoint.json` `milestone` is set: `milestone <id>`, resuming at its step.
-   - No graph row has `milestone=<id>`: `milestone <id>` from step 1.
+   - No graph row has `milestone=<id>`: `retro` when the previous milestone has every criterion
+     `done` and `retro.lastRun` predates its last row reaching `integrated`; otherwise `milestone <id>`
+     from step 0.
    - Any row of the milestone is in a gate-eligible status, or a `tested` batch is pending: `run`.
    - A `code` criterion has no covering ticket: `milestone <id>`, starting at step 2 (plan) when
      `design/<id>.md` exists, else step 1.
@@ -426,16 +428,23 @@ this mode goes through Owner questions: on the board when `questionBoard` is tru
 
 **Step record**: this mode spans several owner waits, so it records where it is in `checkpoint.json`
 `milestone`: `{"id": "<milestone>", "step": "<step>", "waiting": ["Q<n>", ...]}`, with `step` one
-of `1 design`, `1b design approval`, `2 plan`, `2b design questions`, `3 tickets`, `4 questions`.
+of `0 criteria`, `1 design`, `1b design approval`, `2 plan`, `2b design questions`, `3 tickets`, `4 questions`.
 Write it, and commit the state, on every step change and whenever `waiting` changes, before
 returning to the user. At the start of the mode, when `milestone.id` matches, resume at that step:
 route answered items first, then say in one line "resuming <milestone> at step <step>; waiting on
-<Q ids>", never restart from step 1. Delete `milestone` when step 4 finishes.
+<Q ids>", never restart from step 0. Delete `milestone` when step 4 finishes.
 
+0. **Criteria**: read the milestone's section in `MILESTONES.md`. When its exit-criteria table has no
+   filled row, draft criteria (id, criterion, kind) from its outcome, its delivery sequence, and
+   `BACKLOG.md`, and write them there. Ask the owner to confirm the criteria (`A) approve | B) change:
+   <what>`), together with step 2's backlog question and any open design choice a backlog item
+   raises, and record their ids in `milestone.waiting`. On approval, go to step 1; on a change, edit
+   the criteria as stated, then go to step 1 (the design approval shows the owner the result).
 1. **Design**: launch `code-factory:designer` for the milestone. Present the contracts, extension
    points, criteria map, and owner decisions. Write the owner's answers into the design (relaunch the
    designer if they change a contract) and get approval before planning (`1b design approval`). Ask
-   the backlog question of step 2 in the same round, so the owner has one wait, not two.
+   the backlog question of step 2 in step 0's round when it has not been asked, so the owner has one
+   wait, not two.
 2. **Plan**: launch `code-factory:planner` with the backlog items the owner chose as required
    outlines, and remove them from BACKLOG.md. The moment it returns, before anything else and even
    if the session is about to end, file each spec gap, each owner-only design question, and each outline's
@@ -507,13 +516,15 @@ A **drive pass** is `next` step 2's pick, run as that mode, unless the pick is a
 | `run` | runs |
 | `milestone <id>` resuming `checkpoint.json` `milestone` | runs, from its recorded step |
 | `milestone <id>` covering a `code` criterion of a milestone that already has graph rows | runs |
-| `milestone <id>` for a milestone with no graph rows and no `checkpoint.json` record (starting it) | terminal: **new milestone** |
+| `milestone <id>` for a milestone with no graph rows and no `checkpoint.json` record (starting it) | `questionBoard` true: runs from step 0; false: terminal: **new milestone** |
 | `retro` (every criterion `done`) | terminal: **milestone close** |
 | no milestone in `MILESTONES.md` | terminal: **no milestone** |
 
-So a drive takes a milestone through design, plan, tickets, and questions, then through the gates,
-and stops when the milestone closes or before one starts: confirming a new milestone's exit criteria,
-the retro, and its proposals stay with the owner. Inside a drive, `milestone` follows the drive
+So a drive takes a milestone from its criteria through design, plan, tickets, and questions, then
+through the gates, and stops when the milestone closes: the retro and its proposals stay with the
+owner, because they change the engine and the repo profile. With `questionBoard` true, a drive starts
+the next milestone itself: step 0 files the criteria confirmation, the pass drains, and the owner's
+answer resumes it at design. With `questionBoard` false, it stops before a milestone starts. Inside a drive, `milestone` follows the drive
 rules for questions (Question board): it files every question of its step, records them in
 `milestone.waiting`, and the pass ends instead of returning to the user. A step whose `waiting`
 items are all still open changes nothing, so it drains the pass. Log each pick as
@@ -550,7 +561,7 @@ ending the loop. With `driveOnAnswer: true` too, the question bot starts the loo
 answers. It waits a minute so answers sent together share a pass. An answer that arrives while a
 loop runs queues one more pass, including one that arrives as the loop ends.
 
-Keep `plan`, `retro`, and starting a milestone in an interactive session; they need judgment the
+Keep `plan`, `retro`, and (without the board) starting a milestone in an interactive session; they need judgment the
 routing table does not cover. A drive runs an open milestone's steps: the designer and planner bring
 their own models, and every owner decision waits on the board. Do not put `model:` on this command to save cost: a model
 switch re-reads the whole conversation with no cache hits. `/loop` reuses one session, so it does not

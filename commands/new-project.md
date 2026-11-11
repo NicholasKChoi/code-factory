@@ -50,7 +50,8 @@ Show the user INVARIANTS.md and the milestone's exit-criteria table, and ask the
 
 ## 3. Design, plan, and ticket the first milestone
 
-Follow the manager's `milestone <id>` mode (`${CLAUDE_PLUGIN_ROOT}/commands/manage.md`): designer, owner
+Follow the manager's `milestone <id>` mode (`${CLAUDE_PLUGIN_ROOT}/commands/manage.md`) from step 1, since the
+criteria were just confirmed: designer, owner
 approval, planner, tickets, then one round of owner questions routed per its Owner answers section.
 Assign ticket ids `<idPrefix>-001` upward in dependency order.
 

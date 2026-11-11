@@ -161,7 +161,8 @@ To keep a project moving without a terminal, add `driveOnAnswer: true`. Each ans
 `scripts/drive-loop.sh`, which runs fresh headless Sonnet `drive once` passes until one changes
 nothing (manage.md, Fresh-session loop). A pass does the active milestone's next step, so a drive
 carries a milestone through design, planning, tickets, and the gates, filing its questions on the
-board; it stops when the milestone closes (retro) or before a new one starts. It loads the plugin it ships in with `--plugin-dir` when code-factory
+board. It starts the next milestone by filing its exit criteria for your confirmation, and stops when
+a milestone closes (retro). It loads the plugin it ships in with `--plugin-dir` when code-factory
 is not installed, so no wrapper is needed. A failed pass stops the loop and is logged in
 `reports/drive-<time>.md`. You can also start it by hand:
 `scripts/drive-loop.sh <state dir>/projects/<slug>`. `bot/fake.py` runs the same sync loop in a terminal,

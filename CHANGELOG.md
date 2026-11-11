@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Drive starts a new milestone through the board when `questionBoard` is true (#6): a new
+  `milestone` step `0 criteria` drafts missing exit criteria and files their confirmation, the pass
+  drains, and the answer resumes at design, so a drive loop now reaches the designer. Without the
+  board, a new milestone stays terminal. Milestone close stays terminal: a due retro of the previous
+  milestone is picked before the next one starts.
+
 - Code-reading agents (implementer, review, acceptance-test, ticket, designer, planner) get the `LSP`
   tool, present only when an LSP plugin such as `typescript-lsp` is installed (#5). Implementer and
   review use it to find definitions and callers; subagents get no LSP diagnostics, so `lint` and
