@@ -61,6 +61,11 @@ staging:
   name: ""                        # environment merged behavior is validated in, if any
   smokeTestSkill: ""              # skill that plans a smoke test there
 
+models: {}                        # per-repo model overrides (manage.md "Risk and model choice"):
+                                  #   agent -> model for every risk, or agent -> {low, standard,
+                                  #   high} for some tiers. Unlisted agents and tiers keep the defaults.
+                                  # review: sonnet
+                                  # implementer: {high: sonnet}
 questionResearch: none            # none | low | medium | high: how much research the manager runs on
                                   #   each owner decision question before asking it (manage.md
                                   #   "Owner questions")

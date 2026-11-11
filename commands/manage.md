@@ -401,7 +401,14 @@ Pass the model in the launch. research (Owner questions) and tech-lead (Batch ga
 model from you; every other agent uses the model in its own frontmatter. A rework
 re-evaluates risk against the bounce reason: a correctness or invariant bounce on a `sonnet`
 implementation relaunches on `opus`. A delta review after a text-only rework runs on `sonnet` at any
-risk. Log every choice.
+risk.
+
+`REPO.md` `models` overrides all of this per repo. `review: sonnet` sets every review launch, at
+every risk; `review: {high: opus}` sets only the listed tiers. It wins over the table, the
+frontmatter, the `questionResearch` model, and the rework and delta rules above, for the agents and
+tiers it lists (agent names without the `code-factory:` prefix, `simplify` for the simplify pass). Risk still
+decides which gates run; only the model changes. Log every choice, with `(REPO.md models)` when an
+override set it.
 
 ## Mode: `next`
 

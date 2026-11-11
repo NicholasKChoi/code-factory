@@ -65,6 +65,8 @@ each came from:
   CI runs GitHub Actions, false when there are no Actions workflows.
 - `autoMerge`: ask the user whether the factory may merge its own PRs, up to which merge risk, and
   whether branch protection needs `--admin`. Default: `maxMergeRisk` empty (never merge).
+- `models`: leave `{}`. It overrides the manager's model per agent and risk (manage.md "Risk and
+  model choice"); the owner sets it to experiment.
 - `questionResearch`: ask the user how much research the factory should do on each decision question
   before asking it: `none`, `low` (repo only, haiku), `medium` (adds web, sonnet), or `high` (adds
   experiments, opus). Default: `none`.

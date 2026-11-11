@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `REPO.md` `models` overrides the model the manager launches an agent on, per agent and
+  optionally per risk tier (`review: sonnet`, `implementer: {high: sonnet}`).
 - The manager lock is a session lease instead of a PID check. The hooks module renews this session's
   locks every 10 seconds and ends them with the session; `drive-loop.sh` renews its own. A sandboxed
   Bash call (its own PID namespace) no longer gets its lock deleted as dead by the status poll, and
