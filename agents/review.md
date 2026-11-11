@@ -164,7 +164,9 @@ Full report to `$PROJECT_DIR/reports/<id>-review-<n>.md`:
   bot(<rule>), checklist(<item>). When the fix is text only (a doc or comment sentence, a
   user-facing message, prose in a README), the direction is the exact replacement text, quoted, so it
   can be applied verbatim, and the finding is marked `(text)`. Check that text against the code
-  before writing it, and write any number as the product displays it (its rounding and format).
+  before writing it, and write any number as the product displays it (its rounding and format). The
+  replacement keeps every fact the current text states unless that fact is the defect; list those
+  facts in the finding so the delta check can confirm each survived.
 - Spec gaps (NEEDS_SPEC).
 - Acceptance criteria pass/fail, and invariants touched with whether each holds.
 - Bot reconciliation: each bot finding with adopted or dismissed and the reason.

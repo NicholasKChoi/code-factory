@@ -31,6 +31,11 @@ working tree, which may be stale or hold owner edits.
    A criterion that pins a number or list that goes stale (a match count, a line number, a
    hand-computed simulation output, a closed list of exports, tests, or files) is a gap; propose the
    rule or property that replaces it. Inputs and design-doc constants are fine.
+   An expected value, test row, or exact message or doc sentence with no source in the design,
+   CONTEXT.md, or an owner answer is also a gap: the ticket author guessed it from today's code, and
+   the implementer must follow the guess even where it is wrong. Propose the rule or the required
+   content instead ("the message names the duration"). A criterion that quotes a current function or
+   variable name instead of stating behavior is a gap for the same reason.
 3. **Open questions.** If an open question (ticket or CONTEXT.md) decides behavior on the main path,
    the ticket is not ready. Open questions about edge behavior can stay if the ticket says what to do
    meanwhile.
@@ -57,6 +62,14 @@ working tree, which may be stale or hold owner edits.
 13. **Input validation.** Input the ticket adds or changes at a trust boundary meets common.md, Input
    validation: past 5 fields or any nesting, Scope uses `schemaLibrary` (or adds it). Scope that
    extends a hand-rolled validator over the threshold is a gap.
+14. **Correct as written.** What the ticket does dictate is right, not just precise. Every name,
+   message, or doc sentence it quotes from current code matches the code at the base (or the
+   Depends-on tip). Each test or mutation criterion for new or changed behavior can fail: the code it
+   targets exists, the named test exercises it, and the case fails on the code before the change.
+   Check by reading the code, and run the existing check when it is cheap.
+15. **No throwaway work.** The ticket does not rewrite or extend code that another open ticket in
+   TASK-GRAPH.md or the milestone design removes or replaces. Overlap is a gap; propose merging the
+   tickets or doing the removal first.
 
 ## Report back
 

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Tickets state behavior and the cases that must hold, not guessed values. The ticket agent gives an
+  expected value or exact message only when the design, CONTEXT.md, or an owner answer sets it, names
+  the doc statement a change makes untrue instead of its replacement sentence, keeps current code
+  names out of criteria, and folds re-spec findings in as rules rather than reviewer wording. Spec-gate
+  flags unsourced dictated values (check 2), checks that what a ticket does dictate matches the code
+  and can fail (check 14), and flags work another ticket throws away (check 15); the planner and
+  ticket agent avoid such splits. A review `(text)` fix keeps every fact the current text states.
+  Retro tags each Rework and Re-spec section `spec-wrong`, `spec-missing`, `impl`, `rebase`, or
+  `owner-change` and reports the split.
 - `REPO.md` `models` overrides the model the manager launches an agent on, per agent and
   optionally per risk tier (`review: sonnet`, `implementer: {high: sonnet}`).
 - The manager lock is a session lease instead of a PID check. The hooks module renews this session's

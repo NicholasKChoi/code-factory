@@ -28,6 +28,9 @@ working tree, which may be stale or hold owner edits.
 - Note which INVARIANTS.md entries the change is adjacent to; they go in the `Invariants` field.
 - Size it in business-logic lines (exclude tests and generated files). If it clearly exceeds ~400 lines
   or spans components as one unit, propose a split instead of writing one oversized ticket.
+- Check the design and the open tickets for code this ticket would change that another ticket
+  deletes or replaces. Do not write work a later ticket throws away: report the overlap and propose
+  merging the tickets or doing the removal first.
 
 ## Write
 
@@ -37,7 +40,15 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
 - Name code by file and symbol (function, type, constant), never by line number. Code that a Depends
   on ticket adds or changes and that is not yet `integrated` is described as its end state from that
   ticket, not as it reads today.
-- A criterion about a user-facing message gives its exact text.
+- The ticket states behavior and the cases that must hold; the implementer works out values, wording,
+  and test rows from the code it builds. A value or text you derived from today's code is a guess that
+  is wrong as soon as the implementation differs, and the implementer then has to follow it or bounce.
+- A criterion about a user-facing message gives its exact text only when the design, CONTEXT.md, or
+  an owner answer fixes that text. Otherwise it states what the message must say ("names the build
+  and the duration") and leaves the wording to the implementer.
+- Criteria describe behavior, not today's code. Current function, file, and variable names belong in
+  Scope as pointers to where to look; a criterion that quotes one breaks when a sibling ticket renames
+  it.
 - Criteria hold whatever merges first. Each states a rule or a property, never a number or list that
   goes stale when a sibling ticket lands or the code is tuned:
   - Search criteria state the end state ("no `text` field is posted under `acceptance/`", "every
@@ -56,7 +67,9 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
 - Acceptance criteria are observable and testable. "Handles errors correctly" is not a criterion;
   "a failed save returns an error and the job is retried" is.
 - Every doc the change makes untrue goes in Scope and is fixed in this ticket. Grep for the names
-  and behaviors it changes (README, design docs, usage text, comments at the seam).
+  and behaviors it changes (README, design docs, usage text, comments at the seam). Scope names each
+  doc and the statement that becomes untrue, not the replacement sentence; the implementer writes it
+  against the code it builds.
 - When the change alters a default, or adds behavior existing tests assert is absent, Scope states a
   rule for existing tests instead of listing them, because a sibling ticket may add more first: a test
   of the changed behavior gets the new expected value; any other test keeps its expected value and
@@ -65,8 +78,11 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
   threshold, Scope names the schema to write with `REPO.md` `schemaLibrary` (or adds the library when
   it is empty) and moves any hand-rolled validator whose fields the ticket changes.
 - Logic a reviewer would have to check by eye (a `criticalPaths` symbol, ordering, an error or edge
-  path) gets a criterion naming the test case that pins it: input, expected result, and the break it
-  must catch.
+  path) gets a criterion naming the case a test must cover and the break it must catch ("an empty
+  selected key falls back to the default; a test fails if the empty key is looked up"). Give an
+  expected value only when it is an input or the design, CONTEXT.md, or an owner answer sets it;
+  otherwise the rule decides it and the implementer's test pins what the code returns. Name the
+  cases, not a full table of test rows.
 - Every open question goes under Open questions. Never answer one with an invented constant.
 - Set `Risk` per the template's definitions. When in doubt, pick the higher tier.
 - Set `On merge` when merging the ticket changes what the factory should run or know: a new
@@ -84,6 +100,7 @@ check, a mutation check) against the current code, and fix any criterion that di
 - Every search, diff, or test criterion also holds in the end state Scope requires. Read it against
   each Scope line: a criterion that forbids a file, name, or pattern Scope adds or keeps contradicts
   it.
+- A criterion that quotes current code (a name, a message, a doc sentence) matches it at the base.
 - A mutation criterion can fail: the code it mutates exists, and the named test or check exercises
   that code. When the check already exists, apply the mutation in a throwaway worktree
   (`git worktree add --detach "$FACTORY_DIR/<worktreeRoot>/ticket-<id>"`), run the check, confirm it
@@ -110,7 +127,9 @@ The manager may also pass owner answers or a design change; treat them like find
    answered question from Open questions; the answer now lives in the body. Move anything only the
    owner can decide into Open questions. Delete any manager notes sections after folding in what
    still applies. A tech-lead untested-hotspot finding becomes a `(respec N)` criterion naming the
-   test file and the case it lists.
+   test file and the case it lists. Fold each finding in as the rule or case it shows was missing,
+   not as the reviewer's replacement wording or test rows; the Write rules on dictated values and
+   text apply here too.
 4. Append `## Re-spec N - <date>` (N is the count of existing Re-spec sections + 1, the same N as the
    step 3 tags) with at most three bullets: what was underspecified, what changed, and which existing
    branch work still stands. Rename any history heading in an older format to the template's format,

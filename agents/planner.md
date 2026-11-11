@@ -32,6 +32,8 @@ full.
   human action instead, unless a ticket can produce the evidence (a dashboard, a report script).
 - Each outline names the design contracts it defines and the ones it uses. A contract has exactly one
   defining outline; outlines that use it depend on that outline.
+- No outline changes code another outline deletes or replaces. Merge the two, or make the removal
+  the dependency, so the work lands once on the end state.
 - For each outline, list the design questions its ticket author would hit: a shape, name, or behavior
   rule (ordering, conflicts, repeats, no target, pause/cancel/failure) the design does not settle.
   Read the code and the design closely enough to find them now; each one found later costs a designer

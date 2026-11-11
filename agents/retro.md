@@ -43,6 +43,12 @@ For each finding, record:
   spec-gate, implementer, review, acceptance-test, simplify, suite, tech-lead, babysitter, or none
   possible). Found after the PR opened by the bot
   or a human means it escaped every local gate; those matter most.
+- **Spec or build** (each Rework and Re-spec section): one of `spec-wrong` (the ticket dictated
+  something wrong: a value, text, name, or rule), `spec-missing` (the ticket left out a case or rule
+  the fix needed), `impl` (the ticket was right and the code missed it), `rebase`, or `owner-change`.
+  Judge it against the ticket as it read when the section was added (`git log -p`), not as it reads
+  now. This split shows whether rework comes from tickets or from implementation; the root cause
+  says why.
 
 A pattern is a cause that recurs (two or more tickets, or the same finding raised again after a fix).
 
@@ -73,8 +79,9 @@ linter already enforces.
 
 ## Metrics
 | metric | this window | previous |
-<tickets done, reworks per ticket by source gate, needs_spec bounces, post-PR findings (bot/human),
-human-stops, rebase aborts, CI reruns>
+<tickets done, reworks per ticket by source gate, needs_spec bounces, rework and re-spec sections
+by spec-or-build cause (spec-wrong, spec-missing, impl, rebase, owner-change), post-PR findings
+(bot/human), human-stops, rebase aborts, CI reruns>
 
 ## Patterns
 ### <name>
