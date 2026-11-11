@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The manager lock is a session lease instead of a PID check. The hooks module renews this session's
+  locks every 10 seconds and ends them with the session; `drive-loop.sh` renews its own. A sandboxed
+  Bash call (its own PID namespace) no longer gets its lock deleted as dead by the status poll, and
+  the 3-hour staleness rule is gone. New `lock.sh renew` and `end`.
+- `drive-loop.sh` started by a relative path no longer fails to release its lock after it `cd`s
+  into the repo.
 - `init` appends the repo's CI type check (`tsc --noEmit`, `mypy`, ...) to `commands.lint` when CI
   runs it separately or `build` does not type-check, so type errors are caught before CI; subagents get
   no LSP diagnostics. The implementer runs `lint` after a signature change; the manager ignores the LSP

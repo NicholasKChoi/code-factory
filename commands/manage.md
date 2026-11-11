@@ -35,7 +35,10 @@ $L acquire $PROJECT_DIR <mode>
 - `HELD <holder>`: another manager is working on this project. Do nothing else: tell the user who
   holds it (the printed holder, mode, phase, and time) and stop. Under `claude -p`, end with
   `blocked: manager lock held`. Pass `--force` only when the owner says the other manager is gone.
-  The lock frees itself when its holder exits, or after 3 hours without a phase update.
+  The lock is a lease the plugin's hooks renew while the holding session is open; it frees itself
+  within a minute of that session ending.
+- `phase` printing `NOT HELD` with no holder means this session's lease lapsed (the machine slept);
+  acquire again. With a holder, another manager took over: stop as for `HELD`.
 
 Record what you are doing with `$L phase $PROJECT_DIR "<phase>"` whenever it changes; the Claude Code
 status line and `/code-factory:managers` show it. Phases are short: `reconcile`, `spec-gate SGS-012,SGS-013`,

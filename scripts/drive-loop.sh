@@ -50,9 +50,10 @@ if ! flock -n 9; then
   exit 1
 fi
 # The manager lock (lock.sh) also excludes interactive /code-factory:manage sessions. Every pass
-# inherits CODE_FACTORY_LOCK_PID, so it re-enters this loop's lock instead of conflicting with it.
-export CODE_FACTORY_LOCK_PID=$$
-lock_sh="$(dirname "${BASH_SOURCE[0]}")/lock.sh"
+# inherits CODE_FACTORY_LOCK_OWNER, so it re-enters this loop's lock instead of conflicting with it.
+# The lock is a lease: a background renewer keeps it alive while the loop runs.
+export CODE_FACTORY_LOCK_OWNER="drive-$(hostname)-$$-$(date +%s)"
+lock_sh=$plugin_root/scripts/lock.sh
 if ! held=$(bash "$lock_sh" acquire "$project" drive-loop); then
   if $from_answer; then
     echo "a manager is already running for $slug; it routes the answer before it ends: ${held#HELD }"
@@ -61,7 +62,10 @@ if ! held=$(bash "$lock_sh" acquire "$project" drive-loop); then
   echo "a manager is already running for $slug: ${held#HELD }" >&2
   exit 1
 fi
-trap 'bash "$lock_sh" release "$project" >/dev/null' EXIT
+( exec 9>&-   # never hold the loop's flock past the loop
+  while sleep 20; do bash "$lock_sh" renew "$CODE_FACTORY_LOCK_OWNER" || true; done ) &
+renewer=$!
+trap 'kill "$renewer" 2>/dev/null; bash "$lock_sh" release "$project" >/dev/null' EXIT
 phase() { bash "$lock_sh" phase "$project" "$1" >/dev/null || true; }
 $from_answer && phase "waiting ${CODE_FACTORY_DRIVE_DEBOUNCE:-60}s for more answers"
 $from_answer && sleep "${CODE_FACTORY_DRIVE_DEBOUNCE:-60}"
@@ -160,6 +164,7 @@ echo "$log"
 if (( status == 0 && n <= max )); then
   # An answer that arrived after the last pass looked found the loop still running and only queued
   # a pass. Drop both locks first, then check, so a later answer starts its own loop instead.
+  kill "$renewer" 2>/dev/null || true
   bash "$lock_sh" release "$project" >/dev/null
   trap - EXIT
   exec 9>&-

@@ -3,8 +3,10 @@ import type { Register } from 'claude-code'
 
 // A dim label in the prompt footer's mode list for code-factory managers on this
 // session's repo: idle, or each running manager's mode, phase, and last update.
-// Reads the locks scripts/lock.sh writes (`lock.sh status` also drops dead ones).
-// Shown only in repos that have a code-factory state dir.
+// Reads the locks scripts/lock.sh writes. Shown only in repos that have a code-factory state dir.
+// It also keeps this session's manager locks alive: lock.sh locks are leases, renewed on every poll
+// (in any repo, since /code-factory:init can create the state dir mid-session) and ended with the
+// session.
 
 type Lock = {
   slug?: string
@@ -61,12 +63,18 @@ export const register: Register = on => {
     } catch {
       repo = undefined
     }
-    if (repo === undefined) {
-      await update($, label, () => null)
-      return started
-    }
+    if (repo === undefined) await update($, label, () => null)
 
     const poll = async () => {
+      try {
+        // Read the ID each time: /clear starts a new session in the same process.
+        await $.process.run(['bash', `${root}/scripts/lock.sh`, 'renew', await $.session.id()], {
+          timeoutMs: 8000,
+        })
+      } catch {
+        // the next poll retries; the lease outlasts several misses
+      }
+      if (repo === undefined) return
       let text = IDLE
       try {
         const ran = await $.process.run(['bash', `${root}/scripts/lock.sh`, 'status'], {
@@ -95,6 +103,20 @@ export const register: Register = on => {
     await poll()
     $.clock.every(POLL_MS, poll)
     return started
+  })
+
+  on('session.end', async ($, e, next) => {
+    try {
+      const ms = Math.min(3000, next.budget.remainingMs - 500)
+      if (ms > 0) {
+        await $.process.run(['bash', `${$.plugin.root}/scripts/lock.sh`, 'end', e.sessionId], {
+          timeoutMs: ms,
+        })
+      }
+    } catch {
+      // the lease lapses on its own within a minute
+    }
+    return next(e)
   })
 
   on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
