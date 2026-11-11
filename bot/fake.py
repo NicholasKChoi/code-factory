@@ -6,6 +6,7 @@ Usage: fake.py <QUESTIONS.md> [state.json]
 Prints each post, reply, and close the bot makes, and reads owner actions from stdin:
   reply <thread|Q-id> <text>     a free-text reply from the owner
   tap <thread|Q-id> <letter>     a button press
+  attach <thread|Q-id> <path>    an owner reply carrying that file
   stranger <thread|Q-id> <text>  a reply from someone else (ignored by the bot)
   threads                        list open threads
   quit
@@ -79,6 +80,10 @@ async def main(argv):
                 print(f"{t}\t{q}", flush=True)
         elif cmd in ("reply", "stranger") and text:
             await sync.handle(Answer(thread, text, OWNER if cmd == "reply" else "stranger"))
+        elif cmd == "attach" and text:
+            with open(text.strip(), "rb") as f:
+                files = [(os.path.basename(text.strip()), f.read())]
+            await sync.handle(Answer(thread, "", OWNER, files=files))
         elif cmd == "tap" and text:
             await sync.handle(Answer(thread, text, OWNER, option=text.strip().upper()))
         elif cmd:

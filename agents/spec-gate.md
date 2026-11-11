@@ -57,18 +57,21 @@ working tree, which may be stale or hold owner edits.
 11. **Docs.** Every doc the change makes untrue (README, design doc, usage text, code comments at
    the seam) is in Scope and fixed within the ticket. Grep for the names and behaviors the ticket
    changes; a stale doc left for later is a gap.
-
-13. **Input validation.** Input the ticket adds or changes at a trust boundary meets common.md, Input
+12. **Input validation.** Input the ticket adds or changes at a trust boundary meets common.md, Input
    validation: past 5 fields or any nesting, Scope uses `schemaLibrary` (or adds it). Scope that
    extends a hand-rolled validator over the threshold is a gap.
-14. **Correct as written.** What the ticket does dictate is right, not just precise. Every name,
+13. **Correct as written.** What the ticket does dictate is right, not just precise. Every name,
    message, or doc sentence it quotes from current code matches the code at the base (or the
    Depends-on tip). Each test or mutation criterion for new or changed behavior can fail: the code it
    targets exists, the named test exercises it, and the case fails on the code before the change.
    Check by reading the code, and run the existing check when it is cheap.
-15. **No throwaway work.** The ticket does not rewrite or extend code that another open ticket in
+14. **No throwaway work.** The ticket does not rewrite or extend code that another open ticket in
    TASK-GRAPH.md or the milestone design removes or replaces. Overlap is a gap; propose merging the
    tickets or doing the removal first.
+15. **Unverified assumptions.** Every behavior of an external service, library, or platform the
+   change relies on and its tests can only fake is listed in `Unverified assumptions`. A Scope that
+   calls such a dependency with `Unverified assumptions: none`, or lists only error cases while the
+   happy path rests on an unlisted one, is a gap.
 
 ## Report back
 

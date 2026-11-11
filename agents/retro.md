@@ -31,7 +31,9 @@ PROJECT.md goes under Not acted on, addressed to that project.
    from humans. Ignore the author's own replies except as signals that a finding was accepted or
    declined.
 3. **Gate reports** in `$FACTORY_DIR/projects/*/reports/` for the tickets in the window, when a ticket section
-   does not say enough. **Run logs** (`reports/run-*.md`) in the window: every `issue:` line is a
+   does not say enough. **RCAs** (`reports/*-rca.md`, from debug mode) in the window: each one's
+   Why it escaped names a gate that missed a shipped bug; record it as that gate's escape. **Run logs**
+   (`reports/run-*.md`) in the window: every `issue:` line is a
    factory-friction finding.
 4. **Graph history**: human-stops, cap hits, needs_spec bounces, rebase aborts, babysitter escalations
    and rerun tallies (`git -C "$FACTORY_DIR" log <sha>..HEAD --format='%h %s'`).

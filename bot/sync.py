@@ -3,18 +3,20 @@
 The board is the source of truth. Each item without a thread gets posted; each thread whose item the
 manager deleted gets closed; each owner reply or button press becomes the item's answer through
 board.set_answer. A transport only moves messages: Discord in production, FakeTransport in tests and
-the terminal driver (fake.py).
+the terminal driver (fake.py). Files the owner attaches are saved under reports/attachments/ next to
+the board and cited in the answer.
 """
 import asyncio
 import json
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Awaitable, Callable, Protocol
 
 import board
 
 OPTION = re.compile(r"^\s*([A-Z])\)\s*(.+?)\s*$")
+UNSAFE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
 @dataclass
@@ -23,6 +25,7 @@ class Answer:
     text: str
     author: str
     option: str | None = None  # option letter when the owner pressed a button
+    files: list = field(default_factory=list)  # (filename, bytes) the owner attached
 
 
 class Transport(Protocol):
@@ -94,6 +97,24 @@ class Sync:
                     del self.threads[thread]
             self.save()
 
+    def attach(self, qid, files):
+        """Saves files under reports/attachments/ beside the board; returns paths relative to it."""
+        root = os.path.dirname(os.path.abspath(self.path))
+        folder = os.path.join(root, "reports", "attachments")
+        os.makedirs(folder, exist_ok=True)
+        out = []
+        for name, data in files:
+            base = UNSAFE.sub("_", os.path.basename(name)).lstrip(".") or "file"
+            stem, ext = os.path.splitext(base)
+            path, n = os.path.join(folder, f"{qid}-{base}"), 1
+            while os.path.exists(path):
+                n += 1
+                path = os.path.join(folder, f"{qid}-{stem}-{n}{ext}")
+            with open(path, "wb") as f:
+                f.write(data)
+            out.append(os.path.relpath(path, root))
+        return out
+
     async def handle(self, answer: Answer):
         if answer.author != self.owner:
             return
@@ -106,6 +127,9 @@ class Sync:
             item = self.read().get(qid)
             if answer.option and item:
                 text = next((f"{k}) {v}" for k, v in options(item) if k == answer.option), text)
+            if answer.files and item:
+                cited = [f"Attached: {p}" for p in self.attach(qid, answer.files)]
+                text = "\n".join([text, *cited]).strip()
             outcome = board.update(
                 self.path, lambda b: board.set_answer(b, qid, text, "discord", answer.thread))
         if outcome == "set":

@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 try:
     import discord  # noqa: F401
     import run  # noqa: E402
-    from discord_transport import BUTTON, DiscordTransport, Router  # noqa: E402
+    from discord_transport import BUTTON, FILE_MAX, DiscordTransport, Router  # noqa: E402
 except ImportError:
     discord = None
 import board  # noqa: E402
@@ -61,8 +61,18 @@ class FakeClient:
         raise discord.NotFound(NS(status=404, reason="nf"), "unknown channel")
 
 
-def msg(author, content, thread):
-    return NS(author=NS(id=int(author), bot=int(author) == ME), content=content, channel=thread)
+class FakeAttachment:
+    def __init__(self, filename, data, size=None):
+        self.filename, self.data = filename, data
+        self.size = len(data) if size is None else size
+
+    async def read(self):
+        return self.data
+
+
+def msg(author, content, thread, attachments=()):
+    return NS(author=NS(id=int(author), bot=int(author) == ME), content=content, channel=thread,
+              attachments=list(attachments))
 
 
 @unittest.skipIf(discord is None, "discord.py not installed")
@@ -111,6 +121,18 @@ class DiscordTest(unittest.IsolatedAsyncioTestCase):
         await self.router.on_message(msg(OWNER, "B, but log it", thread))
         self.assertEqual(self.item(qid).answer, "B, but log it")
         self.assertEqual(thread.sent[-1][0], f"Recorded for {qid}.")
+
+    async def test_attachment_only_reply_is_saved_and_cited(self):
+        qid, thread = await self.posted()
+        await self.router.on_message(msg(OWNER, "", thread, [FakeAttachment("shot.png", b"img")]))
+        self.assertEqual(self.item(qid).answer, f"Attached: reports/attachments/{qid}-shot.png")
+
+    async def test_oversize_attachment_is_noted_not_saved(self):
+        qid, thread = await self.posted()
+        big = FakeAttachment("huge.log", b"", size=FILE_MAX + 1)
+        await self.router.on_message(msg(OWNER, "see log", thread, [big]))
+        self.assertIn("not saved", self.item(qid).answer)
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "reports")))
 
     async def test_other_people_and_other_channels_are_ignored(self):
         qid, thread = await self.posted()

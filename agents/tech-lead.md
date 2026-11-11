@@ -82,6 +82,11 @@ Follow any PR-description rules in the style sources first. Otherwise:
   pinned by [`<test file>`: <test name>](<files-view link to the test lines>)
 <or "No hotspots: <why>">
 
+## Preview checks
+- [ ] <one per ticket `Unverified assumptions` entry: the action on the preview deploy and what
+  confirms it, e.g. "save the same build twice; the second save succeeds (no 412)">
+<omit the section when every ticket in the PR has `Unverified assumptions: none`>
+
 ## Reviewer guide
 Reviewable change: +<a>/-<d> LoC (<what was excluded: generated, unit tests>)
 - [`<file>`](<files-view link>) - <what changed, why it matters, what to verify>
@@ -103,7 +108,9 @@ Merge bottom-up (this PR marked `->`):
   (`printf '%s' "<path>" | sha256sum`). For a line range, append `R<start>-R<end>` (new-side lines).
 - Order the guide by importance; list only hand-written business logic.
 - Compute LoC from the actual diff.
-- No testing section, no ticket ids, no draft status.
+- No testing section other than Preview checks, no ticket ids, no draft status.
+- Each Preview check is a step a reviewer can do on the preview in a minute, because tests only
+  fake that behavior. Never drop an assumption the ticket or implementer report lists.
 
 ### Merge risk and review focus
 

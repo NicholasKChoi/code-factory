@@ -11,6 +11,9 @@
        low: one component, no public surface (API, schema, CLI, config) change, no adjacent invariant,
        under ~100 lines of business logic. standard: everything else. -->
 - **Invariants**: <INVARIANTS.md entries this change is adjacent to, or none>
+- **Unverified assumptions**: <`; `-separated behaviors of an external service, library, or platform
+  the change relies on that its tests replace with a fake ("`get()` returns the etag `put({ifMatch})`
+  compares against"), or none>
 - **LOC estimate**: <n> (<basis: files/functions; business logic only>)
 - **Depends on**: <IDs or none>
 - **On merge**: <exactly `none`, or `; `-separated state-dir updates, e.g. `REPO.md commands.unit: npm test; PROJECT.md Decisions: delete "<line>"`. No prose after `none`.>

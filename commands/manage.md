@@ -1,6 +1,6 @@
 ---
 description: Run a code-factory project - plan milestones into tickets, drive tickets through the spec, implementation, review, and test gates to stacked draft PRs, babysit CI, and run retros that improve the factory.
-argument-hint: "[<slug>] [next | plan | run | drive [once] | status | milestone <id> | babysit <PR> | retro]"
+argument-hint: "[<slug>] [next | plan | run | drive [once] | status | milestone <id> | debug <bug> | babysit <PR> | retro]"
 ---
 
 # code-factory: manager
@@ -86,7 +86,8 @@ ignore them. The agent's `lint` run catches those errors.
 `$FACTORY_DIR/BACKLOG.md` holds work no ticket covers. When an agent reports out-of-scope findings
 (a bug, missing test, or follow-up outside its ticket), append each one there as a bullet with the
 file, the evidence, and the reporting ticket, unless a ticket or backlog bullet already covers it.
-`plan` and `milestone` triage it.
+`plan` and `milestone` triage it. A bug whose cause is unknown, above all one seen only in a
+deployed environment, goes to Mode: `debug` before any ticket.
 
 All state lives in files. If this session's context grows large, tell the user they can `/clear` and
 rerun the same mode; it resumes from `TASK-GRAPH.md` and `checkpoint.json`.
@@ -209,7 +210,9 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
   start command to run from a normal shell:
   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start $PROJECT_DIR/QUESTIONS.md`.
 - **Filing**: file each owner question with `$B add` after its research, never as a poll. A
-  confirmation gets options too (`A) approve | B) change: <what>`). Each item stands alone on a phone
+  confirmation gets options too (`A) approve | B) change: <what>`). A `repro` item (Mode: `debug`)
+  asks the owner to take a step only they can and send back what they saw; its body is the
+  debugger's numbered steps. Each item stands alone on a phone
   (the template's preamble says how). Skip a question `$B list` already shows open for the same task
   or milestone. Log `needs-you: Q<n> <question>`, and name each new `Q<n>` with its question in one
   chat line, so an owner at the terminal can answer there too.
@@ -238,6 +241,8 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
 
 Every answer lives in exactly one place, so files stay small and agents never read two versions:
 
+- **A `repro` item**: goes to the next debug pass of the bug it blocks (Mode: `debug`), with the
+  `Attached:` paths in its answer.
 - **Affects one ticket**: re-spec that ticket with the answer (`code-factory:ticket`, re-spec mode, on
   `sonnet`: it transcribes a decided answer). The
   ticket author folds it into Scope and Acceptance criteria and deletes the question. Never paste an
@@ -330,6 +335,9 @@ git worktree prune
 ```
 
 Never remove a task's implementer worktree; simplify and rework still use it.
+
+`debug/<id>` branches belong to Mode: `debug`. Their worktrees are scratch, but never delete the
+branch in cleanup, never stack on it, and never let tech-lead or babysit act on it.
 
 At the start of `run`, `drive`, and `babysit`, no agent is running, so every scratch worktree is
 left from an interrupted pass. Remove each one: under `$FACTORY_DIR/<worktreeRoot>/`, every worktree
@@ -444,6 +452,8 @@ project has no milestone at all.
    at `/code-factory:new-project` or adding a milestone to `MILESTONES.md`, and stop.
 2. **Pick the mode**, first match, and say it in one line ("next: M2 -> run"):
    - `checkpoint.json` `milestone` is set: `milestone <id>`, resuming at its step.
+   - A `reports/*-rca.md` has Status `investigating`, or `waiting` on board items now answered:
+     `debug <id>`.
    - No graph row has `milestone=<id>`: `retro` when the previous milestone has every criterion
      `done` and `retro.lastRun` predates its last row reaching `integrated`; otherwise `milestone <id>`
      from step 0.
@@ -550,6 +560,7 @@ A **drive pass** is `next` step 2's pick, run as that mode, unless the pick is a
 | pick | drive |
 |------|-------|
 | `run` | runs |
+| `debug <id>` | runs |
 | `milestone <id>` resuming `checkpoint.json` `milestone` | runs, from its recorded step |
 | `milestone <id>` covering a `code` criterion of a milestone that already has graph rows | runs |
 | `milestone <id>` for a milestone with no graph rows and no `checkpoint.json` record (starting it) | `questionBoard` true: runs from step 0; false: terminal: **new milestone** |
@@ -702,6 +713,37 @@ Recommend it when a task hits its cap and at milestone close.
      project session, even when the fix is one line. If `gh` fails, put the draft under Needs you.
    List every auto-filed proposal in the final summary so the owner sees what was filed.
 4. Set `retro.lastRun` to today and the state-branch SHA, commit.
+
+## Mode: `debug <bug>`
+
+For a bug whose cause is unknown, typically one that shows only in a deployed environment. `<bug>` is
+a BACKLOG.md entry, a description with what the owner saw, or the id of an open RCA. The loop's state
+is `$PROJECT_DIR/reports/<id>-rca.md` (template `${CLAUDE_PLUGIN_ROOT}/templates/RCA.md`); with
+`questionBoard` true each owner step waits on the board, and with `driveOnAnswer` the answer starts
+the next pass.
+
+1. **Open**: for a new bug, take the next ticket id (the fix ticket reuses it) and remove its
+   BACKLOG.md entry once the RCA holds the symptom and evidence.
+2. **Pass**: launch `code-factory:debugger` (Opus) with the id, the RCA path, the symptom and evidence
+   for a new bug, and every `repro` answer since the last pass with its `Attached:` paths. Delete
+   each answered item once passed (Question board). Route the verdict:
+   - **CONFIRMED**: launch `code-factory:ticket` (Type Bug, Source the RCA path), then add the row
+     (`$G add ... status=draft`) and spec-gate as usual. Delete the diagnostic branch
+     (`git push origin --delete debug/<id>`, `git branch -D debug/<id>`; its preview goes with it) and
+     write the ticket path into the RCA's `Ticket` line. Log `debug: <id> confirmed -> <ticket>`.
+   - **NEXT**: run another pass.
+   - **WAITING**: file the drafted question (`$B add ... kind=repro blocks=<id>`), write its `Q<n>`
+     into the RCA Status (`waiting Q<n>`), and end the mode; in `drive` the pass drains on it.
+     Without the board, ask it in chat and stop.
+   - **ESCALATE**: set Status `escalated` and put the RCA under Needs you.
+3. **Caps**: 6 debugger passes and 3 `repro` round trips per bug, counted in the RCA header. At
+   either cap, set Status `escalated` and put the RCA, what it rules out, and the top hypothesis
+   under Needs you.
+4. Commit the state after every pass.
+
+Agents never sign in anywhere. A step that needs credentials, production, or the owner's device is a
+`repro` item. Anything that would change production (promote, redeploy, a production env var or
+data) is a `confirmation` item the owner approves and runs; the debugger never does it.
 
 ## Mode: `status`
 

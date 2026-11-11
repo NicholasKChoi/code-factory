@@ -85,6 +85,24 @@ class SyncTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(read(self.path), before)
         self.assertEqual((self.t.replies, self.notified), ([], []))
 
+    async def test_attachments_are_saved_and_cited(self):
+        qid = self.add(kind="repro")
+        await self.sync.reconcile()
+        files = [("net tab.png", b"png1"), ("../net tab.png", b"png2")]
+        await self.sync.handle(Answer("1001", "Reproduced.", "owner", files=files))
+        first, second = (f"reports/attachments/{qid}-net_tab.png",
+                         f"reports/attachments/{qid}-net_tab-2.png")
+        self.assertEqual(self.item(qid).answer,
+                         f"Reproduced.\nAttached: {first}\nAttached: {second}")
+        with open(os.path.join(self.dir, second), "rb") as f:
+            self.assertEqual(f.read(), b"png2")
+
+    async def test_stranger_files_are_not_saved(self):
+        self.add()
+        await self.sync.reconcile()
+        await self.sync.handle(Answer("1001", "x", "stranger", files=[("a.txt", b"x")]))
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "reports")))
+
     async def test_button_stores_option_text(self):
         qid = self.add(options="A) net: simple | B) gross: needs walk time")
         await self.sync.reconcile()

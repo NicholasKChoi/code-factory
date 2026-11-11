@@ -30,6 +30,11 @@ working tree, which may be stale or hold owner edits.
   catch it, and find other places with the same defect (`grep` the pattern, the callers). Scope the
   fix at the cause, not where the symptom shows. Put the cause, with `file` and symbol, in Context; when
   you cannot find it, say what you ruled out and make finding it the first scope item.
+- When the Source is an RCA (`reports/<id>-rca.md` with Status `confirmed`), the root cause is
+  done: copy its Cause, Evidence, and Ruled out into Context under `### Cause (from the RCA)`,
+  `### Evidence`, and `### Ruled out`, and scope the fix from its Fix direction. Verify the cited
+  `file:symbol` still exists at the base; do not re-derive the cause. A criterion names the test the
+  RCA says must fail before the fix.
 - Note which INVARIANTS.md entries the change is adjacent to (their `Paths:` match the files it
   touches, or they guard behavior it changes); they go in the `Invariants` field.
 - Size it in business-logic lines (exclude tests and generated files). If it clearly exceeds ~400 lines
@@ -90,6 +95,11 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
   otherwise the rule decides it and the implementer's test pins what the code returns. Name the
   cases, not a full table of test rows.
 - Every open question goes under Open questions. Never answer one with an invented constant.
+- `Unverified assumptions` lists each behavior of an external service, library, or platform the
+  change relies on that unit tests can only fake: what a call returns, which header or etag form,
+  ordering, consistency, error codes. Read the dependency's source at the pinned version before
+  listing one; list the assumption the happy path rests on, not only the error cases. Write `none`
+  only when every external behavior the change uses is exercised for real by a test or harness.
 - Set `Risk` per the template's definitions. When in doubt, pick the higher tier.
 - Set `On merge` when merging the ticket changes what the factory should run or know: a new
   `REPO.md` command (`commands.unit`, `commands.acceptance`, `acceptanceHarness`), a design doc to

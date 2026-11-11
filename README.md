@@ -120,6 +120,7 @@ flowchart LR
 | rebase | cascades a rebase up a stack and repairs PR bases, footers, or native stack links |
 | retro | history mining and improvement proposals |
 | research | options and a recommendation for one owner question, at the `REPO.md` `questionResearch` depth |
+| debugger | one pass of `debug` on a bug with an unknown cause: hypotheses, failing tests, diagnostic `debug/<id>` preview branches, owner repro steps via the board |
 
 ## Answering questions from Discord
 
@@ -154,7 +155,15 @@ reply in the thread; the next manager pass applies the answer.
    The log is `~/.local/state/code-factory/bot.log`. The bot stops when the machine does; the next
    `run` starts it again, and it catches up on replies sent meanwhile.
 
-Each thread name starts with the project's slug.
+Each thread name starts with the project's slug. Files you attach to a reply (screenshots, a log
+too long for a message) are saved under the project's `reports/attachments/` and cited in the
+answer.
+
+`/code-factory:manage debug <bug>` investigates a bug whose cause is unknown. Each pass reads and
+rewrites `reports/<id>-rca.md`, tests the top hypothesis the cheapest way it can (code and
+dependency source, a failing test, a `debug/<id>` branch whose preview logs the suspect values), and
+files any step only you can take (a signed-in repro, a screenshot) on the board as a `repro`
+question. Once the cause is confirmed it writes the fix ticket from the RCA.
 
 To keep a project moving without a terminal, add `driveOnAnswer: true`. Each answer then starts
 `scripts/drive-loop.sh`, which runs fresh headless Sonnet `drive once` passes until one changes

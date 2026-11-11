@@ -9,6 +9,19 @@ from sync import Answer, options
 
 BUTTON = "cfq:"  # custom_id prefix; the option letter follows
 TEXT_MAX = 1900  # Discord caps a message at 2000 characters
+FILE_MAX = 8 * 1024 * 1024  # larger attachments are noted, not saved
+
+
+async def answer_from(msg, thread, owner):
+    """An Answer from a thread message; downloads attachments only from the owner."""
+    text, files = msg.content, []
+    if str(msg.author.id) == str(owner):
+        for a in getattr(msg, "attachments", None) or []:
+            if a.size > FILE_MAX:
+                text += f"\n(not saved, over {FILE_MAX // 2**20} MB: {a.filename})"
+            else:
+                files.append((a.filename, await a.read()))
+    return Answer(thread, text.strip(), str(msg.author.id), files=files)
 
 
 def render(item, label):
@@ -85,7 +98,7 @@ class DiscordTransport:
             async for msg in t.history(limit=50):  # newest first
                 if msg.author.id == me:
                     break
-                pending.append(Answer(thread, msg.content, str(msg.author.id)))
+                pending.append(await answer_from(msg, thread, self.owner))
             out += reversed(pending)
         return out
 
@@ -105,9 +118,11 @@ class Router:
         return getattr(channel, "parent_id", None) == self.channel_id  # threads only
 
     async def on_message(self, msg):
-        if msg.author.bot or not self.ours(msg.channel) or not msg.content.strip():
+        if msg.author.bot or not self.ours(msg.channel):
             return
-        answer = Answer(str(msg.channel.id), msg.content, str(msg.author.id))
+        if not msg.content.strip() and not getattr(msg, "attachments", None):
+            return
+        answer = await answer_from(msg, str(msg.channel.id), self.owner)
         sync = self.owner_of(answer.thread)
         if sync:
             await sync.handle(answer)

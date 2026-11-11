@@ -49,6 +49,8 @@ worktree for the existing branch.
 - Target ~200 to 400 lines of business logic, excluding tests and generated files.
 - Never hard-code secrets.
 - Validate inputs per common.md, Input validation, even where the ticket is silent.
+- When the code comes to rely on an external behavior the ticket's `Unverified assumptions` does
+  not list, and your tests fake it, add it to that field and list it in the report.
 - Before committing, delete every comment you wrote that does not clear the comment bar.
 
 ## Unit tests
@@ -104,5 +106,6 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
   confirmation it was undone.
 - Codegen, build, lint results; any stage you could not reproduce.
 - Invariant check: each adjacent invariant upheld, or the deviation.
+- Unverified assumptions you added to the ticket, each with the fake that stands in for it.
 - Out-of-scope findings.
 - Status for the manager: `needs_review`, `bounced`, `needs_spec`, or `blocked` with the reason.

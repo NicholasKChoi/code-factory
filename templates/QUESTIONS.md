@@ -8,7 +8,7 @@ hand), each option names its tradeoff, and the body holds at most three findings
 Detail goes in the research report. Each item has this shape:
 
     ## Q<n>: <the question, one line>
-    kind: decision | confirmation
+    kind: decision | confirmation | repro
     blocks: <task ids or milestone, comma-separated; glossed with titles on add>
     options: A) <option>: <tradeoff> | B) <option>: <tradeoff>
     recommendation: <option letter>: <one line why>
@@ -20,6 +20,7 @@ Detail goes in the research report. Each item has this shape:
     - <finding behind the recommendation, with numbers; at most three>
 
     ### Answer
-    <the owner's answer; empty while open>
+    <the owner's answer; empty while open. The bot saves files the owner attaches under
+    reports/attachments/ and appends one `Attached: <path>` line per file>
 
 next: Q1

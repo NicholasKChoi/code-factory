@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- `manage debug <bug>` runs an asynchronous debug loop for a bug with an unknown cause (#16). The
+  new `debugger` agent does one pass per launch against `reports/<id>-rca.md` (new template
+  `templates/RCA.md`): ranks hypotheses, takes the cheapest step that tests the top one (code and
+  dependency source, a failing test, a `debug/<id>` branch whose preview deploy logs the suspect
+  values, logs it can reach), and drafts a `repro` board item for any step only the owner can take.
+  The answer starts the next pass. A confirmed cause becomes a Bug ticket whose Source is the RCA;
+  the ticket agent copies its cause instead of re-deriving it. Caps: 6 passes, 3 round trips.
+  Retro reads each RCA's Why it escaped.
+- The Discord bot saves files the owner attaches to a reply under `reports/attachments/` and cites
+  them in the answer; an attachment-only reply counts as an answer.
+- Tickets gain an `Unverified assumptions` header field: external behavior the change relies on that
+  tests only fake. Ticket writes it, the implementer adds what it finds, spec-gate check 15 flags an
+  omission, and tech-lead turns each into a Preview checks item in the PR body. Spec-gate checks
+  13-15 are renumbered 12-14.
+
 - Knowledge about the code moves to the repo layer. `CONTEXT.md` (Component model, Key surfaces,
   Design docs, repo-wide Out of scope), `INVARIANTS.md`, `spec-checklist.md`, and `LESSONS.md` live
   in the state dir root and bind every project; a project's Purpose, Decisions, Open questions, and

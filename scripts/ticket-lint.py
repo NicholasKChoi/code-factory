@@ -12,7 +12,7 @@ import re
 import sys
 
 FIELDS = ["Type", "Component", "Milestone / criteria", "Priority", "Risk", "Invariants",
-          "LOC estimate", "Depends on", "On merge", "Source"]
+          "Unverified assumptions", "LOC estimate", "Depends on", "On merge", "Source"]
 SECTIONS = ["Context", "Scope", "Diagrams", "Acceptance criteria", "Open questions"]
 GATES = {"review", "acceptance-test", "suite", "tech-lead", "babysit", "owner", "rebase"}
 DONE = {"integrated", "superseded", "discarded"}
