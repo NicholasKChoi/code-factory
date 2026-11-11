@@ -42,6 +42,9 @@ each came from:
   build, lint, unit tests, codegen, and any integration or acceptance suite. Prefer the command CI runs.
 - `acceptanceHarness`: where integration-style tests live and what they boot (API server, database,
   HTTP server). See "Review versus acceptance" below.
+- `commands.preview`: for a repo with a browser UI, the command that serves it, with the port as
+  `{port}`: the Playwright `webServer` command, or the dev or preview script in package.json. Empty
+  when the repo has no browser UI.
 - `reviewBot`: the config or rule file the PR bot reads, whether a local review CLI is installed
   (`command -v`, then its `--help`), and the bot's comment login from a few recent merged PRs. Leave
   `botLogin` empty when the only commenter is a deploy or status bot (preview links, coverage).

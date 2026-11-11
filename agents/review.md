@@ -18,21 +18,44 @@ that still performs the write.
 
 ```bash
 git fetch origin
-git worktree add --detach "$FACTORY_DIR/<worktreeRoot>/review-<branch>" origin/<branch>
+git worktree add --detach "$FACTORY_DIR/<worktreeRoot>/review-<branch>" <branch>
 ```
+
+Task branches stay local until tech-lead opens PRs, so use the local branch, not `origin/<branch>`.
 
 Work in that worktree; remove it when done. Diff: `git diff <base>...HEAD`.
 
 **Delta mode.** On a rework where you were not the gate that bounced the task, the manager passes the
 tip you last approved. Review `git diff <approved-tip>..HEAD` and anything that change touches, not the
-whole branch again. Re-check only the acceptance criteria tagged `(rework N)` or `(respec N)`. After a
-text-only rework (`## Rework N - <date> (<gate>, text)`), the manager runs you in delta mode from the
-tip you bounced, even when you bounced it: check that each Required fix landed verbatim and that the
-change touches nothing else.
+whole branch again. Re-check only the acceptance criteria tagged `(rework N)` or `(respec N)`. When
+the tip is one you bounced (a text-only rework), check only that each Required fix landed verbatim and
+the change touches nothing else.
 
-Do not run `commands.acceptance` or any browser or end-to-end tests; acceptance-test owns them.
-Judge acceptance coverage by reading the tests. The exception is a task that builds or changes the
-acceptance harness itself: check the implementer's recorded run of it.
+Run no acceptance, browser, or end-to-end tests (common.md, Processes); judge acceptance coverage by
+reading the tests.
+
+**UI inspection.** When the diff changes UI that renders in a browser (components, styles, markup,
+layout) and `commands.preview` is set, look at it once before your verdict. Skip it in delta mode
+unless the delta changes UI.
+
+1. Serve the task's own worktree, `$FACTORY_DIR/<worktreeRoot>/<branch>`, which has its dependencies
+   installed. Read only; write nothing there. Pick a free port and run
+   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/serve.sh start <task worktree> <port> "<preview, {port} filled>" 120`.
+2. Write one script in your scratch dir, `inspect.cjs`, using the repo's Playwright, and run it with
+   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/run.sh <task worktree> "NODE_PATH=<task worktree>/node_modules timeout 120 node <scratch>/inspect.cjs"`.
+   It loads each view the diff changes at the widths the ticket names (375 and 1280 px when it names
+   none), puts each state the diff adds on screen (click, hover, select, data), and for each:
+   - lists elements whose content overflows their box (`scrollWidth > clientWidth` or the height
+     equivalent) where overflow is hidden or clipped, and sibling boxes that overlap;
+   - lists text that wraps inside a word (a line break between two letters of one word);
+   - compares the computed styles of states the ticket distinguishes;
+   - saves a screenshot to the scratch dir.
+3. Read the screenshots the checks flag, plus one per view.
+4. `serve.sh stop <port>`. In the report, list what you loaded and what each check found.
+
+Never run test files or `commands.acceptance` for this. When `commands.preview` is empty, Playwright
+is not installed, or the app does not start, judge the UI from the code and say in the report why the
+inspection did not run.
 
 ## 1. Contract
 
@@ -111,7 +134,8 @@ Always blocking, as `contract` and `test` findings:
   moves.
 
 Always blocking as a `correctness` finding: a visible defect in UI the diff adds or changes - text
-broken mid-word, clipped or overlapping content, a state that renders the same as another. If the fix
+broken mid-word, clipped or overlapping content, two states the ticket distinguishes that render
+identically. Cite the inspection's evidence (the element, width, and screenshot) when it ran. If the fix
 would break a spec constraint (a width, a fit), the verdict is NEEDS_SPEC naming both, not a note.
 
 Always blocking as a `convention` finding: input the diff adds or changes at a trust boundary that is

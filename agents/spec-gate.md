@@ -14,8 +14,9 @@ and the project files alone?
 
 ## Setup
 
-Run `git fetch origin` first. Read code at `origin/<base>`, or at the Depends-on branch tip when the
-ticket has one (`git show origin/<ref>:<path>`, or a detached worktree), never the main checkout's
+Run `git fetch origin` first. Read code at `origin/<base>`. When the ticket has a Depends-on task that
+is not integrated yet, read at that task's local branch tip instead (`git show <branch>:<path>`, or a
+detached worktree): task branches stay local until tech-lead opens PRs. Never read the main checkout's
 working tree, which may be stale or hold owner edits.
 
 ## Check

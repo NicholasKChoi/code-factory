@@ -76,10 +76,6 @@ From the worktree, run the `REPO.md` commands that are set:
    follows the ticket's rule for existing tests; without one, change no assertion and report
    `needs_spec` with the test and the behavior it asserts.
 
-Do not run `commands.acceptance` or any browser or end-to-end tests; acceptance-test owns them.
-The exception is a task that builds or changes the acceptance harness itself: run it once and record
-the result in your report.
-
 Then read `git diff --stat <base>` and the diff of every file the ticket does not name. Revert changes
 a tool made on its own: lockfile metadata (a package `name` set to the worktree folder), reformatting
 of untouched files, editor or cache files.

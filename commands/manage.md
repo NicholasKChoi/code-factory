@@ -304,9 +304,6 @@ git worktree remove --force <path>
 git worktree prune
 ```
 
-A worktree remove or prune that fails with EBUSY or EROFS is deferred cleanup, not an issue; note the
-path and continue.
-
 Never remove a task's implementer worktree; simplify and rework still use it.
 
 At the start of `run`, `drive`, and `babysit`, no agent is running, so every scratch worktree is
@@ -338,20 +335,20 @@ For a defect in the same unit of work:
    `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py <ticket>` and fix what it reports.
    Record the gate that bounced it and the branch tip each earlier gate passed. Required fixes hold
    only the gate's blocking findings; its non-blocking notes are routed as in Owner answers, never into the rework.
-2. Set `rework`, bump `reworkCount`, relaunch the implementer on the same branch.
+2. Set `rework`, bump `reworkCount` (not for the two kinds below), relaunch the implementer on the
+   same branch.
 3. After the implementer, the rework re-enters at review. The gate that bounced the task runs in full,
-   except after a text-only rework (below).
+   except after a text-only rework.
    Every gate that had already passed the task runs in delta mode: pass it the tip it passed, and it
    checks only the change since then.
 
-When every blocking finding is marked `(text)`, it is a text-only rework: head the section
-`## Rework N - <date> (<gate>, text)`, copy each replacement text into Required fixes, and do not bump
-`reworkCount`. Afterwards review runs in delta mode from the tip it bounced, and acceptance-test is
-skipped unless a changed line is user-facing text a test asserts.
+Two kinds of rework leave `reworkCount` alone; the heading suffix marks them:
 
-A rework caused only by rebasing onto a sibling (a merge conflict, or a test made stale by the
-sibling's change, with no defect in this task's own diff) is headed `## Rework N - <date> (rebase)`
-and does not bump `reworkCount`, like a text-only rework.
+- **Text-only**, `## Rework N - <date> (<gate>, text)`: every blocking finding is marked `(text)`.
+  Copy each replacement text into Required fixes. Afterwards review runs in delta mode from the tip it
+  bounced, and acceptance-test is skipped unless a changed line is user-facing text a test asserts.
+- **Rebase**, `## Rework N - <date> (rebase)`: caused only by rebasing onto a sibling (a merge
+  conflict, or a test made stale by the sibling's change, with no defect in this task's own diff).
 
 Cut a new ticket only for a distinct unit of work: another component, or a fix large enough to be its
 own chunk.
@@ -377,8 +374,8 @@ new re-spec round and does not count toward any threshold. Then run spec-gate ag
 
 ### Cap
 
-A rework that would push `reworkCount` above `reworkCap` becomes a human-stop. When a task hits the cap,
-recommend a retro.
+A rework that would push `reworkCount` above `reworkCap` becomes a human-stop, and so does a task's
+third `(rebase)` rework. When a task hits a cap, recommend a retro.
 
 ### Risk and model choice
 
@@ -663,9 +660,8 @@ Change nothing; recommend `plan` when cleanup is due.
 - When scope or design is ambiguous, ask the owner; with `questionBoard` true, file it on the board
   and only the work it blocks waits (Question board). Never let an agent answer an open question.
 - Never open a PR outside the tech-lead gate. Never merge or un-draft except under Auto-merge.
-- An agent that returns without its report (the report path, or for designer, planner, and retro
-  their design, plan, or retro file, is missing or empty, or the summary has
-  no verdict) is rerun once with the same inputs; log an `issue:`. If the rerun also has no report,
+- An agent that returns without its output (its report, or the design, plan, or retro file; common.md,
+  Reports), or whose summary has no verdict, is rerun once with the same inputs; log an `issue:`. If the rerun also has no report,
   stop that step and put it under Needs you.
 - Agents verify their own claims; you verify agent claims that drive a state change (a SHA exists, a PR
   exists) before recording them.

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Review inspects UI changes in a headless browser: it serves the task worktree with the new
+  `REPO.md` `commands.preview` (init fills it in), loads the changed views at the ticket's widths, and
+  checks overflow, overlap, mid-word wraps, and indistinct states, with screenshots. It still runs no
+  test files.
+- Review's worktree uses the local task branch; `origin/<branch>` does not exist before PRs open.
+- spec-gate and ticket read an unintegrated dependency at its local branch tip.
+- A third rebase-only rework is a human-stop.
+- Simplified: one test-ownership rule and one EBUSY rule in common.md; rework kinds that leave
+  `reworkCount` alone are listed together; review's text-only delta rule is shortened.
+
 - Wall-clock cuts from the WOTR session timing review: only acceptance-test runs browser and
   end-to-end tests (review, implementer, and simplify no longer rerun them, except for a task that
   changes the harness); test commands run in the foreground under `timeout`, never polled in the

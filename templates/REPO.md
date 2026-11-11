@@ -17,6 +17,8 @@ commands:
   codegen: ""                     # e.g. make generate; followed by `git diff --exit-code`
   acceptance: ""                  # acceptance-test harness run command (integration suite, e2e, ...)
   acceptanceSetup: ""             # one-time env setup the harness needs (exports, asset downloads)
+  preview: ""                     # serves the app for review's UI inspection; {port} is substituted,
+                                  #   e.g. npm run dev -- --port {port}. Empty: no browser UI
 
 acceptanceHarness: ""             # one line: what acceptance tests look like here and where they live
 

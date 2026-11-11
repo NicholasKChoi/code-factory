@@ -85,6 +85,10 @@ the manager's session, and the whole run waits on it. Shape every call so it pas
 - Run test commands in the foreground under `timeout`, with the Bash tool timeout set to match (up to
   10 minutes). Never start a test run in the background and poll it with sleeps. A run longer than
   that is split by test file.
+- Only acceptance-test runs `commands.acceptance` or browser and end-to-end tests. The exception is
+  a task that builds or changes the acceptance harness: the implementer runs it once and records the
+  result, and review checks that record. Review's UI inspection (review.md) loads pages; it runs no
+  test files.
 - Before reporting, confirm nothing you started still runs or listens on a port.
 
 ## Shipped-artifact hygiene
