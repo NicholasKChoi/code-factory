@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Rule consistency: tech-lead blockers are a human-stop, not a rework; designer, planner, and retro
+  are checked for their design, plan, or retro file instead of a report; "stop and ask" files on the
+  board when `questionBoard` is true; a task blocked by a gate BLOCKER resumes at that gate, not the
+  implementer; non-blocking notes route one way (re-spec, backlog, or dropped); review runs in delta
+  mode after a text-only rework it bounced; implementer reads the milestone design; suite spec-gaps
+  go through re-spec; ticket `designer` questions from a re-spec and planner `blocked-on:` outlines
+  are routed; retro escape points include simplify and babysitter.
+
 - Retro engine proposals are GitHub issue drafts (title, problem with evidence, suggested edit),
   never edits to code-factory. Retro mode files an approved one with `gh issue create` against the
   plugin's origin (default `NicholasKChoi/code-factory`) and logs the URL; it never edits plugin

@@ -18,7 +18,8 @@ The ticket is pre-approved. Go from context to committed code in one pass.
    fix that gives exact replacement text verbatim. If the
    newest section is a `## Re-spec N` and the branch exists, bring the branch to the rewritten Scope and
    Acceptance, keeping the work that section says still stands.
-2. Read only the design docs CONTEXT.md maps to this ticket.
+2. Read the milestone's design (`$PROJECT_DIR/design/<milestone>.md`, loaded per common.md) and any
+   other design doc CONTEXT.md maps to this ticket; no others.
 3. If scope is ambiguous, a dependency is not merged and not in your base, or the work cannot fit one
    chunk, stop and report `bounced` with what is missing. If the ticket itself is wrong or
    underspecified, report `needs_spec` with the specific gap. Do not guess.

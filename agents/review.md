@@ -25,7 +25,10 @@ Work in that worktree; remove it when done. Diff: `git diff <base>...HEAD`.
 
 **Delta mode.** On a rework where you were not the gate that bounced the task, the manager passes the
 tip you last approved. Review `git diff <approved-tip>..HEAD` and anything that change touches, not the
-whole branch again. Re-check only the acceptance criteria tagged `(rework N)` or `(respec N)`.
+whole branch again. Re-check only the acceptance criteria tagged `(rework N)` or `(respec N)`. After a
+text-only rework (`## Rework N - <date> (<gate>, text)`), the manager runs you in delta mode from the
+tip you bounced, even when you bounced it: check that each Required fix landed verbatim and that the
+change touches nothing else.
 
 ## 1. Contract
 

@@ -60,9 +60,10 @@ the base, and the line: "Pre-approved. Do not plan or ask; do the work and repor
 Delegate reads of PRs, CI logs, and large files to subagents that return summaries. They are the
 biggest context cost. Agents write full reports to `$PROJECT_DIR/reports/` and return a short summary;
 open a report only when routing needs more than the summary. Every launch prompt names the report as
-an absolute path, `$PROJECT_DIR/reports/<id>-<agent>-<n>.md` with the next free `n`. When an agent
-returns, check the file with `test -s`; if it is missing, write the agent's returned text there and
-log an `issue:`.
+an absolute path, `$PROJECT_DIR/reports/<id>-<agent>-<n>.md` with the next free `n`. Designer, planner,
+and retro instead write their design, plan, or retro file, and that file is what you check. When an
+agent returns, check the file with `test -s`; if it is missing, write the agent's returned text there
+and log an `issue:`.
 
 ### Backlog
 
@@ -232,7 +233,8 @@ rewritten once per designer pass. Never message a running agent to change its ta
 and re-spec.
 
 Do not append notes sections to tickets. A non-blocking gate note that changes what the implementer
-does goes in through a re-spec; one that does not is dropped.
+does on this ticket goes in through a re-spec; one outside the ticket's scope goes to BACKLOG.md
+(Backlog); any other is dropped.
 
 ## Graph
 
@@ -308,7 +310,9 @@ with its `worktree-agent-*` branch. Then `git worktree prune`. Log what you remo
 line, not an `issue:`.
 
 A task `blocked` on a missing prerequisite returns to `ready` once the user reports it fixed; the
-implementer resumes on the existing branch.
+implementer resumes on the existing branch. A task `blocked` by a gate BLOCKER (the gate itself could
+not run) is logged as `blocked: <id> <gate> <reason>`; once fixed it returns to the status that gate
+takes in (Gate order), so the gate reruns and the implementer does not.
 
 ### On merge
 
@@ -327,7 +331,7 @@ For a defect in the same unit of work:
    and Acceptance to the corrected end state, tagging changed criteria `(rework N)`. Then run
    `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py <ticket>` and fix what it reports.
    Record the gate that bounced it and the branch tip each earlier gate passed. Required fixes hold
-   only the gate's blocking findings; its non-blocking notes go to the backlog, never into the rework.
+   only the gate's blocking findings; its non-blocking notes are routed as in Owner answers, never into the rework.
 2. Set `rework`, bump `reworkCount`, relaunch the implementer on the same branch.
 3. After the implementer, the rework re-enters at review. The gate that bounced the task runs in full,
    except after a text-only rework (below).
@@ -353,7 +357,9 @@ Send a task to `needs_spec` instead of rework when any of these hold:
 - the owner changes the design.
 
 Then: launch `code-factory:ticket` in re-spec mode with the findings. Gaps marked `owner` go to the user
-as specific questions, and the task waits. After re-spec, run
+as specific questions, and the task waits. Open questions marked `designer` go to one designer pass
+(holding re-specs as in Owner answers), and the ticket is re-specced again with its answers before
+spec-gate. After re-spec, run
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py <ticket>`; on errors, send them back to the same
 ticket agent (SendMessage, or a relaunch with only the lint output) as a format fix, which is not a
 new re-spec round and does not count toward any threshold. Then run spec-gate again; on READY, set
@@ -424,10 +430,10 @@ route answered items first, then say in one line "resuming <milestone> at step <
    the backlog question of step 2 in the same round, so the owner has one wait, not two.
 2. **Plan**: launch `code-factory:planner` with the backlog items the owner chose as required
    outlines, and remove them from BACKLOG.md. The moment it returns, before anything else and even
-   if the session is about to end, file each spec gap and each owner-only design question on the
-   board (Question board) and record their ids in `milestone.waiting`. Then present outlines,
+   if the session is about to end, file each spec gap, each owner-only design question, and each outline's
+   `blocked-on:` question on the board (Question board) and record their ids in `milestone.waiting`. Then present outlines,
    coverage, design questions, spec gaps, and human actions. Spec gaps go to the owner before their
-   tickets are written.
+   tickets are written; a `blocked-on:` outline gets its ticket once its question is answered.
    **Design questions** (`2b design questions`): when the plan lists any, relaunch the designer once
    with all of them before any ticket is written. Owner decisions it returns go to the owner with the
    spec gaps; write the answers into the design.
@@ -556,7 +562,9 @@ help either.
 4. **Tech-lead**: exactly one `code-factory:tech-lead` with the task-to-branch-to-base list and each
    task's risk. When every task is `low`, launch it on `sonnet` (it runs its reduced check). No
    blockers → record each PR on its row, set `in_review`, start babysitting the bottom PR if `babysit` is true. Blockers →
-   rework the offending tasks. NEEDS_SPEC (untested hotspots) → `needs_spec` for each named task, re-spec
+   human-stop: the tasks stay `tested`, and each blocker goes under Needs you with tech-lead's
+   direction (filed on the board when `questionBoard` is true). The owner's answer routes per Owner
+   answers: rework, re-spec, or approval to rerun the batch. NEEDS_SPEC (untested hotspots) → `needs_spec` for each named task, re-spec
    with its test cases, and the batch reruns once they are `tested` again. Not a linear stack → have the branches linearized, then rerun.
 5. **Auto-merge**: when `REPO.md` `autoMerge.maxMergeRisk` is set, merge the opened PRs that qualify.
 
@@ -639,9 +647,11 @@ Change nothing; recommend `plan` when cleanup is due.
 ## Rules
 
 - Never launch a task before its dependencies allow it.
-- When scope or design is ambiguous, stop and ask. Never let an agent answer an open question.
+- When scope or design is ambiguous, ask the owner; with `questionBoard` true, file it on the board
+  and only the work it blocks waits (Question board). Never let an agent answer an open question.
 - Never open a PR outside the tech-lead gate. Never merge or un-draft except under Auto-merge.
-- An agent that returns without its report (the report path is missing or empty, or the summary has
+- An agent that returns without its report (the report path, or for designer, planner, and retro
+  their design, plan, or retro file, is missing or empty, or the summary has
   no verdict) is rerun once with the same inputs; log an `issue:`. If the rerun also has no report,
   stop that step and put it under Needs you.
 - Agents verify their own claims; you verify agent claims that drive a state change (a SHA exists, a PR
