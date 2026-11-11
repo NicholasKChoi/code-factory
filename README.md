@@ -17,8 +17,7 @@ Requires Claude Code with plugin support, git 2.42 or newer, and `gh` authentica
 comments, and stacking all go through `gh`, and the CI babysitter reads GitHub Actions runs
 (`gh run view`, `gh run rerun`). GitLab, Bitbucket, and other CI systems are not supported.
 
-Stacked PRs use GitHub's native stacks through the `gh-stack` extension (`stacking: gh-stack`, the
-default). With `stacking: footer`, each PR carries a stack list in its body instead.
+Stacked PRs are draft PRs based on each other; each PR body carries the stack list.
 
 ### Marketplace install
 
@@ -58,8 +57,8 @@ Claude Code.
 | Layer | Lives in | Owns |
 |-------|----------|------|
 | Engine | this plugin | agents, the manager, templates, shared rules |
-| Repo profile | state dir: `REPO.md`, `LESSONS.md`, `BACKLOG.md` | commands, review bot, style sources, CI notes |
-| Project | state dir: `projects/<slug>/` | context, invariants, checklist, milestones, graph, tickets, retros |
+| Repo | state dir: `REPO.md`, `CONTEXT.md`, `INVARIANTS.md`, `spec-checklist.md`, `LESSONS.md`, `BACKLOG.md` | commands, review bot, style sources, CI notes, and what is true of the code whichever project touches it |
+| Project | state dir: `projects/<slug>/` | one work stream: purpose, decisions, open questions, milestones, graph, tickets, retros |
 
 The plugin holds no state. Each repo's state lives on an orphan branch (`code-factory-state`) checked out
 as a worktree at `<repo>/.claude/code-factory` (listed in `.git/info/exclude`), so state commits never touch

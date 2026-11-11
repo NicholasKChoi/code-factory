@@ -49,8 +49,13 @@ in flight, name what you are waiting on. Before the final summary, do the closin
 
 ### Files
 
-Read `REPO.md`, `PROJECT.md`, `CONTEXT.md`, `INVARIANTS.md`, `MILESTONES.md`, `TASK-GRAPH.md`, and
-`checkpoint.json`. When `PROJECT.md` `questionBoard` is true, every owner question in every mode
+If `$PROJECT_DIR/INVARIANTS.md` or `$PROJECT_DIR/CONTEXT.md` exists, the state dir predates the repo
+knowledge layer: run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/fold-knowledge.sh "$FACTORY_DIR"`, do the
+follow-ups it prints that need no owner (show the owner the rest), and commit
+(`code-factory: fold knowledge to repo layer`) before anything else.
+
+Read `REPO.md`, `CONTEXT.md`, `INVARIANTS.md` (both in `$FACTORY_DIR`), `PROJECT.md`, `MILESTONES.md`,
+`TASK-GRAPH.md`, and `checkpoint.json`. When `PROJECT.md` `questionBoard` is true, every owner question in every mode
 goes on the Discord board, never in an `AskUserQuestion` poll, even when the owner is in this
 session (Question board). Re-read `TASK-GRAPH.md` before every decision. Only you write it; agents report a
 status and you set it. Read the active
@@ -239,7 +244,7 @@ Every answer lives in exactly one place, so files stay small and agents never re
   answer into a ticket's Open questions section and leave the body as it was.
 - **Affects a contract or seam**: relaunch `code-factory:designer` with the change, then re-spec every
   ticket that uses a changed contract or behavior rule.
-- **Affects the whole project**: one line in CONTEXT.md `## Decisions`, then re-spec the tickets it
+- **Affects the whole project**: one line in PROJECT.md `## Decisions`, then re-spec the tickets it
   changes. Only a rule that spans components and that no design doc states goes there; never a ticket
   key, PR number, contract field, or record of what happened. `plan` step 3 prunes the section.
 
@@ -340,9 +345,13 @@ takes in (Gate order), so the gate reruns and the implementer does not.
 ### On merge
 
 A ticket's `On merge` field lists state-dir updates that become true when its PR merges, for example
-`REPO.md commands.unit: npm test` or `CONTEXT.md Decisions: delete "<line>"`. When a row moves to
+`REPO.md commands.unit: npm test` or `PROJECT.md Decisions: delete "<line>"`. When a row moves to
 `integrated`, apply each one, mark the milestone criteria it satisfies, and include them in that wave's
 state commit.
+
+Then retire lessons: read each `$FACTORY_DIR/LESSONS.md` entry's `Retire when:` against the merged
+diff, and delete every entry whose condition now holds (or reword it if only part is now untrue). Log
+`lesson-retired: <rule>` in the run log for each.
 
 ### Rework in place
 
@@ -497,12 +506,12 @@ Reconcile, triage the backlog, report. Change nothing else.
 2. **Merges**: `git fetch -q origin <baseBranch>`. If the base tip equals `checkpoint.json`
    `lastBaseSha`, no PR can have merged; only check for un-drafted PRs with one `gh pr list` call.
    Otherwise one batched `gh pr list --json number,state,isDraft,mergedAt,headRefName` for the tracked
-   PRs. Merged → `integrated`, then apply the ticket's `On merge` items. When the merged diff adds or
-   changes a design doc or an API schema (such as `openapi.json`), delete each CONTEXT.md
-   `## Decisions` line it now states. Human review signal (`humanReviewSignal`) → `awaiting_merge`.
+   PRs. Merged → `integrated`, then apply the ticket's `On merge` items and retire lessons (On merge).
+   When the merged diff adds or changes a design doc or an API schema (such as `openapi.json`),
+   delete each PROJECT.md `## Decisions` line it now states. Human review signal (`humanReviewSignal`) → `awaiting_merge`.
 3. **Retire**: `$G archive <id>` each `superseded` or `discarded` row whose successor is closed, and
    each `integrated` row that no live row depends on; the script refuses a row a live row depends on.
-   Prune CONTEXT.md `## Decisions`: delete each line a merged design doc or the milestone design now
+   Prune PROJECT.md `## Decisions`: delete each line a merged design doc or the milestone design now
    states, and each line that names an integrated or closed ticket or PR. List the deleted lines in
    the report.
 4. **Milestone coverage**: for each criterion in the active milestone, its covering tickets and their
@@ -599,7 +608,7 @@ help either.
 1. **Batch**: `tested` tasks whose dependencies are all in the batch or `integrated`.
 2. **Simplify**: one general-purpose agent (model `sonnet`) for the whole batch, with the task worktrees
    bottom-up. Brief: first read `${CLAUDE_PLUGIN_ROOT}/references/common.md` and load what its table
-   lists for simplify (style sources and both LESSONS.md files), then run `/simplify` in each worktree
+   lists for simplify (style sources and LESSONS.md), then run `/simplify` in each worktree
    in order (quality only, never undoing a style-source or LESSONS rule, plus the comment bar from
    common.md), run only unit tests, never browser or end-to-end tests, commit the trim to that task branch, then
    `git rebase` the next branch up onto the new tip before moving on. No PRs exist yet, so nothing is
@@ -642,7 +651,7 @@ Needs you with the reason.
 ### Rebases
 
 When a branch under an open stack moves, launch `code-factory:rebase` with the
-moved branch, its new tip, the stack above it, and `REPO.md` `stacking`. Record new tips. Aborted
+moved branch, its new tip, and the stack above it. Record new tips. Aborted
 branches go to rework or the human.
 
 ## Mode: `babysit <PR>`

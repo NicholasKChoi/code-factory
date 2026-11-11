@@ -2,11 +2,12 @@
 
 The manager passes two absolute paths in every launch prompt:
 
-- `FACTORY_DIR`: the state directory. Holds `REPO.md`, `LESSONS.md`, `BACKLOG.md`, the `worktreeRoot`
-  directory, and `projects/`.
-- `PROJECT_DIR`: `$FACTORY_DIR/projects/<slug>`. Holds `PROJECT.md`, `CONTEXT.md`, `INVARIANTS.md`,
-  `spec-checklist.md`, `MILESTONES.md`, `TASK-GRAPH.md`, `LESSONS.md`, `checkpoint.json`, `design/`,
-  `plans/`, `tickets/`, `reports/`, `retros/`.
+- `FACTORY_DIR`: the state directory. Holds what is true of the code whichever project touches it:
+  `REPO.md`, `CONTEXT.md`, `INVARIANTS.md`, `spec-checklist.md`, `LESSONS.md`, `BACKLOG.md`, the
+  `worktreeRoot` directory, and `projects/`.
+- `PROJECT_DIR`: `$FACTORY_DIR/projects/<slug>`, one work stream. Holds `PROJECT.md` (profile, plus the
+  stream's Purpose, Decisions, Open questions, and Out of scope), `MILESTONES.md`, `TASK-GRAPH.md`,
+  `checkpoint.json`, `design/`, `plans/`, `tickets/`, `reports/`, `retros/`.
 
 If either is missing from your prompt, stop and report that. Do not guess paths.
 
@@ -19,14 +20,19 @@ across agents):
 |------|-----------|
 | `$FACTORY_DIR/REPO.md`: host, repo, base branch, commands, review bot, CI notes | everyone |
 | `$FACTORY_DIR/LESSONS.md` | everyone except suite, babysitter, rebase |
+| `$FACTORY_DIR/CONTEXT.md`, `$FACTORY_DIR/INVARIANTS.md` | everyone except suite, babysitter, rebase |
+| `$FACTORY_DIR/spec-checklist.md` | review |
 | every `REPO.md` `styleSources` file that exists | implementer, review, acceptance-test, simplify |
 | each `REPO.md` `exemplars` file of a kind you write or review | implementer, review, acceptance-test |
-| `$PROJECT_DIR/PROJECT.md`: id prefix, branch prefix, components, caps | everyone except suite, babysitter, rebase |
-| `$PROJECT_DIR/CONTEXT.md`, `$PROJECT_DIR/INVARIANTS.md` | everyone except suite, babysitter, rebase |
+| `$PROJECT_DIR/PROJECT.md`: id prefix, branch prefix, components, caps, decisions, open questions | everyone except suite, babysitter, rebase |
 | `$PROJECT_DIR/design/<milestone>.md` for the ticket's milestone only | designer, planner, ticket, spec-gate, implementer, review |
-| `$PROJECT_DIR/LESSONS.md` | everyone except suite, babysitter, rebase, tech-lead |
 
 LESSONS.md entries are rules learned from past rework and post-PR review. Treat them like house style.
+INVARIANTS.md, spec-checklist.md, and LESSONS.md entries may carry a `Paths:` line of globs. Apply such
+an entry only when the work touches a matching path: the ticket's or milestone's files before code
+exists, `git diff --name-only <base>...HEAD` after. An entry without `Paths:` applies everywhere; when
+unsure whether an invariant applies, apply it. These files hold every project's knowledge, so a rule
+another project wrote binds the same paths in yours.
 An exemplar is the shape to follow for a file of its kind: its structure, and the helpers and fakes
 it imports, which a new file reuses instead of writing its own.
 Read anything else only when your instructions name it or the task leads you to it.

@@ -22,7 +22,7 @@ commands:
 
 acceptanceHarness: ""             # one line: what acceptance tests look like here and where they live
 
-reviewBot:
+reviewBot:                        # delete the block when the repo has no PR review bot
   cli: ""                         # local pre-PR reviewer; {base} is substituted, e.g. review-cli --base {base}
   required: false                 # true: a missing/unauthenticated CLI blocks the review gate
   rulesFile: ""                   # config or rule file the PR bot reads, if any
@@ -55,17 +55,6 @@ criticalPaths: []                 # code whose change makes a ticket high risk (
 
 babysit: true                     # watch CI on opened PRs, rerun flakes, push mechanical fixes;
                                   #   false leaves CI on open PRs entirely to humans
-stacking: gh-stack                # gh-stack: link PRs as a native GitHub stack (needs the gh-stack
-                                  #   extension); footer: base branches plus a stack list in each PR body
-
-tracker:
-  kind: none                      # none | jira | github
-  project: ""
-  doneTransition: ""
-
-staging:
-  name: ""                        # environment merged behavior is validated in, if any
-  smokeTestSkill: ""              # skill that plans a smoke test there
 
 models: {}                        # per-repo model overrides (manage.md "Risk and model choice"):
                                   #   agent -> model for every risk, or agent -> {low, standard,

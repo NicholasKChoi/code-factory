@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Knowledge about the code moves to the repo layer. `CONTEXT.md` (Component model, Key surfaces,
+  Design docs, repo-wide Out of scope), `INVARIANTS.md`, `spec-checklist.md`, and `LESSONS.md` live
+  in the state dir root and bind every project; a project's Purpose, Decisions, Open questions, and
+  Out of scope move into its `PROJECT.md`. There is no project `LESSONS.md` any more. Migration:
+  `manage` runs `scripts/fold-knowledge.sh` on its first run against an old state dir and commits the
+  result.
+- INVARIANTS, spec-checklist, and LESSONS entries take a `Paths:` line of globs; agents apply an entry
+  only when the work touches a match.
+- Retro gathers from every project in the repo, so a pattern in one project counts as evidence for a
+  repo-layer fix.
+- LESSONS entries carry `Retire when:`; the manager deletes an entry on merge once it holds and logs
+  `lesson-retired`.
+- Spec-gate drops its Lessons check (8); checks 9-12 become 8-11.
+- `REPO.md` loses the unread `tracker` and `staging` blocks; `reviewBot` is optional and review skips
+  its bot section without it.
+- Stacking is footer-only: the `stacking` field and gh-stack linking are gone.
+
 - The simplify brief loads common.md's simplify row (style sources, both LESSONS.md files) before
   running `/simplify`, so trims stop undoing house rules. Review in delta mode also checks every
   test file across the whole branch, so a rework that deletes or weakens a test outside the delta

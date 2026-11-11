@@ -73,9 +73,6 @@ each came from:
 - `questionResearch`: ask the user how much research the factory should do on each decision question
   before asking it: `none`, `low` (repo only, haiku), `medium` (adds web, sonnet), or `high` (adds
   experiments, opus). Default: `none`.
-- `stacking`: `gh-stack` by default; GitHub stacked PRs need no per-repo setup. If `gh extension list`
-  does not show `github/gh-stack`, offer `gh extension install github/gh-stack`; use `footer` only if
-  the user declines.
 - Stack: languages and frameworks (from go.mod, package.json, pyproject.toml, Cargo.toml, pom.xml, and
   the like) and the runtime model of the main code (HTTP service, CLI, library, background workers,
   event consumers, reconcilers or control loops, UI, data pipelines), each with the paths it covers.
@@ -119,8 +116,11 @@ for the missing doc.
 
 ### Confirm
 
-Write `$FACTORY_DIR/REPO.md`, `$FACTORY_DIR/BACKLOG.md`, `$FACTORY_DIR/LESSONS.md` (heading only:
-`# Repo lessons`), and `vercel.json` if Preview deploys below calls for it. In your reply, print the frontmatter with the source of each value, every field left
+Write `$FACTORY_DIR/REPO.md` and `$FACTORY_DIR/BACKLOG.md`. Copy `LESSONS.md`, `INVARIANTS.md`,
+`spec-checklist.md`, and `CONTEXT.md` from `${CLAUDE_PLUGIN_ROOT}/templates/` into `$FACTORY_DIR/` if
+missing, filling CONTEXT.md's Component model and Design docs from the stack and areas above
+(invariants come from the owner in `/code-factory:new-project`). Write `vercel.json` if Preview
+deploys below calls for it. In your reply, print the frontmatter with the source of each value, every field left
 empty, the full review checklist, and the backlog. Then ask the user to confirm or correct. Never ask
 for confirmation in a question dialog alone; the dialog hides your reply.
 

@@ -19,7 +19,7 @@ written against it, so a name you fix here is the name every ticket uses.
 ## Explore
 
 1. Read the milestone in `$PROJECT_DIR/MILESTONES.md`: outcome, exit criteria, delivery sequence,
-   safety. Read the later milestones and CONTEXT.md Out of scope too; they are the future the design
+   safety. Read the later milestones and the Out of scope sections of CONTEXT.md and PROJECT.md too; they are the future the design
    must not close off.
 2. Read the code each `code` criterion lands in, and the repo's layout rules (`ARCHITECTURE.md` or the
    style sources). Name concrete files.

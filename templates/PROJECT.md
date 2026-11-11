@@ -8,7 +8,7 @@ branchPrefix: prj                 # task branches are <branchPrefix>-<nnn>-<slug
 owner: ""                         # human who answers design questions and reviews PRs
 components: []                    # bounded list of components tickets may name
 
-stackMarker: cf-stack             # HTML marker that delimits the stack footer (footer stacking only)
+stackMarker: cf-stack             # HTML marker that delimits the stack footer
 reworkCap: 3                      # reworks per task before a human-stop
 respecThreshold: 2                # reworks citing the same criterion, or 2 distinct gates, before re-spec
 questionBoard: false              # true: every mode files owner questions on QUESTIONS.md (Discord bot), not polls
@@ -24,6 +24,24 @@ strongModelTriggers:              # any hit => ticket risk is high (strong model
   - estimated over 250 lines of business logic (UI components, tests, generated or schema JSON, and data excluded)
 ---
 
-# Project notes
+## Purpose
+
+<!-- Two or three sentences: what this work stream delivers and for whom. -->
+
+## Decisions
+
+<!-- Owner answers that span components and that no design doc states, one line each with the date.
+     Answers about one ticket go into that ticket; answers about contracts go into the milestone
+     design. No ticket keys, PR numbers, or history. `plan` deletes a line once a design doc states it. -->
+
+## Open questions
+
+<!-- Decisions the owner has not made. Agents must not answer these with an invented constant. -->
+
+## Out of scope
+
+<!-- This project's non-goals. Non-goals for the whole repo go in CONTEXT.md. -->
+
+## Notes
 
 <!-- Anything a manager or agent needs that is not an invariant, a milestone, or a ticket. -->

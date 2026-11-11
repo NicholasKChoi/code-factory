@@ -1,8 +1,7 @@
-# <Project title>: Context
+# Context
 
-## Purpose
-
-<!-- Two or three sentences: what the project delivers and for whom. -->
+<!-- What is true of the code, whichever project touches it. Each project's purpose, decisions, and
+     open questions live in its PROJECT.md. -->
 
 ## Component model
 
@@ -10,23 +9,14 @@
 
 ## Key surfaces
 
-<!-- Schemas, APIs, metrics, config keys, and other contracts this project adds or changes. Exact names. -->
+<!-- Schemas, APIs, metrics, config keys, and other contracts. Exact names. -->
 
 ## Design docs
 
 | Topic | Doc | Authoritative for |
 |-------|-----|-------------------|
 
-## Decisions
-
-<!-- Owner answers that span components and that no design doc states, one line each with the date.
-     Answers about one ticket go into that ticket; answers about contracts go into the milestone
-     design. No ticket keys, PR numbers, or history. `plan` deletes a line once a design doc states it. -->
-
-## Open questions
-
-<!-- Decisions the owner has not made. Agents must not answer these with an invented constant. -->
-
 ## Out of scope
 
-<!-- Explicit non-goals, so reviewers can flag scope creep. -->
+<!-- Non-goals for the whole repo, so reviewers can flag scope creep. A project's own non-goals go in
+     its PROJECT.md. -->

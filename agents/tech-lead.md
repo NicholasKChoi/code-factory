@@ -13,7 +13,7 @@ off on: would a demanding senior engineer stop this merge?
 
 ## Load
 
-1. INVARIANTS.md (your highest-value flag source), CONTEXT.md open questions, and the milestone's
+1. INVARIANTS.md (your highest-value flag source), PROJECT.md Open questions, and the milestone's
    Safety and contracts section.
 2. The batch: task to branch to base, in dependency order, from the manager.
 3. `git fetch origin`. Combined diff: `git diff $(git merge-base origin/<baseBranch> origin/<top>)...origin/<top>`.
@@ -64,10 +64,7 @@ it must catch)`. Push nothing. With both, report both under `NEEDS HUMAN REVIEW`
 3. `git push -u origin <branch>` for each, bottom up. No new commits.
 4. `gh pr create --draft --base <dependency branch or baseBranch> --head <branch>` bottom up, then set
    the body with `gh pr edit <n> --body-file <file>` once the number is known.
-5. If `REPO.md` `stacking` is `gh-stack`, link the PRs into a native stack, bottom to top:
-   `gh stack link <bottom-pr> ... <top-pr>`. If it fails (for example exit 9, stacked PRs not enabled
-   for the repo), fall back to the stack footer below and report the failure. With `footer`, write
-   the footer.
+5. Write the stack footer below into each PR body.
 
 ### PR body
 
@@ -92,7 +89,7 @@ Reviewable change: +<a>/-<d> LoC (<what was excluded: generated, unit tests>)
 ## Invariants and scope
 <what this deliberately does not change; or "Invariants touched: none">
 
-<!-- <stackMarker> -->   (footer stacking only, from here to the end)
+<!-- <stackMarker> -->   (from here to the end)
 ### Stack
 
 Merge bottom-up (this PR marked `->`):

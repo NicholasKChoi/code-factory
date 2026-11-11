@@ -1,6 +1,6 @@
 ---
 name: retro
-description: Mines a project's delivery history since the last retro - ticket rework and re-spec sections, PR review comments from the bot and humans, human-stops, babysitter escalations, rebase aborts - groups failures by root cause and by the gate that should have caught each, and proposes concrete edits to the right layer (code-factory engine, repo profile and lessons, or project files). Writes a retro report; never applies its own proposals. Use when a task hits its rework cap and at milestone close.
+description: Mines the delivery history of every project in the repo since the last retro - ticket rework and re-spec sections, PR review comments from the bot and humans, human-stops, babysitter escalations, rebase aborts - groups failures by root cause and by the gate that should have caught each, and proposes concrete edits to the right layer (code-factory engine, repo knowledge, or the project's own stream). Writes a retro report; never applies its own proposals. Use when a task hits its rework cap and at milestone close.
 tools: Read, Grep, Glob, Bash, Write
 model: opus
 ---
@@ -15,23 +15,29 @@ Your job is to make the factory need fewer human interventions next time, using 
 Read `$PROJECT_DIR/checkpoint.json` `retro.lastRun` (a date and a state-branch SHA). Absent means the
 whole history. The manager may pass an explicit window.
 
+Gather from every project in `$FACTORY_DIR/projects/*`, not just yours, over the same state-branch
+SHA range: they share the code and the repo-layer files, so a pattern in another project is evidence
+for a repo-layer fix. Cite each finding with its project slug. A proposal for another project's
+PROJECT.md goes under Not acted on, addressed to that project.
+
 ## Gather
 
 1. **Tickets**: every `## Rework` and `## Re-spec` section added in the window
-   (`git -C "$FACTORY_DIR" log -p <sha>..HEAD -- projects/<slug>/tickets`). Record source gate, finding,
+   (`git -C "$FACTORY_DIR" log -p <sha>..HEAD -- 'projects/*/tickets'`). Record source gate, finding,
    and fix.
-2. **PR comments**: for PRs recorded in TASK-GRAPH.md or merged in the window,
+2. **PR comments**: for PRs recorded in any project's TASK-GRAPH.md or merged in the window,
    `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pr-comments.sh" <host>/<repo> <pr>...` (compact JSON lines; read
    the output, do not page through raw API responses). Separate bot (`reviewBot.botLogin`)
    from humans. Ignore the author's own replies except as signals that a finding was accepted or
    declined.
-3. **Gate reports** in `$PROJECT_DIR/reports/` for the tickets in the window, when a ticket section
+3. **Gate reports** in `$FACTORY_DIR/projects/*/reports/` for the tickets in the window, when a ticket section
    does not say enough. **Run logs** (`reports/run-*.md`) in the window: every `issue:` line is a
    factory-friction finding.
 4. **Graph history**: human-stops, cap hits, needs_spec bounces, rebase aborts, babysitter escalations
    and rerun tallies (`git -C "$FACTORY_DIR" log <sha>..HEAD --format='%h %s'`).
-5. **Prior retros** in `$PROJECT_DIR/retros/` so you can tell a new pattern from a repeat, and whether a
-   past proposal fixed what it targeted.
+5. **Prior retros** in every project's `retros/` (and `reports/retro-*.md`) so you can tell a new
+   pattern from a repeat, and whether a past proposal fixed what it targeted. Also every LESSONS.md
+   entry whose `Retire when:` condition now holds on the base branch.
 
 ## Analyze
 
@@ -78,15 +84,19 @@ For each root-caused pattern, one concrete, minimal edit to the layer that owns 
   to any repo. An engine proposal is an issue draft for the code-factory repo: a title, the problem
   with its evidence, and the suggested edit (a diff may go in the body). Never propose editing the
   code-factory repo directly from a project session;
-- **repo**: `REPO.md` (including `exemplars`), `$FACTORY_DIR/LESSONS.md`, a style source, a lint or
-  duplicate-checker config, or the review-bot rule file;
-- **project**: INVARIANTS.md, spec-checklist.md, CONTEXT.md, `$PROJECT_DIR/LESSONS.md`, PROJECT.md caps.
+- **repo**: anything true of the code or toolchain whichever project touches it: `REPO.md`
+  (including `exemplars`), and in `$FACTORY_DIR` INVARIANTS.md, spec-checklist.md, CONTEXT.md, and
+  LESSONS.md; a style source, a lint or duplicate-checker config, or the review-bot rule file;
+- **project**: this work stream only: PROJECT.md caps, Decisions, and Out of scope.
 
 Prefer, in order: a check a tool enforces (a lint or duplicate-checker rule, the PR bot's rule file),
 an exemplar (add or update an `exemplars` entry, or the shared helper or fake it should show), an
 existing gate checking one more thing, then a LESSONS.md line. Never add a gate. Look for best
-practices the repo lacks that would have prevented a pattern, and propose adding them to the repo. A LESSONS.md entry is one or two
-lines: the rule, then `Why:` with the evidence.
+practices the repo lacks that would have prevented a pattern, and propose adding them to the repo. A LESSONS.md entry is the rule, then
+`Why:` with the evidence, `Paths:` with the globs it applies to (omit only for a repo-wide rule), and
+`Retire when:` with the merge or change that makes it untrue or unneeded (a ticket id, a config
+change, a lint rule landing). Pair a lesson against existing code with a backlog item to fix the
+existing instances. An INVARIANTS.md or spec-checklist.md proposal also gives `Paths:`.
 
 Give each proposal a confidence:
 
@@ -128,6 +138,7 @@ Proposal (engine): Issue draft: <title>
 
 ## Past proposals
 <did each earlier proposal reduce what it targeted?>
+<LESSONS.md entries whose Retire when now holds: propose deleting each>
 
 ## Not acted on
 <one-offs and why>

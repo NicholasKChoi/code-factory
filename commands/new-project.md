@@ -22,9 +22,11 @@ point at before asking more.
 
 1. Title, one-paragraph purpose, owner, components involved.
 2. Ticket id prefix and branch prefix (suggest from the title).
-3. Invariants: rules no change may break. For each, the likely way it gets broken.
-4. Key surfaces: schemas, APIs, metrics, config with exact names.
-5. Out of scope, and open questions the owner has not decided.
+3. Invariants: show `$FACTORY_DIR/INVARIANTS.md` (rules every project already shares) and ask what
+   this project adds. For each, the paths it guards and the likely way it gets broken.
+4. Key surfaces beyond those in `$FACTORY_DIR/CONTEXT.md`: schemas, APIs, metrics, config with exact
+   names.
+5. This project's out of scope, and open questions the owner has not decided.
 6. First milestone: outcome, exit criteria (and whether each is code, ops, or evidence), delivery
    sequence, safety concerns.
 
@@ -35,18 +37,25 @@ items to the planner in step 3 as required outlines, and remove them from BACKLO
 
 ## 2. Scaffold
 
-Copy each template from `${CLAUDE_PLUGIN_ROOT}/templates/` into `$PROJECT_DIR/` and fill it:
-`PROJECT.md`, `CONTEXT.md`, `INVARIANTS.md`, `spec-checklist.md`, `MILESTONES.md`, `TASK-GRAPH.md`.
-Create `tickets/`, `plans/`, `design/`, `retros/`, an empty `LESSONS.md` (`# Project lessons`), and
-`checkpoint.json` containing `{"openPRs": {}, "retro": {}}`.
+Copy `PROJECT.md`, `MILESTONES.md`, and `TASK-GRAPH.md` from `${CLAUDE_PLUGIN_ROOT}/templates/` into
+`$PROJECT_DIR/` and fill them; purpose, decisions, open questions, and this project's out of scope go
+in the PROJECT.md body. Create `tickets/`, `plans/`, `design/`, `retros/`, and `checkpoint.json`
+containing `{"openPRs": {}, "retro": {}}`.
+
+What is true of the code goes in the repo layer, shared with every project: append the new invariants
+to `$FACTORY_DIR/INVARIANTS.md`, key surfaces and design docs to `$FACTORY_DIR/CONTEXT.md`, and
+repo-wide out of scope to its Out of scope section. Copy any of these, or `spec-checklist.md`, from
+the templates first if missing. Give each new invariant a `Paths:` line.
 
 Set `questionBoard: true` in PROJECT.md when `~/.config/code-factory/discord.env` exists, so owner
 questions go on the Discord board instead of polls from step 3 on; otherwise leave it false and
 mention the README's Answering questions from Discord. The interview above stays in chat.
 
-Turn each invariant into a spec-checklist item too, phrased as something checkable in a diff.
+Turn each new invariant into a `$FACTORY_DIR/spec-checklist.md` item too, phrased as something
+checkable in a diff, with the same `Paths:`.
 
-Show the user INVARIANTS.md and the milestone's exit-criteria table, and ask them to confirm.
+Show the user the invariants you added and the milestone's exit-criteria table, and ask them to
+confirm.
 
 ## 3. Design, plan, and ticket the first milestone
 

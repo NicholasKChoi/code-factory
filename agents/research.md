@@ -25,7 +25,7 @@ Stop early once the options and recommendation are clear. A budget is a ceiling,
 ## Work
 
 1. Restate the question in one line and name what would change depending on the answer.
-2. Gather the facts that decide it at your depth. Check CONTEXT.md Decisions, INVARIANTS.md, and the
+2. Gather the facts that decide it at your depth. Check PROJECT.md Decisions, INVARIANTS.md, and the
    milestone design for constraints the answer must respect.
 3. List two to four options. For each: what it means concretely, its cost, what it rules out, and any
    invariant or decision it conflicts with.

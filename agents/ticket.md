@@ -30,7 +30,8 @@ working tree, which may be stale or hold owner edits.
   catch it, and find other places with the same defect (`grep` the pattern, the callers). Scope the
   fix at the cause, not where the symptom shows. Put the cause, with `file` and symbol, in Context; when
   you cannot find it, say what you ruled out and make finding it the first scope item.
-- Note which INVARIANTS.md entries the change is adjacent to; they go in the `Invariants` field.
+- Note which INVARIANTS.md entries the change is adjacent to (their `Paths:` match the files it
+  touches, or they guard behavior it changes); they go in the `Invariants` field.
 - Size it in business-logic lines (exclude tests and generated files). If it clearly exceeds ~400 lines
   or spans components as one unit, propose a split instead of writing one oversized ticket.
 - Check the design and the open tickets for code this ticket would change that another ticket
@@ -48,8 +49,8 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
 - The ticket states behavior and the cases that must hold; the implementer works out values, wording,
   and test rows from the code it builds. A value or text you derived from today's code is a guess that
   is wrong as soon as the implementation differs, and the implementer then has to follow it or bounce.
-- A criterion about a user-facing message gives its exact text only when the design, CONTEXT.md, or
-  an owner answer fixes that text. Otherwise it states what the message must say ("names the build
+- A criterion about a user-facing message gives its exact text only when the design, CONTEXT.md,
+  PROJECT.md Decisions, or an owner answer fixes that text. Otherwise it states what the message must say ("names the build
   and the duration") and leaves the wording to the implementer.
 - Criteria describe behavior, not today's code. Current function, file, and variable names belong in
   Scope as pointers to where to look; a criterion that quotes one breaks when a sibling ticket renames
@@ -85,15 +86,15 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
 - Logic a reviewer would have to check by eye (a `criticalPaths` symbol, ordering, an error or edge
   path) gets a criterion naming the case a test must cover and the break it must catch ("an empty
   selected key falls back to the default; a test fails if the empty key is looked up"). Give an
-  expected value only when it is an input or the design, CONTEXT.md, or an owner answer sets it;
+  expected value only when it is an input or the design, CONTEXT.md, PROJECT.md Decisions, or an owner answer sets it;
   otherwise the rule decides it and the implementer's test pins what the code returns. Name the
   cases, not a full table of test rows.
 - Every open question goes under Open questions. Never answer one with an invented constant.
 - Set `Risk` per the template's definitions. When in doubt, pick the higher tier.
 - Set `On merge` when merging the ticket changes what the factory should run or know: a new
   `REPO.md` command (`commands.unit`, `commands.acceptance`, `acceptanceHarness`), a design doc to
-  add to CONTEXT.md, a CONTEXT.md Decisions line the ticket writes into a repo doc (delete it), or an
-  `ops` criterion it completes. Otherwise `none`.
+  add to CONTEXT.md, a PROJECT.md Decisions line the ticket writes into a repo doc (delete it), a
+  LESSONS.md entry the change makes unnecessary (delete it), or an `ops` criterion it completes. Otherwise `none`.
 
 ### Check criteria you can run
 

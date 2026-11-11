@@ -32,30 +32,29 @@ working tree, which may be stale or hold owner edits.
    hand-computed simulation output, a closed list of exports, tests, or files) is a gap; propose the
    rule or property that replaces it. Inputs and design-doc constants are fine.
    An expected value, test row, or exact message or doc sentence with no source in the design,
-   CONTEXT.md, or an owner answer is also a gap: the ticket author guessed it from today's code, and
+   CONTEXT.md, PROJECT.md Decisions, or an owner answer is also a gap: the ticket author guessed it from today's code, and
    the implementer must follow the guess even where it is wrong. Propose the rule or the required
    content instead ("the message names the duration"). A criterion that quotes a current function or
    variable name instead of stating behavior is a gap for the same reason.
-3. **Open questions.** If an open question (ticket or CONTEXT.md) decides behavior on the main path,
+3. **Open questions.** If an open question (ticket or PROJECT.md) decides behavior on the main path,
    the ticket is not ready. Open questions about edge behavior can stay if the ticket says what to do
    meanwhile.
-4. **Invariants.** The ticket's `Invariants` field names the INVARIANTS.md entries it is adjacent to, and its criteria do
-   not contradict any.
+4. **Invariants.** The ticket's `Invariants` field names the INVARIANTS.md entries whose `Paths:` it touches or
+   that it is adjacent to, and its criteria do not contradict any.
 5. **Contracts.** Any schema, API, metric, config, type, or function name the ticket introduces or uses
    matches `$PROJECT_DIR/design/<milestone>.md` Contracts, CONTEXT.md, and its Depends-on tickets, or
    the ticket adds it to CONTEXT.md. A mismatch with a dependency is a gap.
 6. **Dependencies and size.** Dependencies are stated; business-logic size is under ~400 lines.
 7. **Diagrams.** Present when the diagram triggers fire.
-8. **Lessons.** No LESSONS.md entry predicts a failure this ticket walks into.
-9. **Decisions.** The body agrees with CONTEXT.md Decisions and the design. A question the owner has
+8. **Decisions.** The body agrees with PROJECT.md Decisions and the design. A question the owner has
    answered no longer appears in Open questions or as an undecided point in the body.
-10. **On merge.** A ticket that adds a command, harness, or design doc the factory should use names it
-   under `On merge`, as does one that writes a CONTEXT.md Decisions rule into a repo doc. The field
+9. **On merge.** A ticket that adds a command, harness, or design doc the factory should use names it
+   under `On merge`, as does one that writes a PROJECT.md Decisions rule into a repo doc. The field
    is exactly `none` or `; `-separated items, with no prose after `none`.
-11. **Risk.** The ticket's `Risk` matches the definitions in the ticket template. Any `strongModelTriggers`
+10. **Risk.** The ticket's `Risk` matches the definitions in the ticket template. Any `strongModelTriggers`
    item or applying `criticalPaths` entry (the symbol's behavior or signature changes, not just its
    file) means `high`. An understated risk is a gap.
-12. **Docs.** Every doc the change makes untrue (README, design doc, usage text, code comments at
+11. **Docs.** Every doc the change makes untrue (README, design doc, usage text, code comments at
    the seam) is in Scope and fixed within the ticket. Grep for the names and behaviors the ticket
    changes; a stale doc left for later is a gap.
 

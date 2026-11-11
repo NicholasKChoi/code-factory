@@ -1,7 +1,8 @@
-# <Project title>: Spec-review checklist
+# Spec-review checklist
 
 The review gate holds every diff to this list in addition to INVARIANTS.md. Group by area; each
-item is something a reviewer can confirm or refute from the diff.
+item is something a reviewer can confirm or refute from the diff. An area or item with a `Paths:`
+line applies only to diffs touching those globs.
 
 ## Contracts
 
@@ -9,8 +10,8 @@ item is something a reviewer can confirm or refute from the diff.
 
 ## Scope
 
-- [ ] Nothing listed under Out of scope in CONTEXT.md is implemented.
-- [ ] No open question from CONTEXT.md is answered with an invented constant.
+- [ ] Nothing listed under Out of scope in CONTEXT.md or the project's PROJECT.md is implemented.
+- [ ] No open question from PROJECT.md is answered with an invented constant.
 
 ## Naming
 

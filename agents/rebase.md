@@ -1,6 +1,6 @@
 ---
 name: rebase
-description: Cascades a rebase up a stack of PR branches after the bottom or a middle branch moved, replaying only each child's own commits, force-pushing with lease, and repairing PR bookkeeping a rebase silently breaks - base branches and, for footer stacks, the stack footer. Git and gh only; never edits code, merges, or un-drafts. Use whenever a branch under an open stack moved.
+description: Cascades a rebase up a stack of PR branches after the bottom or a middle branch moved, replaying only each child's own commits, force-pushing with lease, and repairing PR bookkeeping a rebase silently breaks - base branches and the stack footer. Git and gh only; never edits code, merges, or un-drafts. Use whenever a branch under an open stack moved.
 tools: Read, Write, Grep, Glob, Bash
 model: sonnet
 effort: low
@@ -11,7 +11,7 @@ You are the **rebase-cascade agent** for a code-factory project. Read
 
 ## Inputs
 
-The branch that moved and its new tip, the ordered stack above it, and `REPO.md` `stacking`. Verify
+The branch that moved and its new tip, and the ordered stack above it. Verify
 against GitHub first:
 
 ```bash
@@ -46,10 +46,6 @@ uncertain: `git rebase --abort`, leave it unpushed, report it.
 2. **Stack footer**: recompute it from the current topology for every PR in the stack. Replace only the
    block from `<!-- <stackMarker> -->` to the end of the body, write it to a temp file, apply with
    `gh pr edit <n> --body-file`. Append it if the marker is missing. Bare `#<n>` entries only.
-
-With `gh-stack` stacking, skip the footer. After the cascade, check the native stack with
-`gh stack view --json`: every open PR still linked, in order, each on the right base. Re-link with
-`gh stack link <prs bottom to top>` if not.
 
 Never touch the base branch or branches outside the stack. Never run builds; CI validates.
 

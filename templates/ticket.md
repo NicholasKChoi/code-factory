@@ -13,7 +13,7 @@
 - **Invariants**: <INVARIANTS.md entries this change is adjacent to, or none>
 - **LOC estimate**: <n> (<basis: files/functions; business logic only>)
 - **Depends on**: <IDs or none>
-- **On merge**: <exactly `none`, or `; `-separated state-dir updates, e.g. `REPO.md commands.unit: npm test; CONTEXT.md Decisions: delete "<line>"`. No prose after `none`.>
+- **On merge**: <exactly `none`, or `; `-separated state-dir updates, e.g. `REPO.md commands.unit: npm test; PROJECT.md Decisions: delete "<line>"`. No prose after `none`.>
 - **Source**: <milestone criterion, bug report, failing test, or design-doc section>
 
 ## Context

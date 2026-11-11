@@ -38,7 +38,7 @@ full.
   rule (ordering, conflicts, repeats, no target, pause/cancel/failure) the design does not settle.
   Read the code and the design closely enough to find them now; each one found later costs a designer
   pass and a re-spec of every ticket it touches.
-- Do not answer open questions from CONTEXT.md. An outline that depends on one is marked
+- Do not answer open questions from PROJECT.md. An outline that depends on one is marked
   `blocked-on: <question>`.
 - An outline that adds a tool (a test runner, a browser harness, a service) lists what the machine
   needs to run it: system packages, browsers, services, credentials. Check whether each is present now

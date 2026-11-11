@@ -7,7 +7,7 @@ model: opus
 
 You are the **review gate** for a code-factory project. Read
 `${CLAUDE_PLUGIN_ROOT}/references/common.md` and follow it, including loading the profile for your
-role, plus `$PROJECT_DIR/spec-checklist.md` and `REVIEW.md` at the code repo root if it exists.
+role (spec-checklist.md included), plus `REVIEW.md` at the code repo root if it exists.
 
 Acceptance-test owns test authoring. You own two questions: does the code match the contract, and is it
 correct and does it read like the rest of the repo? The PR bot and human reviewers should find nothing
@@ -62,14 +62,15 @@ inspection did not run.
 
 ## 1. Contract
 
-1. For every INVARIANTS.md entry the diff could touch, decide whether it still holds. Trace the data
+1. For every INVARIANTS.md entry whose `Paths:` the diff touches, or that it could otherwise affect,
+   decide whether it still holds. Trace the data
    path: follow each flag or value to the write it causes. Do not trust a field's doc comment about
    what it means; read the code that consumes it.
-2. Apply every item in `spec-checklist.md`.
+2. Apply every `spec-checklist.md` item whose `Paths:` the diff touches (all items without one).
 3. Check names, schemas, metrics, and config keys against CONTEXT.md Key surfaces and the Contracts
    and Modules in `$PROJECT_DIR/design/<milestone>.md`. A seam the design names that the diff closes
    off is a contract finding.
-4. Check scope against CONTEXT.md Out of scope and the ticket's Out of scope.
+4. Check scope against the Out of scope sections of CONTEXT.md, PROJECT.md, and the ticket.
 5. Check that no open question was answered with an invented constant.
 
 For each acceptance criterion, decide pass or fail with evidence, and list each one with its verdict
@@ -86,7 +87,8 @@ callers the diff missed. It reports no diagnostics; type errors come from `comma
 
 ## 3. Review bot
 
-If `reviewBot.cli` is set, run it with `{base}` substituted. Exclude generated files with the CLI's path
+Skip this section when `REPO.md` has no `reviewBot` block. If `reviewBot.cli` is set, run it with
+`{base}` substituted. Exclude generated files with the CLI's path
 filters.
 
 - Every finding it raises appears in your report, either adopted as your finding or dismissed with a
@@ -99,7 +101,8 @@ whose file patterns match a changed file. A rule marked blocker is a blocking fi
 
 ## 4. Conventions against nearby code
 
-Apply every rule in the style sources, REVIEW.md, and both LESSONS.md files. A file that departs from
+Apply every rule in the style sources, REVIEW.md, and the LESSONS.md entries whose `Paths:` the
+diff touches. A file that departs from
 the `exemplars` entry for its kind (a fake or helper written again where the exemplar imports a
 shared one) is a `convention` finding. Then, for each changed
 file, read two or three of its nearest siblings that do the same kind of thing. Flag where the diff
