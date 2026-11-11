@@ -68,7 +68,8 @@ commit a break.
 ## Clean before handoff
 
 If the `LSP` tool is available, use it to navigate (definitions, references, callers) before you change a
-signature. It reports no diagnostics to you, so type errors come only from the commands below.
+signature. It reports no diagnostics to you, so type errors come only from the commands below; after
+changing a signature, run `lint` (which includes the type check) before moving on.
 
 From the worktree, run the `REPO.md` commands that are set:
 

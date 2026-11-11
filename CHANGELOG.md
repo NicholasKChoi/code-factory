@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `init` appends the repo's CI type check (`tsc --noEmit`, `mypy`, ...) to `commands.lint` when CI
+  runs it separately or `build` does not type-check, so type errors are caught before CI; subagents get
+  no LSP diagnostics. The implementer runs `lint` after a signature change; the manager ignores the LSP
+  diagnostics its agents' edits produce.
+
 - Drive starts a new milestone through the board when `questionBoard` is true (#6): a new
   `milestone` step `0 criteria` drafts missing exit criteria and files their confirmation, the pass
   drains, and the answer resumes at design, so a drive loop now reaches the designer. Without the

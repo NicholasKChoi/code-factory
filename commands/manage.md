@@ -68,6 +68,9 @@ and retro instead write their design, plan, or retro file, and that file is what
 agent returns, check the file with `test -s`; if it is missing, write the agent's returned text there
 and log an `issue:`.
 
+LSP diagnostics that arrive after an agent's edit in a worktree are not yours to act on or relay;
+ignore them. The agent's `lint` run catches those errors.
+
 ### Backlog
 
 `$FACTORY_DIR/BACKLOG.md` holds work no ticket covers. When an agent reports out-of-scope findings

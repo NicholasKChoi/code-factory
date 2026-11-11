@@ -40,6 +40,10 @@ each came from:
   default PATH already has the right versions.
 - `commands`: Makefile, package.json scripts, justfile, Taskfile, and what CI workflows actually run for
   build, lint, unit tests, codegen, and any integration or acceptance suite. Prefer the command CI runs.
+  When CI type-checks in its own step (`tsc --noEmit`, `npm run typecheck`, `vue-tsc`, `mypy`,
+  `pyright`), or `build` drops types unchecked (vite, esbuild, swc, tsup), append that check to
+  `commands.lint` (`npm run lint && npm run typecheck`): every gate runs `lint`, and it runs in the
+  task worktree.
 - `acceptanceHarness`: where integration-style tests live and what they boot (API server, database,
   HTTP server). See "Review versus acceptance" below.
 - `commands.preview`: for a repo with a browser UI, the command that serves it, with the port as

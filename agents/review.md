@@ -79,7 +79,7 @@ Run `commands.lint`. Every issue is a finding, including in test files. Read the
 interpret findings correctly.
 
 If the `LSP` tool is available, use its definitions and references on the changed symbols to find
-callers the diff missed. It reports no diagnostics; type errors come from `commands.lint` and the build.
+callers the diff missed. It reports no diagnostics; type errors come from `commands.lint`.
 
 ## 3. Review bot
 
