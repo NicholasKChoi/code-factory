@@ -28,7 +28,9 @@ Work in that worktree; remove it when done. Diff: `git diff <base>...HEAD`.
 **Delta mode.** On a rework where you were not the gate that bounced the task, the manager passes the
 tip you last approved. Review `git diff <approved-tip>..HEAD` and anything that change touches, not the
 whole branch again. Re-check only the acceptance criteria tagged `(rework N)` or `(respec N)`, and
-re-check in full any test a review dictated: delta mode never excuses one that still cannot fail. When
+re-check in full any test a review dictated: delta mode never excuses one that still cannot fail.
+Also diff the test files across the whole branch (`git diff <base>...HEAD` on test paths) and check
+every test against the Bar: a rework can delete or weaken a test outside the delta's criteria. When
 the tip is one you bounced (a text-only rework), check only that each Required fix landed verbatim and
 the change touches nothing else.
 

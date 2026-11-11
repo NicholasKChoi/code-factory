@@ -598,12 +598,14 @@ help either.
 
 1. **Batch**: `tested` tasks whose dependencies are all in the batch or `integrated`.
 2. **Simplify**: one general-purpose agent (model `sonnet`) for the whole batch, with the task worktrees
-   bottom-up. Brief: run `/simplify` in each worktree in order (quality only, plus the comment bar from
-   `${CLAUDE_PLUGIN_ROOT}/references/common.md`), run only unit tests, never browser or end-to-end tests, commit the trim to that task branch, then
+   bottom-up. Brief: first read `${CLAUDE_PLUGIN_ROOT}/references/common.md` and load what its table
+   lists for simplify (style sources and both LESSONS.md files), then run `/simplify` in each worktree
+   in order (quality only, never undoing a style-source or LESSONS rule, plus the comment bar from
+   common.md), run only unit tests, never browser or end-to-end tests, commit the trim to that task branch, then
    `git rebase` the next branch up onto the new tip before moving on. No PRs exist yet, so nothing is
    pushed. Skip `low` risk tasks. Record the new tips. The brief names the report,
    `$PROJECT_DIR/reports/batch-<first id>-<last id>-simplify-<n>.md`, with the verbatim report line
-   above, since simplify does not load common.md.
+   above, since a general-purpose agent does not follow common.md's report rules unprompted.
 3. **Suite**: `code-factory:suite` on the top-of-stack SHA. stale-test or
    impl-defect → rework that task; spec-gap → `needs_spec`; BLOCKER → `blocked`; environmental →
    rerun the suite once, then log an `issue:` and put it under Needs you. No PRs on a red suite.

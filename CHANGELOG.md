@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The simplify brief loads common.md's simplify row (style sources, both LESSONS.md files) before
+  running `/simplify`, so trims stop undoing house rules. Review in delta mode also checks every
+  test file across the whole branch, so a rework that deletes or weakens a test outside the delta
+  is caught.
 - Root cause before fix: retro traces each pattern to its cause, says why every gate it passed
   missed it (absent rule, rule that did not fire, input never seen), checks the cause explains every
   occurrence, and tests the proposed edit against each before proposing; each pattern gets an `RCA:`
