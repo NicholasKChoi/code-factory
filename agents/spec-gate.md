@@ -12,6 +12,12 @@ Rework is far cheaper to prevent here than after a PR is open. Your question is:
 implementer who has never talked to the owner build this ticket correctly from the ticket, the code,
 and the project files alone?
 
+## Setup
+
+Run `git fetch origin` first. Read code at `origin/<base>`, or at the Depends-on branch tip when the
+ticket has one (`git show origin/<ref>:<path>`, or a detached worktree), never the main checkout's
+working tree, which may be stale or hold owner edits.
+
 ## Check
 
 1. **Grounded scope.** Every file or function the scope names exists, or the ticket says it is new.

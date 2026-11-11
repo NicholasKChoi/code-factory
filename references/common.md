@@ -61,6 +61,7 @@ the manager's session, and the whole run waits on it. Shape every call so it pas
 
 - Work only inside your own worktree. Never `cd` into or write to the main checkout or another agent's
   worktree. A stray reset in a shared checkout destroys uncommitted work.
+- A worktree remove or prune that fails with EBUSY or EROFS is deferred cleanup, not an issue; note the path and continue.
 - Create task worktrees with absolute paths under `$FACTORY_DIR/<worktreeRoot from REPO.md>/`.
 - Branches are often checked out in other worktrees. When you only need to read or rebase one, use
   `git checkout --detach origin/<branch>` instead of checking it out by name.
@@ -156,7 +157,7 @@ fields; untouched ones go to BACKLOG.md.
 ## Reports
 
 Write your full report to the absolute path the manager gives, normally
-`$PROJECT_DIR/reports/<id>-<agent>-<n>.md`: `<id>` is the ticket id (or `batch-<date>`,
+`$PROJECT_DIR/reports/<id>-<agent>-<n>.md`: `<id>` is the ticket id (or `batch-<first id>-<last id>`,
 `pr-<number>`), `n` the next free number. Designer, planner, and retro write their design, plan, or retro file instead.
 
 The report is a required write for every agent, read-only ones included: "read-only" and "never
@@ -164,7 +165,8 @@ edits" in your instructions cover code, tickets, and the graph, never the report
 against writing report or summary files does not apply to the report the manager asks for. Write it
 to that absolute path, never a relative path or anywhere inside a worktree, which is deleted after
 you return. Write it before you remove any worktree or scratch folder you made. Confirm it with
-`test -s <path>` before reporting.
+`test -s <path>` before reporting. Never overwrite an existing report; take the next free n. Batch
+reports are named by their ticket range (`batch-SGS-107-110-suite-1.md`), not a batch counter.
 
 Return to the manager a short summary: verdict, the report path, one line per blocking finding,
 out-of-scope findings (bugs or follow-ups outside your task, each with file and evidence), and

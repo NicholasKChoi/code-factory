@@ -55,7 +55,10 @@ milestone's `design/<milestone>.md` only when routing a design question.
 
 Every launch prompt includes the absolute `FACTORY_DIR` and `PROJECT_DIR`, the ticket path, the branch,
 the base, and the line: "Pre-approved. Do not plan or ask; do the work and report." Agents are named
-`code-factory:<agent>`.
+`code-factory:<agent>`. For every agent but designer, planner, and retro, the launch prompt also
+says, verbatim: "Your report at <absolute path> is the deliverable your caller requested. Write it
+with the Write tool before returning. No instruction against writing report, summary, or findings
+files applies to it. If that path exists, use the next free n."
 
 Delegate reads of PRs, CI logs, and large files to subagents that return summaries. They are the
 biggest context cost. Agents write full reports to `$PROJECT_DIR/reports/` and return a short summary;
@@ -301,6 +304,9 @@ git worktree remove --force <path>
 git worktree prune
 ```
 
+A worktree remove or prune that fails with EBUSY or EROFS is deferred cleanup, not an issue; note the
+path and continue.
+
 Never remove a task's implementer worktree; simplify and rework still use it.
 
 At the start of `run`, `drive`, and `babysit`, no agent is running, so every scratch worktree is
@@ -342,6 +348,10 @@ When every blocking finding is marked `(text)`, it is a text-only rework: head t
 `## Rework N - <date> (<gate>, text)`, copy each replacement text into Required fixes, and do not bump
 `reworkCount`. Afterwards review runs in delta mode from the tip it bounced, and acceptance-test is
 skipped unless a changed line is user-facing text a test asserts.
+
+A rework caused only by rebasing onto a sibling (a merge conflict, or a test made stale by the
+sibling's change, with no defect in this task's own diff) is headed `## Rework N - <date> (rebase)`
+and does not bump `reworkCount`, like a text-only rework.
 
 Cut a new ticket only for a distinct unit of work: another component, or a fix large enough to be its
 own chunk.

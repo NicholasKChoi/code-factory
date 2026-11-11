@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Retro 2026-11-10 engine proposals (#4): review never downgrades a test that cannot fail to a note,
+  names the change a dictated test fails on, and blocks on visible UI defects; the launch prompt makes
+  the report the deliverable; reports are never overwritten and batch reports are named by ticket
+  range; spec-gate and ticket read code at `origin/<base>` or the Depends-on tip; a rework caused only
+  by a sibling rebase does not bump `reworkCount`; a worktree remove or prune failing with EBUSY or
+  EROFS is deferred cleanup, not an issue.
+
 - Rule consistency: tech-lead blockers are a human-stop, not a rework; designer, planner, and retro
   are checked for their design, plan, or retro file instead of a report; "stop and ask" files on the
   board when `questionBoard` is true; a task blocked by a gate BLOCKER resumes at that gate, not the

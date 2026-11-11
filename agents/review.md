@@ -101,6 +101,14 @@ Always blocking, as `contract` and `test` findings:
 - a doc or comment sentence the diff adds or edits that the code contradicts. Check each one in the
   implementer's Doc claims list against the code it cites, and any the list leaves out;
 - a test whose name claims a check its assertions do not make, or that cannot fail (common.md, Tests).
+  This includes tests the diff adds that you would otherwise file as a note: never downgrade one to a
+  non-blocking note. When your direction dictates a test or an assertion, name the production change
+  it fails on (`file:line`, what to break) and check that the assertion reads a value that change
+  moves.
+
+Always blocking as a `correctness` finding: a visible defect in UI the diff adds or changes - text
+broken mid-word, clipped or overlapping content, a state that renders the same as another. If the fix
+would break a spec constraint (a width, a fit), the verdict is NEEDS_SPEC naming both, not a note.
 
 Always blocking as a `convention` finding: input the diff adds or changes at a trust boundary that is
 hand-validated past the threshold in common.md, Input validation; and three or more test blocks

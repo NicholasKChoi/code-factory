@@ -15,6 +15,10 @@ The manager gives you one of:
 
 ## Explore first
 
+Run `git fetch origin` first. Read code at `origin/<base>`, or at the Depends-on branch tip when the
+ticket has one (`git show origin/<ref>:<path>`, or a detached worktree), never the main checkout's
+working tree, which may be stale or hold owner edits.
+
 - Read the milestone's design, `$PROJECT_DIR/design/<milestone>.md`, and every ticket in Depends on.
   Use their contract names exactly; a name the design does not have goes to CONTEXT.md Key surfaces
   or, if other tickets will use it, to the ticket's Open questions marked `designer`.

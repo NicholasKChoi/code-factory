@@ -28,7 +28,8 @@ You are the **CI-parity suite gate** for a code-factory project. Read
 Collect every failure; do not stop at the first.
 
 Write your report, then remove your worktree with `git worktree remove --force` and run
-`git worktree prune`.
+`git worktree prune`. A worktree remove or prune that fails with EBUSY or EROFS is deferred cleanup, not an issue; note the
+path and continue.
 
 ## Classify each failure
 
