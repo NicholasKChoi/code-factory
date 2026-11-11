@@ -6,6 +6,8 @@ Usage: ticket-lint.py [--graph <TASK-GRAPH.md>] <ticket.md | tickets-dir>...
 Prints `file:line: rule: message` per problem and exits 1 when any error is found (warnings alone
 exit 0). With --graph, Risk must match the ticket's graph row, and when a directory is given,
 tickets whose row is integrated, superseded, or discarded (or has no row) are skipped.
+templates/ticket.md itself (title `# <ID>:`) gets the structure checks only, not the value checks,
+so it lints clean.
 """
 import os
 import re
@@ -55,6 +57,7 @@ def lint(path, rep, graph):
     # Blank out HTML comments (template guidance), keeping line numbers.
     raw = re.sub(r"<!--.*?-->", lambda m: re.sub(r"[^\n]", "", m.group(0)), raw, flags=re.S)
     lines = raw.split("\n")
+    template = lines[0].startswith("# <ID>")
     h2 =[(i, l) for i, l in enumerate(lines, 1) if l.startswith("## ")]
     first_h2 = h2[0][0] if h2 else len(lines) + 1
 
@@ -83,7 +86,7 @@ def lint(path, rep, graph):
         elif TAG_RE.search(fields[name][1]):
             rep(path, fields[name][0], "tag", f"(rework|respec N) tag on header field {name}; "
                 "tags go on criteria only")
-    if "Risk" in fields:
+    if "Risk" in fields and not template:
         i, v = fields["Risk"]
         if v not in ("low", "standard", "high"):
             rep(path, i, "risk", f"Risk is {v!r}; must be exactly low, standard, or high")

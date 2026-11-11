@@ -40,8 +40,9 @@
 
 ## Open questions
 
-<Exactly `none`, or one bullet per question starting `owner:` or `designer:`. Never answered by the
-ticket author; an answer is folded into Scope and Acceptance criteria and the question deleted.>
+<Exactly `none`, or one bullet per question starting `owner:` or `designer:`.>
+<!-- The ticket author never answers a question here. An answer is folded into Scope and Acceptance
+     criteria and the question deleted. -->
 
 <!-- History sections. Only these h2 headings may follow Open questions, appended oldest first:
 

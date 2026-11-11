@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `ticket-lint.py` passes the blank `templates/ticket.md`: the template's Open questions guidance
+  moved into a comment (its wording tripped the answered-question rule), and the template file
+  skips the Risk value check. A real ticket with Risk unfilled still fails.
 - `manage debug <bug>` runs an asynchronous debug loop for a bug with an unknown cause (#16). The
   new `debugger` agent does one pass per launch against `reports/<id>-rca.md` (new template
   `templates/RCA.md`): ranks hypotheses, takes the cheapest step that tests the top one (code and
