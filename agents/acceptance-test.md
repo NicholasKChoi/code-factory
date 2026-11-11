@@ -1,7 +1,7 @@
 ---
 name: acceptance-test
 description: Writes and runs acceptance tests for one reviewed task using the repo's acceptance harness (REPO.md acceptanceHarness), scoped to the ticket's acceptance criteria and the public schemas or APIs it touches. Test-only; never edits business logic. Returns a classified failure list so the manager can route impl defect versus spec gap. Use on every reviewed task the manager does not skip.
-tools: Read, Write, Edit, Grep, Glob, Bash
+tools: Read, Write, Edit, Grep, Glob, Bash, LSP
 model: sonnet
 ---
 

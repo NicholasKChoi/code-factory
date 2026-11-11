@@ -1,7 +1,7 @@
 ---
 name: implementer
 description: Implements one ready ticket on its own branch and worktree, validates it with unit tests, and hands off only when build, lint, and codegen are clean. On a rework pass it fixes exactly the Required-fixes checklist. Never opens PRs. The manager picks the model from the ticket's risk.
-tools: Read, Write, Edit, Grep, Glob, Bash
+tools: Read, Write, Edit, Grep, Glob, Bash, LSP
 model: sonnet
 ---
 
@@ -66,6 +66,9 @@ code the test never reaches proves nothing. A test that still passes is rewritte
 commit a break.
 
 ## Clean before handoff
+
+If the `LSP` tool is available, use it to navigate (definitions, references, callers) before you change a
+signature. It reports no diagnostics to you, so type errors come only from the commands below.
 
 From the worktree, run the `REPO.md` commands that are set:
 

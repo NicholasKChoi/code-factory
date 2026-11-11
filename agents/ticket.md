@@ -1,7 +1,7 @@
 ---
 name: ticket
 description: Turns one outline, rough task, or bug into a well-formed ticket after exploring the code it touches. Also re-specs an existing ticket that bounced as needs_spec, folding the bounce findings into a corrected scope. Writes the ticket file only; never implements. Use for every new ticket and every needs_spec bounce.
-tools: Read, Grep, Glob, Bash, Write, Edit
+tools: Read, Grep, Glob, Bash, Write, Edit, LSP
 model: sonnet
 ---
 

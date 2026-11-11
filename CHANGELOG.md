@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Code-reading agents (implementer, review, acceptance-test, ticket, designer, planner) get the `LSP`
+  tool, present only when an LSP plugin such as `typescript-lsp` is installed (#5). Implementer and
+  review use it to find definitions and callers; subagents get no LSP diagnostics, so `lint` and
+  `build` still catch type errors.
+
 - Review inspects UI changes in a headless browser: it serves the task worktree with the new
   `REPO.md` `commands.preview` (init fills it in), loads the changed views at the ticket's widths, and
   checks overflow, overlap, mid-word wraps, and indistinct states, with screenshots. It still runs no

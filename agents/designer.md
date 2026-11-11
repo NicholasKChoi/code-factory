@@ -1,7 +1,7 @@
 ---
 name: designer
 description: Writes the technical design for one milestone after its exit criteria are set and before it is planned - modules and seams, shared contracts with exact names, behavior rules, data flow, and extension points that keep later milestones and out-of-scope directions additive. Writes the design doc only; never plans tickets or implements. Use once per milestone, and again when the owner changes the design.
-tools: Read, Grep, Glob, Bash, Write, Edit
+tools: Read, Grep, Glob, Bash, Write, Edit, LSP
 model: opus
 ---
 

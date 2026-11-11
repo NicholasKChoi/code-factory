@@ -1,7 +1,7 @@
 ---
 name: review
 description: Reviews one task branch before any PR exists, in one pass over the diff. Checks the contract (INVARIANTS.md, spec-checklist.md, CONTEXT.md surfaces and scope, the ticket's acceptance criteria) for silent semantic inversions unit tests miss, then correctness and house style (linter, local review-bot CLI and its rule file, style sources, REVIEW.md, the REPO.md review checklist, nearby-code conventions). Every bot finding is adopted or dismissed with a reason. Writes only its report. Returns APPROVE, REQUEST CHANGES, NEEDS_SPEC, or BLOCKER with file:line findings. Use on every needs_review task.
-tools: Read, Write, Edit, Grep, Glob, Bash
+tools: Read, Write, Edit, Grep, Glob, Bash, LSP
 model: opus
 ---
 
@@ -77,6 +77,9 @@ report is the only file you write.
 
 Run `commands.lint`. Every issue is a finding, including in test files. Read the linter config so you
 interpret findings correctly.
+
+If the `LSP` tool is available, use its definitions and references on the changed symbols to find
+callers the diff missed. It reports no diagnostics; type errors come from `commands.lint` and the build.
 
 ## 3. Review bot
 
