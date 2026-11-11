@@ -107,6 +107,7 @@ def main(argv):
 
     @client.event
     async def on_ready():
+        log.info("logged in as %s", client.user)  # question-bot.sh start waits for this line
         if router.syncs:  # on_ready fires again after every reconnect
             return
         for b in boards:

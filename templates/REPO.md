@@ -32,6 +32,12 @@ styleSources:                     # house rules every implementer and reviewer r
   - AGENTS.md
   - CLAUDE.md
 
+exemplars: []                     # canonical files agents copy the shape of, one per kind: a unit
+                                  #   test, an acceptance spec, the shared fakes/fixtures module, a
+                                  #   typical handler. Drafted by init, kept current by retro.
+                                  # - path: "src/store/build-store.test.ts"
+                                  #   shows: table test; fakes imported from test/fakes.ts
+
 schemaLibrary: ""                 # runtime schema library for validated, typed inputs (zod, pydantic, ...);
                                   #   required past 5 fields or any nesting (common.md, Input validation)
 
@@ -69,6 +75,11 @@ models: {}                        # per-repo model overrides (manage.md "Risk an
 questionResearch: none            # none | low | medium | high: how much research the manager runs on
                                   #   each owner decision question before asking it (manage.md
                                   #   "Owner questions")
+retro:
+  autoFile:                       # retro proposal confidences filed without owner review, per layer
+    engine: [high, standard]      #   -> a code-factory GitHub issue
+    repo: [high, standard]        #   -> a BACKLOG.md item
+    project: []                   #   -> always asked; [] for a layer asks about all of it
 humanReviewSignal: undraft        # how a human marks a PR reviewed: undraft | approve | label:<name>
 autoMerge:
   maxMergeRisk: ""                # low | medium | high: the manager merges PRs whose tech-lead merge

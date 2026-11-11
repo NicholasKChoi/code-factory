@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+- Retro gives each proposal a confidence (high, standard, low), and `REPO.md` `retro.autoFile` sets
+  which confidences each layer files without the owner: by default high and standard engine
+  proposals become code-factory issues and repo proposals become BACKLOG.md items; project proposals
+  are always asked. Auto-filed items are logged and listed in the summary.
+- New `REPO.md` `exemplars` field: canonical files per kind (unit test, acceptance spec, shared fakes
+  module) that the implementer, review, and acceptance-test copy the shape of; review flags a copied
+  fake as a `convention` finding. Init drafts exemplars and proposes missing best practices (shared
+  fakes, a duplicate checker over test dirs, lint rules) as backlog items; retro prefers a tool rule,
+  then an exemplar, then a gate edit, then a LESSONS line (#13).
+- drive-loop waits for a usage-limit reset (capped by `CODE_FACTORY_DRIVE_LIMIT_WAIT`, default 6h)
+  and redoes the pass without counting it toward the cap, instead of stopping after two failed
+  passes (#15).
+- Acceptance-test is never skipped when a diff adds or edits acceptance specs or the ticket calls for
+  them; the test-only skip covers unit test files only (#8).
+- Review: a test that cannot fail stays blocking even when the ticket prescribed it, other tests share
+  the gap, or a mutation was caught elsewhere; a ticket that dictates one is NEEDS_SPEC; a dictated
+  test states a precondition and before/after values; delta mode re-checks dictated tests (#14).
+- Run log names and times come from `date` in the writing command, and resume picks the newest log by
+  mtime (#9). EBUSY/EROFS worktree cleanup and a cleared `.git/config.lock` retry are not `issue:`
+  lines (#12). Batch gates name reports `batch-<first>-<last>-<agent>-<n>.md`, and the simplify
+  brief now names its report path (#11).
+- `question-bot.sh start` waits for the bot to log in and fails loudly with the log tail when it
+  crashes or hangs; the wrapper logs timestamped exits and signals. The manager puts the start
+  command under Needs you when a sandboxed session cannot reach Discord (#7).
+
 - Tickets state behavior and the cases that must hold, not guessed values. The ticket agent gives an
   expected value or exact message only when the design, CONTEXT.md, or an owner answer sets it, names
   the doc statement a change makes untrue instead of its replacement sentence, keeps current code

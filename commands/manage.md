@@ -66,7 +66,9 @@ files applies to it. If that path exists, use the next free n."
 Delegate reads of PRs, CI logs, and large files to subagents that return summaries. They are the
 biggest context cost. Agents write full reports to `$PROJECT_DIR/reports/` and return a short summary;
 open a report only when routing needs more than the summary. Every launch prompt names the report as
-an absolute path, `$PROJECT_DIR/reports/<id>-<agent>-<n>.md` with the next free `n`. Designer, planner,
+an absolute path, `$PROJECT_DIR/reports/<id>-<agent>-<n>.md` with the next free `n` (check with
+`test -e`; never overwrite). `<id>` is the ticket id, `batch-<first id>-<last id>` for a batch gate
+(simplify, suite, tech-lead), or `pr-<number>`. Designer, planner,
 and retro instead write their design, plan, or retro file, and that file is what you check. When an
 agent returns, check the file with `test -s`; if it is missing, write the agent's returned text there
 and log an `issue:`.
@@ -91,11 +93,14 @@ say in a line or two what launched and what came back. The run log, not the chat
 
 ### Run log
 
-`run`, `drive`, and `babysit` keep a log at `$PROJECT_DIR/reports/run-<YYYYMMDD-HHMM>.md`. At the start
-of the mode, resume the newest `run-*.md` if it has no `ended` line (a `/clear` mid-drive); otherwise
+`run`, `drive`, and `babysit` keep a log at `$PROJECT_DIR/reports/run-$(date +%Y%m%d-%H%M).md`. At the
+start of the mode, resume the most recently modified run log (`ls -t reports/run-*.md | head -1`) if
+it has no `ended` line (a `/clear` mid-drive); otherwise
 create one whose first lines are the mode, `questionBoard: <true|false>` from `PROJECT.md`, and the
 starting status of every live row (`$G list status`). Before any owner question, check that line:
-it survives `/clear` and context compaction. Append with `printf ... >> "$LOG"`, one line per event, as it happens:
+it survives `/clear` and context compaction. Append with `printf '%s ...\n' "$(date +%H:%M)" >> "$LOG"`, one line per event, as it happens. Every
+time in the log, and in its name, comes from `date` (local time) in the command that writes it, never
+from memory:
 
 ```text
 14:02 SGS-004 review: REQUEST CHANGES -> rework (dice cap off by one; missing reroll test)
@@ -108,7 +113,9 @@ it survives `/clear` and context compaction. Append with `printf ... >> "$LOG"`,
 Log every gate return and status change, every owner question or decision you need (`needs-you:`,
 with its `Q<n>` when it is on the board),
 and every problem with the factory itself (`issue:`): a blocked command, a workaround, an agent that
-could not do its job, leftovers on disk. When the mode ends, append `ended <HH:MM> <terminal
+could not do its job, leftovers on disk. Not issue lines: EBUSY or EROFS from a worktree remove
+(deferred cleanup, common.md Worktree safety) and a `.git/config.lock` error that a retry clears; log
+one only when the retry fails. When the mode ends, append `ended <HH:MM> <terminal
 condition>` and commit the log with the state.
 
 ### Final summary
@@ -190,9 +197,12 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
 
 - **Bot**: at the start of every mode but `status`, run
   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start $PROJECT_DIR/QUESTIONS.md`. It starts the
-  bot, or leaves it running when it already serves this board. If it fails (no Discord settings),
-  log an `issue:`, put the setup (README, Answering questions from Discord) under Needs you, and keep
-  filing on the board; the bot posts the items once it runs.
+  bot, or leaves it running when it already serves this board, and waits for it to log in. If it
+  fails, log an `issue:` with its message and keep filing on the board; the bot posts the items once
+  it runs. Under Needs you put the setup (README, Answering questions from Discord) when settings
+  are missing, or, when the bot cannot log in (a sandboxed session has no route to Discord), the
+  start command to run from a normal shell:
+  `bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start $PROJECT_DIR/QUESTIONS.md`.
 - **Filing**: file each owner question with `$B add` after its research, never as a poll. A
   confirmation gets options too (`A) approve | B) change: <what>`). Each item stands alone on a phone
   (the template's preamble says how). Skip a question `$B list` already shows open for the same task
@@ -289,10 +299,14 @@ hold. Log the skip and its reason.
 - the task is `low` risk (which already rules out a public-surface change);
 - `REPO.md` `acceptanceHarness` and `commands.acceptance` are both empty;
 - the diff changes only docs or comments;
-- the diff changes only test files, at any risk; the implementer's and suite's runs of them are the
-  evidence;
+- the diff changes only unit test files, at any risk; the suite's run of them is the evidence;
 - the task builds or changes the acceptance harness itself; its own run of the harness, checked in
   review, is the evidence.
+
+Never skip it, at any risk, when the diff adds or edits an acceptance spec (a test file where
+`acceptanceHarness` says they live) or the ticket's criteria call for one: no other gate runs
+acceptance specs, so a skipped one merges unverified. Launch it on those specs; risk picks the
+model as usual.
 
 ### Worktrees
 
@@ -587,7 +601,9 @@ help either.
    bottom-up. Brief: run `/simplify` in each worktree in order (quality only, plus the comment bar from
    `${CLAUDE_PLUGIN_ROOT}/references/common.md`), run only unit tests, never browser or end-to-end tests, commit the trim to that task branch, then
    `git rebase` the next branch up onto the new tip before moving on. No PRs exist yet, so nothing is
-   pushed. Skip `low` risk tasks. Record the new tips.
+   pushed. Skip `low` risk tasks. Record the new tips. The brief names the report,
+   `$PROJECT_DIR/reports/batch-<first id>-<last id>-simplify-<n>.md`, with the verbatim report line
+   above, since simplify does not load common.md.
 3. **Suite**: `code-factory:suite` on the top-of-stack SHA. stale-test or
    impl-defect → rework that task; spec-gap → `needs_spec`; BLOCKER → `blocked`; environmental →
    rerun the suite once, then log an `issue:` and put it under Needs you. No PRs on a red suite.
@@ -659,16 +675,21 @@ On GREEN, merge the PR if it qualifies under Auto-merge. Otherwise never merge o
 Recommend it when a task hits its cap and at milestone close.
 
 1. Launch `code-factory:retro` with the window (default: since `checkpoint.json` `retro.lastRun`).
-2. Present the metrics and numbered proposals grouped by layer. Ask which to apply (Owner
-   questions; on the board, one item per proposal).
-3. Apply approved proposals:
-   - **project** and **repo** layers: edit the files in the state dir (or a style source in the code
-     repo, which goes through a normal ticket and PR).
-   - **engine** layer: file the report's issue draft, since the owner's approval covers filing it:
+2. Present the metrics and numbered proposals grouped by layer, each with its confidence. A proposal
+   whose confidence `REPO.md` `retro.autoFile` lists for its layer is filed without asking (step 3);
+   absent `retro.autoFile` means `engine` and `repo` take `[high, standard]` and `project` takes `[]`.
+   Ask about the rest (Owner questions; on the board, one item per proposal).
+3. Apply approved and auto-filed proposals:
+   - **project** and **repo** layers, approved: edit the files in the state dir (or a style source,
+     lint config, or exemplar in the code repo, which goes through a normal ticket and PR).
+   - **repo** layer, auto-filed: add a `BACKLOG.md` item (Backlog) with the file, the exact edit,
+     the evidence, and `retro <date>, <confidence>`. Log `retro-backlog: <title>`.
+   - **engine** layer, approved or auto-filed: file the report's issue draft:
      `gh issue create -R <repo> --title "<title>" --body-file <draft>`, where `<repo>` is the `OWNER/REPO` of
      `git -C ${CLAUDE_PLUGIN_ROOT} remote get-url origin` and is `NicholasKChoi/code-factory` when
      the plugin has no git remote. Log `engine-issue: <URL> <title>`. Never edit plugin files from a
      project session, even when the fix is one line. If `gh` fails, put the draft under Needs you.
+   List every auto-filed proposal in the final summary so the owner sees what was filed.
 4. Set `retro.lastRun` to today and the state-branch SHA, commit.
 
 ## Mode: `status`

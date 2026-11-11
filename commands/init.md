@@ -57,6 +57,9 @@ each came from:
 - `criticalPaths`: the few functions and types the repo's docs or invariants make production-critical,
   as `path` + `symbols` + `why` entries. Prefer symbols over whole files or directories: an entry that
   covers most of the code makes every ticket high risk.
+- `exemplars`: the best existing file of each kind agents write (a unit test, an acceptance spec,
+  the shared fakes or fixtures module, a typical handler or component), each with a `shows:` line.
+  Pick files that follow the repo's own conventions; a kind with no good example is left out.
 - `schemaLibrary`: the runtime schema library the code already validates inputs with (zod, valibot,
   pydantic, ...), from the dependency files and its imports. A JSON Schema validator used only for
   docs or tests does not count. Empty when there is none; the first ticket that needs one adds it.
@@ -102,6 +105,11 @@ it", or for a Go service "for each goroutine a handler starts, find its cancella
 must be doable by reading code; anything that needs the app running belongs to acceptance. Base the
 steps on how the repo has actually broken. Do not repeat the generic checks in `agents/review.md`
 section 5 or rules the linter already enforces.
+
+Propose best practices the repo lacks as backlog items rather than review rules: a shared fakes
+module when tests copy fakes, a duplicate checker (or its scope widened to the test directories)
+when copies recur, a lint rule for a convention the checklist would otherwise state. A rule a tool
+enforces never needs restating to an agent.
 
 Never list existing defects in the checklist. A bug in the current code, a missing design doc, or a
 missing acceptance harness goes in `$FACTORY_DIR/BACKLOG.md` (heading `# Backlog`), one bullet each

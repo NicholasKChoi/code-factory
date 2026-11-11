@@ -8,6 +8,7 @@
 #                  for one more pass instead.
 # Env: CODE_FACTORY_DRIVE_MODEL (default sonnet), CODE_FACTORY_DRIVE_MAX (default 20 passes),
 #      CODE_FACTORY_DRIVE_RETRY_WAIT (default 60 seconds before retrying a failed pass),
+#      CODE_FACTORY_DRIVE_LIMIT_WAIT (default 21600: longest wait for a usage-limit reset),
 #      CLAUDE_BIN (default claude). Each pass is logged to <PROJECT_DIR>/reports/drive-<time>.md.
 # When code-factory is not an installed plugin, each pass loads this script's own plugin with
 # --plugin-dir. A failed pass (CLI error, error result, or manage command not loaded) never counts as
@@ -30,6 +31,7 @@ plugin_root=$(realpath "$(dirname "${BASH_SOURCE[0]}")/..")
 model=${CODE_FACTORY_DRIVE_MODEL:-sonnet}
 max=${CODE_FACTORY_DRIVE_MAX:-20}
 retry_wait=${CODE_FACTORY_DRIVE_RETRY_WAIT:-60}
+limit_cap=${CODE_FACTORY_DRIVE_LIMIT_WAIT:-21600}
 claude=${CLAUDE_BIN:-claude}
 
 state=${XDG_STATE_HOME:-$HOME/.local/state}/code-factory
@@ -127,8 +129,21 @@ print("%s session=%s cost=%s turns=%s%s | %s" % (
 EOF
 }
 
+# Epoch seconds when a pass that hit the plan usage limit can resume; fails when the pass did not
+# hit it. An unparseable reset time means an hour from now.
+limit_reset() {
+  local when now t
+  grep -qiE "hit your [^\"]*limit" "$1" || return 1
+  when=$(grep -oiE 'resets [^"(\\]*' "$1" | tail -1 | sed -E 's/^resets //I; s/[[:space:]]+$//') || true
+  now=$(date +%s)
+  if [[ -z $when ]] || ! t=$(date -d "$when" +%s 2>/dev/null); then t=$(( now + 3600 )); fi
+  (( t > now )) || t=$(( t + 86400 ))
+  echo "$t"
+}
+
 status=0
 failed=0
+limit_waits=0
 for ((n = 1; n <= max; n++)); do
   rm -f "$rerun"   # this pass sees every answer recorded so far
   before=$(fingerprint)
@@ -140,6 +155,20 @@ for ((n = 1; n <= max; n++)); do
   changed=yes
   [[ $(fingerprint) == "$before" ]] && changed=no
   printf '%s pass %d: %s changed=%s %s\n' "$(date +%H:%M)" "$n" "$result" "$changed" "$line" >> "$log"
+  # A usage-limit pass is not a failure: wait for the reset (capped) and redo it, at most 3 times
+  # in a row, without counting it toward the pass cap.
+  if [[ $result != ok ]] && (( limit_waits < 3 )) && reset=$(limit_reset "$stream"); then
+    limit_waits=$((limit_waits + 1))
+    wait_s=$(( reset - $(date +%s) + 120 ))
+    (( wait_s <= limit_cap )) || wait_s=$limit_cap
+    resume=$(date -d "@$(( $(date +%s) + wait_s ))" +%H:%M)
+    printf '%s pass %d hit the usage limit; paused until %s\n' "$(date +%H:%M)" "$n" "$resume" >> "$log"
+    phase "drive-loop paused for the usage limit until $resume"
+    touch "$rerun"
+    sleep "$wait_s"
+    n=$((n - 1))
+    continue
+  fi
   if [[ $result != ok ]]; then
     touch "$rerun"   # answers this pass should have handled still need a pass
     failed=$((failed + 1))
@@ -153,6 +182,7 @@ for ((n = 1; n <= max; n++)); do
     continue
   fi
   failed=0
+  limit_waits=0
   if [[ $changed == no ]]; then
     [[ -f $rerun ]] && continue
     break

@@ -27,7 +27,8 @@ Work in that worktree; remove it when done. Diff: `git diff <base>...HEAD`.
 
 **Delta mode.** On a rework where you were not the gate that bounced the task, the manager passes the
 tip you last approved. Review `git diff <approved-tip>..HEAD` and anything that change touches, not the
-whole branch again. Re-check only the acceptance criteria tagged `(rework N)` or `(respec N)`. When
+whole branch again. Re-check only the acceptance criteria tagged `(rework N)` or `(respec N)`, and
+re-check in full any test a review dictated: delta mode never excuses one that still cannot fail. When
 the tip is one you bounced (a text-only rework), check only that each Required fix landed verbatim and
 the change touches nothing else.
 
@@ -96,7 +97,9 @@ whose file patterns match a changed file. A rule marked blocker is a blocking fi
 
 ## 4. Conventions against nearby code
 
-Apply every rule in the style sources, REVIEW.md, and both LESSONS.md files. Then, for each changed
+Apply every rule in the style sources, REVIEW.md, and both LESSONS.md files. A file that departs from
+the `exemplars` entry for its kind (a fake or helper written again where the exemplar imports a
+shared one) is a `convention` finding. Then, for each changed
 file, read two or three of its nearest siblings that do the same kind of thing. Flag where the diff
 departs from them in ways a maintainer would notice:
 
@@ -132,9 +135,12 @@ Always blocking, as `contract` and `test` findings:
   implementer's Doc claims list against the code it cites, and any the list leaves out;
 - a test whose name claims a check its assertions do not make, or that cannot fail (common.md, Tests).
   This includes tests the diff adds that you would otherwise file as a note: never downgrade one to a
-  non-blocking note. When your direction dictates a test or an assertion, name the production change
-  it fails on (`file:line`, what to break) and check that the assertion reads a value that change
-  moves.
+  non-blocking note. A test that "rarely" or "may not" fail first cannot fail. The ticket prescribing
+  it, an existing test with the same gap, or a mutation check that a different assertion caught do
+  not downgrade it; when the ticket itself dictates a test that cannot fail, the verdict is NEEDS_SPEC.
+  When your direction dictates a test or an assertion, name the production change it fails on
+  (`file:line`, what to break), state a precondition under which the action can move the asserted
+  value (not already at max scroll, not already the default), and give the value before and after.
 
 Always blocking as a `correctness` finding: a visible defect in UI the diff adds or changes - text
 broken mid-word, clipped or overlapping content, two states the ticket distinguishes that render

@@ -60,12 +60,26 @@ For each pattern, one concrete, minimal edit to the layer that owns it:
   to any repo. An engine proposal is an issue draft for the code-factory repo: a title, the problem
   with its evidence, and the suggested edit (a diff may go in the body). Never propose editing the
   code-factory repo directly from a project session;
-- **repo**: `REPO.md`, `$FACTORY_DIR/LESSONS.md`, a style source, or the review-bot rule file;
+- **repo**: `REPO.md` (including `exemplars`), `$FACTORY_DIR/LESSONS.md`, a style source, a lint or
+  duplicate-checker config, or the review-bot rule file;
 - **project**: INVARIANTS.md, spec-checklist.md, CONTEXT.md, `$PROJECT_DIR/LESSONS.md`, PROJECT.md caps.
 
-Prefer making an existing gate check one more thing over adding a gate. Prefer a rule the PR bot also
-enforces (rule file, style source) over one only the factory sees. A LESSONS.md entry is one or two
+Prefer, in order: a check a tool enforces (a lint or duplicate-checker rule, the PR bot's rule file),
+an exemplar (add or update an `exemplars` entry, or the shared helper or fake it should show), an
+existing gate checking one more thing, then a LESSONS.md line. Never add a gate. Look for best
+practices the repo lacks that would have prevented a pattern, and propose adding them to the repo. A LESSONS.md entry is one or two
 lines: the rule, then `Why:` with the evidence.
+
+Give each proposal a confidence:
+
+- **high**: three or more occurrences, or a repeat after an earlier fix, and an edit that removes the
+  cause mechanically or names exactly what a gate checks;
+- **standard**: two occurrences with one clear root cause and a minimal edit;
+- **low**: a single severe occurrence, a root cause you are unsure of, or an edit whose side effects
+  on other gates you cannot rule out.
+
+`REPO.md` `retro.autoFile` decides which layers and confidences are filed without the owner, so say
+why in one line.
 
 Do not propose rules from a single occurrence unless the impact was severe. Do not propose rules a
 linter already enforces.
@@ -87,6 +101,7 @@ by spec-or-build cause (spec-wrong, spec-missing, impl, rebase, owner-change), p
 ### <name>
 Evidence: <tickets, PR comment links, commits>
 Root cause / escape point:
+Confidence: <high|standard|low> - <why>
 Proposal (project|repo): <file> - <the exact edit, as a diff or the full new text>
 Proposal (engine): Issue draft: <title>
 <body: the problem, the evidence above, and the suggested edit to the named plugin file>
@@ -100,6 +115,6 @@ Proposal (engine): Issue draft: <title>
 
 ## Report back
 
-The report path, the metrics table, and the proposals as a numbered list (layer, then the file and a
-one-line edit, or for engine the issue title).
+The report path, the metrics table, and the proposals as a numbered list (layer, confidence, then the
+file and a one-line edit, or for engine the issue title).
 Do not edit any file other than the report.

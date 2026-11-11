@@ -79,16 +79,35 @@ start() {
   fi
   stop || exit 1
   ensure_venv
+  local from
+  from=$(( $(stat -c %s "$log" 2>/dev/null || echo 0) + 1 ))
   setsid bash -c '
     flock -n 7 || exit 0
+    trap '\''echo "$(date "+%F %T") bot wrapper stopped by a signal"; exit 0'\'' TERM HUP INT
     while :; do
       "$0" "$1/bot/run.py" "${@:2}"
-      echo "bot exited with $?; restarting in 10s"
+      rc=$?
+      echo "$(date "+%F %T") bot exited with $rc; restarting in 10s"
       sleep 10
     done' "$venv/bin/python" "$root" "${list[@]}" >> "$log" 2>&1 < /dev/null 7> "$botlock" &
   echo $! > "$pidfile"
   echo "$sig" > "$sigfile"
-  echo "started (pid $!), ${#list[@]} board(s); log: $log"
+  # Report success only once the bot logs in; a bot that cannot reach Discord fails here.
+  local i new
+  for ((i = 0; i < ${CODE_FACTORY_BOT_LOGIN_WAIT:-45}; i++)); do
+    sleep 1
+    new=$(tail -c "+$from" "$log" 2>/dev/null || true)
+    if grep -q 'logged in as' <<< "$new"; then
+      echo "started (pid $(bot_pid || echo '?')), ${#list[@]} board(s); log: $log"
+      return
+    fi
+    grep -q 'bot exited with' <<< "$new" && break
+  done
+  stop || true
+  echo "the bot did not log in to Discord (log: $log):" >&2
+  grep -E 'Error|exited' <<< "${new:-}" | tail -3 >&2 || true
+  echo "a sandboxed session cannot reach Discord; run question-bot.sh start from a normal shell" >&2
+  exit 1
 }
 
 case ${1:-} in

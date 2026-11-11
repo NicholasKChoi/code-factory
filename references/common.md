@@ -20,12 +20,15 @@ across agents):
 | `$FACTORY_DIR/REPO.md`: host, repo, base branch, commands, review bot, CI notes | everyone |
 | `$FACTORY_DIR/LESSONS.md` | everyone except suite, babysitter, rebase |
 | every `REPO.md` `styleSources` file that exists | implementer, review, acceptance-test, simplify |
+| each `REPO.md` `exemplars` file of a kind you write or review | implementer, review, acceptance-test |
 | `$PROJECT_DIR/PROJECT.md`: id prefix, branch prefix, components, caps | everyone except suite, babysitter, rebase |
 | `$PROJECT_DIR/CONTEXT.md`, `$PROJECT_DIR/INVARIANTS.md` | everyone except suite, babysitter, rebase |
 | `$PROJECT_DIR/design/<milestone>.md` for the ticket's milestone only | designer, planner, ticket, spec-gate, implementer, review |
 | `$PROJECT_DIR/LESSONS.md` | everyone except suite, babysitter, rebase, tech-lead |
 
 LESSONS.md entries are rules learned from past rework and post-PR review. Treat them like house style.
+An exemplar is the shape to follow for a file of its kind: its structure, and the helpers and fakes
+it imports, which a new file reuses instead of writing its own.
 Read anything else only when your instructions name it or the task leads you to it.
 
 Use `gh --repo <host>/<repo>` with the values from `REPO.md` for every gh call.
