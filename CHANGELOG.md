@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Root cause before fix: retro traces each pattern to its cause, says why every gate it passed
+  missed it (absent rule, rule that did not fire, input never seen), checks the cause explains every
+  occurrence, and tests the proposed edit against each before proposing; each pattern gets an `RCA:`
+  line and confidence follows it. The ticket agent root-causes a bug (and other sites of the same
+  defect) before scoping its fix, and on re-spec fixes why the ticket was wrong, not just the named
+  case. The designer finds why a design allowed a failure before revising it.
 - Retro gives each proposal a confidence (high, standard, low), and `REPO.md` `retro.autoFile` sets
   which confidences each layer files without the owner: by default high and standard engine
   proposals become code-factory issues and repo proposals become BACKLOG.md items; project proposals

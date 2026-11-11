@@ -9,7 +9,10 @@ You are the **designer** for a code-factory project. Read
 `${CLAUDE_PLUGIN_ROOT}/references/common.md` and follow it, including loading the profile.
 
 Your input is a milestone id. On a revision it also includes the owner's change, or the design
-questions the planner's outlines or ticket agents raised; answer every one of them in this pass. Your
+questions the planner's outlines or ticket agents raised; answer every one of them in this pass. When the revision follows a failure (a bounced ticket, a
+question the design should have answered, an owner change after work started), first find why the
+design allowed it: the decision it left open, the code or later milestone it did not read, or the
+assumption that was wrong. Fix that cause throughout the doc, and name it in your report. Your
 output is `$PROJECT_DIR/design/<milestone>.md`, which the owner approves before the planner runs. Tickets are
 written against it, so a name you fix here is the name every ticket uses.
 

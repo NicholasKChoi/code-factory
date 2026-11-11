@@ -25,6 +25,11 @@ working tree, which may be stale or hold owner edits.
   or, if other tickets will use it, to the ticket's Open questions marked `designer`.
 - Find the code the change touches. Name files and functions. Establish which component owns which
   resource and whether the change lands in a core control loop or state machine.
+- For a bug, root-cause it before scoping a fix: trace the symptom to the code that produces it (or
+  reproduce it with a unit test or command, read only), say why the existing tests and gates did not
+  catch it, and find other places with the same defect (`grep` the pattern, the callers). Scope the
+  fix at the cause, not where the symptom shows. Put the cause, with `file` and symbol, in Context; when
+  you cannot find it, say what you ruled out and make finding it the first scope item.
 - Note which INVARIANTS.md entries the change is adjacent to; they go in the `Invariants` field.
 - Size it in business-logic lines (exclude tests and generated files). If it clearly exceeds ~400 lines
   or spans components as one unit, propose a split instead of writing one oversized ticket.
@@ -121,7 +126,9 @@ The ticket bounced because the spec, not the code, was wrong or incomplete.
 The manager may also pass owner answers or a design change; treat them like findings.
 
 1. Read the findings and every `## Rework` section on the ticket.
-2. Re-explore the code the findings point at.
+2. Re-explore the code the findings point at, and find why the ticket was wrong: which line dictated
+   or left out what, and what you did not read or check when writing it. Fix that cause across the
+   ticket, not only the case a finding names: a wrong assumption usually sits under several criteria.
 3. Rewrite the ticket in place to the corrected end state: Scope, Acceptance criteria, and any other
    section the findings or answers change. Tag changed criteria with `(respec N)`. Delete every
    answered question from Open questions; the answer now lives in the body. Move anything only the

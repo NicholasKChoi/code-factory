@@ -52,9 +52,27 @@ For each finding, record:
 
 A pattern is a cause that recurs (two or more tickets, or the same finding raised again after a fix).
 
+## Root-cause each pattern
+
+Before proposing anything for a pattern, find its cause, not its symptom:
+
+1. Trace the chain for each occurrence from the evidence: the defect, the code or ticket text that
+   produced it, and the instruction or input the agent acted on (its report, the ticket as it read
+   then, the agent and command text as it read then, `git log -p`). Ask why at each step until you
+   reach something the factory or repo controls.
+2. For each gate the defect passed, read that gate's report and its instructions and say why it
+   missed it: the rule was absent, the rule existed but did not fire (ambiguous, outranked by another
+   rule, in a file that agent does not load), or the gate never saw the input. A rule that exists and
+   did not fire needs that fixed, not a second copy of the rule.
+3. Check the cause explains every occurrence. One that it does not explain is a different pattern or a
+   sign the cause is wrong.
+4. Test the fix against the evidence: would it have stopped each occurrence, at which gate, and what
+   else does it change? An edit you cannot trace to each occurrence is not ready; say what evidence
+   would settle it and rate it low.
+
 ## Propose
 
-For each pattern, one concrete, minimal edit to the layer that owns it:
+For each root-caused pattern, one concrete, minimal edit to the layer that owns the cause:
 
 - **engine**: an agent, command, script, or template in code-factory itself, when the fix is generic
   to any repo. An engine proposal is an issue draft for the code-factory repo: a title, the problem
@@ -74,7 +92,7 @@ Give each proposal a confidence:
 
 - **high**: three or more occurrences, or a repeat after an earlier fix, and an edit that removes the
   cause mechanically or names exactly what a gate checks;
-- **standard**: two occurrences with one clear root cause and a minimal edit;
+- **standard**: two occurrences whose RCA traces both to one cause, and a minimal edit;
 - **low**: a single severe occurrence, a root cause you are unsure of, or an edit whose side effects
   on other gates you cannot rule out.
 
@@ -101,6 +119,8 @@ by spec-or-build cause (spec-wrong, spec-missing, impl, rebase, owner-change), p
 ### <name>
 Evidence: <tickets, PR comment links, commits>
 Root cause / escape point:
+RCA: <the why-chain to the cause; per gate it passed, why it missed it; how the edit would have
+stopped each occurrence>
 Confidence: <high|standard|low> - <why>
 Proposal (project|repo): <file> - <the exact edit, as a diff or the full new text>
 Proposal (engine): Issue draft: <title>
