@@ -1,0 +1,39 @@
+# Pipeline: retro
+
+Mines delivery history and applies the fixes the owner approves to the engine, the repo knowledge,
+or the project. Every stage is interactive: in a drive pass (`CODE_FACTORY_DRIVE_PASS=1`), do not
+run it; put `retro recommended: <why>` under Needs you and end the pass. Its questions never go on
+the board, even with `questionBoard` true: the owner weighs proposals against the evidence, which a
+phone item cannot carry.
+
+Intake: none. `next` picks `retro` at milestone close; recommend it when a task hits its cap.
+
+| stage | agents | owner questions | drive |
+|-------|--------|-----------------|-------|
+| mine | retro | | interactive |
+| discuss | | each proposal not auto-filed, in chat | interactive |
+| apply | | | interactive |
+
+1. **Mine**: launch `code-factory:retro` with the window (default: since `checkpoint.json`
+   `retro.lastRun`).
+2. **Discuss**: present the metrics and numbered proposals grouped by layer, each with its
+   confidence. A proposal whose confidence `REPO.md` `retro.autoFile` lists for its layer is filed
+   without asking (step 3); absent `retro.autoFile` means `engine` and `repo` take
+   `[high, standard]` and `project` takes `[]`. Discuss the rest with the owner in this session, in
+   chat, one proposal at a time with its evidence. List `low` proposals without asking about each;
+   they stay in the report unless the owner picks one, and a pattern that recurs in the next retro
+   comes back with higher confidence.
+3. **Apply** approved and auto-filed proposals:
+   - **project** and **repo** layers, approved: edit the files in the state dir (or a style source,
+     lint config, or exemplar in the code repo, which goes through a normal ticket and PR).
+   - **repo** layer, auto-filed: add a `BACKLOG.md` item (manage.md Backlog intake) with the file,
+     the exact edit, the evidence, and `retro <date>, <confidence>`. Log `retro-backlog: <title>`.
+   - **engine** layer, approved or auto-filed: file the report's issue draft:
+     `gh issue create -R <repo> --title "<title>" --body-file <draft>`, where `<repo>` is the
+     `OWNER/REPO` of `git -C ${CLAUDE_PLUGIN_ROOT} remote get-url origin` and is
+     `NicholasKChoi/code-factory` when the plugin has no git remote. Log
+     `engine-issue: <URL> <title>`. Never edit plugin files from a project session, even when the fix
+     is one line. If `gh` fails, put the draft under Needs you.
+
+   List every auto-filed proposal in the final summary so the owner sees what was filed.
+4. Set `retro.lastRun` to today and the state-branch SHA, commit.

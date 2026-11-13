@@ -78,6 +78,9 @@ autoMerge:
   admin: false                    # pass --admin to bypass branch protection (solo repos)
 choreBudget: 2                    # standalone chores start only while fewer open PRs than this wait on a
                                   #   human (not auto-merged); manage.md Graph rules
+triage:
+  auto: false                     # true: tag untagged BACKLOG.md items with the triage recommendation
+                                  #   instead of asking (a drop is still asked); manage.md Backlog intake
 prAuthor: "@me"
 ---
 

@@ -1,0 +1,130 @@
+# Pipeline: milestone
+
+New behavior that needs exit criteria and a design. A project's first milestone starts at `project`
+(`/code-factory:new-project`); every later one starts at `0 criteria` (`manage milestone <id>`, or
+`next`).
+
+Intake: `(milestone)` items in `$FACTORY_DIR/BACKLOG.md` feed the criteria (stage 0) and the planner
+(stage 2).
+
+| stage | agents | owner questions | drive |
+|-------|--------|-----------------|-------|
+| `project` | | interview, invariants (in chat) | interactive |
+| `0 criteria` | research (frame) | confirm the exit criteria; triage of untriaged backlog items | `board` when it starts a milestone; `runs` when resumed |
+| `1 design` | designer | the design's owner decisions | runs |
+| `1b design approval` | | approve the design and its defaults | runs |
+| `2 plan` | planner | spec gaps, `blocked-on:` questions | runs |
+| `2b design questions` | designer | owner decisions it returns | runs |
+| `3 tickets` | ticket | | runs |
+| `4 questions` | | the tickets' open questions | runs |
+| delivery | the gates (manage.md Gate order) | per gate | runs |
+| close | | | interactive: the retro pipeline |
+
+The milestone's exit criteria must be confirmed by the owner first. Every approval and question goes
+through Owner questions: on the board when `questionBoard` is true.
+
+**Step record**: the pipeline spans several owner waits, so it records where it is in
+`checkpoint.json` `milestone`: `{"id": "<milestone>", "step": "<stage>", "waiting": ["Q<n>", ...]}`,
+for stages `0 criteria` through `4 questions`. Write it, and commit the state, on every stage change
+and whenever `waiting` changes, before returning to the user. At the start of the mode, when
+`milestone.id` matches, resume at that stage: route answered items first, then say in one line
+"resuming <milestone> at step <stage>; waiting on <Q ids>", never restart from stage 0. Delete
+`milestone` when stage 4 finishes.
+
+## project
+
+Runs only from `/code-factory:new-project <slug>`, in an interactive session: no `PROJECT_DIR` and no
+board exist yet, so every question here is asked in chat. `PROJECT_DIR` is
+`$FACTORY_DIR/projects/<slug>`.
+
+1. **Interview.** Ask in small groups, and accept a pasted design doc or link in place of answers.
+   Read any doc they point at before asking more.
+   1. Title, one-paragraph purpose, owner, components involved.
+   2. Ticket id prefix and branch prefix (suggest from the title).
+   3. Invariants: show `$FACTORY_DIR/INVARIANTS.md` (rules every project already shares) and ask what
+      this project adds. For each, the paths it guards and the likely way it gets broken.
+   4. Key surfaces beyond those in `$FACTORY_DIR/CONTEXT.md`: schemas, APIs, metrics, config with
+      exact names.
+   5. This project's out of scope, and open questions the owner has not decided.
+   6. First milestone: outcome, delivery sequence, safety concerns. Do not ask for exit criteria;
+      stage 0 drafts them.
+
+   Do not invent answers. Leave a section with a TODO marker when the owner has none yet. If
+   `$FACTORY_DIR/BACKLOG.md` has items, show them and ask which belong to this project; tag those
+   `(milestone)` (manage.md Backlog intake).
+2. **Scaffold.** Copy `PROJECT.md`, `MILESTONES.md`, and `TASK-GRAPH.md` from
+   `${CLAUDE_PLUGIN_ROOT}/templates/` into `$PROJECT_DIR/` and fill them; purpose, decisions, open
+   questions, and this project's out of scope go in the PROJECT.md body. M1 gets its outcome,
+   delivery sequence, and safety notes, with an empty exit-criteria table. Create `tickets/`,
+   `plans/`, `design/`, `retros/`, `reports/`, and `checkpoint.json` containing
+   `{"openPRs": {}, "retro": {}, "milestone": {"id": "M1", "step": "0 criteria", "waiting": []}}`.
+
+   What is true of the code goes in the repo layer, shared with every project: append the new
+   invariants to `$FACTORY_DIR/INVARIANTS.md`, key surfaces and design docs to
+   `$FACTORY_DIR/CONTEXT.md`, and repo-wide out of scope to its Out of scope section. Copy any of
+   these, or `spec-checklist.md`, from the templates first if missing. Give each new invariant a
+   `Paths:` line, and turn each into a `$FACTORY_DIR/spec-checklist.md` item phrased as something
+   checkable in a diff, with the same `Paths:`.
+
+   Show the user the invariants you added and ask them to confirm.
+3. **Board.** When `~/.config/code-factory/discord.env` exists, set `questionBoard: true` in
+   PROJECT.md: from stage 0 on, the first milestone asks on the board like any other, so the owner
+   can leave the terminal now. Without the file, leave it false and mention the README's Answering
+   questions from Discord.
+4. **Commit** the state dir (`code-factory: new project <slug>`) and push if `pushState` is true.
+   Then take the manager lock (manage.md Manager lock) and go on to stage 0 in this session.
+
+## 0 criteria
+
+Read the milestone's section in `MILESTONES.md`. When its exit-criteria table has no filled row,
+draft criteria (id, criterion, kind) from its outcome, its delivery sequence, and the `(milestone)`
+items in `BACKLOG.md`, and write them there. A fix or debt item (a bug, missing tests, cleanup) is
+never an exit criterion; it becomes a standalone ticket (`standalone.md`). Ask the owner to confirm
+the criteria (Owner questions drafts them as items the owner can tap), together with the triage
+question for each untriaged backlog item and any open design choice a backlog item raises, and record
+their ids in `milestone.waiting`. On approval, go to stage 1; on a reply asking for a change, edit
+the criteria as stated, then go to stage 1 (the design approval shows the owner the result).
+
+## 1 design, 1b design approval
+
+Launch `code-factory:designer` for the milestone. Present the contracts, extension points, criteria
+map, and owner decisions. Defaults ride in the design approval: one item whose lines list them, so
+approving the design approves them in one answer; only Owner decisions get items of their own. Write
+the owner's answers into the design (relaunch the designer if they change a contract) and get
+approval before planning (`1b design approval`). Ask the triage questions in stage 0's round when
+they have not been asked, so the owner has one wait, not two.
+
+## 2 plan, 2b design questions
+
+Launch `code-factory:planner` with the `(milestone)` backlog items the criteria cover as required
+outlines, and remove them from BACKLOG.md. The moment it returns, before anything else and even if
+the session is about to end, file each spec gap, each owner-only design question, and each outline's
+`blocked-on:` question on the board (manage.md Question board) and record their ids in
+`milestone.waiting`. Then present outlines, coverage, design questions, spec gaps, and human
+actions. Spec gaps go to the owner before their tickets are written; a `blocked-on:` outline gets its
+ticket once its question is answered.
+
+**Design questions** (`2b design questions`): when the plan lists any, relaunch the designer once
+with all of them before any ticket is written. Owner decisions it returns go to the owner with the
+spec gaps; write the answers into the design.
+
+## 3 tickets
+
+On approval, launch `code-factory:ticket` per outline (Type Feature, or Chore for an outline that
+changes no visible behavior; Milestone `<id>`). Assign ids `<idPrefix>-<nnn>` upward in dependency
+order. Outlines that share a contract with an outline they depend on wait for that ticket, so they
+read its final names; independent outlines run in parallel. When ticket agents still raise questions
+for the designer, wait for the rest of the wave, then run one designer pass for all of them before
+the next wave starts. Add `draft` rows with the graph script and fill the milestone's `covered by`
+column.
+
+## 4 questions
+
+Collect every ticket's Open questions, ask the owner once, and route the answers per Owner answers
+before the first spec-gate.
+
+## delivery and close
+
+The tickets go through the shared gates (manage.md `run`, Gate order, Batch gate). When a merge marks
+the last exit criterion `done`, the milestone closes: `next` picks `retro` (`retro.md`), which a
+drive leaves to the owner, and the next milestone starts at stage 0.

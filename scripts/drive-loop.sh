@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs manager passes (`drive once`: the next step on the active milestone, stopping at its terminal
-# phases) as fresh headless sessions until a pass changes nothing, one loop per project at a time.
+# Runs manager passes (`drive once`: the next stage of whichever pipeline has work, stopping at its
+# terminal stages) as fresh headless sessions until a pass changes nothing, one loop per project at a time.
 # Each pass reads its state from the files, so no conversation carries over.
 # Usage: drive-loop.sh [--from-answer] <PROJECT_DIR>
 #   --from-answer  started by the question bot: wait CODE_FACTORY_DRIVE_DEBOUNCE seconds (default
@@ -74,10 +74,12 @@ $from_answer && sleep "${CODE_FACTORY_DRIVE_DEBOUNCE:-60}"
 
 mkdir -p "$project/reports"
 log=$project/reports/drive-$(date +%Y%m%d-%H%M).md
-# A pass changed something when the graph, the board, or the milestone-mode step record moved.
+# A pass changed something when the graph, the board, the milestone step record, the backlog, or
+# an RCA moved.
 fingerprint() {
   {
-    cat "$project/TASK-GRAPH.md" "$project/QUESTIONS.md" 2>/dev/null
+    cat "$project/TASK-GRAPH.md" "$project/QUESTIONS.md" "$(dirname "$(dirname "$project")")/BACKLOG.md" \
+      "$project"/reports/*-rca.md 2>/dev/null
     python3 -c 'import json, sys; print(json.dumps(json.load(open(sys.argv[1])).get("milestone")))' \
       "$project/checkpoint.json" 2>/dev/null
   } | sha1sum || true

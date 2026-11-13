@@ -6,7 +6,7 @@
        A split ticket keeps its parent's type. -->
 - **Component**: <one of PROJECT.md components>
 - **Milestone**: <M1, or none>
-  <!-- none makes the ticket standalone (manage, Backlog and standalone tickets): a Bug is always none, a
+  <!-- none makes the ticket standalone (pipelines/standalone.md): a Bug is always none, a
        Feature never is, and a Chore names a milestone only when it covers one of its criteria. The
        criteria a ticket covers live in its TASK-GRAPH.md row. -->
 - **Priority**: blocker | high | medium | low

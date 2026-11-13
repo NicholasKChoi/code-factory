@@ -5,7 +5,7 @@
 - **Debug branch**: <`debug/<id>` and its preview URL, or none>
 - **Ticket**: <tickets/<id>-<slug>.md once written, or none>
 
-<!-- The debug loop's state (manage.md Mode: debug). The debugger reads this file at the start of
+<!-- The debug loop's state (pipelines/debug.md). The debugger reads this file at the start of
      every pass and rewrites it at the end; nothing about the bug lives anywhere else. Owner
      attachments the bot saved are cited by path (reports/attachments/...). Never paste a secret,
      token, cookie, or user record here or into a diagnostic log line. -->

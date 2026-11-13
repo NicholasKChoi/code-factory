@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Work is organized into pipelines (`pipelines/`): milestone, standalone, debug, and retro. Each file
+  holds the pipeline's stages, agents, owner questions, and what a drive does at each stage
+  (`runs`, `board`, `interactive`); `manage.md` keeps the shared delivery gates and points each mode
+  at its pipeline. `/code-factory:new-project` is now the milestone pipeline's `project` stage: it no
+  longer asks for exit criteria (stage 0 drafts them), sets `questionBoard` before M1's criteria, and
+  writes the step record so a drive can carry M1 on from the board.
+- Pipelines pull tagged `BACKLOG.md` items: `(standalone bug)` and `(standalone chore)` become
+  tickets at `run`'s reconcile, and `(debug)` items start the debug pipeline from `next`. Triage now
+  tags items (`A) standalone bug | B) standalone chore | C) debug | D) milestone | E) drop`), and the
+  new `REPO.md` `triage.auto: true` tags them with the recommendation without asking (a drop is still
+  asked). `drive-loop.sh` counts backlog and RCA changes as progress.
 - Bug and chore tickets outside milestones are called standalone tickets instead of the lane;
   backlog triage offers `A) standalone bug | B) standalone chore`. State files are unchanged
   (`milestone=none`).

@@ -46,7 +46,7 @@ Claude Code.
 
 ```
 /code-factory:init                 # once per repo: state worktree + REPO.md from your build/CI/style files
-/code-factory:new-project payments # interview, scaffold project files, plan milestone 1 into tickets
+/code-factory:new-project payments # interview, scaffold, then start milestone 1
 /code-factory:manage payments drive
 ```
 
@@ -69,7 +69,7 @@ State dir resolution: `$CODE_FACTORY_DIR`, then `stateDir` in `<repo>/.claude/co
 (relative to the repo root), then `<repo>/.claude/code-factory`. A legacy `<repo-parent>/<repo-name>-factory`
 dir is still found; `/code-factory:init` offers to move it.
 
-### Pipeline
+### Delivery
 
 ```mermaid
 flowchart LR
@@ -102,6 +102,23 @@ flowchart LR
 - **Learning.** `/code-factory:manage retro` mines rework, PR comments, and escalations, finds the gate
   each failure slipped past, and proposes edits to the right layer. Engine-level proposals become
   issues on this repo.
+
+### Pipelines
+
+Each kind of work is a pipeline, defined in `pipelines/`: its stages, the agents and owner questions
+at each, and which stages a drive runs on its own, runs only with the question board, or leaves to
+you in a session.
+
+| Pipeline | For | Starts from |
+|----------|-----|-------------|
+| milestone | new behavior: project interview, criteria, design, plan, tickets | `/code-factory:new-project`, `manage milestone <id>`, `(milestone)` backlog items |
+| standalone | bugs and chores outside milestones | `(standalone bug)` / `(standalone chore)` backlog items, a confirmed debug cause |
+| debug | bugs with an unknown cause | `manage debug <bug>`, `(debug)` backlog items |
+| retro | improving the factory from delivery history | `manage retro`, at milestone close |
+
+Pipelines pull their tagged `BACKLOG.md` items on their own: tag a bullet to start work, or answer
+the triage question the factory asks for each untagged one (`REPO.md` `triage.auto: true` tags them
+with its recommendation instead). All of them end in the same delivery gates.
 
 ### Agents
 
