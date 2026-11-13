@@ -53,6 +53,10 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/DESIGN.md`.
   build the extension itself.
 - Anything only the owner can decide goes under Owner decisions with a recommended option. Do not pick
   an answer and present it as settled.
+- Owner decisions holds only choices the doc leaves open: real alternatives the owner could
+  plausibly pick between. A choice where you picked an option and the owner is unlikely to differ is
+  settled in the section it affects and listed under Defaults, one line each: what was picked and the
+  alternative given up. The owner approves Defaults with the design in one answer.
 - Be as long as the contracts and rules need, and no longer. Prefer a table row to a paragraph.
 
 On a revision, rewrite the affected sections in place and list which contracts changed in your
@@ -77,5 +81,5 @@ Confirm the doc states each of these, and fix it if not:
 
 ## Report back
 
-The design path, the contracts it fixes (names only), the extension points, the owner decisions with
-your recommendation for each, and on a revision the changed contracts and behavior rules.
+The design path, the contracts it fixes (names only), the extension points, the Defaults, the owner
+decisions with your recommendation for each, and on a revision the changed contracts and behavior rules.

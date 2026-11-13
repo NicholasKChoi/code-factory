@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- The designer lists choices it settled under a new Defaults section, approved with the design in
+  one answer; only choices it leaves open become board items (M8 and M9 had ten "all A, as written"
+  taps).
+- Board items that ask the owner to do something (repro, live check) carry a tappable skip; on skip
+  the blocked work proceeds and the check goes to BACKLOG.md as an owner check.
+- `new-project` asks every question in chat and turns on `questionBoard` only when it finishes.
+
 - `retro` runs only in an interactive session: a drive pass puts "retro recommended" under Needs
   you instead, and retro proposals are discussed in the session, never filed on the board. Low
   proposals are listed, not asked, and stay in the report unless the owner picks one.

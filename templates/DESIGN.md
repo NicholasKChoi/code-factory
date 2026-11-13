@@ -54,9 +54,15 @@
 | future direction | seam that keeps it additive |
 |------------------|-----------------------------|
 
+## Defaults
+
+<!-- Choices the doc settled that the owner might want to see: one line each, what was picked and the
+     alternative given up. Approved with the design; a reply that overturns one moves it to Owner
+     decisions. -->
+
 ## Owner decisions
 
-<!-- Questions only the owner can answer, each with a recommended option. Removed once answered; the
+<!-- Only choices the doc leaves open, each with a recommended option. Removed once answered; the
      answer is written into the section it affects. -->
 
 ## Left to tickets

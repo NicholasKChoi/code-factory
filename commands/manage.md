@@ -279,6 +279,9 @@ Every answer lives in exactly one place, so files stay small and agents never re
 
 - **A `repro` item**: goes to the next debug pass of the bug it blocks (Mode: `debug`), with the
   `Attached:` paths in its answer.
+- **A skipped owner task** (a repro or live check answered skip): the work it blocked proceeds. Add
+  the unverified check to BACKLOG.md as an owner check, and for a bug set its RCA Status to
+  `waiting` with the skip noted.
 - **A backlog triage item**: routed per Backlog and the lane.
 - **Affects one ticket**: re-spec that ticket with the answer (`code-factory:ticket`, re-spec mode, on
   `sonnet`: it transcribes a decided answer). The
@@ -538,7 +541,9 @@ route answered items first, then say in one line "resuming <milestone> at step <
    record their ids in `milestone.waiting`. On approval, go to step 1; on a reply asking for a change, edit
    the criteria as stated, then go to step 1 (the design approval shows the owner the result).
 1. **Design**: launch `code-factory:designer` for the milestone. Present the contracts, extension
-   points, criteria map, and owner decisions. Write the owner's answers into the design (relaunch the
+   points, criteria map, and owner decisions. Defaults ride in the design approval: one item whose
+   lines list them, so approving the design approves them in one answer; only Owner decisions get
+   items of their own. Write the owner's answers into the design (relaunch the
    designer if they change a contract) and get approval before planning (`1b design approval`). Ask
    the triage questions in step 0's round when they have not been asked, so the owner has one wait,
    not two.

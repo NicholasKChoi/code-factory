@@ -47,9 +47,10 @@ to `$FACTORY_DIR/INVARIANTS.md`, key surfaces and design docs to `$FACTORY_DIR/C
 repo-wide out of scope to its Out of scope section. Copy any of these, or `spec-checklist.md`, from
 the templates first if missing. Give each new invariant a `Paths:` line.
 
-Set `questionBoard: true` in PROJECT.md when `~/.config/code-factory/discord.env` exists, so owner
-questions go on the Discord board instead of polls from step 3 on; otherwise leave it false and
-mention the README's Answering questions from Discord. The interview above stays in chat.
+When `~/.config/code-factory/discord.env` exists, owner questions go on the Discord board once this
+command finishes: set `questionBoard: true` in PROJECT.md in step 4. Until then the owner is at the
+terminal, so every question here, including step 3's, is asked in chat. Without the file, leave it
+false and mention the README's Answering questions from Discord.
 
 Turn each new invariant into a `$FACTORY_DIR/spec-checklist.md` item too, phrased as something
 checkable in a diff, with the same `Paths:`.
@@ -62,9 +63,11 @@ confirm.
 Follow the manager's `milestone <id>` mode (`${CLAUDE_PLUGIN_ROOT}/commands/manage.md`) from step 1, since the
 criteria were just confirmed: designer, owner
 approval, planner, tickets, then one round of owner questions routed per its Owner answers section.
+`questionBoard` is still false here, so every question is asked in chat.
 Assign ticket ids `<idPrefix>-001` upward in dependency order.
 
 ## 4. Commit
 
+Set `questionBoard: true` in PROJECT.md now if step 2 found `discord.env`.
 Commit the state dir (`code-factory: new project <slug>`), push if `pushState` is true, and point the
 user at `/code-factory:manage <slug> run`.

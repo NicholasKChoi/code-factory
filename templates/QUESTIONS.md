@@ -23,6 +23,9 @@ drafts repro items. Write every item to these rules:
   and put the tradeoff after a colon. Anything the options miss, the owner sends as a reply.
 - **List, never count**: each entry the answer covers gets its own line saying what it is and its
   recommendation. Past about 6 entries, split into items titled `<topic> 1/3`, `2/3`, ...
+- **Owner tasks can be skipped**: an item that asks the owner to do something (reproduce, run a
+  live check, test on a device) has a tappable option to skip it, and the body says what proceeds on
+  skip and what is left unverified.
 - **Answerable as is**: the owner never has to open a file. The research report is for later
   reading. At most three findings, each with its numbers; Discord cuts a message near 1900
   characters.
