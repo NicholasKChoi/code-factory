@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `question-bot.sh install-service` runs the Discord bot as a systemd user service (Linux, WSL with
+  systemd): it starts at login, or at boot with linger, and systemd restarts it. `start` restarts
+  the service when the board set changes rather than starting a second copy; `run` is the
+  foreground mode the unit uses; `uninstall-service` removes it.
 - The question bot archives the thread of an item answered outside Discord (in the terminal or by
   editing `QUESTIONS.md`), quoting the answer, and never posts an item that was answered before it
   was posted. A changed answer is quoted again; the thread is deleted as usual once the manager

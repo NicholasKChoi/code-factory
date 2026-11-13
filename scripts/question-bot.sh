@@ -4,6 +4,11 @@
 # Usage: question-bot.sh start [QUESTIONS.md]   register the board, then start or restart the bot
 #        question-bot.sh stop | status
 #        question-bot.sh forget <QUESTIONS.md>  stop serving a board
+#        question-bot.sh install-service | uninstall-service
+#                                               run the bot as a systemd user service (Linux), which
+#                                               starts at login (or boot, with linger) and restarts it
+#        question-bot.sh run                    the bot in the foreground; what the service runs
+# With the service installed, start restarts it through systemctl instead of starting its own copy.
 # Settings come from ~/.config/code-factory/discord.env (see docs/guide.md). discord.py is installed into
 # ~/.local/share/code-factory/bot-venv on first start, with uv when present.
 set -euo pipefail
@@ -13,6 +18,8 @@ state=${XDG_STATE_HOME:-$HOME/.local/state}/code-factory
 venv=${XDG_DATA_HOME:-$HOME/.local/share}/code-factory/bot-venv
 env_file=${CODE_FACTORY_DISCORD_ENV:-$HOME/.config/code-factory/discord.env}
 boards=$state/bot-boards   # one absolute QUESTIONS.md path per line
+unit=code-factory-bot.service
+unit_file=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$unit
 pidfile=$state/bot.pid
 sigfile=$state/bot.signature
 log=$state/bot.log
@@ -60,7 +67,8 @@ ensure_venv() {
   cp "$req" "$stamp"
 }
 
-start() {
+# Loads the settings check and the registered boards into list; sets sig.
+boards_list() {
   if [[ ! -s $env_file ]]; then
     echo "no settings at $env_file; see docs/guide.md in the code-factory plugin, Answering questions from Discord" >&2
     exit 1
@@ -71,16 +79,53 @@ start() {
     echo "no boards registered; pass a QUESTIONS.md path" >&2
     exit 1
   fi
-  # Restart when the board set or the plugin version (its path) changed; otherwise leave it running.
+  # The bot restarts when the board set or the plugin version (its path) changed.
   sig=$(printf '%s\n' "$root" "${list[@]}" | sha1sum | cut -c1-16)
+}
+
+# True when the systemd user service is installed and systemctl can reach the user manager. False
+# inside a unit's own start (systemd sets INVOCATION_ID), which must not restart itself.
+service() {
+  [[ -z ${INVOCATION_ID:-} && -f $unit_file ]] && command -v systemctl >/dev/null &&
+    systemctl --user is-enabled -q "$unit" 2>/dev/null
+}
+
+# Waits for "logged in as" in the log after byte offset $1; fails with the reason when it does not.
+await_login() {
+  local from=$1 i new
+  for ((i = 0; i < ${CODE_FACTORY_BOT_LOGIN_WAIT:-45}; i++)); do
+    sleep 1
+    new=$(tail -c "+$from" "$log" 2>/dev/null || true)
+    if grep -q 'logged in as' <<< "$new"; then
+      return 0
+    fi
+    grep -q 'bot exited with' <<< "$new" && break
+  done
+  echo "the bot did not log in to Discord (log: $log):" >&2
+  grep -E 'Error|exited' <<< "${new:-}" | tail -3 >&2 || true
+  return 1
+}
+
+start() {
+  boards_list
   if running && [[ $(cat "$sigfile" 2>/dev/null) == "$sig" ]]; then
     echo "running (pid $(bot_pid || echo '?')), ${#list[@]} board(s)"
     return
   fi
-  stop || exit 1
-  ensure_venv
   local from
   from=$(( $(stat -c %s "$log" 2>/dev/null || echo 0) + 1 ))
+  if service; then
+    systemctl --user restart "$unit"
+    await_login "$from" || exit 1
+    echo "started by systemd ($unit), ${#list[@]} board(s); log: $log"
+    return
+  fi
+  if [[ -f $unit_file ]] && running; then
+    echo "the bot runs as the systemd service $unit, which this session cannot reach; from a normal shell run: systemctl --user restart $unit" >&2
+    exit 1
+  fi
+  stop || exit 1
+  ensure_venv
   setsid bash -c '
     flock -n 7 || exit 0
     trap '\''echo "$(date "+%F %T") bot wrapper stopped by a signal"; exit 0'\'' TERM HUP INT
@@ -93,24 +138,76 @@ start() {
   echo $! > "$pidfile"
   echo "$sig" > "$sigfile"
   # Report success only once the bot logs in; a bot that cannot reach Discord fails here.
-  local i new
-  for ((i = 0; i < ${CODE_FACTORY_BOT_LOGIN_WAIT:-45}; i++)); do
-    sleep 1
-    new=$(tail -c "+$from" "$log" 2>/dev/null || true)
-    if grep -q 'logged in as' <<< "$new"; then
-      echo "started (pid $(bot_pid || echo '?')), ${#list[@]} board(s); log: $log"
-      if [[ -n ${HTTPS_PROXY:-${https_proxy:-${ALL_PROXY:-${all_proxy:-}}}} ]]; then
-        echo "note: it reaches Discord through this session's proxy and loses Discord when the session ends; for a long-lived bot, start it from a normal shell"
-      fi
-      return
+  if await_login "$from"; then
+    echo "started (pid $(bot_pid || echo '?')), ${#list[@]} board(s); log: $log"
+    if [[ -n ${HTTPS_PROXY:-${https_proxy:-${ALL_PROXY:-${all_proxy:-}}}} ]]; then
+      echo "note: it reaches Discord through this session's proxy and loses Discord when the session ends; for a long-lived bot, start it from a normal shell or install the service (question-bot.sh install-service)"
     fi
-    grep -q 'bot exited with' <<< "$new" && break
-  done
+    return
+  fi
   stop || true
-  echo "the bot did not log in to Discord (log: $log):" >&2
-  grep -E 'Error|exited' <<< "${new:-}" | tail -3 >&2 || true
   echo "in a sandboxed session the bot reaches Discord only through the HTTPS_PROXY the sandbox sets, and the sandbox must allow discord.com, gateway.discord.gg, *.discord.gg, cdn.discordapp.com; otherwise run question-bot.sh start from a normal shell" >&2
   exit 1
+}
+
+# The bot in the foreground, holding the bot lock, for systemd to supervise and restart.
+run_foreground() {
+  boards_list
+  ensure_venv
+  exec 7> "$botlock"
+  flock -n 7 || { echo "another bot is running (log $log); stop it first" >&2; exit 1; }
+  echo $$ > "$pidfile"
+  echo "$sig" > "$sigfile"
+  exec >> "$log" 2>&1 < /dev/null
+  echo "$(date '+%F %T') bot started by systemd"
+  exec "$venv/bin/python" "$root/bot/run.py" "${list[@]}"
+}
+
+install_service() {
+  command -v systemctl >/dev/null && systemctl --user show-environment >/dev/null 2>&1 || {
+    echo "no systemd user manager here (systemctl --user fails); on WSL enable systemd in /etc/wsl.conf, or keep using question-bot.sh start" >&2
+    exit 1
+  }
+  boards_list
+  ensure_venv
+  stop || exit 1
+  mkdir -p "$(dirname "$unit_file")"
+  cat > "$unit_file" <<UNIT
+# Written by code-factory scripts/question-bot.sh install-service; rerun it after moving the plugin.
+[Unit]
+Description=code-factory Discord question bot
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/bin/bash $root/scripts/question-bot.sh run
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target
+UNIT
+  systemctl --user daemon-reload
+  systemctl --user enable -q "$unit"
+  local from
+  from=$(( $(stat -c %s "$log" 2>/dev/null || echo 0) + 1 ))
+  systemctl --user restart "$unit"
+  await_login "$from" || exit 1
+  echo "installed $unit_file; the bot runs now and at every login, serving ${#list[@]} board(s)"
+  if [[ $(loginctl show-user "$USER" -p Linger --value 2>/dev/null) != yes ]]; then
+    echo "to keep it running while you are logged out (and start it at boot): loginctl enable-linger $USER"
+  fi
+}
+
+uninstall_service() {
+  [[ -f $unit_file ]] || { echo "no $unit at $unit_file; nothing to remove"; return; }
+  if command -v systemctl >/dev/null; then
+    systemctl --user disable -q --now "$unit" 2>/dev/null || true
+  fi
+  rm -f "$unit_file"
+  command -v systemctl >/dev/null && systemctl --user daemon-reload 2>/dev/null || true
+  echo "removed $unit; question-bot.sh start runs the bot in the background again"
 }
 
 case ${1:-} in
@@ -121,8 +218,14 @@ case ${1:-} in
       grep -qxF "$b" "$boards" || echo "$b" >> "$boards"
     fi
     start ;;
-  stop) stop; echo "stopped" ;;
+  stop)
+    if service; then systemctl --user stop "$unit"; echo "stopped ($unit stays enabled; it starts again at login)"
+    else stop; echo "stopped"; fi ;;
+  run) run_foreground ;;
+  install-service) install_service ;;
+  uninstall-service) uninstall_service ;;
   status)
+    [[ -f $unit_file ]] && echo "service: $unit ($(systemctl --user is-active "$unit" 2>/dev/null || echo unknown))"
     if ! running; then echo "not running"
     elif pid=$(bot_pid); then echo "running (pid $pid)"
     else echo "running (started from another session; log $log)"; fi
@@ -131,6 +234,8 @@ case ${1:-} in
     b=$(realpath "${2:?board path}")
     grep -vxF "$b" "$boards" > "$boards.tmp" || true
     mv "$boards.tmp" "$boards"
-    if [[ -s $boards ]]; then start; else stop; echo "stopped (no boards left)"; fi ;;
-  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+    if [[ -s $boards ]]; then start
+    elif service; then systemctl --user stop "$unit"; echo "stopped $unit (no boards left)"
+    else stop; echo "stopped (no boards left)"; fi ;;
+  *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
 esac

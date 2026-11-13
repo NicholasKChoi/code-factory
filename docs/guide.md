@@ -259,6 +259,20 @@ reply in the thread; the next manager pass applies the answer.
    (`sandbox.network.allowedDomains`). A bot started that way loses Discord when the session ends;
    for one that stays up, start it from a normal shell.
 
+   To keep the bot up across reboots and closed terminals on Linux, run it as a systemd user
+   service instead (WSL needs `systemd=true` under `[boot]` in `/etc/wsl.conf`):
+
+   ```bash
+   scripts/question-bot.sh install-service     # writes ~/.config/systemd/user/code-factory-bot.service, starts it
+   loginctl enable-linger "$USER"              # optional: run while logged out, and from boot
+   scripts/question-bot.sh uninstall-service
+   ```
+
+   systemd then restarts the bot if it exits. `question-bot.sh start` from a manager session
+   restarts the service when the board set changes instead of starting a second copy; a sandboxed
+   session that cannot reach systemd prints the `systemctl --user restart code-factory-bot` to run.
+   Rerun `install-service` after moving the plugin, since the unit names its path.
+
    The log is `~/.local/state/code-factory/bot.log`. The bot stops when the machine does; the next
    `run` starts it again, and it catches up on replies sent meanwhile.
 
