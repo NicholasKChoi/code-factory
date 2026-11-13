@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `retro` runs only in an interactive session: a drive pass puts "retro recommended" under Needs
+  you instead, and retro proposals are discussed in the session, never filed on the board. Low
+  proposals are listed, not asked, and stay in the report unless the owner picks one.
+
 - The question bot reaches Discord through `HTTPS_PROXY` (or `ALL_PROXY`) when one is set, so it can
   start inside a sandboxed session. The start script says such a bot stops with the session, and its
   failure message names the proxy and the Discord hosts the sandbox must allow. Fixes #23.

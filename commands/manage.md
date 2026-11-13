@@ -56,7 +56,7 @@ follow-ups it prints that need no owner (show the owner the rest), and commit
 
 Read `REPO.md`, `CONTEXT.md`, `INVARIANTS.md` (both in `$FACTORY_DIR`), `PROJECT.md`, `MILESTONES.md`,
 `TASK-GRAPH.md`, and `checkpoint.json`. When `PROJECT.md` `questionBoard` is true, every owner question in every mode
-goes on the Discord board, never in an `AskUserQuestion` poll, even when the owner is in this
+but `retro` goes on the Discord board, never in an `AskUserQuestion` poll, even when the owner is in this
 session (Question board). Re-read `TASK-GRAPH.md` before every decision. Only you write it; agents report a
 status and you set it. Read the active
 milestone's `design/<milestone>.md` only when routing a design question.
@@ -222,7 +222,7 @@ a number, free text) goes in chat instead. Route answers per Owner answers.
 ### Question board
 
 When `PROJECT.md` `questionBoard` is true, every owner question, decision or confirmation, in every
-mode, goes through `$PROJECT_DIR/QUESTIONS.md`, which the Discord bot mirrors to the owner's phone.
+mode but `retro`, goes through `$PROJECT_DIR/QUESTIONS.md`, which the Discord bot mirrors to the owner's phone.
 A poll stalls the session until answered, vanishes with it, and needs the owner at the terminal; a
 board item survives `/clear`, reaches the owner anywhere, and keeps its research beside it. Edit it only through the board script; if it is
 missing, copy `${CLAUDE_PLUGIN_ROOT}/templates/QUESTIONS.md` there and put the project title in its
@@ -255,7 +255,7 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
 - **`run`, `drive`, `babysit`**: never stop for a question. The tasks it blocks wait; keep working
   on everything else. A pass whose remaining work all waits on the board is drained; list each
   `Q<n>` under Needs you.
-- **`milestone`, `plan`, `retro`**: file every question of the step at once, finish the work that
+- **`milestone`, `plan`**: file every question of the step at once, finish the work that
   does not depend on them, then return to the user with the open `Q<n>` list and stop (inside a
   `drive`, end the pass instead; see Mode: `drive`). The next
   turn, or the next run of the mode, picks up the answers with `$B list`. Never sleep or loop waiting
@@ -458,7 +458,7 @@ new re-spec round and does not count toward any threshold. Then run spec-gate ag
 ### Cap
 
 A rework that would push `reworkCount` above `reworkCap` becomes a human-stop, and so does a task's
-third `(rebase)` rework. When a task hits a cap, recommend a retro.
+third `(rebase)` rework. When a task hits a cap, recommend a retro (in a drive pass, under Needs you).
 
 ### Risk and model choice
 
@@ -747,13 +747,19 @@ On GREEN, merge the PR if it qualifies under Auto-merge. Otherwise never merge o
 
 ## Mode: `retro`
 
-Recommend it when a task hits its cap and at milestone close.
+Recommend it when a task hits its cap and at milestone close. It runs only in an interactive session
+with the owner present: in a drive pass (`CODE_FACTORY_DRIVE_PASS=1`), do not run it; put `retro
+recommended: <why>` under Needs you and end the pass. Its questions never go on the board, even
+with `questionBoard` true: the owner weighs proposals against the evidence, which a phone item cannot
+carry.
 
 1. Launch `code-factory:retro` with the window (default: since `checkpoint.json` `retro.lastRun`).
 2. Present the metrics and numbered proposals grouped by layer, each with its confidence. A proposal
    whose confidence `REPO.md` `retro.autoFile` lists for its layer is filed without asking (step 3);
    absent `retro.autoFile` means `engine` and `repo` take `[high, standard]` and `project` takes `[]`.
-   Ask about the rest (Owner questions; on the board, one item per proposal).
+   Discuss the rest with the owner in this session, in chat, one proposal at a time with its
+   evidence. List `low` proposals without asking about each; they stay in the report unless the owner
+   picks one, and a pattern that recurs in the next retro comes back with higher confidence.
 3. Apply approved and auto-filed proposals:
    - **project** and **repo** layers, approved: edit the files in the state dir (or a style source,
      lint config, or exemplar in the code repo, which goes through a normal ticket and PR).
