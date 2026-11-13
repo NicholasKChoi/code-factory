@@ -4,6 +4,7 @@ DiscordTransport implements sync.Transport for one board. Several boards can sha
 client; Router sends each owner message or button press to the board that owns its thread.
 """
 import logging
+from datetime import datetime, timezone
 
 import discord
 
@@ -144,7 +145,15 @@ class Router:
         cid = (interaction.data or {}).get("custom_id", "")
         if not cid.startswith(BUTTON) or not self.ours(interaction.channel):
             return
-        await interaction.response.defer()
+        # Discord drops a press not acknowledged within 3 seconds; log how late this one arrived.
+        created = getattr(interaction, "created_at", None)
+        late = (datetime.now(timezone.utc) - created).total_seconds() if created else 0.0
+        if late > 2:
+            log.warning("button press reached the bot %.1fs after it was made", late)
+        try:
+            await interaction.response.defer()
+        except discord.NotFound:  # expired: Discord shows "didn't respond", but the answer still counts
+            log.warning("button press expired before it was acknowledged; recording it anyway")
         if sync := self.owner_of(str(interaction.channel.id)):
             await sync.handle(Answer(str(interaction.channel.id), "", str(interaction.user.id),
                                      option=cid[len(BUTTON):]))

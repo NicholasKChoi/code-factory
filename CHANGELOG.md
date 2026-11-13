@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A button press the bot acknowledges after Discord's 3-second window is still recorded as the
+  answer (the thread gets "Recorded for Qn"), instead of being lost with "didn't respond"; the bot
+  logs how late each slow press arrived.
 - `question-bot.sh install-service` runs the Discord bot as a systemd user service (Linux, WSL with
   systemd): it starts at login, or at boot with linger, and systemd restarts it. `start` restarts
   the service when the board set changes rather than starting a second copy; `run` is the

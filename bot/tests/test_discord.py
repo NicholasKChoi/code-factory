@@ -181,6 +181,18 @@ class DiscordTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(deferred, [True])
         self.assertEqual(self.item(qid).answer, "A) one: cheap")
 
+    async def test_expired_button_press_is_still_recorded(self):
+        qid, thread = await self.posted()
+
+        async def defer():
+            raise discord.NotFound(NS(status=404, reason="nf"), "Unknown interaction")
+        interaction = NS(data={"custom_id": BUTTON + "A"}, channel=thread, user=NS(id=int(OWNER)),
+                         response=NS(defer=defer))
+        with self.assertLogs("code-factory-bot", "WARNING"):
+            await self.router.on_interaction(interaction)
+        self.assertEqual(self.item(qid).answer, "A) one: cheap")
+        self.assertIn(f"Recorded for {qid}.", [t for t, _ in thread.sent])
+
     async def test_missed_returns_owner_messages_after_the_bots_last_one(self):
         t = FakeThread(77, history=[msg(OWNER, "old", None), msg(ME, "Recorded.", None),
                                     msg(OWNER, "first", None), msg(OWNER, "second", None)])
