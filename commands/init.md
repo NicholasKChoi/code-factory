@@ -118,7 +118,7 @@ enforces never needs restating to an agent.
 
 Never list existing defects in the checklist. A bug in the current code, a missing design doc, or a
 missing acceptance harness goes in `$FACTORY_DIR/BACKLOG.md` (heading `# Backlog`), one bullet each
-with the file and the evidence. `/code-factory:new-project` turns these into tickets. When an area has
+with the file and the evidence. `/code-factory:manage <slug>` turns these into tickets. When an area has
 no design doc, say so in its section and name the backlog item; do not tell review to bounce changes
 for the missing doc.
 
@@ -127,7 +127,7 @@ for the missing doc.
 Write `$FACTORY_DIR/REPO.md` and `$FACTORY_DIR/BACKLOG.md`. Copy `LESSONS.md`, `INVARIANTS.md`,
 `spec-checklist.md`, and `CONTEXT.md` from `${CLAUDE_PLUGIN_ROOT}/templates/` into `$FACTORY_DIR/` if
 missing, filling CONTEXT.md's Component model and Design docs from the stack and areas above
-(invariants come from the owner in `/code-factory:new-project`). Write `vercel.json` if Preview
+(invariants come from the owner in `/code-factory:manage <slug>`). Write `vercel.json` if Preview
 deploys below calls for it. In your reply, print the frontmatter with the source of each value, every field left
 empty, the full review checklist, and the backlog. Then ask the user to confirm or correct. Never ask
 for confirmation in a question dialog alone; the dialog hides your reply.
@@ -172,4 +172,4 @@ authenticated. Report what ran.
 git -C "$FACTORY_DIR" add -A && git -C "$FACTORY_DIR" commit -m "code-factory: init repo profile"
 ```
 
-Push the state branch if `pushState` is true. Then point the user at `/code-factory:new-project`.
+Push the state branch if `pushState` is true. Then point the user at `/code-factory:manage <slug>` to start a project.

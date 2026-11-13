@@ -1,7 +1,7 @@
 # Pipeline: milestone
 
 New behavior that needs exit criteria and a design. A project's first milestone starts at `project`
-(`/code-factory:new-project`); every later one starts at `0 criteria` (`manage milestone <id>`, or
+(`manage <slug>` for a new slug); every later one starts at `0 criteria` (`manage milestone <id>`, or
 `next`).
 
 Intake: `(milestone)` items in `$FACTORY_DIR/BACKLOG.md` feed the criteria (stage 0) and the planner
@@ -33,7 +33,7 @@ and whenever `waiting` changes, before returning to the user. At the start of th
 
 ## project
 
-Runs only from `/code-factory:new-project <slug>`, in an interactive session: no `PROJECT_DIR` and no
+Runs only from `manage <slug>` for a slug with no project yet, in an interactive session: no `PROJECT_DIR` and no
 board exist yet, so every question here is asked in chat. `PROJECT_DIR` is
 `$FACTORY_DIR/projects/<slug>`.
 

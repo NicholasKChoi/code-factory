@@ -1,6 +1,6 @@
 ---
 description: Run a code-factory project - plan milestones into tickets, drive tickets through the spec, implementation, review, and test gates to stacked draft PRs, babysit CI, and run retros that improve the factory.
-argument-hint: "[<slug>] [next | plan | run | drive [once] | status | milestone <id> | debug <bug> | babysit <PR> | retro]"
+argument-hint: "[<slug>] [next | run | drive [once] | status | milestone <id> | debug <bug> | babysit <PR> | retro]"
 ---
 
 # code-factory: manager
@@ -12,7 +12,8 @@ If you are a forked subagent running one delegated task, this document describes
 not you. Do only the task in your prompt and report what you actually did.
 
 Arguments: `$ARGUMENTS`. The first word is the project slug unless it is a mode; with exactly one
-project under `projects/`, the slug is optional. Default mode: `next`.
+project under `projects/`, the slug is optional. Default mode: `next`. A slug with no
+`projects/<slug>` dir starts a new project (New project below).
 
 ## Load state
 
@@ -26,6 +27,15 @@ When `state-version.sh` exits 1, the state is older than the plugin. With a `req
 pending, do nothing else: tell the user to run `/code-factory:upgrade` and stop (under `claude -p`,
 end with `blocked: state upgrade required`). With only `optional` ones, go on, and put "run
 `/code-factory:upgrade`" under Needs you in the final summary. `status` only reports it.
+
+### New project
+
+When `$PROJECT_DIR` does not exist: with `$FACTORY_DIR/REPO.md` missing, tell the user to run
+`/code-factory:init` and stop. Under `claude -p`, end with `blocked: new project needs an
+interactive session`. Otherwise ignore any mode word, and run the milestone pipeline's stage
+`project` (`${CLAUDE_PLUGIN_ROOT}/pipelines/milestone.md`), which takes the lock once it has
+scaffolded, then stage `0 criteria` for M1 in this session. With `questionBoard` true the owner can
+leave once stage 0 files the criteria confirmation; with `driveOnAnswer` the answer carries M1 on.
 
 ### Manager lock
 
@@ -104,7 +114,7 @@ follow it as part of this command.
 
 | pipeline | file | backlog tag | entry | ends at |
 |----------|------|-------------|-------|---------|
-| milestone | `milestone.md` | `(milestone)` | `/code-factory:new-project` (stage `project`); `milestone <id>` | milestone close |
+| milestone | `milestone.md` | `(milestone)` | `manage <new slug>` (stage `project`); `milestone <id>` | milestone close |
 | standalone | `standalone.md` | `(standalone bug)`, `(standalone chore)` | `run` step 0; a debug CONFIRMED | the ticket merges |
 | debug | `debug.md` | `(debug)` | `debug <bug>` | CONFIRMED (to standalone), or escalated |
 | retro | `retro.md` | none | `retro`, which `next` picks at milestone close | proposals applied |
@@ -133,7 +143,7 @@ recommendation: a bug when behavior the owner sees is wrong and the cause is pla
 cause is unknown (above all a bug seen only in a deployed environment), a chore when no visible
 behavior changes, milestone when it adds behavior or needs a design. A or B also recommends a
 Priority (ticket template). With `questionBoard` true, `run` files them at its reconcile; otherwise
-`plan` and the milestone pipeline's stage 0 ask them. An answer A to D writes its tag at the start of
+`run` asks them in an interactive session (a drive pass leaves them), and the milestone pipeline's stage 0 asks them. An answer A to D writes its tag at the start of
 the bullet (A or B adds `Priority: <p>` after it); E deletes the item. The item's pipeline then pulls
 it: standalone at the next `run`, debug at the next `next`, milestone at its stages 0 and 2.
 
@@ -282,7 +292,7 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
 - **`run`, `drive`, `babysit`**: never stop for a question. The tasks it blocks wait; keep working
   on everything else. A pass whose remaining work all waits on the board is drained; list each
   `Q<n>` under Needs you.
-- **`milestone`, `plan`**: file every question of the step at once, finish the work that
+- **`milestone`**: file every question of the step at once, finish the work that
   does not depend on them, then return to the user with the open `Q<n>` list and stop (inside a
   `drive`, end the pass instead; see Mode: `drive`). The next
   turn, or the next run of the mode, picks up the answers with `$B list`. Never sleep or loop waiting
@@ -318,7 +328,7 @@ Every answer lives in exactly one place, so files stay small and agents never re
   ticket that uses a changed contract or behavior rule.
 - **Affects the whole project**: one line in PROJECT.md `## Decisions`, then re-spec the tickets it
   changes. Only a rule that spans components and that no design doc states goes there; never a ticket
-  key, PR number, contract field, or record of what happened. `plan` step 3 prunes the section.
+  key, PR number, contract field, or record of what happened. `run` step 0 (Retire) prunes the section.
 
 When the answers touch several tickets, collect them all first, then launch the re-specs together,
 then spec-gate.
@@ -533,7 +543,7 @@ pipeline has any.
    - A `(debug)` item in `BACKLOG.md`: `debug <item>`, for the first one.
    - A `(standalone bug)` or `(standalone chore)` item in `BACKLOG.md`, a standalone row
      (`milestone=none`) in a gate-eligible status, or a pending `tested` standalone batch: `run`.
-   - No active milestone: take no lock, say so, point the owner at `/code-factory:new-project` or
+   - No active milestone: take no lock, say so, point the owner at `/code-factory:manage <new slug>` or
      adding a milestone to `MILESTONES.md`, and stop.
    - No graph row has `milestone=<id>`: `retro` when the previous milestone has every criterion
      `done` and `retro.lastRun` predates its last row reaching `integrated`; otherwise `milestone <id>`
@@ -551,41 +561,32 @@ pipeline has any.
 ## Mode: `milestone <id>`
 
 Run the milestone pipeline (`${CLAUDE_PLUGIN_ROOT}/pipelines/milestone.md`) for `<id>`: from stage
-`0 criteria`, or from the stage `checkpoint.json` `milestone` records. Stage `project` runs only from
-`/code-factory:new-project`.
-
-## Mode: `plan`
-
-Reconcile, triage the backlog, report. Change nothing else.
-
-1. **Tickets to rows**: add a `draft` row for any ticket without one.
-2. **Merges**: `git fetch -q origin <baseBranch>`. If the base tip equals `checkpoint.json`
-   `lastBaseSha`, no PR can have merged; only check for un-drafted PRs with one `gh pr list` call.
-   Otherwise one batched `gh pr list --json number,state,isDraft,mergedAt,headRefName` for the tracked
-   PRs. Merged → `integrated`, then apply the ticket's `On merge` items and retire lessons (On merge).
-   When the merged diff adds or changes a design doc or an API schema (such as `openapi.json`),
-   delete each PROJECT.md `## Decisions` line it now states. Human review signal (`humanReviewSignal`) → `awaiting_merge`.
-3. **Retire**: `$G archive <id>` each `superseded` or `discarded` row whose successor is closed, and
-   each `integrated` row that no live row depends on; the script refuses a row a live row depends on.
-   Prune PROJECT.md `## Decisions`: delete each line a merged design doc or the milestone design now
-   states, and each line that names an integrated or closed ticket or PR. List the deleted lines in
-   the report.
-4. **Milestone coverage**: for each criterion in the active milestone, its covering tickets and their
-   status. Flag criteria with no ticket and `ops`/`evidence` criteria with no owner action recorded.
-5. **Backlog**: triage each untagged `BACKLOG.md` item not already open on the board
-   (Backlog intake), and route the answers.
-6. Report: graph table, ready set, in-review versus awaiting-merge split, a PR table with full URLs in
-   stack order, milestone coverage, standalone rows, backlog items left, retro due or not. Write the report to `/tmp/code-factory-plan-<slug>-<timestamp>.md`.
-7. Update `checkpoint.json` (`lastBaseSha`, `openPRs`).
+`0 criteria`, or from the stage `checkpoint.json` `milestone` records. Stage `project` runs only for a new
+slug (New project).
 
 ## Mode: `run`
 
 One pass over every gate, in this order, launching each gate's eligible tasks in parallel:
 
-0. Reconcile: `plan` steps 1 and 2 (new tickets, merges and their `On merge` items), so the ready set
-   reflects PRs merged since the last pass. Then backlog intake (Backlog intake): with `triage.auto`
+0. Reconcile, so the ready set reflects PRs merged since the last pass:
+   1. **Tickets to rows**: add a `draft` row for any ticket without one.
+   2. **Merges**: `git fetch -q origin <baseBranch>`. If the base tip equals `checkpoint.json`
+      `lastBaseSha`, no PR can have merged; only check for un-drafted PRs with one `gh pr list` call.
+      Otherwise one batched `gh pr list --json number,state,isDraft,mergedAt,headRefName` for the tracked
+      PRs. Merged → `integrated`, then apply the ticket's `On merge` items and retire lessons (On merge).
+      When the merged diff adds or changes a design doc or an API schema (such as `openapi.json`),
+      delete each PROJECT.md `## Decisions` line it now states. Human review signal (`humanReviewSignal`) → `awaiting_merge`.
+   3. **Retire**, only when the base tip moved: `$G archive <id>` each `superseded` or `discarded` row whose successor is closed, and
+      each `integrated` row that no live row depends on; the script refuses a row a live row depends on.
+      Prune PROJECT.md `## Decisions`: delete each line a merged design doc or the milestone design now
+      states, and each line that names an integrated or closed ticket or PR. List the deleted lines in
+      the report.
+   4. Update `checkpoint.json` (`lastBaseSha`, `openPRs`).
+
+   Then backlog intake (Backlog intake): with `triage.auto`
    true, tag each untagged item; otherwise, with `questionBoard` true, file the triage question for
-   each untagged item not already on the board; never wait on one. Then run the standalone
+   each untagged item not already on the board; never wait on one. With neither, an interactive
+   session asks them in chat and a drive pass leaves them. Then run the standalone
    pipeline's ticket stage (`${CLAUDE_PLUGIN_ROOT}/pipelines/standalone.md`) for every
    `(standalone bug)` and `(standalone chore)` item, so their rows reach spec-gate this pass.
 1. spec-gate on `draft` and re-specced `needs_spec` tasks.
@@ -659,7 +660,7 @@ ending the loop. With `driveOnAnswer: true` too, the question bot starts the loo
 answers. It waits a minute so answers sent together share a pass. An answer that arrives while a
 loop runs queues one more pass, including one that arrives as the loop ends.
 
-Keep `plan`, every stage a pipeline marks `interactive` (a new project, retro), and, without the
+Keep every stage a pipeline marks `interactive` (a new project, retro), and, without the
 board, starting a milestone in an interactive session; they need judgment the routing table does
 not cover. A drive runs an open milestone's steps: the designer and planner bring
 their own models, and every owner decision waits on the board. Do not put `model:` on this command to save cost: a model
@@ -708,7 +709,7 @@ when all of these hold:
 - with `requireChecks` true, `ci-wait.sh` exited 0 on its current head.
 
 Merge bottom-up: `gh pr ready <n>`, then `gh pr merge <n> --<method>`, adding `--admin` when `admin`
-is true. Log each merge, reconcile the row per `plan` step 2, then rebase the next PR up (Rebases)
+is true. Log each merge, reconcile the row per `run` step 0 (Merges), then rebase the next PR up (Rebases)
 and wait on its checks before merging it. A PR that does not qualify stays draft; list it under
 Needs you with the reason.
 
@@ -760,8 +761,9 @@ Run the debug pipeline (`${CLAUDE_PLUGIN_ROOT}/pipelines/debug.md`) on `<bug>`: 
 Read-only: graph table, ready set, standalone rows, backlog items by pipeline tag and untagged, open human-stops, milestone
 coverage, a milestone pipeline in
 progress (`checkpoint.json` `milestone`: its stage and the `Q<n>` it waits on), retire-eligible rows,
-retro due.
-Change nothing; recommend `plan` when cleanup is due.
+retro due. Milestone coverage: for each criterion of the active milestone, its covering tickets and
+their status; flag criteria with no ticket, and `ops`/`evidence` criteria with no owner action recorded.
+Change nothing.
 
 ## Rules
 

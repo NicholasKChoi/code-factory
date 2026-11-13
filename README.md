@@ -46,7 +46,7 @@ Claude Code.
 
 ```
 /code-factory:init                 # once per repo: state dir + REPO.md from your build/CI/style files
-/code-factory:new-project payments # interview, scaffold, then start milestone 1
+/code-factory:manage payments     # new slug: interview, scaffold, then start milestone 1
 /code-factory:manage payments drive
 ```
 
@@ -116,7 +116,7 @@ you in a session.
 
 | Pipeline | For | Starts from |
 |----------|-----|-------------|
-| milestone | new behavior: project interview, criteria, design, plan, tickets | `/code-factory:new-project`, `manage milestone <id>`, `(milestone)` backlog items |
+| milestone | new behavior: project interview, criteria, design, plan, tickets | `manage <new slug>`, `manage milestone <id>`, `(milestone)` backlog items |
 | standalone | bugs and chores outside milestones | `(standalone bug)` / `(standalone chore)` backlog items, a confirmed debug cause |
 | debug | bugs with an unknown cause | `manage debug <bug>`, `(debug)` backlog items |
 | retro | improving the factory from delivery history | `manage retro`, at milestone close |
@@ -164,7 +164,7 @@ reply in the thread; the next manager pass applies the answer.
    DISCORD_DELETE_CLOSED_HOURS=24   # optional; see below
    ```
 
-3. Set `questionBoard: true` in the project's `PROJECT.md` (`/code-factory:new-project` does this
+3. Set `questionBoard: true` in the project's `PROJECT.md` (starting a project does this
    when `discord.env` exists). Every mode but `status` then starts the bot itself with `scripts/question-bot.sh start <board>`. On first start it installs
    discord.py into `~/.local/share/code-factory/bot-venv`. One background process serves every
    registered board and restarts itself if it exits.

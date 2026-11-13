@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `/code-factory:manage <slug>` on a slug with no project starts it (milestone stage `project`);
+  `/code-factory:new-project` is now an alias for it and goes away next release.
+- `manage plan` is gone. `run`'s reconcile now archives retired rows and prunes PROJECT.md
+  `## Decisions` when the base branch moved, and records `lastBaseSha` so later passes skip the full
+  PR check; `status` reports milestone coverage.
 - `/code-factory:upgrade` brings a repo's state up to the installed plugin: it runs the pending
   `migrations/` in order, records `stateVersion` in `REPO.md`, and commits. The manager checks the
   version at start and stops when a required migration is pending. Migrations so far: 001 converts

@@ -1,5 +1,5 @@
 ---
-# Project profile for code-factory. Created by /code-factory:new-project.
+# Project profile for code-factory. Created by /code-factory:manage <slug>.
 
 slug: my-project
 title: My Project
@@ -32,7 +32,7 @@ strongModelTriggers:              # any hit => ticket risk is high (strong model
 
 <!-- Owner answers that span components and that no design doc states, one line each with the date.
      Answers about one ticket go into that ticket; answers about contracts go into the milestone
-     design. No ticket keys, PR numbers, or history. `plan` deletes a line once a design doc states it. -->
+     design. No ticket keys, PR numbers, or history. `run` deletes a line once a design doc states it. -->
 
 ## Open questions
 
