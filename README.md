@@ -1,300 +1,43 @@
 # code-factory
 
 A Claude Code plugin that takes a project from milestone to stacked draft PRs with little human
-involvement. You write the purpose, invariants, and milestone exit criteria. The factory breaks the
-milestone into tickets, checks each spec before code is written, implements, reviews, tests, opens
-draft PRs, keeps CI green, and runs retros that turn past rework into better rules.
+involvement. You set the purpose, invariants, and exit criteria, and answer questions from your
+phone; agents do the rest. PRs merge only when you merge them, or under `autoMerge` rules you set.
 
-Humans stay in charge of design decisions, PR review, and merging. The factory never merges or marks a
-PR ready unless the repo opts in with `REPO.md` `autoMerge`, which merges PRs at or below a set merge
-risk once every gate and check has passed.
+```mermaid
+flowchart LR
+  DI[discovery] --> BL[(backlog)]
+  YOU([you]) --> BL
+  BL --> DE[designer] --> PL[planner] --> TK[ticket]
+  BL --> DB[debugger] --> TK
+  BL --> TK
+  TK --> SG[spec-gate] --> IM["implementer / docs"] --> RV[review] --> AT[acceptance-test]
+  AT --> SU[suite] --> TL[tech-lead] --> PR[(draft PRs)] --> BS[babysitter]
+  PR -.-> RE[retro] -.-> BL
+```
+
+Elided: research drafts each question you answer, rebase keeps PR stacks current, simplify trims
+each batch, and any gate can send work back a step. [docs/guide.md](docs/guide.md) has the full flow.
 
 ## Install
 
-Requires Claude Code with plugin support, git 2.42 or newer, and `gh` authenticated to your GitHub host.
-
-**GitHub only.** The code repo must be hosted on github.com or GitHub Enterprise Server. PRs, review
-comments, and stacking all go through `gh`, and the CI babysitter reads GitHub Actions runs
-(`gh run view`, `gh run rerun`). GitLab, Bitbucket, and other CI systems are not supported.
-
-Stacked PRs are draft PRs based on each other; each PR body carries the stack list.
-
-### Marketplace install
-
-The repo is its own marketplace. In Claude Code:
+Requires Claude Code, git 2.42+, and `gh` authenticated to a GitHub repo.
 
 ```
 /plugin marketplace add NicholasKChoi/code-factory
 /plugin install code-factory@code-factory
 ```
 
-### Local clone
-
-Use this where managed settings block third-party marketplaces (`strictKnownMarketplaces`).
-
-```bash
-git clone https://github.com/NicholasKChoi/code-factory.git ~/code-factory
-claude --plugin-dir ~/code-factory
-```
-
-`--plugin-dir` loads the plugin for that session only, so pass it each time you start Claude Code, or
-add a shell alias: `alias claude='claude --plugin-dir ~/code-factory'`. To pin a version, check out a
-tag (`git -C ~/code-factory checkout v0.1.0`). To update, run `git -C ~/code-factory pull` and restart
-Claude Code.
-
 ## Quick start
 
 ```
-/code-factory:init                 # once per repo: state dir + REPO.md from your build/CI/style files
-/code-factory:manage payments     # new slug: interview, scaffold, then start milestone 1
+/code-factory:init                 # once per repo: state dir, REPO.md, first discovery
+/code-factory:manage payments      # new slug: interview, then milestone 1
 /code-factory:manage payments drive
 ```
 
-After updating the plugin, run `/code-factory:upgrade` in each repo that uses it. It applies the
-pending `migrations/` (state layout, new `REPO.md` fields) and commits the state; the manager stops
-and asks for it when a required one is pending.
+Set `questionBoard: true` to answer from Discord, and `driveOnAnswer: true` to keep work moving
+without a terminal ([setup](docs/guide.md#answering-questions-from-discord)). After a plugin update,
+run `/code-factory:upgrade`.
 
-## How it works
-
-### Flow
-
-Boxes in orange need you at a terminal; blue ones reach you on Discord; the rest run headless, in
-fresh `claude -p` passes that `scripts/drive-loop.sh` starts.
-
-```mermaid
-flowchart TD
-  subgraph term["You, at a terminal"]
-    INIT["/code-factory:init<br/>REPO.md, first docs and standalone discovery"]
-    NEW["manage NEW-SLUG<br/>interview, scaffold, first milestone discovery"]
-    UP["/code-factory:upgrade"]
-    RETRO["retro<br/>mine, discuss, apply"]
-  end
-  subgraph phone["You, on Discord"]
-    SLASH["/bug /chore /docs"]
-    BOARD["board question<br/>tap an option or reply"]
-    HAND["handoff item<br/>run a command at a terminal"]
-  end
-  CRON["bot: hourly check,<br/>a discovery scanner is due"]
-  SLASH --> BL[(BACKLOG.md)]
-  BOARD -- answer --> LOOP
-  SLASH --> LOOP
-  CRON --> LOOP["drive-loop.sh"]
-  LOOP --> NEXT{"next: the next stage<br/>of any pipeline"}
-  NEXT --> DISC["discover<br/>docs, standalone, milestone"]
-  INIT --> BL
-  DISC --> BL
-  BL --> TRI{"triage"}
-  TRI -- "confident: discovery.autoFile,<br/>or triage.auto" --> TAG["tagged item"]
-  TRI -- "otherwise" --> BOARD
-  BOARD -- answer --> TAG
-  TAG --> SA["standalone or docs<br/>ticket"]
-  TAG --> DBG["debug<br/>RCA passes, repro on the board"]
-  TAG --> MS["milestone<br/>criteria, design, plan, tickets"]
-  NEW --> MS
-  DBG -- "cause confirmed" --> SA
-  MS -. "owner decisions" .-> BOARD
-  SA --> GATES["spec-gate, implementer or docs,<br/>review, acceptance-test"]
-  MS --> GATES
-  GATES --> BATCH["simplify, suite, tech-lead"]
-  BATCH --> PR["stacked draft PRs<br/>CI babysit, auto-merge"]
-  BATCH -. "needs human review" .-> BOARD
-  PR -- "milestone closed" --> HAND
-  NEXT -. "terminal stage, required upgrade,<br/>escalation" .-> HAND
-  HAND --> RETRO
-  HAND --> UP
-  RETRO -- "repo and docs fixes" --> BL
-
-  classDef terminal fill:#fde2c8,stroke:#c2410c,color:#111
-  classDef discord fill:#dbe7ff,stroke:#1d4ed8,color:#111
-  class INIT,NEW,UP,RETRO terminal
-  class SLASH,BOARD,HAND discord
-```
-
-| Runs headless (drive) | Asks you on Discord | Needs a terminal |
-|-----------------------|---------------------|------------------|
-| discover, triage when confident, tickets, every gate, PRs, CI babysit, auto-merge, debug passes, milestone design and planning | triage, milestone criteria and design decisions, spec questions, debug repro steps, human-review stops, handoffs | init, a new project's interview, retro, upgrade (and its one normal-shell step in a sandbox) |
-
-### Layers
-
-| Layer | Lives in | Owns |
-|-------|----------|------|
-| Engine | this plugin | agents, the manager, templates, shared rules |
-| Repo | state dir: `REPO.md`, `CONTEXT.md`, `INVARIANTS.md`, `spec-checklist.md`, `LESSONS.md`, `BACKLOG.md` | commands, review bot, style sources, CI notes, and what is true of the code whichever project touches it |
-| Project | state dir: `projects/<slug>/` | one work stream: purpose, decisions, open questions, milestones, graph, tickets, retros |
-
-The plugin holds no state. Each repo's state lives on an orphan branch (`code-factory-state`), cloned
-on its own at `<repo>/.claude/code-factory` (listed in `.git/info/exclude`), so state commits never touch
-code branches or PR diffs, and sandboxed sessions can commit to it. A state dir made as a worktree by
-an older version is converted by `/code-factory:upgrade`; in a sandboxed session that conversion
-runs once from a normal shell (the sandbox mounts the worktree's `.git` read-only, and an
-`allowWrite` rule cannot override it), and the command to run is printed for you. Task worktrees go
-under the state dir's `worktrees/` (gitignored).
-
-State dir resolution: `$CODE_FACTORY_DIR`, then `stateDir` in `<repo>/.claude/code-factory.json`
-(relative to the repo root), then `<repo>/.claude/code-factory`. A legacy `<repo-parent>/<repo-name>-factory`
-dir is still found; `/code-factory:init` offers to move it.
-
-### Delivery
-
-```mermaid
-flowchart LR
-  M[milestone] --> D[designer] --> P[planner] --> T[ticket] --> SG{spec-gate}
-  SG -- NEEDS_SPEC --> T
-  SG -- READY --> I[implementer] --> RV{review} --> AT{acceptance-test}
-  RV -- NEEDS_SPEC --> T
-  AT -- spec-gap --> T
-  RV & AT -- defect --> I
-  AT --> S[simplify] --> U{suite} --> TL{tech-lead} --> PR[stacked draft PRs] --> W[CI wait] -- red --> B[babysitter]
-  B -- defect --> I
-  PR -. history .-> R[retro] -. proposals .-> L[lessons, checklists, engine issues]
-```
-
-- **Design before tickets.** Once a milestone's exit criteria are set, the designer fixes module seams,
-  shared contracts with exact names, and extension points for later milestones. The owner approves it,
-  and every ticket uses its names.
-- **Spec before code.** spec-gate rejects tickets an implementer would have to guess at. Gates that find
-  a spec gap send the task to re-spec instead of re-implementation. Repeated rework on the same criterion
-  triggers a re-spec automatically.
-- **One review pass, before the PR.** review checks the diff against the project's invariants and
-  contract, then runs the linter and the repo's local review-bot CLI, applies the bot's rule file, the
-  style sources, REVIEW.md, and the repo's review checklist (drafted by init for the repo's stack), and
-  compares every changed file with its nearest existing siblings.
-- **Spend where the risk is.** Each ticket carries a risk tier. High-risk work (invariants, critical
-  paths, contracts, concurrency) gets the strongest model and every gate; low-risk work runs on cheaper
-  models and skips acceptance tests and simplify when no public surface changes. After a rework, only
-  the gate that bounced it re-runs in full; the others check the delta. CI is watched by a shell
-  script, and a model is called only when a check fails.
-- **Learning.** `/code-factory:manage retro` mines rework, PR comments, and escalations, finds the gate
-  each failure slipped past, and proposes edits to the right layer. Engine-level proposals become
-  issues on this repo.
-
-### Pipelines
-
-Each kind of work is a pipeline, defined in `pipelines/`: its stages, the agents and owner questions
-at each, and which stages a drive runs on its own, runs only with the question board, or leaves to
-you in a session.
-
-| Pipeline | For | Starts from |
-|----------|-----|-------------|
-| milestone | new behavior: project interview, criteria, design, plan, tickets | `manage <new slug>`, `manage milestone <id>`, `(milestone)` backlog items |
-| standalone | bugs and chores outside milestones | `(standalone bug)` / `(standalone chore)` backlog items, a confirmed debug cause |
-| debug | bugs with an unknown cause | `manage debug <bug>`, `(debug)` backlog items |
-| docs | docs missing or out of date with the code | `(docs)` backlog items |
-| retro | improving the factory from delivery history | `manage retro`, at milestone close |
-
-Pipelines pull their tagged `BACKLOG.md` items on their own: tag a bullet to start work, or answer
-the triage question the factory asks for each untagged one (`REPO.md` `triage.auto: true` tags them
-with its recommendation instead). All of them end in the same delivery gates.
-
-Work nobody filed is found by **discovery** (`pipelines/discovery.md`), the first stage of the docs,
-standalone, and milestone pipelines. Three scanners run on a schedule set in `REPO.md` `discovery`:
-`docs` (daily, after merges: docs the code no longer matches), `standalone` (daily: base-branch CI
-failures, open issues, dependency alerts, new TODOs, lint drift), and `milestone` (weekly: web
-research into where the product stands in its field, proposing milestone-sized ideas, which are
-put to you unless you opt in). Each item carries a confidence: `REPO.md`
-`discovery.autoFile` says which confidences each scanner files straight into its pipeline (by
-default high-confidence docs and standalone items, and standard docs items); the rest get a
-triage question, and low ones stay in the report. Each files at most `maxItems` backlog items per run. `next` runs the due ones
-first; with `driveOnAnswer: true`, the question bot checks hourly and starts a drive when one is due,
-so discovery keeps running with no terminal open. `manage discover [<scanner>]` runs them by hand.
-
-### Agents
-
-| Agent | Role |
-|-------|------|
-| designer | milestone technical design: modules, contracts, extension points |
-| planner | milestone into ticket outlines, criteria coverage, spec gaps |
-| ticket | writes or re-specs one ticket |
-| spec-gate | readiness check before code |
-| implementer | one ticket, unit tests, clean build/lint/codegen |
-| docs | one Docs ticket: brings docs in line with the code, no code changes |
-| review | contract and invariants, linter, review bot, rules, conventions, correctness |
-| acceptance-test | harness tests for the acceptance criteria |
-| suite | full CI-parity unit suite |
-| tech-lead | human-review decision; opens stacked draft PRs |
-| babysitter | classifies a red CI run: rerun a flake, push a mechanical fix, or escalate (off with `babysit: false`) |
-| rebase | cascades a rebase up a stack and repairs PR bases, footers, or native stack links |
-| retro | history mining and improvement proposals |
-| discovery | one scheduled scanner (docs, standalone, or milestone) proposing backlog items with evidence |
-| research | options and a recommendation for one owner question, at the `REPO.md` `questionResearch` depth |
-| debugger | one pass of `debug` on a bug with an unknown cause: hypotheses, failing tests, diagnostic `debug/<id>` preview branches, owner repro steps via the board |
-
-## Answering questions from Discord
-
-With `questionBoard: true` in a project's `PROJECT.md`, every manager mode puts owner questions on
-`QUESTIONS.md` instead of asking with polls, and a bot mirrors each one to a Discord thread. An
-answer typed in the terminal counts too. Tap an option or
-reply in the thread; the next manager pass applies the answer.
-
-1. In the Discord Developer Portal, create an application with a bot. Under **Installation**, enable
-   Guild Install with the `bot` and `applications.commands` scopes and these permissions: View Channels, Send Messages, Create
-   Public Threads, Send Messages in Threads, Manage Threads, Read Message History. Open the install
-   link and add the bot to your server. Under **Bot**, turn on Message Content Intent.
-2. Put the settings in `~/.config/code-factory/discord.env` (mode 600, outside every repo):
-
-   ```text
-   DISCORD_TOKEN=<bot token>
-   DISCORD_CHANNEL_ID=<channel for question threads>
-   DISCORD_OWNER_ID=<your user id; only your answers count>
-   DISCORD_DELETE_CLOSED_HOURS=24   # optional; see below
-   ```
-
-3. Set `questionBoard: true` in the project's `PROJECT.md` (starting a project does this
-   when `discord.env` exists). Every mode but `status` then starts the bot itself with `scripts/question-bot.sh start <board>`. On first start it installs
-   discord.py into `~/.local/share/code-factory/bot-venv`. One background process serves every
-   registered board and restarts itself if it exits.
-
-   ```bash
-   scripts/question-bot.sh status           # running or not, and the boards it serves
-   scripts/question-bot.sh stop
-   scripts/question-bot.sh forget <board>   # stop serving one project
-   ```
-
-   In a sandboxed session the bot reaches Discord through the proxy in `HTTPS_PROXY` (or
-   `ALL_PROXY`), and the sandbox must allow `discord.com`, `gateway.discord.gg`, `*.discord.gg`, `cdn.discordapp.com`
-   (`sandbox.network.allowedDomains`). A bot started that way loses Discord when the session ends;
-   for one that stays up, start it from a normal shell.
-
-   The log is `~/.local/state/code-factory/bot.log`. The bot stops when the machine does; the next
-   `run` starts it again, and it catches up on replies sent meanwhile.
-
-To file work from your phone, use the slash commands in the server: `/bug`, `/chore`, or `/docs`
-with a one-line summary, and a `project` when the bot serves more than one. Each adds a tagged
-`BACKLOG.md` item (`(standalone bug)`, `(standalone chore)`, `(docs)`), and with `driveOnAnswer`
-starts a drive that tickets it and runs it through the gates. Only `DISCORD_OWNER_ID` can use them.
-A bot installed before these commands existed needs reinstalling with `applications.commands`.
-
-Each thread name starts with the project's slug. When the manager deletes an answered item from the
-board, the bot posts "Qn is closed" in its thread, archives it, and deletes the thread
-`DISCORD_DELETE_CLOSED_HOURS` later (default 24; `0` deletes it at once, `never` keeps it). The
-answer stays in git and the run logs. Deleting needs the Manage Threads permission; without it the
-thread stays archived and the log says so. Files you attach to a reply (screenshots, a log
-too long for a message) are saved under the project's `reports/attachments/` and cited in the
-answer.
-
-`/code-factory:manage debug <bug>` investigates a bug whose cause is unknown. Each pass reads and
-rewrites `reports/<id>-rca.md`, tests the top hypothesis the cheapest way it can (code and
-dependency source, a failing test, a `debug/<id>` branch whose preview logs the suspect values), and
-files any step only you can take (a signed-in repro, a screenshot) on the board as a `repro`
-question. Once the cause is confirmed it writes the fix ticket from the RCA.
-
-To keep a project moving without a terminal, add `driveOnAnswer: true`. Each answer then starts
-`scripts/drive-loop.sh`, which runs fresh headless Sonnet `drive once` passes until one changes
-nothing (manage.md, Fresh-session loop). A pass does the active milestone's next step, so a drive
-carries a milestone through design, planning, tickets, and the gates, filing its questions on the
-board. It starts the next milestone by filing its exit criteria for your confirmation, and stops when
-a milestone closes (retro). It loads the plugin it ships in with `--plugin-dir` when code-factory
-is not installed, so no wrapper is needed. A failed pass stops the loop and is logged in
-`reports/drive-<time>.md`. You can also start it by hand:
-`scripts/drive-loop.sh <state dir>/projects/<slug>`. `bot/fake.py` runs the same sync loop in a terminal,
-with no Discord.
-
-## Developing
-
-```bash
-claude plugin validate .
-claude --plugin-dir . plugin details code-factory
-python3 -m unittest discover -s bot/tests   # Discord tests run when discord.py is installed
-```
-
-Load a working copy into a session with `claude --plugin-dir ~/code-factory`.
+More: [guide](docs/guide.md) · [changelog](CHANGELOG.md)

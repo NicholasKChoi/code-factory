@@ -287,9 +287,9 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start $PROJECT_DIR/QUESTIONS.md`. It starts the
   bot, or leaves it running when it already serves this board, and waits for it to log in. If it
   fails, log an `issue:` with its message and keep filing on the board; the bot posts the items once
-  it runs. Under Needs you put the setup (README, Answering questions from Discord) when settings
+  it runs. Under Needs you put the setup (`${CLAUDE_PLUGIN_ROOT}/docs/guide.md`, Answering questions from Discord) when settings
   are missing, or, when the bot cannot log in (a sandboxed session without a proxy, or whose
-  allowlist lacks the Discord hosts; README, Answering questions from Discord), the start command
+  allowlist lacks the Discord hosts; `${CLAUDE_PLUGIN_ROOT}/docs/guide.md`, Answering questions from Discord), the start command
   to run from a normal shell:
   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start $PROJECT_DIR/QUESTIONS.md`.
 - **Filing**: file each owner question with `$B add` after its research, never as a poll. File the

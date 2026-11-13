@@ -70,7 +70,7 @@ board exist yet, so every question here is asked in chat. `PROJECT_DIR` is
    Show the user the invariants you added and ask them to confirm.
 3. **Board.** When `~/.config/code-factory/discord.env` exists, set `questionBoard: true` in
    PROJECT.md: from stage 0 on, the first milestone asks on the board like any other, so the owner
-   can leave the terminal now. Without the file, leave it false and mention the README's Answering
+   can leave the terminal now. Without the file, leave it false and mention `${CLAUDE_PLUGIN_ROOT}/docs/guide.md`, Answering
    questions from Discord.
 4. **Commit** the state dir (`code-factory: new project <slug>`) and push if `pushState` is true.
    Then take the manager lock (manage.md Manager lock) and go on to stage 0 in this session.

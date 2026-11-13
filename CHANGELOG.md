@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The README is now a short overview with an agents-only pipeline diagram; the full reference moved
+  to `docs/guide.md`.
 - A headless drive pass files everything it would leave under Needs you (a retro at milestone close,
   a required upgrade, an escalation, a normal-shell command) as a `handoff` board item with the exact
   command, so the owner on Discord learns a terminal is needed. `/code-factory:upgrade` is

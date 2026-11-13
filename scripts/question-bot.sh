@@ -4,7 +4,7 @@
 # Usage: question-bot.sh start [QUESTIONS.md]   register the board, then start or restart the bot
 #        question-bot.sh stop | status
 #        question-bot.sh forget <QUESTIONS.md>  stop serving a board
-# Settings come from ~/.config/code-factory/discord.env (see README). discord.py is installed into
+# Settings come from ~/.config/code-factory/discord.env (see docs/guide.md). discord.py is installed into
 # ~/.local/share/code-factory/bot-venv on first start, with uv when present.
 set -euo pipefail
 
@@ -62,7 +62,7 @@ ensure_venv() {
 
 start() {
   if [[ ! -s $env_file ]]; then
-    echo "no settings at $env_file; see the README section on Discord" >&2
+    echo "no settings at $env_file; see docs/guide.md in the code-factory plugin, Answering questions from Discord" >&2
     exit 1
   fi
   mapfile -t list < <(while read -r b; do [[ -f $b ]] && echo "$b"; done < "$boards" | sort -u)
