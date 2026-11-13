@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The question bot archives the thread of an item answered outside Discord (in the terminal or by
+  editing `QUESTIONS.md`), quoting the answer, and never posts an item that was answered before it
+  was posted. A changed answer is quoted again; the thread is deleted as usual once the manager
+  deletes the item.
 - The README is now a short overview with an agents-only pipeline diagram; the full reference moved
   to `docs/guide.md`.
 - A headless drive pass files everything it would leave under Needs you (a retro at milestone close,

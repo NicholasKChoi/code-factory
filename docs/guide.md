@@ -226,7 +226,8 @@ so discovery keeps running with no terminal open. `manage discover [<scanner>]` 
 
 With `questionBoard: true` in a project's `PROJECT.md`, every manager mode puts owner questions on
 `QUESTIONS.md` instead of asking with polls, and a bot mirrors each one to a Discord thread. An
-answer typed in the terminal counts too. Tap an option or
+answer typed in the terminal, or written into `QUESTIONS.md` by hand, counts too: the bot quotes it
+in the item's thread and archives the thread, so your phone stops showing it as open. Tap an option or
 reply in the thread; the next manager pass applies the answer.
 
 1. In the Discord Developer Portal, create an application with a bot. Under **Installation**, enable
