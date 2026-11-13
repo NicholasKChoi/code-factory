@@ -8,9 +8,9 @@ phone; agents do the rest. PRs merge only when you merge them, or under `autoMer
 flowchart LR
   DI[discovery] --> BL[(backlog)]
   YOU([you]) --> BL
-  BL --> DE[designer] --> PL[planner] --> GATES
-  BL --> DB[debugger] --> GATES
-  BL --> GATES
+  BL -- milestone --> DE[designer] --> PL[planner] --> GATES
+  BL -- debug --> DB[debugger] --> GATES
+  BL -- "standalone, docs" --> GATES
   GATES["<b>in order</b><br/>1. ticket<br/>2. spec-gate<br/>3. implementer / docs<br/>4. review<br/>5. acceptance-test<br/>6. suite, per batch<br/>7. tech-lead, per batch"]
   GATES --> PR[(draft PRs)] --> BS[babysitter]
   PR -.-> RE["retro<br/><i>with you, at a terminal</i>"] -.-> BL
