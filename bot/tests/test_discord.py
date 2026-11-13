@@ -32,6 +32,11 @@ class FakeThread:
     async def edit(self, archived):
         self.archived = archived
 
+    async def delete(self):
+        if getattr(self, "forbidden", False):
+            raise discord.Forbidden(NS(status=403, reason="forbidden"), "missing permissions")
+        self.deleted = True
+
     async def history(self, limit):
         for m in reversed(self._history):  # newest first, like Discord
             yield m
@@ -81,6 +86,14 @@ class ProxyTest(unittest.TestCase):
         self.assertEqual(run.proxy_from({"HTTPS_PROXY": "http://p:3128"}), "http://p:3128")
         self.assertEqual(run.proxy_from({"https_proxy": "http://q:1"}), "http://q:1")
         self.assertEqual(run.proxy_from({"ALL_PROXY": "http://r:2"}), "http://r:2")
+
+    def test_delete_delay_comes_from_the_environment(self):
+        self.assertEqual(run.delete_after({}), 24 * 3600)
+        self.assertEqual(run.delete_after({"DISCORD_DELETE_CLOSED_HOURS": "0.5"}), 1800)
+        self.assertIsNone(run.delete_after({"DISCORD_DELETE_CLOSED_HOURS": "never"}))
+        for bad in ("-1", "soon"):
+            with self.assertRaises(ValueError):
+                run.delete_after({"DISCORD_DELETE_CLOSED_HOURS": bad})
 
     def test_no_proxy_without_one_set(self):
         self.assertIsNone(run.proxy_from({}))
@@ -182,6 +195,17 @@ class DiscordTest(unittest.IsolatedAsyncioTestCase):
         await self.sync.reconcile()
         self.assertTrue(thread.archived)
         self.assertEqual(thread.sent[-1][0], f"{qid} is closed.")
+
+    async def test_delete_removes_the_thread_and_tolerates_missing_permission(self):
+        qid, thread = await self.posted()
+        await self.sync.transport.delete(str(thread.id))
+        self.assertTrue(thread.deleted)
+        other = FakeThread(901)
+        other.forbidden = True
+        self.client.channels[901] = other
+        with self.assertLogs("code-factory-bot", "WARNING"):
+            await self.sync.transport.delete("901")
+        await self.sync.transport.delete("404")  # already gone
 
 
 @unittest.skipIf(discord is None, "discord.py not installed")

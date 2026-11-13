@@ -3,13 +3,15 @@
 The board is the source of truth. Each item without a thread gets posted; each thread whose item the
 manager deleted gets closed; each owner reply or button press becomes the item's answer through
 board.set_answer. A transport only moves messages: Discord in production, FakeTransport in tests and
-the terminal driver (fake.py). Files the owner attaches are saved under reports/attachments/ next to
+the terminal driver (fake.py). A closed thread is deleted once delete_after seconds have passed
+(None keeps it); the close times live in the state file, so a restart does not reset the delay. Files the owner attaches are saved under reports/attachments/ next to
 the board and cited in the answer.
 """
 import asyncio
 import json
 import os
 import re
+import time
 from dataclasses import dataclass, field
 from typing import Awaitable, Callable, Protocol
 
@@ -37,6 +39,9 @@ class Transport(Protocol):
     async def close(self, thread: str, text: str) -> None:
         """Posts text, then archives the thread."""
 
+    async def delete(self, thread: str) -> None:
+        """Deletes the thread; a thread that is already gone is not an error."""
+
     async def missed(self, threads: dict[str, str]) -> list[Answer]:
         """Returns owner replies sent to these threads while the bot was not running."""
 
@@ -52,25 +57,51 @@ def options(item):
 
 class Sync:
     def __init__(self, board_path, transport: Transport, owner: str, state_path,
-                 on_answer: Callable[[str], Awaitable[None]] | None = None):
+                 on_answer: Callable[[str], Awaitable[None]] | None = None,
+                 delete_after: float | None = None, clock: Callable[[], float] = time.time):
         self.path = board_path
         self.transport = transport
         self.owner = owner
         self.state_path = state_path
         self.on_answer = on_answer
+        self.delete_after = delete_after
+        self.clock = clock
         self.threads = {}  # thread id -> question id, for every thread the bot has open
+        self.closed = {}  # thread id -> when it was closed, for threads not yet deleted
         self.lock = asyncio.Lock()
         try:
             with open(state_path) as f:
-                self.threads = json.load(f)
+                state = json.load(f)
         except FileNotFoundError:
-            pass
+            state = {}
+        if "open" in state:
+            self.threads, self.closed = state["open"], state.get("closed", {})
+        else:  # the older format: a flat map of open threads
+            self.threads = state
 
     def save(self):
         tmp = self.state_path + ".tmp"
         with open(tmp, "w") as f:
-            json.dump(self.threads, f, indent=1, sort_keys=True)
+            json.dump({"open": self.threads, "closed": self.closed}, f, indent=1, sort_keys=True)
         os.replace(tmp, self.state_path)
+
+    async def close(self, thread, text):
+        await self.transport.close(thread, text)
+        if self.delete_after is not None:
+            self.closed[thread] = self.clock()
+
+    async def purge(self):
+        """Deletes closed threads older than delete_after."""
+        if self.delete_after is None or not self.closed:
+            return
+        async with self.lock:
+            now = self.clock()
+            due = [t for t, at in self.closed.items() if now - at >= self.delete_after]
+            for thread in due:
+                await self.transport.delete(thread)
+                del self.closed[thread]
+            if due:
+                self.save()
 
     def read(self):
         with open(self.path) as f:
@@ -87,15 +118,16 @@ class Sync:
                 try:
                     board.update(self.path, lambda b: board.set_fields(b, item.id, {"thread": thread}))
                 except KeyError:  # deleted while posting
-                    await self.transport.close(thread, f"{item.id} was withdrawn.")
+                    await self.close(thread, f"{item.id} was withdrawn.")
                     continue
                 self.threads[thread] = item.id
             live = {i.fields.get("thread") for i in self.read().items}
             for thread, qid in list(self.threads.items()):
                 if thread not in live:
-                    await self.transport.close(thread, f"{qid} is closed.")
+                    await self.close(thread, f"{qid} is closed.")
                     del self.threads[thread]
             self.save()
+        await self.purge()
 
     def attach(self, qid, files):
         """Saves files under reports/attachments/ beside the board; returns paths relative to it."""
@@ -148,7 +180,7 @@ class Sync:
             await self.handle(answer)
 
     async def watch(self, interval=2.0):
-        """Reconciles whenever the board file changes."""
+        """Reconciles whenever the board file changes, and deletes closed threads when due."""
         seen = None
         while True:
             try:
@@ -159,4 +191,6 @@ class Sync:
             if stamp and stamp != seen:
                 seen = stamp
                 await self.reconcile()
+            else:
+                await self.purge()
             await asyncio.sleep(interval)

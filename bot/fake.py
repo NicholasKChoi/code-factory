@@ -3,7 +3,7 @@
 
 Usage: fake.py <QUESTIONS.md> [state.json]
 
-Prints each post, reply, and close the bot makes, and reads owner actions from stdin:
+Prints each post, reply, close, and delete the bot makes, and reads owner actions from stdin:
   reply <thread|Q-id> <text>     a free-text reply from the owner
   tap <thread|Q-id> <letter>     a button press
   attach <thread|Q-id> <path>    an owner reply carrying that file
@@ -30,6 +30,7 @@ class FakeTransport:
         self.posts = {}      # thread id -> item question
         self.replies = []    # (thread id, text)
         self.closed = []     # (thread id, text)
+        self.deleted = []    # thread ids
         self.pending = []    # answers sent while the bot was "down", for missed()
 
     async def post(self, item):
@@ -47,6 +48,10 @@ class FakeTransport:
     async def close(self, thread, text):
         self.closed.append((thread, text))
         self.out(f"close {thread}: {text}")
+
+    async def delete(self, thread):
+        self.deleted.append(thread)
+        self.out(f"delete {thread}")
 
     async def missed(self, threads):
         out = [a for a in self.pending if a.thread in threads]

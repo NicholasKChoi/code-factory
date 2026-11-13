@@ -4,7 +4,9 @@
 Usage: run.py <QUESTIONS.md>...
 
 Reads DISCORD_TOKEN, DISCORD_CHANNEL_ID, and DISCORD_OWNER_ID from the environment, or from the file
-named by CODE_FACTORY_DISCORD_ENV (default ~/.config/code-factory/discord.env). Every board posts
+named by CODE_FACTORY_DISCORD_ENV (default ~/.config/code-factory/discord.env). Optional
+DISCORD_DELETE_CLOSED_HOURS sets how long a closed thread stays before the bot deletes it (default
+24; 0 deletes it at once; never keeps it). Every board posts
 into the same channel; each thread name starts with the board's project folder name. Thread state
 lives under ~/.local/state/code-factory/ ($XDG_STATE_HOME), outside the repos.
 scripts/question-bot.sh runs it in the background.
@@ -46,6 +48,17 @@ def proxy_from(env):
         if env.get(key):
             return env[key]
     return None
+
+
+def delete_after(env):
+    """Seconds a closed thread stays before deletion, from DISCORD_DELETE_CLOSED_HOURS; None keeps it."""
+    raw = env.get("DISCORD_DELETE_CLOSED_HOURS", "").strip().lower() or "24"
+    if raw == "never":
+        return None
+    hours = float(raw)
+    if hours < 0:
+        raise ValueError(raw)
+    return hours * 3600
 
 
 def drive_on_answer(project):
@@ -92,6 +105,11 @@ def main(argv):
     if missing:
         print(f"missing settings: {', '.join(missing)}", file=sys.stderr)
         return 1
+    try:
+        keep = delete_after(os.environ)
+    except ValueError:
+        print("DISCORD_DELETE_CLOSED_HOURS must be a number of hours or never", file=sys.stderr)
+        return 1
     boards = [os.path.abspath(b) for b in argv]
     for b in boards:
         if not os.path.isfile(b):
@@ -126,7 +144,7 @@ def main(argv):
         for b in boards:
             label = os.path.basename(os.path.dirname(b))
             sync = Sync(b, DiscordTransport(client, channel, label, owner), owner, state_path(b),
-                        answered_in(b))
+                        answered_in(b), keep)
             router.syncs.append(sync)
             await sync.start()
             tasks.append(asyncio.create_task(watch(sync)))

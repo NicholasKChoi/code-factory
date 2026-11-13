@@ -139,6 +139,7 @@ reply in the thread; the next manager pass applies the answer.
    DISCORD_TOKEN=<bot token>
    DISCORD_CHANNEL_ID=<channel for question threads>
    DISCORD_OWNER_ID=<your user id; only your answers count>
+   DISCORD_DELETE_CLOSED_HOURS=24   # optional; see below
    ```
 
 3. Set `questionBoard: true` in the project's `PROJECT.md` (`/code-factory:new-project` does this
@@ -160,7 +161,11 @@ reply in the thread; the next manager pass applies the answer.
    The log is `~/.local/state/code-factory/bot.log`. The bot stops when the machine does; the next
    `run` starts it again, and it catches up on replies sent meanwhile.
 
-Each thread name starts with the project's slug. Files you attach to a reply (screenshots, a log
+Each thread name starts with the project's slug. When the manager deletes an answered item from the
+board, the bot posts "Qn is closed" in its thread, archives it, and deletes the thread
+`DISCORD_DELETE_CLOSED_HOURS` later (default 24; `0` deletes it at once, `never` keeps it). The
+answer stays in git and the run logs. Deleting needs the Manage Threads permission; without it the
+thread stays archived and the log says so. Files you attach to a reply (screenshots, a log
 too long for a message) are saved under the project's `reports/attachments/` and cited in the
 answer.
 

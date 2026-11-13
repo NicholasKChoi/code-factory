@@ -3,6 +3,8 @@
 DiscordTransport implements sync.Transport for one board. Several boards can share a channel and a
 client; Router sends each owner message or button press to the board that owns its thread.
 """
+import logging
+
 import discord
 
 from sync import Answer, options
@@ -10,6 +12,7 @@ from sync import Answer, options
 BUTTON = "cfq:"  # custom_id prefix; the option letter follows
 TEXT_MAX = 1900  # Discord caps a message at 2000 characters
 FILE_MAX = 8 * 1024 * 1024  # larger attachments are noted, not saved
+log = logging.getLogger("code-factory-bot")
 
 
 async def answer_from(msg, thread, owner):
@@ -80,6 +83,14 @@ class DiscordTransport:
             return
         await t.send(text)
         await t.edit(archived=True)
+
+    async def delete(self, thread):
+        try:
+            await (await self.channel(thread)).delete()
+        except discord.NotFound:
+            pass
+        except discord.Forbidden:  # left archived; logged, not retried
+            log.warning("cannot delete thread %s: the bot needs Manage Threads", thread)
 
     async def missed(self, threads):
         """Owner messages after the bot's last message in each thread, oldest first.

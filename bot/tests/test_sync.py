@@ -60,6 +60,43 @@ class SyncTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.t.closed, [("1001", f"{qid} is closed.")])
         self.assertEqual(self.sync.threads, {})
 
+    async def test_closed_thread_is_deleted_after_the_delay(self):
+        now = [1000.0]
+        sync = Sync(self.path, self.t, "owner", self.state, delete_after=3600, clock=lambda: now[0])
+        qid = self.add()
+        await sync.reconcile()
+        board.update(self.path, lambda b: board.delete(b, qid))
+        await sync.reconcile()
+        now[0] += 3599
+        await sync.purge()
+        self.assertEqual(self.t.deleted, [])
+        now[0] += 1
+        later = Sync(self.path, self.t, "owner", self.state, delete_after=3600, clock=lambda: now[0])
+        self.assertEqual(later.closed, {"1001": 1000.0})  # the close time survives a restart
+        await later.purge()
+        await later.purge()
+        self.assertEqual((self.t.deleted, later.closed), (["1001"], {}))
+
+    async def test_zero_delay_deletes_at_close_and_none_keeps(self):
+        qid = self.add()
+        sync = Sync(self.path, self.t, "owner", self.state, delete_after=0)
+        await sync.reconcile()
+        board.update(self.path, lambda b: board.delete(b, qid))
+        await sync.reconcile()
+        self.assertEqual(self.t.deleted, ["1001"])
+        qid = self.add("Kept?")
+        await self.sync.reconcile()
+        board.update(self.path, lambda b: board.delete(b, qid))
+        await self.sync.reconcile()
+        await self.sync.purge()
+        self.assertEqual((self.t.deleted, self.sync.closed), (["1001"], {}))
+
+    def test_older_state_file_loads_as_open_threads(self):
+        with open(self.state, "w") as f:
+            f.write('{"77": "Q1"}')
+        sync = self.new_sync(self.t)
+        self.assertEqual((sync.threads, sync.closed), ({"77": "Q1"}, {}))
+
     async def test_owner_reply_records_answer_and_notifies(self):
         qid = self.add()
         await self.sync.reconcile()

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The question bot deletes a closed Discord thread `DISCORD_DELETE_CLOSED_HOURS` after closing it
+  (default 24, `0` at once, `never` keeps it), so answered questions no longer pile up in the
+  channel. Close times are kept in the bot's state file across restarts.
 - The designer lists choices it settled under a new Defaults section, approved with the design in
   one answer; only choices it leaves open become board items (M8 and M9 had ten "all A, as written"
   taps).
