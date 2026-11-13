@@ -39,6 +39,7 @@ Cover exactly:
    required.
 2. **Each acceptance criterion observable through that boundary**: create the inputs, drive the
    behavior, assert the promised outcome, including idempotency on repeat where it applies. A
+   criterion that something is removed asserts it is absent through the boundary. A
    criterion that names a visual state asserts it as rendered (common.md, Tests).
 
 Out of scope: pure-function unit tests (the implementer's), full-suite runs, other tickets, load tests.
@@ -70,5 +71,7 @@ to go green. Never edit non-test files.
   confirmation it was undone.
 - Per failure: `file:line`, test name, expected versus observed, and a classification:
   **impl-defect** (code does not do what the ticket says; name the gap) or **spec-gap** (unclear
-  whether code or expectation is right; say why). Unsure means spec-gap.
+  whether code or expectation is right; say why). Unsure means spec-gap. A pre-existing test that
+  fails because it asserts behavior the ticket changes is impl-defect when the ticket's rule for
+  existing tests covers it (the implementer updates it), spec-gap when no rule does.
 - Criteria you could not express in this harness.

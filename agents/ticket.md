@@ -62,8 +62,11 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
   it.
 - Criteria hold whatever merges first. Each states a rule or a property, never a number or list that
   goes stale when a sibling ticket lands or the code is tuned:
-  - Search criteria state the end state ("no `text` field is posted under `acceptance/`", "every
-    match is in `route.ts`"), not a match count.
+  - Code the change removes is proven gone by a test or the typecheck, never a search: a test
+    asserts the removed behavior is absent, or deleting the export makes a leftover reference a type
+    error. A test that asserts absence names what is gone, so a search over code collides with it.
+    A search criterion is only for doc and comment wording: scoped to the doc paths, stating the
+    end state ("no README section names the `text` field"), with no match count.
   - Never write a simulated or computed output (a count at a time, a finish time, a resource total)
     you worked out by hand. State the property the output must have (no `farm-idle` warning, done
     before 1200 s), or say the test pins the value the engine returns once Scope's inputs are set and
@@ -81,10 +84,14 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
   and behaviors it changes (README, design docs, usage text, comments at the seam). Scope names each
   doc and the statement that becomes untrue, not the replacement sentence; the implementer writes it
   against the code it builds.
-- When the change alters a default, or adds behavior existing tests assert is absent, Scope states a
-  rule for existing tests instead of listing them, because a sibling ticket may add more first: a test
-  of the changed behavior gets the new expected value; any other test keeps its expected value and
-  pins the old setting in its setup. The implementer lists every test it edits.
+- Search the unit and acceptance tests for what the change alters (a default, a testid, storage key,
+  exported function, route, message, or layout or size property) and for behavior they assert is
+  absent that the change adds. When a test depends on it, Scope states a rule for existing tests
+  instead of listing them, because a sibling ticket may add more first: a test of the changed
+  behavior gets the new expected value; any other test keeps its expected value and pins the old
+  setting in its setup. Scope may name the tests the search found, marked as examples. Write that
+  existing tests are unaffected only when the search found none that depend on the change. The
+  implementer lists every test it edits.
 - Input the change adds or changes at a trust boundary follows common.md, Input validation: past the
   threshold, Scope names the schema to write with `REPO.md` `schemaLibrary` (or adds the library when
   it is empty) and moves any hand-rolled validator whose fields the ticket changes.
@@ -112,8 +119,8 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
 Before handing back, run every criterion that names a command (a `git grep` or search count, a diff
 check, a mutation check) against the current code, and fix any criterion that disagrees with Scope:
 
-- A search criterion matches what Scope implies today, before the change (Scope says call sites in
-  `a.ts` and `b.ts` move, so the grep finds them there now), and states no count.
+- A search criterion matches what Scope implies today, before the change (Scope says the README and the
+  usage text describe the old flag, so the grep finds it there now), and states no count.
 - Every search, diff, or test criterion also holds in the end state Scope requires. Read it against
   each Scope line: a criterion that forbids a file, name, or pattern Scope adds or keeps contradicts
   it.

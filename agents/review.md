@@ -74,8 +74,13 @@ inspection did not run.
 5. Check that no open question was answered with an invented constant.
 
 For each acceptance criterion, decide pass or fail with evidence, and list each one with its verdict
-in the report; mark one you cannot verify `unverified` with the reason. Do not edit the ticket. Your
-report is the only file you write.
+in the report; mark one you cannot verify `unverified` with the reason. A removal criterion passes
+on a test or the typecheck, not on a search result. Do not edit the ticket. Your report is the only
+file you write.
+
+Every pre-existing test the diff edits is allowed by the ticket's rule for existing tests (the
+implementer's report names the rule). An assertion changed without one is a `contract` finding
+(REQUEST CHANGES); a test the change must break that no rule covers is NEEDS_SPEC.
 
 ## 2. Linter
 

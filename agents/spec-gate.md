@@ -25,9 +25,14 @@ working tree, which may be stale or hold owner edits.
    Spot-check by reading them.
 2. **Testable criteria.** Each acceptance criterion has an observable outcome a test or reviewer can
    confirm. Flag vague ones and propose a rewrite. Each search, diff, or test criterion holds in the
-   end state Scope requires; one that forbids what Scope adds or keeps is a gap.
-   When the change alters a default or adds behavior existing tests assert is absent, Scope states
-   the rule for existing tests (ticket agent, Write); a list of today's tests instead is a gap.
+   end state Scope requires; one that forbids what Scope adds or keeps is a gap. A search criterion
+   over code, including one that asserts code is removed, is a gap: removal is proven by a test or
+   the typecheck, and a search is only for doc and comment wording (ticket agent, Write).
+   When the change alters something tests may depend on (a default, a testid, storage key, exported
+   function, route, message, or layout or size property, or behavior they assert is absent), search
+   the unit and acceptance tests for it yourself. A test that depends on it and is not covered by
+   Scope's rule for existing tests (ticket agent, Write) is a gap; so is a claim that existing tests
+   are unaffected when one depends on the change, and a list of today's tests in place of the rule.
    A criterion that pins a number or list that goes stale (a match count, a line number, a
    hand-computed simulation output, a closed list of exports, tests, or files) is a gap; propose the
    rule or property that replaces it. Inputs and design-doc constants are fine.

@@ -78,7 +78,8 @@ From the worktree, run the `REPO.md` commands that are set:
 1. `codegen`, then `git diff --exit-code` after committing generated output.
 2. `build` for the whole module, not just your package.
 3. `lint`: zero issues, including test files. Fix complexity findings by extraction, not suppression.
-4. Your unit tests, then `commands.unit` (the full suite) when set. A pre-existing test that fails
+4. Your unit tests, then `commands.unit` (the full suite) when set. A pre-existing unit or acceptance
+   test that fails
    follows the ticket's rule for existing tests; without one, change no assertion and report
    `needs_spec` with the test and the behavior it asserts.
 

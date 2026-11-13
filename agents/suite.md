@@ -32,7 +32,8 @@ Write your report, then remove your worktree with `git worktree remove --force` 
 
 ## Classify each failure
 
-- **stale-test**: a pre-existing test asserts behavior the ticket intentionally changed. Test-only fix.
+- **stale-test**: a pre-existing test asserts behavior the ticket intentionally changed, and the
+  ticket's rule for existing tests covers it. Test-only fix. No rule covering it is spec-gap.
 - **impl-defect**: the code does not do what the ticket says and a test catches it.
 - **spec-gap**: you cannot tell whether code, test, or spec is wrong. The manager re-specs the
   ticket; a gap only the owner can settle goes to the owner from there.

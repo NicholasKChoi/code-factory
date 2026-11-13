@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Removal is proven by a test or the typecheck, not a search (#18). A test that asserts absence names
+  what is gone, so a code grep collides with it; search criteria are for doc and comment wording
+  only. ticket, spec-gate check 2, review, and acceptance-test agree.
+- Existing tests: the ticket agent searches the unit and acceptance tests for what Scope changes
+  before stating the rule for existing tests, and may claim they are unaffected only when the search
+  finds none (#19). Spec-gate runs the same search; review checks each edited pre-existing test
+  against the rule; acceptance-test and suite classify a broken pre-existing test as impl-defect or
+  stale-test when the rule covers it and spec-gap when it does not; the implementer applies the
+  rule to acceptance tests too.
 - Making a test able to fail is the implementer's job (#20). Tickets name the case and the break a
   test must catch, not its setup; spec-gate check 13 checks only mutation criteria and test cases
   that already hold at the base; review's NEEDS_SPEC for a test that cannot fail is limited to that
