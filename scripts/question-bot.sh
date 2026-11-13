@@ -188,6 +188,8 @@ Environment="PATH=$PATH"
 ExecStart=/bin/bash $root/scripts/question-bot.sh run
 Restart=always
 RestartSec=10
+# Stop or restart only the bot: the drive loops it starts run for minutes and finish on their own.
+KillMode=process
 
 [Install]
 WantedBy=default.target
