@@ -67,7 +67,9 @@ and asks for it when a required one is pending.
 The plugin holds no state. Each repo's state lives on an orphan branch (`code-factory-state`), cloned
 on its own at `<repo>/.claude/code-factory` (listed in `.git/info/exclude`), so state commits never touch
 code branches or PR diffs, and sandboxed sessions can commit to it. A state dir made as a worktree by
-an older version is converted by `/code-factory:upgrade`. Task worktrees go
+an older version is converted by `/code-factory:upgrade`; in a sandboxed session that conversion
+runs once from a normal shell (the sandbox mounts the worktree's `.git` read-only, and an
+`allowWrite` rule cannot override it), and the command to run is printed for you. Task worktrees go
 under the state dir's `worktrees/` (gitignored).
 
 State dir resolution: `$CODE_FACTORY_DIR`, then `stateDir` in `<repo>/.claude/code-factory.json`

@@ -26,7 +26,7 @@ $D record $FACTORY_DIR <scanner> [key=value ...]   # stamps the run time and bas
 
 1. Launch one `code-factory:discovery` per due scanner, in parallel, each with `FACTORY_DIR`, its
    scanner, its `discovery.json` entry (last run, base SHA, watermarks), `REPO.md`
-   `discovery.maxItems` (default 5), and its report path
+   `discovery.maxItems` (default 5 when unset; `none` or `0` passes as `none`, no cap), and its report path
    `$FACTORY_DIR/discovery/<scanner>-<date>-<n>.md` (repo-level, like the backlog). The milestone scanner takes the
    `questionResearch` model (`opus` at `high`, else `sonnet`); the others use the agent's frontmatter
    model.
@@ -37,12 +37,16 @@ $D record $FACTORY_DIR <scanner> [key=value ...]   # stamps the run time and bas
 3. `$D record $FACTORY_DIR <scanner> <watermarks the scanner reported>`, for each scanner that
    returned a report, including one that found nothing. A scanner that failed is not recorded, so
    the next pass retries it.
-4. Commit (`code-factory: discover <scanners>`). Triage of the new items happens at the next `run`
-   reconcile (Backlog intake), not here.
+4. Triage the new untagged items now, in this pass (manage.md Backlog intake): with `triage.auto`,
+   tag those it may tag; otherwise, with `questionBoard` true, file one triage question per item on
+   the board (research `frame` drafts them together, one launch for the batch), so they reach
+   Discord the same pass; without the board, an interactive session asks them and a drive pass
+   leaves them for the next `run`. `(docs)` items need no question.
+5. Commit (`code-factory: discover <scanners>`).
 
 **First runs** happen outside a drive: `/code-factory:init` runs `docs` and `standalone` once it has
 written REPO.md, as a baseline of the repo as it stands, and the milestone pipeline's stage `project`
-runs `milestone` once the interview has said what the product is for. Each follows steps 1 to 3 here;
+runs `milestone` once the interview has said what the product is for. Each follows steps 1 to 3 here, and step 4 once a board exists;
 the scanner gets no last run, so it covers the whole repo instead of a window.
 
 Milestone items add scope, so they are always asked, even with `triage.auto`: they carry a link to

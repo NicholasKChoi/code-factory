@@ -13,7 +13,7 @@ The manager gives you `FACTORY_DIR`, one scanner (`docs`, `standalone`, or `mile
 that: read `$FACTORY_DIR/BACKLOG.md`, the open tickets' titles (every `projects/*/TASK-GRAPH.md`),
 and every `projects/*/QUESTIONS.md` first, and skip anything they already cover.
 
-Return at most `maxItems` items, the strongest first. Fewer, well-evidenced items beat many weak
+Return at most `maxItems` items, the strongest first (`none`: no cap, still strongest first). Fewer, well-evidenced items beat many weak
 ones; none is a fine result. Each item: a one-line title, the evidence (file and symbol, a run URL,
 an issue number, a source link), the recommended pipeline (`standalone bug`, `standalone chore`,
 `debug`, `milestone`, `docs`) and Priority, and why it matters in one sentence.

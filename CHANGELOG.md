@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Discovery files the triage questions for its new items on the board in the same pass, so they
+  reach Discord at once instead of waiting for the next `run`.
+- `migrate-state.sh` (migration 001) checks first whether the sandbox has bind-mounted the
+  worktree's `.git` read-only, and if so exits 3 before any change with the command to run from a
+  normal shell; `/code-factory:upgrade` stops there and resumes after (#25).
+- `discovery.maxItems: none` (or `0`) means no cap (#26).
 - `/code-factory:init` ends with a first `docs` and `standalone` discovery run over the whole repo,
   replacing the bugs and missing docs it listed by hand; a new project's interview starts the first
   `milestone` scan. Discovery reports now live in `$FACTORY_DIR/discovery/`.

@@ -5,12 +5,24 @@
 # worktrees/ are untouched; only .git changes from a file into a directory. The clone takes every
 # commit of the state branch from the code repo, including unpushed ones, and its origin is the code
 # repo's origin. Removing the old .git/worktrees/<name> entry may need a normal shell; the script says so.
+# Exit 3, before any change: a sandbox bind-mounts the worktree's .git file read-only, so it cannot be
+# replaced from inside one; the script prints the command to run from a normal shell instead.
 set -euo pipefail
 dir=$1
 [[ $dir != /* ]] && dir="$PWD/$dir"
 if [[ ! -f "$dir/.git" ]]; then
   echo "not a worktree: $dir"
   exit 0
+fi
+normal_shell() {
+  echo "normal-shell: the sandbox mounts $dir/.git read-only; run from a shell outside Claude Code:"
+  echo "  bash '$(realpath "${BASH_SOURCE[0]}")' '$dir'"
+  exit 3
+}
+# A mount point cannot be unlinked (EBUSY). mountinfo field 5 is the mount point, spaces as \040.
+if [[ -r /proc/self/mountinfo ]] &&
+   awk '{print $5}' /proc/self/mountinfo | sed 's/\\040/ /g' | grep -Fxq "$dir/.git"; then
+  normal_shell
 fi
 gitdir=$(git -C "$dir" rev-parse --path-format=absolute --git-dir)
 common_dir=$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir)
@@ -26,7 +38,7 @@ if [[ -n $url ]]; then
 else
   git -C "$tmp/clone" remote remove origin
 fi
-rm "$dir/.git"
+rm "$dir/.git" 2>/dev/null || normal_shell
 mv "$tmp/clone/.git" "$dir/.git"
 git -C "$dir" reset -q
 git -C "$dir" config code-factory.repo "$(dirname "$common_dir")"

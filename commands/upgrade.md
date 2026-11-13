@@ -25,8 +25,11 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" status
 
 Run the pending migrations in the printed order, one at a time:
 
-- `.sh`: `bash <file> "$FACTORY_DIR"`. Show its output. A nonzero exit stops the upgrade: report
-  the migration, the error, and the version reached.
+- `.sh`: `bash <file> "$FACTORY_DIR"`. Show its output. Exit 3 with a `normal-shell:` line means
+  the sandbox blocks it: stop, show the printed command for the owner to run once from a shell
+  outside Claude Code (a `!` command runs in the same sandbox), and say to run
+  `/code-factory:upgrade` again afterwards, which goes on from the next migration. Any other nonzero
+  exit stops the upgrade: report the migration, the error, and the version reached.
 - `.md`: follow its instructions on the state dir. They are idempotent: skip any part already done.
 
 After each one succeeds, set `stateVersion` in `$FACTORY_DIR/REPO.md` to its number (add the line
@@ -42,7 +45,7 @@ git -C "$FACTORY_DIR" add -A && git -C "$FACTORY_DIR" commit -m "code-factory: u
 ```
 
 Push when `REPO.md` `pushState` is true. Report the version reached, one line per migration applied,
-and the cleanup commands for the user to run from a normal shell (`! <command>`).
+and the cleanup commands for the user to run from a shell outside Claude Code.
 
 ## Writing a migration
 
