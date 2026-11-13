@@ -8,7 +8,7 @@ it files goes through Backlog intake (manage.md) like any other item.
 |---------|----------|----------|-------|------------------|
 | `docs` | docs | merges since its last run, against CONTEXT.md Design docs and the docs that cover the changed paths | `(docs)` items | `24h` |
 | `standalone` | standalone, debug | base-branch CI, open GitHub issues, dependency alerts, new TODO/FIXME/HACK in merged diffs, lint or type warnings | untagged items with a recommendation | `24h` |
-| `milestone` | milestone | the product (every PROJECT.md purpose, MILESTONES.md, CONTEXT.md, the code repo's README) against its field: comparable products, standards, user expectations, trends | untagged items, always asked | `7d` |
+| `milestone` | milestone | the product (every PROJECT.md purpose, MILESTONES.md, CONTEXT.md, the code repo's README) against its field: comparable products, standards, user expectations, trends | untagged items | `7d` |
 
 Each scanner runs at most once per its interval (`REPO.md` `discovery.<scanner>`; `""` turns it off),
 and `docs` only when the base branch moved since its last run. Scanners share one schedule per repo,
@@ -31,9 +31,13 @@ $D record $FACTORY_DIR <scanner> [key=value ...]   # stamps the run time and bas
    `questionResearch` model (`opus` at `high`, else `sonnet`); the others use the agent's frontmatter
    model.
 2. For each item a scanner returns, skip it when a BACKLOG.md bullet, an open ticket, or an open
-   board item already covers it; otherwise append it to BACKLOG.md with its source
-   (`discovery <scanner> <date>`) and evidence. A `docs` item carries its `(docs)` tag; the others
-   go in untagged, with the scanner's recommended pipeline, so the triage question carries it.
+   board item already covers it, or when its confidence is `low` (it stays in the report).
+   Otherwise append it to BACKLOG.md with its source (`discovery <scanner> <date>, <confidence>`)
+   and evidence. An item whose confidence `REPO.md` `discovery.autoFile.<scanner>` lists goes in
+   with its recommended tag (`Priority: <p>` after a standalone tag), so its pipeline pulls it
+   without a question; log `discovery-auto: <title> -> <tag> (<confidence>)`. Absent `autoFile`
+   means `docs: [high, standard]`, `standalone: [high]`, `milestone: []`. The rest go in untagged,
+   with the scanner's recommendation, so the triage question carries it.
 3. `$D record $FACTORY_DIR <scanner> <watermarks the scanner reported>`, for each scanner that
    returned a report, including one that found nothing. A scanner that failed is not recorded, so
    the next pass retries it.
@@ -41,13 +45,17 @@ $D record $FACTORY_DIR <scanner> [key=value ...]   # stamps the run time and bas
    tag those it may tag; otherwise, with `questionBoard` true, file one triage question per item on
    the board (research `frame` drafts them together, one launch for the batch), so they reach
    Discord the same pass; without the board, an interactive session asks them and a drive pass
-   leaves them for the next `run`. `(docs)` items need no question.
-5. Commit (`code-factory: discover <scanners>`).
+   leaves them for the next `run`. Auto-filed items need no question.
+5. Commit (`code-factory: discover <scanners>`). The final summary lists every auto-filed item with
+   its tag and confidence, so the owner sees what went in unasked; untagging or deleting the bullet
+   before its pipeline pulls it takes it back.
 
 **First runs** happen outside a drive: `/code-factory:init` runs `docs` and `standalone` once it has
 written REPO.md, as a baseline of the repo as it stands, and the milestone pipeline's stage `project`
 runs `milestone` once the interview has said what the product is for. Each follows steps 1 to 3 here, and step 4 once a board exists;
 the scanner gets no last run, so it covers the whole repo instead of a window.
 
-Milestone items add scope, so they are always asked, even with `triage.auto`: they carry a link to
-the scanner's report, which holds the landscape and the case for each idea.
+Milestone items add scope, so `triage.auto` never tags them; only `autoFile.milestone` can, and it
+defaults to none. A tagged milestone idea still reaches the owner when stage 0 drafts the next
+milestone's criteria. Each milestone item links the scanner's report, which holds the landscape and
+the case for it.

@@ -9,7 +9,7 @@ Intake: `(milestone)` items in `$FACTORY_DIR/BACKLOG.md` feed the criteria (stag
 
 | stage | agents | owner questions | drive |
 |-------|--------|-----------------|-------|
-| discover | discovery (`milestone`; `discovery.md`) | none; its items get triage, always asked | runs |
+| discover | discovery (`milestone`; `discovery.md`) | none; its items get triage unless `discovery.autoFile` takes them | runs |
 | `project` | | interview, invariants (in chat) | interactive |
 | `0 criteria` | research (frame) | confirm the exit criteria; triage of untriaged backlog items | `board` when it starts a milestone; `runs` when resumed |
 | `1 design` | designer | the design's owner decisions | runs |

@@ -11,7 +11,7 @@ design doc), by retro's repo layer (a doc a proposal says is wrong), or by disco
 
 | stage | agents | owner questions | drive |
 |-------|--------|-----------------|-------|
-| discover | discovery (`docs`) | none; its items get triage | runs |
+| discover | discovery (`docs`) | none; its items get triage unless `discovery.autoFile` takes them | runs |
 | ticket | ticket | the ticket's open questions | runs |
 | delivery | the gates, with docs in place of implementer | per gate | runs |
 

@@ -133,7 +133,10 @@ standalone, and milestone pipelines. Three scanners run on a schedule set in `RE
 `docs` (daily, after merges: docs the code no longer matches), `standalone` (daily: base-branch CI
 failures, open issues, dependency alerts, new TODOs, lint drift), and `milestone` (weekly: web
 research into where the product stands in its field, proposing milestone-sized ideas, which are
-always put to you). Each files at most `maxItems` backlog items per run. `next` runs the due ones
+put to you unless you opt in). Each item carries a confidence: `REPO.md`
+`discovery.autoFile` says which confidences each scanner files straight into its pipeline (by
+default high-confidence docs and standalone items, and standard docs items); the rest get a
+triage question, and low ones stay in the report. Each files at most `maxItems` backlog items per run. `next` runs the due ones
 first; with `driveOnAnswer: true`, the question bot checks hourly and starts a drive when one is due,
 so discovery keeps running with no terminal open. `manage discover [<scanner>]` runs them by hand.
 

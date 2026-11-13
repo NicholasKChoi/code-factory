@@ -35,7 +35,7 @@ def settings():
         elif inside and re.match(r"^\S", line):
             break
         elif inside:
-            m = re.match(r"^\s+(\w+):\s*(\"[^\"]*\"|[^\s#]*)", line)
+            m = re.match(r"^  (\w+):\s*(\"[^\"]*\"|[^\s#]*)", line)  # direct children only
             if m:
                 out[m.group(1)] = m.group(2).strip('"')
     return out

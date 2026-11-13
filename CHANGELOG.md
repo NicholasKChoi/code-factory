@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Discovery items carry a confidence. `REPO.md` `discovery.autoFile` (migration 004) lists, per
+  scanner, the confidences filed straight into their pipeline without a triage question: by
+  default high docs and standalone items and standard docs items; milestone ideas stay asked.
+  Low-confidence items stay in the report. Auto-filed items are listed in the final summary.
 - Discovery files the triage questions for its new items on the board in the same pass, so they
   reach Discord at once instead of waiting for the next `run`.
 - `migrate-state.sh` (migration 001) checks first whether the sandbox has bind-mounted the

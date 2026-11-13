@@ -156,7 +156,8 @@ it: standalone and docs at the next `run`, debug at the next `next`, milestone a
 
 With `REPO.md` `triage.auto: true`, tag each untagged item with the recommendation instead of
 asking, and log `triage: <item> -> <tag> (auto)`. A drop recommendation is still asked, and so is
-every item the milestone discovery scanner filed (it adds scope).
+every item the milestone discovery scanner filed untagged (it adds scope; `discovery.autoFile`
+decides those).
 
 ## Talking to the user
 

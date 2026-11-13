@@ -6,7 +6,7 @@ host: github.com                  # gh host: github.com or a GitHub Enterprise S
 repo: owner/name                  # gh repo slug
 baseBranch: main
 stateBranch: code-factory-state   # orphan branch holding factory state (this file's branch)
-stateVersion: 3                   # last migration applied; set by init and /code-factory:upgrade
+stateVersion: 4                   # last migration applied; set by init and /code-factory:upgrade
 pushState: true                   # push the state branch after each commit so teammates share it
 worktreeRoot: worktrees           # task worktrees, relative to the state dir (gitignored there)
 
@@ -86,8 +86,13 @@ discovery:                        # scheduled scanners that file backlog items (
                                   #   each runs at most once per interval (30m, 24h, 7d); "" turns it off
   docs: 24h                       # docs made stale or missing by merges (only when the base moved)
   standalone: 24h                 # base CI failures, open issues, dependency alerts, new TODOs, lint drift
-  milestone: 7d                   # where the product stands in its field; web research, always asked
+  milestone: 7d                   # where the product stands in its field; web research
   maxItems: 5                     # most items one scanner files per run; none (or 0): no cap
+  autoFile:                       # item confidences tagged into their pipeline without asking, per
+                                  #   scanner; the rest get the triage question; low is never filed
+    docs: [high, standard]
+    standalone: [high]
+    milestone: []                 # [high] lets a clear idea feed the next milestone's criteria
 prAuthor: "@me"
 ---
 

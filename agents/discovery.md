@@ -16,7 +16,22 @@ and every `projects/*/QUESTIONS.md` first, and skip anything they already cover.
 Return at most `maxItems` items, the strongest first (`none`: no cap, still strongest first). Fewer, well-evidenced items beat many weak
 ones; none is a fine result. Each item: a one-line title, the evidence (file and symbol, a run URL,
 an issue number, a source link), the recommended pipeline (`standalone bug`, `standalone chore`,
-`debug`, `milestone`, `docs`) and Priority, and why it matters in one sentence.
+`debug`, `milestone`, `docs`) and Priority, a confidence, and why it matters in one sentence.
+
+Confidence says how sure you are that the item is real work and that its pipeline is right; the
+manager files `high` (and, per `REPO.md` `discovery.autoFile`, some `standard`) items without asking
+the owner, so grade strictly:
+
+- **high**: the evidence alone proves it and leaves one sensible pipeline. A base-branch check that
+  fails with a log naming the cause; a doc sentence quoted beside the code that contradicts it; a
+  high or critical security alert with a fixed version; an open issue with repro steps that the code
+  plainly matches. For a milestone idea: comparable products all do it, the purpose calls for it,
+  and no out-of-scope line comes near it.
+- **standard**: real, but a judgment remains: the pipeline (bug or debug, chore or milestone), the
+  priority, or whether the owner wants it.
+- **low**: plausible, not shown. Report it; the manager does not file it.
+
+When unsure between two grades, take the lower.
 
 ## docs
 
