@@ -76,6 +76,22 @@ def msg(author, content, thread, attachments=()):
 
 
 @unittest.skipIf(discord is None, "discord.py not installed")
+class ProxyTest(unittest.TestCase):
+    def test_proxy_comes_from_the_environment(self):
+        self.assertEqual(run.proxy_from({"HTTPS_PROXY": "http://p:3128"}), "http://p:3128")
+        self.assertEqual(run.proxy_from({"https_proxy": "http://q:1"}), "http://q:1")
+        self.assertEqual(run.proxy_from({"ALL_PROXY": "http://r:2"}), "http://r:2")
+
+    def test_no_proxy_without_one_set(self):
+        self.assertIsNone(run.proxy_from({}))
+        self.assertIsNone(run.proxy_from({"HTTPS_PROXY": ""}))
+
+    def test_client_sends_requests_through_the_proxy(self):
+        client = discord.Client(intents=discord.Intents.default(), proxy="http://p:3128")
+        self.assertEqual(client.http.proxy, "http://p:3128")
+
+
+@unittest.skipIf(discord is None, "discord.py not installed")
 class DiscordTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()

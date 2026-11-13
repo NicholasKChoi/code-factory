@@ -152,6 +152,11 @@ reply in the thread; the next manager pass applies the answer.
    scripts/question-bot.sh forget <board>   # stop serving one project
    ```
 
+   In a sandboxed session the bot reaches Discord through the proxy in `HTTPS_PROXY` (or
+   `ALL_PROXY`), and the sandbox must allow `discord.com`, `gateway.discord.gg`, `*.discord.gg`, `cdn.discordapp.com`
+   (`sandbox.network.allowedDomains`). A bot started that way loses Discord when the session ends;
+   for one that stays up, start it from a normal shell.
+
    The log is `~/.local/state/code-factory/bot.log`. The bot stops when the machine does; the next
    `run` starts it again, and it catches up on replies sent meanwhile.
 

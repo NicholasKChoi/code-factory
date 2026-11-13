@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The question bot reaches Discord through `HTTPS_PROXY` (or `ALL_PROXY`) when one is set, so it can
+  start inside a sandboxed session. The start script says such a bot stops with the session, and its
+  failure message names the proxy and the Discord hosts the sandbox must allow. Fixes #23.
+
 - Board items are written for the owner's phone. A research agent drafts every board item, at a new
   `frame` depth for confirmations, which only rewrites the source for the owner. The question
   template gains rules and an example: the title names the decision, not a document; one decision

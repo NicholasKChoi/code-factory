@@ -39,6 +39,15 @@ def load_env(path):
         pass
 
 
+def proxy_from(env):
+    """The HTTPS proxy to reach Discord through, or None. aiohttp ignores proxy env vars by default,
+    so a sandboxed session, whose egress goes through a proxy, needs it passed explicitly."""
+    for key in ("HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"):
+        if env.get(key):
+            return env[key]
+    return None
+
+
 def drive_on_answer(project):
     try:
         with open(os.path.join(project, "PROJECT.md")) as f:
@@ -92,7 +101,11 @@ def main(argv):
 
     intents = discord.Intents.default()
     intents.message_content = True
-    client = discord.Client(intents=intents)
+    proxy = proxy_from(os.environ)
+    if proxy:
+        log.info("reaching Discord through the proxy in the environment")
+    # discord.py uses the proxy for REST and the gateway websocket; unset leaves the client as before.
+    client = discord.Client(intents=intents, **({"proxy": proxy} if proxy else {}))
     channel, owner = os.environ["DISCORD_CHANNEL_ID"], os.environ["DISCORD_OWNER_ID"]
     router = Router(channel, owner)
     tasks = []  # keeps the watchers referenced

@@ -99,6 +99,9 @@ start() {
     new=$(tail -c "+$from" "$log" 2>/dev/null || true)
     if grep -q 'logged in as' <<< "$new"; then
       echo "started (pid $(bot_pid || echo '?')), ${#list[@]} board(s); log: $log"
+      if [[ -n ${HTTPS_PROXY:-${https_proxy:-${ALL_PROXY:-${all_proxy:-}}}} ]]; then
+        echo "note: it reaches Discord through this session's proxy and loses Discord when the session ends; for a long-lived bot, start it from a normal shell"
+      fi
       return
     fi
     grep -q 'bot exited with' <<< "$new" && break
@@ -106,7 +109,7 @@ start() {
   stop || true
   echo "the bot did not log in to Discord (log: $log):" >&2
   grep -E 'Error|exited' <<< "${new:-}" | tail -3 >&2 || true
-  echo "a sandboxed session cannot reach Discord; run question-bot.sh start from a normal shell" >&2
+  echo "in a sandboxed session the bot reaches Discord only through the HTTPS_PROXY the sandbox sets, and the sandbox must allow discord.com, gateway.discord.gg, *.discord.gg, cdn.discordapp.com; otherwise run question-bot.sh start from a normal shell" >&2
   exit 1
 }
 
