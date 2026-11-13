@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Making a test able to fail is the implementer's job (#20). Tickets name the case and the break a
+  test must catch, not its setup; spec-gate check 13 checks only mutation criteria and test cases
+  that already hold at the base; review's NEEDS_SPEC for a test that cannot fail is limited to that
+  case, and a vacuous setup is REQUEST CHANGES.
+- acceptance-test runs on its frontmatter model, not a risk-picked one (#21).
 - `ticket-lint.py` passes the blank `templates/ticket.md`: the template's Open questions guidance
   moved into a comment (its wording tripped the answered-question rule), and the template file
   skips the Risk value check. A real ticket with Risk unfilled still fails.

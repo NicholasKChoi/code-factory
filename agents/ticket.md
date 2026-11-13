@@ -93,7 +93,8 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
   selected key falls back to the default; a test fails if the empty key is looked up"). Give an
   expected value only when it is an input or the design, CONTEXT.md, PROJECT.md Decisions, or an owner answer sets it;
   otherwise the rule decides it and the implementer's test pins what the code returns. Name the
-  cases, not a full table of test rows.
+  cases, not a full table of test rows. Do not dictate a test's setup or starting state: making the
+  test able to fail is the implementer's job (common.md, Tests).
 - Every open question goes under Open questions. Never answer one with an invented constant.
 - `Unverified assumptions` lists each behavior of an external service, library, or platform the
   change relies on that unit tests can only fake: what a call returns, which header or etag form,

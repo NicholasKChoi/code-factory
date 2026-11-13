@@ -142,7 +142,9 @@ Always blocking, as `contract` and `test` findings:
   This includes tests the diff adds that you would otherwise file as a note: never downgrade one to a
   non-blocking note. A test that "rarely" or "may not" fail first cannot fail. The ticket prescribing
   it, an existing test with the same gap, or a mutation check that a different assertion caught do
-  not downgrade it; when the ticket itself dictates a test that cannot fail, the verdict is NEEDS_SPEC.
+  not downgrade it. A setup that cannot fail is the implementer's to fix (REQUEST CHANGES); the
+  verdict is NEEDS_SPEC only when the ticket's named case already holds at the base, so no setup
+  could make it fail.
   When your direction dictates a test or an assertion, name the production change it fails on
   (`file:line`, what to break), state a precondition under which the action can move the asserted
   value (not already at max scroll, not already the default), and give the value before and after.

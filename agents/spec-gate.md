@@ -62,9 +62,11 @@ working tree, which may be stale or hold owner edits.
    extends a hand-rolled validator over the threshold is a gap.
 13. **Correct as written.** What the ticket does dictate is right, not just precise. Every name,
    message, or doc sentence it quotes from current code matches the code at the base (or the
-   Depends-on tip). Each test or mutation criterion for new or changed behavior can fail: the code it
-   targets exists, the named test exercises it, and the case fails on the code before the change.
-   Check by reading the code, and run the existing check when it is cheap.
+   Depends-on tip). Each mutation criterion can fail: the code it mutates exists and the named test
+   or check exercises it. Check by reading the code, and run the existing check when it is cheap.
+   Do not check whether a test criterion's setup can fail; the implementer picks a setup that fails
+   and review enforces it. Flag a test criterion only when its case already holds at the base, so
+   no setup could make it fail.
 14. **No throwaway work.** The ticket does not rewrite or extend code that another open ticket in
    TASK-GRAPH.md or the milestone design removes or replaces. Overlap is a gap; propose merging the
    tickets or doing the removal first.
