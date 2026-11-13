@@ -74,6 +74,11 @@ board exist yet, so every question here is asked in chat. `PROJECT_DIR` is
    questions from Discord.
 4. **Commit** the state dir (`code-factory: new project <slug>`) and push if `pushState` is true.
    Then take the manager lock (manage.md Manager lock) and go on to stage 0 in this session.
+5. **First milestone discovery**, unless `REPO.md` `discovery.milestone` is `""`: launch the
+   `milestone` discovery scanner in the background (`discovery.md`, First runs) while stage 0 runs,
+   so its web research does not hold up the interview's follow-through. When it returns, file and
+   record its items (`discovery.md` steps 2 and 3); they are asked at the next triage, so ideas that
+   belong in M1 can still join its criteria.
 
 ## 0 criteria
 

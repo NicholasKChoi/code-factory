@@ -20,7 +20,9 @@ an issue number, a source link), the recommended pipeline (`standalone bug`, `st
 
 ## docs
 
-Window: `git log --name-only <last SHA>..origin/<baseBranch>` (the last 30 days on a first run).
+Window: `git log --name-only <last SHA>..origin/<baseBranch>`. On a first run (no last SHA), check
+the whole repo instead: every area in CONTEXT.md Component model and every top-level module with no
+design doc, and each existing doc against the code it describes.
 
 - For each changed path, find the docs that describe it: CONTEXT.md Design docs, READMEs in its
   directory or above, API references, docs that name its symbols (`grep`).
@@ -33,6 +35,9 @@ Window: `git log --name-only <last SHA>..origin/<baseBranch>` (the last 30 days 
 ## standalone
 
 Watermarks: `ci` (last run id checked), `issue` (highest issue number seen), `alerts` (last alert id).
+A first run has none: take the last 30 base-branch runs, every open issue, and every open alert,
+and also read the code for plain bugs (a wrong condition, an unhandled error on the main path)
+with the file and the evidence; later runs only look at what is new.
 
 - **CI on the base branch**: `gh run list -b <baseBranch> --limit 30 --json databaseId,conclusion,name,headSha,url`
   after the `ci` watermark. A check that fails on the base and was not fixed by a later run:

@@ -116,11 +116,11 @@ module when tests copy fakes, a duplicate checker (or its scope widened to the t
 when copies recur, a lint rule for a convention the checklist would otherwise state. A rule a tool
 enforces never needs restating to an agent.
 
-Never list existing defects in the checklist. A bug in the current code, a missing design doc, or a
-missing acceptance harness goes in `$FACTORY_DIR/BACKLOG.md` (heading `# Backlog`), one bullet each
-with the file and the evidence. `/code-factory:manage <slug>` turns these into tickets. When an area has
-no design doc, say so in its section and name the backlog item; do not tell review to bounce changes
-for the missing doc.
+Never list existing defects in the checklist. A missing acceptance harness and the best practices
+above go in `$FACTORY_DIR/BACKLOG.md` (heading `# Backlog`), one bullet each with the evidence. Do not
+hunt for bugs or missing docs here: the first discovery run (step 5) does, with its own agents. When
+an area has no design doc, say so in its section; do not tell review to bounce changes for the
+missing doc.
 
 ### Confirm
 
@@ -172,4 +172,16 @@ authenticated. Report what ran.
 git -C "$FACTORY_DIR" add -A && git -C "$FACTORY_DIR" commit -m "code-factory: init repo profile"
 ```
 
-Push the state branch if `pushState` is true. Then point the user at `/code-factory:manage <slug>` to start a project.
+Push the state branch if `pushState` is true.
+
+## 5. First discovery
+
+Run the `docs` and `standalone` discovery scanners once, as a baseline of the repo as it stands
+(`${CLAUDE_PLUGIN_ROOT}/pipelines/discovery.md`, First runs): launch both `code-factory:discovery`
+agents in parallel, then follow its steps 2 and 3, whether or not REPO.md `discovery` sets an
+interval for them. Skip a scanner the owner turned off (`""`) only if they say so now. The milestone
+scanner waits for a project's interview. Commit (`code-factory: first discovery`) and push if
+`pushState` is true.
+
+Show the items each scanner filed, grouped by recommended pipeline. They are triaged at the first
+`run` (Backlog intake). Then point the user at `/code-factory:manage <slug>` to start a project.

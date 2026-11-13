@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `/code-factory:init` ends with a first `docs` and `standalone` discovery run over the whole repo,
+  replacing the bugs and missing docs it listed by hand; a new project's interview starts the first
+  `milestone` scan. Discovery reports now live in `$FACTORY_DIR/discovery/`.
 - Discord slash commands `/bug`, `/chore`, and `/docs` file a tagged `BACKLOG.md` item for a served
   project (picked by name when the bot serves several) and, with `driveOnAnswer`, start a drive that
   picks it up. Owner only. The bot now needs the `applications.commands` scope.

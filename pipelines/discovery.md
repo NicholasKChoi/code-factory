@@ -27,7 +27,7 @@ $D record $FACTORY_DIR <scanner> [key=value ...]   # stamps the run time and bas
 1. Launch one `code-factory:discovery` per due scanner, in parallel, each with `FACTORY_DIR`, its
    scanner, its `discovery.json` entry (last run, base SHA, watermarks), `REPO.md`
    `discovery.maxItems` (default 5), and its report path
-   `$PROJECT_DIR/reports/discovery-<scanner>-<date>-<n>.md`. The milestone scanner takes the
+   `$FACTORY_DIR/discovery/<scanner>-<date>-<n>.md` (repo-level, like the backlog). The milestone scanner takes the
    `questionResearch` model (`opus` at `high`, else `sonnet`); the others use the agent's frontmatter
    model.
 2. For each item a scanner returns, skip it when a BACKLOG.md bullet, an open ticket, or an open
@@ -39,6 +39,11 @@ $D record $FACTORY_DIR <scanner> [key=value ...]   # stamps the run time and bas
    the next pass retries it.
 4. Commit (`code-factory: discover <scanners>`). Triage of the new items happens at the next `run`
    reconcile (Backlog intake), not here.
+
+**First runs** happen outside a drive: `/code-factory:init` runs `docs` and `standalone` once it has
+written REPO.md, as a baseline of the repo as it stands, and the milestone pipeline's stage `project`
+runs `milestone` once the interview has said what the product is for. Each follows steps 1 to 3 here;
+the scanner gets no last run, so it covers the whole repo instead of a window.
 
 Milestone items add scope, so they are always asked, even with `triage.auto`: they carry a link to
 the scanner's report, which holds the landscape and the case for each idea.
