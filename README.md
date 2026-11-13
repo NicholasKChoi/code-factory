@@ -4,6 +4,25 @@ A Claude Code plugin that takes a project from milestone to stacked draft PRs wi
 involvement. You set the purpose, invariants, and exit criteria, and answer questions from your
 phone; agents do the rest. PRs merge only when you merge them, or under `autoMerge` rules you set.
 
+Work moves through **pipelines**: each kind of work has a fixed path from the backlog to a PR, with
+its stages, agents, and the few points where only you can decide written down in advance. Because
+the path is fixed, a headless run can carry work from stage to stage on its own and stop only where
+a pipeline says you are needed. Even then it asks on Discord and keeps going on everything else.
+Agents grade their own confidence, and confident work goes ahead without asking.
+
+- **milestone**: new behavior. You confirm the exit criteria; designer fixes the module seams and
+  contracts, and planner breaks the milestone into tickets.
+- **debug**: a bug whose cause is unknown. debugger tests hypotheses one pass at a time, asking you
+  for a repro step only when it cannot get the evidence itself, and hands the confirmed cause on as
+  a fix ticket.
+- **standalone**: a bug with a plain cause, or a chore that changes nothing you see. It goes
+  straight to a ticket.
+- **docs**: a doc that is missing or no longer matches the code. The docs agent writes it in place
+  of the implementer.
+
+discovery feeds all of them on a schedule, finding stale docs, failing CI, open issues, and product
+ideas nobody filed.
+
 ```mermaid
 flowchart LR
   DI[discovery] --> BL[(backlog)]
@@ -24,11 +43,16 @@ rework and review comments, then you decide which fixes to the factory, repo rul
 apply. Questions along the way (triage, criteria, design, review stops) reach you on Discord.
 
 Steps 1 to 7 each pass or send work back: spec-gate returns an unclear ticket to step 1, review and
-acceptance-test return defects to step 3. Steps 6 and 7 run once per batch of tickets. suite runs the repo's full CI-parity unit suite
-on the top of the stack, so a change that breaks a test in a package its author never ran is caught before
-tech-lead
-opens the PRs. Elided: research drafts each question you answer, rebase keeps PR stacks current, and
-simplify trims each batch before suite. [docs/guide.md](docs/guide.md) has the full flow.
+acceptance-test return defects to step 3. Steps 6 and 7 run once per batch of tickets. suite runs
+the repo's full CI-parity unit suite on the top of the stack, so a change that breaks a test in a
+package its author never ran is caught before tech-lead opens the PRs. Elided: research drafts each
+question you answer, rebase keeps PR stacks current, and simplify trims each batch before suite.
+
+All factory state (the backlog, tickets, task graph, questions, and run logs) lives on an orphan
+`code-factory-state` branch of your repo, cloned on its own at `.claude/code-factory`. State commits
+never touch code branches or PR diffs, and the state travels with the repo. The
+[detailed flow](docs/guide.md#flow) shows every step and who runs it: headless, on Discord, or at a
+terminal.
 
 ## Install
 
