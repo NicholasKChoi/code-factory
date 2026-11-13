@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Schedules discovery scanners (pipelines/discovery.md) per repo, from REPO.md `discovery` and
+# <state dir>/discovery.json.
+# Usage: discovery.sh due <state dir>      prints each due scanner; exit 0 when any is due, 1 when none
+#        discovery.sh record <state dir> <scanner> [key=value ...]
+#                                          stamps the scanner's run time and base SHA, and merges
+#                                          the watermarks given
+# A scanner is due when its interval (e.g. 24h, 7d; "" or a missing block: off) has passed since its
+# last run. `docs` is due only when the base branch moved since its last run too.
+set -euo pipefail
+
+cmd=${1:?usage: discovery.sh due|record <state dir> ...}
+dir=${2:?usage: discovery.sh due|record <state dir> ...}
+repo=$(bash "$(dirname "${BASH_SOURCE[0]}")/code-repo.sh" "$dir")
+base=$(sed -n 's/^baseBranch:[[:space:]]*\([^[:space:]#]*\).*/\1/p' "$dir/REPO.md" | head -1)
+base=${base:-main}
+if [[ $cmd == due ]]; then git -C "$repo" fetch -q origin "$base" 2>/dev/null || true; fi
+sha=$(git -C "$repo" rev-parse -q --verify "origin/$base" 2>/dev/null ||
+      git -C "$repo" rev-parse -q --verify "$base" 2>/dev/null || echo "")
+shift 2
+python3 - "$cmd" "$dir" "$sha" "$@" <<'PY'
+import json, os, re, sys, time
+cmd, d, sha, args = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]
+path = os.path.join(d, "discovery.json")
+try:
+    state = json.load(open(path))
+except (FileNotFoundError, ValueError):
+    state = {}
+
+def settings():
+    out, inside = {}, False
+    for line in open(os.path.join(d, "REPO.md")):
+        if re.match(r"^discovery:\s*(#.*)?$", line):
+            inside = True
+        elif inside and re.match(r"^\S", line):
+            break
+        elif inside:
+            m = re.match(r"^\s+(\w+):\s*(\"[^\"]*\"|[^\s#]*)", line)
+            if m:
+                out[m.group(1)] = m.group(2).strip('"')
+    return out
+
+def seconds(v):
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)([mhdw])", v or "")
+    return float(m.group(1)) * {"m": 60, "h": 3600, "d": 86400, "w": 604800}[m.group(2)] if m else None
+
+if cmd == "due":
+    conf, now, due = settings(), time.time(), []
+    for scanner in ("docs", "standalone", "milestone"):
+        every = seconds(conf.get(scanner))
+        if every is None:
+            continue
+        last = state.get(scanner, {})
+        if now - last.get("at", 0) < every:
+            continue
+        if scanner == "docs" and last.get("sha") and last["sha"] == sha:
+            continue
+        due.append(scanner)
+    if due:
+        print("\n".join(due))
+    sys.exit(0 if due else 1)
+elif cmd == "record":
+    if not args or args[0] not in ("docs", "standalone", "milestone"):
+        sys.exit("usage: discovery.sh record <state dir> docs|standalone|milestone [key=value ...]")
+    entry = state.setdefault(args[0], {})
+    entry.update(at=int(time.time()), date=time.strftime("%Y-%m-%dT%H:%M:%S%z"), sha=sha)
+    for kv in args[1:]:
+        k, sep, v = kv.partition("=")
+        if not sep:
+            sys.exit("not key=value: " + kv)
+        entry.setdefault("marks", {})[k] = v
+    with open(path + ".tmp", "w") as f:
+        json.dump(state, f, indent=2, sort_keys=True)
+        f.write("\n")
+    os.replace(path + ".tmp", path)
+else:
+    sys.exit("unknown command: " + cmd)
+PY

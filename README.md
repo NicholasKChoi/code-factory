@@ -119,11 +119,21 @@ you in a session.
 | milestone | new behavior: project interview, criteria, design, plan, tickets | `manage <new slug>`, `manage milestone <id>`, `(milestone)` backlog items |
 | standalone | bugs and chores outside milestones | `(standalone bug)` / `(standalone chore)` backlog items, a confirmed debug cause |
 | debug | bugs with an unknown cause | `manage debug <bug>`, `(debug)` backlog items |
+| docs | docs missing or out of date with the code | `(docs)` backlog items |
 | retro | improving the factory from delivery history | `manage retro`, at milestone close |
 
 Pipelines pull their tagged `BACKLOG.md` items on their own: tag a bullet to start work, or answer
 the triage question the factory asks for each untagged one (`REPO.md` `triage.auto: true` tags them
 with its recommendation instead). All of them end in the same delivery gates.
+
+Work nobody filed is found by **discovery** (`pipelines/discovery.md`), the first stage of the docs,
+standalone, and milestone pipelines. Three scanners run on a schedule set in `REPO.md` `discovery`:
+`docs` (daily, after merges: docs the code no longer matches), `standalone` (daily: base-branch CI
+failures, open issues, dependency alerts, new TODOs, lint drift), and `milestone` (weekly: web
+research into where the product stands in its field, proposing milestone-sized ideas, which are
+always put to you). Each files at most `maxItems` backlog items per run. `next` runs the due ones
+first; with `driveOnAnswer: true`, the question bot checks hourly and starts a drive when one is due,
+so discovery keeps running with no terminal open. `manage discover [<scanner>]` runs them by hand.
 
 ### Agents
 
@@ -134,6 +144,7 @@ with its recommendation instead). All of them end in the same delivery gates.
 | ticket | writes or re-specs one ticket |
 | spec-gate | readiness check before code |
 | implementer | one ticket, unit tests, clean build/lint/codegen |
+| docs | one Docs ticket: brings docs in line with the code, no code changes |
 | review | contract and invariants, linter, review bot, rules, conventions, correctness |
 | acceptance-test | harness tests for the acceptance criteria |
 | suite | full CI-parity unit suite |
@@ -141,6 +152,7 @@ with its recommendation instead). All of them end in the same delivery gates.
 | babysitter | classifies a red CI run: rerun a flake, push a mechanical fix, or escalate (off with `babysit: false`) |
 | rebase | cascades a rebase up a stack and repairs PR bases, footers, or native stack links |
 | retro | history mining and improvement proposals |
+| discovery | one scheduled scanner (docs, standalone, or milestone) proposing backlog items with evidence |
 | research | options and a recommendation for one owner question, at the `REPO.md` `questionResearch` depth |
 | debugger | one pass of `debug` on a bug with an unknown cause: hypotheses, failing tests, diagnostic `debug/<id>` preview branches, owner repro steps via the board |
 

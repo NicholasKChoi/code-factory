@@ -1,12 +1,13 @@
 # <ID>: <imperative title>
 
-- **Type**: Feature | Bug | Chore
+- **Type**: Feature | Bug | Chore | Docs
   <!-- Feature: new behavior a milestone plans. Bug: behavior the owner sees is wrong. Chore: no
-       behavior the owner sees changes (dependencies, types, test hygiene, cleanup, doc wording).
+       behavior the owner sees changes (dependencies, types, test hygiene, cleanup). Docs: only docs
+       change, to match the code (pipelines/docs.md); the docs agent writes it.
        A split ticket keeps its parent's type. -->
 - **Component**: <one of PROJECT.md components>
 - **Milestone**: <M1, or none>
-  <!-- none makes the ticket standalone (pipelines/standalone.md): a Bug is always none, a
+  <!-- none makes the ticket standalone (pipelines/standalone.md): a Bug or Docs is always none, a
        Feature never is, and a Chore names a milestone only when it covers one of its criteria. The
        criteria a ticket covers live in its TASK-GRAPH.md row. -->
 - **Priority**: blocker | high | medium | low

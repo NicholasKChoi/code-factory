@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Docs pipeline (`pipelines/docs.md`): `(docs)` backlog items become `Type: Docs` tickets that the
+  new `docs` agent writes in place of the implementer, then go through the standalone gates (review
+  checks each changed sentence against the code). Triage gains `E) docs`; drop moves to `F`. Retro
+  files doc fixes in the code repo as `(docs)` items.
+- Discovery (`pipelines/discovery.md`, `manage discover`): scheduled scanners file backlog items
+  nobody wrote. `docs` finds docs that merges made stale, `standalone` reads base-branch CI, issues,
+  dependency alerts, new TODOs, and lint drift, and `milestone` researches where the product stands
+  in its field and proposes milestones, always asked. Intervals in `REPO.md` `discovery` (migration
+  003), schedule in `discovery.json` via `scripts/discovery.sh`. `next` runs due scanners first; the
+  question bot checks hourly and starts a drive for a due repo whose project has `driveOnAnswer`.
 - `/code-factory:manage <slug>` on a slug with no project starts it (milestone stage `project`);
   `/code-factory:new-project` is now an alias for it and goes away next release.
 - `manage plan` is gone. `run`'s reconcile now archives retired rows and prunes PROJECT.md

@@ -9,6 +9,7 @@ CONFIRMED verdict (`debug.md`), which enters at `ticket` with the RCA as its sou
 
 | stage | agents | owner questions | drive |
 |-------|--------|-----------------|-------|
+| discover | discovery (`standalone`; `discovery.md`) | none; its items get triage | runs |
 | ticket | ticket | the ticket's open questions | runs |
 | delivery | the gates (manage.md Gate order) | per gate | runs |
 

@@ -1,6 +1,6 @@
 ---
 description: Run a code-factory project - plan milestones into tickets, drive tickets through the spec, implementation, review, and test gates to stacked draft PRs, babysit CI, and run retros that improve the factory.
-argument-hint: "[<slug>] [next | run | drive [once] | status | milestone <id> | debug <bug> | babysit <PR> | retro]"
+argument-hint: "[<slug>] [next | run | drive [once] | status | discover [<scanner>] | milestone <id> | debug <bug> | babysit <PR> | retro]"
 ---
 
 # code-factory: manager
@@ -117,7 +117,12 @@ follow it as part of this command.
 | milestone | `milestone.md` | `(milestone)` | `manage <new slug>` (stage `project`); `milestone <id>` | milestone close |
 | standalone | `standalone.md` | `(standalone bug)`, `(standalone chore)` | `run` step 0; a debug CONFIRMED | the ticket merges |
 | debug | `debug.md` | `(debug)` | `debug <bug>` | CONFIRMED (to standalone), or escalated |
+| docs | `docs.md` | `(docs)` | `run` step 0 | the ticket merges |
 | retro | `retro.md` | none | `retro`, which `next` picks at milestone close | proposals applied |
+
+The docs, standalone, and milestone pipelines start with a shared `discover` stage
+(`${CLAUDE_PLUGIN_ROOT}/pipelines/discovery.md`): scheduled scanners that file backlog items nobody
+wrote, at most once per `REPO.md` `discovery` interval.
 
 Each stage table's `drive` column says what a drive pass does there: `runs`; `board`, which runs
 when `questionBoard` is true and otherwise ends the drive; or `interactive`, which ends the drive
@@ -132,23 +137,24 @@ out-of-scope findings (a bug, missing test, or follow-up outside its ticket), ap
 as a bullet with the file, the evidence, and the reporting ticket, unless a ticket or backlog bullet
 already covers it.
 
-A tag assigns an item to a pipeline: `(milestone)`, `(standalone bug)`, `(standalone chore)`, or
-`(debug)`, written at the start of the bullet; a tag elsewhere in its first line counts too. Each
+A tag assigns an item to a pipeline: `(milestone)`, `(standalone bug)`, `(standalone chore)`,
+`(debug)`, or `(docs)`, written at the start of the bullet; a tag elsewhere in its first line counts too. Each
 pipeline's first stage pulls its tagged items without asking, so the owner can start work by tagging
 an item by hand. An untagged item only gets the triage question.
 
 **Triage**: each untagged item gets one owner question,
-`A) standalone bug | B) standalone chore | C) debug: cause unknown | D) milestone | E) drop`, with a
-recommendation: a bug when behavior the owner sees is wrong and the cause is plain, debug when the
+`A) standalone bug | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop`,
+with a recommendation: a bug when behavior the owner sees is wrong and the cause is plain, debug when the
 cause is unknown (above all a bug seen only in a deployed environment), a chore when no visible
-behavior changes, milestone when it adds behavior or needs a design. A or B also recommends a
+behavior changes, milestone when it adds behavior or needs a design, docs when only a doc is missing or wrong. A or B also recommends a
 Priority (ticket template). With `questionBoard` true, `run` files them at its reconcile; otherwise
-`run` asks them in an interactive session (a drive pass leaves them), and the milestone pipeline's stage 0 asks them. An answer A to D writes its tag at the start of
-the bullet (A or B adds `Priority: <p>` after it); E deletes the item. The item's pipeline then pulls
-it: standalone at the next `run`, debug at the next `next`, milestone at its stages 0 and 2.
+`run` asks them in an interactive session (a drive pass leaves them), and the milestone pipeline's stage 0 asks them. An answer A to E writes its tag at the start of
+the bullet (A or B adds `Priority: <p>` after it); F deletes the item. The item's pipeline then pulls
+it: standalone and docs at the next `run`, debug at the next `next`, milestone at its stages 0 and 2.
 
 With `REPO.md` `triage.auto: true`, tag each untagged item with the recommendation instead of
-asking, and log `triage: <item> -> <tag> (auto)`. A drop recommendation is still asked.
+asking, and log `triage: <item> -> <tag> (auto)`. A drop recommendation is still asked, and so is
+every item the milestone discovery scanner filed (it adds scope).
 
 ## Talking to the user
 
@@ -367,7 +373,7 @@ Rules:
 - A standalone task never stacks, so a fix merges without waiting on feature review: it is `ready` only
   when every `dependsOn` is `integrated`, its PR bases on the base branch, and a batch never mixes
   standalone and milestone tasks.
-- **Chore budget**: a standalone Chore at `ready` waits while the open PRs that wait on a human (each
+- **Chore budget**: a standalone Chore or Docs ticket at `ready` waits while the open PRs that wait on a human (each
   `in_review` or `awaiting_merge` row whose PR does not qualify for Auto-merge; with `maxMergeRisk`
   empty, every one) number `REPO.md` `choreBudget` (default 2) or more. Log
   `chore-budget: <id> waits (<n> PRs on the owner)`. Bugs and features do not wait on it.
@@ -377,7 +383,7 @@ Rules:
 | status in | gate (agent) | pass → | other outcomes |
 |-----------|--------------|--------|----------------|
 | `draft`, `needs_spec` after re-spec | spec-gate | `spec_ready` | NEEDS_SPEC → re-spec or owner |
-| `ready`, `rework` | implementer | `needs_review` | `bounced`, `needs_spec`, `blocked` (missing prerequisite) |
+| `ready`, `rework` | implementer (docs for a Docs ticket) | `needs_review` | `bounced`, `needs_spec`, `blocked` (missing prerequisite) |
 | `needs_review` | review | `reviewed` | REQUEST CHANGES → rework; NEEDS_SPEC; BLOCKER → `blocked` |
 | `reviewed` | acceptance-test | `tested` | impl-defect → rework; spec-gap → needs_spec; BLOCKER → `blocked` |
 | batch of `tested` | simplify, suite, tech-lead | `in_review` (draft PRs) | see Batch gate |
@@ -541,7 +547,8 @@ pipeline has any.
    - A `reports/*-rca.md` has Status `investigating`, or `waiting` on board items now answered:
      `debug <id>`.
    - A `(debug)` item in `BACKLOG.md`: `debug <item>`, for the first one.
-   - A `(standalone bug)` or `(standalone chore)` item in `BACKLOG.md`, a standalone row
+   - `discovery.sh due $FACTORY_DIR` exits 0: `discover` (pipelines/discovery.md).
+   - A `(standalone bug)`, `(standalone chore)`, or `(docs)` item in `BACKLOG.md`, a standalone row
      (`milestone=none`) in a gate-eligible status, or a pending `tested` standalone batch: `run`.
    - No active milestone: take no lock, say so, point the owner at `/code-factory:manage <new slug>` or
      adding a milestone to `MILESTONES.md`, and stop.
@@ -588,7 +595,9 @@ One pass over every gate, in this order, launching each gate's eligible tasks in
    each untagged item not already on the board; never wait on one. With neither, an interactive
    session asks them in chat and a drive pass leaves them. Then run the standalone
    pipeline's ticket stage (`${CLAUDE_PLUGIN_ROOT}/pipelines/standalone.md`) for every
-   `(standalone bug)` and `(standalone chore)` item, so their rows reach spec-gate this pass.
+   `(standalone bug)` and `(standalone chore)` item, and the docs pipeline's
+   (`${CLAUDE_PLUGIN_ROOT}/pipelines/docs.md`) for every `(docs)` item, so their rows reach spec-gate
+   this pass.
 1. spec-gate on `draft` and re-specced `needs_spec` tasks.
 2. implementer on the ready set (one per task, each in its own worktree).
 3. review on `needs_review`.
@@ -613,6 +622,7 @@ would run ends the drive: its `drive` column (Pipelines) says `interactive`, or 
 |------|-------|-------|
 | `run` | standalone ticket, delivery | runs |
 | `debug <id>` or `debug <item>` | debug open, pass | runs |
+| `discover` | discover | runs |
 | `milestone <id>` resuming `checkpoint.json` `milestone` | its recorded stage | runs |
 | `milestone <id>` covering a `code` criterion of a milestone that already has graph rows | `1 design` or `2 plan` | runs |
 | `milestone <id>` for a milestone with no graph rows and no `checkpoint.json` record (starting it) | `0 criteria` (`board`) | `questionBoard` true: runs; false: terminal: **new milestone** |
@@ -751,6 +761,11 @@ On GREEN, merge the PR if it qualifies under Auto-merge. Otherwise never merge o
 Run the retro pipeline (`${CLAUDE_PLUGIN_ROOT}/pipelines/retro.md`). Recommend it when a task hits
 its cap and at milestone close. Every stage is interactive: in a drive pass, do not run it.
 
+## Mode: `discover [<scanner>]`
+
+Run the discover stage (`${CLAUDE_PLUGIN_ROOT}/pipelines/discovery.md`): every due scanner, or the one
+named.
+
 ## Mode: `debug <bug>`
 
 Run the debug pipeline (`${CLAUDE_PLUGIN_ROOT}/pipelines/debug.md`) on `<bug>`: a BACKLOG.md entry
@@ -761,7 +776,8 @@ Run the debug pipeline (`${CLAUDE_PLUGIN_ROOT}/pipelines/debug.md`) on `<bug>`: 
 Read-only: graph table, ready set, standalone rows, backlog items by pipeline tag and untagged, open human-stops, milestone
 coverage, a milestone pipeline in
 progress (`checkpoint.json` `milestone`: its stage and the `Q<n>` it waits on), retire-eligible rows,
-retro due. Milestone coverage: for each criterion of the active milestone, its covering tickets and
+retro due, and each discovery scanner's last run (`discovery.json`) and whether it is due
+(`discovery.sh due`). Milestone coverage: for each criterion of the active milestone, its covering tickets and
 their status; flag criteria with no ticket, and `ops`/`evidence` criteria with no owner action recorded.
 Change nothing.
 

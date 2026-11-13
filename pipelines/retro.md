@@ -27,7 +27,8 @@ Intake: none. `next` picks `retro` at milestone close; recommend it when a task 
    - **project** and **repo** layers, approved: edit the files in the state dir (or a style source,
      lint config, or exemplar in the code repo, which goes through a normal ticket and PR).
    - **repo** layer, auto-filed: add a `BACKLOG.md` item (manage.md Backlog intake) with the file,
-     the exact edit, the evidence, and `retro <date>, <confidence>`. Log `retro-backlog: <title>`.
+     the exact edit, the evidence, and `retro <date>, <confidence>`, tagged `(docs)` when the edit is
+     to a doc in the code repo (docs pipeline). Log `retro-backlog: <title>`.
    - **engine** layer, approved or auto-filed: file the report's issue draft:
      `gh issue create -R <repo> --title "<title>" --body-file <draft>`, where `<repo>` is the
      `OWNER/REPO` of `git -C ${CLAUDE_PLUGIN_ROOT} remote get-url origin` and is

@@ -28,6 +28,8 @@ ENV_DEFAULT = "~/.config/code-factory/discord.env"
 STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME", "~/.local/state"), "code-factory")
 log = logging.getLogger("code-factory-bot")
 DRIVE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "drive-loop.sh")
+DISCOVERY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "discovery.sh")
+DISCOVERY_CHECK = 3600  # seconds between checks for due discovery scanners
 
 
 def load_env(path):
@@ -95,6 +97,42 @@ def answered_in(board):
     return answered
 
 
+def discovery_projects(boards):
+    """One opted-in project per state dir: the boards whose project has driveOnAnswer, first per repo."""
+    seen, out = set(), []
+    for b in boards:
+        project = os.path.dirname(b)
+        factory = os.path.dirname(os.path.dirname(project))
+        if factory not in seen and drive_on_answer(project):
+            seen.add(factory)
+            out.append((factory, project))
+    return out
+
+
+async def discovery_loop(boards, interval=DISCOVERY_CHECK):
+    """Starts a drive loop for a repo whose discovery scanners are due, so discovery runs on its
+    schedule with no answer to trigger it. The pass's own `next` pick runs the scanners."""
+    while True:
+        for factory, project in discovery_projects(boards):
+            try:
+                proc = await asyncio.create_subprocess_exec(
+                    "bash", DISCOVERY, "due", factory,
+                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+                due = (await proc.communicate())[0].decode().split()
+                if proc.returncode != 0 or not due:
+                    continue
+                with open(os.path.join(os.path.expanduser(STATE_DIR), "drive-loop.log"), "a") as out:
+                    out.write("%s discovery due (%s): drive-loop %s\n"
+                              % (time.strftime("%Y-%m-%d %H:%M:%S"), " ".join(due), project))
+                    out.flush()
+                    await asyncio.create_subprocess_exec("bash", DRIVE, project, stdout=out,
+                                                         stderr=out, start_new_session=True)
+                log.info("discovery due for %s: %s", factory, " ".join(due))
+            except Exception:
+                log.exception("discovery check failed for %s", factory)
+        await asyncio.sleep(interval)
+
+
 def main(argv):
     if not argv:
         print(__doc__.strip(), file=sys.stderr)
@@ -149,6 +187,7 @@ def main(argv):
             await sync.start()
             tasks.append(asyncio.create_task(watch(sync)))
             log.info("watching %s as %s", b, label)
+        tasks.append(asyncio.create_task(discovery_loop(boards)))
 
     client.event(router.on_message)
     client.event(router.on_interaction)

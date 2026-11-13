@@ -1,0 +1,44 @@
+# Stage: discover
+
+The first stage of the docs, standalone, and milestone pipelines: a scheduled scan that finds work
+nobody filed and adds it to `$FACTORY_DIR/BACKLOG.md`. It never makes tickets or changes code; what
+it files goes through Backlog intake (manage.md) like any other item.
+
+| scanner | pipeline | looks at | files | default interval |
+|---------|----------|----------|-------|------------------|
+| `docs` | docs | merges since its last run, against CONTEXT.md Design docs and the docs that cover the changed paths | `(docs)` items | `24h` |
+| `standalone` | standalone, debug | base-branch CI, open GitHub issues, dependency alerts, new TODO/FIXME/HACK in merged diffs, lint or type warnings | untagged items with a recommendation | `24h` |
+| `milestone` | milestone | the product (every PROJECT.md purpose, MILESTONES.md, CONTEXT.md, the code repo's README) against its field: comparable products, standards, user expectations, trends | untagged items, always asked | `7d` |
+
+Each scanner runs at most once per its interval (`REPO.md` `discovery.<scanner>`; `""` turns it off),
+and `docs` only when the base branch moved since its last run. Scanners share one schedule per repo,
+whichever project runs them, recorded in `$FACTORY_DIR/discovery.json`:
+
+```bash
+D="bash ${CLAUDE_PLUGIN_ROOT}/scripts/discovery.sh"
+$D due $FACTORY_DIR                         # prints each due scanner; exit 0 when any is due, 1 when none
+$D record $FACTORY_DIR <scanner> [key=value ...]   # stamps the run time and base SHA, plus watermarks
+```
+
+## Mode: `discover [<scanner>]`
+
+`next` picks it when `$D due` exits 0. With a scanner named, run only that one, due or not.
+
+1. Launch one `code-factory:discovery` per due scanner, in parallel, each with `FACTORY_DIR`, its
+   scanner, its `discovery.json` entry (last run, base SHA, watermarks), `REPO.md`
+   `discovery.maxItems` (default 5), and its report path
+   `$PROJECT_DIR/reports/discovery-<scanner>-<date>-<n>.md`. The milestone scanner takes the
+   `questionResearch` model (`opus` at `high`, else `sonnet`); the others use the agent's frontmatter
+   model.
+2. For each item a scanner returns, skip it when a BACKLOG.md bullet, an open ticket, or an open
+   board item already covers it; otherwise append it to BACKLOG.md with its source
+   (`discovery <scanner> <date>`) and evidence. A `docs` item carries its `(docs)` tag; the others
+   go in untagged, with the scanner's recommended pipeline, so the triage question carries it.
+3. `$D record $FACTORY_DIR <scanner> <watermarks the scanner reported>`, for each scanner that
+   returned a report, including one that found nothing. A scanner that failed is not recorded, so
+   the next pass retries it.
+4. Commit (`code-factory: discover <scanners>`). Triage of the new items happens at the next `run`
+   reconcile (Backlog intake), not here.
+
+Milestone items add scope, so they are always asked, even with `triage.auto`: they carry a link to
+the scanner's report, which holds the landscape and the case for each idea.

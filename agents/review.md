@@ -91,6 +91,9 @@ By ticket Type:
   names, and structure may). Either one is a `contract` finding; when the change cannot be made
   without it, NEEDS_SPEC: it is not a Chore. acceptance-test does not run on a Chore, so this check
   stands in for it.
+- **Docs**: the diff changes only docs (and generated API docs). Read every changed sentence
+  against the code at the branch tip; one the code does not make true, or that says more than it
+  does, is a `contract` finding. A code change in the diff is a `contract` finding.
 
 ## 2. Linter
 

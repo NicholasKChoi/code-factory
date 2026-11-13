@@ -51,7 +51,8 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
 - Every scope line is grounded in something you saw: a file, a failing test, a design-doc statement.
 - `Type` and `Milestone` come from the manager (the template defines them). A split keeps the
   parent's type. A Chore changes no behavior the owner sees: Scope states that, and a criterion says
-  pre-existing tests keep their assertions. A standalone ticket (Milestone `none`) that would exceed ~400
+  pre-existing tests keep their assertions. A Docs ticket names each doc it touches, the code each
+  describes (`file:symbol`), and each claim to fix or add; it changes no code. A standalone ticket (Milestone `none`) that would exceed ~400
   lines or needs a design decision is not a standalone ticket: report it instead of writing it, so the
   owner can plan it in a milestone.
 - Name code by file and symbol (function, type, constant), never by line number. Code that a Depends
