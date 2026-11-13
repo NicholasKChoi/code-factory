@@ -1,5 +1,5 @@
 ---
-description: Set up code-factory for the current repo - create the state worktree and draft REPO.md from the repo's own build, CI, lint, and style files.
+description: Set up code-factory for the current repo - create the state dir and draft REPO.md from the repo's own build, CI, lint, and style files.
 argument-hint: "[state-dir]"
 ---
 
@@ -15,10 +15,18 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/init-state.sh" "$FACTORY_DIR"
 ```
 
 The default state dir is `<repo>/.claude/code-factory`, inside the repo so sandboxed sessions can write and
-commit to it; `init-state.sh` adds it to `.git/info/exclude`. If `locate.sh` returned a legacy
-`<repo-parent>/<repo-name>-factory` dir, offer to move it in, with the user running it themselves
-(it writes outside the sandbox): `! git worktree move <legacy-dir> <repo>/.claude/code-factory`, then rerun
-`init-state.sh` for the exclude entry.
+commit to it; `init-state.sh` adds it to `.git/info/exclude`. It is a standalone clone of the
+`code-factory-state` branch with the code repo's origin, not a worktree: a worktree's gitdir lives in
+the code repo's `.git/worktrees/`, which a sandbox may mount read-only.
+
+If `init-state.sh` printed `worktree:`, the state dir was made by an older version. Convert it in
+place (state files, uncommitted changes, and task worktrees stay put):
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/migrate-state.sh" "$FACTORY_DIR"`. If it prints a `cleanup:`
+command, give it to the user to run from a normal shell.
+
+If `locate.sh` returned a legacy `<repo-parent>/<repo-name>-factory` dir, offer to move it in, with the
+user running it themselves (it writes outside the sandbox): `! git worktree move <legacy-dir>
+<repo>/.claude/code-factory`, then rerun `init-state.sh` and `migrate-state.sh`.
 
 Arguments: `$ARGUMENTS`. If a state dir was given and it is not the default, tell the user that other
 sessions find it only through `CODE_FACTORY_DIR` or `.claude/code-factory.json`

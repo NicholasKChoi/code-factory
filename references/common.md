@@ -71,6 +71,10 @@ the manager's session, and the whole run waits on it. Shape every call so it pas
 - Work only inside your own worktree. Never `cd` into or write to the main checkout or another agent's
   worktree. A stray reset in a shared checkout destroys uncommitted work.
 - A worktree remove or prune that fails with EBUSY or EROFS is deferred cleanup, not an issue; note the path and continue.
+- A commit, add, or checkout in a worktree that fails with `Read-only file system` on a path under
+  `.git/worktrees/` means this sandbox cannot write that worktree's gitdir (it was made in an earlier
+  session). Do not retry, recreate the branch, or copy the work elsewhere: stop and report the exact
+  command and error, so the manager logs it and puts it under Needs you.
 - Create task worktrees with absolute paths under `$FACTORY_DIR/<worktreeRoot from REPO.md>/`.
 - Branches are often checked out in other worktrees. When you only need to read or rebase one, use
   `git checkout --detach origin/<branch>` instead of checking it out by name.

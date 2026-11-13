@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The state dir is now a standalone clone of `code-factory-state` (origin: the code repo's origin)
+  instead of a git worktree, whose gitdir under `.git/worktrees/` a sandbox can mount read-only so
+  state commits fail (#24). `/code-factory:init` converts an existing worktree in place with
+  `scripts/migrate-state.sh`, keeping uncommitted state and task worktrees. A state or task-worktree
+  commit that still fails with `Read-only file system` is reported under Needs you with the command
+  to run, not retried.
 - Work is organized into pipelines (`pipelines/`): milestone, standalone, debug, and retro. Each file
   holds the pipeline's stages, agents, owner questions, and what a drive does at each stage
   (`runs`, `board`, `interactive`); `manage.md` keeps the shared delivery gates and points each mode

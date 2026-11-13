@@ -192,6 +192,12 @@ agent did its work, workarounds, and cleanup belong in Factory issues or the log
 After each wave or mode, commit the state dir with a message naming what changed, and push the state
 branch when `pushState` is true. Never put a PR number in a commit message.
 
+If the state commit fails with `Read-only file system` and `$FACTORY_DIR/.git` is a file, the state
+dir is an old-style worktree the sandbox cannot commit to. Do not retry or work around it: log an
+`issue:` line, and put under Needs you the command that converts it
+(`bash ${CLAUDE_PLUGIN_ROOT}/scripts/migrate-state.sh <state dir>`, from `/code-factory:init`). The
+state stays uncommitted on disk until then.
+
 ## Owner questions
 
 Before asking the owner anything, sort each question:

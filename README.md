@@ -45,7 +45,7 @@ Claude Code.
 ## Quick start
 
 ```
-/code-factory:init                 # once per repo: state worktree + REPO.md from your build/CI/style files
+/code-factory:init                 # once per repo: state dir + REPO.md from your build/CI/style files
 /code-factory:new-project payments # interview, scaffold, then start milestone 1
 /code-factory:manage payments drive
 ```
@@ -60,9 +60,10 @@ Claude Code.
 | Repo | state dir: `REPO.md`, `CONTEXT.md`, `INVARIANTS.md`, `spec-checklist.md`, `LESSONS.md`, `BACKLOG.md` | commands, review bot, style sources, CI notes, and what is true of the code whichever project touches it |
 | Project | state dir: `projects/<slug>/` | one work stream: purpose, decisions, open questions, milestones, graph, tickets, retros |
 
-The plugin holds no state. Each repo's state lives on an orphan branch (`code-factory-state`) checked out
-as a worktree at `<repo>/.claude/code-factory` (listed in `.git/info/exclude`), so state commits never touch
-code branches or PR diffs, and sandboxed sessions can write to it. Task worktrees go
+The plugin holds no state. Each repo's state lives on an orphan branch (`code-factory-state`), cloned
+on its own at `<repo>/.claude/code-factory` (listed in `.git/info/exclude`), so state commits never touch
+code branches or PR diffs, and sandboxed sessions can commit to it. A state dir made as a worktree by
+an older version is converted by `/code-factory:init` (`scripts/migrate-state.sh`). Task worktrees go
 under the state dir's `worktrees/` (gitignored).
 
 State dir resolution: `$CODE_FACTORY_DIR`, then `stateDir` in `<repo>/.claude/code-factory.json`
