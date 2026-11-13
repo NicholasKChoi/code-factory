@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `/code-factory:upgrade` brings a repo's state up to the installed plugin: it runs the pending
+  `migrations/` in order, records `stateVersion` in `REPO.md`, and commits. The manager checks the
+  version at start and stops when a required migration is pending. Migrations so far: 001 converts
+  the state dir to a clone (required), 002 adds `triage.auto`.
+- `scripts/code-repo.sh` finds the code repo from a state dir clone (its `code-factory.repo`
+  config); `locate.sh`, `lock.sh`, and `drive-loop.sh` use it, since the clone's own git dir no
+  longer leads back to the code repo.
 - The state dir is now a standalone clone of `code-factory-state` (origin: the code repo's origin)
   instead of a git worktree, whose gitdir under `.git/worktrees/` a sandbox can mount read-only so
   state commits fail (#24). `/code-factory:init` converts an existing worktree in place with

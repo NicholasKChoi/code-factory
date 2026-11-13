@@ -9,6 +9,9 @@
   committing.
 - When a change alters a `REPO.md` field or section format, grep `agents/` and `commands/` for every
   reader of it and update them in the same commit.
+- When a change alters a `REPO.md` field, a state file format, or the state dir layout, add a
+  migration in `migrations/` and bump `stateVersion` in `templates/REPO.md` (commands/upgrade.md,
+  Writing a migration).
 - Add each change to `## Unreleased` in `CHANGELOG.md`.
 - Refer to plugin files as `${CLAUDE_PLUGIN_ROOT}/...` in commands and agents, never by absolute path.
 - Plugin fixes often start from a session in another repo. Transcripts live at

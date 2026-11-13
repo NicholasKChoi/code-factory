@@ -5,8 +5,7 @@
 # when it exists and the in-repo one does not; /code-factory:init offers to move it.
 set -euo pipefail
 
-common_dir=$(git rev-parse --path-format=absolute --git-common-dir)
-repo_root=$(dirname "$common_dir")
+repo_root=$(bash "$(dirname "${BASH_SOURCE[0]}")/code-repo.sh")
 
 if [[ -n "${CODE_FACTORY_DIR:-}" ]]; then
   dir=$CODE_FACTORY_DIR

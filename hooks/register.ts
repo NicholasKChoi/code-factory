@@ -47,11 +47,10 @@ export const register: Register = on => {
     const root = $.plugin.root
     let repo: string | undefined
     try {
-      const git = await $.process.run(
-        ['git', '-C', e.cwd, 'rev-parse', '--path-format=absolute', '--git-common-dir'],
-        { timeoutMs: 5000 },
-      )
-      if (git.exitCode === 0) repo = git.stdout.trim().replace(/\/[^/]+\/?$/, '')
+      const git = await $.process.run(['bash', `${root}/scripts/code-repo.sh`, e.cwd], {
+        timeoutMs: 5000,
+      })
+      if (git.exitCode === 0) repo = git.stdout.trim()
       const loc = await $.process.run(['bash', `${root}/scripts/locate.sh`], {
         cwd: e.cwd,
         timeoutMs: 5000,

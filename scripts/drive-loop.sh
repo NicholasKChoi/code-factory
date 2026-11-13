@@ -26,7 +26,7 @@ fi
 project=$(realpath "${1:?usage: drive-loop.sh [--from-answer] <PROJECT_DIR>}")
 [[ -f $project/TASK-GRAPH.md ]] || { echo "not a project dir: $project" >&2; exit 1; }
 slug=$(basename "$project")
-repo=$(dirname "$(git -C "$project" rev-parse --path-format=absolute --git-common-dir)")
+repo=$(bash "$(dirname "${BASH_SOURCE[0]}")/code-repo.sh" "$project")
 plugin_root=$(realpath "$(dirname "${BASH_SOURCE[0]}")/..")
 model=${CODE_FACTORY_DRIVE_MODEL:-sonnet}
 max=${CODE_FACTORY_DRIVE_MAX:-20}

@@ -4,7 +4,8 @@
 # The state dir is a standalone single-branch clone of an orphan branch, so it shares no history or
 # files with the code. It is a clone, not a worktree: a worktree's gitdir lives under the code repo's
 # .git/worktrees/, which sandboxed sessions may not be able to write (issue #24). A clone keeps its
-# .git inside the state dir. Its origin is the code repo's origin, so pushes share it.
+# .git inside the state dir. Its origin is the code repo's origin, so pushes share it, and its
+# config names the code repo (code-factory.repo, read by code-repo.sh).
 # A state dir inside the repo is added to .git/info/exclude so the main checkout never sees it.
 set -euo pipefail
 dir=$1
@@ -23,6 +24,7 @@ if [[ -f "$dir/.git" ]]; then
   exit 0
 fi
 if [[ -e "$dir/.git" ]]; then
+  git -C "$dir" config code-factory.repo "$repo_root"
   echo "exists: $dir"
   exit 0
 fi
@@ -46,3 +48,4 @@ else
   mkdir -p "$dir/projects"
   echo "created: $dir ($branch, new)"
 fi
+git -C "$dir" config code-factory.repo "$repo_root"

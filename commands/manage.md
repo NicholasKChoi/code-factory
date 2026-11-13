@@ -19,7 +19,13 @@ project under `projects/`, the slug is optional. Default mode: `next`.
 ```bash
 FACTORY_DIR=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/locate.sh")
 PROJECT_DIR="$FACTORY_DIR/projects/<slug>"
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/state-version.sh" "$FACTORY_DIR"
 ```
+
+When `state-version.sh` exits 1, the state is older than the plugin. With a `required` migration
+pending, do nothing else: tell the user to run `/code-factory:upgrade` and stop (under `claude -p`,
+end with `blocked: state upgrade required`). With only `optional` ones, go on, and put "run
+`/code-factory:upgrade`" under Needs you in the final summary. `status` only reports it.
 
 ### Manager lock
 
@@ -195,7 +201,7 @@ branch when `pushState` is true. Never put a PR number in a commit message.
 If the state commit fails with `Read-only file system` and `$FACTORY_DIR/.git` is a file, the state
 dir is an old-style worktree the sandbox cannot commit to. Do not retry or work around it: log an
 `issue:` line, and put under Needs you the command that converts it
-(`bash ${CLAUDE_PLUGIN_ROOT}/scripts/migrate-state.sh <state dir>`, from `/code-factory:init`). The
+(`/code-factory:upgrade`). The
 state stays uncommitted on disk until then.
 
 ## Owner questions

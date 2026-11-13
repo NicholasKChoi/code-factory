@@ -50,6 +50,10 @@ Claude Code.
 /code-factory:manage payments drive
 ```
 
+After updating the plugin, run `/code-factory:upgrade` in each repo that uses it. It applies the
+pending `migrations/` (state layout, new `REPO.md` fields) and commits the state; the manager stops
+and asks for it when a required one is pending.
+
 ## How it works
 
 ### Layers
@@ -63,7 +67,7 @@ Claude Code.
 The plugin holds no state. Each repo's state lives on an orphan branch (`code-factory-state`), cloned
 on its own at `<repo>/.claude/code-factory` (listed in `.git/info/exclude`), so state commits never touch
 code branches or PR diffs, and sandboxed sessions can commit to it. A state dir made as a worktree by
-an older version is converted by `/code-factory:init` (`scripts/migrate-state.sh`). Task worktrees go
+an older version is converted by `/code-factory:upgrade`. Task worktrees go
 under the state dir's `worktrees/` (gitignored).
 
 State dir resolution: `$CODE_FACTORY_DIR`, then `stateDir` in `<repo>/.claude/code-factory.json`

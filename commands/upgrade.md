@@ -1,0 +1,55 @@
+---
+description: Bring this repo's code-factory state up to the installed plugin version - run each pending migration (state dir layout, new REPO.md fields, format changes), then commit the state.
+---
+
+# code-factory: upgrade
+
+Updating the plugin (`/plugin update`, or `git pull` in a local clone) changes the engine. This
+command brings one repo's state dir up to it. Run it from the code repo's main checkout or any
+worktree.
+
+## 1. Check
+
+```bash
+FACTORY_DIR=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/locate.sh")
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/state-version.sh" "$FACTORY_DIR"
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" status
+```
+
+- Exit 2 (no `REPO.md`): point the user at `/code-factory:init` and stop.
+- Exit 0: say the state is current (`stateVersion` n) and stop.
+- A live manager lock whose `repo` is this repo: name its project, mode, and phase, and stop; a
+  migration under a running manager can lose its writes. Go on only when the owner says it is gone.
+
+## 2. Migrate
+
+Run the pending migrations in the printed order, one at a time:
+
+- `.sh`: `bash <file> "$FACTORY_DIR"`. Show its output. A nonzero exit stops the upgrade: report
+  the migration, the error, and the version reached.
+- `.md`: follow its instructions on the state dir. They are idempotent: skip any part already done.
+
+After each one succeeds, set `stateVersion` in `$FACTORY_DIR/REPO.md` to its number (add the line
+after `stateBranch` when missing), so a failure later resumes from there.
+
+Collect every `cleanup:` line a migration prints: commands the sandbox cannot run.
+
+## 3. Commit
+
+```bash
+git -C "$FACTORY_DIR" status --short
+git -C "$FACTORY_DIR" add -A && git -C "$FACTORY_DIR" commit -m "code-factory: upgrade state to v<n>"
+```
+
+Push when `REPO.md` `pushState` is true. Report the version reached, one line per migration applied,
+and the cleanup commands for the user to run from a normal shell (`! <command>`).
+
+## Writing a migration
+
+For maintainers of the plugin. Each change that existing state must follow (a `REPO.md` field added,
+renamed, or reshaped; a file format change; a state dir layout change) ships with one file in
+`migrations/`, numbered one above the last: `NNN-<slug>.sh` taking the state dir as `$1`, or
+`NNN-<slug>.md` with instructions for this command. Within its first five lines it says
+`required: yes` when the manager cannot work correctly without it, else `required: no`. It must be
+idempotent, and must keep every value the owner set. Bump `stateVersion` in `templates/REPO.md` to
+the new number in the same commit.

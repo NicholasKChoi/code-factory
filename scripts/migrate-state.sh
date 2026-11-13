@@ -29,6 +29,7 @@ fi
 rm "$dir/.git"
 mv "$tmp/clone/.git" "$dir/.git"
 git -C "$dir" reset -q
+git -C "$dir" config code-factory.repo "$(dirname "$common_dir")"
 [[ -n $url ]] && git -C "$dir" fetch -q origin 2>/dev/null || true
 echo "migrated: $dir ($branch, now a clone)"
 git -C "$dir" status --short

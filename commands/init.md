@@ -19,14 +19,14 @@ commit to it; `init-state.sh` adds it to `.git/info/exclude`. It is a standalone
 `code-factory-state` branch with the code repo's origin, not a worktree: a worktree's gitdir lives in
 the code repo's `.git/worktrees/`, which a sandbox may mount read-only.
 
-If `init-state.sh` printed `worktree:`, the state dir was made by an older version. Convert it in
-place (state files, uncommitted changes, and task worktrees stay put):
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/migrate-state.sh" "$FACTORY_DIR"`. If it prints a `cleanup:`
-command, give it to the user to run from a normal shell.
+If `init-state.sh` printed `worktree:`, or `REPO.md` exists and
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/state-version.sh" "$FACTORY_DIR"` exits 1, the state is from an
+older version: run `/code-factory:upgrade` instead of re-deriving anything, then go on here only if
+the user wants REPO.md re-derived.
 
 If `locate.sh` returned a legacy `<repo-parent>/<repo-name>-factory` dir, offer to move it in, with the
 user running it themselves (it writes outside the sandbox): `! git worktree move <legacy-dir>
-<repo>/.claude/code-factory`, then rerun `init-state.sh` and `migrate-state.sh`.
+<repo>/.claude/code-factory`, then run `/code-factory:upgrade`.
 
 Arguments: `$ARGUMENTS`. If a state dir was given and it is not the default, tell the user that other
 sessions find it only through `CODE_FACTORY_DIR` or `.claude/code-factory.json`
@@ -37,7 +37,7 @@ not.
 
 ## 2. Draft REPO.md
 
-Start from `${CLAUDE_PLUGIN_ROOT}/templates/REPO.md`. Fill each field from evidence in the repo, not
+Start from `${CLAUDE_PLUGIN_ROOT}/templates/REPO.md`, keeping its `stateVersion`. Fill each field from evidence in the repo, not
 guesses. Delegate the exploration to an Explore agent and have it return only the values and the file
 each came from:
 

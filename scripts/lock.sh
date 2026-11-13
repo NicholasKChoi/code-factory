@@ -36,7 +36,7 @@ shift || true
 
 repo=""
 if [[ $cmd == acquire && -n ${1:-} ]]; then
-  repo=$(dirname "$(git -C "$1" rev-parse --path-format=absolute --git-common-dir)")
+  repo=$(bash "$(dirname "${BASH_SOURCE[0]}")/code-repo.sh" "$1")
 fi
 
 exec 8> "$state/manager.mutex"   # serializes check-then-write across callers
