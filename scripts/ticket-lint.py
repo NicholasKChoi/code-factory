@@ -5,7 +5,8 @@ Usage: ticket-lint.py [--graph <TASK-GRAPH.md>] <ticket.md | tickets-dir>...
 
 Prints `file:line: rule: message` per problem and exits 1 when any error is found (warnings alone
 exit 0). With --graph, Risk must match the ticket's graph row, and when a directory is given,
-tickets whose row is integrated, superseded, or discarded (or has no row) are skipped.
+tickets whose row is integrated, superseded, or discarded (or has no row) are skipped, and
+Milestone must match the row (a Feature, or a Chore in a milestone, must cover a criterion there).
 templates/ticket.md itself (title `# <ID>:`) gets the structure checks only, not the value checks,
 so it lints clean.
 """
@@ -13,11 +14,14 @@ import os
 import re
 import sys
 
-FIELDS = ["Type", "Component", "Milestone / criteria", "Priority", "Risk", "Invariants",
+FIELDS = ["Type", "Component", "Milestone", "Priority", "Risk", "Invariants",
           "Unverified assumptions", "LOC estimate", "Depends on", "On merge", "Source"]
 SECTIONS = ["Context", "Scope", "Diagrams", "Acceptance criteria", "Open questions"]
 GATES = {"review", "acceptance-test", "suite", "tech-lead", "babysit", "owner", "rebase"}
 DONE = {"integrated", "superseded", "discarded"}
+TYPES = {"Feature", "Bug", "Chore"}
+LEGACY_TYPES = {"Task", "Sub-task"}
+LEGACY_MILESTONE = "Milestone / criteria"
 
 FIELD_RE = re.compile(r"^- \*\*(.+?)\*\*:\s*(.*)$")
 REWORK_RE = re.compile(r"^## Rework (\d+) - (\d{4}-\d{2}-\d{2}) \(([^,()]+)(, text)?\)$")
@@ -74,14 +78,18 @@ def lint(path, rep, graph):
             fields[n] = (fields[n][0], fields[n][1] + " " + l.strip())
     # Drop HTML comments (the template's guidance) from field values.
     fields = {n: (i, re.sub(r"<!--.*?(-->|$)", "", v).strip()) for n, (i, v) in fields.items()}
+    legacy = LEGACY_MILESTONE in fields and "Milestone" not in fields
+    if legacy:
+        rep(path, fields[LEGACY_MILESTONE][0], "milestone", f"legacy **{LEGACY_MILESTONE}**; "
+            "write **Milestone**: <id or none>; the criteria go in the graph row", warn=True)
     for name in FIELDS:
-        if name not in fields:
+        if name not in fields and not (legacy and name == "Milestone"):
             rep(path, 1, "field", f"missing **{name}**")
     known = [n for n in order if n in FIELDS]
     if known != [n for n in FIELDS if n in known]:
         rep(path, 1, "field-order", "header fields are out of template order", warn=True)
     for name in order:
-        if name not in FIELDS:
+        if name not in FIELDS and name != LEGACY_MILESTONE:
             rep(path, fields[name][0], "field", f"unknown header field **{name}**", warn=True)
         elif TAG_RE.search(fields[name][1]):
             rep(path, fields[name][0], "tag", f"(rework|respec N) tag on header field {name}; "
@@ -93,6 +101,28 @@ def lint(path, rep, graph):
         row = (graph or {}).get(ticket_id(path))
         if row and row.get("risk") and row["risk"] != v:
             rep(path, i, "risk", f"Risk {v!r} disagrees with the graph row ({row['risk']!r})")
+    typ = fields.get("Type", (1, ""))[1]
+    if "Type" in fields and not template:
+        i = fields["Type"][0]
+        if typ in LEGACY_TYPES:
+            rep(path, i, "type", f"legacy Type {typ!r}; use Feature, Bug, or Chore", warn=True)
+        elif typ not in TYPES:
+            rep(path, i, "type", f"Type is {typ!r}; must be exactly Feature, Bug, or Chore")
+    if "Milestone" in fields and not template:
+        i, v = fields["Milestone"]
+        if not v or re.search(r"[\s,/]", v):
+            rep(path, i, "milestone", f"Milestone is {v!r}; write one milestone id or `none`")
+        elif typ == "Feature" and v == "none":
+            rep(path, i, "milestone", "a Feature names its milestone; bugs and chores go in the lane")
+        elif typ == "Bug" and v != "none":
+            rep(path, i, "milestone", "a Bug is a lane ticket; write `none`")
+        row = (graph or {}).get(ticket_id(path))
+        if row and row.get("milestone") and row["milestone"] != v:
+            rep(path, i, "milestone", f"Milestone {v!r} disagrees with the graph row "
+                f"({row['milestone']!r})")
+        elif row and v != "none" and row.get("criteria", "none") in ("", "none"):
+            rep(path, i, "milestone", f"the graph row covers no criterion of {v}; a ticket in a "
+                "milestone covers one, otherwise it is a lane ticket (`none`)")
     if "On merge" in fields:
         i, v = fields["On merge"]
         if not v:

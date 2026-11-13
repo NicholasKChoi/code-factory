@@ -25,7 +25,7 @@ across agents):
 | every `REPO.md` `styleSources` file that exists | implementer, review, acceptance-test, simplify |
 | each `REPO.md` `exemplars` file of a kind you write or review | implementer, review, acceptance-test |
 | `$PROJECT_DIR/PROJECT.md`: id prefix, branch prefix, components, caps, decisions, open questions | everyone except suite, babysitter, rebase |
-| `$PROJECT_DIR/design/<milestone>.md` for the ticket's milestone only | designer, planner, ticket, spec-gate, implementer, review |
+| `$PROJECT_DIR/design/<milestone>.md` for the ticket's milestone only; none for a lane ticket (Milestone `none`) | designer, planner, ticket, spec-gate, implementer, review |
 
 LESSONS.md entries are rules learned from past rework and post-PR review. Treat them like house style.
 INVARIANTS.md, spec-checklist.md, and LESSONS.md entries may carry a `Paths:` line of globs. Apply such

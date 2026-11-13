@@ -20,8 +20,8 @@ is not integrated yet, read at that task's local branch tip instead (`git show <
 detached worktree): task branches stay local until tech-lead opens PRs. Never read the main checkout's
 working tree, which may be stale or hold owner edits.
 
-- Read the milestone's design, `$PROJECT_DIR/design/<milestone>.md`, and every ticket in Depends on.
-  Use their contract names exactly; a name the design does not have goes to CONTEXT.md Key surfaces
+- Read the milestone's design, `$PROJECT_DIR/design/<milestone>.md` (a lane ticket, Milestone
+  `none`, has none), and every ticket in Depends on. Use their contract names exactly; a name the design does not have goes to CONTEXT.md Key surfaces
   or, if other tickets will use it, to the ticket's Open questions marked `designer`.
 - Find the code the change touches. Name files and functions. Establish which component owns which
   resource and whether the change lands in a core control loop or state machine.
@@ -48,6 +48,11 @@ working tree, which may be stale or hold owner edits.
 Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id>-<slug>.md`.
 
 - Every scope line is grounded in something you saw: a file, a failing test, a design-doc statement.
+- `Type` and `Milestone` come from the manager (the template defines them). A split keeps the
+  parent's type. A Chore changes no behavior the owner sees: Scope states that, and a criterion says
+  pre-existing tests keep their assertions. A lane ticket (Milestone `none`) that would exceed ~400
+  lines or needs a design decision is not a lane ticket: report it instead of writing it, so the
+  owner can plan it in a milestone.
 - Name code by file and symbol (function, type, constant), never by line number. Code that a Depends
   on ticket adds or changes and that is not yet `integrated` is described as its end state from that
   ticket, not as it reads today.

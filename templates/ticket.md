@@ -1,8 +1,14 @@
 # <ID>: <imperative title>
 
-- **Type**: Bug | Task | Sub-task
+- **Type**: Feature | Bug | Chore
+  <!-- Feature: new behavior a milestone plans. Bug: behavior the owner sees is wrong. Chore: no
+       behavior the owner sees changes (dependencies, types, test hygiene, cleanup, doc wording).
+       A split ticket keeps its parent's type. -->
 - **Component**: <one of PROJECT.md components>
-- **Milestone / criteria**: <M1 / M1.2, M1.3>
+- **Milestone**: <M1, or none>
+  <!-- none puts the ticket in the lane (manage, Backlog and the lane): a Bug is always none, a
+       Feature never is, and a Chore names a milestone only when it covers one of its criteria. The
+       criteria a ticket covers live in its TASK-GRAPH.md row. -->
 - **Priority**: blocker | high | medium | low
 - **Risk**: low | standard | high
   <!-- high: any PROJECT.md strongModelTriggers item or REPO.md criticalPaths entry applies (the

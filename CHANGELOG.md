@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Work types and the maintenance lane. Ticket `Type` is Feature, Bug, or Chore (Task and Sub-task
+  are gone; a split keeps its parent's type), and `Milestone / criteria` becomes `Milestone`: one id
+  or `none`, with the covered criteria only in the graph row. `Milestone: none` is a lane ticket:
+  bugs always, chores unless they cover a criterion. Lane tickets skip design and planning; each
+  backlog item gets one triage question (lane bug, lane chore, milestone, drop), filed by `run` when
+  the board is on, and `next` runs lane rows before the milestone's next step, even with no
+  milestone. Milestone criteria no longer take fix or debt items, and confirmed debug tickets go to
+  the lane. ticket-lint checks Type, Milestone, and the graph row, and warns on the old fields.
+
 - Removal is proven by a test or the typecheck, not a search (#18). A test that asserts absence names
   what is gone, so a code grep collides with it; search criteria are for doc and comment wording
   only. ticket, spec-gate check 2, review, and acceptance-test agree.
