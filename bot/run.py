@@ -5,6 +5,7 @@ Usage: run.py <QUESTIONS.md>...
 
 Reads DISCORD_TOKEN, DISCORD_CHANNEL_ID, and DISCORD_OWNER_ID from the environment, or from the file
 named by CODE_FACTORY_DISCORD_ENV (default ~/.config/code-factory/discord.env). Optional
+Slash commands /bug, /chore, and /docs file a tagged BACKLOG.md item for a served project (bot/slash.py).
 DISCORD_DELETE_CLOSED_HOURS sets how long a closed thread stays before the bot deletes it (default
 24; 0 deletes it at once; never keeps it). Every board posts
 into the same channel; each thread name starts with the board's project folder name. Thread state
@@ -21,6 +22,8 @@ import time
 
 import discord
 
+import intake
+import slash
 from discord_transport import DiscordTransport, Router
 from sync import Sync
 
@@ -77,24 +80,37 @@ def state_path(board):
     return os.path.join(os.path.expanduser(STATE_DIR), f"threads-{key}.json")
 
 
+async def start_drive(project, why, *flags):
+    """Starts drive-loop.sh for the project, detached, logging why."""
+    with open(os.path.join(os.path.expanduser(STATE_DIR), "drive-loop.log"), "a") as out:
+        # Timestamped, so old lines are not read as current.
+        out.write("%s %s: drive-loop %s\n"
+                  % (time.strftime("%Y-%m-%d %H:%M:%S"), why, " ".join([*flags, project])))
+        out.flush()
+        # Detached, so a long loop outlives a bot restart; the loop serializes itself.
+        await asyncio.create_subprocess_exec("bash", DRIVE, *flags, project,
+                                             stdout=out, stderr=out, start_new_session=True)
+    log.info("drive loop requested for %s (%s)", project, why)
+
+
 def answered_in(board):
     """The Sync hook for one board: logs the answer and, if the project opted in, starts a pass."""
     project = os.path.dirname(board)
 
     async def answered(qid):
         log.info("answer recorded: %s", qid)
-        if not drive_on_answer(project):
-            return
-        with open(os.path.join(os.path.expanduser(STATE_DIR), "drive-loop.log"), "a") as out:
-            # Timestamped, so old lines are not read as current.
-            out.write("%s answer %s: drive-loop --from-answer %s\n"
-                      % (time.strftime("%Y-%m-%d %H:%M:%S"), qid, project))
-            out.flush()
-            # Detached, so a long loop outlives a bot restart; the loop serializes itself.
-            await asyncio.create_subprocess_exec("bash", DRIVE, "--from-answer", project,
-                                                 stdout=out, stderr=out, start_new_session=True)
-        log.info("drive loop requested for %s", project)
+        if drive_on_answer(project):
+            await start_drive(project, f"answer {qid}", "--from-answer")
     return answered
+
+
+async def filed(project, kind, line):
+    """The slash-command hook: starts a drive when the project opted in; returns the reply note."""
+    log.info("filed %s for %s: %s", kind, project, line.strip())
+    if drive_on_answer(project):
+        await start_drive(project, f"/{kind} filed", "--from-answer")
+        return "A drive starts in about a minute and picks it up."
+    return "The next manager run picks it up (this project has no driveOnAnswer)."
 
 
 def discovery_projects(boards):
@@ -121,13 +137,7 @@ async def discovery_loop(boards, interval=DISCOVERY_CHECK):
                 due = (await proc.communicate())[0].decode().split()
                 if proc.returncode != 0 or not due:
                     continue
-                with open(os.path.join(os.path.expanduser(STATE_DIR), "drive-loop.log"), "a") as out:
-                    out.write("%s discovery due (%s): drive-loop %s\n"
-                              % (time.strftime("%Y-%m-%d %H:%M:%S"), " ".join(due), project))
-                    out.flush()
-                    await asyncio.create_subprocess_exec("bash", DRIVE, project, stdout=out,
-                                                         stderr=out, start_new_session=True)
-                log.info("discovery due for %s: %s", factory, " ".join(due))
+                await start_drive(project, "discovery due (%s)" % " ".join(due))
             except Exception:
                 log.exception("discovery check failed for %s", factory)
         await asyncio.sleep(interval)
@@ -165,6 +175,7 @@ def main(argv):
     channel, owner = os.environ["DISCORD_CHANNEL_ID"], os.environ["DISCORD_OWNER_ID"]
     router = Router(channel, owner)
     tasks = []  # keeps the watchers referenced
+    tree = slash.install(client, owner, intake.names([os.path.dirname(b) for b in boards]), filed)
 
     async def watch(sync):
         while True:  # a Discord error in one reconcile must not stop the board from syncing
@@ -179,6 +190,10 @@ def main(argv):
         log.info("logged in as %s", client.user)  # question-bot.sh start waits for this line
         if router.syncs:  # on_ready fires again after every reconnect
             return
+        try:
+            await slash.sync(client, tree, channel)
+        except Exception:  # missing applications.commands scope: boards still sync
+            log.exception("slash commands not registered; reinstall the bot with applications.commands")
         for b in boards:
             label = os.path.basename(os.path.dirname(b))
             sync = Sync(b, DiscordTransport(client, channel, label, owner), owner, state_path(b),

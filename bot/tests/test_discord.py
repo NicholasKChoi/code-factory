@@ -244,5 +244,52 @@ class DriveHookTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(os.path.exists(self.called))
 
 
+@unittest.skipIf(discord is None, "discord.py not installed")
+class SlashTest(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        import slash
+        self.dir = tempfile.mkdtemp()
+        self.project = os.path.join(self.dir, "state", "projects", "pay")
+        os.makedirs(self.project)
+        self.filed = []
+
+        async def on_filed(project, kind, line):
+            self.filed.append((project, kind))
+            return "drive started"
+        self.tree = slash.install(discord.Client(intents=discord.Intents.none()), OWNER,
+                                  {"pay": self.project}, on_filed)
+
+    def tearDown(self):
+        shutil.rmtree(self.dir)
+
+    async def call(self, name, user, summary, project=""):
+        sent = []
+
+        async def send_message(text, ephemeral=False):
+            sent.append((text, ephemeral))
+        it = NS(user=NS(id=int(user)), response=NS(send_message=send_message))
+        await self.tree.get_command(name).callback(it, summary=summary, project=project)
+        return sent
+
+    async def test_owner_files_each_kind_and_the_drive_hook_runs(self):
+        self.assertEqual(sorted(c.name for c in self.tree.get_commands()), ["bug", "chore", "docs"])
+        [(text, private)] = await self.call("bug", OWNER, "totals wrong")
+        self.assertIn("(standalone bug) totals wrong", text)
+        self.assertIn("drive started", text)
+        self.assertFalse(private)
+        self.assertEqual(self.filed, [(self.project, "bug")])
+        with open(os.path.join(self.dir, "state", "BACKLOG.md")) as f:
+            self.assertIn("- (standalone bug) totals wrong", f.read())
+
+    async def test_others_and_unknown_projects_are_refused_privately(self):
+        [(text, private)] = await self.call("docs", "99", "x")
+        self.assertTrue(private)
+        self.assertIn("Only the owner", text)
+        [(text, private)] = await self.call("chore", OWNER, "x", project="nope")
+        self.assertTrue(private)
+        self.assertIn("no project", text)
+        self.assertEqual(self.filed, [])
+
+
 if __name__ == "__main__":
     unittest.main()

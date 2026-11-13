@@ -164,7 +164,7 @@ answer typed in the terminal counts too. Tap an option or
 reply in the thread; the next manager pass applies the answer.
 
 1. In the Discord Developer Portal, create an application with a bot. Under **Installation**, enable
-   Guild Install with the `bot` scope and these permissions: View Channels, Send Messages, Create
+   Guild Install with the `bot` and `applications.commands` scopes and these permissions: View Channels, Send Messages, Create
    Public Threads, Send Messages in Threads, Manage Threads, Read Message History. Open the install
    link and add the bot to your server. Under **Bot**, turn on Message Content Intent.
 2. Put the settings in `~/.config/code-factory/discord.env` (mode 600, outside every repo):
@@ -194,6 +194,12 @@ reply in the thread; the next manager pass applies the answer.
 
    The log is `~/.local/state/code-factory/bot.log`. The bot stops when the machine does; the next
    `run` starts it again, and it catches up on replies sent meanwhile.
+
+To file work from your phone, use the slash commands in the server: `/bug`, `/chore`, or `/docs`
+with a one-line summary, and a `project` when the bot serves more than one. Each adds a tagged
+`BACKLOG.md` item (`(standalone bug)`, `(standalone chore)`, `(docs)`), and with `driveOnAnswer`
+starts a drive that tickets it and runs it through the gates. Only `DISCORD_OWNER_ID` can use them.
+A bot installed before these commands existed needs reinstalling with `applications.commands`.
 
 Each thread name starts with the project's slug. When the manager deletes an answered item from the
 board, the bot posts "Qn is closed" in its thread, archives it, and deletes the thread

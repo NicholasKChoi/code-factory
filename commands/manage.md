@@ -140,7 +140,9 @@ already covers it.
 A tag assigns an item to a pipeline: `(milestone)`, `(standalone bug)`, `(standalone chore)`,
 `(debug)`, or `(docs)`, written at the start of the bullet; a tag elsewhere in its first line counts too. Each
 pipeline's first stage pulls its tagged items without asking, so the owner can start work by tagging
-an item by hand. An untagged item only gets the triage question.
+an item by hand. An untagged item only gets the triage question. Items the owner files from Discord (`/bug`,
+`/chore`, `/docs`; the question bot writes them) arrive tagged and uncommitted: commit them with the
+next state commit.
 
 **Triage**: each untagged item gets one owner question,
 `A) standalone bug | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop`,

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Discord slash commands `/bug`, `/chore`, and `/docs` file a tagged `BACKLOG.md` item for a served
+  project (picked by name when the bot serves several) and, with `driveOnAnswer`, start a drive that
+  picks it up. Owner only. The bot now needs the `applications.commands` scope.
 - Docs pipeline (`pipelines/docs.md`): `(docs)` backlog items become `Type: Docs` tickets that the
   new `docs` agent writes in place of the implementer, then go through the standalone gates (review
   checks each changed sentence against the code). Triage gains `E) docs`; drop moves to `F`. Retro
