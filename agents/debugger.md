@@ -61,6 +61,8 @@ repro steps and draft one board question for the manager to file:
 - options: what they can send back, e.g. `A) reproduced, details below | B) could not reproduce`;
 - body: the steps, numbered, each with the URL to open and what to capture (a screenshot of the
   network tab, the response body, a log excerpt). Name exactly what to redact before sending.
+- the rest follows the item rules in `${CLAUDE_PLUGIN_ROOT}/templates/QUESTIONS.md`: plain words and
+  options the owner can tap.
 
 Set Status `waiting` and leave the rest of the pass's work done. One question per pass.
 

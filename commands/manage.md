@@ -183,7 +183,8 @@ Before asking the owner anything, sort each question:
 
 - **Decision**: the answer depends on facts someone could look up or test (a data source, a library,
   a behavior, a tradeoff between designs).
-- **Confirmation**: approval or taste (mark a criterion done, prune a section, a name). Ask it as is.
+- **Confirmation**: approval or taste (mark a criterion done, prune a section, a name). It needs no
+  facts gathered; on the board it is still drafted for the owner (below).
 
 When `REPO.md` `questionResearch` is not `none`, launch one `code-factory:research` agent per decision
 question, all in parallel, and wait for them before the single ask. Pass the question, why it is
@@ -202,6 +203,13 @@ evidence (a spec-gate proposed fix, a designer's options). Ask each decision que
 researcher's options and recommendation, marked as the recommendation, and the report path. The
 owner still decides; never act on a recommendation unasked. Log each launch as
 `research: <question> (<level>)`.
+
+With `questionBoard` true, a research agent drafts every board item but repro items (the debugger
+drafts those): a decision at the `questionResearch` depth, and at depth `frame` (sonnet, effort
+medium) a confirmation, a decision when the level is `none`, and a question a gate report already
+researched. `frame` gathers nothing; it writes the item so the owner can answer it from a phone.
+Pass the source the owner would otherwise have to open: the design's options, the triage table, the
+retro proposal, the criteria. File each drafted item as written, splits included.
 
 The board is the default channel for owner questions (Question board). Only when `questionBoard` is
 false and the owner is present (an interactive session, not a `claude -p` pass), ask with
@@ -236,11 +244,11 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
   are missing, or, when the bot cannot log in (a sandboxed session has no route to Discord), the
   start command to run from a normal shell:
   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start $PROJECT_DIR/QUESTIONS.md`.
-- **Filing**: file each owner question with `$B add` after its research, never as a poll. A
-  confirmation gets options too (`A) approve | B) change: <what>`). A `repro` item (Mode: `debug`)
+- **Filing**: file each owner question with `$B add` after its research, never as a poll. File the
+  research agent's drafted items as written. A `repro` item (Mode: `debug`)
   asks the owner to take a step only they can and send back what they saw; its body is the
   debugger's numbered steps. Each item stands alone on a phone
-  (the template's preamble says how). Skip a question `$B list` already shows open for the same task
+  (the template's rules). Skip a question `$B list` already shows open for the same task
   or milestone. Log `needs-you: Q<n> <question>`, and name each new `Q<n>` with its question in one
   chat line, so an owner at the terminal can answer there too.
 - **`run`, `drive`, `babysit`**: never stop for a question. The tasks it blocks wait; keep working
@@ -524,9 +532,9 @@ route answered items first, then say in one line "resuming <milestone> at step <
    filled row, draft criteria (id, criterion, kind) from its outcome, its delivery sequence, and the
    `(milestone)` items in `BACKLOG.md`, and write them there. A fix or debt item (a bug, missing
    tests, cleanup) is never an exit criterion; it goes to the lane (Backlog and the lane). Ask the
-   owner to confirm the criteria (`A) approve | B) change: <what>`), together with the triage
+   owner to confirm the criteria (Owner questions drafts them as items the owner can tap), together with the triage
    question for each untriaged backlog item and any open design choice a backlog item raises, and
-   record their ids in `milestone.waiting`. On approval, go to step 1; on a change, edit
+   record their ids in `milestone.waiting`. On approval, go to step 1; on a reply asking for a change, edit
    the criteria as stated, then go to step 1 (the design approval shows the owner the result).
 1. **Design**: launch `code-factory:designer` for the milestone. Present the contracts, extension
    points, criteria map, and owner decisions. Write the owner's answers into the design (relaunch the

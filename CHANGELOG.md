@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Board items are written for the owner's phone. A research agent drafts every board item, at a new
+  `frame` depth for confirmations, which only rewrites the source for the owner. The question
+  template gains rules and an example: the title names the decision, not a document; one decision
+  per item, with bundles split; every option is a complete answer the owner can tap, so no
+  "change: <what>"; entries are listed, never counted; no file must be opened to answer.
+
 - Gates and cadence by work type. A Bug's regression test must fail at the base: the implementer
   runs it there and reports the failing assertion, and review checks that record and that the fix
   lands at the cause. A Chore skips acceptance-test; review instead checks that no visible behavior
