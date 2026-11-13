@@ -60,6 +60,55 @@ class SyncTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.t.closed, [("1001", f"{qid} is closed.")])
         self.assertEqual(self.sync.threads, {})
 
+    async def test_answer_outside_discord_archives_the_thread_once(self):
+        qid = self.add()
+        await self.sync.reconcile()
+        board.update(self.path, lambda b: board.set_answer(b, qid, "A) net", "terminal"))
+        await self.sync.reconcile()
+        await self.sync.reconcile()
+        self.assertEqual(self.t.closed, [("1001", f"{qid} was answered outside Discord:\n> A) net")])
+        self.assertEqual(self.sync.threads, {"1001": qid})  # still mapped until the item goes
+        board.update(self.path, lambda b: board.set_answer(b, qid, "B) gross", "terminal"))
+        await self.sync.reconcile()
+        self.assertEqual(self.t.closed[-1][1], f"{qid} was answered outside Discord:\n> B) gross")
+        board.update(self.path, lambda b: board.delete(b, qid))
+        await self.sync.reconcile()
+        self.assertEqual(self.t.closed[-1], ("1001", f"{qid} is closed."))
+        self.assertEqual(self.sync.settled, {})
+
+    async def test_hand_written_answer_without_a_source_counts_as_outside(self):
+        qid = self.add()
+        await self.sync.reconcile()
+        text = read(self.path).replace("### Answer\n", "### Answer\nnet, decided at the desk\n")
+        with open(self.path, "w") as f:
+            f.write(text)
+        await self.sync.reconcile()
+        self.assertEqual(len(self.t.closed), 1)
+        self.assertIn("decided at the desk", self.t.closed[0][1])
+
+    async def test_discord_answer_leaves_the_thread_open(self):
+        qid = self.add()
+        await self.sync.reconcile()
+        await self.sync.handle(Answer("1001", "net", "owner"))
+        await self.sync.reconcile()
+        self.assertEqual(self.t.closed, [])
+        self.assertTrue(self.item(qid).answer)
+
+    async def test_item_answered_before_posting_is_never_posted(self):
+        qid = self.add()
+        board.update(self.path, lambda b: board.set_answer(b, qid, "net", "terminal"))
+        await self.sync.reconcile()
+        self.assertEqual(list(self.t.posts), [])
+
+    async def test_settled_threads_survive_a_restart(self):
+        qid = self.add()
+        await self.sync.reconcile()
+        board.update(self.path, lambda b: board.set_answer(b, qid, "net", "terminal"))
+        await self.sync.reconcile()
+        later = self.new_sync(self.t)
+        await later.reconcile()
+        self.assertEqual(len(self.t.closed), 1)
+
     async def test_closed_thread_is_deleted_after_the_delay(self):
         now = [1000.0]
         sync = Sync(self.path, self.t, "owner", self.state, delete_after=3600, clock=lambda: now[0])

@@ -3,7 +3,9 @@
 The board is the source of truth. Each item without a thread gets posted; each thread whose item the
 manager deleted gets closed; each owner reply or button press becomes the item's answer through
 board.set_answer. A transport only moves messages: Discord in production, FakeTransport in tests and
-the terminal driver (fake.py). A closed thread is deleted once delete_after seconds have passed
+the terminal driver (fake.py). An item answered outside Discord (in the terminal, or by editing the
+board) has its thread archived with the answer quoted, so the owner's phone does not show it as
+still waiting; the thread stays mapped until the manager deletes the item. A closed thread is deleted once delete_after seconds have passed
 (None keeps it); the close times live in the state file, so a restart does not reset the delay. Files the owner attaches are saved under reports/attachments/ next to
 the board and cited in the answer.
 """
@@ -19,6 +21,7 @@ import board
 
 OPTION = re.compile(r"^\s*([A-Z])\)\s*(.+?)\s*$")
 UNSAFE = re.compile(r"[^A-Za-z0-9._-]+")
+ANSWER_MAX = 1500  # quoted answer in a closing message; Discord caps a message at 2000
 
 
 @dataclass
@@ -68,6 +71,7 @@ class Sync:
         self.clock = clock
         self.threads = {}  # thread id -> question id, for every thread the bot has open
         self.closed = {}  # thread id -> when it was closed, for threads not yet deleted
+        self.settled = {}  # thread id -> the outside answer already announced in it
         self.lock = asyncio.Lock()
         try:
             with open(state_path) as f:
@@ -76,19 +80,32 @@ class Sync:
             state = {}
         if "open" in state:
             self.threads, self.closed = state["open"], state.get("closed", {})
+            self.settled = state.get("settled", {})
         else:  # the older format: a flat map of open threads
             self.threads = state
 
     def save(self):
         tmp = self.state_path + ".tmp"
         with open(tmp, "w") as f:
-            json.dump({"open": self.threads, "closed": self.closed}, f, indent=1, sort_keys=True)
+            json.dump({"open": self.threads, "closed": self.closed, "settled": self.settled}, f,
+                      indent=1, sort_keys=True)
         os.replace(tmp, self.state_path)
 
     async def close(self, thread, text):
         await self.transport.close(thread, text)
         if self.delete_after is not None:
             self.closed[thread] = self.clock()
+
+    async def settle(self, thread, item):
+        """Archives the thread of an item answered outside Discord, quoting the answer once."""
+        source = item.fields.get("answered", "").rpartition(" ")[2]
+        if not item.answer or source == "discord" or self.settled.get(thread) == item.answer:
+            return
+        quoted = "\n".join("> " + line for line in item.answer.splitlines())
+        if len(quoted) > ANSWER_MAX:
+            quoted = quoted[:ANSWER_MAX - 1] + "…"
+        await self.transport.close(thread, f"{item.id} was answered outside Discord:\n{quoted}")
+        self.settled[thread] = item.answer
 
     async def purge(self):
         """Deletes closed threads older than delete_after."""
@@ -113,6 +130,9 @@ class Sync:
                 thread = item.fields.get("thread")
                 if thread:
                     self.threads.setdefault(thread, item.id)
+                    await self.settle(thread, item)
+                    continue
+                if item.answer:  # answered before it was ever posted: nothing to ask
                     continue
                 thread = await self.transport.post(item)
                 try:
@@ -126,6 +146,7 @@ class Sync:
                 if thread not in live:
                     await self.close(thread, f"{qid} is closed.")
                     del self.threads[thread]
+                    self.settled.pop(thread, None)
             self.save()
         await self.purge()
 
