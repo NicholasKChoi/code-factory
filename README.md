@@ -8,16 +8,27 @@ phone; agents do the rest. PRs merge only when you merge them, or under `autoMer
 flowchart LR
   DI[discovery] --> BL[(backlog)]
   YOU([you]) --> BL
-  BL --> DE[designer] --> PL[planner] --> TK[ticket]
-  BL --> DB[debugger] --> TK
-  BL --> TK
-  TK --> SG[spec-gate] --> IM["implementer / docs"] --> RV[review] --> AT[acceptance-test]
-  AT --> SU[suite] --> TL[tech-lead] --> PR[(draft PRs)] --> BS[babysitter]
-  PR -.-> RE[retro] -.-> BL
+  BL --> DE[designer] --> PL[planner] --> GATES
+  BL --> DB[debugger] --> GATES
+  BL --> GATES
+  GATES["<b>in order</b><br/>1. ticket<br/>2. spec-gate<br/>3. implementer / docs<br/>4. review<br/>5. acceptance-test<br/>6. suite, per batch<br/>7. tech-lead, per batch"]
+  GATES --> PR[(draft PRs)] --> BS[babysitter]
+  PR -.-> RE["retro<br/><i>with you, at a terminal</i>"] -.-> BL
+
+  classDef human fill:#fde2c8,stroke:#c2410c,stroke-width:2px,color:#111
+  class YOU,RE human
 ```
 
-Elided: research drafts each question you answer, rebase keeps PR stacks current, simplify trims
-each batch, and any gate can send work back a step. [docs/guide.md](docs/guide.md) has the full flow.
+Orange is where you come in. The retro is the one step that waits for you at a terminal: it mines
+rework and review comments, then you decide which fixes to the factory, repo rules, or docs to
+apply. Questions along the way (triage, criteria, design, review stops) reach you on Discord.
+
+Steps 1 to 7 each pass or send work back: spec-gate returns an unclear ticket to step 1, review and
+acceptance-test return defects to step 3. Steps 6 and 7 run once per batch of tickets. suite runs the repo's full CI-parity unit suite
+on the top of the stack, so a change that breaks a test in a package its author never ran is caught before
+tech-lead
+opens the PRs. Elided: research drafts each question you answer, rebase keeps PR stacks current, and
+simplify trims each batch before suite. [docs/guide.md](docs/guide.md) has the full flow.
 
 ## Install
 
