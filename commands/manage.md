@@ -78,6 +78,11 @@ and retro instead write their design, plan, or retro file, and that file is what
 agent returns, check the file with `test -s`; if it is missing, write the agent's returned text there
 and log an `issue:`.
 
+In a drive pass (`CODE_FACTORY_DRIVE_PASS=1`), `claude -p` kills a background agent about 10 minutes
+after the pass ends its turn. Launch an agent in the foreground when no other agent is running.
+Launch parallel agents together in one message, and never end the pass's turn while one is still
+running: wait for each background agent's result first.
+
 LSP diagnostics that arrive after an agent's edit in a worktree are not yours to act on or relay;
 ignore them. The agent's `lint` run catches those errors.
 
@@ -97,7 +102,8 @@ rows before a milestone's next step.
 **Triage**: each backlog item without a `(milestone)` tag gets one owner question,
 `A) lane bug | B) lane chore | C) milestone: plan it as a feature | D) drop`, with a recommendation:
 a bug when behavior the owner sees is wrong, a chore when no visible behavior changes, milestone
-when it adds behavior or needs a design. With `questionBoard` true, `run` files them at its
+when it adds behavior or needs a design. A or B also recommends a Priority (ticket template).
+With `questionBoard` true, `run` files them at its
 reconcile, so the lane fills without a planning round; otherwise `plan` and `milestone` ask them.
 Route each answer:
 
@@ -309,6 +315,13 @@ Rules:
   and in the same batch (stacked work).
 - Set `in_progress` when you launch the implementer on a `ready` or `rework` task.
 - Prefer wide waves of independent tasks over long stacks; every stack level costs rebases.
+- A lane task never stacks, so a fix merges without waiting on feature review: it is `ready` only
+  when every `dependsOn` is `integrated`, its PR bases on the base branch, and a batch never mixes
+  lane and milestone tasks.
+- **Chore budget**: a lane Chore at `ready` waits while the open PRs that wait on a human (each
+  `in_review` or `awaiting_merge` row whose PR does not qualify for Auto-merge; with `maxMergeRisk`
+  empty, every one) number `REPO.md` `choreBudget` (default 2) or more. Log
+  `chore-budget: <id> waits (<n> PRs on the owner)`. Bugs and features do not wait on it.
 
 ### Gate order
 
@@ -330,6 +343,7 @@ acceptance-test is skipped, and the task goes straight from `reviewed` to `teste
 hold. Log the skip and its reason.
 
 - the task is `low` risk (which already rules out a public-surface change);
+- the ticket is a Chore (review checks that behavior and test assertions are unchanged);
 - `REPO.md` `acceptanceHarness` and `commands.acceptance` are both empty;
 - the diff changes only docs or comments;
 - the diff changes only unit test files, at any risk; the suite's run of them is the evidence;
@@ -645,7 +659,8 @@ help either.
 
 ## Batch gate
 
-1. **Batch**: `tested` tasks whose dependencies are all in the batch or `integrated`.
+1. **Batch**: `tested` tasks whose dependencies are all in the batch or `integrated`, either all
+   lane tasks or all of one milestone (Graph rules).
 2. **Simplify**: one general-purpose agent (model `sonnet`) for the whole batch, with the task worktrees
    bottom-up. Brief: first read `${CLAUDE_PLUGIN_ROOT}/references/common.md` and load what its table
    lists for simplify (style sources and LESSONS.md), then run `/simplify` in each worktree

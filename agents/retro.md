@@ -32,7 +32,10 @@ PROJECT.md goes under Not acted on, addressed to that project.
    declined.
 3. **Gate reports** in `$FACTORY_DIR/projects/*/reports/` for the tickets in the window, when a ticket section
    does not say enough. **RCAs** (`reports/*-rca.md`, from debug mode) in the window: each one's
-   Why it escaped names a gate that missed a shipped bug; record it as that gate's escape. **Run logs**
+   Why it escaped names a gate that missed a shipped bug; record it as that gate's escape. **Bug
+   tickets** (Type Bug) added in the window: each one's Context says why the tests and gates missed
+   it; record that as an escape too, citing the ticket that shipped the defect when you can find it
+   (`git log -S` on the code the fix changed). **Run logs**
    (`reports/run-*.md`) in the window: every `issue:` line is a
    factory-friction finding.
 4. **Graph history**: human-stops, cap hits, needs_spec bounces, rebase aborts, babysitter escalations
@@ -125,7 +128,7 @@ linter already enforces.
 | metric | this window | previous |
 <tickets done, reworks per ticket by source gate, needs_spec bounces, rework and re-spec sections
 by spec-or-build cause (spec-wrong, spec-missing, impl, rebase, owner-change), post-PR findings
-(bot/human), human-stops, rebase aborts, CI reruns>
+(bot/human), bug escapes by gate (RCAs and Bug tickets), human-stops, rebase aborts, CI reruns>
 
 ## Patterns
 ### <name>

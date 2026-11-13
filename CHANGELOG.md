@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Gates and cadence by work type. A Bug's regression test must fail at the base: the implementer
+  runs it there and reports the failing assertion, and review checks that record and that the fix
+  lands at the cause. A Chore skips acceptance-test; review instead checks that no visible behavior
+  and no pre-existing assertion changed. Lane tasks never stack: they start from integrated work, get
+  their own PRs on the base branch, and batch apart from milestone tasks. Lane chores wait while
+  `REPO.md` `choreBudget` (default 2) or more open PRs wait on a human. The retro counts each Bug
+  ticket's escape against the gate that missed it. The ticket template defines Priority as severity
+  for bugs; nothing orders work by it yet.
+
+- Drive passes keep agents in the foreground (#17). Under `claude -p`, a background agent still
+  running when the pass ends its turn is killed about 10 minutes later. A lone agent now runs in the
+  foreground, parallel agents launch together, and a pass never ends its turn with one running.
+
 - Work types and the maintenance lane. Ticket `Type` is Feature, Bug, or Chore (Task and Sub-task
   are gone; a split keeps its parent's type), and `Milestone / criteria` becomes `Milestone`: one id
   or `none`, with the covered criteria only in the graph row. `Milestone: none` is a lane ticket:

@@ -29,7 +29,8 @@ working tree, which may be stale or hold owner edits.
   reproduce it with a unit test or command, read only), say why the existing tests and gates did not
   catch it, and find other places with the same defect (`grep` the pattern, the callers). Scope the
   fix at the cause, not where the symptom shows. Put the cause, with `file` and symbol, in Context; when
-  you cannot find it, say what you ruled out and make finding it the first scope item.
+  you cannot find it, say what you ruled out and make finding it the first scope item. A criterion
+  names the case a regression test must cover, one that fails at the base.
 - When the Source is an RCA (`reports/<id>-rca.md` with Status `confirmed`), the root cause is
   done: copy its Cause, Evidence, and Ruled out into Context under `### Cause (from the RCA)`,
   `### Evidence`, and `### Ruled out`, and scope the fix from its Fix direction. Verify the cited

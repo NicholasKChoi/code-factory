@@ -10,6 +10,11 @@
        Feature never is, and a Chore names a milestone only when it covers one of its criteria. The
        criteria a ticket covers live in its TASK-GRAPH.md row. -->
 - **Priority**: blocker | high | medium | low
+  <!-- For a Bug, severity: blocker: wrong results, data loss, or a crash on the main path with no
+       workaround. high: the main path is wrong but has a workaround, or an edge path is broken.
+       medium: a visible defect that does not change results (layout, wording, slowness). low:
+       cosmetic or rarely seen. For a Feature or Chore, how soon the owner wants it. The manager
+       does not order work by it yet. -->
 - **Risk**: low | standard | high
   <!-- high: any PROJECT.md strongModelTriggers item or REPO.md criticalPaths entry applies (the
        REPO.md template says when an entry applies; a listed symbol counts only if its behavior or

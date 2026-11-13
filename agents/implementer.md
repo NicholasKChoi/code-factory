@@ -67,6 +67,10 @@ a timeout, or another assertion), then undo the break. Break the line the test e
 code the test never reaches proves nothing. A test that still passes is rewritten or deleted. Never
 commit a break.
 
+On a Bug ticket, also run the regression test the ticket names against the base: copy it into a
+detached worktree at `<base>`, run it, confirm it fails on the assertion that names the bug, then
+remove that worktree.
+
 ## Clean before handoff
 
 If the `LSP` tool is available, use it to navigate (definitions, references, callers) before you change a
@@ -103,6 +107,7 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
   more than the code does ("every", "never", "always", "as before") is narrowed or deleted.
 - Pinned outputs: each value a test pins because the ticket said to pin what the engine returns,
   with the test name and the inputs that produce it.
+- Bug ticket: the regression test, the base SHA, the command, and the assertion that failed there.
 - Mutation checks: per test, the break you made (`file:line`), the assertion that failed, and
   confirmation it was undone.
 - Codegen, build, lint results; any stage you could not reproduce.

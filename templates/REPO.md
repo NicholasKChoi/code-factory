@@ -76,6 +76,8 @@ autoMerge:
   requireChecks: true             # wait for every PR check to pass before merging
   method: squash                  # squash | merge | rebase
   admin: false                    # pass --admin to bypass branch protection (solo repos)
+choreBudget: 2                    # lane chores start only while fewer open PRs than this wait on a
+                                  #   human (not auto-merged); manage.md Graph rules
 prAuthor: "@me"
 ---
 
