@@ -16,7 +16,7 @@ drafts repro items. Write every item to these rules:
   section ids, and no env var or function names the owner never sets. An id that must appear carries
   its title (board.py glosses `blocks`).
 - **One decision per item**: separate choices go in separate items. Entries share an item only when
-  each gets the same options and the owner would likely answer them alike (lane bugs to fix). Never
+  each gets the same options and the owner would likely answer them alike (standalone bugs to fix). Never
   bundle choices behind one approval.
 - **Tappable options**: every option is a complete answer. No "change: <what>", "name them", or
   "all except". The button shows `<letter>) <option>` cut at 80 characters, so lead with the choice
@@ -50,7 +50,7 @@ Each item has this shape:
 
 An example, one of three items split from a backlog triage:
 
-    ## Q64: Bug fixes 1/3: fix these 3 in the lane? Yes: tickets now, PRs follow
+    ## Q64: Bug fixes 1/3: fix these 3 as standalone tickets? Yes: tickets now, PRs follow
     kind: confirmation
     blocks: backlog
     options: A) Fix all 3: about 3 small PRs to review | B) None now: they stay in the backlog

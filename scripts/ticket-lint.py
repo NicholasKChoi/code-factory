@@ -113,16 +113,16 @@ def lint(path, rep, graph):
         if not v or re.search(r"[\s,/]", v):
             rep(path, i, "milestone", f"Milestone is {v!r}; write one milestone id or `none`")
         elif typ == "Feature" and v == "none":
-            rep(path, i, "milestone", "a Feature names its milestone; bugs and chores go in the lane")
+            rep(path, i, "milestone", "a Feature names its milestone; bugs and chores are standalone tickets")
         elif typ == "Bug" and v != "none":
-            rep(path, i, "milestone", "a Bug is a lane ticket; write `none`")
+            rep(path, i, "milestone", "a Bug is a standalone ticket; write `none`")
         row = (graph or {}).get(ticket_id(path))
         if row and row.get("milestone") and row["milestone"] != v:
             rep(path, i, "milestone", f"Milestone {v!r} disagrees with the graph row "
                 f"({row['milestone']!r})")
         elif row and v != "none" and row.get("criteria", "none") in ("", "none"):
             rep(path, i, "milestone", f"the graph row covers no criterion of {v}; a ticket in a "
-                "milestone covers one, otherwise it is a lane ticket (`none`)")
+                "milestone covers one, otherwise it is a standalone ticket (`none`)")
     if "On merge" in fields:
         i, v = fields["On merge"]
         if not v:

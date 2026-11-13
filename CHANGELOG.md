@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Bug and chore tickets outside milestones are called standalone tickets instead of the lane;
+  backlog triage offers `A) standalone bug | B) standalone chore`. State files are unchanged
+  (`milestone=none`).
 - The question bot deletes a closed Discord thread `DISCORD_DELETE_CLOSED_HOURS` after closing it
   (default 24, `0` at once, `never` keeps it), so answered questions no longer pile up in the
   channel. Close times are kept in the bot's state file across restarts.

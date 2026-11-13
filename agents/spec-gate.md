@@ -50,7 +50,7 @@ working tree, which may be stale or hold owner edits.
    matches `$PROJECT_DIR/design/<milestone>.md` Contracts, CONTEXT.md, and its Depends-on tickets, or
    the ticket adds it to CONTEXT.md. A mismatch with a dependency is a gap.
 6. **Dependencies and size.** Dependencies are stated; business-logic size is under ~400 lines. A
-   lane ticket (Milestone `none`) that needs a design decision is an `owner` gap: plan it in a
+   standalone ticket (Milestone `none`) that needs a design decision is an `owner` gap: plan it in a
    milestone.
 7. **Diagrams.** Present when the diagram triggers fire.
 8. **Decisions.** The body agrees with PROJECT.md Decisions and the design. A question the owner has

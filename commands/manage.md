@@ -86,7 +86,7 @@ running: wait for each background agent's result first.
 LSP diagnostics that arrive after an agent's edit in a worktree are not yours to act on or relay;
 ignore them. The agent's `lint` run catches those errors.
 
-### Backlog and the lane
+### Backlog and standalone tickets
 
 `$FACTORY_DIR/BACKLOG.md` holds work no ticket covers. When an agent reports out-of-scope findings
 (a bug, missing test, or follow-up outside its ticket), append each one there as a bullet with the
@@ -94,17 +94,17 @@ file, the evidence, and the reporting ticket, unless a ticket or backlog bullet 
 A bug whose cause is unknown, above all one seen only in a deployed environment, goes to Mode:
 `debug` before any ticket.
 
-Bugs and chores stay out of milestones. They are **lane** tickets: `Milestone: none` in the ticket,
-`milestone=none criteria=none` on the graph row. A lane ticket needs no design, exit criterion, or
-planner: it goes from intake to the ticket agent and through the same gates, and `next` runs lane
+Bugs and chores stay out of milestones. They are **standalone** tickets: `Milestone: none` in the ticket,
+`milestone=none criteria=none` on the graph row. A standalone ticket needs no design, exit criterion, or
+planner: it goes from intake to the ticket agent and through the same gates, and `next` runs standalone
 rows before a milestone's next step.
 
 **Triage**: each backlog item without a `(milestone)` tag gets one owner question,
-`A) lane bug | B) lane chore | C) milestone: plan it as a feature | D) drop`, with a recommendation:
+`A) standalone bug | B) standalone chore | C) milestone: plan it as a feature | D) drop`, with a recommendation:
 a bug when behavior the owner sees is wrong, a chore when no visible behavior changes, milestone
 when it adds behavior or needs a design. A or B also recommends a Priority (ticket template).
 With `questionBoard` true, `run` files them at its
-reconcile, so the lane fills without a planning round; otherwise `plan` and `milestone` ask them.
+reconcile, so standalone tickets fill without a planning round; otherwise `plan` and `milestone` ask them.
 Route each answer:
 
 - A or B: launch `code-factory:ticket` with the item (Type Bug or Chore, Milestone `none`), add
@@ -113,7 +113,7 @@ Route each answer:
   passes them to the planner.
 - D: delete the item.
 
-A lane item the ticket agent reports as over ~400 lines or needing a design goes back to the owner
+A standalone item the ticket agent reports as over ~400 lines or needing a design goes back to the owner
 as a C.
 
 All state lives in files. If this session's context grows large, tell the user they can `/clear` and
@@ -282,7 +282,7 @@ Every answer lives in exactly one place, so files stay small and agents never re
 - **A skipped owner task** (a repro or live check answered skip): the work it blocked proceeds. Add
   the unverified check to BACKLOG.md as an owner check, and for a bug set its RCA Status to
   `waiting` with the skip noted.
-- **A backlog triage item**: routed per Backlog and the lane.
+- **A backlog triage item**: routed per Backlog and standalone tickets.
 - **Affects one ticket**: re-spec that ticket with the answer (`code-factory:ticket`, re-spec mode, on
   `sonnet`: it transcribes a decided answer). The
   ticket author folds it into Scope and Acceptance criteria and deletes the question. Never paste an
@@ -316,7 +316,7 @@ $G list status dependsOn                       # ready-set scan
 $G get <id>                                    # one row as col=value lines
 $G set <id> status=in_progress branch=<branch> # change cells
 $G add id=<id> title="<title>" milestone=M1 criteria=M1.2 risk=standard dependsOn=<ids> status=draft ticket=tickets/<file>
-                                               # a lane ticket: milestone=none criteria=none
+                                               # a standalone ticket: milestone=none criteria=none
 $G archive <id>                                # move a retired row to ARCHIVE.md
 ```
 
@@ -327,10 +327,10 @@ Rules:
   and in the same batch (stacked work).
 - Set `in_progress` when you launch the implementer on a `ready` or `rework` task.
 - Prefer wide waves of independent tasks over long stacks; every stack level costs rebases.
-- A lane task never stacks, so a fix merges without waiting on feature review: it is `ready` only
+- A standalone task never stacks, so a fix merges without waiting on feature review: it is `ready` only
   when every `dependsOn` is `integrated`, its PR bases on the base branch, and a batch never mixes
-  lane and milestone tasks.
-- **Chore budget**: a lane Chore at `ready` waits while the open PRs that wait on a human (each
+  standalone and milestone tasks.
+- **Chore budget**: a standalone Chore at `ready` waits while the open PRs that wait on a human (each
   `in_review` or `awaiting_merge` row whose PR does not qualify for Auto-merge; with `maxMergeRisk`
   empty, every one) number `REPO.md` `choreBudget` (default 2) or more. Log
   `chore-budget: <id> waits (<n> PRs on the owner)`. Bugs and features do not wait on it.
@@ -492,19 +492,19 @@ override set it.
 
 ## Mode: `next`
 
-The default: run the lane, else do the next step on the active milestone. It ends with no work
-done only when the project has no lane work and no milestone at all.
+The default: run standalone tickets, else do the next step on the active milestone. It ends with no work
+done only when the project has no standalone work and no milestone at all.
 
 1. **Active milestone**: `checkpoint.json` `milestone.id` when set; otherwise the first milestone in
    `MILESTONES.md` with an exit criterion not `done`; otherwise the last milestone. When
-   `MILESTONES.md` has no milestone section (or is missing), pick `run` when a lane row is
+   `MILESTONES.md` has no milestone section (or is missing), pick `run` when a standalone row is
    gate-eligible; otherwise take no lock, say so, point the owner at `/code-factory:new-project` or
    adding a milestone to `MILESTONES.md`, and stop.
 2. **Pick the mode**, first match, and say it in one line ("next: M2 -> run"):
    - `checkpoint.json` `milestone` is set: `milestone <id>`, resuming at its step.
    - A `reports/*-rca.md` has Status `investigating`, or `waiting` on board items now answered:
      `debug <id>`.
-   - A lane row (`milestone=none`) is in a gate-eligible status, or a `tested` lane batch is
+   - A standalone row (`milestone=none`) is in a gate-eligible status, or a `tested` standalone batch is
      pending: `run`.
    - No graph row has `milestone=<id>`: `retro` when the previous milestone has every criterion
      `done` and `retro.lastRun` predates its last row reaching `integrated`; otherwise `milestone <id>`
@@ -535,7 +535,7 @@ route answered items first, then say in one line "resuming <milestone> at step <
 0. **Criteria**: read the milestone's section in `MILESTONES.md`. When its exit-criteria table has no
    filled row, draft criteria (id, criterion, kind) from its outcome, its delivery sequence, and the
    `(milestone)` items in `BACKLOG.md`, and write them there. A fix or debt item (a bug, missing
-   tests, cleanup) is never an exit criterion; it goes to the lane (Backlog and the lane). Ask the
+   tests, cleanup) is never an exit criterion; it becomes a standalone ticket (Backlog and standalone tickets). Ask the
    owner to confirm the criteria (Owner questions drafts them as items the owner can tap), together with the triage
    question for each untriaged backlog item and any open design choice a backlog item raises, and
    record their ids in `milestone.waiting`. On approval, go to step 1; on a reply asking for a change, edit
@@ -583,10 +583,10 @@ Reconcile, triage the backlog, report. Change nothing else.
    the report.
 4. **Milestone coverage**: for each criterion in the active milestone, its covering tickets and their
    status. Flag criteria with no ticket and `ops`/`evidence` criteria with no owner action recorded.
-5. **Backlog**: ask the triage question (Backlog and the lane) for each untriaged `BACKLOG.md`
+5. **Backlog**: ask the triage question (Backlog and standalone tickets) for each untriaged `BACKLOG.md`
    item not already open on the board, and route the answers.
 6. Report: graph table, ready set, in-review versus awaiting-merge split, a PR table with full URLs in
-   stack order, milestone coverage, lane rows, backlog items left, retro due or not. Write the report to `/tmp/code-factory-plan-<slug>-<timestamp>.md`.
+   stack order, milestone coverage, standalone rows, backlog items left, retro due or not. Write the report to `/tmp/code-factory-plan-<slug>-<timestamp>.md`.
 7. Update `checkpoint.json` (`lastBaseSha`, `openPRs`).
 
 ## Mode: `run`
@@ -595,7 +595,7 @@ One pass over every gate, in this order, launching each gate's eligible tasks in
 
 0. Reconcile: `plan` steps 1 and 2 (new tickets, merges and their `On merge` items), so the ready set
    reflects PRs merged since the last pass. With `questionBoard` true, file the triage question for
-   each untriaged backlog item not already on the board (Backlog and the lane); never wait on one.
+   each untriaged backlog item not already on the board (Backlog and standalone tickets); never wait on one.
 1. spec-gate on `draft` and re-specced `needs_spec` tasks.
 2. implementer on the ready set (one per task, each in its own worktree).
 3. review on `needs_review`.
@@ -674,7 +674,7 @@ help either.
 ## Batch gate
 
 1. **Batch**: `tested` tasks whose dependencies are all in the batch or `integrated`, either all
-   lane tasks or all of one milestone (Graph rules).
+   standalone tasks or all of one milestone (Graph rules).
 2. **Simplify**: one general-purpose agent (model `sonnet`) for the whole batch, with the task worktrees
    bottom-up. Brief: first read `${CLAUDE_PLUGIN_ROOT}/references/common.md` and load what its table
    lists for simplify (style sources and LESSONS.md), then run `/simplify` in each worktree
@@ -792,7 +792,7 @@ the next pass.
    for a new bug, and every `repro` answer since the last pass with its `Attached:` paths. Delete
    each answered item once passed (Question board). Route the verdict:
    - **CONFIRMED**: launch `code-factory:ticket` (Type Bug, Milestone `none`, Source the RCA path),
-     then add the lane row (`$G add ... milestone=none criteria=none status=draft`) and spec-gate as usual. Delete the diagnostic branch
+     then add the standalone row (`$G add ... milestone=none criteria=none status=draft`) and spec-gate as usual. Delete the diagnostic branch
      (`git push origin --delete debug/<id>`, `git branch -D debug/<id>`; its preview goes with it) and
      write the ticket path into the RCA's `Ticket` line. Log `debug: <id> confirmed -> <ticket>`.
    - **NEXT**: run another pass.
@@ -811,7 +811,7 @@ data) is a `confirmation` item the owner approves and runs; the debugger never d
 
 ## Mode: `status`
 
-Read-only: graph table, ready set, lane rows, untriaged backlog items, open human-stops, milestone
+Read-only: graph table, ready set, standalone rows, untriaged backlog items, open human-stops, milestone
 coverage, a `milestone` mode in
 progress (`checkpoint.json` `milestone`: its step and the `Q<n>` it waits on), retire-eligible rows,
 retro due.
