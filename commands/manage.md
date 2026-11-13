@@ -25,7 +25,8 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/state-version.sh" "$FACTORY_DIR"
 
 When `state-version.sh` exits 1, the state is older than the plugin. With a `required` migration
 pending, do nothing else: tell the user to run `/code-factory:upgrade` and stop (under `claude -p`,
-end with `blocked: state upgrade required`). With only `optional` ones, go on, and put "run
+file it as a handoff item when `questionBoard` is true (Mode: `drive`, Handoffs), then end with
+`blocked: state upgrade required`). With only `optional` ones, go on, and put "run
 `/code-factory:upgrade`" under Needs you in the final summary. `status` only reports it.
 
 ### New project
@@ -656,6 +657,16 @@ Terminal conditions:
   action.
 
 A pass with no state change and no eligible work is drained. Never loop on an unchanged graph.
+
+**Handoffs**: a headless pass's Needs you lands only in the drive log, which the owner on a phone
+never sees. So in a drive pass with `questionBoard` true, everything under Needs you that the board
+does not already carry is filed as a `kind=handoff` item: a terminal pick (the retro at milestone
+close, a new project), a required `/code-factory:upgrade`, a debug escalation, a cap's retro
+recommendation, a missing prerequisite, a `normal-shell:` or cleanup command. The item names the
+exact command and where to run it (a terminal in the code repo, or a shell outside Claude Code),
+what waits on it, and what proceeds without it; options `A) Done | B) Not now`. Skip one `$B list`
+already shows open for the same action. On an answer, or once its condition clears (the retro ran,
+`stateVersion` is current), delete it.
 
 ### Fresh-session loop
 

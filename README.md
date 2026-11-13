@@ -56,6 +56,64 @@ and asks for it when a required one is pending.
 
 ## How it works
 
+### Flow
+
+Boxes in orange need you at a terminal; blue ones reach you on Discord; the rest run headless, in
+fresh `claude -p` passes that `scripts/drive-loop.sh` starts.
+
+```mermaid
+flowchart TD
+  subgraph term["You, at a terminal"]
+    INIT["/code-factory:init<br/>REPO.md, first docs and standalone discovery"]
+    NEW["manage NEW-SLUG<br/>interview, scaffold, first milestone discovery"]
+    UP["/code-factory:upgrade"]
+    RETRO["retro<br/>mine, discuss, apply"]
+  end
+  subgraph phone["You, on Discord"]
+    SLASH["/bug /chore /docs"]
+    BOARD["board question<br/>tap an option or reply"]
+    HAND["handoff item<br/>run a command at a terminal"]
+  end
+  CRON["bot: hourly check,<br/>a discovery scanner is due"]
+  SLASH --> BL[(BACKLOG.md)]
+  BOARD -- answer --> LOOP
+  SLASH --> LOOP
+  CRON --> LOOP["drive-loop.sh"]
+  LOOP --> NEXT{"next: the next stage<br/>of any pipeline"}
+  NEXT --> DISC["discover<br/>docs, standalone, milestone"]
+  INIT --> BL
+  DISC --> BL
+  BL --> TRI{"triage"}
+  TRI -- "confident: discovery.autoFile,<br/>or triage.auto" --> TAG["tagged item"]
+  TRI -- "otherwise" --> BOARD
+  BOARD -- answer --> TAG
+  TAG --> SA["standalone or docs<br/>ticket"]
+  TAG --> DBG["debug<br/>RCA passes, repro on the board"]
+  TAG --> MS["milestone<br/>criteria, design, plan, tickets"]
+  NEW --> MS
+  DBG -- "cause confirmed" --> SA
+  MS -. "owner decisions" .-> BOARD
+  SA --> GATES["spec-gate, implementer or docs,<br/>review, acceptance-test"]
+  MS --> GATES
+  GATES --> BATCH["simplify, suite, tech-lead"]
+  BATCH --> PR["stacked draft PRs<br/>CI babysit, auto-merge"]
+  BATCH -. "needs human review" .-> BOARD
+  PR -- "milestone closed" --> HAND
+  NEXT -. "terminal stage, required upgrade,<br/>escalation" .-> HAND
+  HAND --> RETRO
+  HAND --> UP
+  RETRO -- "repo and docs fixes" --> BL
+
+  classDef terminal fill:#fde2c8,stroke:#c2410c,color:#111
+  classDef discord fill:#dbe7ff,stroke:#1d4ed8,color:#111
+  class INIT,NEW,UP,RETRO terminal
+  class SLASH,BOARD,HAND discord
+```
+
+| Runs headless (drive) | Asks you on Discord | Needs a terminal |
+|-----------------------|---------------------|------------------|
+| discover, triage when confident, tickets, every gate, PRs, CI babysit, auto-merge, debug passes, milestone design and planning | triage, milestone criteria and design decisions, spec questions, debug repro steps, human-review stops, handoffs | init, a new project's interview, retro, upgrade (and its one normal-shell step in a sandbox) |
+
 ### Layers
 
 | Layer | Lives in | Owns |

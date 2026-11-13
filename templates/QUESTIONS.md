@@ -26,6 +26,9 @@ drafts repro items. Write every item to these rules:
 - **Owner tasks can be skipped**: an item that asks the owner to do something (reproduce, run a
   live check, test on a device) has a tappable option to skip it, and the body says what proceeds on
   skip and what is left unverified.
+- **Handoffs**: a `handoff` item asks the owner to run something a headless drive cannot (a retro,
+  an upgrade, a command outside the sandbox). The title is the action; the body gives the exact
+  command and where to run it, what waits on it, and what proceeds without it.
 - **Answerable as is**: the owner never has to open a file. The research report is for later
   reading. At most three findings, each with its numbers; Discord cuts a message near 1900
   characters.
@@ -33,7 +36,7 @@ drafts repro items. Write every item to these rules:
 Each item has this shape:
 
     ## Q<n>: <the question, one line>
-    kind: decision | confirmation | repro
+    kind: decision | confirmation | repro | handoff
     blocks: <task ids or milestone, comma-separated; glossed with titles on add>
     options: A) <option>: <tradeoff> | B) <option>: <tradeoff>
     recommendation: <option letter>: <one line why>

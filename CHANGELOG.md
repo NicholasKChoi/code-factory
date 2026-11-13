@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A headless drive pass files everything it would leave under Needs you (a retro at milestone close,
+  a required upgrade, an escalation, a normal-shell command) as a `handoff` board item with the exact
+  command, so the owner on Discord learns a terminal is needed. `/code-factory:upgrade` is
+  interactive only. README: a flowchart of the whole flow and a table of what runs headless, on
+  Discord, and at a terminal.
 - Discovery items carry a confidence. `REPO.md` `discovery.autoFile` (migration 004) lists, per
   scanner, the confidences filed straight into their pipeline without a triage question: by
   default high docs and standalone items and standard docs items; milestone ideas stay asked.

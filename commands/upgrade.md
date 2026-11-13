@@ -6,7 +6,8 @@ description: Bring this repo's code-factory state up to the installed plugin ver
 
 Updating the plugin (`/plugin update`, or `git pull` in a local clone) changes the engine. This
 command brings one repo's state dir up to it. Run it from the code repo's main checkout or any
-worktree.
+worktree, in an interactive session: migrations may ask the owner, and one may need a normal shell.
+A drive pass never runs it; it files a handoff item instead (manage.md Mode: `drive`, Handoffs).
 
 ## 1. Check
 

@@ -2,7 +2,8 @@
 
 Mines delivery history and applies the fixes the owner approves to the engine, the repo knowledge,
 or the project. Every stage is interactive: in a drive pass (`CODE_FACTORY_DRIVE_PASS=1`), do not
-run it; put `retro recommended: <why>` under Needs you and end the pass. Its questions never go on
+run it; put `retro recommended: <why>` under Needs you, which a board files as a handoff item
+(manage.md Mode: `drive`, Handoffs), and end the pass. Its questions never go on
 the board, even with `questionBoard` true: the owner weighs proposals against the evidence, which a
 phone item cannot carry.
 
