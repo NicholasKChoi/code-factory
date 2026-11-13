@@ -169,6 +169,8 @@ install_service() {
     exit 1
   }
   boards_list
+  command -v claude >/dev/null ||
+    echo "warning: claude is not on PATH; the drive loops the bot starts need it, so rerun from a shell where it is" >&2
   ensure_venv
   stop || exit 1
   mkdir -p "$(dirname "$unit_file")"
@@ -181,6 +183,8 @@ After=network-online.target
 
 [Service]
 Type=simple
+# The installing shell's PATH, so the drive loops the bot starts find claude, gh, and the toolchain.
+Environment="PATH=$PATH"
 ExecStart=/bin/bash $root/scripts/question-bot.sh run
 Restart=always
 RestartSec=10
