@@ -64,52 +64,14 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q5
+next: Q6
 
-## Q2: Stacked PRs: plan GitHub's built-in stacked PRs as a later milestone?
-kind: decision
-blocks: backlog
-options: A) Standalone bug: fix a defect now | B) Standalone chore: one small ticket now | C) Debug: cause unknown | D) Later milestone: planned after the current one | E) Docs only: fix the guide sentence | F) Drop: stay with hand-built stacks
-recommendation: D: touches rebase, merge and several agents, too big for one ticket
-research: reports/backlog-research-1.md
-thread: 1571282884579295414
-
-You decide whether to bet on a GitHub feature still in preview; nothing else waits on this.
-- Today the factory builds PR stacks by hand and repairs them when a lower PR merges; GitHub's built-in stacks would do the retargeting for you.
-- The guide claims the factory already handles GitHub's stack links, but nothing in it does.
-- Risk: GitHub calls the feature a preview, and it needs GitHub CLI 2.90 or newer.
-
-### Answer
-
-## Q3: Drive-loop spend: add cost totals to the drive log as a small chore?
-kind: decision
-blocks: backlog
-options: A) Standalone bug: fix a defect now | B) Small chore, medium priority: add totals to the log; the dollar cap waits | C) Debug: cause unknown | D) Later milestone: totals and dollar cap together | E) Docs only | F) Drop: keep logs as they are
-recommendation: B: totals are one small change; the cap changes when loops stop and needs design
-research: reports/backlog-research-1.md
-thread: 1571282887142023198
-
-You decide how much to spend on cost control for unattended runs; nothing else waits on this.
-- Today the drive log shows each pass's cost but never a running or final total; the loop stops only at 20 passes, with no dollar limit.
-- Totals let retros see cost per ticket. A dollar cap is the real brake and would be a later milestone.
-- Choose D to do both together.
-
-### Answer
-
-## Q4: Approve the M1 design and its defaults?
-kind: confirmation
+## Q5: Run M1 implementation from a session that can write .git/worktrees?
+kind: handoff
 blocks: M1 (Sandbox-safe task checkouts and a scripts acceptance harness)
-options: A) Approve: plan M1 tickets | B) Change: reply with what to change
-recommendation: A: no open decisions; defaults are the lowest-churn choices
-research: design/M1.md
-thread: 1571285427812565117
+options: A) Done | B) Not now
+recommendation: A: otherwise implementer launches fail on worktree creation
 
-M1 design is written (reports: design/M1.md). Approving it approves every default below; nothing here needs a separate decision.
-- Task and scratch checkouts become standalone clones under worktreeRoot, managed by one new scripts/checkout.sh (task, scratch, fetch, remove, clean, convert); nothing writes the code repo's .git/worktrees (issue #28)
-- Acceptance harness: Python unittest in tests/acceptance/, run by commands.acceptance, against a temp code repo, bare origin and state clone
-- Branches move between clones by local fetch, not pushed early; clones carry no alternates
-- Migration 005 (required) and stateVersion 5 convert existing task worktrees in place, keeping branches and uncommitted files
-- worktreeRoot field name kept; cleanup no longer removes .claude/worktrees leftovers; clean keeps unmatched task checkouts
-- The agent-prompt rewrite (13 agents, common.md, manage.md, init.md, debug, guide) ships as one ticket so the rules-agree invariant holds
+M1 is planned (6 tickets). Until the checkout-clone ticket merges, the factory still creates task worktrees, which fail in a sandbox (issue #28), so implementer launches need a session that can write .git/worktrees, or worktrees created from a normal shell. After the migration and prompt-rewrite tickets merge, run /code-factory:upgrade in a terminal in the code repo. Proceeds without this: tickets, spec-gate.
 
 ### Answer
