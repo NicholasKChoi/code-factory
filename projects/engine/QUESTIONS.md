@@ -65,13 +65,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q6
-
-## Q5: Run M1 implementation from a session that can write .git/worktrees?
-kind: handoff
-blocks: M1 (Sandbox-safe task checkouts and a scripts acceptance harness)
-options: A) Done | B) Not now
-recommendation: A: otherwise implementer launches fail on worktree creation
-
-M1 is planned (6 tickets). Until the checkout-clone ticket merges, the factory still creates task worktrees, which fail in a sandbox (issue #28), so implementer launches need a session that can write .git/worktrees, or worktrees created from a normal shell. After the migration and prompt-rewrite tickets merge, run /code-factory:upgrade in a terminal in the code repo. Proceeds without this: tickets, spec-gate.
-
-### Answer
