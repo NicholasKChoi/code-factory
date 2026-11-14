@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The prompt-footer factory label appears in a session where `/code-factory:init` created the state
+  dir after the session started; the hook re-checks for it on each poll instead of only at start.
 - The `standalone` discovery scanner is due as soon as an open GitHub issue is numbered above its
   `issue` watermark, not only after its interval, so the bot's hourly check picks up new issues.
 - A button press the bot acknowledges after Discord's 3-second window is still recorded as the

@@ -45,23 +45,28 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
     const root = $.plugin.root
-    let repo: string | undefined
-    try {
-      const git = await $.process.run(['bash', `${root}/scripts/code-repo.sh`, e.cwd], {
-        timeoutMs: 5000,
-      })
-      if (git.exitCode === 0) repo = git.stdout.trim()
-      const loc = await $.process.run(['bash', `${root}/scripts/locate.sh`], {
-        cwd: e.cwd,
-        timeoutMs: 5000,
-      })
-      const state = loc.stdout.trim()
-      if (loc.exitCode !== 0 || state === '' || !(await $.fs.exists(`${state}/REPO.md`))) {
-        repo = undefined
+    // The code repo when it has a code-factory state dir; undefined otherwise. Re-checked on every
+    // poll until found, since /code-factory:init can create the state dir mid-session.
+    const locate = async (): Promise<string | undefined> => {
+      try {
+        const git = await $.process.run(['bash', `${root}/scripts/code-repo.sh`, e.cwd], {
+          timeoutMs: 5000,
+        })
+        if (git.exitCode !== 0) return undefined
+        const loc = await $.process.run(['bash', `${root}/scripts/locate.sh`], {
+          cwd: e.cwd,
+          timeoutMs: 5000,
+        })
+        const state = loc.stdout.trim()
+        if (loc.exitCode !== 0 || state === '' || !(await $.fs.exists(`${state}/REPO.md`))) {
+          return undefined
+        }
+        return git.stdout.trim()
+      } catch {
+        return undefined
       }
-    } catch {
-      repo = undefined
     }
+    let repo = await locate()
     if (repo === undefined) await update($, label, () => null)
 
     const poll = async () => {
@@ -73,6 +78,7 @@ export const register: Register = on => {
       } catch {
         // the next poll retries; the lease outlasts several misses
       }
+      if (repo === undefined) repo = await locate()
       if (repo === undefined) return
       let text = IDLE
       try {
