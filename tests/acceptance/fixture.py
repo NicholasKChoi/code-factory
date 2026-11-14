@@ -44,10 +44,14 @@ class Scratch:
             "TMPDIR": os.path.join(self.root, "tmp"),
             "CLAUDE_CODE_SESSION_ID": "acceptance-session",
         })
-        self.stub_gh(code=1)
-        self._make_code_repo()
-        if with_state:
-            self._make_state()
+        try:
+            self.stub_gh(code=1)
+            self._make_code_repo()
+            if with_state:
+                self._make_state()
+        except BaseException:
+            self.cleanup()
+            raise
 
     def run(self, path, *args, cwd=None, env=None, check=False):
         merged = dict(self.env)
