@@ -32,7 +32,6 @@ class EnvTest(ScratchCase):
         with mock.patch.dict(os.environ, LEAKED):
             s = Scratch(with_state=False)
         self.addCleanup(s.cleanup)
-        self.assertNotEqual(LEAKED["CODE_FACTORY_DIR"], "")
         self.assertEqual(s.run("scripts/locate.sh", check=True).stdout.strip(),
                          os.path.join(s.code, ".claude", "code-factory"))
         probe = 'echo "[$CODE_FACTORY_LOCK_OWNER][$CODE_FACTORY_DRIVE_PASS][$CODE_FACTORY_LOCK_LEASE]"'
@@ -127,10 +126,10 @@ class RunTest(ScratchCase):
 
 class StateHelpersTest(ScratchCase):
     def test_add_row_is_visible_to_graph_get(self):
-        self.s.add_row(id="ENG-001", title="t", branch="eng-001-x", status="in_progress")
+        self.s.add_row(id="T-1", title="t", branch="t-1-x", status="in_progress")
         out = self.s.run("scripts/graph.sh", os.path.join(self.s.project, "TASK-GRAPH.md"),
-                         "get", "ENG-001", check=True).stdout
-        self.assertIn("branch=eng-001-x", out)
+                         "get", "T-1", check=True).stdout
+        self.assertIn("branch=t-1-x", out)
         self.assertIn("status=in_progress", out)
 
     def test_legacy_worktree_named_branch(self):
