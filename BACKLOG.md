@@ -17,3 +17,11 @@
 - (docs) Document `/code-factory:managers` and the prompt-footer hook (`hooks/register.ts`): neither
   README.md nor docs/guide.md mentions them; only CHANGELOG.md does. Source: discovery docs
   2026-11-14, standard. Report: discovery/docs-2026-11-14-1.md
+- Adopt GitHub native stacked PRs for stack creation, rebase, and merge: docs/guide.md:219 mentions
+  "native stack links" but no agent, command, pipeline, or template uses native stacks; GitHub has them
+  in preview. Recommendation: milestone, Priority medium. Source: discovery milestone 2026-11-14,
+  standard. Report: discovery/milestone-2026-11-14-1.md
+- Spend visibility and a cost cap for drive loops: scripts/drive-loop.sh `summarize()` logs
+  `total_cost_usd` per pass but nothing totals or caps it; Claude Code offers `--max-budget-usd`.
+  Recommendation: milestone (or a standalone chore for the totals-only half), Priority medium.
+  Source: discovery milestone 2026-11-14, standard. Report: discovery/milestone-2026-11-14-1.md
