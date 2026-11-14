@@ -66,33 +66,13 @@ An example, one of three items split from a backlog triage:
 
 next: Q4
 
-## Q1: Approve M1 (safe task checkouts plus a script test harness) as scoped? Yes: design starts
-kind: confirmation
-blocks: M1 (Sandbox-safe task checkouts and a scripts acceptance harness)
-options: A) Approve as written: design starts now | B) Approve with changes: you reply with the change | C) Rework: you reply with what M1 should be instead
-recommendation: A: tests come first so the checkout change is verified, and migration and a real end-to-end run are included
-research: reports/M1-research-1.md
-thread: 1571282486749560983
-answered: 2026-11-14T21:55Z discord
-
-Only you can say whether this is the right scope; the design of M1 waits on it.
-- Goal: sandboxed sessions can make, use and remove task checkouts without writing into the code repo's git worktree data (GitHub issue #28).
-- Goal: the plugin's shell scripts get a test harness against a scratch repo, so script changes stop showing "skipped" at the acceptance check.
-- Tests cover the setup, locate, lock, graph and discovery scripts plus every script step touching a task checkout.
-- Implementer and acceptance checkouts become standalone clones; review, suite, rebase, babysit, ticket and debug follow the same model, and all agent docs agree.
-- Existing state with task worktrees upgrades by migration without losing an in-flight branch.
-- Proof: one sandboxed run takes a ticket from ready to an opened PR with no worktree lines in its log.
-- Order: test harness first, then clone checkouts.
-
-### Answer
-A) Approve as written: design starts now
-
 ## Q2: Stacked PRs: plan GitHub's built-in stacked PRs as a later milestone?
 kind: decision
 blocks: backlog
 options: A) Standalone bug: fix a defect now | B) Standalone chore: one small ticket now | C) Debug: cause unknown | D) Later milestone: planned after the current one | E) Docs only: fix the guide sentence | F) Drop: stay with hand-built stacks
 recommendation: D: touches rebase, merge and several agents, too big for one ticket
 research: reports/backlog-research-1.md
+thread: 1571282884579295414
 
 You decide whether to bet on a GitHub feature still in preview; nothing else waits on this.
 - Today the factory builds PR stacks by hand and repairs them when a lower PR merges; GitHub's built-in stacks would do the retargeting for you.
@@ -107,6 +87,7 @@ blocks: backlog
 options: A) Standalone bug: fix a defect now | B) Small chore, medium priority: add totals to the log; the dollar cap waits | C) Debug: cause unknown | D) Later milestone: totals and dollar cap together | E) Docs only | F) Drop: keep logs as they are
 recommendation: B: totals are one small change; the cap changes when loops stop and needs design
 research: reports/backlog-research-1.md
+thread: 1571282887142023198
 
 You decide how much to spend on cost control for unattended runs; nothing else waits on this.
 - Today the drive log shows each pass's cost but never a running or final total; the loop stops only at 20 passes, with no dollar limit.
