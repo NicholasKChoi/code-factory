@@ -16,3 +16,16 @@ line applies only to diffs touching those globs.
 ## Naming
 
 - [ ] Names state intent, not the one mode that is true today. No dead or aspirational enum values.
+
+## Engine invariants
+
+- [ ] For each rule the diff adds or changes, every other statement of it in agents/, commands/,
+      pipelines/, and references/ agrees. Paths: agents/**, commands/**, pipelines/**, references/**
+- [ ] A changed REPO.md field, state file format, or state dir layout has a migration and a
+      stateVersion bump. Paths: templates/**, migrations/**, scripts/*state*.sh, scripts/init-state.sh
+- [ ] Every Discord answer path writes QUESTIONS.md, including a late acknowledgment and a restart.
+      Paths: bot/**
+- [ ] No new gh pr create, ready, or merge call outside the tech-lead gate and Auto-merge.
+      Paths: agents/**, commands/manage.md, pipelines/**, scripts/**
+- [ ] Plugin files are referenced as ${CLAUDE_PLUGIN_ROOT}/... Paths: commands/**, agents/**, pipelines/**
+

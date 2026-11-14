@@ -24,6 +24,14 @@ Data flows through files in the per-repo state dir (a clone of the `code-factory
 
 <!-- Schemas, APIs, metrics, config keys, and other contracts. Exact names. -->
 
+- `REPO.md` frontmatter fields (templates/REPO.md) and `stateVersion`.
+- `PROJECT.md` frontmatter fields (templates/PROJECT.md).
+- QUESTIONS.md item format, edited only through `bot/board.py`.
+- TASK-GRAPH.md row schema and statuses, edited only through `scripts/graph.sh`.
+- `checkpoint.json` (`openPRs`, `retro`, `milestone`) and `discovery.json` (per scanner `at`, `sha`, `marks`).
+- Manager lock files written by `scripts/lock.sh`.
+- Each agent's verdict words (READY, NEEDS_SPEC, APPROVE, REQUEST CHANGES, BLOCKER, ...).
+
 ## Design docs
 
 | Topic | Doc | Authoritative for |

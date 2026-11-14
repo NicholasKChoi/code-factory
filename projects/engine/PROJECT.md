@@ -1,0 +1,53 @@
+---
+# Project profile for code-factory. Created by /code-factory:manage <slug>.
+
+slug: engine
+title: code-factory engine
+idPrefix: ENG                     # ticket ids are <idPrefix>-<NNN>
+branchPrefix: eng                 # task branches are <branchPrefix>-<nnn>-<slug>
+owner: "NicholasKChoi"                    # human who answers design questions and reviews PRs
+components: [commands, agents, pipelines, scripts, migrations, templates, bot, hook]  # bounded list of components tickets may name
+
+stackMarker: cf-stack             # HTML marker that delimits the stack footer
+reworkCap: 3                      # reworks per task before a human-stop
+respecThreshold: 2                # reworks citing the same criterion, or 2 distinct gates, before re-spec
+questionBoard: true               # true: every mode files owner questions on QUESTIONS.md (Discord bot), not polls
+driveOnAnswer: true               # true (needs questionBoard): an owner answer starts scripts/drive-loop.sh
+
+strongModelTriggers:              # any hit => ticket risk is high (strong model for implementer and review)
+  # Not triggers alone: docs, data snapshots, dependency/config upgrades, dead-code deletion, UI styling, test-only.
+  - changes behavior an invariant in INVARIANTS.md guards
+  - changes an existing core control loop or state machine
+  - changes an existing public schema, API, or cross-component contract that current callers depend on
+    (a new contract the design doc already specifies, with exact names, does not count)
+  - concurrency, or the order of operations a result depends on
+  - estimated over 250 lines of business logic (UI components, tests, generated or schema JSON, and data excluded)
+---
+
+## Purpose
+
+Keep the code-factory plugin's commands, agents, pipelines, scripts, hook and Discord bot correct and
+consistent with each other, and fix the factory problems that sessions, retros, and GitHub issues from
+the repos using it surface.
+
+## Decisions
+
+<!-- Owner answers that span components and that no design doc states, one line each with the date.
+     Answers about one ticket go into that ticket; answers about contracts go into the milestone
+     design. No ticket keys, PR numbers, or history. `run` deletes a line once a design doc states it. -->
+
+## Open questions
+
+<!-- Decisions the owner has not made. Agents must not answer these with an invented constant. -->
+
+None yet.
+
+## Out of scope
+
+<!-- This project's non-goals. Non-goals for the whole repo go in CONTEXT.md. -->
+
+- Code in the repos the factory runs on (WOTR and others); fixes there belong to their own projects.
+
+## Notes
+
+<!-- Anything a manager or agent needs that is not an invariant, a milestone, or a ticket. -->
