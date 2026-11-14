@@ -17,6 +17,12 @@ Each criterion gets an id so tickets and evidence can point at it. Mark the kind
 
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
+| M1.1 | `commands.acceptance` runs an acceptance harness that builds a scratch code repo (with an origin) and a state clone under a temp dir and runs plugin scripts against them; REPO.md `acceptanceHarness` and `commands.acceptance` name it | code | | open |
+| M1.2 | The harness covers `init-state.sh`, `locate.sh`, `lock.sh`, `graph.sh`, `discovery.sh`, and every script step that creates, reuses, or removes a task checkout | code | | open |
+| M1.3 | Task checkouts (implementer and acceptance-test) are standalone clones under `worktreeRoot`; creating, reusing, and removing one never writes to the code repo's `.git/worktrees` | code | | open |
+| M1.4 | Scratch checkouts (review, suite, rebase, babysit, ticket, debug) follow the same model, and every agent, pipeline, and manage.md statement of it agrees | code | | open |
+| M1.5 | A state dir with existing task worktrees upgrades through a migration and `stateVersion` bump, without losing an in-flight task branch | code | | open |
+| M1.6 | One sandboxed drive pass takes a ticket from `ready` to an opened PR using clone checkouts, with no worktree `issue:` line in its run log | evidence | | open |
 
 ### Delivery sequence
 

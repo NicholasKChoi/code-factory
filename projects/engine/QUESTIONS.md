@@ -64,4 +64,23 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q1
+next: Q2
+
+## Q1: Approve M1 (safe task checkouts plus a script test harness) as scoped? Yes: design starts
+kind: confirmation
+blocks: M1 (Sandbox-safe task checkouts and a scripts acceptance harness)
+options: A) Approve as written: design starts now | B) Approve with changes: you reply with the change | C) Rework: you reply with what M1 should be instead
+recommendation: A: tests come first so the checkout change is verified, and migration and a real end-to-end run are included
+research: reports/M1-research-1.md
+thread: 1571282486749560983
+
+Only you can say whether this is the right scope; the design of M1 waits on it.
+- Goal: sandboxed sessions can make, use and remove task checkouts without writing into the code repo's git worktree data (GitHub issue #28).
+- Goal: the plugin's shell scripts get a test harness against a scratch repo, so script changes stop showing "skipped" at the acceptance check.
+- Tests cover the setup, locate, lock, graph and discovery scripts plus every script step touching a task checkout.
+- Implementer and acceptance checkouts become standalone clones; review, suite, rebase, babysit, ticket and debug follow the same model, and all agent docs agree.
+- Existing state with task worktrees upgrades by migration without losing an in-flight branch.
+- Proof: one sandboxed run takes a ticket from ready to an opened PR with no worktree lines in its log.
+- Order: test harness first, then clone checkouts.
+
+### Answer
