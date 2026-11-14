@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q4
+next: Q5
 
 ## Q2: Stacked PRs: plan GitHub's built-in stacked PRs as a later milestone?
 kind: decision
@@ -93,5 +93,23 @@ You decide how much to spend on cost control for unattended runs; nothing else w
 - Today the drive log shows each pass's cost but never a running or final total; the loop stops only at 20 passes, with no dollar limit.
 - Totals let retros see cost per ticket. A dollar cap is the real brake and would be a later milestone.
 - Choose D to do both together.
+
+### Answer
+
+## Q4: Approve the M1 design and its defaults?
+kind: confirmation
+blocks: M1 (Sandbox-safe task checkouts and a scripts acceptance harness)
+options: A) Approve: plan M1 tickets | B) Change: reply with what to change
+recommendation: A: no open decisions; defaults are the lowest-churn choices
+research: design/M1.md
+thread: 1571285427812565117
+
+M1 design is written (reports: design/M1.md). Approving it approves every default below; nothing here needs a separate decision.
+- Task and scratch checkouts become standalone clones under worktreeRoot, managed by one new scripts/checkout.sh (task, scratch, fetch, remove, clean, convert); nothing writes the code repo's .git/worktrees (issue #28)
+- Acceptance harness: Python unittest in tests/acceptance/, run by commands.acceptance, against a temp code repo, bare origin and state clone
+- Branches move between clones by local fetch, not pushed early; clones carry no alternates
+- Migration 005 (required) and stateVersion 5 convert existing task worktrees in place, keeping branches and uncommitted files
+- worktreeRoot field name kept; cleanup no longer removes .claude/worktrees leftovers; clean keeps unmatched task checkouts
+- The agent-prompt rewrite (13 agents, common.md, manage.md, init.md, debug, guide) ships as one ticket so the rules-agree invariant holds
 
 ### Answer
