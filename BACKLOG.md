@@ -17,3 +17,4 @@
   (pushes only when opening PRs). Source: M1 design pass 2026-11-14.
 - `agents/babysitter.md:43` stages with `git add -A`, which CLAUDE.md forbids in the code repo (M1 ticket F may fix it
   in passing). Source: M1 plan 2026-11-14.
+- `graph.sh list` with no columns exits 1 ("unknown column:"); a harness test had to pass `id`. Source: ENG-001 implementer.
