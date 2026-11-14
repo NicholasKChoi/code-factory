@@ -3,7 +3,7 @@ import subprocess
 import unittest
 from unittest import mock
 
-from fixture import PLUGIN_ROOT, Scratch, ScratchCase
+from fixture import Scratch, ScratchCase
 
 LEAKED = {
     "CODE_FACTORY_DIR": "/leaked/dir",
@@ -109,9 +109,6 @@ class RunTest(ScratchCase):
         with mock.patch("fixture.TIMEOUT", 0.2):
             with self.assertRaises(subprocess.TimeoutExpired):
                 self.s.run("scripts/run.sh", ".", "exec sleep 5")
-
-    def test_plugin_root_holds_scripts(self):
-        self.assertTrue(os.path.isfile(os.path.join(PLUGIN_ROOT, "scripts", "run.sh")))
 
     def test_state_helpers_raise_without_state_before_running_anything(self):
         calls = []

@@ -1,6 +1,7 @@
 """Scratch world for acceptance tests: a code repo, bare origin, and state repo in a temp dir."""
 import os
 import re
+import shlex
 import shutil
 import stat
 import subprocess
@@ -90,7 +91,7 @@ class Scratch:
         with open(path, "w") as f:
             f.write("#!/usr/bin/env bash\n")
             if stdout:
-                f.write(f"printf '%s\\n' {_quote(stdout)}\n")
+                f.write(f"printf '%s\\n' {shlex.quote(stdout)}\n")
             f.write(f"exit {code}\n")
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
 
@@ -127,10 +128,6 @@ class Scratch:
         os.makedirs(self.project)
         shutil.copy(os.path.join(PLUGIN_ROOT, "templates", "TASK-GRAPH.md"),
                     os.path.join(self.project, "TASK-GRAPH.md"))
-
-
-def _quote(text):
-    return "'" + text.replace("'", "'\\''") + "'"
 
 
 class ScratchCase(unittest.TestCase):
