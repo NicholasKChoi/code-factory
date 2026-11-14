@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The `standalone` discovery scanner is due as soon as an open GitHub issue is numbered above its
+  `issue` watermark, not only after its interval, so the bot's hourly check picks up new issues.
 - A button press the bot acknowledges after Discord's 3-second window is still recorded as the
   answer (the thread gets "Recorded for Qn"), instead of being lost with "didn't respond"; the bot
   logs how late each slow press arrived.

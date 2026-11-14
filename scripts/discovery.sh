@@ -6,7 +6,8 @@
 #                                          stamps the scanner's run time and base SHA, and merges
 #                                          the watermarks given
 # A scanner is due when its interval (e.g. 24h, 7d; "" or a missing block: off) has passed since its
-# last run. `docs` is due only when the base branch moved since its last run too.
+# last run. `docs` is due only when the base branch moved since its last run too. `standalone` is
+# also due before its interval when an open issue is numbered above its `issue` watermark.
 set -euo pipefail
 
 cmd=${1:?usage: discovery.sh due|record <state dir> ...}
@@ -18,9 +19,9 @@ if [[ $cmd == due ]]; then git -C "$repo" fetch -q origin "$base" 2>/dev/null ||
 sha=$(git -C "$repo" rev-parse -q --verify "origin/$base" 2>/dev/null ||
       git -C "$repo" rev-parse -q --verify "$base" 2>/dev/null || echo "")
 shift 2
-python3 - "$cmd" "$dir" "$sha" "$@" <<'PY'
-import json, os, re, sys, time
-cmd, d, sha, args = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]
+python3 - "$cmd" "$dir" "$sha" "$repo" "$@" <<'PY'
+import json, os, re, subprocess, sys, time
+cmd, d, sha, repo, args = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5:]
 path = os.path.join(d, "discovery.json")
 try:
     state = json.load(open(path))
@@ -44,6 +45,17 @@ def seconds(v):
     m = re.fullmatch(r"(\d+(?:\.\d+)?)([mhdw])", v or "")
     return float(m.group(1)) * {"m": 60, "h": 3600, "d": 86400, "w": 604800}[m.group(2)] if m else None
 
+def new_issue(last):
+    """True when an open issue is numbered above the `issue` watermark; False when gh fails."""
+    try:
+        mark = int(last.get("marks", {}).get("issue", 0))
+        out = subprocess.run(["gh", "issue", "list", "--state", "open", "--limit", "1",
+                              "--json", "number", "--jq", ".[0].number // 0"],
+                             cwd=repo, capture_output=True, text=True, timeout=30)
+        return out.returncode == 0 and int(out.stdout.strip() or 0) > mark
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+
 if cmd == "due":
     conf, now, due = settings(), time.time(), []
     for scanner in ("docs", "standalone", "milestone"):
@@ -51,7 +63,7 @@ if cmd == "due":
         if every is None:
             continue
         last = state.get(scanner, {})
-        if now - last.get("at", 0) < every:
+        if now - last.get("at", 0) < every and not (scanner == "standalone" and new_issue(last)):
             continue
         if scanner == "docs" and last.get("sha") and last["sha"] == sha:
             continue

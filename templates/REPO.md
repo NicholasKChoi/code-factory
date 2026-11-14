@@ -86,6 +86,7 @@ discovery:                        # scheduled scanners that file backlog items (
                                   #   each runs at most once per interval (30m, 24h, 7d); "" turns it off
   docs: 24h                       # docs made stale or missing by merges (only when the base moved)
   standalone: 24h                 # base CI failures, open issues, dependency alerts, new TODOs, lint drift
+                                  #   (also due at once when a new issue opens)
   milestone: 7d                   # where the product stands in its field; web research
   maxItems: 5                     # most items one scanner files per run; none (or 0): no cap
   autoFile:                       # item confidences tagged into their pipeline without asking, per

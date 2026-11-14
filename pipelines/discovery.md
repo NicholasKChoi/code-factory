@@ -11,7 +11,9 @@ it files goes through Backlog intake (manage.md) like any other item.
 | `milestone` | milestone | the product (every PROJECT.md purpose, MILESTONES.md, CONTEXT.md, the code repo's README) against its field: comparable products, standards, user expectations, trends | untagged items | `7d` |
 
 Each scanner runs at most once per its interval (`REPO.md` `discovery.<scanner>`; `""` turns it off),
-and `docs` only when the base branch moved since its last run. Scanners share one schedule per repo,
+and `docs` only when the base branch moved since its last run. `standalone` is also due as soon as an
+open GitHub issue is numbered above its `issue` watermark, so the bot's hourly check picks up a new
+issue within the hour. Scanners share one schedule per repo,
 whichever project runs them, recorded in `$FACTORY_DIR/discovery.json`:
 
 ```bash
