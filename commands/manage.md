@@ -100,7 +100,7 @@ after the pass ends its turn. Launch an agent in the foreground when no other ag
 Launch parallel agents together in one message, and never end the pass's turn while one is still
 running: wait for each background agent's result first.
 
-LSP diagnostics that arrive after an agent's edit in a worktree are not yours to act on or relay;
+LSP diagnostics that arrive after an agent's edit in a checkout are not yours to act on or relay;
 ignore them. The agent's `lint` run catches those errors.
 
 All state lives in files. If this session's context grows large, tell the user they can `/clear` and
@@ -181,14 +181,14 @@ from memory:
 14:31 SGS-004 acceptance-test: PASS -> tested
 14:50 batch SGS-004,SGS-009 tech-lead: opened #18, #19
 15:05 needs-you: #19 click Fight! with 10/0/5 vs 0/10/5 on the preview
-15:06 issue: auto mode blocked git worktree remove; left 2 scratch worktrees
+15:06 issue: auto mode blocked checkout.sh scratch; review returned BLOCKER
 ```
 
 Log every gate return and status change, every owner question or decision you need (`needs-you:`,
 with its `Q<n>` when it is on the board),
 and every problem with the factory itself (`issue:`): a blocked command, a workaround, an agent that
-could not do its job, leftovers on disk. Not issue lines: EBUSY or EROFS from a worktree remove
-(deferred cleanup, common.md Worktree safety) and a `.git/config.lock` error that a retry clears; log
+could not do its job, leftovers on disk. Not issue lines: a failed `checkout.sh remove`
+(deferred cleanup, common.md Checkouts) and a `.git/config.lock` error that a retry clears; log
 one only when the retry fails. When the mode ends, append `ended <HH:MM> <terminal
 condition>` and commit the log with the state.
 
@@ -414,32 +414,66 @@ Never skip it, at any risk, when the diff adds or edits an acceptance spec (a te
 acceptance specs, so a skipped one merges unverified. Launch it on those specs with its frontmatter
 model (`REPO.md` `models` may override).
 
-### Worktrees
+### Checkouts
+
+Every checkout is a standalone clone under `$FACTORY_DIR/<worktreeRoot>/`, made and removed only by
+`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh` (common.md Checkouts). Ticket branches move between
+checkouts by local fetch and stay off origin until tech-lead pushes them.
 
 Never launch a code-factory agent with `isolation: worktree`. Its sandbox limits writes to that
-worktree, so the agent cannot write its report to `$PROJECT_DIR/reports/`, and it cannot commit to a
-task branch checked out in the task worktree. Each agent adds its own worktree under
-`$FACTORY_DIR/<worktreeRoot>/`: implementer and acceptance-test use the task worktree `<branch>`;
-review, suite, rebase, babysitter, and ticket add detached `review-*`, `suite-*`, `rebase-*`,
-`babysit-*`, `ticket-*` worktrees and remove them after writing their report.
+worktree, so the agent cannot write its report to `$PROJECT_DIR/reports/` or make its checkout under
+the state dir.
 
-When an agent returns, remove any scratch worktree it left:
+Task checkouts are at `<branch>`: implementer and docs make them with `checkout.sh task`, and
+acceptance-test, simplify, and rework reuse them; the debugger's `debug/<id>` is one too. Scratch
+checkouts are made with `checkout.sh scratch` (`<batch>` is `<first id>-<last id>`, as in batch
+report names):
+
+| agent | name | ref | task branches listed |
+|-------|------|-----|----------------------|
+| review | `review-<branch>` | `<branch>` | `<branch>`, plus its dependency branch when stacked |
+| suite | `suite-<batch>` | the top-of-stack SHA | the top branch |
+| tech-lead | `tech-lead-<batch>` | the top branch | every branch in the batch |
+| rebase | `rebase-<bottom branch>` | `origin/<bottom branch>` | none |
+| babysitter | `babysit-pr-<n>` | `origin/<head>` | none |
+| ticket | `ticket-<id>` | `origin/<baseBranch>`, or the dependency branch | each not-integrated dependency branch |
+| spec-gate | `spec-<id>`, only when a file read is not enough | as ticket | as ticket |
+| debugger | `debug-<id>` | `origin/<baseBranch>` | none |
+| implementer (Bug regression check) | `regress-<id>` | `<base>` | the dependency branch when stacked |
+| discovery (lint drift) | `discovery-lint`, under the `PROJECT_DIR` you pass it; a first run with no project makes none | `origin/<baseBranch>` | none |
+
+Each agent removes its scratch after its report. When an agent returns, remove any scratch it left
+by its name from the table:
 
 ```bash
-git worktree remove --force <path>
-git worktree prune
+bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" <name>
 ```
 
-Never remove a task's implementer worktree; simplify and rework still use it.
+A non-zero exit leaves the path as it is; note it in the `cleanup:` line and never delete it by
+other means. Exit 1 is deferred cleanup; exit 2 is a refused target (an untagged clone, a dir
+holding checkouts, a non-directory, or a path inside another checkout); exit 5 is the legacy handoff below. Never remove a task's
+implementer checkout this way; simplify and rework still use it.
 
-`debug/<id>` branches belong to the debug pipeline. Their worktrees are scratch, but never delete the
-branch in cleanup, never stack on it, and never let tech-lead or babysit act on it.
+`debug/<id>` branches belong to the debug pipeline. `clean` keeps their checkouts (`debug branch`);
+when you delete the branch (debug pipeline, Confirmed), remove its checkout with
+`checkout.sh remove "$PROJECT_DIR" debug/<id>`. Never stack on a debug branch, and never let
+tech-lead or babysit act on it.
 
-At the start of `run`, `drive`, and `babysit`, no agent is running, so every scratch worktree is
-left from an interrupted pass. Remove each one: under `$FACTORY_DIR/<worktreeRoot>/`, every worktree
-that is not the branch of a live graph row, and every harness worktree under `.claude/worktrees/`
-with its `worktree-agent-*` branch. Then `git worktree prune`. Log what you removed as one `cleanup:`
-line, not an `issue:`.
+At the start of `run`, `drive`, and `babysit`, under the lock and before any agent launches, run
+`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh clean "$PROJECT_DIR"`. It removes this project's
+scratch checkouts and in-progress creates left by an interrupted pass, and task checkouts whose rows
+are all retired. Log its output as one `cleanup:` line, not an `issue:`. Every `kept <path>
+(<reason>)` line goes in that `cleanup:` line whatever the reason (`live row`, `debug branch`,
+`no graph row`, `legacy worktree`, `no checkout tag`, `remove failed`), and you never remove a kept
+path by other means. `remove failed` is deferred cleanup; `legacy worktree` is the legacy handoff
+below. No step removes `.claude/worktrees` entries or runs `git worktree prune`.
+
+Legacy handoff: a `checkout.sh` exit 5, a `clean` `legacy worktree` line, or a `normal-shell:` line
+from migration 005 means a task worktree from before checkouts were clones is still on disk. Put
+under Needs you (a `kind=handoff` item with the board) both fixes: `/code-factory:upgrade`, and,
+when `stateVersion` is already 5 (a worktree `convert` skipped), the migration's `cleanup:` step
+followed by a rerun of `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh convert "$FACTORY_DIR"` from a
+normal shell. An upgrade alone has nothing left to do in that case.
 
 A task `blocked` on a missing prerequisite returns to `ready` once the user reports it fixed; the
 implementer resumes on the existing branch. A task `blocked` by a gate BLOCKER (the gate itself could
@@ -603,7 +637,7 @@ One pass over every gate, in this order, launching each gate's eligible tasks in
    (`${CLAUDE_PLUGIN_ROOT}/pipelines/docs.md`) for every `(docs)` item, so their rows reach spec-gate
    this pass.
 1. spec-gate on `draft` and re-specced `needs_spec` tasks.
-2. implementer on the ready set (one per task, each in its own worktree).
+2. implementer on the ready set (one per task, each in its own task checkout).
 3. review on `needs_review`.
 4. acceptance-test on `reviewed`.
 5. Batch gate on any dependency-closed batch of `tested` tasks. Launch it as soon as such a batch
@@ -695,13 +729,21 @@ help either.
 
 1. **Batch**: `tested` tasks whose dependencies are all in the batch or `integrated`, either all
    standalone tasks or all of one milestone (Graph rules).
-2. **Simplify**: one general-purpose agent (model `sonnet`) for the whole batch, with the task worktrees
-   bottom-up. Brief: first read `${CLAUDE_PLUGIN_ROOT}/references/common.md` and load what its table
-   lists for simplify (style sources and LESSONS.md), then run `/simplify` in each worktree
+2. **Simplify**: one general-purpose agent (model `sonnet`) for the whole batch, with the task
+   checkouts (`$FACTORY_DIR/<worktreeRoot>/<branch>`) bottom-up. Brief: first read
+   `${CLAUDE_PLUGIN_ROOT}/references/common.md` and load what its table lists for simplify (style
+   sources and LESSONS.md), then run `/simplify` in each task checkout
    in order (quality only, never undoing a style-source or LESSONS rule, plus the comment bar from
    common.md), run only unit tests, never browser or end-to-end tests, commit the trim to that task branch, then
-   `git rebase` the next branch up onto the new tip before moving on. No PRs exist yet, so nothing is
-   pushed. Skip `low` risk tasks. Record the new tips. The brief names the report,
+   rebase the next branch up onto the new tip before moving on, in this order: record the upper
+   branch's fork point, the SHA that `git -C <upper checkout> merge-base <lower branch> <upper branch>`
+   prints (not `rev-parse <lower branch>`: a `checkout.sh task` rerun for the upper task re-fetches
+   the lower branch there, so its ref may already be the new tip), run
+   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh fetch "$PROJECT_DIR" <upper checkout> <lower branch>`,
+   then `git -C <upper checkout> rebase --onto <lower branch> <fork point SHA> <upper branch>` with
+   that SHA written out (a shell variable does not survive from one command to the next).
+   A non-zero `checkout.sh` exit stops the batch and is reported with its message. No PRs exist yet,
+   so nothing is pushed. Skip `low` risk tasks. Record the new tips. The brief names the report,
    `$PROJECT_DIR/reports/batch-<first id>-<last id>-simplify-<n>.md`, with the verbatim report line
    above, since a general-purpose agent does not follow common.md's report rules unprompted.
 3. **Suite**: `code-factory:suite` on the top-of-stack SHA. stale-test or
@@ -709,9 +751,10 @@ help either.
    rerun the suite once, then log an `issue:` and put it under Needs you. No PRs on a red suite.
    A runtime mismatch under Environment goes under Needs you with the install command; it does not
    block the batch.
-4. **Tech-lead**: exactly one `code-factory:tech-lead` with the task-to-branch-to-base list and each
-   task's risk. When every task is `low`, launch it on `sonnet` (it runs its reduced check). No
-   blockers → record each PR on its row, set `in_review`, start babysitting the bottom PR if `babysit` is true. Blockers →
+4. **Tech-lead**: exactly one `code-factory:tech-lead` with the batch as `<first id>-<last id>` (its
+   scratch is `tech-lead-<first id>-<last id>`), the task-to-branch-to-base list, and each task's risk. When every task is `low`, launch it on `sonnet` (it runs its reduced check). No
+   blockers → record each PR on its row, set `in_review`, start babysitting the bottom PR if
+   `babysit` is true. Blockers →
    human-stop: the tasks stay `tested`, and each blocker goes under Needs you with tech-lead's
    direction (filed on the board when `questionBoard` is true). The owner's answer routes per Owner
    answers: rework, re-spec, or approval to rerun the batch. NEEDS_SPEC (untested hotspots) → `needs_spec` for each named task, re-spec
@@ -804,5 +847,5 @@ Change nothing.
 - An agent that returns without its output (its report, or the design, plan, or retro file; common.md,
   Reports), or whose summary has no verdict, is rerun once with the same inputs; log an `issue:`. If the rerun also has no report,
   stop that step and put it under Needs you.
-- Agents verify their own claims; you verify agent claims that drive a state change (a SHA exists, a PR
-  exists) before recording them.
+- Agents verify their own claims; you verify agent claims that drive a state change (a SHA exists:
+  `git -C <task checkout> cat-file -e <sha>^{commit}`; a PR exists) before recording them.

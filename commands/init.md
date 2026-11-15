@@ -51,7 +51,7 @@ each came from:
   When CI type-checks in its own step (`tsc --noEmit`, `npm run typecheck`, `vue-tsc`, `mypy`,
   `pyright`), or `build` drops types unchecked (vite, esbuild, swc, tsup), append that check to
   `commands.lint` (`npm run lint && npm run typecheck`): every gate runs `lint`, and it runs in the
-  task worktree.
+  task checkout (clone).
 - `acceptanceHarness`: where integration-style tests live and what they boot (API server, database,
   HTTP server). See "Review versus acceptance" below.
 - `commands.preview`: for a repo with a browser UI, the command that serves it, with the port as
@@ -178,9 +178,10 @@ Push the state branch if `pushState` is true.
 
 Run the `docs` and `standalone` discovery scanners once, as a baseline of the repo as it stands
 (`${CLAUDE_PLUGIN_ROOT}/pipelines/discovery.md`, First runs): launch both `code-factory:discovery`
-agents in parallel, then follow its steps 2 and 3, whether or not REPO.md `discovery` sets an
-interval for them. Skip a scanner the owner turned off (`""`) only if they say so now. The milestone
-scanner waits for a project's interview. Commit (`code-factory: first discovery`) and push if
+agents in parallel, then follow its steps 2 and 3. No project exists yet, so the launches pass no
+`PROJECT_DIR`: the `standalone` scanner skips its lint-drift check and its report says why. Run both
+whether or not REPO.md `discovery` sets an interval for them. Skip a scanner the owner turned off
+(`""`) only if they say so now. The milestone scanner waits for a project's interview. Commit (`code-factory: first discovery`) and push if
 `pushState` is true.
 
 Show the items each scanner filed, grouped by recommended pipeline. They are triaged at the first

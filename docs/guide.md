@@ -131,8 +131,16 @@ on its own at `<repo>/.claude/code-factory` (listed in `.git/info/exclude`), so 
 code branches or PR diffs, and sandboxed sessions can commit to it. A state dir made as a worktree by
 an older version is converted by `/code-factory:upgrade`; in a sandboxed session that conversion
 runs once from a normal shell (the sandbox mounts the worktree's `.git` read-only, and an
-`allowWrite` rule cannot override it), and the command to run is printed for you. Task worktrees go
-under the state dir's `worktrees/` (gitignored).
+`allowWrite` rule cannot override it), and the command to run is printed for you.
+
+Task and scratch checkouts (clones) go under the state dir's `worktreeRoot` (`worktrees/` by default,
+gitignored). Each is a standalone clone of the code repo, so making one never writes the code repo's
+`.git`. `scripts/checkout.sh` is the only way to make or remove one: an agent's task checkout holds
+its branch at `<worktreeRoot>/<branch>`, and the review, suite, and tech-lead gates work in throwaway
+scratch checkouts they remove after their reports. Ticket branches move between checkouts by local fetch and reach GitHub only
+when tech-lead pushes them to open the PRs (the debugger pushes its `debug/<id>` branches for their
+previews). Task worktrees from older versions are converted by
+`/code-factory:upgrade`.
 
 State dir resolution: `$CODE_FACTORY_DIR`, then `stateDir` in `<repo>/.claude/code-factory.json`
 (relative to the repo root), then `<repo>/.claude/code-factory`. A legacy `<repo-parent>/<repo-name>-factory`

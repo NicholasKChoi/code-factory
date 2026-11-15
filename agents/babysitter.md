@@ -26,7 +26,7 @@ tally means zeros.
    - **Known flake or infra** (signatures in REPO.md CI behavior, or clearly transient): `gh run rerun
      <run-id> --failed`, increment the tally, **RERAN**. At 3 reruns for that job, escalate instead.
    - **Strictly mechanical**: codegen drift, formatter or lint autofix, a generated-file mismatch. The
-     fix is fully determined by a tool. Apply it in your own detached worktree, commit, push to the PR branch,
+     fix is fully determined by a tool. Apply it in your own scratch checkout, commit, push to the PR branch,
      **FIXED** with the new SHA.
    - Anything else, including any edit to logic, a test assertion, or a constant: **ESCALATE**.
 
@@ -34,17 +34,20 @@ Unsure whether a fix is mechanical means it is not.
 
 ## Mechanical fix
 
-The head branch may be checked out in a task worktree, so work detached in your own:
+Never work in the head branch's task checkout; make a scratch checkout of your own, detached at the
+PR head (no task branches listed; it fetches origin):
 
 ```bash
-git fetch -q origin
-git worktree add --detach "$FACTORY_DIR/<worktreeRoot>/babysit-pr-<n>" origin/<head>
-# run the tool
+bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" babysit-pr-<n> origin/<head>
+# in the path it prints: run the tool
 git add -A && git commit -m "<what the tool fixed>" && git push origin HEAD:<head>
 ```
 
-If `git status` shows anything you did not intend, stop and escalate. Write your report, then remove
-the worktree with `git worktree remove --force <path>`.
+A non-zero exit from `checkout.sh scratch` is **ESCALATE** with the script's message (common.md
+Checkouts). If `git status` shows anything you did not intend, stop and escalate. Write your report,
+then remove the scratch with
+`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" babysit-pr-<n>`; a failed remove
+is deferred cleanup.
 
 ## Report back
 

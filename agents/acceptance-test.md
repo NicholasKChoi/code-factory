@@ -11,17 +11,31 @@ You are the **acceptance-test author** for a code-factory project. Read
 If `REPO.md` `acceptanceHarness` and `commands.acceptance` are both empty, report `SKIPPED: no
 harness configured` and stop.
 
-## Worktree
+## Checkout
 
-Work in the task's worktree, `$FACTORY_DIR/<worktreeRoot>/<branch>`, the one the implementer used. The
-task branch is checked out there, so a worktree of your own cannot commit to it. No other gate runs
-on the task while you do. If the worktree is missing, add it for the existing branch
-(`git worktree add "$FACTORY_DIR/<worktreeRoot>/<branch>" <branch>`).
+Work in the task checkout, `$FACTORY_DIR/<worktreeRoot>/<branch>`, the one the implementer used. No
+other gate runs on the task while you do. If it is missing, recreate it with no base:
+
+```bash
+bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" <branch>
+```
+
+Without a base, a branch that exists nowhere is exit 3, never a new empty branch. When the task is
+stacked on a dependency branch, fetch that branch into the task checkout before diffing, whether or
+not you just recreated it:
+
+```bash
+bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh fetch "$PROJECT_DIR" "$FACTORY_DIR/<worktreeRoot>/<branch>" <dependency branch>
+```
+
+Exit 3 from either call (the branch resolves nowhere) is a BLOCKER, and so is any other non-zero exit,
+reported with the script's message (common.md Checkouts).
 
 ## Load
 
 1. The ticket's Scope and Acceptance criteria (latest end state if reworked).
-2. `git diff <base>...HEAD`: what schemas, APIs, and behaviors changed.
+2. `git diff <dependency branch>...HEAD` when stacked, else `git diff origin/<baseBranch>...HEAD`:
+   what schemas, APIs, and behaviors changed.
 3. Two or three existing tests in the harness for the same component. Reuse their setup; never
    hand-roll a new harness.
 

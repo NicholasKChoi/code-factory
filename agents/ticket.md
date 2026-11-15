@@ -16,9 +16,23 @@ The manager gives you one of:
 ## Explore first
 
 Run `git fetch origin` first. Read code at `origin/<base>`. When the ticket has a Depends-on task that
-is not integrated yet, read at that task's local branch tip instead (`git show <branch>:<path>`, or a
-detached worktree): task branches stay local until tech-lead opens PRs. Never read the main checkout's
-working tree, which may be stale or hold owner edits.
+is not integrated yet, read at that task's branch tip instead. Task branches stay off origin until
+tech-lead pushes them, so the tip lives in the task checkout `$FACTORY_DIR/<worktreeRoot>/<branch>`:
+read a file with `git -C "$FACTORY_DIR/<worktreeRoot>/<branch>" show <branch>:<path>`, or
+`git show origin/<branch>:<path>` when that checkout is absent. When file reads are not enough, make a
+scratch checkout, with `<ref>` `origin/<baseBranch>` or the dependency branch and each not-integrated
+dependency branch listed:
+
+```bash
+bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" ticket-<id> <ref> <dependency branch> ...
+```
+
+Remove it after your report with
+`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" ticket-<id>`; a failed remove is
+deferred cleanup. Name a non-zero exit from `scratch` in your report with the script's message
+(common.md Checkouts).
+
+Never read the main checkout's working tree, which may be stale or hold owner edits.
 
 - Read the milestone's design, `$PROJECT_DIR/design/<milestone>.md` (a standalone ticket, Milestone
   `none`, has none), and every ticket in Depends on. Use their contract names exactly; a name the design does not have goes to CONTEXT.md Key surfaces
@@ -133,9 +147,9 @@ check, a mutation check) against the current code, and fix any criterion that di
   it.
 - A criterion that quotes current code (a name, a message, a doc sentence) matches it at the base.
 - A mutation criterion can fail: the code it mutates exists, and the named test or check exercises
-  that code. When the check already exists, apply the mutation in a throwaway worktree
-  (`git worktree add --detach "$FACTORY_DIR/<worktreeRoot>/ticket-<id>"`), run the check, confirm it
-  fails, and remove the worktree.
+  that code. When the check already exists, apply the mutation in scratch checkout `ticket-<id>`
+  (`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" ticket-<id> <ref> ...`, as
+  above), run the check, confirm it fails, and remove the scratch with `checkout.sh remove`.
 
 ### Diagrams (only when triggered)
 

@@ -891,6 +891,31 @@ class FetchTest(CheckoutCase):
                 self.assertTrue(os.path.lexists(path))
 
 
+class SimplifyRebaseUpTest(CheckoutCase):
+    def test_simplify_rebase_up_sequence_keeps_upper_commits(self):
+        for retask in (False, True):
+            with self.subTest(retask=retask):
+                self.ok(self.remove("eng-2"))
+                self.ok(self.remove("eng-1"))
+                self.ok(self.task("eng-1", "origin/main"))
+                lower, up = self.p("eng-1"), self.p("eng-2")
+                self.s.commit(lower, "a.txt", "a\n", "lower")
+                self.ok(self.task("eng-2", "eng-1"))
+                self.s.commit(up, "b.txt", "b\n", "upper")
+                fork = self.head(lower)
+                self.s.commit(lower, "c.txt", "c\n", "simplify")
+                if retask:
+                    self.ok(self.task("eng-2", "eng-1"))
+                    self.assertEqual(self.head(up, "refs/heads/eng-1"), self.head(lower))
+                old = self.s.git("merge-base", "eng-1", "eng-2", cwd=up)
+                self.assertEqual(old, fork)
+                self.ok(self.fetch(up, "eng-1"))
+                self.s.git("rebase", "-q", "--onto", "eng-1", old, "eng-2", cwd=up)
+                log = self.s.git("log", "--format=%s", "eng-1..eng-2", cwd=up)
+                self.assertEqual(log.splitlines(), ["upper"])
+                self.assertEqual(self.s.git("merge-base", "eng-1", "eng-2", cwd=up), self.head(lower))
+
+
 class RemoveTest(CheckoutCase):
     def test_remove_deletes_task_and_foreign_scratch_checkouts_even_when_dirty(self):
         self.ok(self.task("eng-1", "origin/main"))

@@ -58,27 +58,34 @@ the manager's session, and the whole run waits on it. Shape every call so it pas
   loops, or multi-line scripts. Put logic that needs them in a script file and run that file.
 - Never `sleep`. Bound waits with `timeout`.
 - Never `pkill`, `killall`, or kill by name or pattern; kill only PIDs you recorded (see Processes).
-  Never `rm` a glob, a symlink, or anything outside your own worktree or scratch dir.
-- For scratch files use the scratchpad directory from your environment or a dir in your worktree.
+  Never `rm` a glob, a symlink, or anything outside your own checkout or scratch dir.
+- For scratch files use the scratchpad directory from your environment or a dir in your checkout.
   `$TMPDIR` is often unset.
 - No `curl` or `wget`; use `gh` and the package manager your task needs.
 - Run REPO.md `commands.*` and any toolchain command (node, npm, pnpm, npx, python, go, playwright)
   through `bash ${CLAUDE_PLUGIN_ROOT}/scripts/run.sh <dir> "<command>"`. It loads
   `commands.shellSetup` (nvm, a venv) first, so never chain `nvm use` or `source` yourself.
 
-## Worktree safety
+## Checkouts
 
-- Work only inside your own worktree. Never `cd` into or write to the main checkout or another agent's
-  worktree. A stray reset in a shared checkout destroys uncommitted work.
-- A worktree remove or prune that fails with EBUSY or EROFS is deferred cleanup, not an issue; note the path and continue.
-- A commit, add, or checkout in a worktree that fails with `Read-only file system` on a path under
-  `.git/worktrees/` means this sandbox cannot write that worktree's gitdir (it was made in an earlier
-  session). Do not retry, recreate the branch, or copy the work elsewhere: stop and report the exact
-  command and error, so the manager logs it and puts it under Needs you.
-- Create task worktrees with absolute paths under `$FACTORY_DIR/<worktreeRoot from REPO.md>/`.
-- Branches are often checked out in other worktrees. When you only need to read or rebase one, use
-  `git checkout --detach origin/<branch>` instead of checking it out by name.
-- Never use bare `git stash`. The stash stack is shared across worktrees.
+A checkout is a standalone clone of the code repo under `$FACTORY_DIR/<worktreeRoot from REPO.md>/`:
+a task checkout at `<branch>`, or a scratch checkout at a name your instructions give. Ticket branches
+move between checkouts by local fetch and stay off origin until tech-lead pushes them.
+
+- Work only inside your own checkout. Never `cd` into or write to the main checkout or another agent's
+  checkout. A stray reset in a shared checkout destroys uncommitted work.
+- Create and remove checkouts only with `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh` (`task`,
+  `scratch`, `fetch`, `remove`). Never `git worktree add`.
+- Never delete a checkout path by hand, nor a `.tmp-*` entry under `<worktreeRoot>` (an in-progress
+  create that only `checkout.sh clean` removes). That holds when `checkout.sh` refuses a target with
+  exit 2 (such as an untagged clone or a dir that holds checkouts): it is left
+  intact by design, and you report the refusal like any other failed call.
+- A `checkout.sh` exit 4 (the call would lose work) or 5 (a legacy worktree at the path) is reported
+  as `blocked`, or as your role's BLOCKER-style verdict, with the script's message; for 5, the message
+  points at `/code-factory:upgrade`.
+- A `checkout.sh remove` that fails is deferred cleanup, not an `issue:`; note the path and continue.
+- Never use bare `git stash`. A stash dies with its checkout when `checkout.sh remove` deletes it;
+  commit instead.
 
 ## Processes
 
@@ -183,8 +190,9 @@ Write your full report to the absolute path the manager gives, normally
 The report is a required write for every agent, read-only ones included: "read-only" and "never
 edits" in your instructions cover code, tickets, and the graph, never the report. A general rule
 against writing report or summary files does not apply to the report the manager asks for. Write it
-to that absolute path, never a relative path or anywhere inside a worktree, which is deleted after
-you return. Write it before you remove any worktree or scratch folder you made. Confirm it with
+to that absolute path, never a relative path or anywhere inside a checkout, which is deleted after
+you return or once its task is retired. Write it before you remove any checkout or scratch folder you
+made. Confirm it with
 `test -s <path>` before reporting. Never overwrite an existing report; take the next free n. Batch
 reports are named by their ticket range (`batch-SGS-107-110-suite-1.md`), not a batch counter.
 
