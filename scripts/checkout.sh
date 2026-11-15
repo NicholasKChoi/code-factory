@@ -31,14 +31,16 @@
 #   2 usage or refused target: wrong arg count, bad name, bad project slug, no REPO.md; task path
 #     inside another checkout or with the path or an ancestor below <root> a file or symlink, or
 #     <base> equal to <branch>; fetch into a dir that is not a factory checkout or whose HEAD is a
-#     listed branch; remove of an untagged clone, a plain dir holding a checkout, or a non-directory
+#     listed branch; remove of an untagged clone, a plain dir holding a checkout, a non-directory,
+#     or a path inside another checkout
 #   3 not found: <base> or a fetched branch resolves nowhere; task without <base> for a branch that
 #     exists nowhere
 #   4 task would lose work: a move over a dirty tree or an untracked file, or the branch and
 #     origin/<branch> diverged with local-only commits
 #   5 legacy worktree (.git is a file) at the path, or at <root>/<branch> for a branch source
 set -Eeuo pipefail
-trap 'exit 1' ERR
+# Only the top-level shell reports, so a failure inside $(...) is not printed twice.
+trap '(( BASH_SUBSHELL > 0 )) || printf "checkout.sh: failed: %s\n" "$BASH_COMMAND" >&2; exit 1' ERR
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
 
 self=$(realpath "${BASH_SOURCE[0]}")
@@ -121,6 +123,16 @@ blocked_ancestor() {
   return 1
 }
 
+refuse_inside_checkout() {
+  local d=$root seg
+  local -a segs
+  IFS=/ read -ra segs <<<"$1"
+  for seg in "${segs[@]:0:${#segs[@]}-1}"; do
+    d=$d/$seg
+    if [[ -e $d/.git || -L $d/.git ]]; then die 2 "inside checkout $d"; fi
+  done
+}
+
 die_legacy() { die 5 "legacy worktree at $1; run /code-factory:upgrade, or rerun bash '$self' convert '$factory'"; }
 
 # Checkout walk: prints every checkout (an entry with .git) under a dir, depth-first in name order,
@@ -162,15 +174,15 @@ on_exit() {
 trap on_exit EXIT
 
 make_tmp() {
-  mkdir -p "$root"
-  tmp=$(mktemp -d "$root/.tmp-$slug@$1-XXXXXX")
+  mkdir -p "$root" 2>/dev/null || die 1 "cannot create $root"
+  tmp=$(mktemp -d "$root/.tmp-$slug@$1-XXXXXX" 2>/dev/null) || die 1 "cannot create a tmp dir in $root"
 }
 
 # Moves the tmp dir to the path, refusing to replace anything that appeared there meanwhile.
 move_into_place() {
   local path=$1
   new_path=$path
-  mkdir -p "$(dirname "$path")"
+  mkdir -p "$(dirname "$path")" 2>/dev/null || die 1 "cannot create $(dirname "$path")"
   if [[ -e $path || -L $path ]]; then die 1 "lost a race: $path appeared during create"; fi
   mv -nT "$tmp" "$path" 2>/dev/null || true
   if [[ -e $tmp ]]; then die 1 "lost a race: $path appeared during create"; fi
@@ -253,6 +265,11 @@ untracked_hit() {
         return 0
       fi
     done <<<"$f/"
+    if [[ ! -L $ck/$f && -d $ck/$f ]] &&
+       [[ -n $(git -C "$ck" ls-files --others -- ":(literal)$f") ]]; then
+      printf '%s\n' "$f"
+      return 0
+    fi
   done < <(git -C "$ck" diff -z --name-only --no-renames --diff-filter=A "$from" "$to")
   return 1
 }
@@ -326,16 +343,10 @@ fetch_base() {
 }
 
 check_task_target() {
-  local branch=$1 base=$2 path=$root/$1 bad d rel=""
-  local -a segs
+  local branch=$1 base=$2 path=$root/$1 bad
   if bad=$(blocked_ancestor "$branch"); then die 2 "not a directory: $bad"; fi
   if [[ -L $path || ( -e $path && ! -d $path ) ]]; then die 2 "not a directory: $path"; fi
-  IFS=/ read -ra segs <<<"$branch"
-  d=$root
-  for rel in "${segs[@]:0:${#segs[@]}-1}"; do
-    d=$d/$rel
-    if [[ -e $d/.git || -L $d/.git ]]; then die 2 "inside checkout $d"; fi
-  done
+  refuse_inside_checkout "$branch"
   [[ -n $base && $base != origin/* ]] && check_source_not_legacy "$base"
   case $(kind_of "$path") in
     legacy) die_legacy "$path" ;;
@@ -442,6 +453,7 @@ cmd_remove() {
   local name=$2 path=$root/$2 bad
   valid_branch "$name" || valid_scratch_name "$name" || die 2 "bad name $name"
   if bad=$(blocked_ancestor "$name"); then die 2 "not a directory: $bad"; fi
+  refuse_inside_checkout "$name"
   case $(kind_of "$path") in
     absent)
       printf 'absent %s\n' "$path"
