@@ -9,7 +9,9 @@ from fixture import PLUGIN_ROOT, ScratchCase
 
 SCRIPT = "scripts/checkout.sh"
 ACTION_LINE = re.compile(r"^(created|reused|updated) \S+ [0-9a-f]{40}$|^fetched \S+ [0-9a-f]{40}$"
-                         r"|^(removed|absent) \S+$")
+                         r"|^(removed|absent) \S+$"
+                         r"|^kept \S+ \((live row|debug branch|no graph row|legacy worktree"
+                         r"|no checkout tag|remove failed)\)$")
 
 
 class CheckoutCase(ScratchCase):
@@ -134,6 +136,30 @@ class CheckoutCase(ScratchCase):
 
     def make_scratch(self, path, project="other-project"):
         return self.make_clone(path, "scratch", project)
+
+    def make_holder(self, branch):
+        """A task checkout elsewhere whose refs/heads/<branch> differs from origin's."""
+        if not os.path.isdir(self.p("holder")):
+            self.ok(self.task("holder", "origin/main"))
+        sha = self.s.commit(self.p("holder"), f"held-{branch}.txt", "held\n", "held")
+        self.s.git("branch", "-f", branch, sha, cwd=self.p("holder"))
+        return sha
+
+    def source_kind(self, kind, branch):
+        path = self.p(branch)
+        if kind == "plain":
+            os.makedirs(path)
+            open(os.path.join(path, "keep"), "w").write("k")
+        elif kind == "untagged":
+            self.make_clone(path, branch=branch)
+        elif kind == "scratch":
+            self.make_scratch(path)
+            self.s.git("branch", "-M", branch, cwd=path)
+        elif kind == "file":
+            open(path, "w").write("file")
+        else:
+            os.symlink(self.p("holder"), path)
+        return path
 
     def git_wrapper(self, body):
         real = shutil.which("git", path=os.environ["PATH"])
@@ -833,30 +859,6 @@ class FetchTest(CheckoutCase):
         self.assert_exit5(self.task("eng-2", "eng-5"), path)
         self.assertEqual(self.snap(self.target), before)
 
-    def make_holder(self, branch):
-        """A task checkout elsewhere whose refs/heads/<branch> differs from origin's."""
-        if not os.path.isdir(self.p("holder")):
-            self.ok(self.task("holder", "origin/main"))
-        sha = self.s.commit(self.p("holder"), f"held-{branch}.txt", "held\n", "held")
-        self.s.git("branch", "-f", branch, sha, cwd=self.p("holder"))
-        return sha
-
-    def source_kind(self, kind, branch):
-        path = self.p(branch)
-        if kind == "plain":
-            os.makedirs(path)
-            open(os.path.join(path, "keep"), "w").write("k")
-        elif kind == "untagged":
-            self.make_clone(path, branch=branch)
-        elif kind == "scratch":
-            self.make_scratch(path)
-            self.s.git("branch", "-M", branch, cwd=path)
-        elif kind == "file":
-            open(path, "w").write("file")
-        else:
-            os.symlink(self.p("holder"), path)
-        return path
-
     def test_only_a_task_tagged_clone_is_a_source_otherwise_origin_is_used(self):
         self.make_holder("zz")
         for n, kind in enumerate(("plain", "untagged", "scratch", "file", "symlink")):
@@ -1036,6 +1038,490 @@ class RemoveTest(CheckoutCase):
         self.assertTrue(os.path.exists(notes))
         os.chmod(sub, 0o755)
         self.assertTrue(os.path.isdir(os.path.join(sub, "eng-1", ".git")))
+
+
+class ScratchBase(CheckoutCase):
+    def setUp(self):
+        super().setUp()
+        self.rows = 0
+
+    def scratch(self, name, ref, *branches):
+        return self.co("scratch", self.s.project, name, ref, *branches)
+
+    def clean(self, project=None):
+        return self.co("clean", project or self.s.project)
+
+    def project_dir(self, slug):
+        return os.path.join(self.s.factory, "projects", slug)
+
+    def make_project(self, slug, *rows):
+        os.makedirs(self.project_dir(slug))
+        shutil.copy(os.path.join(PLUGIN_ROOT, "templates", "TASK-GRAPH.md"), self.graph(slug))
+        for cells in rows:
+            self.s.run("scripts/graph.sh", self.graph(slug), "add",
+                       *[f"{k}={v}" for k, v in cells.items()], check=True)
+        return slug
+
+    def graph(self, slug):
+        return os.path.join(self.project_dir(slug), "TASK-GRAPH.md")
+
+    def row(self, branch, status):
+        self.rows += 1
+        self.s.add_row(id=f"T-{self.rows}", branch=branch, status=status)
+
+    def tree(self, path=None):
+        base = path or self.root
+        found = []
+        for dirpath, dirs, names in os.walk(base):
+            found += [os.path.relpath(os.path.join(dirpath, n), base) for n in dirs + names]
+        return sorted(found)
+
+    def contents(self, path):
+        found = {}
+        for dirpath, _, names in os.walk(path):
+            for n in names:
+                full = os.path.join(dirpath, n)
+                found[os.path.relpath(full, path)] = open(full, "rb").read()
+        return found
+
+    def detached(self, path):
+        done = subprocess.run(["git", "symbolic-ref", "-q", "HEAD"], cwd=path, env=self.s.env,
+                              capture_output=True)
+        return done.returncode != 0
+
+    def has_commit(self, repo, sha):
+        done = subprocess.run(["git", "cat-file", "-e", f"{sha}^{{commit}}"], cwd=repo,
+                              env=self.s.env, capture_output=True)
+        return done.returncode == 0
+
+    def lines(self, done):
+        return sorted(self.ok(done).splitlines())
+
+
+class ScratchTest(ScratchBase):
+    def setUp(self):
+        super().setUp()
+        self.push_branch("eng-1")
+        self.ok(self.task("eng-1"))
+        self.mine = self.s.commit(self.p("eng-1"), "m.txt", "m\n", "mine")
+
+    def test_each_ref_form_creates_a_detached_checkout_at_the_ref_sha(self):
+        origin2 = self.push_branch("eng-2", "o.txt", "o\n")
+        self.assertFalse(self.has_commit(self.s.code, self.mine))
+        self.assertFalse(self.has_commit(self.s.origin, self.mine))
+        self.assertNotEqual(origin2, self.mine)
+        for n, (ref, sha) in enumerate((("origin/eng-2", origin2), ("eng-1", self.mine),
+                                        (self.mine, self.mine))):
+            with self.subTest(ref=ref):
+                name, path = f"s{n}", self.p(f"s{n}")
+                out = self.ok(self.scratch(name, ref, "eng-1"))
+                self.assertEqual(out, f"created {path} {sha}")
+                self.assertEqual(self.head(path), sha)
+                self.assertTrue(self.detached(path))
+                self.assertEqual(self.s.git("status", "--porcelain", cwd=path), "")
+                self.assertEqual(self.tmp_left(), [])
+
+    def test_clone_config_tags_scratch_and_has_no_alternates_or_local_only_origin_ref(self):
+        self.s.git("branch", "local-only")
+        self.assertIn("refs/heads/local-only", self.heads(self.s.code))
+        self.ok(self.scratch("s", "origin/main"))
+        path = self.p("s")
+        self.assertEqual(self.cfg(path, "code-factory.checkout"), "scratch")
+        self.assertEqual(self.cfg(path, "code-factory.project"), "test")
+        self.assertEqual(self.cfg(path, "code-factory.repo"), self.s.code)
+        self.assertEqual(self.cfg(path, "remote.origin.url"), self.s.origin)
+        self.assertEqual(self.cfg(path, "remote.origin.fetch"), "+refs/heads/*:refs/remotes/origin/*")
+        self.assertFalse(os.path.exists(os.path.join(path, ".git", "objects", "info", "alternates")))
+        remotes = self.s.git("for-each-ref", "--format=%(refname)", "refs/remotes", cwd=path)
+        self.assertIn("refs/remotes/origin/main", remotes)
+        self.assertNotIn("local-only", remotes)
+        self.assertIsNone(self.cfg(self.p("eng-1"), "code-factory.project"))
+
+    def test_listed_branch_is_at_the_task_checkout_sha_and_a_rewrite_is_picked_up(self):
+        origin = self.head(self.s.code, "refs/remotes/origin/eng-1")
+        self.assertNotEqual(self.mine, origin)
+        self.ok(self.scratch("s1", "origin/main", "eng-1"))
+        self.assertEqual(self.heads(self.p("s1")), f"refs/heads/eng-1 {self.mine}")
+        self.assertTrue(self.detached(self.p("s1")))
+        self.s.git("commit", "-q", "--amend", "-m", "rewritten", cwd=self.p("eng-1"))
+        rewritten = self.head(self.p("eng-1"))
+        self.assertNotEqual(rewritten, self.mine)
+        self.ok(self.scratch("s2", "origin/main", "eng-1"))
+        self.assertEqual(self.heads(self.p("s2")), f"refs/heads/eng-1 {rewritten}")
+
+    def test_only_a_task_tagged_clone_is_a_branch_source_otherwise_origin_is_used(self):
+        self.make_holder("zz")
+        for n, kind in enumerate(("plain", "untagged", "scratch", "file", "symlink")):
+            with self.subTest(kind=kind):
+                b = f"src-{n}"
+                held = self.make_holder(b)
+                origin = self.push_branch(b, "q.txt", f"{n}\n")
+                self.assertNotEqual(held, origin)
+                path = self.source_kind(kind, b)
+                before = self.snap(path) if os.path.isdir(path) and not os.path.islink(path) else None
+                self.ok(self.scratch(f"s{n}", "origin/main", b))
+                self.assertEqual(self.head(self.p(f"s{n}"), f"refs/heads/{b}"), origin)
+                if before:
+                    self.assertEqual(self.snap(path), before)
+                if kind == "symlink":
+                    self.assertEqual(os.readlink(path), self.p("holder"))
+
+    def test_a_non_task_kind_at_the_branch_path_with_no_origin_branch_is_exit_3(self):
+        self.make_holder("zz")
+        for n, kind in enumerate(("plain", "untagged", "scratch", "file", "symlink")):
+            with self.subTest(kind=kind):
+                b = f"gone-{n}"
+                self.make_holder(b)
+                path = self.source_kind(kind, b)
+                self.assert_exit(self.scratch(f"s{n}", "origin/main", b), 3)
+                self.assertFalse(os.path.exists(self.p(f"s{n}")))
+                self.assertEqual(self.tmp_left(), [])
+                self.assertTrue(os.path.lexists(path))
+
+    def test_legacy_worktree_for_any_listed_branch_is_exit_5_before_the_leftover_is_removed(self):
+        legacy = self.s.legacy_worktree("eng-5")
+        self.ok(self.scratch("keep", "origin/main"))
+        open(self.p("keep", "stray.txt"), "w").write("s")
+        before, tree = self.contents(self.p("keep")), self.tree()
+        self.log_git()
+        self.assert_exit5(self.scratch("keep", "origin/main", "eng-1", "eng-5"), legacy)
+        self.assertEqual(self.tree(), tree)
+        self.assertEqual(self.contents(self.p("keep")), before)
+        self.assertTrue(os.path.isfile(os.path.join(legacy, ".git")))
+        self.assertEqual([c for c in self.git_calls() if c.split()[:1] == ["clone"]], [])
+
+    def test_second_scratch_is_a_fresh_clone_without_files_added_to_the_first(self):
+        self.ok(self.scratch("s", "origin/main"))
+        open(self.p("s", "added.txt"), "w").write("a")
+        self.assertTrue(os.path.exists(self.p("s", "added.txt")))
+        self.assertTrue(self.ok(self.scratch("s", "origin/main")).startswith(f"created {self.p('s')} "))
+        self.assertFalse(os.path.exists(self.p("s", "added.txt")))
+
+    def test_interrupted_leftovers_are_replaced(self):
+        def plain(path):
+            os.makedirs(os.path.join(path, "deep", "er"))
+            open(os.path.join(path, "deep", "er", "stray.txt"), "w").write("s")
+
+        def own_scratch(path):
+            self.make_scratch(path, "test")
+            open(os.path.join(path, "stray.txt"), "w").write("s")
+
+        for kind, build in (("plain dir", plain), ("own scratch", own_scratch)):
+            with self.subTest(kind=kind):
+                shutil.rmtree(self.p("s"), ignore_errors=True)
+                build(self.p("s"))
+                self.assertTrue(self.tree(self.p("s")))
+                out = self.ok(self.scratch("s", "origin/main"))
+                self.assertTrue(out.startswith(f"created {self.p('s')} "))
+                self.assertEqual(self.cfg(self.p("s"), "code-factory.checkout"), "scratch")
+                self.assertFalse(os.path.exists(self.p("s", "stray.txt")))
+                self.assertFalse(os.path.exists(self.p("s", "deep")))
+
+    def test_existing_path_scratch_does_not_own_is_refused_untouched(self):
+        os.makedirs(self.root, exist_ok=True)
+
+        def holder(*segs):
+            def build(name):
+                self.ok(self.task("/".join(segs), "origin/main"))
+                return self.p(segs[0])
+            return build
+
+        def clone(tag, project):
+            return lambda name: self.make_clone(self.p(name), tag, project)
+
+        def file_(name):
+            open(self.p(name), "w").write("content")
+            return self.p(name)
+
+        def link(name):
+            os.symlink(self.s.root, self.p(name))
+            return self.p(name)
+
+        cases = [
+            ("debug", holder("debug", "e1"), 2, "holds checkouts"),
+            ("p", holder("p", "q", "r", "s"), 2, "holds checkouts"),
+            ("tk", lambda name: (self.ok(self.task(name, "origin/main")), self.p(name))[1], 2, ""),
+            ("u-none", clone(None, None), 2, ""),
+            ("u-bogus", clone("bogus", None), 2, ""),
+            ("u-noproj", clone("scratch", None), 2, ""),
+            ("theirs", clone("scratch", "someone-else"), 2, ""),
+            ("afile", file_, 2, "not a directory"),
+            ("alink", link, 2, "not a directory"),
+        ]
+        for name, build, code, text in cases:
+            with self.subTest(name=name):
+                path = build(name)
+                tree = self.tree()
+                before = self.snap(path) if os.path.isdir(path) and not os.path.islink(path) else None
+                self.assert_exit(self.scratch(name, "origin/main"), code, text)
+                self.assertEqual(self.tree(), tree)
+                if before:
+                    self.assertEqual(self.snap(path), before)
+        self.assertEqual(open(self.p("afile")).read(), "content")
+        self.assertEqual(os.readlink(self.p("alink")), self.s.root)
+        legacy = self.s.legacy_worktree("lg")
+        tree = self.tree()
+        self.assert_exit5(self.scratch("lg", "origin/main"), legacy)
+        self.assertEqual(self.tree(), tree)
+
+    def test_plain_dir_error_names_the_path(self):
+        self.ok(self.task("debug/e1", "origin/main"))
+        self.assert_exit(self.scratch("debug", "origin/main"), 2, f"{self.p('debug')} holds checkouts")
+
+    def test_unresolved_ref_or_listed_branch_is_exit_3_leaving_nothing_even_after_a_leftover(self):
+        sha = "0" * 40
+        for ref, branches in (("nope", ()), (sha, ()), ("origin/nope", ()), ("origin/main", ("nope",))):
+            with self.subTest(ref=ref, branches=branches):
+                self.ok(self.scratch("s", "origin/main"))
+                self.assertTrue(os.path.isdir(self.p("s", ".git")))
+                self.assert_exit(self.scratch("s", ref, *branches), 3)
+                self.assertFalse(os.path.lexists(self.p("s")))
+                self.assertEqual(self.tmp_left(), [])
+
+    def test_bad_names_are_exit_2_changing_nothing(self):
+        tree = self.tree()
+        for name in (".hidden", "-x", "/x", "a/b", "..", ""):
+            with self.subTest(name=name):
+                self.assert_exit(self.scratch(name, "origin/main"), 2)
+                self.assertEqual(self.tree(), tree)
+
+    def test_slug_with_at_is_exit_2_for_scratch_and_clean_changing_nothing(self):
+        bad = os.path.join(self.s.factory, "projects", "a@b")
+        os.makedirs(bad)
+        tree = self.tree()
+        for args in (("scratch", bad, "s", "origin/main"), ("clean", bad)):
+            with self.subTest(sub=args[0]):
+                self.assert_exit(self.co(*args), 2, "bad project slug")
+                self.assertEqual(self.tree(), tree)
+
+    def test_wrong_argument_count_is_exit_2_with_prefixed_message(self):
+        for args in (("scratch", self.s.project, "s"), ("scratch", self.s.project),
+                     ("clean",), ("clean", self.s.project, "extra")):
+            with self.subTest(args=args[:1] + args[2:]):
+                done = self.co(*args)
+                self.assert_exit(done, 2, "checkout.sh: usage")
+
+    def test_clone_or_config_failure_removes_the_tmp_dir_exit_1_leaving_the_path_absent(self):
+        for pattern in ("clone", "config code-factory.repo", "config code-factory.project"):
+            with self.subTest(pattern=pattern):
+                self.fail_git(pattern)
+                self.assert_exit(self.scratch("s", "origin/main"), 1)
+                self.assertFalse(os.path.lexists(self.p("s")))
+                self.assertEqual(self.tmp_left(), [])
+
+    def test_tmp_dir_is_directly_under_root_named_with_slug_at_and_name(self):
+        log = os.path.join(self.s.root, "seen")
+        self.git_wrapper(f'ls -a "{self.root}" >> "{log}" 2>/dev/null')
+        self.ok(self.scratch("rev", "origin/main"))
+        seen = open(log).read().splitlines()
+        self.assertTrue(any(re.fullmatch(r"\.tmp-test@rev-\w{6}", line) for line in seen), seen)
+
+    def test_origin_fetch_failure_warns_and_uses_the_code_repos_origin_refs(self):
+        self.s.git("branch", "local-only")
+        self.fail_git("--prune")
+        done = self.scratch("s", "origin/eng-1")
+        self.ok(done)
+        self.assertIn("warn:", done.stderr)
+        remotes = self.s.git("for-each-ref", "--format=%(refname)", "refs/remotes", cwd=self.p("s"))
+        self.assertIn("refs/remotes/origin/eng-1", remotes)
+        self.assertNotIn("local-only", remotes)
+
+    def test_scratch_and_clean_leave_code_repo_refs_config_and_worktrees_alone(self):
+        refs = self.refs(self.s.code)
+        config = open(os.path.join(self.s.code, ".git", "config")).read()
+        self.ok(self.scratch("s", "eng-1", "eng-1"))
+        self.ok(self.scratch("s", "origin/main"))
+        self.ok(self.clean())
+        self.assertFalse(os.path.exists(os.path.join(self.s.code, ".git", "worktrees")))
+        self.assertEqual(self.refs(self.s.code), refs)
+        self.assertEqual(open(os.path.join(self.s.code, ".git", "config")).read(), config)
+
+    def test_scratch_and_clean_leave_a_legacy_worktrees_admin_dir_alone(self):
+        self.s.legacy_worktree("eng-5")
+        admin = os.path.join(self.s.code, ".git", "worktrees")
+        before = self.contents(admin)
+        self.assertEqual(os.listdir(admin), ["eng-5"])
+        self.ok(self.scratch("s", "origin/main"))
+        self.assertIn("(legacy worktree)", self.ok(self.clean()))
+        self.assertEqual(os.listdir(admin), ["eng-5"])
+        self.assertEqual(self.contents(admin), before)
+
+
+class CleanTest(ScratchBase):
+    def test_clean_removes_this_projects_scratch_and_leaves_another_projects_silently(self):
+        self.make_project("eng-x")
+        mine = self.make_scratch(self.p("mine"), "test")
+        theirs = self.make_scratch(self.p("theirs"), "eng-x")
+        before = self.snap(theirs)
+        self.ok(self.scratch("made", "origin/main"))
+        self.assertEqual(self.lines(self.clean()), [f"removed {self.p('made')}", f"removed {mine}"])
+        self.assertFalse(os.path.exists(mine))
+        self.assertEqual(self.snap(theirs), before)
+
+    def test_tmp_dirs_are_judged_by_the_slug_before_the_first_at(self):
+        self.make_project("eng")
+        self.make_project("eng-x")
+        names = {"eng": ".tmp-eng@x-review-AbC123", "eng-x": ".tmp-eng-x@review-AbC123"}
+        for slug, owned in names.items():
+            with self.subTest(slug=slug):
+                shutil.rmtree(self.root, ignore_errors=True)
+                for name in (*names.values(), ".tmp-noat-AbC123"):
+                    os.makedirs(self.p(name))
+                self.assertEqual(self.ok(self.clean(self.project_dir(slug))), f"removed {self.p(owned)}")
+                self.assertEqual(sorted(os.listdir(self.root)),
+                                 sorted(set((*names.values(), ".tmp-noat-AbC123")) - {owned}))
+
+    def test_task_checkouts_are_judged_by_path_and_graph_rows(self):
+        self.row("debug/d1", "integrated")
+        for b, status in (("eng-live", "in_progress"), ("eng-rework", "rework"), ("eng-draft", "draft"),
+                          ("eng-head", "in_progress")):
+            self.row(b, status)
+        self.s.add_row(id="E-9", status="in_progress")
+        for b in ("debug/d1", "eng-live", "eng-rework", "eng-draft", "eng-head", "in_progress", "no-row"):
+            self.ok(self.task(b, "origin/main"))
+        self.s.git("checkout", "-q", "-b", "elsewhere", cwd=self.p("eng-head"))
+        want = [f"kept {self.p('debug', 'd1')} (debug branch)",
+                f"kept {self.p('eng-draft')} (live row)", f"kept {self.p('eng-head')} (live row)",
+                f"kept {self.p('eng-live')} (live row)", f"kept {self.p('eng-rework')} (live row)",
+                f"kept {self.p('in_progress')} (no graph row)", f"kept {self.p('no-row')} (no graph row)"]
+        self.assertEqual(self.lines(self.clean()), sorted(want))
+        for b in ("debug/d1", "eng-live", "eng-head", "in_progress", "no-row"):
+            self.assertTrue(os.path.isdir(self.p(b, ".git")))
+
+    def test_walk_finds_deep_checkouts_and_cleans_parents_without_touching_siblings(self):
+        for b, status in (("a/b/c", "integrated"), ("a/x", "in_progress"), ("d/e/f/g/h", "discarded"),
+                          ("i/j/k", "in_progress")):
+            self.row(b, status)
+            self.ok(self.task(b, "origin/main"))
+        before = self.snap(self.p("a", "x"))
+        want = [f"kept {self.p('a', 'x')} (live row)", f"kept {self.p('i', 'j', 'k')} (live row)",
+                f"removed {self.p('a', 'b', 'c')}", f"removed {self.p('d', 'e', 'f', 'g', 'h')}"]
+        self.assertEqual(self.lines(self.clean()), sorted(want))
+        self.assertFalse(os.path.exists(self.p("a", "b")))
+        self.assertFalse(os.path.exists(self.p("d")))
+        self.assertTrue(os.path.isdir(self.root))
+        self.assertEqual(self.snap(self.p("a", "x")), before)
+
+    def test_root_stays_when_the_last_checkout_under_it_is_removed(self):
+        self.row("a/b/c", "integrated")
+        self.ok(self.task("a/b/c", "origin/main"))
+        self.assertEqual(self.ok(self.clean()), f"removed {self.p('a', 'b', 'c')}")
+        self.assertTrue(os.path.isdir(self.root))
+        self.assertEqual(os.listdir(self.root), [])
+
+    def test_checkout_inside_another_checkouts_tree_is_not_judged(self):
+        self.row("x", "in_progress")
+        self.row("x/sub/inner", "integrated")
+        self.ok(self.task("x", "origin/main"))
+        inner = self.make_clone(self.p("x", "sub", "inner"), "task")
+        self.assertEqual(self.ok(self.clean()), f"kept {self.p('x')} (live row)")
+        self.assertTrue(os.path.isdir(os.path.join(inner, ".git")))
+
+    def test_branch_on_retired_or_archived_rows_is_removed_and_another_projects_live_row_keeps_it(self):
+        for b, status in (("r-int", "integrated"), ("r-sup", "superseded"), ("r-dis", "discarded"),
+                          ("shared", "integrated")):
+            self.row(b, status)
+        self.make_project("other",
+                          dict(id="O-1", branch="shared", status="in_progress"),
+                          dict(id="O-2", branch="r-arch", status="in_progress"),
+                          dict(id="O-3", branch="r-arch2", status="integrated"))
+        for rid in ("O-2", "O-3"):
+            self.s.run("scripts/graph.sh", self.graph("other"), "archive", rid, check=True)
+        self.assertTrue(os.path.exists(os.path.join(self.project_dir("other"), "ARCHIVE.md")))
+        for b in ("r-int", "r-sup", "r-dis", "shared", "r-arch", "r-arch2"):
+            self.ok(self.task(b, "origin/main"))
+        want = [f"removed {self.p(b)}" for b in ("r-int", "r-sup", "r-dis", "r-arch", "r-arch2")]
+        want.append(f"kept {self.p('shared')} (live row)")
+        self.assertEqual(self.lines(self.clean()), sorted(want))
+        self.assertTrue(os.path.isdir(self.p("shared", ".git")))
+
+    def test_unreadable_graph_exits_1_before_removing_anything(self):
+        self.row("gone", "integrated")
+        self.ok(self.task("gone", "origin/main"))
+        tmp = self.p(".tmp-test@x-AbC123")
+        os.makedirs(tmp)
+        os.makedirs(self.project_dir("broken"))
+        with open(self.graph("broken"), "w") as f:
+            f.write("no table here\n")
+        done = self.clean()
+        self.assert_exit(done, 1, "TASK-GRAPH.md")
+        self.assertIn("broken", done.stderr)
+        self.assertEqual(done.stdout, "")
+        self.assertTrue(os.path.isdir(self.p("gone", ".git")))
+        self.assertTrue(os.path.isdir(tmp))
+        os.remove(self.graph("broken"))
+        self.assertEqual(self.lines(self.clean()), sorted([f"removed {tmp}", f"removed {self.p('gone')}"]))
+
+    def test_untagged_clone_is_kept_with_no_checkout_tag_whatever_the_rows_say(self):
+        cases = {"u-none": (None, None), "u-bogus": ("bogus", None), "u-noproj": ("scratch", None)}
+        for name, (tag, project) in cases.items():
+            self.row(name, "integrated")
+            self.make_clone(self.p(name), tag, project)
+        before = {n: self.snap(self.p(n)) for n in cases}
+        self.assertEqual(self.lines(self.clean()),
+                         sorted(f"kept {self.p(n)} (no checkout tag)" for n in cases))
+        for n in cases:
+            self.assertEqual(self.snap(self.p(n)), before[n])
+
+    def test_legacy_worktree_is_kept_untouched(self):
+        legacy = self.s.legacy_worktree("lg")
+        before = self.snap(legacy)
+        self.assertEqual(self.ok(self.clean()), f"kept {legacy} (legacy worktree)")
+        self.assertTrue(os.path.isfile(os.path.join(legacy, ".git")))
+        self.assertEqual(self.snap(legacy), before)
+
+    def test_failed_removal_is_kept_with_remove_failed_and_clean_goes_on_exit_0(self):
+        for b, status in (("r1", "integrated"), ("r2", "integrated"), ("z-live", "in_progress")):
+            self.row(b, status)
+            self.ok(self.task(b, "origin/main"))
+        rm = os.path.join(self.s.root, "bin", "rm")
+        with open(rm, "w") as f:
+            f.write(f'#!/usr/bin/env bash\ncase " $* " in *" -rf "*) exit 1;; esac\n'
+                    f'exec {shutil.which("rm")} "$@"\n')
+        os.chmod(rm, 0o755)
+        want = [f"kept {self.p('r1')} (remove failed)", f"kept {self.p('r2')} (remove failed)",
+                f"kept {self.p('z-live')} (live row)"]
+        self.assertEqual(self.lines(self.clean()), want)
+        os.remove(rm)
+        self.assertTrue(os.path.isdir(self.p("r1", ".git")))
+
+    def test_nothing_to_do_or_missing_root_prints_nothing_exit_0(self):
+        self.assertFalse(os.path.exists(self.root))
+        self.assertEqual(self.ok(self.clean()), "")
+        os.makedirs(self.root)
+        self.assertEqual(self.ok(self.clean()), "")
+
+    def test_second_clean_prints_only_the_same_kept_lines(self):
+        self.row("debug/d1", "integrated")
+        self.row("live", "in_progress")
+        self.row("gone", "integrated")
+        for b in ("debug/d1", "live", "gone"):
+            self.ok(self.task(b, "origin/main"))
+        self.make_clone(self.p("u"), None, None)
+        self.ok(self.scratch("made", "origin/main"))
+        first = self.lines(self.clean())
+        kept = [line for line in first if line.startswith("kept ")]
+        self.assertEqual(len(kept), 3)
+        self.assertEqual(len(first), 5)
+        self.assertEqual(self.lines(self.clean()), kept)
+
+
+class ScratchDocsTest(CheckoutCase):
+    def test_header_documents_scratch_and_clean_with_the_closed_reason_list(self):
+        header = open(self.checkout_sh).read().split("set -Eeuo")[0]
+        for text in ("checkout.sh scratch <PROJECT_DIR> <name> <ref> [<task branch> ...]",
+                     "checkout.sh clean  <PROJECT_DIR>", "`created <path> <sha>`",
+                     "`removed <path>`", "kept <path> (<reason>)"):
+            self.assertIn(text, header)
+        for reason in ("live row", "debug branch", "no graph row", "legacy worktree",
+                       "no checkout tag", "remove failed"):
+            self.assertIn(f"`{reason}`", header)
+        self.assertNotIn("checkout.sh convert", header)
+
+    def test_changelog_unreleased_mentions_scratch_and_clean(self):
+        text = open(os.path.join(PLUGIN_ROOT, "CHANGELOG.md")).read()
+        unreleased = text.split("## Unreleased")[1].split("\n## ")[0]
+        self.assertRegex(unreleased, r"(?s)scratch.*clean|clean.*scratch")
 
 
 class InstallDocsTest(CheckoutCase):
