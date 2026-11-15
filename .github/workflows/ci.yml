@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Lint (bash -n, py_compile)
+        run: |
+          for f in scripts/*.sh migrations/*.sh; do bash -n "$f" || exit 1; done
+          python3 -m py_compile bot/*.py scripts/*.py tests/acceptance/*.py
+      - name: Unit tests
+        run: python3 -m unittest discover -s bot/tests
+      - name: Acceptance tests
+        run: python3 -m unittest discover -s tests/acceptance

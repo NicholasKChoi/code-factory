@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `.github/workflows/ci.yml` runs `commands.lint`, `commands.unit`, and `commands.acceptance` on every
+  PR and push to `main`, so PRs carry a check and `autoMerge.requireChecks` can pass.
 - `tests/acceptance/` holds a `unittest` harness: `fixture.py` builds a scratch code repo, bare
   origin, and state repo in a temp dir and runs plugin scripts against them with an isolated
   environment (stub `gh`, private git config, and `CODE_FACTORY_DIR`, `CODE_FACTORY_LOCK_OWNER`,
