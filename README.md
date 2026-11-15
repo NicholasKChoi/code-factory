@@ -69,6 +69,7 @@ Requires Claude Code, git 2.42+, and `gh` authenticated to a GitHub repo.
 /code-factory:init                 # once per repo: state dir, REPO.md, first discovery
 /code-factory:manage payments      # new slug: interview, then milestone 1
 /code-factory:manage payments drive
+/code-factory:managers             # which managers run now, on any repo
 ```
 
 Set `questionBoard: true` to answer from Discord, and `driveOnAnswer: true` to keep work moving

@@ -51,6 +51,7 @@ Claude Code.
 /code-factory:init                 # once per repo: state dir + REPO.md from your build/CI/style files
 /code-factory:manage payments     # new slug: interview, scaffold, then start milestone 1
 /code-factory:manage payments drive
+/code-factory:managers             # which managers run now, on any repo
 ```
 
 After updating the plugin, run `/code-factory:upgrade` in each repo that uses it. It applies the
@@ -221,6 +222,27 @@ so discovery keeps running with no terminal open. `manage discover [<scanner>]` 
 | discovery | one scheduled scanner (docs, standalone, or milestone) proposing backlog items with evidence |
 | research | options and a recommendation for one owner question, at the `REPO.md` `questionResearch` depth |
 | debugger | one pass of `debug` on a bug with an unknown cause: hypotheses, failing tests, diagnostic `debug/<id>` preview branches, owner repro steps via the board |
+
+### Manager locks and the footer label
+
+One manager runs per project. `scripts/lock.sh` holds a lease lock for it, with the subcommands
+`acquire`, `phase`, `release`, `status`, `renew`, and `end`. `/code-factory:manage` takes the lock in
+every mode but `status`, and `drive-loop.sh` holds it across its passes.
+
+`/code-factory:managers` (`commands/managers.md`) prints one row per live lock: slug, repo, kind
+(`interactive` or `drive`), mode, phase, when it started, and how long since its last update. Locks
+whose lease lapsed are left out. An idle session still holds its lock until the session ends. To take
+one over, tell the next `/code-factory:manage` run that the other manager is gone; it then acquires
+with `--force`.
+
+The plugin's hook (`hooks/register.ts`) adds a label to the prompt footer's mode list. It appears only
+in a repo that has a code-factory state dir, including one that `/code-factory:init` creates in the
+middle of a session. It reads `◇ factory: idle` when no manager of this repo runs, or `◆ factory:`
+followed by each running manager's slug, mode, phase, and age, for this repo only. It polls, so it
+follows changes without a command.
+
+The same hook renews this session's manager locks and ends them when the session ends. When the
+plugin's hooks are not loaded, locks lapse after their lease and `lock.sh` warns.
 
 ## Answering questions from Discord
 
