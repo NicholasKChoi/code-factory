@@ -7,14 +7,15 @@
   whose branch tip differs from the PR's recorded head to tech-lead as an update, instead of
   skipping it. Tech-lead pushes the branch (plain fast-forward, never force), creates no second PR,
   and rewrites the whole PR body from the current diff; a blocker or untested hotspot pushes nothing.
-  A non-fast-forward rejection stops the batch, and tech-lead reports each branch it already pushed
-  with its SHA; the manager records each pushed update's SHA, sets those tasks `in_review`, starts
+  The stack footer of every PR it writes lists every open PR in the dependency stack.
+- A non-fast-forward rejection stops the batch, and tech-lead reports each branch it already pushed
+  with its SHA. The manager records each pushed update's SHA, sets those tasks `in_review`, starts
   babysitting at the lowest of them when `babysit` is true, and rebases the open PRs above; a pushed
-  new branch has no PR yet and stays `tested`. The stack footer of every PR it writes lists every open PR in the dependency stack.
-  The manager records each PR's head in `checkpoint.json` `openPRs.<PR>.headSha` after tech-lead
-  pushes, a babysitter fix, and a rebase, rebases open PRs above a moved branch, and, when `babysit`
-  is true, starts babysitting once per stack at the lowest PR the run pushed. `drive` babysits
-  batches that update PRs as well as those that open them. Migration 006 (`stateVersion: 6`, not required) documents the key; a missing value
+  new branch has no PR yet and stays `tested`.
+- The manager records each PR's head in `checkpoint.json` `openPRs.<PR>.headSha` after tech-lead
+  pushes, a babysitter fix, and a rebase, and, when `babysit` is true, starts babysitting once per
+  stack at the lowest PR the run pushed. `drive` babysits batches that update PRs as well as those
+  that open them. Migration 006 (`stateVersion: 6`, not required) documents the key; a missing value
   is filled from `gh pr view` on first read.
 - README.md and docs/guide.md document `/code-factory:managers`; docs/guide.md adds a Manager locks and
   the footer label section covering the lease lock, the managers table, taking over a lock, and the
