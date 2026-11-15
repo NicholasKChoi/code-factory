@@ -7,10 +7,12 @@
   whose branch tip differs from the PR's recorded head to tech-lead as an update, instead of
   skipping it. Tech-lead pushes the branch (plain fast-forward, never force), creates no second PR,
   and rewrites the whole PR body from the current diff; a blocker or untested hotspot pushes nothing.
-  The stack footer of every PR it writes lists every open PR in the dependency stack. The manager
-  records each PR's head in `checkpoint.json` `openPRs.<PR>.headSha` after tech-lead pushes, a
-  babysitter fix, and a rebase, restarts CI wait on an updated PR when `babysit` is true, and rebases open PRs above a
-  moved branch. Migration 006 (`stateVersion: 6`, not required) documents the key; a missing value
+  A non-fast-forward rejection stops the batch, and tech-lead reports each branch it already pushed
+  with its SHA. The stack footer of every PR it writes lists every open PR in the dependency stack.
+  The manager records each PR's head in `checkpoint.json` `openPRs.<PR>.headSha` after tech-lead
+  pushes, a babysitter fix, and a rebase, rebases open PRs above a moved branch, and, when `babysit`
+  is true, starts babysitting once per stack at the lowest PR the run pushed. `drive` babysits
+  batches that update PRs as well as those that open them. Migration 006 (`stateVersion: 6`, not required) documents the key; a missing value
   is filled from `gh pr view` on first read.
 - README.md and docs/guide.md document `/code-factory:managers`; docs/guide.md adds a Manager locks and
   the footer label section covering the lease lock, the managers table, taking over a lock, and the

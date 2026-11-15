@@ -648,8 +648,7 @@ Route every return per the gate table. Then report and return to the user.
 
 ## Mode: `drive`
 
-Repeat drive passes without returning until a terminal condition. If `babysit` is true, start babysitting (below) for each
-batch that opens PRs, without blocking on it. `drive once` runs a single pass and returns;
+Repeat drive passes without returning until a terminal condition. If `babysit` is true, start babysitting (below) for each batch that opens or updates PRs, without blocking on it. `drive once` runs a single pass and returns;
 `drive-loop.sh` runs each pass that way.
 
 A **drive pass** is `next` step 2's pick, run as that mode, unless the pipeline stage the pick
@@ -758,12 +757,15 @@ help either.
    scratch is `tech-lead-<first id>-<last id>`), the task-to-branch-to-base list with each task
    marked new or update (an update with its PR number), and each task's risk. When every task is `low`, launch it on `sonnet` (it runs its reduced check). No
    blockers → record each pushed head as its PR's `headSha` (below), record a PR on the row only for
-   new tasks, set `in_review`, start babysitting the bottom new PR if `babysit` is true, and for
-   each update PR start `ci-wait.sh` again on its pushed head (Mode: `babysit <PR>`) if `babysit` is
-   true. When an update push moved a branch that has open PRs above it outside the batch, rebase
-   them (Rebases). Blockers →
+   new tasks, set `in_review`, and if `babysit` is true start babysitting once per stack, at the
+   lowest PR the run pushed (new or update), on its pushed head; Mode `babysit` walks up from there,
+   so CI is awaited on each pushed head above it. When an update push moved a branch that has open
+   PRs above it outside the batch, rebase them (Rebases). Blockers or hotspots found before pushing →
    human-stop: the tasks stay `tested` and nothing is pushed, so an update PR stays at its old
-   head; each blocker goes under Needs you with tech-lead's
+   head. A non-fast-forward rejection is a human-stop too, but tech-lead has already pushed the
+   branches below it and lists each with its SHA: record each pushed update's SHA as its PR's
+   `headSha` and rebase the open PRs above it (Rebases); a pushed new branch has no PR yet. Each
+   blocker goes under Needs you with tech-lead's
    direction (filed on the board when `questionBoard` is true). The owner's answer routes per Owner
    answers: rework, re-spec, or approval to rerun the batch. NEEDS_SPEC (untested hotspots) → `needs_spec` for each named task, re-spec
    with its test cases, and the batch reruns once they are `tested` again. Not a linear stack → have the branches linearized, then rerun.

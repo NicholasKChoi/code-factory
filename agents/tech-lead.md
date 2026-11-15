@@ -79,7 +79,9 @@ its old head. "no PRs opened" covers that.
    the whole batch. No new commits. Never force-push: the rebase agent is the only agent that
    force-pushes (`--force-with-lease`). A push rejected as non-fast-forward, for a new or an update
    task, stops the batch: push nothing further, open no PRs, and report `NEEDS HUMAN REVIEW - no PRs
-   opened` with the branch and git's message. Never retry it with force. After a rebase cascade or a
+   opened` with the branch and git's message, plus each branch this run already pushed, with the SHA
+   pushed and whether it was new or update, so the manager can record those heads. Never retry it
+   with force. After a rebase cascade or a
    babysitter fix a plain push still suffices, because `checkout.sh task` reconciles each task
    branch onto a moved `origin/<branch>` before new commits land on it.
 4. New tasks only: `gh pr create --draft --base <dependency branch or baseBranch> --head <branch>`
