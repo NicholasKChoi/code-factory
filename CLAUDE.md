@@ -5,9 +5,9 @@
 - Stage with `git add -u` or explicit paths, never `git add -A`. The sandbox mounts `/dev/null`
   placeholders over dotfiles in the repo (`.bashrc`, `.gitconfig`, `.claude/settings.json`, ...), and
   `-A` fails on them.
-- Check a changed script with `bash -n`, then run it in a scratch repo under `$TMPDIR` before
-  committing. A script with cases in `tests/acceptance/` is also checked by `commands.acceptance`
-  (`python3 -m unittest discover -s tests/acceptance`).
+- Check a changed script with `bash -n` and `shellcheck -S warning` (CI runs both), then run it in a
+  scratch repo under `$TMPDIR` before committing. A script with cases in `tests/acceptance/` is also
+  checked by `commands.acceptance` (`python3 -m unittest discover -s tests/acceptance`).
 - When a change alters a `REPO.md` field or section format, grep `agents/` and `commands/` for every
   reader of it and update them in the same commit.
 - When a change alters a `REPO.md` field, a state file format, or the state dir layout, add a
