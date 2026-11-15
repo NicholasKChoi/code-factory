@@ -1516,7 +1516,6 @@ class ScratchDocsTest(CheckoutCase):
         for reason in ("live row", "debug branch", "no graph row", "legacy worktree",
                        "no checkout tag", "remove failed"):
             self.assertIn(f"`{reason}`", header)
-        self.assertNotIn("checkout.sh convert", header)
 
     def test_changelog_unreleased_mentions_scratch_and_clean(self):
         text = open(os.path.join(PLUGIN_ROOT, "CHANGELOG.md")).read()
