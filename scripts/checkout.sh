@@ -30,11 +30,26 @@
 #          task checkout (branch = its path under <root>) kept when the branch is under debug/, on
 #          a live row (status not integrated, superseded, or discarded) of any TASK-GRAPH.md, or on
 #          no row; removed when it is only on retired or archived rows.
+#        checkout.sh convert <FACTORY_DIR>
+#          Turns legacy worktrees under <root> (any checkout whose .git is a file) into task clones,
+#          in sorted path order. Each is judged by the first matching case: a missing gitdir or no
+#          parseable gitdir: line is skipped (broken worktree link); a worktree of another repo is
+#          skipped (other repo); one whose admin dir records a rebase, merge, cherry-pick, or revert is
+#          skipped (operation in progress); a detached one is deleted with its admin dir, whatever
+#          it holds, uncommitted files included (an old scratch checkout); one whose HEAD branch is
+#          not its path under <root> is skipped (branch differs from path); the rest are converted in
+#          place on that branch, keeping commits and uncommitted files. Skips change nothing and do
+#          not change the exit code; a rerun prints them again. CODE_FACTORY_MOUNTINFO overrides the
+#          mount table path (/proc/self/mountinfo) for tests only.
 # Stdout, one line per action: task prints `created|reused|updated <path> <sha>`; scratch prints
 # `created <path> <sha>`; fetch prints `fetched <branch> <sha>` per branch; remove prints
 # `removed <path>` or `absent <path>`; clean prints `removed <path>` or `kept <path> (<reason>)`,
 # reason one of `live row`, `debug branch`, `no graph row`, `legacy worktree`, `no checkout tag`,
-# `remove failed`. Warnings and errors go to stderr prefixed `checkout.sh: `.
+# `remove failed`; convert prints `converted <path> <branch>`, `removed <path>`,
+# `skipped <path> (<reason>)` with reason one of `other repo`, `broken worktree link`,
+# `operation in progress`, `branch differs from path`, a `cleanup: <text>` line after a skip other
+# than `other repo` or when an admin dir cannot be removed, and `normal-shell:` followed by the
+# command to rerun. Warnings and errors go to stderr prefixed `checkout.sh: `.
 # FACTORY_DIR is realpath <PROJECT_DIR>/../.. and must hold REPO.md. The project slug is the basename
 # of <PROJECT_DIR>; it must be non-empty and contain no `@`. <root> is $FACTORY_DIR/<worktreeRoot>
 # (REPO.md; missing or "" means worktrees). A task branch passes `git check-ref-format --branch` and
@@ -42,11 +57,12 @@
 # Only a clone whose own config has code-factory.checkout=task (or =scratch with a non-empty
 # code-factory.project) is a factory checkout; no subcommand removes any other clone.
 # Exit codes:
-#   0 done, including no-ops (`absent`, `reused`, a clean with nothing to do or no <root>); clean
-#     exits 0 after a `kept <path> (remove failed)`
+#   0 done, including no-ops (`absent`, `reused`, a clean with nothing to do or no <root>, convert
+#     with nothing to convert or only skips); clean exits 0 after a `kept <path> (remove failed)`
 #   1 git or filesystem failure, no origin remote, a create that lost a race to the path; task at a
 #     path that is a plain dir, an untagged clone, or a scratch checkout; clean when a graph or
-#     archive cannot be read (nothing is removed)
+#     archive cannot be read (nothing is removed); convert stops at the first worktree it fails to
+#     convert or remove, and those before it stay done
 #   2 usage or refused target: wrong arg count, bad name, bad project slug, no REPO.md; task path
 #     inside another checkout or with the path or an ancestor below <root> a file or symlink, or
 #     <base> equal to <branch>; fetch into a dir that is not a factory checkout or whose HEAD is a
@@ -54,7 +70,8 @@
 #     or a path inside another checkout; scratch at a path that is a task checkout, an untagged
 #     clone, another project's scratch, a plain dir holding a checkout, a file, or a symlink
 #   3 not found: <base>, <ref>, or a fetched or listed branch resolves nowhere; task without <base>
-#     for a branch that exists nowhere
+#     for a branch that exists nowhere. For convert: a legacy .git file is a mount point (a sandbox
+#     mounts it read-only), so it prints `normal-shell:` and the command, before any change
 #   4 task would lose work: a move over a dirty tree or an untracked file, or the branch and
 #     origin/<branch> diverged with local-only commits
 #   5 legacy worktree (.git is a file) at the path, or at <root>/<branch> for a branch source
@@ -65,7 +82,7 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
 
 self=$(realpath "${BASH_SOURCE[0]}")
 scripts=$(dirname "$self")
-usage_text='usage: checkout.sh task <PROJECT_DIR> <branch> [<base>] | scratch <PROJECT_DIR> <name> <ref> [<task branch> ...] | fetch <PROJECT_DIR> <checkout dir> <task branch> ... | remove <PROJECT_DIR> <name or branch> | clean <PROJECT_DIR>'
+usage_text='usage: checkout.sh task <PROJECT_DIR> <branch> [<base>] | scratch <PROJECT_DIR> <name> <ref> [<task branch> ...] | fetch <PROJECT_DIR> <checkout dir> <task branch> ... | remove <PROJECT_DIR> <name or branch> | clean <PROJECT_DIR> | convert <FACTORY_DIR>'
 
 die() {
   local code=$1
@@ -85,10 +102,16 @@ git_q() {
 }
 
 load_context() {
-  local project_dir=$1 wr
-  factory=$(realpath -m -- "$project_dir/../..")
+  local project_dir=$1
   slug=$(basename -- "$project_dir")
   [[ -n $slug && $slug != *@* ]] || die 2 "bad project slug $slug"
+  load_factory "$project_dir/../.."
+  load_origin
+}
+
+load_factory() {
+  local wr
+  factory=$(realpath -m -- "$1")
   [[ -f $factory/REPO.md ]] || die 2 "no REPO.md in $factory"
   wr=$(sed -n 's/^worktreeRoot:[[:space:]]*\([^#]*\).*/\1/p' "$factory/REPO.md" | head -1)
   wr=${wr//\"/}
@@ -98,6 +121,9 @@ load_context() {
   if [[ $wr == /* || /$wr/ == */../* || /$wr/ == */./* ]]; then die 2 "bad worktreeRoot $wr"; fi
   root=$factory/$wr
   code=$(bash "$scripts/code-repo.sh" "$factory")
+}
+
+load_origin() {
   origin_url=$(git -C "$code" remote get-url origin 2>/dev/null) || die 1 "no origin remote in $code"
 }
 
@@ -224,22 +250,33 @@ fetch_origin() {
 # A local clone of the code repo with no alternates, no local branch, a detached HEAD, origin refs
 # from origin, and the clone config table except the code-factory.checkout tag.
 clone_into_tmp() {
-  local key value ref
+  local ref
   git_q clone -q --no-checkout --dissociate "$code" "$tmp"
   git_q -C "$tmp" update-ref --no-deref HEAD HEAD
   git -C "$tmp" for-each-ref --format='%(refname:short)' refs/heads/ | while IFS= read -r ref; do
     git_q -C "$tmp" branch -q -D "$ref"
   done
-  git -C "$tmp" for-each-ref --format='delete %(refname)' refs/remotes/origin/ |
-    git -C "$tmp" update-ref --no-deref --stdin
-  git_q -C "$tmp" config code-factory.repo "$code"
-  git_q -C "$tmp" config remote.origin.url "$origin_url"
-  git_q -C "$tmp" config --replace-all remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
+  drop_origin_refs "$tmp"
+  set_clone_config "$tmp"
+  fetch_origin "$tmp" yes
+}
+
+# A clone of the code repo copies its local branches into refs/remotes/origin/*.
+drop_origin_refs() {
+  git -C "$1" for-each-ref --format='delete %(refname)' refs/remotes/origin/ |
+    git -C "$1" update-ref --no-deref --stdin
+}
+
+# The clone config table, except the code-factory.checkout tag.
+set_clone_config() {
+  local ck=$1 key value
+  git_q -C "$ck" config code-factory.repo "$code"
+  git_q -C "$ck" config remote.origin.url "$origin_url"
+  git_q -C "$ck" config --replace-all remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
   for key in user.name user.email; do
     value=$(git -C "$code" config --get "$key" 2>/dev/null || true)
-    [[ -z $value ]] || git_q -C "$tmp" config "$key" "$value"
+    [[ -z $value ]] || git_q -C "$ck" config "$key" "$value"
   done
-  fetch_origin "$tmp" yes
 }
 
 sha_of() { git -C "$1" rev-parse -q --verify "$2^{commit}" 2>/dev/null; }
@@ -646,6 +683,153 @@ cmd_clean() {
   done <<<"$found"
 }
 
+# Mount points from the mount table: field 5, with \040 for a space.
+mount_points() {
+  local table=${CODE_FACTORY_MOUNTINFO:-/proc/self/mountinfo}
+  if [[ ! -r $table ]]; then
+    warn "cannot read mount table $table; assuming no .git file is a mount point"
+    return 0
+  fi
+  awk '{print $5}' "$table" | sed 's/\\040/ /g'
+}
+
+# Judges one legacy worktree. Sets verdict to broken, other, operation, detached, differs, or branch;
+# admin to its admin dir and head_branch to its HEAD branch when those are known.
+classify_legacy() {
+  local p=$1 gitdir common marker head
+  admin=""
+  head_branch=""
+  gitdir=$(sed -n 's/^gitdir: //p' "$p/.git" 2>/dev/null | head -1 || true)
+  [[ -z $gitdir || $gitdir == /* ]] || gitdir=$p/$gitdir
+  if [[ -z $gitdir || ! -d $gitdir ]] ||
+     ! common=$(git -C "$p" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); then
+    verdict=broken
+    return 0
+  fi
+  gitdir=$(realpath -- "$gitdir")
+  common=$(realpath -- "$common")
+  if [[ $common != "$code_common" ]]; then
+    verdict=other
+    return 0
+  fi
+  # Anything but <common>/worktrees/<name> (a gitdir: line naming the main .git) is never removed.
+  if [[ $(dirname -- "$gitdir") != "$common/worktrees" ]]; then
+    verdict=broken
+    return 0
+  fi
+  admin=$gitdir
+  for marker in rebase-merge rebase-apply MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD; do
+    if [[ -e $admin/$marker ]]; then
+      verdict=operation
+      return 0
+    fi
+  done
+  head=$(head -1 "$admin/HEAD" 2>/dev/null || true)
+  if [[ $head =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+    verdict=detached
+  elif [[ $head == "ref: refs/heads/"?* ]]; then
+    head_branch=${head#ref: refs/heads/}
+    if [[ $head_branch == "${p#"$root"/}" ]]; then verdict=branch; else verdict=differs; fi
+  else
+    verdict=broken
+  fi
+}
+
+remove_admin_dir() {
+  if ! rm -rf -- "$1" 2>/dev/null || [[ -e $1 ]]; then
+    printf "cleanup: rm -rf '%s'\n" "$1"
+  fi
+}
+
+# Steps 1 and 2 build a single-branch clone in a tmp dir inside the worktree and leave the .git file
+# alone; step 3 swaps the .git file for the clone's .git dir, restoring the file if the move fails.
+convert_worktree() {
+  local p=$1 b=$2 left orig
+  for left in "$p"/.cf-convert.*; do
+    [[ -e $left || -L $left ]] || continue
+    rm -rf -- "$left" 2>/dev/null || die 1 "cannot remove leftover $left"
+  done
+  tmp=$(mktemp -d "$p/.cf-convert.XXXXXX" 2>/dev/null) || die 1 "cannot create a tmp dir in $p"
+  git_q clone -q --no-checkout --single-branch -b "$b" "$code" "$tmp/clone" ||
+    die 1 "cannot clone $b from $code for $p"
+  git_q -C "$tmp/clone" config --replace-all remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
+  drop_origin_refs "$tmp/clone"
+  set_clone_config "$tmp/clone"
+  git -C "$tmp/clone" config --remove-section "branch.$b" 2>/dev/null || true
+  git_q -C "$tmp/clone" config code-factory.checkout task
+
+  orig=$(<"$p/.git")
+  rm -f -- "$p/.git" 2>/dev/null || die 1 "cannot remove $p/.git"
+  if ! mv -T -- "$tmp/clone/.git" "$p/.git" 2>/dev/null; then
+    printf '%s\n' "$orig" >"$p/.git"
+    die 1 "cannot move the new .git into $p; restored its .git file"
+  fi
+  rm -rf -- "$tmp"
+  tmp=""
+  git_q -C "$p" reset -q || die 1 "git reset failed in $p; its .git is now a clone, run git -C '$p' reset"
+
+  fetch_origin "$p" yes || warn "no origin refs fetched into $p"
+  remove_admin_dir "$admin"
+  printf 'converted %s %s\n' "$p" "$b"
+}
+
+convert_one() {
+  local p=$1 rerun=$2
+  classify_legacy "$p"
+  case $verdict in
+    broken)
+      printf 'skipped %s (broken worktree link)\n' "$p"
+      printf 'cleanup: %s is a broken worktree; move its files out and delete it\n' "$p"
+      ;;
+    other) printf 'skipped %s (other repo)\n' "$p" ;;
+    operation)
+      printf 'skipped %s (operation in progress)\n' "$p"
+      printf 'cleanup: %s has a git operation in progress; finish or abort it, then run %s\n' "$p" "$rerun"
+      ;;
+    differs)
+      local want=${p#"$root"/}
+      printf 'skipped %s (branch differs from path)\n' "$p"
+      printf 'cleanup: %s is on branch %s, not %s; switch it to %s or move its work out and delete it, then run %s\n' \
+        "$p" "$head_branch" "$want" "$want" "$rerun"
+      ;;
+    detached)
+      rm -rf -- "$p" 2>/dev/null || true
+      [[ ! -e $p ]] || die 1 "could not remove $p"
+      remove_admin_dir "$admin"
+      printf 'removed %s\n' "$p"
+      ;;
+    branch) convert_worktree "$p" "$head_branch" ;;
+  esac
+}
+
+cmd_convert() {
+  (( $# == 1 )) || usage
+  load_factory "$1"
+  local found p rerun mounts
+  local -a legacy=()
+  [[ -d $root ]] || return 0
+  found=$(walk_checkouts "$root") || exit 1
+  [[ -n $found ]] || return 0
+  while IFS= read -r p; do
+    [[ -f $p/.git && ! -L $p/.git ]] && legacy+=("$p")
+  done < <(LC_ALL=C sort <<<"$found")
+  (( ${#legacy[@]} )) || return 0
+
+  rerun="bash '$self' convert '$factory'"
+  mounts=$(mount_points)
+  for p in "${legacy[@]}"; do
+    if grep -Fxq -- "$p/.git" <<<"$mounts"; then
+      printf 'normal-shell: the sandbox mounts %s read-only; run from a shell outside Claude Code:\n' "$p/.git"
+      printf '  %s\n' "$rerun"
+      exit 3
+    fi
+  done
+
+  load_origin
+  code_common=$(realpath -- "$(git -C "$code" rev-parse --path-format=absolute --git-common-dir)")
+  for p in "${legacy[@]}"; do convert_one "$p" "$rerun"; done
+}
+
 (( $# >= 1 )) || usage
 sub=$1
 shift
@@ -655,5 +839,6 @@ case $sub in
   fetch) cmd_fetch "$@" ;;
   remove) cmd_remove "$@" ;;
   clean) cmd_clean "$@" ;;
+  convert) cmd_convert "$@" ;;
   *) usage ;;
 esac
