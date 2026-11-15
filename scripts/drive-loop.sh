@@ -67,7 +67,7 @@ if ! held=$(bash "$lock_sh" acquire "$project" drive-loop); then
   echo "a manager is already running for $slug: ${held#HELD }" >&2
   exit 1
 fi
-( exec 9>&-   # never hold the loop's flock past the loop
+( exec 9>&- >/dev/null 2>&1   # hold neither the loop's flock nor its stdout and stderr past the loop
   while sleep 20; do bash "$lock_sh" renew "$CODE_FACTORY_LOCK_OWNER" || true; done ) &
 renewer=$!
 trap 'kill "$renewer" 2>/dev/null; bash "$lock_sh" release "$project" >/dev/null' EXIT
