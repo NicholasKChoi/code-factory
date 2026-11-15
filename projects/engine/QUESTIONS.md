@@ -64,4 +64,16 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q10
+next: Q11
+
+## Q10: Run a sandboxed drive pass to produce M1.6 evidence
+kind: handoff
+blocks: M1.6 (One sandboxed drive pass takes a ticket from `ready` to an…)
+options: A) Done: ran it, no worktree issue: line | B) Not now: leave M1.6 open
+recommendation: A: once run, M1 can close and retro runs
+thread: 1571626134603563090
+
+M1.6 is an evidence criterion: it needs one sandboxed drive pass taking a ready ticket to an opened PR with no worktree issue line. Only the owner can run it.
+- All other M1 criteria are done; nothing else is waiting.
+
+### Answer
