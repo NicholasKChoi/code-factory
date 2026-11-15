@@ -62,3 +62,26 @@ none
 - Underspecified: the `docs` discovery case contradicted itself (the SHA rule only decides once the interval has passed), and `run(env=...)` overlay-versus-replace was unstated, so isolation was unobservable.
 - Changed: Scope items 1 and 3 and the discovery and lock criteria now state backdating `at`, per-scanner assertions, `{**s.env, ...}` handling, blanking the owner, and an observable lock-file location check.
 - Stands: all other scope and criteria are unchanged; no branch work exists yet.
+
+## Rework 1 - 2026-11-14 (review)
+
+Bounced by review at tip b26c3c02291dab22877f4e03b0ad579eb47a74da (report reports/ENG-002-review-1.md). No earlier gate had passed it.
+
+Findings:
+- `tests/acceptance/test_lock.py:156`: the exit-code table row "release of a missing lock" runs after the "acquire with an owner" row, so alice's lock exists and the row releases a held lock. Deleting `os.path.exists(path) and ` at `scripts/lock.sh:139` makes release of a missing lock exit 1 and the test still passes.
+
+Required fixes:
+- [ ] Move the "release of a missing lock" row to be the first entry in `cases` so no lock exists when it runs.
+- [ ] Replace line 161 with `self.assertEqual(self.read_lock()["owner"], "alice")`.
+- [ ] Re-run `python3 -m unittest discover -s tests/acceptance` and record the result.
+
+## Rework 2 - 2026-11-14 (review)
+
+Bounced by review at tip 43dc2871f25352cab65d0a4bb00aff6caaf08904 (report reports/ENG-002-review-2.md). Rework 1's fixes landed; this is a separate test-row defect.
+
+Findings:
+- `tests/acceptance/test_discovery.py:92`: `test_standalone_not_early_for_an_older_issue_or_failing_gh` claims an "older issue" check but no subtest uses an issue below the mark. Changing `> mark` to `!= mark` at `scripts/discovery.sh:55` passes the whole file.
+
+Required fixes:
+- [ ] Add the row `("older issue", {"stdout": "3"})` to the subtest tuple at `test_discovery.py:97` (with `issue=5` recorded and the 24h interval not passed, `due()` returns `(1, [])`).
+- [ ] Mutation-check it: `> mark` to `!= mark` at `discovery.sh:55` must fail the file; revert, and re-run `python3 -m unittest discover -s tests/acceptance`.

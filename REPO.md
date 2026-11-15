@@ -14,7 +14,7 @@ commands:
   shellSetup: ""                  # run before every command, e.g. source ~/.nvm/nvm.sh && nvm use 24
   build: ""                       # e.g. make build
   lint: "for f in scripts/*.sh migrations/*.sh; do bash -n \"$f\" || exit 1; done && python3 -m py_compile bot/*.py scripts/*.py tests/acceptance/*.py"
-  unit: "python3 -m unittest discover -s bot/tests"   # 67 tests, ~1s; discord.py tests skip without it
+  unit: "python3 -m unittest discover -s bot/tests"   # 71 tests, ~1s; discord.py tests skip without it
   codegen: ""                     # e.g. make generate; followed by `git diff --exit-code`
   acceptance: "python3 -m unittest discover -s tests/acceptance"   # acceptance-test harness run command (integration suite, e2e, ...)
   acceptanceSetup: ""             # one-time env setup the harness needs (exports, asset downloads)

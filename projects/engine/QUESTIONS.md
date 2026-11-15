@@ -64,4 +64,17 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q7
+next: Q8
+
+## Q7: How should ENG-007 and later batches reach main, since PR creation is denied?
+kind: handoff
+blocks: ENG-007 (ticket-lint accepts Type Docs), ENG-008 (document managers and footer hook)
+options: A) Allow it: add a Bash permission rule for gh pr create, then I rerun the batch | B) Merge direct: you merge branch eng-007-ticket-lint-accept-docs-type into main yourself (git merge --ff-only), per CLAUDE.md | C) Drop it: delete the remote branch
+recommendation: A: the factory's delivery tail needs PRs for every task; the CLAUDE.md line predates it
+thread: 1571349208361992192
+
+The tech-lead gate for ENG-007 (ticket-lint accepts Type: Docs) found no blockers (merge risk low, no hotspots), but its 'gh pr create' was denied by the permission classifier, so no PR exists. The branch eng-007-ticket-lint-accept-docs-type (tip cd8b8a4) is pushed. This repo's CLAUDE.md also says 'no feature branches or PRs', which conflicts with the factory's PR step. Every later standalone and milestone task hits the same wall.
+- ENG-008 waits on ENG-007 being merged.
+- Report: reports/batch-ENG-007-ENG-007-tech-lead-1.md
+
+### Answer

@@ -180,3 +180,42 @@ none
 - Underspecified: design/M1.md now states the edge rules in Contracts; the ticket's filled-in versions missed a file or symlink ancestor of the task path, let `fetch` fetch branches before a legacy-worktree source, and gave no exit 5 message content.
 - Changed: Scope cites the design's Edge rules, adds the ancestor file/symlink exit 2, makes a legacy-worktree source exit 5 before any change (all `fetch` branches checked with the args), names `main` as a bare-name base, and requires the exit 5 message to name `/code-factory:upgrade` and a `checkout.sh convert` rerun; `(respec 5)` criteria cover each, and the `task` diagram checks these with the args.
 - No branch work exists yet, so nothing is invalidated.
+
+## Rework 1 - 2026-11-14 (review)
+
+Bounced by review at tip d4af8245c50d5094c725b5c867889ada39e6ee00 (report reports/ENG-003-review-1.md). No earlier gate had passed it.
+
+Findings:
+- `scripts/checkout.sh:250`: the untracked-file check skips directories. A `task` reset deletes untracked files in a directory that sits where the incoming commit adds a file (untracked `foo/x`, origin rebased onto a commit adding file `foo`: repeat `task` exits 0 `updated` and `foo/x` is gone; the fast-forward version exits 1 instead of 4).
+- `scripts/checkout.sh:439-457`: `remove eng-a/sub`, where `eng-a` is a task checkout, `rm -rf`s `sub/` of that checkout's work tree and exits 0.
+- `scripts/checkout.sh:41`, `:165-166`, `:173`: errors outside the `git_q`-wrapped git calls reach stderr without the `checkout.sh: ` prefix, or with no message (unwritable `<root>`: `task` exits 1 with only a raw `mktemp` line).
+
+Required fixes:
+- [x] When a path the move adds is a directory on disk, count it as an untracked hit if `git ls-files --others -- ":(literal)<path>"` prints anything; reset and fast-forward then both exit 4 with nothing changed.
+- [x] `remove` of a path inside a checkout exits 2 with `inside checkout <ancestor>`, via one helper shared with `check_task_target` (lines 333-338).
+- [x] The ERR trap prints a `checkout.sh: `-prefixed line, and `mkdir -p` and `mktemp -d` stderr is silenced or prefixed, so every failure carries the prefix.
+- [x] Cover each fix in your verification cases (mutation-check), and re-run lint, unit and `python3 -m unittest discover -s tests/acceptance`.
+
+## Rework 2 - 2026-11-14 (review)
+
+Bounced by review at tip 9440f9b3365345a4808c4e5ece4d131b7aab708c (report reports/ENG-003-review-2.md, which gives the exact code for each site and three verification cases). Rework 1's three fixes landed and hold.
+
+Findings:
+- `scripts/checkout.sh:292`: `git cherry ... | grep -c '^+' || true` yields 0 when cherry fails, so a diverged checkout's local-only commits are reset away (exit 0 `updated`). `is_dirty` treats a failed `git status` as clean, so an edited tracked file is silently reverted. The untracked-file check ignores the exit status of `git diff` (`:273`) and `git ls-files --others` (`:269`, `:253`). Each check that guards `reset --hard` or the fast-forward must treat a failing git call as an error, not "nothing to lose".
+
+Required fixes:
+- [x] Each of those checks stops with `die 1` (prefixed message) when its git call fails; apply the report's code at `:292`, `:253`, `:269`, `:273` and in `is_dirty`.
+- [x] Add the report's three verification cases (git wrapper first on PATH failing cherry, status, and diff/ls-files): before the fix the checkout is reset, after it exits 1 with nothing lost. Mutation-check each.
+- [x] Re-run lint, unit and `python3 -m unittest discover -s tests/acceptance`.
+
+## Rework 3 - 2026-11-14 (review)
+
+Bounced by review at tip e0b5570760547bd7f46d1b4ce49d07b8d05c7229 (report reports/ENG-003-review-3.md, which has the exact replacement lines and verification case). Rework 2's fixes landed and hold; review 3 checked every other read before a destructive step and found only this one.
+
+Findings:
+- `scripts/checkout.sh:143-144` and `:476`: `walk_checkouts` never checks whether `find` failed. With a checkout at `p/sub/eng-1`, `p/notes.txt`, and `p/sub` at mode 000 or 300, `remove p` deletes `notes.txt`, prints a raw `find:` line and exits 1; the ticket requires exit 2 with the path and everything in it kept.
+
+Required fixes:
+- [x] In the walk, read the listing with `mapfile -d '' -t entries < <(find "$dir" -mindepth 1 -maxdepth 1 -print0 2>/dev/null | LC_ALL=C sort -z); wait $! || die 1 "cannot list $dir"`.
+- [x] At `:476`, use `found=$(walk_checkouts "$path") || exit 1; [[ -z $found ]] || die 2 "$path holds checkouts"` and add `found` to the `local` line.
+- [x] Add the report's verification case (unreadable subdirectory: exit 1, prefixed `cannot list` only, nothing deleted) and mutation-check it; re-run lint, unit and `python3 -m unittest discover -s tests/acceptance`.
