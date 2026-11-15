@@ -21,6 +21,13 @@
   only on retired or archived graph rows. It prints `removed <path>` or `kept <path> (<reason>)`,
   and nothing for another project's scratch checkouts and tmp dirs. A graph that cannot be read
   stops `clean` before it removes anything.
+- Migration 005 (`stateVersion: 5`, required) turns the task worktrees under `worktreeRoot` into
+  standalone clones in place with the new `checkout.sh convert`, keeping commits, local-only
+  commits, and uncommitted files. Detached worktrees (old scratch checkouts) are deleted. A worktree
+  with a git operation in progress, on a branch other than its path, of another repo, or with a
+  broken link is skipped with a `cleanup:` line (none for another repo's), and a rerun of `convert`
+  picks it up once fixed. When the owner allowed the plugin's scripts at init, the migration first
+  reruns `allow.sh` to add the `checkout.sh` rule.
 - `tests/acceptance/` gains cases for `lock.sh` (owners, lease lapse, `--force`, drive-pass release,
   exit codes), `graph.sh` (get, set, add, list, archive and its dependency refusal, rejected
   values), and `discovery.sh` (`due` intervals, the `docs` base-moved rule, the `standalone`
