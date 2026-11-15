@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: Implements one ready ticket on its own branch and worktree, validates it with unit tests, and hands off only when build, lint, and codegen are clean. On a rework pass it fixes exactly the Required-fixes checklist. Never opens PRs. The manager picks the model from the ticket's risk.
+description: Implements one ready ticket on its own branch and task checkout, validates it with unit tests, and hands off only when build, lint, and codegen are clean. On a rework pass it fixes exactly the Required-fixes checklist. Never opens PRs. The manager picks the model from the ticket's risk.
 tools: Read, Write, Edit, Grep, Glob, Bash, LSP
 model: sonnet
 ---
@@ -31,16 +31,17 @@ The ticket is pre-approved. Go from context to committed code in one pass.
    runtime with the version the repo declares (`engines`, `.nvmrc`, `.tool-versions`, `go.mod`). On a
    mismatch after `commands.shellSetup` (run.sh loads it), keep going and report it with the install command (`nvm install <version>`).
 
-## Worktree and branch
+## Checkout and branch
 
 ```bash
-git fetch origin
-git worktree add -b <branch> "$FACTORY_DIR/<worktreeRoot>/<branch>" <base>
+bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" <branch> <base>
 ```
 
-`<base>` is `origin/<baseBranch>` for a root task, or the dependency's branch the manager names. On a
-rework pass, reuse the existing branch and worktree if it resolves under `$FACTORY_DIR`; otherwise add a
-worktree for the existing branch.
+Run it on the first pass and on rework alike: it creates the task checkout at
+`$FACTORY_DIR/<worktreeRoot>/<branch>`, or reuses the one there and brings it up to date. Work in the
+path it prints. `<base>` is `origin/<baseBranch>` for a root task, or the dependency's branch the
+manager names. A non-zero exit stops the task: report `blocked` with the script's message (common.md
+Checkouts; exit 3 means `<base>` resolves nowhere).
 
 ## Implement
 
@@ -67,9 +68,12 @@ a timeout, or another assertion), then undo the break. Break the line the test e
 code the test never reaches proves nothing. A test that still passes is rewritten or deleted. Never
 commit a break.
 
-On a Bug ticket, also run the regression test the ticket names against the base: copy it into a
-detached worktree at `<base>`, run it, confirm it fails on the assertion that names the bug, then
-remove that worktree.
+On a Bug ticket, also run the regression test the ticket names against the base, in a scratch
+checkout: `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" regress-<id> <base>`,
+adding the dependency branch after `<base>` when the task is stacked. Copy the test into it, run it,
+confirm it fails on the assertion that names the bug, then
+`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" regress-<id>` (a failed remove
+is deferred cleanup). A non-zero exit from `scratch` is reported as `blocked` with its message.
 
 ## Clean before handoff
 
@@ -77,7 +81,7 @@ If the `LSP` tool is available, use it to navigate (definitions, references, cal
 signature. It reports no diagnostics to you, so type errors come only from the commands below; after
 changing a signature, run `lint` (which includes the type check) before moving on.
 
-From the worktree, run the `REPO.md` commands that are set:
+From the task checkout, run the `REPO.md` commands that are set:
 
 1. `codegen`, then `git diff --exit-code` after committing generated output.
 2. `build` for the whole module, not just your package.
@@ -88,7 +92,7 @@ From the worktree, run the `REPO.md` commands that are set:
    `needs_spec` with the test and the behavior it asserts.
 
 Then read `git diff --stat <base>` and the diff of every file the ticket does not name. Revert changes
-a tool made on its own: lockfile metadata (a package `name` set to the worktree folder), reformatting
+a tool made on its own: lockfile metadata (a package `name` set to the checkout folder), reformatting
 of untouched files, editor or cache files.
 
 If a generator is missing, install it and retry. If a stage still cannot run, say which one; never
@@ -98,7 +102,7 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
 
 ## Report back
 
-- Ticket, branch, tip SHA, worktree path.
+- Ticket, branch, tip SHA, checkout path.
 - Files touched, one line each.
 - Tests run with pass/fail counts and the invariants they encode.
 - Every pre-existing test you edited: `file:test`, what changed, and the ticket rule that allowed it.

@@ -28,6 +28,13 @@
   broken link is skipped with a `cleanup:` line (none for another repo's), and a rerun of `convert`
   picks it up once fixed. When the owner allowed the plugin's scripts at init, the migration first
   reruns `allow.sh` to add the `checkout.sh` rule.
+- Every agent, `commands/manage.md`, the debug pipeline, `references/common.md`, and `docs/guide.md`
+  now make and remove checkouts only with `scripts/checkout.sh`, never `git worktree`: implementer
+  and docs run `checkout.sh task` on every pass, gate agents work in named scratch checkouts they
+  remove after their report, and the manager runs `checkout.sh clean` at the start of `run`,
+  `drive`, and `babysit`. common.md's `Worktree safety` section is now `Checkouts`. tech-lead diffs
+  and pushes the batch's branches from its own scratch checkout with a plain `git push`, and never
+  force-pushes.
 - `tests/acceptance/` gains cases for `lock.sh` (owners, lease lapse, `--force`, drive-pass release,
   exit codes), `graph.sh` (get, set, add, list, archive and its dependency refusal, rejected
   values), and `discovery.sh` (`due` intervals, the `docs` base-moved rule, the `standalone`

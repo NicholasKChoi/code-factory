@@ -22,12 +22,13 @@ Ruled out records.
    rule it out. A hypothesis must explain every piece of evidence, not only the symptom.
 2. **Pick the cheapest step** that separates the top hypothesis from the next one, in this order of
    cost:
-   - read the code path from the entry point to the symptom, at `origin/<base>`, in a detached
-     worktree `$FACTORY_DIR/<worktreeRoot>/debug-<id>`;
+   - read the code path from the entry point to the symptom, at `origin/<base>`, in scratch
+     checkout `debug-<id>`
+     (`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" debug-<id> origin/<baseBranch>`);
    - read the dependency's own source under `node_modules/` (or the language's equivalent) at the
      version the lockfile pins, not its docs: a library's documented behavior is the assumption under
      test;
-   - write a unit test in the debug worktree that fails if the hypothesis holds, and run it;
+   - write a unit test in the `debug-<id>` scratch that fails if the hypothesis holds, and run it;
    - read deploy or runtime logs you can reach without a login prompt (`vercel logs`, the Vercel MCP
      tools, `gh run view --log`). If the CLI is not signed in, that step is the owner's;
    - push a diagnostic branch (below) and read its preview logs;
@@ -41,9 +42,11 @@ Ruled out records.
 
 ## Diagnostic branch
 
-When the cause only shows in a deployed environment (a CDN, a managed store, real auth), push
-`debug/<id>` from `origin/<base>`, with logging at the suspect values and nothing else, in a worktree
-`$FACTORY_DIR/<worktreeRoot>/debug/<id>`. The host builds a preview from the branch; never open a PR
+When the cause only shows in a deployed environment (a CDN, a managed store, real auth), make the
+branch `debug/<id>` in its own task checkout,
+`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" debug/<id> origin/<baseBranch>`,
+add logging at the suspect values and nothing else, commit, and push it from there with
+`git push origin debug/<id>`. The host builds a preview from the branch; never open a PR
 for it. Each log line has a fixed prefix (`[debug <id>]`) so it is easy to filter, and logs shapes,
 not contents: header names and etag formats, lengths, types, status codes. Never log a secret, token,
 cookie, password, or a user's data, and never print an environment variable's value. Record the branch
@@ -79,5 +82,10 @@ and the RCA diff, then end with one verdict:
 - **ESCALATE**: no step left you or the owner can take within the caps, or a step would touch
   production. Say what is known, what is ruled out, and what a human must do.
 
-Remove the `debug-<id>` worktree before returning. Keep the `debug/<id>` branch; the manager deletes
-it once the fix ticket exists.
+A non-zero exit from `checkout.sh` that stops the pass is **ESCALATE** with the script's message
+(common.md Checkouts).
+
+Remove the `debug-<id>` scratch before returning, with
+`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" debug-<id>`; a failed remove is
+deferred cleanup. Keep the `debug/<id>` task checkout and its branch; the manager removes both once
+the fix ticket exists.

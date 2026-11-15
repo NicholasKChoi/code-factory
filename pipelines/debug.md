@@ -27,9 +27,10 @@ answered, and otherwise `debug <item>` for the first `(debug)` item.
    each answered item once passed (manage.md Question board). Route the verdict:
    - **CONFIRMED**: launch `code-factory:ticket` (Type Bug, Milestone `none`, Source the RCA path),
      then add the standalone row (`$G add ... milestone=none criteria=none status=draft`) and
-     spec-gate as usual. Delete the diagnostic branch (`git push origin --delete debug/<id>`,
-     `git branch -D debug/<id>`; its preview goes with it) and write the ticket path into the RCA's
-     `Ticket` line. Log `debug: <id> confirmed -> <ticket>`.
+     spec-gate as usual. Delete the diagnostic branch (`git push origin --delete debug/<id>`, then
+     `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" debug/<id>`, which removes
+     its task checkout and with it the local branch; its preview goes with it) and write the ticket
+     path into the RCA's `Ticket` line. A failed remove is deferred cleanup (manage.md Checkouts). Log `debug: <id> confirmed -> <ticket>`.
    - **NEXT**: run another pass.
    - **WAITING**: file the drafted question (`$B add ... kind=repro blocks=<id>`), write its `Q<n>`
      into the RCA Status (`waiting Q<n>`), and end the mode; in `drive` the pass drains on it.
@@ -44,5 +45,7 @@ Agents never sign in anywhere. A step that needs credentials, production, or the
 `repro` item. Anything that would change production (promote, redeploy, a production env var or
 data) is a `confirmation` item the owner approves and runs; the debugger never does it.
 
-`debug/<id>` branches belong to this pipeline. Their worktrees are scratch, but never delete the
-branch in cleanup, never stack on it, and never let tech-lead or babysit act on it.
+`debug/<id>` branches belong to this pipeline. Each lives in a task checkout at
+`$FACTORY_DIR/<worktreeRoot>/debug/<id>`, which `checkout.sh clean` keeps (`debug branch`); only the
+Confirmed step above removes it. Never stack on the branch, and never let tech-lead or babysit act
+on it.

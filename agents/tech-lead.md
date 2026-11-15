@@ -16,8 +16,14 @@ off on: would a demanding senior engineer stop this merge?
 1. INVARIANTS.md (your highest-value flag source), PROJECT.md Open questions, and the milestone's
    Safety and contracts section.
 2. The batch: task to branch to base, in dependency order, from the manager.
-3. `git fetch origin`. Combined diff: `git diff $(git merge-base origin/<baseBranch> origin/<top>)...origin/<top>`.
-   Per task: `git diff <its base>...origin/<branch> --stat`.
+3. Make a scratch checkout at the top branch with every branch of the batch listed, bottom up:
+   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" tech-lead-<batch> <top> <branch> ...`,
+   where `<batch>` is `<first id>-<last id>`. It fetches origin and each task branch into the
+   scratch, where they are local branches: task branches are not on origin before your push. On a
+   non-zero exit, report `NEEDS HUMAN REVIEW - no PRs opened` with the script's message (common.md
+   Checkouts) and push nothing. Work in that scratch. Combined diff:
+   `git diff $(git merge-base origin/<baseBranch> <top>)...<top>`. Per task:
+   `git diff <its base>...<branch> --stat`, where a dependency base is its local branch name.
 
 If the stack has no commits ahead of the base branch, stop and say so.
 
@@ -61,7 +67,12 @@ it must catch)`. Push nothing. With both, report both under `NEEDS HUMAN REVIEW`
    (for example a diamond), stop and report that the stack needs linearizing.
 2. Never operate on the base branch. For each branch, `gh pr view <branch> --json number,url,isDraft`;
    update an existing PR instead of duplicating it.
-3. `git push -u origin <branch>` for each, bottom up. No new commits.
+3. `git push origin <branch>` from the scratch for each, bottom up. No new commits. Never
+   force-push: the rebase agent is the only agent that force-pushes (`--force-with-lease`). A push
+   rejected as non-fast-forward stops the batch: open no PRs, and report `NEEDS HUMAN REVIEW - no PRs
+   opened` with the branch and git's message. Never retry it with force. After a rebase cascade a
+   plain push still suffices, because `checkout.sh task` reconciles each task branch onto a rewritten
+   `origin/<branch>` before new commits land on it.
 4. `gh pr create --draft --base <dependency branch or baseBranch> --head <branch>` bottom up, then set
    the body with `gh pr edit <n> --body-file <file>` once the number is known.
 5. Write the stack footer below into each PR body.
@@ -139,6 +150,10 @@ change to fill the section, and do not raise the rating to justify an entry. A `
 has at least one entry, the line range behind its factor.
 
 ## Report back
+
+Write your report, then remove the scratch with
+`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" tech-lead-<batch>`; a failed
+remove is deferred cleanup (common.md Checkouts).
 
 Decision; for opened PRs, bottom to top, each URL with its base, followed by its Merge risk and Review
 focus sections copied verbatim from the body; what you reviewed (commit range, files, LoC);

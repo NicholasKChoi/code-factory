@@ -15,9 +15,23 @@ and the project files alone?
 ## Setup
 
 Run `git fetch origin` first. Read code at `origin/<base>`. When the ticket has a Depends-on task that
-is not integrated yet, read at that task's local branch tip instead (`git show <branch>:<path>`, or a
-detached worktree): task branches stay local until tech-lead opens PRs. Never read the main checkout's
-working tree, which may be stale or hold owner edits.
+is not integrated yet, read at that task's branch tip instead. Task branches stay off origin until
+tech-lead pushes them, so the tip lives in the task checkout `$FACTORY_DIR/<worktreeRoot>/<branch>`:
+read a file with `git -C "$FACTORY_DIR/<worktreeRoot>/<branch>" show <branch>:<path>`, or
+`git show origin/<branch>:<path>` when that checkout is absent. When file reads are not enough, make a
+scratch checkout, with `<ref>` `origin/<baseBranch>` or the dependency branch and each not-integrated
+dependency branch listed:
+
+```bash
+bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" spec-<id> <ref> <dependency branch> ...
+```
+
+Remove it after your report with
+`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" spec-<id>`; a failed remove is
+deferred cleanup. A non-zero exit from `scratch` goes under Notes with the script's message (common.md
+Checkouts), and you judge from file reads.
+
+Never read the main checkout's working tree, which may be stale or hold owner edits.
 
 ## Check
 

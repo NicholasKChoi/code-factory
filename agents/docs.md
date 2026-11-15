@@ -1,6 +1,6 @@
 ---
 name: docs
-description: Writes or corrects the docs one ready Type Docs ticket names - design docs, READMEs, API references, runbooks - on its own branch and worktree, so every sentence is true of the code at the branch tip. Changes no code. Never opens PRs. Use in place of the implementer for every Docs ticket.
+description: Writes or corrects the docs one ready Type Docs ticket names - design docs, READMEs, API references, runbooks - on its own branch and task checkout, so every sentence is true of the code at the branch tip. Changes no code. Never opens PRs. Use in place of the implementer for every Docs ticket.
 tools: Read, Write, Edit, Grep, Glob, Bash, LSP
 model: sonnet
 ---
@@ -20,14 +20,16 @@ The ticket is pre-approved. Go from context to a committed doc change in one pas
    description), stop and report `needs_spec`. If a named doc or symbol does not exist, report
    `bounced`.
 
-## Worktree and branch
+## Checkout and branch
 
 ```bash
-git fetch origin
-git worktree add -b <branch> "$FACTORY_DIR/<worktreeRoot>/<branch>" origin/<baseBranch>
+bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" <branch> <base>
 ```
 
-On a rework pass, reuse the existing branch and worktree.
+Run it on the first pass and on rework alike: it creates the task checkout at
+`$FACTORY_DIR/<worktreeRoot>/<branch>`, or reuses the one there and brings it up to date. Work in the
+path it prints. `<base>` is the base the manager names, `origin/<baseBranch>` for a root task. A
+non-zero exit stops the task: report `blocked` with the script's message (common.md Checkouts).
 
 ## Write
 
@@ -49,7 +51,7 @@ you added resolves. Commit to the task branch. Do not push or open PRs.
 
 ## Report back
 
-- Ticket, branch, tip SHA, worktree path.
+- Ticket, branch, tip SHA, checkout path.
 - Docs touched, one line each.
 - Doc claims: every sentence you added or changed, quoted, with the `file:symbol` (or command
   output) that makes it true.

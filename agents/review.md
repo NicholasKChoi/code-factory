@@ -17,13 +17,17 @@ that still performs the write.
 ## Setup
 
 ```bash
-git fetch origin
-git worktree add --detach "$FACTORY_DIR/<worktreeRoot>/review-<branch>" <branch>
+bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" review-<branch> <branch> <branch> [<dependency branch>]
 ```
 
-Task branches stay local until tech-lead opens PRs, so use the local branch, not `origin/<branch>`.
+List the dependency branch too when the task is stacked. The scratch fetches each listed branch from
+its task checkout (or origin) into a local branch of the same name: task branches stay off origin
+until tech-lead pushes them, so use those local names, not `origin/<branch>`. On a non-zero exit,
+report BLOCKER with the script's message (common.md Checkouts).
 
-Work in that worktree; remove it when done. Diff: `git diff <base>...HEAD`.
+Work in that scratch. Diff: `git diff <base>...HEAD`. After writing your report, remove it with
+`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" review-<branch>`; a failed
+remove is deferred cleanup.
 
 **Delta mode.** On a rework where you were not the gate that bounced the task, the manager passes the
 tip you last approved. Review `git diff <approved-tip>..HEAD` and anything that change touches, not the
@@ -41,11 +45,11 @@ reading the tests.
 layout) and `commands.preview` is set, look at it once before your verdict. Skip it in delta mode
 unless the delta changes UI.
 
-1. Serve the task's own worktree, `$FACTORY_DIR/<worktreeRoot>/<branch>`, which has its dependencies
+1. Serve the task's own checkout, `$FACTORY_DIR/<worktreeRoot>/<branch>`, which has its dependencies
    installed. Read only; write nothing there. Pick a free port and run
-   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/serve.sh start <task worktree> <port> "<preview, {port} filled>" 120`.
+   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/serve.sh start <task checkout> <port> "<preview, {port} filled>" 120`.
 2. Write one script in your scratch dir, `inspect.cjs`, using the repo's Playwright, and run it with
-   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/run.sh <task worktree> "NODE_PATH=<task worktree>/node_modules timeout 120 node <scratch>/inspect.cjs"`.
+   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/run.sh <task checkout> "NODE_PATH=<task checkout>/node_modules timeout 120 node <scratch>/inspect.cjs"`.
    It loads each view the diff changes at the widths the ticket names (375 and 1280 px when it names
    none), puts each state the diff adds on screen (click, hover, select, data), and for each:
    - lists elements whose content overflows their box (`scrollWidth > clientWidth` or the height
