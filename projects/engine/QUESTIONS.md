@@ -65,15 +65,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q9
-
-## Q8: Pull main and run /code-factory:upgrade for migration 005?
-kind: handoff
-blocks: ENG-006 (Rewrite every checkout statement in agents, commands, pipel…)
-options: A) Done | B) Not now
-recommendation: A: the next drive pass cannot start ENG-006 until the migration has run
-thread: 1571417620228341821
-
-Migration 005 (task worktrees to clones) merged to origin/main but this checkout is on an older main, so the plugin still reports state version 4. Once you pull main, the required migration is pending and the next manager pass will stop until it runs. ENG-006 (the prompts that use checkout.sh) is ready and proceeds after it.
-- run in a terminal in the code repo: git pull origin main, then /code-factory:upgrade
-
-### Answer
