@@ -17,6 +17,8 @@
   stack at the lowest PR the run pushed. `drive` babysits batches that update PRs as well as those
   that open them. Migration 006 (`stateVersion: 6`, not required) documents the key; a missing value
   is filled from `gh pr view` on first read.
+- `agents/babysitter.md` Mechanical fix stages with `git add -u` (plus explicit paths for newly generated
+  files) after reading `git status`, instead of `git add -A`, which fails on sandbox placeholder dotfiles.
 - README.md and docs/guide.md document `/code-factory:managers`; docs/guide.md adds a Manager locks and
   the footer label section covering the lease lock, the managers table, taking over a lock, and the
   prompt-footer label. `commands/manage.md` names the footer label, not a status line, as the phase display.

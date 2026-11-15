@@ -39,12 +39,15 @@ PR head (no task branches listed; it fetches origin):
 
 ```bash
 bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" babysit-pr-<n> origin/<head>
-# in the path it prints: run the tool
-git add -A && git commit -m "<what the tool fixed>" && git push origin HEAD:<head>
+# in the path it prints: run the tool, then look
+git status --short
+git add -u   # tracked files only; name each newly generated file instead: git add <path>
+git commit -m "<what the tool fixed>" && git push origin HEAD:<head>
 ```
 
 A non-zero exit from `checkout.sh scratch` is **ESCALATE** with the script's message (common.md
-Checkouts). If `git status` shows anything you did not intend, stop and escalate. Write your report,
+Checkouts). Read `git status` before staging: if it shows anything you did not intend, stop and
+escalate without staging. Never stage the whole tree at once. Write your report,
 then remove the scratch with
 `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" babysit-pr-<n>`; a failed remove
 is deferred cleanup.
