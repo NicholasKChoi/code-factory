@@ -9,7 +9,9 @@
 # Env: CODE_FACTORY_DRIVE_MODEL (default sonnet), CODE_FACTORY_DRIVE_MAX (default 20 passes),
 #      CODE_FACTORY_DRIVE_RETRY_WAIT (default 60 seconds before retrying a failed pass),
 #      CODE_FACTORY_DRIVE_LIMIT_WAIT (default 21600: longest wait for a usage-limit reset),
-#      CLAUDE_BIN (default claude). Each pass is logged to <PROJECT_DIR>/reports/drive-<time>.md.
+#      CLAUDE_BIN (default claude). Each pass is logged to <PROJECT_DIR>/reports/drive-<time>.md
+#      with its cost and the running total of pass costs (USD, 4 decimal places at most); the log
+#      ends with the loop total.
 # When code-factory is not an installed plugin, each pass loads this script's own plugin with
 # --plugin-dir. A failed pass (CLI error, error result, or manage command not loaded) never counts as
 # a pass that changed nothing: it is retried once, and the loop stops with exit 1 on a second failure
@@ -98,10 +100,11 @@ fi
 printf '# drive loop: %s (model %s, plugin %s)\n\n' "$slug" "$model" \
   "${plugin_args[1]:-installed}" >> "$log"
 
-# Prints "<status> <summary>" for one pass's stream: status is ok, error, or noplugin.
+# Prints "<status> <cost> <summary>" for one pass's stream: status is ok, error, or noplugin; cost is
+# the result's total_cost_usd when that is a finite number, else "-".
 summarize() {
   python3 - "$1" "$2" <<'EOF'
-import json, sys
+import json, math, sys
 path, rc = sys.argv[1], int(sys.argv[2])
 init = result = None
 for line in open(path, errors="replace"):
@@ -124,10 +127,27 @@ elif rc != 0 or result.get("is_error"):
 else:
     status, why = "ok", ""
 r = result or {}
+cost = r.get("total_cost_usd")
+if isinstance(cost, bool) or not isinstance(cost, (int, float)) or not math.isfinite(cost):
+    cost = "-"
 head = (r.get("result") or "").strip().splitlines()
-print("%s session=%s cost=%s turns=%s%s | %s" % (
-    status, r.get("session_id"), r.get("total_cost_usd"), r.get("num_turns"),
+print("%s %s session=%s cost=%s turns=%s%s | %s" % (
+    status, cost, r.get("session_id"), cost, r.get("num_turns"),
     " error=" + why if why else "", head[0][:120] if head else ""))
+EOF
+}
+
+# Prints the exact sum of the running total and one pass's cost ("-" adds nothing), then the sum
+# rounded to 4 decimal places without trailing zeros.
+add_cost() {
+  python3 - "$1" "$2" <<'EOF'
+import sys
+from decimal import Decimal
+total = Decimal(sys.argv[1])
+if sys.argv[2] != "-":
+    total += Decimal(sys.argv[2])
+shown = format(total.quantize(Decimal("0.0001")), "f").rstrip("0").rstrip(".")
+print(total, shown or "0")
 EOF
 }
 
@@ -144,6 +164,8 @@ limit_reset() {
 }
 
 status=0
+total=0
+shown=0
 failed=0
 limit_waits=0
 for ((n = 1; n <= max; n++)); do
@@ -153,10 +175,11 @@ for ((n = 1; n <= max; n++)); do
   rc=0
   CODE_FACTORY_DRIVE_PASS=1 "$claude" -p "/code-factory:manage $slug drive once" --model "$model" "${plugin_args[@]}" \
     --output-format stream-json --verbose > "$stream" 2>&1 || rc=$?
-  read -r result line < <(summarize "$stream" "$rc")
+  read -r result cost line < <(summarize "$stream" "$rc")
+  read -r total shown < <(add_cost "$total" "$cost")
   changed=yes
   [[ $(fingerprint) == "$before" ]] && changed=no
-  printf '%s pass %d: %s changed=%s %s\n' "$(date +%H:%M)" "$n" "$result" "$changed" "$line" >> "$log"
+  printf '%s pass %d: %s changed=%s total=%s %s\n' "$(date +%H:%M)" "$n" "$result" "$changed" "$shown" "$line" >> "$log"
   # A usage-limit pass is not a failure: wait for the reset (capped) and redo it, at most 3 times
   # in a row, without counting it toward the pass cap.
   if [[ $result != ok ]] && (( limit_waits < 3 )) && reset=$(limit_reset "$stream"); then
@@ -191,6 +214,7 @@ for ((n = 1; n <= max; n++)); do
   fi
 done
 (( n > max )) && printf '%s stopped at the %d-pass cap\n' "$(date +%H:%M)" "$max" >> "$log"
+printf '%s total cost: %s\n' "$(date +%H:%M)" "$shown" >> "$log"
 printf '%s ended\n' "$(date +%H:%M)" >> "$log"
 echo "$log"
 if (( status == 0 && n <= max )); then

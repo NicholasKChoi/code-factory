@@ -304,8 +304,8 @@ carries a milestone through design, planning, tickets, and the gates, filing its
 board. It starts the next milestone by filing its exit criteria for your confirmation, and stops when
 a milestone closes (retro). It loads the plugin it ships in with `--plugin-dir` when code-factory
 is not installed, so no wrapper is needed. A failed pass stops the loop and is logged in
-`reports/drive-<time>.md`. You can also start it by hand:
-`scripts/drive-loop.sh <state dir>/projects/<slug>`. `bot/fake.py` runs the same sync loop in a terminal,
+`reports/drive-<time>.md`, which records each pass's cost and the loop total. You can also start it by
+hand: `scripts/drive-loop.sh <state dir>/projects/<slug>`. `bot/fake.py` runs the same sync loop in a terminal,
 with no Discord.
 
 ## Developing

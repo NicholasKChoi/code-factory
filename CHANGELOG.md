@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The drive loop's log (`reports/drive-<time>.md`) shows the running total of pass costs on each pass
+  line and ends with the loop total (USD, at most 4 decimal places). A pass with no numeric cost adds
+  nothing.
 - `scripts/ticket-lint.py` accepts `Type: Docs`, which `templates/ticket.md` and the docs pipeline already
   define; its type messages name all four types.
 - `tests/acceptance/` holds a `unittest` harness: `fixture.py` builds a scratch code repo, bare
