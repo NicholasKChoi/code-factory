@@ -250,34 +250,43 @@ fetch_branch() {
   sha_of "$1" "refs/heads/$2"
 }
 
-is_dirty() { [[ -n $(git -C "$1" status --porcelain --untracked-files=no) ]]; }
+is_dirty() {
+  local out
+  out=$(git -C "$1" status --porcelain --untracked-files=no) || die 1 "git status failed in $1"
+  [[ -n $out ]]
+}
 
-# Prints the first untracked file in the tree that moving from one commit to another would overwrite.
+# Sets hit to the first untracked file in the tree that moving from one commit to another would
+# overwrite. Runs in the caller's shell so a failed git read exits instead of reading as no hit.
 untracked_hit() {
-  local ck=$1 from=$2 to=$3 f part prefix
-  while IFS= read -r -d '' f; do
+  local ck=$1 from=$2 to=$3 f part prefix others added
+  mapfile -d '' -t added < <(git -C "$ck" diff -z --name-only --no-renames --diff-filter=A "$from" "$to")
+  wait $! || die 1 "git diff failed in $ck"
+  for f in "${added[@]}"; do
     prefix=""
     while IFS= read -r -d / part; do
       prefix=${prefix:+$prefix/}$part
       if [[ -L $ck/$prefix || ( -e $ck/$prefix && ! -d $ck/$prefix ) ]] &&
          [[ -z $(git -C "$ck" ls-files -- ":(literal)$prefix") ]]; then
-        printf '%s\n' "$prefix"
+        hit=$prefix
         return 0
       fi
     done <<<"$f/"
-    if [[ ! -L $ck/$f && -d $ck/$f ]] &&
-       [[ -n $(git -C "$ck" ls-files --others -- ":(literal)$f") ]]; then
-      printf '%s\n' "$f"
-      return 0
+    if [[ ! -L $ck/$f && -d $ck/$f ]]; then
+      others=$(git -C "$ck" ls-files --others -- ":(literal)$f") || die 1 "git ls-files failed in $ck"
+      if [[ -n $others ]]; then
+        hit=$f
+        return 0
+      fi
     fi
-  done < <(git -C "$ck" diff -z --name-only --no-renames --diff-filter=A "$from" "$to")
+  done
   return 1
 }
 
 # Decides how the branch meets origin/<branch>: sets action to none, ff, or reset; exit 4 on
 # local-only commits.
 decide_reconcile() {
-  local ck=$1 b=$2 local_sha remote_sha ahead
+  local ck=$1 b=$2 local_sha remote_sha cherry ahead
   action=none
   local_sha=$(sha_of "$ck" "refs/heads/$b")
   remote_sha=$(sha_of "$ck" "refs/remotes/origin/$b") || return 0
@@ -289,7 +298,8 @@ decide_reconcile() {
     action=ff
     return 0
   fi
-  ahead=$(git -C "$ck" cherry "$remote_sha" "$local_sha" | grep -c '^+' || true)
+  cherry=$(git -C "$ck" cherry "$remote_sha" "$local_sha") || die 1 "git cherry failed in $ck"
+  ahead=$(grep -c '^+' <<<"$cherry" || true)
   if (( ahead > 0 )); then
     die 4 "$b and origin/$b diverged with $ahead local-only commit(s) in $ck"
   fi
@@ -298,7 +308,7 @@ decide_reconcile() {
 
 guard_untracked() {
   local ck=$1 from=$2 to=$3 hit
-  if hit=$(untracked_hit "$ck" "$from" "$to"); then
+  if untracked_hit "$ck" "$from" "$to"; then
     die 4 "moving $ck to $to would overwrite untracked $hit"
   fi
 }
