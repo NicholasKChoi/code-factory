@@ -71,8 +71,8 @@ stateDiagram-v2
 - [ ] (respec 1) Both prompts state that tech-lead pushes an update task's branch as a plain fast-forward push, creates no second PR, and rewrites the whole PR body from the current diff, keeping nothing from the old body; no prompt lets any other agent push rework commits, and force-push stays rebase-agent-only.
 - [ ] (respec 1) agents/tech-lead.md states that the stack footer of every PR a run writes or edits lists every open PR in its dependency stack from the graph rows, not only the batch's PRs.
 - [ ] (respec 1) agents/tech-lead.md states that in a batch mixing update and new tasks, pushes go bottom-up across the whole batch and only new tasks get `gh pr create`.
-- [ ] Both prompts state that an update run with a blocker or an untested hotspot pushes nothing and leaves the PR at its old head, and that a non-fast-forward rejection is a human-stop, never retried with force.
-- [ ] After a successful update push, manage.md says CI is awaited on the new head and the stack above is rebased when the moved branch has open PRs above it.
+- [ ] (rework 1) Both prompts state that an update run with a blocker or an untested hotspot pushes nothing and leaves the PR at its old head; that a non-fast-forward rejection is a human-stop, never retried with force; and that on such a rejection tech-lead's report lists every branch it already pushed with its SHA, the manager records those `headSha` values, and rebases the PRs above them.
+- [ ] (rework 1) After a successful update push, manage.md says CI is awaited on the new head and the stack above is rebased when the moved branch has open PRs above it; babysitting starts once per stack, at the lowest PR the run pushed (new or update), and walks up on GREEN, never two chains onto one PR; Mode `drive` says to start babysitting for each batch that opens or updates PRs.
 - [ ] No sentence in `commands/`, `agents/`, `pipelines/`, `references/`, `docs/guide.md`, or `README.md` still says tech-lead pushes only when opening PRs or that no PR exists at the simplify step regardless of task (a doc-wording check scoped to those paths, run by the implementer's grep and reported).
 - [ ] (respec 2) A new migration in `migrations/`, numbered one above the last, follows commands/upgrade.md "Writing a migration" (`required: no` in its first five lines, idempotent, keeps every owner value), documents the `openPRs.<PR>.headSha` key and that a missing value is filled on first read; `templates/REPO.md` `stateVersion` equals its number; CONTEXT.md's `checkpoint.json` key list names `headSha`; every prompt and the migration use that one name.
 - [ ] CHANGELOG.md `## Unreleased` has an entry for the change; `commands.lint` and `commands.unit` pass.
@@ -93,3 +93,18 @@ none
 - Underspecified: the Invariants field omitted "State upgrades are never skipped", and the new checkpoint key had no fixed name or value.
 - Changed: key fixed as `openPRs.<PR>.headSha` (string, absent means unknown); CONTEXT.md gains it; criterion 8 now says the migration documents the key and the fill-on-first-read rule (it cannot record a per-PR value).
 - No branch exists, so no branch work is affected.
+
+## Rework 1 - 2026-11-15 (review)
+
+Review bounced tip 35c8d2786b520dd283f924d3bf62ce25436c8e31 (report reports/ENG-011-review-1.md). No earlier gate had passed it.
+
+Findings:
+1. `commands/manage.md:765-766` with `agents/tech-lead.md:78-83`: manage.md's Blockers branch says nothing is pushed and an update PR stays at its old head, but on a non-fast-forward rejection tech-lead has already pushed the branches below it. The PR head moves with no `headSha` recorded, no rebase of the PRs above, no CI wait; the babysitter then stops on a head mismatch (`babysitter.md:21-22`).
+2. `commands/manage.md:761-763`: babysitting starts at "the bottom new PR" and again for "each update PR", while Mode `babysit` walks up on GREEN (`manage.md:822`). With an update PR at the bottom and a new PR on top, two chains run on the new PR, share one rerunTally, and may both push a FIXED.
+3. `commands/manage.md:651-652`: Mode `drive` says "start babysitting (below) for each batch that opens PRs", which skips an update-only batch.
+
+Required fixes:
+- [x] tech-lead's non-fast-forward rejection report lists every branch it already pushed with its SHA; manage.md has the manager record those `headSha` values and launch the rebase for PRs above (agents/tech-lead.md, commands/manage.md Blockers branch).
+- [x] Start babysitting once per stack, at the lowest PR the run pushed (new or update), and let it walk up (commands/manage.md batch gate step 4).
+- [x] Replace the sentence at commands/manage.md:651-652 with: "If `babysit` is true, start babysitting (below) for each batch that opens or updates PRs, without blocking on it."
+- [x] Add a CHANGELOG note only if the behavior text there changes; rerun `commands.lint` and `commands.unit`.

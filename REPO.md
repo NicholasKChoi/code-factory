@@ -13,7 +13,7 @@ worktreeRoot: worktrees           # task worktrees, relative to the state dir (g
 commands:
   shellSetup: ""                  # run before every command, e.g. source ~/.nvm/nvm.sh && nvm use 24
   build: ""                       # e.g. make build
-  lint: "for f in scripts/*.sh migrations/*.sh; do bash -n \"$f\" || exit 1; done && python3 -m py_compile bot/*.py scripts/*.py tests/acceptance/*.py"
+  lint: "for f in scripts/*.sh migrations/*.sh; do bash -n \"$f\" || exit 1; done && python3 -m py_compile bot/*.py scripts/*.py tests/acceptance/*.py && if command -v shellcheck >/dev/null 2>&1; then shellcheck -S warning scripts/*.sh migrations/*.sh; else echo \"shellcheck not found; skipped\"; fi"
   unit: "python3 -m unittest discover -s bot/tests"   # 71 tests, ~1s; discord.py tests skip without it
   codegen: ""                     # e.g. make generate; followed by `git diff --exit-code`
   acceptance: "python3 -m unittest discover -s tests/acceptance"   # acceptance-test harness run command (integration suite, e2e, ...)
@@ -112,12 +112,14 @@ prAuthor: "@me"
 
 ## CI behavior
 
-No GitHub Actions workflows and no required checks. The owner works directly on `main`
-(CLAUDE.md); `commands.lint` and `commands.unit` are the only automated gates.
+`.github/workflows/ci.yml` runs lint (`bash -n`, `py_compile`, `shellcheck -S warning`), unit, and
+acceptance; CI fails when shellcheck is missing. The owner works directly on `main` (CLAUDE.md).
 
 ## Tooling gaps
 
 `discord.py` (bot/requirements.txt) is not installed in a fresh sandbox; 18 bot tests skip without it.
+`shellcheck` may be absent locally; `commands.lint` skips it with a note (install: `pip install shellcheck-py`
+in a venv; the sandbox lacks `python3-venv`).
 
 ## Review checklist
 
