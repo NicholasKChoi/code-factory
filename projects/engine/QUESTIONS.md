@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q38
+next: Q39
 
 ## Q33: Triage: Backlog triage skipped in drive passes (#49)
 kind: decision
@@ -83,9 +83,23 @@ kind: handoff
 blocks: ENG-014 (Test that only standalone can be due early), ENG-016 (checkout.sh prefixes every git error), ENG-017 (graph.sh list without columns), ENG-020 (Name the gh api PATCH fallback for PR edits), ENG-021 (Push with an HTTPS fallback), ENG-022 (common.md: PROJECT_DIR optional for discovery), ENG-023 (Wrap long lines in init and manage), ENG-026 (gitattributes union merge for CHANGELOG)
 options: A) Done | B) Not now
 recommendation: A: owner approved; CI green
+thread: 1571667834411421857
 
 Merge PRs #55-#62: owner said "Just merge" on the board; gh pr ready/merge was blocked by the auto-mode classifier after #54 merged. Run from a normal shell:
 - for n in 55 56 57 58 59 60 61 62; do gh pr ready $n && gh pr merge $n --squash --admin; done
 Expect CHANGELOG.md conflicts after the first merges; rebase the PR branch if one appears. Q32 answered "Just merge"; delete Q32 once merged.
+
+### Answer
+
+## Q38: ENG-027: for a milestone issue covered by several tickets, who carries Fixes #n?
+kind: decision
+blocks: ENG-027 (Close source GitHub issue when the fix merges)
+options: A) Every ticket naming the issue: issue may close when the first PR merges, siblings still open | B) Only the last ticket: issue closes at the end, needs ordering knowledge
+recommendation: B: closes only when the work is done
+research: none
+thread: 1571668254177497210
+
+ENG-027 (close source GitHub issue on merge) adds Fixes #<n> to PR bodies. GitHub closes an issue when a PR merges into the default branch.
+- Standalone tickets never stack, so only milestone tickets covering one issue matter.
 
 ### Answer

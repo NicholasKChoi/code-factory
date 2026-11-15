@@ -30,3 +30,7 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-022 | common.md: PROJECT_DIR optional for discovery | none | none | pipelines | low | | | eng-022-common-project-dir-exception | de3743a | in_review | | 58 | tickets/ENG-022-common-project-dir-exception.md |
 | ENG-023 | Wrap long lines in init and manage | none | none | commands | low | | | eng-023-wrap-long-lines-init-manage | 5c905e9 | in_review | | 56 | tickets/ENG-023-wrap-long-lines-init-manage.md |
 | ENG-026 | gitattributes union merge for CHANGELOG | none | none | scripts | low | | | eng-026-gitattributes-changelog-union | 57ff39b | in_review | | 57 | tickets/ENG-026-gitattributes-changelog-union.md |
+| ENG-024 | Add the fail-closed rule for destructive-step guards to the Scripts checklist and LESSONS | none | none | | low | | | | | discarded | | | tickets/ENG-024-destructive-step-fail-closed-rule.md |
+| ENG-025 | Extend the REPO.md engine-prompts trace item to inputs a launch does not provide | none | none | | low | | | | | discarded | | | tickets/ENG-025-repo-md-trace-launch-inputs.md |
+| ENG-027 | Close source GitHub issue when the fix merges | none | none | | standard | | | | | draft | | | tickets/ENG-027-close-source-issue-on-merge.md |
+| ENG-028 | init warns when autoMerge requires checks and no CI exists | none | none | | low | | | eng-028-init-warn-automerge-no-ci | 60cc47a | in_review | | 63 | tickets/ENG-028-init-warn-automerge-no-ci.md |
