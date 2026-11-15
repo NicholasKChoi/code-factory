@@ -64,16 +64,15 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q11
+next: Q12
 
-## Q10: Run a sandboxed drive pass to produce M1.6 evidence
+## Q11: Run the M1 retro: /code-factory:manage engine retro
 kind: handoff
-blocks: M1.6 (One sandboxed drive pass takes a ticket from `ready` to an…)
-options: A) Done: ran it, no worktree issue: line | B) Not now: leave M1.6 open
-recommendation: A: once run, M1 can close and retro runs
-thread: 1571626134603563090
+blocks: M1 (Sandbox-safe task checkouts and a scripts acceptance harness)
+options: A) Done: retro ran | B) Not now: leave M1 open
+recommendation: A: run it from a terminal in the code repo
 
-M1.6 is an evidence criterion: it needs one sandboxed drive pass taking a ready ticket to an opened PR with no worktree issue line. Only the owner can run it.
-- All other M1 criteria are done; nothing else is waiting.
+Every M1 criterion is now done and all nine tickets are integrated. The retro is interactive, so a drive pass cannot run it.
+- Nothing else is waiting; no other work is eligible.
 
 ### Answer

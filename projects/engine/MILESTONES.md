@@ -22,7 +22,7 @@ Each criterion gets an id so tickets and evidence can point at it. Mark the kind
 | M1.3 | Task checkouts (implementer and acceptance-test) are standalone clones under `worktreeRoot`; creating, reusing, and removing one never writes to the code repo's `.git/worktrees` | code | ENG-003, ENG-006 | done |
 | M1.4 | Scratch checkouts (review, suite, rebase, babysit, ticket, debug) follow the same model, and every agent, pipeline, and manage.md statement of it agrees | code | ENG-004, ENG-006 | done |
 | M1.5 | A state dir with existing task worktrees upgrades through a migration and `stateVersion` bump, without losing an in-flight task branch | code | ENG-005 | done |
-| M1.6 | One sandboxed drive pass takes a ticket from `ready` to an opened PR using clone checkouts, with no worktree `issue:` line in its run log | evidence | | open |
+| M1.6 | One sandboxed drive pass takes a ticket from `ready` to an opened PR using clone checkouts, with no worktree `issue:` line in its run log | evidence | | done |
 
 ### Delivery sequence
 
