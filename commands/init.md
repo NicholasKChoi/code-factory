@@ -72,10 +72,17 @@ each came from:
   pydantic, ...), from the dependency files and its imports. A JSON Schema validator used only for
   docs or tests does not count. Empty when there is none; the first ticket that needs one adds it.
 - CI behavior: required checks, typical CI duration, and flake notes if the repo documents any.
+- CI detection: the repo has CI when `.github/workflows/` holds at least one workflow file (GitHub
+  Actions). Other CI systems do not count. `babysit` and `autoMerge` below both use this check.
 - `babysit`: ask the user whether the factory should watch CI on the PRs it opens. Default true when
-  CI runs GitHub Actions, false when there are no Actions workflows.
+  the repo has CI, false when it has none.
 - `autoMerge`: ask the user whether the factory may merge its own PRs, up to which merge risk, and
-  whether branch protection needs `--admin`. Default: `maxMergeRisk` empty (never merge).
+  whether branch protection needs `--admin`. Default: `maxMergeRisk` empty (never merge). When the
+  owner enables merging (non-empty `maxMergeRisk`) and `requireChecks` is true, and CI detection finds
+  no workflows, record a warning: no GitHub Actions workflows found, so no PR has checks, and PRs
+  never auto-merge while `requireChecks` is true. Offer setting `requireChecks` false or keeping it.
+  `requireChecks` stays true until the owner answers in the Confirm reply. With CI, or with
+  `maxMergeRisk` empty, show no warning.
 - `models`: leave `{}`. It overrides the manager's model per agent and risk (manage.md "Risk and
   model choice"); the owner sets it to experiment.
 - `questionResearch`: ask the user how much research the factory should do on each decision question
@@ -129,7 +136,8 @@ Write `$FACTORY_DIR/REPO.md` and `$FACTORY_DIR/BACKLOG.md`. Copy `LESSONS.md`, `
 missing, filling CONTEXT.md's Component model and Design docs from the stack and areas above
 (invariants come from the owner in `/code-factory:manage <slug>`). Write `vercel.json` if Preview
 deploys below calls for it. In your reply, print the frontmatter with the source of each value, every field left
-empty, the full review checklist, and the backlog. Then ask the user to confirm or correct. Never ask
+empty, any `autoMerge` no-CI warning with the `requireChecks` choice, the full review checklist, and
+the backlog. Then ask the user to confirm or correct. Never ask
 for confirmation in a question dialog alone; the dialog hides your reply.
 
 ### Preview deploys
