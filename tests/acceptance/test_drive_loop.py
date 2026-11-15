@@ -39,6 +39,9 @@ CASES = [
         {**CHANGED, "cost": 0.1}, {**CHANGED, "cost": 0.2}, {"cost": 0.0},
     ], {}, 0, None, ["0.1", "0.3", "0.3"], "0.3"),
     ("sub-cent cost is not shown as zero", [{"cost": 0.0123}], {}, 0, None, ["0.0123"], "0.0123"),
+    ("total is rounded to 4 decimal places", [
+        {**CHANGED, "cost": 0.123456}, {"cost": 0.000049},
+    ], {}, 0, None, ["0.1235", "0.1235"], "0.1235"),
     ("passes without a numeric cost add nothing", [
         {**CHANGED, "cost": 0.5},
         {**CHANGED, "cost": True},
