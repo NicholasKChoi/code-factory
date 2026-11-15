@@ -2,8 +2,8 @@
 # Merges code-factory's permission allow rules into <repo>/.claude/settings.local.json, so spawned
 # agents' routine calls never stop for the owner's approval in the manager session.
 # Usage: allow.sh [--with-run] [repo-dir]
-#   Always allowed: the plugin's bookkeeping scripts (graph, locate, ci-wait, pr-comments, ticket-lint, serve stop
-#   and status) and Read/Write/Edit inside the factory state dir.
+#   Always allowed: the plugin's bookkeeping scripts (graph, locate, ci-wait, pr-comments, lock,
+#   checkout, ticket-lint, serve stop and status) and Read/Write/Edit inside the factory state dir.
 #   --with-run also allows run.sh and serve.sh start, which run any command string they are given:
 #   that is broad, so it is opt-in.
 # Existing settings are kept; rules already present are not duplicated. Prints the rules it added.
@@ -25,6 +25,7 @@ rules=(
   "Bash(bash $scripts/serve.sh stop *)"
   "Bash(bash $scripts/serve.sh status *)"
   "Bash(bash $scripts/lock.sh *)"
+  "Bash(bash $scripts/checkout.sh *)"
   "Bash(python3 $scripts/ticket-lint.py *)"
   "Read(/$factory/**)"
   "Write(/$factory/**)"

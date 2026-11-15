@@ -7,6 +7,11 @@
   nothing.
 - `scripts/ticket-lint.py` accepts `Type: Docs`, which `templates/ticket.md` and the docs pipeline already
   define; its type messages name all four types.
+- `scripts/checkout.sh` creates and reuses task checkouts as standalone clones under the state dir's
+  `worktreeRoot` (`task`), copies task branches between them (`fetch`), and removes them (`remove`),
+  so no step writes the code repo's `.git/worktrees`. A reused checkout is reconciled with
+  `origin/<branch>`, and refuses (exit 4) when that would lose uncommitted work, an untracked file,
+  or local-only commits. `allow.sh` adds it to the always-allowed rules.
 - `tests/acceptance/` holds a `unittest` harness: `fixture.py` builds a scratch code repo, bare
   origin, and state repo in a temp dir and runs plugin scripts against them with an isolated
   environment (stub `gh`, private git config, and `CODE_FACTORY_DIR`, `CODE_FACTORY_LOCK_OWNER`,
