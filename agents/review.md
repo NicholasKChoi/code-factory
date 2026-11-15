@@ -25,8 +25,9 @@ its task checkout (or origin) into a local branch of the same name: task branche
 until tech-lead pushes them, so use those local names, not `origin/<branch>`. On a non-zero exit,
 report BLOCKER with the script's message (common.md Checkouts).
 
-Work in that scratch. Diff: `git diff <base>...HEAD`. After writing your report, remove it with
-`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" review-<branch>`; a failed
+Work in that scratch. Diff: `git diff <base>...HEAD`, where `<base>` is the dependency branch when
+stacked, else `origin/<baseBranch>` (the scratch has no local base branch). After writing your
+report, remove it with `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" review-<branch>`; a failed
 remove is deferred cleanup.
 
 **Delta mode.** On a rework where you were not the gate that bounced the task, the manager passes the

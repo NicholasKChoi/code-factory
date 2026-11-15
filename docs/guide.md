@@ -136,8 +136,8 @@ runs once from a normal shell (the sandbox mounts the worktree's `.git` read-onl
 Task and scratch checkouts (clones) go under the state dir's `worktreeRoot` (`worktrees/` by default,
 gitignored). Each is a standalone clone of the code repo, so making one never writes the code repo's
 `.git`. `scripts/checkout.sh` is the only way to make or remove one: an agent's task checkout holds
-its branch at `<worktreeRoot>/<branch>`, and a gate agent works in a throwaway scratch checkout it
-removes after its report. Ticket branches move between checkouts by local fetch and reach GitHub only
+its branch at `<worktreeRoot>/<branch>`, and the review, suite, and tech-lead gates work in throwaway
+scratch checkouts they remove after their reports. Ticket branches move between checkouts by local fetch and reach GitHub only
 when tech-lead pushes them to open the PRs (the debugger pushes its `debug/<id>` branches for their
 previews). Task worktrees from older versions are converted by
 `/code-factory:upgrade`.

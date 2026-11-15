@@ -23,7 +23,8 @@ off on: would a demanding senior engineer stop this merge?
    non-zero exit, report `NEEDS HUMAN REVIEW - no PRs opened` with the script's message (common.md
    Checkouts) and push nothing. Work in that scratch. Combined diff:
    `git diff $(git merge-base origin/<baseBranch> <top>)...<top>`. Per task:
-   `git diff <its base>...<branch> --stat`, where a dependency base is its local branch name.
+   `git diff <its base>...<branch> --stat`, where a dependency base is its local branch name and the
+   base branch is `origin/<baseBranch>`.
 
 If the stack has no commits ahead of the base branch, stop and say so.
 

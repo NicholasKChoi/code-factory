@@ -450,8 +450,8 @@ bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" <name>
 ```
 
 A non-zero exit leaves the path as it is; note it in the `cleanup:` line and never delete it by
-other means. Exit 1 is deferred cleanup; exit 2 is a refused target (a task checkout, an untagged
-clone, or a dir holding checkouts); exit 5 is the legacy handoff below. Never remove a task's
+other means. Exit 1 is deferred cleanup; exit 2 is a refused target (an untagged clone, a dir
+holding checkouts, a non-directory, or a path inside another checkout); exit 5 is the legacy handoff below. Never remove a task's
 implementer checkout this way; simplify and rework still use it.
 
 `debug/<id>` branches belong to the debug pipeline. `clean` keeps their checkouts (`debug branch`);
@@ -735,10 +735,11 @@ help either.
    sources and LESSONS.md), then run `/simplify` in each task checkout
    in order (quality only, never undoing a style-source or LESSONS rule, plus the comment bar from
    common.md), run only unit tests, never browser or end-to-end tests, commit the trim to that task branch, then
-   rebase the next branch up onto the new tip before moving on, in this order: record the old tip
-   with `old=$(git -C <upper checkout> rev-parse <lower branch>)` (before the fetch, which overwrites
-   it), run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh fetch "$PROJECT_DIR" <upper checkout>
-   <lower branch>`, then `git -C <upper checkout> rebase --onto <lower branch> $old <upper branch>`.
+   rebase the next branch up onto the new tip before moving on, in this order: record the old tip,
+   the SHA that `git -C <upper checkout> rev-parse <lower branch>` prints (before the fetch, which
+   overwrites it), run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh fetch "$PROJECT_DIR" <upper checkout>
+   <lower branch>`, then `git -C <upper checkout> rebase --onto <lower branch> <old tip SHA> <upper branch>`
+   with that SHA written out (a shell variable does not survive from one command to the next).
    A non-zero `checkout.sh` exit stops the batch and is reported with its message. No PRs exist yet,
    so nothing is pushed. Skip `low` risk tasks. Record the new tips. The brief names the report,
    `$PROJECT_DIR/reports/batch-<first id>-<last id>-simplify-<n>.md`, with the verbatim report line

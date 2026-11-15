@@ -30,7 +30,8 @@ answered, and otherwise `debug <item>` for the first `(debug)` item.
      spec-gate as usual. Delete the diagnostic branch (`git push origin --delete debug/<id>`, then
      `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" debug/<id>`, which removes
      its task checkout and with it the local branch; its preview goes with it) and write the ticket
-     path into the RCA's `Ticket` line. A failed remove is deferred cleanup (manage.md Checkouts). Log `debug: <id> confirmed -> <ticket>`.
+     path into the RCA's `Ticket` line. A failed remove is deferred cleanup (manage.md Checkouts).
+     Log `debug: <id> confirmed -> <ticket>`.
    - **NEXT**: run another pass.
    - **WAITING**: file the drafted question (`$B add ... kind=repro blocks=<id>`), write its `Q<n>`
      into the RCA Status (`waiting Q<n>`), and end the mode; in `drive` the pass drains on it.
