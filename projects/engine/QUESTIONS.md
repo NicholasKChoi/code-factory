@@ -65,16 +65,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q10
-
-## Q9: Which PROJECT_DIR should discovery's lint-drift scratch checkout use?
-kind: decision
-blocks: ENG-006 (Rewrite every checkout statement in agents, commands, pipel…)
-options: A) Manager passes its PROJECT_DIR to discovery: small prompt change in pipelines/discovery.md and agents/discovery.md; scratch name stays discovery-lint | B) Keep lint drift out of checkout.sh (git archive into scratchpad): no project coupling, but a second way to get a checkout | C) Name the scratch per project: avoids cross-project collisions, still needs a PROJECT_DIR
-recommendation: A: the manager always has a PROJECT_DIR; smallest change
-thread: 1571426666041839676
-
-Tech-lead held the ENG-006 batch (no PR opened): the rewritten lint-drift check in agents/discovery.md calls checkout.sh scratch with $PROJECT_DIR, but discovery runs repo-level and gets only FACTORY_DIR, so the call exits 2 and lint drift is silently skipped.
-- A scratch checkout belongs to one project; the design does not say which project owns discovery's.
-- Separate: tech-lead also wants a test for the simplify rebase-up sequence (tests/acceptance/test_checkout.py); I will add it to the re-spec either way.
-
-### Answer

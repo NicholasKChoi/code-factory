@@ -23,3 +23,5 @@
 - (standalone chore) Add a `criticalPaths` entry in REPO.md for `scripts/checkout.sh` (`read_rows`, `judge_checkout`, `clear_scratch_path`): `clean` bulk-removes checkouts. Reported by the ENG-004 tech-lead.
 - (standalone bug) `gh pr edit` fails on this gh version (classic Projects GraphQL deprecation); agents that edit PR bodies need a `gh api -X PATCH repos/<owner>/<repo>/pulls/<n>` fallback (tech-lead agent). Seen on #35 and #36.
 - (standalone bug) `git push` over SSH hangs in the sandbox (ls-remote times out); the ENG-005 tech-lead pushed over HTTPS via `gh auth git-credential`. Babysitter and rebase agents that push over SSH will likely hang too.
+- `references/common.md:12` says to stop when `PROJECT_DIR` is missing, while `agents/discovery.md` now makes it optional (init's first discovery passes none). Add a one-line exception in common.md. Source: ENG-006 tech-lead 2.
+- `commands/init.md:184` and `commands/manage.md:755` have lines over 100 columns (cosmetic). Source: ENG-006 tech-lead 2.
