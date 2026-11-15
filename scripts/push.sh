@@ -13,7 +13,7 @@
 # --force-with-lease=<ref> resolves against origin/<ref>), and origin's configured URL is not changed.
 # Any other status, including 1 (the remote rejected the push), is returned as is without a retry,
 # and so is any origin URL that has no HTTPS form.
-# Exit status: the last attempt's.
+# Exit status: the last attempt's; 2 when CODE_FACTORY_PUSH_TIMEOUT is not a whole number of seconds or the checkout dir does not exist, 1 when no checkout dir is given.
 set -euo pipefail
 
 dir=${1:?usage: push.sh <checkout dir> <git push arguments ...>}
