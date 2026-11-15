@@ -1,0 +1,471 @@
+#!/usr/bin/env bash
+# Creates, reuses, shares branches between, and removes the factory's checkouts. Each checkout is a
+# standalone clone of the code repo under $FACTORY_DIR/<worktreeRoot>/, so nothing writes the code
+# repo's .git (no worktrees, refs, or config).
+# Usage: checkout.sh task   <PROJECT_DIR> <branch> [<base>]
+#          Task checkout at <root>/<branch>. Source order: the checkout already there, the code repo's
+#          refs/heads/<branch>, origin/<branch>, a new branch from <base> (no upstream). <base> that
+#          begins origin/ is read as origin/<x>; any other <base> is a task branch, fetched (forced)
+#          into refs/heads/<base> on every call from a task checkout at <root>/<base>, else from
+#          origin/<base>. A reused checkout is checked out on <branch>, then reconciled with
+#          origin/<branch>: fast-forward, or reset when `git cherry` finds no local-only commits.
+#        checkout.sh fetch  <PROJECT_DIR> <checkout dir> <task branch> ...
+#          Forced update of refs/heads/<task branch> in the checkout for each branch, in order, from
+#          the task checkout at <root>/<task branch>, else origin/<task branch>. HEAD and tree stay.
+#        checkout.sh remove <PROJECT_DIR> <name or branch>
+#          Deletes <root>/<name or branch> when it is a task or scratch checkout (no dirty or
+#          unpushed guard) or a plain dir holding no checkout, then removes parents left empty.
+# Stdout, one line per action: task prints `created|reused|updated <path> <sha>`; fetch prints
+# `fetched <branch> <sha>` per branch; remove prints `removed <path>` or `absent <path>`. Warnings and
+# errors go to stderr prefixed `checkout.sh: `.
+# FACTORY_DIR is realpath <PROJECT_DIR>/../.. and must hold REPO.md. The project slug is the basename
+# of <PROJECT_DIR>; it must be non-empty and contain no `@`. <root> is $FACTORY_DIR/<worktreeRoot>
+# (REPO.md; missing or "" means worktrees). A task branch passes `git check-ref-format --branch` and
+# does not start with `.tmp-`; a scratch name matches ^[A-Za-z0-9][A-Za-z0-9._-]*$.
+# Only a clone whose own config has code-factory.checkout=task (or =scratch with a non-empty
+# code-factory.project) is a factory checkout; no subcommand removes any other clone.
+# Exit codes:
+#   0 done, including no-ops (`absent`, `reused`)
+#   1 git or filesystem failure, no origin remote, a create that lost a race to the path; task at a
+#     path that is a plain dir, an untagged clone, or a scratch checkout
+#   2 usage or refused target: wrong arg count, bad name, bad project slug, no REPO.md; task path
+#     inside another checkout or with the path or an ancestor below <root> a file or symlink, or
+#     <base> equal to <branch>; fetch into a dir that is not a factory checkout or whose HEAD is a
+#     listed branch; remove of an untagged clone, a plain dir holding a checkout, or a non-directory
+#   3 not found: <base> or a fetched branch resolves nowhere; task without <base> for a branch that
+#     exists nowhere
+#   4 task would lose work: a move over a dirty tree or an untracked file, or the branch and
+#     origin/<branch> diverged with local-only commits
+#   5 legacy worktree (.git is a file) at the path, or at <root>/<branch> for a branch source
+set -Eeuo pipefail
+trap 'exit 1' ERR
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
+
+self=$(realpath "${BASH_SOURCE[0]}")
+scripts=$(dirname "$self")
+usage_text='usage: checkout.sh task <PROJECT_DIR> <branch> [<base>] | fetch <PROJECT_DIR> <checkout dir> <task branch> ... | remove <PROJECT_DIR> <name or branch>'
+
+die() {
+  local code=$1
+  shift
+  printf 'checkout.sh: %s\n' "$*" >&2
+  exit "$code"
+}
+warn() { printf 'checkout.sh: warn: %s\n' "$*" >&2; }
+usage() { die 2 "$usage_text"; }
+
+git_q() {
+  local out
+  if ! out=$(git "$@" 2>&1); then
+    [[ -z $out ]] || sed 's/^/checkout.sh: /' <<<"$out" >&2
+    return 1
+  fi
+}
+
+load_context() {
+  local project_dir=$1 wr
+  factory=$(realpath -m -- "$project_dir/../..")
+  slug=$(basename -- "$project_dir")
+  [[ -n $slug && $slug != *@* ]] || die 2 "bad project slug $slug"
+  [[ -f $factory/REPO.md ]] || die 2 "no REPO.md in $factory"
+  wr=$(sed -n 's/^worktreeRoot:[[:space:]]*\([^#]*\).*/\1/p' "$factory/REPO.md" | head -1)
+  wr=${wr//\"/}
+  wr=${wr//\'/}
+  wr=${wr%"${wr##*[![:space:]]}"}
+  wr=${wr:-worktrees}
+  if [[ $wr == /* || /$wr/ == */../* || /$wr/ == */./* ]]; then die 2 "bad worktreeRoot $wr"; fi
+  root=$factory/$wr
+  code=$(bash "$scripts/code-repo.sh" "$factory")
+  origin_url=$(git -C "$code" remote get-url origin 2>/dev/null) || die 1 "no origin remote in $code"
+}
+
+valid_branch() {
+  local b=$1 norm
+  [[ $b != .tmp-* && $b != *@\{* ]] || return 1
+  norm=$(git check-ref-format --branch "$b" 2>/dev/null) && [[ $norm == "$b" ]]
+}
+valid_scratch_name() { [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; }
+
+# The kind of whatever is at a path: absent, link, file, legacy, task, scratch, untagged, plain.
+kind_of() {
+  local p=$1 tag project
+  if [[ -L $p ]]; then echo link
+  elif [[ ! -e $p ]]; then echo absent
+  elif [[ ! -d $p ]]; then echo file
+  elif [[ -L $p/.git ]]; then echo untagged
+  elif [[ -f $p/.git ]]; then echo legacy
+  elif [[ -d $p/.git ]]; then
+    tag=$(git --git-dir="$p/.git" config --local --get code-factory.checkout 2>/dev/null || true)
+    project=$(git --git-dir="$p/.git" config --local --get code-factory.project 2>/dev/null || true)
+    if [[ $tag == task ]]; then echo task
+    elif [[ $tag == scratch && -n $project ]]; then echo scratch
+    else echo untagged
+    fi
+  elif [[ -e $p/.git ]]; then echo untagged
+  else echo plain
+  fi
+}
+
+# Prints the first dir strictly between <root> and the path that is a symlink or not a directory.
+blocked_ancestor() {
+  local rel=$1 d=$root seg
+  local -a segs
+  IFS=/ read -ra segs <<<"$rel"
+  for seg in "${segs[@]:0:${#segs[@]}-1}"; do
+    d=$d/$seg
+    if [[ -L $d || ( -e $d && ! -d $d ) ]]; then
+      printf '%s\n' "$d"
+      return 0
+    fi
+  done
+  return 1
+}
+
+die_legacy() { die 5 "legacy worktree at $1; run /code-factory:upgrade, or rerun bash '$self' convert '$factory'"; }
+
+# Checkout walk: prints every checkout (an entry with .git) under a dir, depth-first in name order,
+# skipping symlinks, and .tmp-* entries directly under <root>.
+walk_checkouts() {
+  local dir=$1 e
+  local -a entries=()
+  while IFS= read -r -d '' e; do entries+=("$e"); done \
+    < <(find "$dir" -mindepth 1 -maxdepth 1 -print0 | LC_ALL=C sort -z)
+  for e in "${entries[@]}"; do
+    [[ -L $e || ! -d $e ]] && continue
+    [[ $dir == "$root" && ${e##*/} == .tmp-* ]] && continue
+    if [[ -e $e/.git || -L $e/.git ]]; then
+      printf '%s\n' "$e"
+    else
+      walk_checkouts "$e"
+    fi
+  done
+}
+
+# Parent cleanup: rmdir each now-empty parent of a removed path, up to but not including <root>.
+cleanup_parents() {
+  local d
+  d=$(dirname "$1")
+  while [[ $d == "$root"/* ]]; do
+    rmdir "$d" 2>/dev/null || return 0
+    d=$(dirname "$d")
+  done
+}
+
+tmp=""
+new_path=""
+on_exit() {
+  if [[ -n $tmp ]]; then
+    rm -rf "$tmp"
+    [[ -z $new_path ]] || cleanup_parents "$new_path"
+  fi
+}
+trap on_exit EXIT
+
+make_tmp() {
+  mkdir -p "$root"
+  tmp=$(mktemp -d "$root/.tmp-$slug@$1-XXXXXX")
+}
+
+# Moves the tmp dir to the path, refusing to replace anything that appeared there meanwhile.
+move_into_place() {
+  local path=$1
+  new_path=$path
+  mkdir -p "$(dirname "$path")"
+  if [[ -e $path || -L $path ]]; then die 1 "lost a race: $path appeared during create"; fi
+  mv -nT "$tmp" "$path" 2>/dev/null || true
+  if [[ -e $tmp ]]; then die 1 "lost a race: $path appeared during create"; fi
+  tmp=""
+}
+
+# Origin refs: fetch origin; when that fails, take the code repo's own refs/remotes/origin/*.
+fetch_origin() {
+  local ck=$1 fallback=$2
+  git -C "$ck" fetch -q --prune origin 2>/dev/null && return 0
+  warn "fetch from origin failed in $ck; using the last-fetched refs"
+  if [[ $fallback == yes ]]; then
+    git_q -C "$ck" fetch -q "$code" '+refs/remotes/origin/*:refs/remotes/origin/*'
+  fi
+}
+
+# A local clone of the code repo with no alternates, no local branch, a detached HEAD, origin refs
+# from origin, and the clone config table except the code-factory.checkout tag.
+clone_into_tmp() {
+  local key value ref
+  git_q clone -q --no-checkout --dissociate "$code" "$tmp"
+  git_q -C "$tmp" update-ref --no-deref HEAD HEAD
+  git -C "$tmp" for-each-ref --format='%(refname:short)' refs/heads/ | while IFS= read -r ref; do
+    git_q -C "$tmp" branch -q -D "$ref"
+  done
+  git -C "$tmp" for-each-ref --format='delete %(refname)' refs/remotes/origin/ |
+    git -C "$tmp" update-ref --no-deref --stdin
+  git_q -C "$tmp" config code-factory.repo "$code"
+  git_q -C "$tmp" config remote.origin.url "$origin_url"
+  git_q -C "$tmp" config --replace-all remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
+  for key in user.name user.email; do
+    value=$(git -C "$code" config --get "$key" 2>/dev/null || true)
+    [[ -z $value ]] || git_q -C "$tmp" config "$key" "$value"
+  done
+  fetch_origin "$tmp" yes
+}
+
+sha_of() { git -C "$1" rev-parse -q --verify "$2^{commit}" 2>/dev/null; }
+
+# Per-branch source: a task checkout at <root>/<branch>, else origin/<branch> in the target. Sets
+# src_repo and src_ref, or returns 1 when the branch resolves nowhere.
+branch_source() {
+  local ck=$1 b=$2 p=$root/$2
+  if ! blocked_ancestor "$b" >/dev/null && [[ $(kind_of "$p") == task ]] &&
+     sha_of "$p" "refs/heads/$b" >/dev/null; then
+    src_repo=$p
+    src_ref=refs/heads/$b
+  elif sha_of "$ck" "refs/remotes/origin/$b" >/dev/null; then
+    src_repo=$(realpath -- "$ck")
+    src_ref=refs/remotes/origin/$b
+  else
+    return 1
+  fi
+}
+
+check_source_not_legacy() {
+  local b=$1
+  if ! blocked_ancestor "$b" >/dev/null && [[ $(kind_of "$root/$b") == legacy ]]; then
+    die_legacy "$root/$b"
+  fi
+}
+
+fetch_branch() {
+  git_q -C "$1" fetch -q "$src_repo" "+$src_ref:refs/heads/$2"
+  sha_of "$1" "refs/heads/$2"
+}
+
+is_dirty() { [[ -n $(git -C "$1" status --porcelain --untracked-files=no) ]]; }
+
+# Prints the first untracked file in the tree that moving from one commit to another would overwrite.
+untracked_hit() {
+  local ck=$1 from=$2 to=$3 f part prefix
+  while IFS= read -r -d '' f; do
+    prefix=""
+    while IFS= read -r -d / part; do
+      prefix=${prefix:+$prefix/}$part
+      if [[ -L $ck/$prefix || ( -e $ck/$prefix && ! -d $ck/$prefix ) ]] &&
+         [[ -z $(git -C "$ck" ls-files -- ":(literal)$prefix") ]]; then
+        printf '%s\n' "$prefix"
+        return 0
+      fi
+    done <<<"$f/"
+  done < <(git -C "$ck" diff -z --name-only --no-renames --diff-filter=A "$from" "$to")
+  return 1
+}
+
+# Decides how the branch meets origin/<branch>: sets action to none, ff, or reset; exit 4 on
+# local-only commits.
+decide_reconcile() {
+  local ck=$1 b=$2 local_sha remote_sha ahead
+  action=none
+  local_sha=$(sha_of "$ck" "refs/heads/$b")
+  remote_sha=$(sha_of "$ck" "refs/remotes/origin/$b") || return 0
+  if [[ $local_sha == "$remote_sha" ]] ||
+     git -C "$ck" merge-base --is-ancestor "$remote_sha" "$local_sha"; then
+    return 0
+  fi
+  if git -C "$ck" merge-base --is-ancestor "$local_sha" "$remote_sha"; then
+    action=ff
+    return 0
+  fi
+  ahead=$(git -C "$ck" cherry "$remote_sha" "$local_sha" | grep -c '^+' || true)
+  if (( ahead > 0 )); then
+    die 4 "$b and origin/$b diverged with $ahead local-only commit(s) in $ck"
+  fi
+  action=reset
+}
+
+guard_untracked() {
+  local ck=$1 from=$2 to=$3 hit
+  if hit=$(untracked_hit "$ck" "$from" "$to"); then
+    die 4 "moving $ck to $to would overwrite untracked $hit"
+  fi
+}
+
+# Checks out <branch> if needed and reconciles it; every refusal happens before the first move.
+reconcile() {
+  local ck=$1 b=$2 head_ref head_sha local_sha
+  head_ref=$(git -C "$ck" symbolic-ref -q HEAD || true)
+  head_sha=$(sha_of "$ck" HEAD || true)
+  local_sha=$(sha_of "$ck" "refs/heads/$b") || die 1 "no branch $b in $ck"
+  decide_reconcile "$ck" "$b"
+  if [[ $head_ref != "refs/heads/$b" || $action != none ]] && is_dirty "$ck"; then
+    die 4 "uncommitted changes in $ck; $b needs a move"
+  fi
+  if [[ $head_ref != "refs/heads/$b" ]]; then
+    [[ -z $head_sha ]] || guard_untracked "$ck" "$head_sha" "$local_sha"
+  fi
+  [[ $action == none ]] || guard_untracked "$ck" "$local_sha" "refs/remotes/origin/$b"
+  if [[ $head_ref != "refs/heads/$b" ]]; then git_q -C "$ck" checkout -q "$b"; fi
+  case $action in
+    ff) git_q -C "$ck" merge -q --ff-only "refs/remotes/origin/$b" ;;
+    reset) git_q -C "$ck" reset -q --hard "refs/remotes/origin/$b" ;;
+  esac
+}
+
+# Resolves <base> in a checkout whose origin refs are fresh; sets base_sha, exit 3 when nowhere.
+resolve_base() {
+  local ck=$1 base=$2
+  if [[ $base == origin/* ]]; then
+    base_sha=$(sha_of "$ck" "refs/remotes/$base") || die 3 "no base $base"
+  else
+    branch_source "$ck" "$base" || die 3 "no base $base"
+    base_sha=$(sha_of "$src_repo" "$src_ref")
+  fi
+}
+
+fetch_base() {
+  local ck=$1 base=$2
+  [[ -z $base || $base == origin/* ]] && return 0
+  branch_source "$ck" "$base" || die 3 "no base $base"
+  fetch_branch "$ck" "$base" >/dev/null
+}
+
+check_task_target() {
+  local branch=$1 base=$2 path=$root/$1 bad d rel=""
+  local -a segs
+  if bad=$(blocked_ancestor "$branch"); then die 2 "not a directory: $bad"; fi
+  if [[ -L $path || ( -e $path && ! -d $path ) ]]; then die 2 "not a directory: $path"; fi
+  IFS=/ read -ra segs <<<"$branch"
+  d=$root
+  for rel in "${segs[@]:0:${#segs[@]}-1}"; do
+    d=$d/$rel
+    if [[ -e $d/.git || -L $d/.git ]]; then die 2 "inside checkout $d"; fi
+  done
+  [[ -n $base && $base != origin/* ]] && check_source_not_legacy "$base"
+  case $(kind_of "$path") in
+    legacy) die_legacy "$path" ;;
+    plain) die 1 "not a checkout: $path" ;;
+    untagged | scratch) die 1 "not a task checkout: $path" ;;
+  esac
+}
+
+cmd_task() {
+  (( $# == 2 || $# == 3 )) || usage
+  load_context "$1"
+  local branch=$2 base=${3:-} path=$root/$2 src local_sha
+  valid_branch "$branch" || die 2 "bad branch name $branch"
+  if [[ -n $base && $base != origin/* ]]; then
+    valid_branch "$base" || die 2 "bad base $base"
+    [[ $base != "$branch" ]] || die 2 "$branch cannot be its own base"
+  fi
+  check_task_target "$branch" "$base"
+
+  if [[ $(kind_of "$path") == task ]]; then
+    fetch_origin "$path" no
+    [[ -z $base ]] || resolve_base "$path" "$base"
+    reconcile_existing "$path" "$branch" "$base"
+    return 0
+  fi
+
+  make_tmp "${branch##*/}"
+  clone_into_tmp
+  if sha_of "$code" "refs/heads/$branch" >/dev/null; then src=code
+  elif sha_of "$tmp" "refs/remotes/origin/$branch" >/dev/null; then src=origin
+  elif [[ -n $base ]]; then src=base
+  else die 3 "no branch $branch"
+  fi
+  [[ -z $base ]] || resolve_base "$tmp" "$base"
+  fetch_base "$tmp" "$base"
+  case $src in
+    code) git_q -C "$tmp" fetch -q "$code" "+refs/heads/$branch:refs/heads/$branch" ;;
+    origin) git_q -C "$tmp" update-ref "refs/heads/$branch" "refs/remotes/origin/$branch" ;;
+    base) git_q -C "$tmp" update-ref "refs/heads/$branch" "$base_sha" ;;
+  esac
+  git_q -C "$tmp" symbolic-ref HEAD "refs/heads/$branch"
+  git_q -C "$tmp" reset -q --hard
+  reconcile "$tmp" "$branch"
+  git_q -C "$tmp" config code-factory.checkout task
+  local_sha=$(sha_of "$tmp" "refs/heads/$branch")
+  move_into_place "$path"
+  printf 'created %s %s\n' "$path" "$local_sha"
+}
+
+reconcile_existing() {
+  local path=$1 branch=$2 base=$3 before after
+  before=$(sha_of "$path" "refs/heads/$branch" || true)
+  reconcile_and_fetch "$path" "$branch" "$base"
+  after=$(sha_of "$path" "refs/heads/$branch")
+  if [[ $before != "$after" ]]; then
+    printf 'updated %s %s\n' "$path" "$after"
+  else
+    is_dirty "$path" && warn "uncommitted changes in $path"
+    printf 'reused %s %s\n' "$path" "$after"
+  fi
+}
+
+reconcile_and_fetch() {
+  local ck=$1 b=$2 base=$3 head_ref
+  head_ref=$(git -C "$ck" symbolic-ref -q HEAD || true)
+  if [[ $head_ref != "refs/heads/$b" ]]; then
+    reconcile "$ck" "$b"
+    fetch_base "$ck" "$base"
+  else
+    fetch_base "$ck" "$base"
+    reconcile "$ck" "$b"
+  fi
+}
+
+cmd_fetch() {
+  (( $# >= 3 )) || usage
+  load_context "$1"
+  local target=$2 b head sha real_root real_target
+  shift 2
+  for b in "$@"; do valid_branch "$b" || die 2 "bad branch name $b"; done
+  case $(kind_of "$target") in
+    task | scratch) ;;
+    *) die 2 "not a checkout: $target" ;;
+  esac
+  real_root=$(realpath -m -- "$root")
+  real_target=$(realpath -- "$target")
+  [[ $real_target == "$real_root"/* ]] || die 2 "not a checkout under $root: $target"
+  head=$(git -C "$target" symbolic-ref -q --short HEAD || true)
+  for b in "$@"; do
+    [[ $b != "$head" ]] || die 2 "$b is checked out in $target"
+  done
+  for b in "$@"; do check_source_not_legacy "$b"; done
+  fetch_origin "$target" no
+  for b in "$@"; do
+    branch_source "$target" "$b" || die 3 "no branch $b"
+    sha=$(fetch_branch "$target" "$b")
+    printf 'fetched %s %s\n' "$b" "$sha"
+  done
+}
+
+cmd_remove() {
+  (( $# == 2 )) || usage
+  load_context "$1"
+  local name=$2 path=$root/$2 bad
+  valid_branch "$name" || valid_scratch_name "$name" || die 2 "bad name $name"
+  if bad=$(blocked_ancestor "$name"); then die 2 "not a directory: $bad"; fi
+  case $(kind_of "$path") in
+    absent)
+      printf 'absent %s\n' "$path"
+      return 0
+      ;;
+    link | file) die 2 "not a directory: $path" ;;
+    legacy) die_legacy "$path" ;;
+    untagged) die 2 "untagged clone $path" ;;
+    plain)
+      [[ -z $(walk_checkouts "$path" | head -1) ]] || die 2 "$path holds checkouts"
+      ;;
+  esac
+  rm -rf -- "$path" 2>/dev/null || die 1 "could not remove $path"
+  [[ ! -e $path ]] || die 1 "could not remove $path"
+  cleanup_parents "$path"
+  printf 'removed %s\n' "$path"
+}
+
+(( $# >= 1 )) || usage
+sub=$1
+shift
+case $sub in
+  task) cmd_task "$@" ;;
+  fetch) cmd_fetch "$@" ;;
+  remove) cmd_remove "$@" ;;
+  *) usage ;;
+esac
