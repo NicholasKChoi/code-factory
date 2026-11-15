@@ -120,6 +120,7 @@ blocks: none
 options: A) standalone bug | B) standalone chore | C) debug | D) milestone | E) docs | F) drop
 recommendation: standalone chore: low
 research: discovery/standalone-2026-11-15-2.md
+thread: 1571666812238692362
 
 Discovery found this backlog item (see BACKLOG.md and discovery/standalone-2026-11-15-2.md).
 
