@@ -18,6 +18,7 @@
 
 - Tech-lead and rebase edit PR bodies and bases with `gh api -X PATCH repos/<repo>/pulls/<n>` (`-F body=@<file>`, `-f base=<parent>`) instead of `gh pr edit`, which fails on gh versions that query classic Projects. Rebase reads the current body with `gh pr view <n> --json body` before replacing the stack footer.
 - Tech-lead and rebase edit PR bodies and bases with `gh api -X PATCH repos/<repo>/pulls/<n>` (`-F body=@<file>`, `-f base=<parent>`) instead of `gh pr edit`, which fails on gh versions that query classic Projects. Rebase reads the current body with `gh pr view <n> --json body --jq .body` before replacing the stack footer.
+- `graph.sh <file> list` with no columns prints the ids and exits 0; it used to fail with `unknown column: `.
 - CI lint and `commands.lint` run `shellcheck -S warning scripts/*.sh migrations/*.sh` (CI fails when shellcheck is missing; the local command skips it with a note). `scripts/drive-loop.sh` splits the declare-and-assign of `CODE_FACTORY_LOCK_OWNER`.
 - A reworked task whose PR is already open now reaches that PR: the batch gate hands a `tested` task
   whose branch tip differs from the PR's recorded head to tech-lead as an update, instead of
@@ -73,8 +74,7 @@
 - `tests/acceptance/` gains cases for `lock.sh` (owners, lease lapse, `--force`, drive-pass release,
   exit codes), `graph.sh` (get, set, add, list, archive and its dependency refusal, rejected
   values), and `discovery.sh` (`due` intervals, the `docs` base-moved rule, the `standalone`
-  new-issue rule, `record`). One case is an expected failure: `graph.sh list` with no columns exits 1
-  although its header says the columns are optional.
+  new-issue rule, `record`).
 - `tests/acceptance/` holds a `unittest` harness: `fixture.py` builds a scratch code repo, bare
   origin, and state repo in a temp dir and runs plugin scripts against them with an isolated
   environment (stub `gh`, private git config, and `CODE_FACTORY_DIR`, `CODE_FACTORY_LOCK_OWNER`,
