@@ -42,7 +42,7 @@ bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" babysit-pr
 # in the path it prints: run the tool, then look
 git status --short
 git add -u   # tracked files only; name each newly generated file instead: git add <path>
-git commit -m "<what the tool fixed>" && git push origin HEAD:<head>
+git commit -m "<what the tool fixed>" && bash ${CLAUDE_PLUGIN_ROOT}/scripts/push.sh . HEAD:<head>
 ```
 
 A non-zero exit from `checkout.sh scratch` is **ESCALATE** with the script's message (common.md
