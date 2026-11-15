@@ -1,0 +1,24 @@
+# ENG-011 spec-gate 2
+
+Verdict: NEEDS_SPEC (two small gaps, no owner gap)
+
+Read at origin/main: commands/manage.md (Batch gate, Rebases, babysit, Reconcile), agents/tech-lead.md, agents/babysitter.md, commands/upgrade.md, CLAUDE.md, migrations/, templates/REPO.md, INVARIANTS.md, CONTEXT.md, tests/acceptance/test_task_clones_migration.py. Gate 1's four gaps (body rewrite, which tip decides, footer scope, mixed-batch order) are all closed in the re-spec.
+
+## Gaps
+
+1. **Invariants field - missing entry** - The re-spec adds a migration and a `templates/REPO.md` `stateVersion` bump, which are `Paths:` of INVARIANTS.md "State upgrades are never skipped" (`templates/**`, `migrations/**`). The ticket's `Invariants` field lists only "Rules agree across agents; Merging stays gated", and the criteria never cite it. The reviewer would not check it. Fix: add "State upgrades are never skipped" to `Invariants`; criterion 8's migration plus bump already satisfies it.
+
+2. **Contracts - the new key has no name** - Scope says "a new key in `checkpoint.json` `openPRs.<PR>` (the implementer names it)". That key is a state-format contract read by manage.md (batch gate, babysit, Rebases), written after three events, and recorded by the migration. A name the implementer picks cannot be checked against CONTEXT.md, and CONTEXT.md line 31 lists `checkpoint.json (openPRs, retro, milestone)` without subkeys. Fix: have the ticket fix the name and value (for example `openPRs.<PR>.headSha`, the PR head commit SHA as a string; absent means unknown), and add one sentence to Scope's State format bullet that CONTEXT.md line 31 gains the key. Or state that the implementer picks the name and every prompt and the migration use the same one, and CONTEXT.md is updated in the same change.
+
+## Checked and fine (re-spec items)
+
+- **Migration against CLAUDE.md and commands/upgrade.md.** CLAUDE.md and INVARIANTS.md require a migration plus `stateVersion` bump for a state file format change, so adding one is correct. "Writing a migration" needs numbered one above last (006; last is 005-task-clones.sh, `stateVersion: 5` now), `required:` in the first five lines, idempotent, owner values kept. An `.md` migration is allowed, and a `required: no` one that only says "nothing to rewrite, a missing key is filled on first read" is legal. Criterion 8 covers each item. A migration that needs no action does not break `/code-factory:upgrade`: it sets `stateVersion` after each migration.
+- **Existing test that touches this.** `tests/acceptance/test_task_clones_migration.py::MigrationFiles.test_template_version_is_the_highest_migration_and_state_version_agrees` asserts template `stateVersion` equals the highest migration number, and its "behind" case at `stateVersion: 4` still lists `005-task-clones.sh required`. It passes once the bump matches migration 006, so no edit is needed, but it is the check that fails if the bump is forgotten. The Scope line "none depend on this prose; no test edits" is true for prose and should be read with this; implementer confirms by running `commands.acceptance`... only acceptance-test runs that, so the criterion's `commands.lint` and `commands.unit` pass criterion is enough, and review/acceptance-test will run the acceptance suite.
+- **Grounded scope.** The quoted strings "No PRs exist yet, so nothing is pushed" (Batch gate step 2), "Skip tasks that already have a PR", "Restart babysitting after it clears the gates", `openPRs.<PR>.rerunTally`, "Record the new tips", and tech-lead steps 2-5 and the "Blockers found" section exist at origin/main. Tech-lead's "update an existing PR instead of duplicating it" is in step 2.
+- **Rule soundness.** A `tested` task with an open PR can only arrive through rework, and the implementer's `checkout.sh task` reconciles the local branch onto `origin/<branch>` first, so comparing local tip to the recorded head does not mistake a babysitter FIXED for new commits. Absent key filled from `gh pr view --json headRefOid` is listed in Unverified assumptions with `gh pr edit --body-file`.
+- Open questions: none. Testable criteria: each is observable from the prompts, the migration file, or `templates/REPO.md`; the grep criterion is wording-only. Docs, On merge (`none`), Diagrams (present), Dependencies, Input validation (no code), Risk `high` (control loop and order of operations), No throwaway work (ENG-012 touches other babysitter lines only).
+
+## Notes
+
+- Fixing the criterion 8 "records the new `openPRs.<PR>` key" wording: the migration cannot record a per-PR key (it has no PR to read); say it "documents the key and that a missing value is filled on first read".
+- ENG-012 also edits agents/babysitter.md; whichever lands second may need a rebase. Both may also bump or add a migration: if another ticket takes 006 first, this one moves to the next free number.
