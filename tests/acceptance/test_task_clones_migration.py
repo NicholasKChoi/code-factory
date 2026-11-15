@@ -234,7 +234,10 @@ class ConvertBranchWorktree(ConvertCase):
         self.ok(self.convert())
 
         want = self.refs(self.s.origin, "refs/heads").replace("refs/heads/", "refs/remotes/origin/")
-        self.assertEqual(self.refs(p, "refs/remotes/origin"), want)
+        # git 2.48+ fetch also creates the refs/remotes/origin/HEAD symref; it names no branch.
+        got = "\n".join(line for line in self.refs(p, "refs/remotes/origin").splitlines()
+                        if not line.startswith("refs/remotes/origin/HEAD "))
+        self.assertEqual(got, want)
         self.assertIn("refs/remotes/origin/late", want)
 
     def test_unreachable_origin_falls_back_to_code_repo_origin_refs_without_local_branches(self):
