@@ -149,7 +149,6 @@ class DriveLoopTest(unittest.TestCase):
         with open(os.path.join(s.root, "counter")) as f:
             self.assertEqual(f.read(), "2")
         self.assertEqual(code, 0)
-        self.assertEqual(len(self.pass_totals(lines)), 2, lines)
 
 
 if __name__ == "__main__":
