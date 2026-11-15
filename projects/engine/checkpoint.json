@@ -1,1 +1,10 @@
-{"openPRs": {}, "retro": {}, "milestone": {"id": "M1", "step": "delivery", "waiting": []}, "lastBaseSha": "642058476aa1ed82b543ddd52b62199596e54839"}
+{
+  "openPRs": {},
+  "retro": {},
+  "milestone": {
+    "id": "M1",
+    "step": "delivery",
+    "waiting": []
+  },
+  "lastBaseSha": "f3db81b36f59ff61b55686b6d5b6b1ca33c9e4f7"
+}

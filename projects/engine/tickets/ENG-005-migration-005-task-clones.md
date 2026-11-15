@@ -151,3 +151,27 @@ none
 - Underspecified: the post-conversion criterion said `.git/worktrees` does not exist, but `rm -rf` of the admin dir leaves the empty directory; a `.git` file with no `gitdir:` line was unclassified; the fixture's detached path is fixed.
 - Changed: the `checkout.sh task` criterion now says the directory holds no entry for converted or removed worktrees; the broken-link criterion covers an unparseable `.git` file; a fixture note on `legacy_worktree(None)`.
 - Branch work: none exists for this ticket; nothing to keep.
+
+## Rework 1 - 2026-11-14 (rebase)
+
+Caused only by rebasing onto sibling ENG-004 (merged as squash on origin/main 41da798). No defect in this task's own diff. Gates passed earlier: review APPROVE at b751917; acceptance-test PASS at f121f20.
+
+Findings:
+- `CHANGELOG.md` and `scripts/checkout.sh` (header, usage text, dispatch, shared helpers) conflict with ENG-004's `scratch`/`clean` subcommands and its helper moves (`project_of`, `refuse_holding_checkouts`, `remove_path`).
+
+Required fixes:
+- [x] Rebase `eng-005-migration-005-task-clones` onto `origin/main`, resolving both conflicts so `task`, `fetch`, `remove`, `scratch`, `clean`, and `convert` all work; keep both CHANGELOG entries; reuse ENG-004's shared helpers where convert duplicates them only if behavior is unchanged.
+- [x] Run lint, unit, and the full acceptance suite (including test_checkout.py and test_task_clones_migration.py); all must pass.
+- [x] (rebase) Delete the line `self.assertNotIn("checkout.sh convert", header)` in `tests/acceptance/test_checkout.py` `ScratchDocsTest.test_header_documents_scratch_and_clean_with_the_closed_reason_list`. It only recorded ENG-004's own scope and is stale now that this ticket's scope item 1 documents `convert` in the header. Change no other existing assertion; then rerun the full acceptance suite.
+
+## Rework 2 - 2026-11-14 (babysit)
+
+CI check "Acceptance tests" on PR #37 failed at d3638a8 (233 ran, 1 failure); it passed locally in every earlier gate, so it depends on the environment (GitHub runner git version or config). Earlier gates passed: review APPROVE (b751917, delta d3638a8), acceptance-test PASS (f121f20), suite PASS (d3638a8).
+
+Findings:
+- `tests/acceptance/test_task_clones_migration.py` `ConvertBranchWorktree.test_origin_refs_come_from_origin_including_a_branch_pushed_after_the_worktree`: AssertionError, the converted clone's refs list contains `refs/remotes/origin/HEAD` where the test expects `refs/remotes/origin/late` (first differing line; list is otherwise truncated in the log). Either the test's expected ref list is runner-dependent (origin HEAD symref present or not; default-branch handling) or convert's clone differs from `task` in how it drops/keeps origin refs.
+
+Required fixes:
+- [x] Reproduce under a clean git config (`GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null`, and a git matching CI's if available; check CI's git version from the run log) and find the actual difference.
+- [x] Fix the root cause: if convert's ref set must match `task`'s, fix `scripts/checkout.sh`; if the expectation is environment-dependent, make the test independent of the environment without weakening what it pins (origin refs come from origin, including a branch pushed after the worktree).
+- [x] Run lint, unit, and the full acceptance suite locally; all pass. Do not push.
