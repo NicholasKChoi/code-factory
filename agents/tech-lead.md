@@ -86,7 +86,8 @@ its old head. "no PRs opened" covers that.
    branch onto a moved `origin/<branch>` before new commits land on it.
 4. New tasks only: `gh pr create --draft --base <dependency branch or baseBranch> --head <branch>`
    bottom up. An update task gets no `gh pr create`; it keeps its PR.
-5. Set every body with `gh pr edit <n> --body-file <file>` once the number is known. For an update,
+5. Set every body with `gh api --hostname <host> -X PATCH repos/<repo>/pulls/<n> -F body=@<file>`
+   (host and repo from `REPO.md`) once the number is known. For an update,
    the body is rewritten whole from the current diff: every section of the template below,
    stack footer included, is regenerated, and nothing is kept from the old body, owner edits
    included.
