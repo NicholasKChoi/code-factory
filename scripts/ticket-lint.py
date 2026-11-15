@@ -19,7 +19,7 @@ FIELDS = ["Type", "Component", "Milestone", "Priority", "Risk", "Invariants",
 SECTIONS = ["Context", "Scope", "Diagrams", "Acceptance criteria", "Open questions"]
 GATES = {"review", "acceptance-test", "suite", "tech-lead", "babysit", "owner", "rebase"}
 DONE = {"integrated", "superseded", "discarded"}
-TYPES = {"Feature", "Bug", "Chore"}
+TYPES = {"Feature", "Bug", "Chore", "Docs"}
 LEGACY_TYPES = {"Task", "Sub-task"}
 LEGACY_MILESTONE = "Milestone / criteria"
 
@@ -105,9 +105,9 @@ def lint(path, rep, graph):
     if "Type" in fields and not template:
         i = fields["Type"][0]
         if typ in LEGACY_TYPES:
-            rep(path, i, "type", f"legacy Type {typ!r}; use Feature, Bug, or Chore", warn=True)
+            rep(path, i, "type", f"legacy Type {typ!r}; use Feature, Bug, Chore, or Docs", warn=True)
         elif typ not in TYPES:
-            rep(path, i, "type", f"Type is {typ!r}; must be exactly Feature, Bug, or Chore")
+            rep(path, i, "type", f"Type is {typ!r}; must be exactly Feature, Bug, Chore, or Docs")
     if "Milestone" in fields and not template:
         i, v = fields["Milestone"]
         if not v or re.search(r"[\s,/]", v):
