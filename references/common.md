@@ -9,7 +9,11 @@ The manager passes two absolute paths in every launch prompt:
   stream's Purpose, Decisions, Open questions, and Out of scope), `MILESTONES.md`, `TASK-GRAPH.md`,
   `checkpoint.json`, `design/`, `plans/`, `tickets/`, `reports/`, `retros/`.
 
-If either is missing from your prompt, stop and report that. Do not guess paths.
+If either is missing from your prompt, stop and report that. Do not guess paths. The one exception is the
+discovery agent: the first run from `/code-factory:init` has no project and passes no `PROJECT_DIR`.
+Discovery then skips the profile-table loads that need it (`$PROJECT_DIR/PROJECT.md` and
+`$PROJECT_DIR/design/<milestone>.md`). A missing `FACTORY_DIR` still stops every agent, and every other
+agent still stops without `PROJECT_DIR`.
 
 ## Load the profile first
 
