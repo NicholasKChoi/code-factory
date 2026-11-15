@@ -9,15 +9,32 @@
 #          into refs/heads/<base> on every call from a task checkout at <root>/<base>, else from
 #          origin/<base>. A reused checkout is checked out on <branch>, then reconciled with
 #          origin/<branch>: fast-forward, or reset when `git cherry` finds no local-only commits.
+#        checkout.sh scratch <PROJECT_DIR> <name> <ref> [<task branch> ...]
+#          Throwaway checkout at <root>/<name>, always a fresh clone, HEAD detached at <ref>. Each
+#          listed task branch is fetched (forced) into refs/heads/<task branch> first, from the same
+#          source fetch uses. <ref> is origin/<x>, a listed task branch, or any other commit the new
+#          clone resolves (a SHA reachable from a listed branch or origin). An existing
+#          <root>/<name> is removed first only when it is this project's scratch checkout or a plain
+#          dir holding no checkout; anything else there is refused.
 #        checkout.sh fetch  <PROJECT_DIR> <checkout dir> <task branch> ...
 #          Forced update of refs/heads/<task branch> in the checkout for each branch, in order, from
 #          the task checkout at <root>/<task branch>, else origin/<task branch>. HEAD and tree stay.
 #        checkout.sh remove <PROJECT_DIR> <name or branch>
 #          Deletes <root>/<name or branch> when it is a task or scratch checkout (no dirty or
 #          unpushed guard) or a plain dir holding no checkout, then removes parents left empty.
-# Stdout, one line per action: task prints `created|reused|updated <path> <sha>`; fetch prints
-# `fetched <branch> <sha>` per branch; remove prints `removed <path>` or `absent <path>`. Warnings and
-# errors go to stderr prefixed `checkout.sh: `.
+#        checkout.sh clean  <PROJECT_DIR>
+#          Reads branch and status of every row of every projects/*/TASK-GRAPH.md and ARCHIVE.md
+#          (rows with an empty branch skipped), then removes this project's .tmp-<slug>@* dirs
+#          directly under <root>, then walks <root> and judges each checkout: legacy worktree and
+#          untagged clone kept; this project's scratch removed, another project's left silently; a
+#          task checkout (branch = its path under <root>) kept when the branch is under debug/, on
+#          a live row (status not integrated, superseded, or discarded) of any TASK-GRAPH.md, or on
+#          no row; removed when it is only on retired or archived rows.
+# Stdout, one line per action: task prints `created|reused|updated <path> <sha>`; scratch prints
+# `created <path> <sha>`; fetch prints `fetched <branch> <sha>` per branch; remove prints
+# `removed <path>` or `absent <path>`; clean prints `removed <path>` or `kept <path> (<reason>)`,
+# reason one of `live row`, `debug branch`, `no graph row`, `legacy worktree`, `no checkout tag`,
+# `remove failed`. Warnings and errors go to stderr prefixed `checkout.sh: `.
 # FACTORY_DIR is realpath <PROJECT_DIR>/../.. and must hold REPO.md. The project slug is the basename
 # of <PROJECT_DIR>; it must be non-empty and contain no `@`. <root> is $FACTORY_DIR/<worktreeRoot>
 # (REPO.md; missing or "" means worktrees). A task branch passes `git check-ref-format --branch` and
@@ -25,16 +42,19 @@
 # Only a clone whose own config has code-factory.checkout=task (or =scratch with a non-empty
 # code-factory.project) is a factory checkout; no subcommand removes any other clone.
 # Exit codes:
-#   0 done, including no-ops (`absent`, `reused`)
+#   0 done, including no-ops (`absent`, `reused`, a clean with nothing to do or no <root>); clean
+#     exits 0 after a `kept <path> (remove failed)`
 #   1 git or filesystem failure, no origin remote, a create that lost a race to the path; task at a
-#     path that is a plain dir, an untagged clone, or a scratch checkout
+#     path that is a plain dir, an untagged clone, or a scratch checkout; clean when a graph or
+#     archive cannot be read (nothing is removed)
 #   2 usage or refused target: wrong arg count, bad name, bad project slug, no REPO.md; task path
 #     inside another checkout or with the path or an ancestor below <root> a file or symlink, or
 #     <base> equal to <branch>; fetch into a dir that is not a factory checkout or whose HEAD is a
 #     listed branch; remove of an untagged clone, a plain dir holding a checkout, a non-directory,
-#     or a path inside another checkout
-#   3 not found: <base> or a fetched branch resolves nowhere; task without <base> for a branch that
-#     exists nowhere
+#     or a path inside another checkout; scratch at a path that is a task checkout, an untagged
+#     clone, another project's scratch, a plain dir holding a checkout, a file, or a symlink
+#   3 not found: <base>, <ref>, or a fetched or listed branch resolves nowhere; task without <base>
+#     for a branch that exists nowhere
 #   4 task would lose work: a move over a dirty tree or an untracked file, or the branch and
 #     origin/<branch> diverged with local-only commits
 #   5 legacy worktree (.git is a file) at the path, or at <root>/<branch> for a branch source
@@ -45,7 +65,7 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
 
 self=$(realpath "${BASH_SOURCE[0]}")
 scripts=$(dirname "$self")
-usage_text='usage: checkout.sh task <PROJECT_DIR> <branch> [<base>] | fetch <PROJECT_DIR> <checkout dir> <task branch> ... | remove <PROJECT_DIR> <name or branch>'
+usage_text='usage: checkout.sh task <PROJECT_DIR> <branch> [<base>] | scratch <PROJECT_DIR> <name> <ref> [<task branch> ...] | fetch <PROJECT_DIR> <checkout dir> <task branch> ... | remove <PROJECT_DIR> <name or branch> | clean <PROJECT_DIR>'
 
 die() {
   local code=$1
@@ -88,6 +108,8 @@ valid_branch() {
 }
 valid_scratch_name() { [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; }
 
+project_of() { git --git-dir="$1/.git" config --local --get code-factory.project 2>/dev/null || true; }
+
 # The kind of whatever is at a path: absent, link, file, legacy, task, scratch, untagged, plain.
 kind_of() {
   local p=$1 tag project
@@ -98,7 +120,7 @@ kind_of() {
   elif [[ -f $p/.git ]]; then echo legacy
   elif [[ -d $p/.git ]]; then
     tag=$(git --git-dir="$p/.git" config --local --get code-factory.checkout 2>/dev/null || true)
-    project=$(git --git-dir="$p/.git" config --local --get code-factory.project 2>/dev/null || true)
+    project=$(project_of "$p")
     if [[ $tag == task ]]; then echo task
     elif [[ $tag == scratch && -n $project ]]; then echo scratch
     else echo untagged
@@ -460,7 +482,7 @@ cmd_fetch() {
 cmd_remove() {
   (( $# == 2 )) || usage
   load_context "$1"
-  local name=$2 path=$root/$2 bad found
+  local name=$2 path=$root/$2 bad
   valid_branch "$name" || valid_scratch_name "$name" || die 2 "bad name $name"
   if bad=$(blocked_ancestor "$name"); then die 2 "not a directory: $bad"; fi
   refuse_inside_checkout "$name"
@@ -472,15 +494,156 @@ cmd_remove() {
     link | file) die 2 "not a directory: $path" ;;
     legacy) die_legacy "$path" ;;
     untagged) die 2 "untagged clone $path" ;;
-    plain)
-      found=$(walk_checkouts "$path") || exit 1
-      [[ -z $found ]] || die 2 "$path holds checkouts"
-      ;;
+    plain) refuse_holding_checkouts "$path" ;;
   esac
-  rm -rf -- "$path" 2>/dev/null || die 1 "could not remove $path"
-  [[ ! -e $path ]] || die 1 "could not remove $path"
-  cleanup_parents "$path"
+  remove_path "$path" || die 1 "could not remove $path"
   printf 'removed %s\n' "$path"
+}
+
+refuse_holding_checkouts() {
+  local found
+  found=$(walk_checkouts "$1") || exit 1
+  [[ -z $found ]] || die 2 "$1 holds checkouts"
+}
+
+remove_path() {
+  rm -rf -- "$1" 2>/dev/null || return 1
+  [[ ! -e $1 && ! -L $1 ]] || return 1
+  cleanup_parents "$1"
+}
+
+# Judges an existing <root>/<name> before any change; removes it only when it is a leftover this
+# project owns.
+clear_scratch_path() {
+  local path=$1 project
+  case $(kind_of "$path") in
+    absent) return 0 ;;
+    link | file) die 2 "not a directory: $path" ;;
+    legacy) die_legacy "$path" ;;
+    task) die 2 "task checkout at $path" ;;
+    untagged) die 2 "untagged clone $path" ;;
+    scratch)
+      project=$(project_of "$path")
+      [[ $project == "$slug" ]] || die 2 "scratch checkout of project $project at $path"
+      ;;
+    plain) refuse_holding_checkouts "$path" ;;
+  esac
+  remove_path "$path" || die 1 "could not remove $path"
+}
+
+resolve_ref() {
+  local ck=$1 ref=$2 b
+  shift 2
+  if [[ $ref == origin/* ]]; then
+    sha_of "$ck" "refs/remotes/$ref"
+    return
+  fi
+  for b in "$@"; do
+    if [[ $b == "$ref" ]]; then
+      sha_of "$ck" "refs/heads/$b"
+      return
+    fi
+  done
+  sha_of "$ck" "$ref"
+}
+
+cmd_scratch() {
+  (( $# >= 3 )) || usage
+  load_context "$1"
+  local name=$2 ref=$3 path=$root/$2 b sha
+  shift 3
+  valid_scratch_name "$name" || die 2 "bad scratch name $name"
+  [[ -n $ref && $ref != -* ]] || die 2 "bad ref $ref"
+  for b in "$@"; do valid_branch "$b" || die 2 "bad branch name $b"; done
+  for b in "$@"; do check_source_not_legacy "$b"; done
+  clear_scratch_path "$path"
+
+  make_tmp "$name"
+  clone_into_tmp
+  for b in "$@"; do
+    branch_source "$tmp" "$b" || die 3 "no branch $b"
+    fetch_branch "$tmp" "$b" >/dev/null
+  done
+  sha=$(resolve_ref "$tmp" "$ref" "$@") || die 3 "no ref $ref"
+  git_q -C "$tmp" update-ref --no-deref HEAD "$sha"
+  git_q -C "$tmp" reset -q --hard
+  git_q -C "$tmp" config code-factory.checkout scratch
+  git_q -C "$tmp" config code-factory.project "$slug"
+  move_into_place "$path"
+  printf 'created %s %s\n' "$path" "$sha"
+}
+
+# Fills live and retired with the branches of every project's graph rows; exit 1 when any graph or
+# archive cannot be read, so a missed live row never lets a checkout be removed.
+read_rows() {
+  local f rows line rest b status
+  local -a files=()
+  shopt -s nullglob
+  files=("$factory"/projects/*/TASK-GRAPH.md "$factory"/projects/*/ARCHIVE.md)
+  shopt -u nullglob
+  for f in "${files[@]}"; do
+    rows=$(bash "$scripts/graph.sh" "$f" list branch status 2>/dev/null) || die 1 "cannot read rows of $f"
+    while IFS= read -r line; do
+      [[ $line == *$'\t'*$'\t'* ]] || continue
+      rest=${line#*$'\t'}
+      b=${rest%%$'\t'*}
+      status=${rest#*$'\t'}
+      [[ -n $b ]] || continue
+      if [[ ${f##*/} == ARCHIVE.md ]]; then
+        retired[$b]=1
+      else
+        case $status in
+          integrated | superseded | discarded) retired[$b]=1 ;;
+          *) live[$b]=1 ;;
+        esac
+      fi
+    done <<<"$rows"
+  done
+}
+
+clean_remove() {
+  if remove_path "$1"; then
+    printf 'removed %s\n' "$1"
+  else
+    printf 'kept %s (remove failed)\n' "$1"
+  fi
+}
+
+judge_checkout() {
+  local path=$1 b
+  case $(kind_of "$path") in
+    legacy) printf 'kept %s (legacy worktree)\n' "$path" ;;
+    scratch) [[ $(project_of "$path") != "$slug" ]] || clean_remove "$path" ;;
+    task)
+      b=${path#"$root"/}
+      if [[ $b == debug/* ]]; then printf 'kept %s (debug branch)\n' "$path"
+      elif [[ -n ${live[$b]:-} ]]; then printf 'kept %s (live row)\n' "$path"
+      elif [[ -n ${retired[$b]:-} ]]; then clean_remove "$path"
+      else printf 'kept %s (no graph row)\n' "$path"
+      fi
+      ;;
+    *) printf 'kept %s (no checkout tag)\n' "$path" ;;
+  esac
+}
+
+cmd_clean() {
+  (( $# == 1 )) || usage
+  load_context "$1"
+  local e name found
+  local -A live=() retired=()
+  read_rows
+  [[ -d $root && ! -L $root ]] || return 0
+  shopt -s nullglob dotglob
+  for e in "$root"/.tmp-*; do
+    name=${e##*/.tmp-}
+    [[ $name == *@* && ${name%%@*} == "$slug" ]] && clean_remove "$e"
+  done
+  shopt -u nullglob dotglob
+  found=$(walk_checkouts "$root") || exit 1
+  [[ -n $found ]] || return 0
+  while IFS= read -r e; do
+    judge_checkout "$e"
+  done <<<"$found"
 }
 
 (( $# >= 1 )) || usage
@@ -488,7 +651,9 @@ sub=$1
 shift
 case $sub in
   task) cmd_task "$@" ;;
+  scratch) cmd_scratch "$@" ;;
   fetch) cmd_fetch "$@" ;;
   remove) cmd_remove "$@" ;;
+  clean) cmd_clean "$@" ;;
   *) usage ;;
 esac

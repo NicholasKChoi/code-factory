@@ -12,6 +12,12 @@
   so no step writes the code repo's `.git/worktrees`. A reused checkout is reconciled with
   `origin/<branch>`, and refuses (exit 4) when that would lose uncommitted work, an untracked file,
   or local-only commits. `allow.sh` adds it to the always-allowed rules.
+- `scripts/checkout.sh scratch` makes a throwaway checkout (a fresh clone, HEAD detached at a ref)
+  with the named task branches fetched into it, and `checkout.sh clean` removes the calling
+  project's leftover scratch checkouts and tmp dirs and the task checkouts whose branches appear
+  only on retired or archived graph rows. It prints `removed <path>` or `kept <path> (<reason>)`,
+  and nothing for another project's scratch checkouts and tmp dirs. A graph that cannot be read
+  stops `clean` before it removes anything.
 - `tests/acceptance/` gains cases for `lock.sh` (owners, lease lapse, `--force`, drive-pass release,
   exit codes), `graph.sh` (get, set, add, list, archive and its dependency refusal, rejected
   values), and `discovery.sh` (`due` intervals, the `docs` base-moved rule, the `standalone`
