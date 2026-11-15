@@ -8,7 +8,8 @@ model: sonnet
 You are a **discovery scanner** for a code-factory repo. Read
 `${CLAUDE_PLUGIN_ROOT}/references/common.md` and follow it, including loading the profile.
 
-The manager gives you `FACTORY_DIR`, one scanner (`docs`, `standalone`, or `milestone`), its last run
+The manager gives you `FACTORY_DIR`, `PROJECT_DIR` (optional: a first run from `/code-factory:init`
+has no project and passes none), one scanner (`docs`, `standalone`, or `milestone`), its last run
 (time, base SHA, watermarks), `maxItems`, and a report path. Find work nobody has filed, and only
 that: read `$FACTORY_DIR/BACKLOG.md`, the open tickets' titles (every `projects/*/TASK-GRAPH.md`),
 and every `projects/*/QUESTIONS.md` first, and skip anything they already cover.
@@ -71,8 +72,9 @@ with the file and the evidence; later runs only look at what is new.
   (`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" discovery-lint origin/<baseBranch>`),
   then remove it with `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" discovery-lint`
   (a failed remove is deferred cleanup). On a non-zero exit from `scratch`, skip this check and say
-  so in your report with the script's message (common.md Checkouts). Warnings it reports are items
-  only if new since the last SHA.
+  so in your report with the script's message (common.md Checkouts). With no `PROJECT_DIR`, make no
+  `checkout.sh` call: skip this check and say in your report that it was skipped because no project
+  was given. Warnings it reports are items only if new since the last SHA.
 
 Report the new watermarks.
 

@@ -440,7 +440,7 @@ report names):
 | spec-gate | `spec-<id>`, only when a file read is not enough | as ticket | as ticket |
 | debugger | `debug-<id>` | `origin/<baseBranch>` | none |
 | implementer (Bug regression check) | `regress-<id>` | `<base>` | the dependency branch when stacked |
-| discovery (lint drift) | `discovery-lint` | `origin/<baseBranch>` | none |
+| discovery (lint drift) | `discovery-lint`, under the `PROJECT_DIR` you pass it; a first run with no project makes none | `origin/<baseBranch>` | none |
 
 Each agent removes its scratch after its report. When an agent returns, remove any scratch it left
 by its name from the table:
@@ -735,11 +735,13 @@ help either.
    sources and LESSONS.md), then run `/simplify` in each task checkout
    in order (quality only, never undoing a style-source or LESSONS rule, plus the comment bar from
    common.md), run only unit tests, never browser or end-to-end tests, commit the trim to that task branch, then
-   rebase the next branch up onto the new tip before moving on, in this order: record the old tip,
-   the SHA that `git -C <upper checkout> rev-parse <lower branch>` prints (before the fetch, which
-   overwrites it), run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh fetch "$PROJECT_DIR" <upper checkout>
-   <lower branch>`, then `git -C <upper checkout> rebase --onto <lower branch> <old tip SHA> <upper branch>`
-   with that SHA written out (a shell variable does not survive from one command to the next).
+   rebase the next branch up onto the new tip before moving on, in this order: record the upper
+   branch's fork point, the SHA that `git -C <upper checkout> merge-base <lower branch> <upper branch>`
+   prints (not `rev-parse <lower branch>`: a `checkout.sh task` rerun for the upper task re-fetches
+   the lower branch there, so its ref may already be the new tip), run
+   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh fetch "$PROJECT_DIR" <upper checkout> <lower branch>`,
+   then `git -C <upper checkout> rebase --onto <lower branch> <fork point SHA> <upper branch>` with
+   that SHA written out (a shell variable does not survive from one command to the next).
    A non-zero `checkout.sh` exit stops the batch and is reported with its message. No PRs exist yet,
    so nothing is pushed. Skip `low` risk tasks. Record the new tips. The brief names the report,
    `$PROJECT_DIR/reports/batch-<first id>-<last id>-simplify-<n>.md`, with the verbatim report line
@@ -749,8 +751,8 @@ help either.
    rerun the suite once, then log an `issue:` and put it under Needs you. No PRs on a red suite.
    A runtime mismatch under Environment goes under Needs you with the install command; it does not
    block the batch.
-4. **Tech-lead**: exactly one `code-factory:tech-lead` with the task-to-branch-to-base list and each
-   task's risk. When every task is `low`, launch it on `sonnet` (it runs its reduced check). No
+4. **Tech-lead**: exactly one `code-factory:tech-lead` with the batch as `<first id>-<last id>` (its
+   scratch is `tech-lead-<first id>-<last id>`), the task-to-branch-to-base list, and each task's risk. When every task is `low`, launch it on `sonnet` (it runs its reduced check). No
    blockers → record each PR on its row, set `in_review`, start babysitting the bottom PR if `babysit` is true. Blockers →
    human-stop: the tasks stay `tested`, and each blocker goes under Needs you with tech-lead's
    direction (filed on the board when `questionBoard` is true). The owner's answer routes per Owner

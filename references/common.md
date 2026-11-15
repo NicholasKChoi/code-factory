@@ -78,7 +78,7 @@ move between checkouts by local fetch and stay off origin until tech-lead pushes
   `scratch`, `fetch`, `remove`). Never `git worktree add`.
 - Never delete a checkout path by hand, nor a `.tmp-*` entry under `<worktreeRoot>` (an in-progress
   create that only `checkout.sh clean` removes). That holds when `checkout.sh` refuses a target with
-  exit 2 (such as a task checkout, an untagged clone, or a dir that holds checkouts): it is left
+  exit 2 (such as an untagged clone or a dir that holds checkouts): it is left
   intact by design, and you report the refusal like any other failed call.
 - A `checkout.sh` exit 4 (the call would lose work) or 5 (a legacy worktree at the path) is reported
   as `blocked`, or as your role's BLOCKER-style verdict, with the script's message; for 5, the message

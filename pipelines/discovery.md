@@ -26,9 +26,9 @@ $D record $FACTORY_DIR <scanner> [key=value ...]   # stamps the run time and bas
 
 `next` picks it when `$D due` exits 0. With a scanner named, run only that one, due or not.
 
-1. Launch one `code-factory:discovery` per due scanner, in parallel, each with `FACTORY_DIR`, its
-   scanner, its `discovery.json` entry (last run, base SHA, watermarks), `REPO.md`
-   `discovery.maxItems` (default 5 when unset; `none` or `0` passes as `none`, no cap), and its report path
+1. Launch one `code-factory:discovery` per due scanner, in parallel, each with `FACTORY_DIR`, your
+   `PROJECT_DIR` (the lint-drift check makes its scratch under it), its scanner, its `discovery.json`
+   entry (last run, base SHA, watermarks), `REPO.md` `discovery.maxItems` (default 5 when unset; `none` or `0` passes as `none`, no cap), and its report path
    `$FACTORY_DIR/discovery/<scanner>-<date>-<n>.md` (repo-level, like the backlog). The milestone scanner takes the
    `questionResearch` model (`opus` at `high`, else `sonnet`); the others use the agent's frontmatter
    model.
@@ -55,7 +55,9 @@ $D record $FACTORY_DIR <scanner> [key=value ...]   # stamps the run time and bas
 **First runs** happen outside a drive: `/code-factory:init` runs `docs` and `standalone` once it has
 written REPO.md, as a baseline of the repo as it stands, and the milestone pipeline's stage `project`
 runs `milestone` once the interview has said what the product is for. Each follows steps 1 to 3 here, and step 4 once a board exists;
-the scanner gets no last run, so it covers the whole repo instead of a window.
+the scanner gets no last run, so it covers the whole repo instead of a window. Init's runs come
+before any project exists and pass no `PROJECT_DIR`, so the `standalone` scanner skips its lint-drift
+check and says so in its report.
 
 Milestone items add scope, so `triage.auto` never tags them; only `autoFile.milestone` can, and it
 defaults to none. A tagged milestone idea still reaches the owner when stage 0 drafts the next
