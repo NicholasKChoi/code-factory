@@ -12,6 +12,11 @@
   so no step writes the code repo's `.git/worktrees`. A reused checkout is reconciled with
   `origin/<branch>`, and refuses (exit 4) when that would lose uncommitted work, an untracked file,
   or local-only commits. `allow.sh` adds it to the always-allowed rules.
+- `tests/acceptance/` gains cases for `lock.sh` (owners, lease lapse, `--force`, drive-pass release,
+  exit codes), `graph.sh` (get, set, add, list, archive and its dependency refusal, rejected
+  values), and `discovery.sh` (`due` intervals, the `docs` base-moved rule, the `standalone`
+  new-issue rule, `record`). One case is an expected failure: `graph.sh list` with no columns exits 1
+  although its header says the columns are optional.
 - `tests/acceptance/` holds a `unittest` harness: `fixture.py` builds a scratch code repo, bare
   origin, and state repo in a temp dir and runs plugin scripts against them with an isolated
   environment (stub `gh`, private git config, and `CODE_FACTORY_DIR`, `CODE_FACTORY_LOCK_OWNER`,
