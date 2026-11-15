@@ -1,5 +1,33 @@
 {
-  "openPRs": {},
+  "openPRs": {
+    "54": {
+      "headSha": "d0aeaf7acf57aaa6fc69427fedaebdd2fcb78c17"
+    },
+    "55": {
+      "headSha": "2096f53e2d65d4e9a2601db4a29b9b8f884551e1"
+    },
+    "56": {
+      "headSha": "5c905e9d57090254ad4053a3fa567ea77867a6b0"
+    },
+    "57": {
+      "headSha": "57ff39b98674b00f4dcce5319962ae97177e7203"
+    },
+    "58": {
+      "headSha": "de3743a885572873ae1e2d4173534a969b52cf79"
+    },
+    "59": {
+      "headSha": "01d0d2184a18a3a26e05bf526addb7471f8182db"
+    },
+    "60": {
+      "headSha": "6f8f3f7d43e53b862c1d66d1d9c5b76644cd6caf"
+    },
+    "61": {
+      "headSha": "6c43d70936112a7a2b46a6288f5210cf78e9cd6a"
+    },
+    "62": {
+      "headSha": "ba88db8d4f7bc9b8330f02935dd5bd1efa7b2ced"
+    }
+  },
   "retro": {
     "lastRun": "2026-11-15",
     "sha": "0941f1e"

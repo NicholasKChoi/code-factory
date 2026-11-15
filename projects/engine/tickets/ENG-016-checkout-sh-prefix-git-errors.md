@@ -63,3 +63,12 @@ none
 - Underspecified: the prefix criterion held at the base (`fail_git` prints nothing), "names the git call" had no checkable form, the trap fix left two end states open, the `clone_into_tmp` `for-each-ref` pipe and the CHANGELOG entry were missing, and the failing `update-ref` was not pinned to the `--stdin` call.
 - Changed: Scope fixes one trap end state (prefixed git stderr, then exactly one `failed:` line with the subcommand), names the pipes, lists audit calls and deliberate probes, and adds the marker-printing test helper and CHANGELOG entry; criteria 1-4 and 6 rewritten or added.
 - Branch work: no branch exists for this ticket; nothing to keep.
+
+## Rework 1 - 2026-11-15 (review)
+
+### Findings
+- tests/acceptance/test_checkout.py GitStderrTest: eight tests (status, diff, ls-files --others, cherry, branch listing, convert rev-parse, ...) repeat the same four-line tail; criterion 3 asks for one table with a row per audited call.
+
+### Required fixes
+- [x] Fold the repeated tests into one subTest table of (setup, pattern, command, expected exit) plus a shared assert helper; keep the merge-base/symbolic-ref probe tests and the existing git_q and drop-pair tables.
+- [x] Remove the stray blank line after the CHANGELOG bullet.

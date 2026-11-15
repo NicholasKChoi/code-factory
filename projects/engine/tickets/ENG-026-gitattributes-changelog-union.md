@@ -45,3 +45,11 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-11-15 (babysit, text)
+
+### Findings
+- CHANGELOG.md line 3 (text): the new bullet contains the literal "## Unreleased", so the acceptance tests (test_checkout.py:1548, :1577), which split on "## Unreleased", cut the section short and CI fails (PR #57, run 43773629253).
+
+### Required fixes
+- [ ] (text) Reword the CHANGELOG bullet so it does not contain the string "## Unreleased" (say "the Unreleased section" instead). Change nothing else.

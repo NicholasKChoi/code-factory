@@ -20,13 +20,13 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-010 | Add shellcheck to lint | none | none | | standard | | | eng-010-shellcheck-in-lint | e5e6c023ff534eac909d377cfea1836a15462130 | integrated | | 52 | tickets/ENG-010-shellcheck-in-lint.md |
 | ENG-011 | Name who pushes rework to an open PR | none | none | | high | | | eng-011-rework-push-owner | bb94e043e6ef7f9156282c1f0fde46766b5e1c4c | integrated | 1 | 53 | tickets/ENG-011-rework-push-owner.md |
 | ENG-012 | Babysitter stages without git add -A | none | none | | low | | | eng-012-babysitter-no-git-add-all | | integrated | | 51 | tickets/ENG-012-babysitter-no-git-add-all.md |
-| ENG-013 | Drive loop renewer releases stdout and stderr | none | none | scripts | low | | | | | ready | | | tickets/ENG-013-drive-loop-renewer-releases-stdio.md |
-| ENG-014 | Test that only standalone can be due early | none | none | scripts | low | | | | | ready | | | tickets/ENG-014-discovery-early-due-standalone-only.md |
-| ENG-015 | Document remove inside-checkout exit in design M1 | none | none | scripts | low | | | | | ready | | | tickets/ENG-015-design-m1-remove-inside-checkout.md |
-| ENG-016 | checkout.sh prefixes every git error | none | none | scripts | low | | | | | ready | | | tickets/ENG-016-checkout-sh-prefix-git-errors.md |
-| ENG-017 | graph.sh list without columns | none | none | scripts | low | | | | | ready | | | tickets/ENG-017-graph-list-without-columns.md |
-| ENG-020 | Name the gh api PATCH fallback for PR edits | none | none | agents | low | | | | | ready | | | tickets/ENG-020-pr-edit-api-fallback.md |
-| ENG-021 | Push with an HTTPS fallback | none | none | scripts | standard | | | | | ready | | | tickets/ENG-021-push-over-https-fallback.md |
-| ENG-022 | common.md: PROJECT_DIR optional for discovery | none | none | pipelines | low | | | | | ready | | | tickets/ENG-022-common-project-dir-exception.md |
-| ENG-023 | Wrap long lines in init and manage | none | none | commands | low | | | | | ready | | | tickets/ENG-023-wrap-long-lines-init-manage.md |
-| ENG-026 | gitattributes union merge for CHANGELOG | none | none | scripts | low | | | | | ready | | | tickets/ENG-026-gitattributes-changelog-union.md |
+| ENG-013 | Drive loop renewer releases stdout and stderr | none | none | scripts | low | | | eng-013-drive-loop-renewer-releases-stdio | d0aeaf7 | in_review | 1 | 54 | tickets/ENG-013-drive-loop-renewer-releases-stdio.md |
+| ENG-014 | Test that only standalone can be due early | none | none | scripts | low | | | eng-014-discovery-early-due-standalone-only | 2096f53 | in_review | | 55 | tickets/ENG-014-discovery-early-due-standalone-only.md |
+| ENG-015 | Document remove inside-checkout exit in design M1 | none | none | scripts | low | | | | | integrated | | | tickets/ENG-015-design-m1-remove-inside-checkout.md |
+| ENG-016 | checkout.sh prefixes every git error | none | none | scripts | low | | | eng-016-checkout-sh-prefix-git-errors | 6c43d70 | in_review | 1 | 61 | tickets/ENG-016-checkout-sh-prefix-git-errors.md |
+| ENG-017 | graph.sh list without columns | none | none | scripts | low | | | eng-017-graph-list-without-columns | 6f8f3f7 | in_review | | 60 | tickets/ENG-017-graph-list-without-columns.md |
+| ENG-020 | Name the gh api PATCH fallback for PR edits | none | none | agents | low | | | eng-020-pr-edit-api-fallback | 01d0d21 | in_review | | 59 | tickets/ENG-020-pr-edit-api-fallback.md |
+| ENG-021 | Push with an HTTPS fallback | none | none | scripts | standard | | | eng-021-push-over-https-fallback | ba88db8 | in_review | 1 | 62 | tickets/ENG-021-push-over-https-fallback.md |
+| ENG-022 | common.md: PROJECT_DIR optional for discovery | none | none | pipelines | low | | | eng-022-common-project-dir-exception | de3743a | in_review | | 58 | tickets/ENG-022-common-project-dir-exception.md |
+| ENG-023 | Wrap long lines in init and manage | none | none | commands | low | | | eng-023-wrap-long-lines-init-manage | 5c905e9 | in_review | | 56 | tickets/ENG-023-wrap-long-lines-init-manage.md |
+| ENG-026 | gitattributes union merge for CHANGELOG | none | none | scripts | low | | | eng-026-gitattributes-changelog-union | 57ff39b | in_review | | 57 | tickets/ENG-026-gitattributes-changelog-union.md |

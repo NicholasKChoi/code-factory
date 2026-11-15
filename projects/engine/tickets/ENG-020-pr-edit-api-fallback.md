@@ -51,3 +51,13 @@ none
 - Underspecified: how `base` is sent, and that the body read in `rebase.md` is new text (spec gate 1 notes).
 - Changed: Scope and the rebase criterion send `base` with `-f`, and Scope flags the `gh pr view <n> --json body` read as new.
 - Standing: no branch work exists; the ticket is otherwise unchanged.
+
+## Rework 1 - 2026-11-15 (review, text)
+
+### Findings
+- agents/rebase.md:52-53 (text): `gh pr view <n> --json body` prints a JSON envelope; the PR body would become that blob.
+- agents/rebase.md:54 (text): line is ~130 columns; the file wraps at 100.
+
+### Required fixes
+- [ ] (text) Read the body with `gh pr view <n> --json body --jq .body`, replace the marker-to-end block, write to the temp file, then PATCH with -F body=@<file>. Update the CHANGELOG line to the same form.
+- [ ] (text) Rewrap the long line at 100 columns.

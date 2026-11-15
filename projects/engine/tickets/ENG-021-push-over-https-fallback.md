@@ -85,3 +85,13 @@ none
 - Underspecified: the shim was told to rewrite the `pushInsteadOf` value, but the HTTPS URL is in the config key and the value (origin's SSH URL) must stay to match origin; criterion 7 had no seam to make the HTTPS retry hang.
 - Changed: the shim swaps the HTTPS URL in the `url.<https>.pushInsteadOf` key for the bare repo's path and leaves the value unchanged; a shim hang mode execs `sleep` on the retry when no landing target is set, and criterion 7 uses it. Criterion 7 retagged.
 - No branch work exists yet; nothing to keep or discard.
+
+## Rework 1 - 2026-11-15 (review)
+
+### Findings
+- scripts/push.sh:16: header says exit status is the last attempt's, but it exits 2 on a bad CODE_FACTORY_PUSH_TIMEOUT or missing dir and 1 on no dir given.
+- scripts/push.sh is mode 100644; every other script is 100755.
+
+### Required fixes
+- [ ] Replace line 16 with: # Exit status: the last attempt's; 2 when CODE_FACTORY_PUSH_TIMEOUT is not a whole number of seconds or the checkout dir does not exist, 1 when no checkout dir is given.
+- [ ] git update-index --chmod=+x scripts/push.sh and commit.

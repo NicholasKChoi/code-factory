@@ -52,3 +52,11 @@ none
 - Underspecified: the pipe test had no bound under the 20 s renew interval (the 60 s fixture timeout let it pass at the base), the handoff path had an escape clause, and the process-gone criterion was an either/or with no check.
 - Changed: `drive` is bounded well under the renew interval and is the one stdio check for both kill sites; a bounded handoff test is required and must first prove the handoff ran; the process-gone criterion is dropped in favor of the pipe check.
 - No branch work exists yet; nothing to keep or discard.
+
+## Rework 1 - 2026-11-15 (review)
+
+### Findings
+- tests/acceptance/test_drive_loop.py:149-152: test_rerun_handoff_releases_output asserts two pass lines in the last log, but each loop's log is named by minute, so a minute rollover between the two loops flakes it.
+
+### Required fixes
+- [ ] Drop the len(pass_totals)==2 assertion (the 'starting again' line and stub counter == 2 already prove the handoff), or sum pass lines across every reports/drive-*.md.
