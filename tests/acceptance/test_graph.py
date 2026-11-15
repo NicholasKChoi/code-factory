@@ -119,6 +119,11 @@ class GraphTest(ScratchCase):
         self.s.add_row(id="T-1")
         self.assertEqual(self.ok("list"), "T-1\n")
 
+    def test_list_without_columns_prints_only_each_rows_id_in_order(self):
+        self.s.add_row(id="T-2", title="Second", status="draft")
+        self.s.add_row(id="T-1", title="First", status="ready")
+        self.assertEqual(self.ok("list"), "T-2\nT-1\n")
+
     def test_get_of_missing_id_fails_naming_it(self):
         done = self.run_graph("get", "T-9")
         self.assertNotEqual(done.returncode, 0)
