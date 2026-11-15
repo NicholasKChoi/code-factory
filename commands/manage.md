@@ -755,7 +755,8 @@ help either.
    block the batch.
 4. **Tech-lead**: exactly one `code-factory:tech-lead` with the batch as `<first id>-<last id>` (its
    scratch is `tech-lead-<first id>-<last id>`), the task-to-branch-to-base list with each task
-   marked new or update (an update with its PR number), and each task's risk. When every task is `low`, launch it on `sonnet` (it runs its reduced check). No
+   marked new or update (an update with its PR number), and each task's risk. When every task is
+   `low`, launch it on `sonnet` (it runs its reduced check). No
    blockers → record each pushed head as its PR's `headSha` (below), record a PR on the row only for
    new tasks, set `in_review`, and if `babysit` is true start babysitting once per stack, at the
    lowest PR the run pushed (new or update), on its pushed head; Mode `babysit` walks up from there,

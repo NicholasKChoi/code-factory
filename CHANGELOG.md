@@ -10,6 +10,8 @@
 - An acceptance case pins that only `standalone` is due early for a newer open issue; `docs` and `milestone` stay not due.
 - A root `.gitattributes` sets `CHANGELOG.md merge=union`, so branches that each add a bullet under Unreleased merge and rebase without a text conflict.
 - A root `.gitattributes` sets `CHANGELOG.md merge=union`, so branches that each add a bullet under the Unreleased section merge and rebase without a text conflict.
+- `commands/init.md` (discovery step) and `commands/manage.md` (Batch gate Tech-lead item) each
+  break one over-100-column line in two; only line breaks move, no wording changes.
 - CI lint and `commands.lint` run `shellcheck -S warning scripts/*.sh migrations/*.sh` (CI fails when shellcheck is missing; the local command skips it with a note). `scripts/drive-loop.sh` splits the declare-and-assign of `CODE_FACTORY_LOCK_OWNER`.
 - A reworked task whose PR is already open now reaches that PR: the batch gate hands a `tested` task
   whose branch tip differs from the PR's recorded head to tech-lead as an update, instead of
