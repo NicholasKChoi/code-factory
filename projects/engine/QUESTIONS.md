@@ -65,16 +65,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q7
-
-## Q6: Merge PR #30 (ENG-001) or relax requireChecks?
-kind: handoff
-blocks: ENG-001 (Acceptance harness fixture with init-state and locate cases), ENG-002 (Acceptance cases for lock, graph, and discovery), ENG-003 (checkout.sh task, fetch, remove, and the clone model), ENG-004 (checkout.sh scratch checkouts and clean), ENG-005 (Migration 005: convert task worktrees to clones), ENG-006 (Rewrite every checkout statement in agents, commands, pipel…)
-options: A) Done: I merged #30 (gh pr ready 30 && gh pr merge 30 --squash --admin, or on GitHub) | B) Not now
-recommendation: A: merge it on GitHub; it is test-only and low risk
-thread: 1571294368105758821
-
-PR #30 (ENG-001: acceptance harness fixture) is a draft, tech-lead merge risk low, every gate passed. Auto-merge needs a green check run, but this repo has no CI (gh pr checks reports none), so it cannot qualify and will not merge by itself. ENG-002 to ENG-006 wait on it merging.
-- Merging unblocks the five other M1 tickets (implementers start next pass).
-- Alternative: set autoMerge.requireChecks to false in REPO.md so low-risk PRs merge without checks.
-
-### Answer

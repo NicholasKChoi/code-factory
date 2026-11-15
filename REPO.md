@@ -13,15 +13,15 @@ worktreeRoot: worktrees           # task worktrees, relative to the state dir (g
 commands:
   shellSetup: ""                  # run before every command, e.g. source ~/.nvm/nvm.sh && nvm use 24
   build: ""                       # e.g. make build
-  lint: "for f in scripts/*.sh migrations/*.sh; do bash -n \"$f\" || exit 1; done && python3 -m py_compile bot/*.py scripts/*.py"
+  lint: "for f in scripts/*.sh migrations/*.sh; do bash -n \"$f\" || exit 1; done && python3 -m py_compile bot/*.py scripts/*.py tests/acceptance/*.py"
   unit: "python3 -m unittest discover -s bot/tests"   # 67 tests, ~1s; discord.py tests skip without it
   codegen: ""                     # e.g. make generate; followed by `git diff --exit-code`
-  acceptance: ""                  # acceptance-test harness run command (integration suite, e2e, ...)
+  acceptance: "python3 -m unittest discover -s tests/acceptance"   # acceptance-test harness run command (integration suite, e2e, ...)
   acceptanceSetup: ""             # one-time env setup the harness needs (exports, asset downloads)
   preview: ""                     # serves the app for review's UI inspection; {port} is substituted,
                                   #   e.g. npm run dev -- --port {port}. Empty: no browser UI
 
-acceptanceHarness: ""             # none: scripts are checked by hand in a scratch repo (CLAUDE.md); backlog item
+acceptanceHarness: "tests/acceptance/test_<script>.py: unittest cases on tests/acceptance/fixture.py (scratch code repo, bare origin, state clone in a temp dir) that run scripts and migrations as subprocesses"
 
 styleSources:                     # house rules every implementer and reviewer reads
   - CLAUDE.md
@@ -144,7 +144,7 @@ Paths: `agents/**`, `commands/**`, `pipelines/**`, `references/**`. Design doc: 
 
 ### Scripts
 
-Paths: `scripts/**`, `migrations/**`. No design doc; usage lives in each script's header.
+Paths: `scripts/**`, `migrations/**`. Acceptance cases: `tests/acceptance/test_<script>.py`; usage lives in each script's header.
 
 - Read the usage header against the argument parsing and the exit codes callers branch on.
 - For each git command, trace which repo it runs in (code repo vs state clone) and that a failed
