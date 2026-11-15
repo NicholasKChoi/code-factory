@@ -50,8 +50,10 @@ uncertain: `git rebase --abort`, leave it unpushed, report it.
    `REPO.md`; `-f`, not `-F`, so the branch name is sent as a string).
 2. **Stack footer**: recompute it from the current topology for every PR in the stack. Replace only the
    block from `<!-- <stackMarker> -->` to the end of the body: read the current body with
-   `gh pr view <n> --json body`, write the result to a temp file, apply with
-   `gh api --hostname <host> -X PATCH repos/<repo>/pulls/<n> -F body=@<file>`. Append it if the marker is missing. Bare `#<n>` entries only.
+   `gh pr view <n> --json body --jq .body`, replace that block (append it if the marker is missing),
+   write the result to a temp file, apply with
+   `gh api --hostname <host> -X PATCH repos/<repo>/pulls/<n> -F body=@<file>`. Bare `#<n>` entries
+   only.
 
 Never touch the base branch or branches outside the stack. Never run builds; CI validates.
 

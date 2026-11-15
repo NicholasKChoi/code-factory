@@ -17,6 +17,7 @@
   while a missing `FACTORY_DIR`, or a missing `PROJECT_DIR` for any other agent, still stops the run.
 
 - Tech-lead and rebase edit PR bodies and bases with `gh api -X PATCH repos/<repo>/pulls/<n>` (`-F body=@<file>`, `-f base=<parent>`) instead of `gh pr edit`, which fails on gh versions that query classic Projects. Rebase reads the current body with `gh pr view <n> --json body` before replacing the stack footer.
+- Tech-lead and rebase edit PR bodies and bases with `gh api -X PATCH repos/<repo>/pulls/<n>` (`-F body=@<file>`, `-f base=<parent>`) instead of `gh pr edit`, which fails on gh versions that query classic Projects. Rebase reads the current body with `gh pr view <n> --json body --jq .body` before replacing the stack footer.
 - CI lint and `commands.lint` run `shellcheck -S warning scripts/*.sh migrations/*.sh` (CI fails when shellcheck is missing; the local command skips it with a note). `scripts/drive-loop.sh` splits the declare-and-assign of `CODE_FACTORY_LOCK_OWNER`.
 - A reworked task whose PR is already open now reaches that PR: the batch gate hands a `tested` task
   whose branch tip differs from the PR's recorded head to tech-lead as an update, instead of
