@@ -1,0 +1,59 @@
+import os
+import shutil
+import unittest
+
+from fixture import ScratchCase
+
+STATE_BRANCH = "code-factory-state"
+
+
+class InitStateTest(ScratchCase):
+    with_state = False
+
+    def init(self, check=True):
+        return self.s.run("scripts/init-state.sh", self.s.factory, check=check)
+
+    def test_new_state_dir(self):
+        out = self.init().stdout
+        self.assertTrue(out.startswith(f"created: {self.s.factory} ({STATE_BRANCH}, new)"), out)
+        with open(os.path.join(self.s.factory, ".gitignore")) as f:
+            self.assertEqual(f.read(), "worktrees/\n")
+        self.assertEqual(self.s.git("config", "code-factory.repo", cwd=self.s.factory), self.s.code)
+
+    def test_second_run_reports_exists_and_keeps_one_exclude_entry(self):
+        self.init()
+        out = self.init().stdout
+        self.assertTrue(out.startswith("exists:"), out)
+        with open(os.path.join(self.s.code, ".git", "info", "exclude")) as f:
+            self.assertEqual(f.read().splitlines().count("/.claude/code-factory/"), 1)
+
+    def test_state_branch_on_origin_is_cloned_from_origin(self):
+        self.init()
+        self.s.commit(self.s.factory, "REPO.md", "x\n", "state")
+        self.s.git("push", "-q", "origin", STATE_BRANCH, cwd=self.s.factory)
+        shutil.rmtree(self.s.factory)
+        out = self.init().stdout
+        self.assertTrue(out.startswith("cloned:"), out)
+        self.assertIn("from origin", out)
+
+    def test_local_state_branch_only_is_cloned_with_code_origin_url(self):
+        self.s.git("branch", STATE_BRANCH)
+        out = self.init().stdout
+        self.assertTrue(out.startswith("cloned:"), out)
+        self.assertIn("from the local branch", out)
+        self.assertEqual(
+            self.s.git("remote", "get-url", "origin", cwd=self.s.factory),
+            self.s.git("remote", "get-url", "origin"),
+        )
+        self.assertEqual(self.s.git("remote", "get-url", "origin"), self.s.origin)
+
+    def test_state_dir_that_is_a_worktree(self):
+        self.s.git("worktree", "add", "-q", "-b", STATE_BRANCH, self.s.factory, "main")
+        self.assertTrue(os.path.isfile(os.path.join(self.s.factory, ".git")))
+        done = self.init(check=False)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertTrue(done.stdout.startswith("worktree:"), done.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `tests/acceptance/` holds a `unittest` harness: `fixture.py` builds a scratch code repo, bare
+  origin, and state repo in a temp dir and runs plugin scripts against them with an isolated
+  environment (stub `gh`, private git config, and `CODE_FACTORY_DIR`, `CODE_FACTORY_LOCK_OWNER`,
+  `CODE_FACTORY_DRIVE_PASS` and `CODE_FACTORY_LOCK_LEASE` unset). `test_init_state.py` and
+  `test_locate.py` are its first cases; run them with
+  `python3 -m unittest discover -s tests/acceptance`.
 - The prompt-footer factory label appears in a session where `/code-factory:init` created the state
   dir after the session started; the hook re-checks for it on each poll instead of only at start.
 - The `standalone` discovery scanner is due as soon as an open GitHub issue is numbered above its
