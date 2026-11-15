@@ -138,7 +138,7 @@ gitignored). Each is a standalone clone of the code repo, so making one never wr
 `.git`. `scripts/checkout.sh` is the only way to make or remove one: an agent's task checkout holds
 its branch at `<worktreeRoot>/<branch>`, and the review, suite, and tech-lead gates work in throwaway
 scratch checkouts they remove after their reports. Ticket branches move between checkouts by local fetch and reach GitHub only
-when tech-lead pushes them to open the PRs (the debugger pushes its `debug/<id>` branches for their
+when tech-lead pushes them, to open their PRs or to bring an open PR up to a reworked branch (the debugger pushes its `debug/<id>` branches for their
 previews). Task worktrees from older versions are converted by
 `/code-factory:upgrade`.
 
@@ -223,7 +223,7 @@ so discovery keeps running with no terminal open. `manage discover [<scanner>]` 
 | review | contract and invariants, linter, review bot, rules, conventions, correctness |
 | acceptance-test | harness tests for the acceptance criteria |
 | suite | full CI-parity unit suite |
-| tech-lead | human-review decision; opens stacked draft PRs |
+| tech-lead | human-review decision; opens stacked draft PRs, or pushes a reworked branch to its open PR |
 | babysitter | classifies a red CI run: rerun a flake, push a mechanical fix, or escalate (off with `babysit: false`) |
 | rebase | cascades a rebase up a stack and repairs PR bases, footers, or native stack links |
 | retro | history mining and improvement proposals |

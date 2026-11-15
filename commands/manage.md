@@ -390,7 +390,7 @@ Rules:
 | `ready`, `rework` | implementer (docs for a Docs ticket) | `needs_review` | `bounced`, `needs_spec`, `blocked` (missing prerequisite) |
 | `needs_review` | review | `reviewed` | REQUEST CHANGES → rework; NEEDS_SPEC; BLOCKER → `blocked` |
 | `reviewed` | acceptance-test | `tested` | impl-defect → rework; spec-gap → needs_spec; BLOCKER → `blocked` |
-| batch of `tested` | simplify, suite, tech-lead | `in_review` (draft PRs) | see Batch gate |
+| batch of `tested` | simplify, suite, tech-lead | `in_review` (draft PRs opened, or open PRs updated) | see Batch gate |
 | `in_review` | babysit (when `REPO.md` `babysit` is true) | stays | defect → rework |
 | PR un-drafted / merged | plan reconcile | `awaiting_merge` / `integrated` | |
 
@@ -648,8 +648,7 @@ Route every return per the gate table. Then report and return to the user.
 
 ## Mode: `drive`
 
-Repeat drive passes without returning until a terminal condition. If `babysit` is true, start babysitting (below) for each
-batch that opens PRs, without blocking on it. `drive once` runs a single pass and returns;
+Repeat drive passes without returning until a terminal condition. If `babysit` is true, start babysitting (below) for each batch that opens or updates PRs, without blocking on it. `drive once` runs a single pass and returns;
 `drive-loop.sh` runs each pass that way.
 
 A **drive pass** is `next` step 2's pick, run as that mode, unless the pipeline stage the pick
@@ -728,7 +727,10 @@ help either.
 ## Batch gate
 
 1. **Batch**: `tested` tasks whose dependencies are all in the batch or `integrated`, either all
-   standalone tasks or all of one milestone (Graph rules).
+   standalone tasks or all of one milestone (Graph rules). A task whose row has no PR joins as
+   **new**. A task whose row has an open PR joins as an **update** when its branch tip
+   (`git -C <task checkout> rev-parse <branch>`) differs from that PR's recorded head (below), and is
+   skipped when the two are equal.
 2. **Simplify**: one general-purpose agent (model `sonnet`) for the whole batch, with the task
    checkouts (`$FACTORY_DIR/<worktreeRoot>/<branch>`) bottom-up. Brief: first read
    `${CLAUDE_PLUGIN_ROOT}/references/common.md` and load what its table lists for simplify (style
@@ -742,8 +744,8 @@ help either.
    `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh fetch "$PROJECT_DIR" <upper checkout> <lower branch>`,
    then `git -C <upper checkout> rebase --onto <lower branch> <fork point SHA> <upper branch>` with
    that SHA written out (a shell variable does not survive from one command to the next).
-   A non-zero `checkout.sh` exit stops the batch and is reported with its message. No PRs exist yet,
-   so nothing is pushed. Skip `low` risk tasks. Record the new tips. The brief names the report,
+   A non-zero `checkout.sh` exit stops the batch and is reported with its message. Simplify pushes
+   nothing, for new and update tasks alike. Skip `low` risk tasks. Record the new tips. The brief names the report,
    `$PROJECT_DIR/reports/batch-<first id>-<last id>-simplify-<n>.md`, with the verbatim report line
    above, since a general-purpose agent does not follow common.md's report rules unprompted.
 3. **Suite**: `code-factory:suite` on the top-of-stack SHA. stale-test or
@@ -752,16 +754,35 @@ help either.
    A runtime mismatch under Environment goes under Needs you with the install command; it does not
    block the batch.
 4. **Tech-lead**: exactly one `code-factory:tech-lead` with the batch as `<first id>-<last id>` (its
-   scratch is `tech-lead-<first id>-<last id>`), the task-to-branch-to-base list, and each task's risk. When every task is `low`, launch it on `sonnet` (it runs its reduced check). No
-   blockers → record each PR on its row, set `in_review`, start babysitting the bottom PR if
-   `babysit` is true. Blockers →
-   human-stop: the tasks stay `tested`, and each blocker goes under Needs you with tech-lead's
+   scratch is `tech-lead-<first id>-<last id>`), the task-to-branch-to-base list with each task
+   marked new or update (an update with its PR number), and each task's risk. When every task is `low`, launch it on `sonnet` (it runs its reduced check). No
+   blockers → record each pushed head as its PR's `headSha` (below), record a PR on the row only for
+   new tasks, set `in_review`, and if `babysit` is true start babysitting once per stack, at the
+   lowest PR the run pushed (new or update), on its pushed head; Mode `babysit` walks up from there,
+   so CI is awaited on each pushed head above it. When an update push moved a branch that has open
+   PRs above it outside the batch, rebase them (Rebases). Blockers or hotspots found before pushing →
+   human-stop: the tasks stay `tested` and nothing is pushed, so an update PR stays at its old
+   head. A non-fast-forward rejection is a human-stop too, but tech-lead has already pushed the
+   branches below it and lists each with its SHA: record each pushed update's SHA as its PR's
+   `headSha`, set those tasks `in_review`, start babysitting at the lowest of them if `babysit` is
+   true, and rebase the open PRs above it (Rebases); a pushed new branch has no PR yet and stays
+   `tested`. Each
+   blocker goes under Needs you with tech-lead's
    direction (filed on the board when `questionBoard` is true). The owner's answer routes per Owner
    answers: rework, re-spec, or approval to rerun the batch. NEEDS_SPEC (untested hotspots) → `needs_spec` for each named task, re-spec
    with its test cases, and the batch reruns once they are `tested` again. Not a linear stack → have the branches linearized, then rerun.
 5. **Auto-merge**: when `REPO.md` `autoMerge.maxMergeRisk` is set, merge the opened PRs that qualify.
 
-Skip tasks that already have a PR. One tech-lead run per batch.
+Skip a task whose open PR's recorded head equals its branch tip (step 1). One tech-lead run per
+batch. Tech-lead is the only agent that pushes a task's rework commits; the implementer commits
+locally, and the rework reaches its open PR only through an update run.
+
+**Recorded PR head**: `checkpoint.json` `openPRs.<PR>.headSha` is the PR's head commit SHA, a
+string; absent means unknown. Write it each time you learn the PR head moved: after tech-lead pushes
+(new or update), after a babysitter FIXED (the new SHA it reports), and after each rebase-agent
+rewrite of the PR's branch (Rebases). When it is absent for an open PR, fill it once from
+`gh pr view <n> --json headRefOid` before step 1 decides. The row's `branchTip` cannot stand in for
+it: simplify's new tips are recorded there before any push. Babysit's expected head SHA is this value.
 
 ### Auto-merge
 
@@ -782,8 +803,9 @@ Needs you with the reason.
 
 ### Rebases
 
-When a branch under an open stack moves, launch `code-factory:rebase` with the
-moved branch, its new tip, and the stack above it. Record new tips. Aborted
+When a branch under an open stack moves, including by a tech-lead update push, launch
+`code-factory:rebase` with the moved branch, its new tip, and the stack above it. Record new tips,
+and each rewritten PR branch's new tip as its `openPRs.<PR>.headSha` (Batch gate). Aborted
 branches go to rework or the human.
 
 ## Mode: `babysit <PR>`
@@ -803,12 +825,14 @@ Match the interval to CI duration (default 60s). When it exits:
 
 - Exit 0: GREEN. Record it, move to the next PR up the stack.
 - Anything else: launch one `code-factory:babysitter` with `FACTORY_DIR`,
-  `PROJECT_DIR`, the PR, the expected head SHA, and `checkpoint.json` `openPRs.<PR>.rerunTally`. On
-  its verdict:
+  `PROJECT_DIR`, the PR, the expected head SHA (`checkpoint.json` `openPRs.<PR>.headSha`, Batch
+  gate), and `checkpoint.json` `openPRs.<PR>.rerunTally`. On its verdict:
   - GREEN: as above (the failure had already been retried, or there were no checks).
-  - PENDING, RERAN, FIXED: persist the tally or log the fix and new SHA, then start `ci-wait.sh` again.
+  - PENDING, RERAN, FIXED: persist the tally or log the fix and new SHA (FIXED: record it as
+    `openPRs.<PR>.headSha`), then start `ci-wait.sh` again.
   - ESCALATE with a scoped defect tied to the diff: append a `## Rework` with the failing check, set the
-    task `in_review → rework`, relaunch the implementer. Restart babysitting after it clears the gates.
+    task `in_review → rework`, relaunch the implementer. The fix reaches the PR only through a
+    tech-lead update push (Batch gate); restart babysitting from that push, on the pushed head.
   - ESCALATE otherwise: stop and surface it to the user.
 
 On GREEN, merge the PR if it qualifies under Auto-merge. Otherwise never merge or un-draft.
