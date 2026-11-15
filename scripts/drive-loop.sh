@@ -56,7 +56,8 @@ fi
 # The manager lock (lock.sh) also excludes interactive /code-factory:manage sessions. Every pass
 # inherits CODE_FACTORY_LOCK_OWNER, so it re-enters this loop's lock instead of conflicting with it.
 # The lock is a lease: a background renewer keeps it alive while the loop runs.
-export CODE_FACTORY_LOCK_OWNER="drive-$(hostname)-$$-$(date +%s)"
+CODE_FACTORY_LOCK_OWNER="drive-$(hostname)-$$-$(date +%s)"
+export CODE_FACTORY_LOCK_OWNER
 lock_sh=$plugin_root/scripts/lock.sh
 if ! held=$(bash "$lock_sh" acquire "$project" drive-loop); then
   if $from_answer; then

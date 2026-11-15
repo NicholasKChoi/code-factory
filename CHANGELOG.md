@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CI lint and `commands.lint` run `shellcheck -S warning scripts/*.sh migrations/*.sh` (CI fails when shellcheck is missing; the local command skips it with a note). `scripts/drive-loop.sh` splits the declare-and-assign of `CODE_FACTORY_LOCK_OWNER`.
 - README.md and docs/guide.md document `/code-factory:managers`; docs/guide.md adds a Manager locks and
   the footer label section covering the lease lock, the managers table, taking over a lock, and the
   prompt-footer label. `commands/manage.md` names the footer label, not a status line, as the phase display.
