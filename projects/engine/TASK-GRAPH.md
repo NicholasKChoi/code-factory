@@ -18,5 +18,5 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-007 | ticket-lint accepts Type Docs | none | none | scripts | low | | | eng-007-ticket-lint-accept-docs-type | cd8b8a4b63a5fe6dcb6cafca81ae00626f2042c2 | integrated | | 31 | tickets/ENG-007-ticket-lint-accept-docs-type.md |
 | ENG-009 | Drive log totals the per-pass cost | none | none | scripts | standard | | | eng-009-drive-log-cost-totals | b0d189baaab12f6642e77a77f0b2f4ccee28a6c2 | integrated | 1 | 32 | tickets/ENG-009-drive-log-cost-totals.md |
 | ENG-010 | Add shellcheck to lint | none | none | | standard | | | eng-010-shellcheck-in-lint | e5e6c023ff534eac909d377cfea1836a15462130 | integrated | | 52 | tickets/ENG-010-shellcheck-in-lint.md |
-| ENG-011 | Name who pushes rework to an open PR | none | none | | high | | | eng-011-rework-push-owner | 35c8d2786b520dd283f924d3bf62ce25436c8e31 | in_progress | 1 | | tickets/ENG-011-rework-push-owner.md |
-| ENG-012 | Babysitter stages without git add -A | none | none | | low | | | eng-012-babysitter-no-git-add-all | | in_review | | 51 | tickets/ENG-012-babysitter-no-git-add-all.md |
+| ENG-011 | Name who pushes rework to an open PR | none | none | | high | | | eng-011-rework-push-owner | bb94e043e6ef7f9156282c1f0fde46766b5e1c4c | integrated | 1 | 53 | tickets/ENG-011-rework-push-owner.md |
+| ENG-012 | Babysitter stages without git add -A | none | none | | low | | | eng-012-babysitter-no-git-add-all | | integrated | | 51 | tickets/ENG-012-babysitter-no-git-add-all.md |

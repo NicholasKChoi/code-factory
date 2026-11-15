@@ -108,3 +108,11 @@ Required fixes:
 - [x] Start babysitting once per stack, at the lowest PR the run pushed (new or update), and let it walk up (commands/manage.md batch gate step 4).
 - [x] Replace the sentence at commands/manage.md:651-652 with: "If `babysit` is true, start babysitting (below) for each batch that opens or updates PRs, without blocking on it."
 - [x] Add a CHANGELOG note only if the behavior text there changes; rerun `commands.lint` and `commands.unit`.
+
+## Rework 2 - 2026-11-15 (review, text)
+
+Review 2 (reports/ENG-011-review-2.md) bounced tip 247e2c058dcbaa1ade838ccbab1d30f63d8aac69. Finding: `commands/manage.md:765-768` (text): after a non-fast-forward rejection the already-pushed update tasks stay `tested` with no babysitting, so step 1 skips them for good, CI never runs on the new head, and the task above cannot batch. Contradicts the diagram and criterion 6.
+
+Required fixes:
+- [ ] (text) In commands/manage.md, replace the sentence beginning "A non-fast-forward rejection is a human-stop too" with: "A non-fast-forward rejection is a human-stop too, but tech-lead has already pushed the branches below it and lists each with its SHA: record each pushed update's SHA as its PR's `headSha`, set those tasks `in_review`, start babysitting at the lowest of them if `babysit` is true, and rebase the open PRs above it (Rebases); a pushed new branch has no PR yet and stays `tested`." If CHANGELOG.md states this path, it must state the same facts.
+- [ ] Rebase the branch onto origin/main (0047ee1), resolving the CHANGELOG.md conflict by keeping both entries (mechanical; no change to the branch's own content).
