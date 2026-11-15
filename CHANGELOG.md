@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- README.md and docs/guide.md document `/code-factory:managers`; docs/guide.md adds a Manager locks and
+  the footer label section covering the lease lock, the managers table, taking over a lock, and the
+  prompt-footer label. `commands/manage.md` names the footer label, not a status line, as the phase display.
 - The drive loop's log (`reports/drive-<time>.md`) shows the running total of pass costs on each pass
   line and ends with the loop total (USD, at most 4 decimal places). A pass with no numeric cost adds
   nothing.

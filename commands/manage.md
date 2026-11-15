@@ -57,8 +57,8 @@ $L acquire $PROJECT_DIR <mode>
 - `phase` printing `NOT HELD` with no holder means this session's lease lapsed (the machine slept);
   acquire again. With a holder, another manager took over: stop as for `HELD`.
 
-Record what you are doing with `$L phase $PROJECT_DIR "<phase>"` whenever it changes; the Claude Code
-status line and `/code-factory:managers` show it. Phases are short: `reconcile`, `spec-gate SGS-012,SGS-013`,
+Record what you are doing with `$L phase $PROJECT_DIR "<phase>"` whenever it changes; the prompt-footer
+label from the plugin's hook and `/code-factory:managers` show it. Phases are short: `reconcile`, `spec-gate SGS-012,SGS-013`,
 `implement SGS-012`, `review SGS-012`, `acceptance SGS-012`, `batch gate SGS-012,SGS-013`,
 `babysit #41`, `rebase #41-#43`, `waiting on board Q3,Q4`, `plan M2`, `summary`. With several gates
 in flight, name what you are waiting on. Before the final summary, do the closing board check
