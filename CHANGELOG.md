@@ -3,6 +3,15 @@
 ## Unreleased
 
 - CI lint and `commands.lint` run `shellcheck -S warning scripts/*.sh migrations/*.sh` (CI fails when shellcheck is missing; the local command skips it with a note). `scripts/drive-loop.sh` splits the declare-and-assign of `CODE_FACTORY_LOCK_OWNER`.
+- A reworked task whose PR is already open now reaches that PR: the batch gate hands a `tested` task
+  whose branch tip differs from the PR's recorded head to tech-lead as an update, instead of
+  skipping it. Tech-lead pushes the branch (plain fast-forward, never force), creates no second PR,
+  and rewrites the whole PR body from the current diff; a blocker or untested hotspot pushes nothing.
+  The stack footer of every PR it writes lists every open PR in the dependency stack. The manager
+  records each PR's head in `checkpoint.json` `openPRs.<PR>.headSha` after tech-lead pushes, a
+  babysitter fix, and a rebase, restarts CI wait on an updated PR when `babysit` is true, and rebases open PRs above a
+  moved branch. Migration 006 (`stateVersion: 6`, not required) documents the key; a missing value
+  is filled from `gh pr view` on first read.
 - README.md and docs/guide.md document `/code-factory:managers`; docs/guide.md adds a Manager locks and
   the footer label section covering the lease lock, the managers table, taking over a lock, and the
   prompt-footer label. `commands/manage.md` names the footer label, not a status line, as the phase display.
