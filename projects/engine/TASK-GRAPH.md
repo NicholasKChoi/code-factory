@@ -15,5 +15,5 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-005 | Migration 005: convert task worktrees to clones | M1 | M1.5,M1.2 | scripts | high | ENG-003 | | | | spec_ready | | | tickets/ENG-005-migration-005-task-clones.md |
 | ENG-006 | Rewrite every checkout statement in agents, commands, pipelines, references, docs | M1 | M1.4,M1.3 | agents | high | ENG-003,ENG-004,ENG-005 | | | | spec_ready | | | tickets/ENG-006-rewrite-checkout-statements.md |
 | ENG-008 | Document /code-factory:managers and the footer hook | none | none | hook | low | ENG-007 | | | | spec_ready | | | tickets/ENG-008-document-managers-and-footer-hook.md |
-| ENG-007 | ticket-lint accepts Type Docs | none | none | scripts | low | | | eng-007-ticket-lint-accept-docs-type | cd8b8a4b63a5fe6dcb6cafca81ae00626f2042c2 | tested | | | tickets/ENG-007-ticket-lint-accept-docs-type.md |
+| ENG-007 | ticket-lint accepts Type Docs | none | none | scripts | low | | | eng-007-ticket-lint-accept-docs-type | cd8b8a4b63a5fe6dcb6cafca81ae00626f2042c2 | in_review | | 31 | tickets/ENG-007-ticket-lint-accept-docs-type.md |
 | ENG-009 | Drive log totals the per-pass cost | none | none | scripts | standard | | | eng-009-drive-log-cost-totals | cd89ba805569b963dfcde8fe8267450eb042d84f | tested | 1 | | tickets/ENG-009-drive-log-cost-totals.md |
