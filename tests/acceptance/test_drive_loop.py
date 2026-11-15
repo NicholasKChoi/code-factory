@@ -1,11 +1,13 @@
+import hashlib
 import json
 import os
 import re
+import shutil
 import stat
 import subprocess
 import unittest
 
-from fixture import PLUGIN_ROOT, TIMEOUT, Scratch
+from fixture import PLUGIN_ROOT, Scratch
 
 STUB = """#!/usr/bin/env python3
 import json, os, sys
@@ -30,7 +32,25 @@ if not step.get("no_result"):
 sys.exit(1 if step.get("failed") or step.get("no_result") else 0)
 """
 
+# Stands in for flock on the loop's PATH. After the first pass it runs, the loop's next flock is the
+# lock release that ends it; the first such call queues a rerun, once, so the loop's clean-exit block
+# finds the marker and hands off to a fresh loop.
+FLOCK_STUB = """#!/usr/bin/env python3
+import os, sys
+
+counter, marker = os.environ["STUB_COUNTER"], os.environ["STUB_RERUN"]
+done = os.path.join(os.path.dirname(counter), "handoff-queued")
+if os.path.exists(counter) and open(counter).read() == "1" and not os.path.exists(done):
+    open(done, "w").close()
+    open(marker, "w").close()
+os.execv(os.environ["REAL_FLOCK"], ["flock", *sys.argv[1:]])
+"""
+
+# The loop's lock renewer wakes every 20 s; a finished loop must close its output well before that.
+CAPTURE_TIMEOUT = 10
+
 CHANGED = {"changed": True}
+UNCHANGED = {}
 FAILED = {"failed": True}
 
 
@@ -82,17 +102,12 @@ class DriveLoopTest(unittest.TestCase):
             "CODE_FACTORY_DRIVE_DEBOUNCE": "0",
             **env,
         }
-        # Output goes to a file: the loop's lock renewer leaves a `sleep 20` holding an inherited
-        # pipe open, which would make a captured run wait for it.
-        out = os.path.join(s.root, "loop.out")
-        with open(out, "w") as f:
-            done = subprocess.run(
-                ["bash", os.path.join(PLUGIN_ROOT, "scripts/drive-loop.sh"), s.project],
-                cwd=s.code, env=env, stdout=f, stderr=subprocess.STDOUT, timeout=TIMEOUT)
-        with open(out) as f:
-            log = f.read().strip().splitlines()[-1]
-        with open(log) as f:
-            return done.returncode, f.read().splitlines()
+        done = subprocess.run(
+            ["bash", os.path.join(PLUGIN_ROOT, "scripts/drive-loop.sh"), s.project],
+            cwd=s.code, env=env, capture_output=True, text=True, timeout=CAPTURE_TIMEOUT)
+        out = done.stdout.strip().splitlines()
+        with open(out[-1]) as f:
+            return done.returncode, f.read().splitlines(), out
 
     @staticmethod
     def pass_totals(lines):
@@ -111,12 +126,30 @@ class DriveLoopTest(unittest.TestCase):
             with self.subTest(name):
                 s = Scratch()
                 self.addCleanup(s.cleanup)
-                got_code, lines = self.drive(s, steps, **env)
+                got_code, lines, _ = self.drive(s, steps, **env)
                 self.assertEqual(got_code, code)
                 if stop:
                     self.assertTrue(any(stop in line for line in lines), lines)
                 self.assertEqual(self.pass_totals(lines), totals)
                 self.assertEqual(self.final_total(lines), final)
+
+    def test_rerun_handoff_releases_output(self):
+        s = Scratch()
+        self.addCleanup(s.cleanup)
+        flock = os.path.join(s.root, "bin", "flock")
+        with open(flock, "w") as f:
+            f.write(FLOCK_STUB)
+        os.chmod(flock, os.stat(flock).st_mode | stat.S_IXUSR)
+        key = hashlib.sha1(s.project.encode()).hexdigest()[:16]
+        code, lines, out = self.drive(
+            s, [UNCHANGED, UNCHANGED],
+            REAL_FLOCK=shutil.which("flock"),
+            STUB_RERUN=os.path.join(s.root, "state", "code-factory", "drive-%s.rerun" % key))
+        self.assertIn("an answer arrived as the loop ended; starting again", out)
+        with open(os.path.join(s.root, "counter")) as f:
+            self.assertEqual(f.read(), "2")
+        self.assertEqual(code, 0)
+        self.assertEqual(len(self.pass_totals(lines)), 2, lines)
 
 
 if __name__ == "__main__":
