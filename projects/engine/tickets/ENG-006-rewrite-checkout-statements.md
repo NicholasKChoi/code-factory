@@ -113,3 +113,23 @@ none
 - Underspecified: design/M1.md's manage.md row now makes exit 5 (and `normal-shell:`) a handoff naming both `/code-factory:upgrade` and a `checkout.sh convert` rerun, because a worktree skipped after state reached version 5 gets nothing from an upgrade; the ticket named only the upgrade.
 - Changed: Scope item 2's legacy note, its `legacy worktree` and leftover-remove exit 5 wording, and the manage.md Checkouts criterion now carry both halves of the handoff. Nothing else changed.
 - Branch work: none exists yet; no work is lost.
+
+## Rework 1 - 2026-11-14 (review, text)
+
+Review (report `reports/ENG-006-review-1.md`) bounced tip 73ac991. Every blocking finding is a text fix; no other gate has run.
+
+### Findings
+
+1. `commands/manage.md:738-741` (text): the Simplify rebase-up brief uses a shell variable `$old` across commands; it is empty in the later command and the rebase would drop the upper branch's commits.
+2. `agents/review.md:28`, `agents/tech-lead.md:25-26` (text): a scratch clone has no local base branch, so `git diff <base>...HEAD` fails for an unstacked task when `<base>` is `main`.
+3. `commands/manage.md:453-454` (text): `checkout.sh remove` does not refuse a task checkout (it deletes it, exit 0); its exit 2 cases differ.
+
+### Required fixes
+
+- [x] manage.md Simplify bullet: replace "record the old tip with `old=$(git -C <upper checkout> rev-parse <lower branch>)` (before the fetch, which overwrites it), run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh fetch "$PROJECT_DIR" <upper checkout> <lower branch>`, then `git -C <upper checkout> rebase --onto <lower branch> $old <upper branch>`." with "record the old tip, the SHA that `git -C <upper checkout> rev-parse <lower branch>` prints (before the fetch, which overwrites it), run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh fetch "$PROJECT_DIR" <upper checkout> <lower branch>`, then `git -C <upper checkout> rebase --onto <lower branch> <old tip SHA> <upper branch>` with that SHA written out (a shell variable does not survive from one command to the next)."
+- [x] review.md:28: replace "Work in that scratch. Diff: `git diff <base>...HEAD`." with "Work in that scratch. Diff: `git diff <base>...HEAD`, where `<base>` is the dependency branch when stacked, else `origin/<baseBranch>` (the scratch has no local base branch)."
+- [x] tech-lead.md:26: replace "where a dependency base is its local branch name." with "where a dependency base is its local branch name and the base branch is `origin/<baseBranch>`."
+- [x] manage.md:453-454: replace "exit 2 is a refused target (a task checkout, an untagged clone, or a dir holding checkouts)" with "exit 2 is a refused target (an untagged clone, a dir holding checkouts, a non-directory, or a path inside another checkout)".
+- [x] Optional non-blocking: rewrap `pipelines/debug.md:33` to about 100 columns; docs/guide.md:139 reword to "the review, suite, and tech-lead gates work in throwaway scratch checkouts they remove after their reports".
+
+Branch tip passed by earlier gates: none. Review reruns in delta mode from the new tip.
