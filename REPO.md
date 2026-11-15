@@ -65,7 +65,7 @@ criticalPaths:
                                   #   symbols: [tick, schedule]
                                   #   why: event loop; ordering decides every result
 
-babysit: false                    # watch CI on opened PRs, rerun flakes, push mechanical fixes;
+babysit: true                     # watch CI on opened PRs, rerun flakes, push mechanical fixes;
                                   #   false leaves CI on open PRs entirely to humans
 
 models: {}                        # per-repo model overrides (manage.md "Risk and model choice"):
