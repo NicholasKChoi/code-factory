@@ -53,6 +53,9 @@ criticalPaths:
     why: rewrites every user's state dir on upgrade
   - path: bot/sync.py
     why: carries owner answers from Discord into QUESTIONS.md; a lost answer stalls a project
+  - path: scripts/checkout.sh
+    symbols: [read_rows, judge_checkout, clear_scratch_path]
+    why: clean and scratch bulk-remove checkouts; a defect deletes a live task checkout or another project's work
                                   # code whose change makes a ticket high risk (strongest model, full
                                   #   gates) and a PR at least medium merge risk. Keep it short: name
                                   #   the functions and types where a defect silently changes results.
@@ -113,7 +116,10 @@ prAuthor: "@me"
 ## CI behavior
 
 `.github/workflows/ci.yml` runs lint (`bash -n`, `py_compile`, `shellcheck -S warning`), unit, and
-acceptance; CI fails when shellcheck is missing. The owner works directly on `main` (CLAUDE.md).
+acceptance (about 1 minute); CI fails when shellcheck is missing. The runner's git is newer than the
+sandbox's 2.43: since git 2.48 a fetch creates `refs/remotes/origin/HEAD`, so a test that lists a clone's
+refs filters to the refs it pins. The owner still works directly on `main` (CLAUDE.md); factory tickets
+go through PRs.
 
 ## Tooling gaps
 
@@ -142,7 +148,10 @@ in a venv; the sandbox lacks `python3-venv`).
 Paths: `agents/**`, `commands/**`, `pipelines/**`, `references/**`. Design doc: `docs/guide.md`.
 
 - Trace each new step to who runs it (manager, which agent, which script) and what it reads and
-  writes; a step that reads a file no one writes, or a status no one sets, is a gap.
+  writes; a step that reads a file no one writes, or a status no one sets, is a gap. So is a step that
+  uses an input its launch or checkout does not provide (`PROJECT_DIR`, a branch, a local ref, a shell
+  variable from an earlier command): check every launcher of that agent (manage.md, init.md,
+  pipelines/) and what a fresh clone or scratch holds.
 - Check the step works in a sandboxed, headless drive pass: no question dialogs where the board is
   the channel, no writes outside the repo, nothing that needs `.git/worktrees` writable.
 
@@ -156,6 +165,10 @@ Paths: `scripts/**`, `migrations/**`. Acceptance cases: `tests/acceptance/test_<
 - For anything that runs under systemd or from the bot, check it does not rely on the login
   shell's PATH or environment.
 - Staging uses `git add -u` or explicit paths, never `-A`, in the code repo (sandbox dotfile mounts).
+- For each destructive step (`rm -rf`, `reset --hard`, a forced fetch, checkout, or move over files),
+  list every command whose output decides it and check that a failure of each one stops the step with
+  a non-zero exit: no `|| true`, no `grep -c` or empty-output test standing in for an exit status, and
+  `wait $!` after a process substitution. Report every site in one round.
 
 ### Bot
 
