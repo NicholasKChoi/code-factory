@@ -89,6 +89,21 @@ class DiscoveryTest(ScratchCase):
         self.s.stub_gh(stdout="7")
         self.assertEqual(self.due(), (0, ["standalone"]))
 
+    def test_only_standalone_is_due_early_for_a_newer_issue(self):
+        self.s.stub_gh(stdout="7")
+        pusher = os.path.join(self.s.root, "pusher")
+        self.s.git("clone", "-q", self.s.origin, pusher, cwd=self.s.root)
+        for scanner, early in (("milestone", False), ("docs", False), ("standalone", True)):
+            with self.subTest(scanner):
+                self.set_interval(**{name: "24h" if name == scanner else "" for name in SCANNERS})
+                self.assertEqual(self.record(scanner, "issue=5").returncode, 0)
+                if scanner == "docs":
+                    recorded = self.read_state()["docs"]["sha"]
+                    advanced = self.s.commit(pusher, "docs.txt", "more\n", "advance")
+                    self.s.git("push", "-q", "origin", "main", cwd=pusher)
+                    self.assertNotEqual(advanced, recorded)
+                self.assertEqual(self.due(), (0, [scanner]) if early else (1, []))
+
     def test_standalone_not_early_for_an_older_issue_or_failing_gh(self):
         self.only("standalone")
         self.assertEqual(self.record("standalone", "issue=5").returncode, 0)
