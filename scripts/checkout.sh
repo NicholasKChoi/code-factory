@@ -140,8 +140,8 @@ die_legacy() { die 5 "legacy worktree at $1; run /code-factory:upgrade, or rerun
 walk_checkouts() {
   local dir=$1 e
   local -a entries=()
-  while IFS= read -r -d '' e; do entries+=("$e"); done \
-    < <(find "$dir" -mindepth 1 -maxdepth 1 -print0 | LC_ALL=C sort -z)
+  mapfile -d '' -t entries < <(find "$dir" -mindepth 1 -maxdepth 1 -print0 2>/dev/null | LC_ALL=C sort -z)
+  wait $! || die 1 "cannot list $dir"
   for e in "${entries[@]}"; do
     [[ -L $e || ! -d $e ]] && continue
     [[ $dir == "$root" && ${e##*/} == .tmp-* ]] && continue
@@ -460,7 +460,7 @@ cmd_fetch() {
 cmd_remove() {
   (( $# == 2 )) || usage
   load_context "$1"
-  local name=$2 path=$root/$2 bad
+  local name=$2 path=$root/$2 bad found
   valid_branch "$name" || valid_scratch_name "$name" || die 2 "bad name $name"
   if bad=$(blocked_ancestor "$name"); then die 2 "not a directory: $bad"; fi
   refuse_inside_checkout "$name"
@@ -473,7 +473,8 @@ cmd_remove() {
     legacy) die_legacy "$path" ;;
     untagged) die 2 "untagged clone $path" ;;
     plain)
-      [[ -z $(walk_checkouts "$path" | head -1) ]] || die 2 "$path holds checkouts"
+      found=$(walk_checkouts "$path") || exit 1
+      [[ -z $found ]] || die 2 "$path holds checkouts"
       ;;
   esac
   rm -rf -- "$path" 2>/dev/null || die 1 "could not remove $path"
