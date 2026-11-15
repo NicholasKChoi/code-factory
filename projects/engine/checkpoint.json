@@ -1,6 +1,9 @@
 {
   "openPRs": {},
-  "retro": {},
+  "retro": {
+    "lastRun": "2026-11-15",
+    "sha": "0941f1e"
+  },
   "milestone": {
     "id": "M1",
     "step": "delivery",
