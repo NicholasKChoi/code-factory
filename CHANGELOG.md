@@ -34,7 +34,9 @@
   remove after their report, and the manager runs `checkout.sh clean` at the start of `run`,
   `drive`, and `babysit`. common.md's `Worktree safety` section is now `Checkouts`. tech-lead diffs
   and pushes the batch's branches from its own scratch checkout with a plain `git push`, and never
-  force-pushes.
+  force-pushes. The discovery scanner takes an optional `PROJECT_DIR`, which the manager passes, and
+  makes its lint-drift scratch checkout under it. `/code-factory:init`'s first discovery passes none,
+  so that `standalone` run skips the lint-drift check and says so in its report.
 - `tests/acceptance/` gains cases for `lock.sh` (owners, lease lapse, `--force`, drive-pass release,
   exit codes), `graph.sh` (get, set, add, list, archive and its dependency refusal, rejected
   values), and `discovery.sh` (`due` intervals, the `docs` base-moved rule, the `standalone`
