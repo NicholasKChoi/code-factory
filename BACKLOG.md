@@ -15,7 +15,6 @@
 - scripts/discovery.sh: no acceptance test checks that only `standalone` can be due early (a `milestone` scanner with a new issue must not be). Source: ENG-002 review 3.
 - design/M1.md `remove` table has no row for a path inside a checkout; ENG-003 rework makes it exit 2 `inside checkout <ancestor>`. Add the row (and the exit-2 case for an absolute or `.`/`..` `worktreeRoot`) so `scratch` and `clean` state it the same way. Source: ENG-003 review 1.
 - scripts/checkout.sh: git calls not wrapped in `git_q` (e.g. `update-ref --stdin`) print git's own unprefixed error before the prefixed `failed:` line, and the trap after a `git_q` failure reads `failed: return 1`. Source: ENG-003 implementer 2.
-- scripts/checkout.sh: `die_legacy` tells the user to rerun `checkout.sh convert`, a subcommand that does not exist. Source: ENG-003 simplify pass.
 - scripts/checkout.sh: `fetch_origin` sets neither `GIT_TERMINAL_PROMPT=0` nor ssh `BatchMode`, so a credentials prompt can hang a headless agent. Do it in the ticket that switches prompts to `checkout.sh`. Source: ENG-003 tech-lead.
 - scripts/graph.sh: `list` with no columns exits 1 ("unknown column: ") though the usage header says columns are optional; test_list_without_columns_prints_ids is an expected failure. Source: ENG-002 tech-lead.
 - tech-lead and rebase agents call `gh pr edit`, which fails here on the GraphQL "Projects (classic)" deprecation error; they fall back to `gh api -X PATCH repos/<repo>/pulls/<n> -F body=@file`. Make that the documented path. Source: ENG-002/003/009 tech-lead.
