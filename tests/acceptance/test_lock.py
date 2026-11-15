@@ -145,6 +145,7 @@ class LockExitCodeTest(LockCase):
     def test_exit_codes(self):
         project = self.s.project
         cases = [
+            ("release of a missing lock", ALICE, ("release", project), 0),
             ("acquire without owner", NOBODY, ("acquire", project, "build"), 2),
             ("phase without owner", NOBODY, ("phase", project, "x"), 2),
             ("release without owner", NOBODY, ("release", project), 2),
@@ -153,12 +154,11 @@ class LockExitCodeTest(LockCase):
             ("renew without owner argument", ALICE, ("renew",), 2),
             ("unknown command", ALICE, ("bogus",), 2),
             ("acquire with an owner", ALICE, ("acquire", project, "build"), 0),
-            ("release of a missing lock", ALICE, ("release", project), 0),
         ]
         for name, owner, args, code in cases:
             with self.subTest(name):
                 self.assertEqual(self.lock(owner, *args).returncode, code)
-        self.assertEqual(len(self.lock_files()), 0)
+        self.assertEqual(self.read_lock()["owner"], "alice")
 
 
 if __name__ == "__main__":
