@@ -94,7 +94,8 @@ class DiscoveryTest(ScratchCase):
         self.assertEqual(self.record("standalone", "issue=5").returncode, 0)
         self.s.stub_gh(stdout="7")
         self.assertEqual(self.due(), (0, ["standalone"]))
-        for name, stub in (("issue at the mark", {"stdout": "5"}),
+        for name, stub in (("older issue", {"stdout": "3"}),
+                           ("issue at the mark", {"stdout": "5"}),
                            ("gh fails", {"stdout": "7", "code": 1})):
             with self.subTest(name):
                 self.s.stub_gh(**stub)
