@@ -674,7 +674,7 @@ already shows open for the same action. On an answer, or once its condition clea
 instead runs each pass as a new headless `drive once` session (`claude -p`, Sonnet by default), since all
 state lives in files. It stops after a pass that changes none of the graph, the board, and
 `checkpoint.json` `milestone` (a terminal pick changes none of them), at a cap of
-20 passes, and logs each pass's session, cost, and headline to `reports/drive-<time>.md`. When
+20 passes, and logs each pass's session, cost, and headline, with the running cost total and the loop total at the end, to `reports/drive-<time>.md`. When
 code-factory is not installed, it loads its own plugin with `--plugin-dir`. A failed pass (CLI error,
 error result, or `/code-factory:manage` not loaded) never counts as unchanged: it is retried once, and
 a second failure, or a missing plugin, stops the loop with exit 1. Only one loop
