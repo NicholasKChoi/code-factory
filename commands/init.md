@@ -180,8 +180,8 @@ Run the `docs` and `standalone` discovery scanners once, as a baseline of the re
 (`${CLAUDE_PLUGIN_ROOT}/pipelines/discovery.md`, First runs): launch both `code-factory:discovery`
 agents in parallel, then follow its steps 2 and 3. No project exists yet, so the launches pass no
 `PROJECT_DIR`: the `standalone` scanner skips its lint-drift check and its report says why. Run both
-whether or not REPO.md `discovery` sets an interval for them. Skip a scanner the owner turned off (`""`) only if they say so now. The milestone
-scanner waits for a project's interview. Commit (`code-factory: first discovery`) and push if
+whether or not REPO.md `discovery` sets an interval for them. Skip a scanner the owner turned off
+(`""`) only if they say so now. The milestone scanner waits for a project's interview. Commit (`code-factory: first discovery`) and push if
 `pushState` is true.
 
 Show the items each scanner filed, grouped by recommended pipeline. They are triaged at the first

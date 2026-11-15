@@ -753,7 +753,8 @@ help either.
    block the batch.
 4. **Tech-lead**: exactly one `code-factory:tech-lead` with the batch as `<first id>-<last id>` (its
    scratch is `tech-lead-<first id>-<last id>`), the task-to-branch-to-base list, and each task's risk. When every task is `low`, launch it on `sonnet` (it runs its reduced check). No
-   blockers → record each PR on its row, set `in_review`, start babysitting the bottom PR if `babysit` is true. Blockers →
+   blockers → record each PR on its row, set `in_review`, start babysitting the bottom PR if
+   `babysit` is true. Blockers →
    human-stop: the tasks stay `tested`, and each blocker goes under Needs you with tech-lead's
    direction (filed on the board when `questionBoard` is true). The owner's answer routes per Owner
    answers: rework, re-spec, or approval to rerun the batch. NEEDS_SPEC (untested hotspots) → `needs_spec` for each named task, re-spec
