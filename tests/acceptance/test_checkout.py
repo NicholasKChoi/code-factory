@@ -472,8 +472,9 @@ class GitStderrTest(CheckoutCase):
                 self.assertIn(name, failed[0])
                 self.assertNotIn("return 1", done.stderr)
 
-    def test_failure_at_either_end_of_the_origin_ref_drop_fails_the_command(self):
-        for pattern in (" update-ref --no-deref --stdin", " for-each-ref --format=delete "):
+    def test_failure_in_the_clone_ref_steps_fails_the_command(self):
+        for pattern in (" update-ref --no-deref --stdin", " for-each-ref --format=delete ",
+                        " for-each-ref --format=%(refname:short) refs/heads/"):
             with self.subTest(pattern=pattern):
                 self.noisy_git(pattern)
                 done = self.task("eng-9", "origin/main")
@@ -482,52 +483,47 @@ class GitStderrTest(CheckoutCase):
                 self.assertEqual(self.tmp_left(), [])
                 self.assertFalse(os.path.exists(self.p("eng-9")))
 
-    def test_failing_branch_listing_in_clone_fails_the_command(self):
-        self.noisy_git(" for-each-ref --format=%(refname:short) refs/heads/")
-        done = self.task("eng-9", "origin/main")
-        self.assert_exit(done, 1)
-        self.assert_raw_prefixed(done)
-        self.assertEqual(self.tmp_left(), [])
-        self.assertFalse(os.path.exists(self.p("eng-9")))
+    def test_failing_reads_print_only_prefixed_lines(self):
+        def dirty_status(b, path, created):
+            self.rebase_origin(b, created, "h.txt", "h\n")
+            open(os.path.join(path, "f.txt"), "w").write("dirty edit\n")
 
-    def test_failing_status_read_is_prefixed(self):
-        self.rebase_origin("eng-1", self.created, "h.txt", "h\n")
-        open(os.path.join(self.path, "f.txt"), "w").write("dirty edit\n")
-        self.noisy_git(" status ")
-        done = self.task("eng-1")
-        self.assert_exit(done, 1)
-        self.assert_raw_prefixed(done)
+        def dir_in_the_way(b, path, created):
+            self.advance_origin(b, "foo", "file\n")
+            os.makedirs(os.path.join(path, "foo"))
 
-    def test_failing_diff_read_is_prefixed(self):
-        self.advance_origin("eng-1", "foo", "file\n")
-        os.makedirs(os.path.join(self.path, "foo"))
-        self.noisy_git(" diff -z ")
-        done = self.task("eng-1")
-        self.assert_exit(done, 1)
-        self.assert_raw_prefixed(done)
+        def tracked_file_clash(b, path, created):
+            self.advance_origin(b, "g.txt", "from origin\n")
+            open(os.path.join(path, "g.txt"), "w").write("mine")
 
-    def test_failing_ls_files_tracked_check_is_prefixed(self):
-        self.advance_origin("eng-1", "g.txt", "from origin\n")
-        open(os.path.join(self.path, "g.txt"), "w").write("mine")
-        self.noisy_git(" ls-files -- ")
-        self.assert_raw_prefixed(self.task("eng-1"))
+        def untracked_dir_in_the_way(b, path, created):
+            self.rebase_origin(b, created, "foo", "file\n")
+            os.makedirs(os.path.join(path, "foo"))
+            open(os.path.join(path, "foo", "x"), "w").write("precious")
 
-    def test_failing_ls_files_others_read_is_prefixed(self):
-        self.rebase_origin("eng-1", self.created, "foo", "file\n")
-        os.makedirs(os.path.join(self.path, "foo"))
-        open(os.path.join(self.path, "foo", "x"), "w").write("precious")
-        self.noisy_git(" ls-files --others ")
-        done = self.task("eng-1")
-        self.assert_exit(done, 1)
-        self.assert_raw_prefixed(done)
+        def local_commit(b, path, created):
+            self.advance_origin(b)
+            self.s.commit(path, "l.txt", "l\n", "local")
 
-    def test_failing_cherry_read_is_prefixed(self):
-        self.advance_origin("eng-1")
-        self.s.commit(self.path, "l.txt", "l\n", "local")
-        self.noisy_git(" cherry ")
-        done = self.task("eng-1")
-        self.assert_exit(done, 1)
-        self.assert_raw_prefixed(done)
+        rows = (
+            ("status", dirty_status, " status ", 1),
+            ("diff", dir_in_the_way, " diff -z ", 1),
+            ("ls-files tracked", tracked_file_clash, " ls-files -- ", None),
+            ("ls-files others", untracked_dir_in_the_way, " ls-files --others ", 1),
+            ("cherry", local_commit, " cherry ", 1),
+        )
+        for n, (name, setup, pattern, code) in enumerate(rows):
+            with self.subTest(call=name):
+                branch = f"read-{n}"
+                self.push_branch(branch)
+                self.ok(self.task(branch))
+                path = self.p(branch)
+                setup(branch, path, self.head(path))
+                self.noisy_git(pattern)
+                done = self.task(branch)
+                if code is not None:
+                    self.assert_exit(done, code)
+                self.assert_raw_prefixed(done)
 
     def test_failing_merge_base_probe_still_leads_to_the_cherry_check(self):
         new = self.rebase_origin("eng-1", self.created, "h.txt", "h\n")

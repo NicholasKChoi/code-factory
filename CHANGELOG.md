@@ -20,7 +20,6 @@
 - Tech-lead and rebase edit PR bodies and bases with `gh api -X PATCH repos/<repo>/pulls/<n>` (`-F body=@<file>`, `-f base=<parent>`) instead of `gh pr edit`, which fails on gh versions that query classic Projects. Rebase reads the current body with `gh pr view <n> --json body --jq .body` before replacing the stack footer.
 - `graph.sh <file> list` with no columns prints the ids and exits 0; it used to fail with `unknown column: `.
 - `scripts/checkout.sh` failures print only `checkout.sh:`-prefixed lines: git's stderr from the origin-ref drop, the branch listing, and the status, diff, ls-files, cherry, merge-base, symbolic-ref, and git-common-dir reads is now prefixed too. The `checkout.sh: failed:` line names the git call that failed (`failed: git clone ...`) instead of `failed: return 1`.
-
 - CI lint and `commands.lint` run `shellcheck -S warning scripts/*.sh migrations/*.sh` (CI fails when shellcheck is missing; the local command skips it with a note). `scripts/drive-loop.sh` splits the declare-and-assign of `CODE_FACTORY_LOCK_OWNER`.
 - A reworked task whose PR is already open now reaches that PR: the batch gate hands a `tested` task
   whose branch tip differs from the PR's recorded head to tech-lead as an update, instead of
