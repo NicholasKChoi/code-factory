@@ -35,6 +35,8 @@ exemplars:
     shows: bash wrapper with usage header, set -euo pipefail, python heredoc for parsing
   - path: migrations/003-discovery.md
     shows: a state migration that adds a REPO.md block
+  - path: tests/acceptance/test_lock.py
+    shows: ScratchCase; table cases over one script's exit codes
                                   # canonical files agents copy the shape of, one per kind: a unit
                                   #   test, an acceptance spec, the shared fakes/fixtures module, a
                                   #   typical handler. Drafted by init, kept current by retro.
