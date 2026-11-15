@@ -8,7 +8,9 @@
   skipping it. Tech-lead pushes the branch (plain fast-forward, never force), creates no second PR,
   and rewrites the whole PR body from the current diff; a blocker or untested hotspot pushes nothing.
   A non-fast-forward rejection stops the batch, and tech-lead reports each branch it already pushed
-  with its SHA. The stack footer of every PR it writes lists every open PR in the dependency stack.
+  with its SHA; the manager records each pushed update's SHA, sets those tasks `in_review`, starts
+  babysitting at the lowest of them when `babysit` is true, and rebases the open PRs above; a pushed
+  new branch has no PR yet and stays `tested`. The stack footer of every PR it writes lists every open PR in the dependency stack.
   The manager records each PR's head in `checkpoint.json` `openPRs.<PR>.headSha` after tech-lead
   pushes, a babysitter fix, and a rebase, rebases open PRs above a moved branch, and, when `babysit`
   is true, starts babysitting once per stack at the lowest PR the run pushed. `drive` babysits

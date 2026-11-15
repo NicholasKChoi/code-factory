@@ -764,7 +764,9 @@ help either.
    human-stop: the tasks stay `tested` and nothing is pushed, so an update PR stays at its old
    head. A non-fast-forward rejection is a human-stop too, but tech-lead has already pushed the
    branches below it and lists each with its SHA: record each pushed update's SHA as its PR's
-   `headSha` and rebase the open PRs above it (Rebases); a pushed new branch has no PR yet. Each
+   `headSha`, set those tasks `in_review`, start babysitting at the lowest of them if `babysit` is
+   true, and rebase the open PRs above it (Rebases); a pushed new branch has no PR yet and stays
+   `tested`. Each
    blocker goes under Needs you with tech-lead's
    direction (filed on the board when `questionBoard` is true). The owner's answer routes per Owner
    answers: rework, re-spec, or approval to rerun the batch. NEEDS_SPEC (untested hotspots) → `needs_spec` for each named task, re-spec
