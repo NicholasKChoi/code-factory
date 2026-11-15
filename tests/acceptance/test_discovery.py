@@ -1,0 +1,122 @@
+import json
+import os
+import re
+import unittest
+
+from fixture import ScratchCase
+
+SCANNERS = ("docs", "standalone", "milestone")
+
+
+class DiscoveryTest(ScratchCase):
+    def setUp(self):
+        super().setUp()
+        self.state_file = os.path.join(self.s.factory, "discovery.json")
+
+    def set_interval(self, **intervals):
+        path = os.path.join(self.s.factory, "REPO.md")
+        with open(path) as f:
+            text = f.read()
+        for scanner, value in intervals.items():
+            text, n = re.subn(rf'(?m)^(  {scanner}:)\s*\S+', rf'\1 "{value}"', text, count=1)
+            self.assertEqual(n, 1, scanner)
+        with open(path, "w") as f:
+            f.write(text)
+
+    def only(self, *scanners):
+        self.set_interval(**{name: "" for name in SCANNERS if name not in scanners})
+
+    def due(self):
+        done = self.s.run("scripts/discovery.sh", "due", self.s.factory)
+        return done.returncode, done.stdout.split()
+
+    def record(self, *args):
+        return self.s.run("scripts/discovery.sh", "record", self.s.factory, *args)
+
+    def read_state(self):
+        with open(self.state_file) as f:
+            return json.load(f)
+
+    def backdate(self, scanner, seconds=2 * 86400):
+        state = self.read_state()
+        state[scanner]["at"] -= seconds
+        with open(self.state_file, "w") as f:
+            json.dump(state, f)
+
+    def test_every_scanner_is_due_without_state(self):
+        self.assertFalse(os.path.exists(self.state_file))
+        self.assertEqual(self.due(), (0, list(SCANNERS)))
+
+    def test_empty_interval_is_never_due(self):
+        for scanner in SCANNERS:
+            with self.subTest(scanner):
+                self.set_interval(**{name: "" if name == scanner else "24h" for name in SCANNERS})
+                code, printed = self.due()
+                self.assertEqual(code, 0)
+                self.assertEqual(printed, [o for o in SCANNERS if o != scanner])
+
+    def test_all_intervals_empty_exits_1(self):
+        self.only()
+        self.assertEqual(self.due(), (1, []))
+
+    def test_interval_not_yet_passed_is_not_due_until_backdated(self):
+        self.only("milestone")
+        self.assertEqual(self.due(), (0, ["milestone"]))
+        self.assertEqual(self.record("milestone").returncode, 0)
+        self.assertEqual(self.due(), (1, []))
+        self.backdate("milestone", 8 * 86400)
+        self.assertEqual(self.due(), (0, ["milestone"]))
+
+    def test_docs_waits_for_the_base_to_advance(self):
+        self.only("docs")
+        self.assertEqual(self.record("docs").returncode, 0)
+        recorded = self.read_state()["docs"]["sha"]
+        self.assertEqual(recorded, self.s.git("rev-parse", "origin/main"))
+        self.backdate("docs")
+        self.assertEqual(self.due(), (1, []))
+
+        pusher = os.path.join(self.s.root, "pusher")
+        self.s.git("clone", "-q", self.s.origin, pusher, cwd=self.s.root)
+        advanced = self.s.commit(pusher, "docs.txt", "more\n", "advance")
+        self.s.git("push", "-q", "origin", "main", cwd=pusher)
+        self.assertNotEqual(advanced, recorded)
+        self.assertEqual(self.due(), (0, ["docs"]))
+
+    def test_standalone_is_due_early_for_a_newer_issue(self):
+        self.only("standalone")
+        self.assertEqual(self.record("standalone", "issue=5").returncode, 0)
+        self.assertEqual(self.due(), (1, []))
+        self.s.stub_gh(stdout="7")
+        self.assertEqual(self.due(), (0, ["standalone"]))
+
+    def test_standalone_not_early_for_an_older_issue_or_failing_gh(self):
+        self.only("standalone")
+        self.assertEqual(self.record("standalone", "issue=5").returncode, 0)
+        self.s.stub_gh(stdout="7")
+        self.assertEqual(self.due(), (0, ["standalone"]))
+        for name, stub in (("issue at the mark", {"stdout": "5"}),
+                           ("gh fails", {"stdout": "7", "code": 1})):
+            with self.subTest(name):
+                self.s.stub_gh(**stub)
+                self.assertEqual(self.due(), (1, []))
+
+    def test_record_stamps_at_and_sha_and_merges_marks(self):
+        self.assertEqual(self.record("standalone", "issue=5", "note=a=b").returncode, 0)
+        entry = self.read_state()["standalone"]
+        self.assertEqual(entry["sha"], self.s.git("rev-parse", "origin/main"))
+        self.assertGreater(entry["at"], 0)
+        self.assertEqual(entry["marks"], {"issue": "5", "note": "a=b"})
+        self.assertEqual(self.record("standalone", "issue=9").returncode, 0)
+        self.assertEqual(self.read_state()["standalone"]["marks"], {"issue": "9", "note": "a=b"})
+        self.assertNotIn("docs", self.read_state())
+
+    def test_record_rejects_bad_input_without_writing_state(self):
+        for name, args in (("unknown scanner", ("bogus",)),
+                           ("mark without =", ("docs", "issue"))):
+            with self.subTest(name):
+                self.assertNotEqual(self.record(*args).returncode, 0)
+                self.assertFalse(os.path.exists(self.state_file))
+
+
+if __name__ == "__main__":
+    unittest.main()
