@@ -64,19 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q37
-
-## Q32: Merge PRs #54-#62 (all green, draft)? Run: gh pr ready N && gh pr merge N --squash --admin from a normal shell, or allow it
-kind: handoff
-blocks: ENG-013 (Drive loop renewer releases stdout and stderr), ENG-014 (Test that only standalone can be due early), ENG-016 (checkout.sh prefixes every git error), ENG-017 (graph.sh list without columns), ENG-020 (Name the gh api PATCH fallback for PR edits), ENG-021 (Push with an HTTPS fallback), ENG-022 (common.md: PROJECT_DIR optional for discovery), ENG-023 (Wrap long lines in init and manage), ENG-026 (gitattributes union merge for CHANGELOG)
-options: A) Done | B) Not now
-recommendation: A: low-risk, CI green; review #62 first
-thread: 1571666443123163247
-
-Auto-merge (maxMergeRisk high) was denied by the permission classifier in the headless pass, so nothing merged. All 9 PRs are draft with green CI; #62 (ENG-021 HTTPS push fallback) is merge risk high, the rest low.
-- Merge bottom-up is unnecessary: all base on main. Expect CHANGELOG.md conflicts after the first merges; #57 (union merge rule) first helps only locally, not on GitHub.
-
-### Answer
+next: Q38
 
 ## Q33: Triage: Backlog triage skipped in drive passes (#49)
 kind: decision
@@ -90,26 +78,14 @@ Discovery found this backlog item (see BACKLOG.md and discovery/standalone-2026-
 
 ### Answer
 
-## Q34: Triage: Close source GitHub issues on merge (#46)
-kind: decision
-blocks: none
-options: A) standalone bug | B) standalone chore | C) debug | D) milestone | E) docs | F) drop
-recommendation: standalone chore: standard
-research: discovery/standalone-2026-11-15-2.md
-thread: 1571666807000014959
+## Q37: Merge #55-#62 from a normal shell (classifier blocked the merge)
+kind: handoff
+blocks: ENG-014 (Test that only standalone can be due early), ENG-016 (checkout.sh prefixes every git error), ENG-017 (graph.sh list without columns), ENG-020 (Name the gh api PATCH fallback for PR edits), ENG-021 (Push with an HTTPS fallback), ENG-022 (common.md: PROJECT_DIR optional for discovery), ENG-023 (Wrap long lines in init and manage), ENG-026 (gitattributes union merge for CHANGELOG)
+options: A) Done | B) Not now
+recommendation: A: owner approved; CI green
 
-Discovery found this backlog item (see BACKLOG.md and discovery/standalone-2026-11-15-2.md).
-
-### Answer
-
-## Q35: Triage: Backlog intake match by file and symbol (#48)
-kind: decision
-blocks: none
-options: A) standalone bug | B) standalone chore | C) debug | D) milestone | E) docs | F) drop
-recommendation: standalone chore: standard
-research: discovery/standalone-2026-11-15-2.md
-thread: 1571666809353146594
-
-Discovery found this backlog item (see BACKLOG.md and discovery/standalone-2026-11-15-2.md).
+Merge PRs #55-#62: owner said "Just merge" on the board; gh pr ready/merge was blocked by the auto-mode classifier after #54 merged. Run from a normal shell:
+- for n in 55 56 57 58 59 60 61 62; do gh pr ready $n && gh pr merge $n --squash --admin; done
+Expect CHANGELOG.md conflicts after the first merges; rebase the PR branch if one appears. Q32 answered "Just merge"; delete Q32 once merged.
 
 ### Answer
