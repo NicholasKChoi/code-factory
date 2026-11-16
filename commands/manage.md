@@ -831,8 +831,8 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
 6. **Intake**: Backlog intake, once, after the reconcile.
 7. **End**: the pick is not re-evaluated after the reconcile, even when 0.1 added a row. The pass
    ends on **milestone close** through the same Final summary order (its handoff filing, `ended` line,
-   commit, and release) and retro handoff as a pass with no candidate. The next milestone still does not start before the retro, and the retro still
-   never runs inside a drive pass.
+   commit, and release) and retro handoff as a pass with no candidate. The next milestone still does
+   not start before the retro, and the retro still never runs inside a drive pass.
 
 ### Fresh-session loop
 
