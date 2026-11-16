@@ -667,7 +667,8 @@ One pass over every gate, in this order, launching each gate's eligible tasks in
 3. review on `needs_review`.
 4. acceptance-test on `reviewed`.
 5. Batch gate on any batch of `tested` tasks whose dependencies are each in the batch, `integrated`,
-   or, for an update task, a base-only branch (Batch gate step 1). Launch it as soon as such a batch
+   or, for an update task, a base-only branch (Batch gate step 1), or on any `tested` task step 1
+   would skip. Launch it as soon as such a batch
    exists, without waiting for other gates of the pass to return; tasks that reach `tested` later
    form the next batch.
 
@@ -758,7 +759,7 @@ help either.
    standalone tasks or all of one milestone (Graph rules). A task whose row has no PR joins as
    **new**. A task whose row has an open PR joins as an **update** when its branch tip
    (`git -C <task checkout> rev-parse <branch>`) differs from that PR's recorded head (below), and is
-   skipped when the two are equal.
+   **skipped** when the two are equal and its dependencies allow it (below).
    A dependency is satisfied when it is in the batch or `integrated`. For an update task only, it is
    also satisfied as a **base-only** branch when all of these hold: its row is `in_review` or
    `awaiting_merge` with an open PR; its branch tip equals that PR's recorded head, filled first
@@ -773,6 +774,20 @@ help either.
    not suite-tested on its own, not pushed, gets no PR created or edited, is not re-marked new or
    update, is not recorded as pushed, and is not counted in the batch name `<first id>-<last id>`
    or the risk list.
+   A task with an open PR and its tip equal to that PR's recorded head is skipped when each of its
+   dependencies is `integrated`, a candidate, or `in_review` or `awaiting_merge` with an open PR
+   whose recorded head equals the dependency's branch tip. A **candidate**, for the skip decision
+   only, is any `tested` task of the same standalone or milestone group, whether it ends up a batch
+   member, skipped, or unbatched. Unlike the base-only rule, the skipped task need not be an update.
+   Batch membership keeps the rule above; the candidate wording does not apply to it.
+   A same-head task with any other dependency stays `tested` and unbatched.
+   Decide skips bottom-up: set a skipped task `in_review` at once, before checking the dependencies
+   of the tasks above it, so they see an `in_review` dependency with an unchanged tip (base-only for
+   an update, the skip rule for a same-head task). Its open PR already has this code: no agent runs
+   and nothing is pushed for it, and its PR and recorded `headSha` stay as they are. It leaves the
+   batch: it is not passed to simplify, suite, or tech-lead, and the status change starts no
+   babysitter. When every `tested` task of the group is skipped, the Batch gate ends after the
+   status changes: no simplify, suite, tech-lead, or auto-merge runs.
 2. **Simplify**: one general-purpose agent (model `sonnet`) for the whole batch, with the task
    checkouts (`$FACTORY_DIR/<worktreeRoot>/<branch>`) bottom-up. Brief: first read
    `${CLAUDE_PLUGIN_ROOT}/references/common.md` and load what its table lists for simplify (style
@@ -812,16 +827,16 @@ help either.
    branches below it and lists each with its SHA: record each pushed update's SHA as its PR's
    `headSha`, set those tasks `in_review`, start babysitting at the lowest of them if `babysit` is
    true, and rebase the open PRs above it (Rebases); a pushed new branch has no PR yet and stays
-   `tested`. Each
+   `tested`. Both stops cover batch members only: a task skipped in step 1 is already `in_review`
+   and stays so. Each
    blocker goes under Needs you with tech-lead's
    direction (filed on the board when `questionBoard` is true). The owner's answer routes per Owner
    answers: rework, re-spec, or approval to rerun the batch. NEEDS_SPEC (untested hotspots) → `needs_spec` for each named task, re-spec
    with its test cases, and the batch reruns once they are `tested` again. Not a linear stack → have the branches linearized, then rerun.
 5. **Auto-merge**: when `REPO.md` `autoMerge.maxMergeRisk` is set, merge the opened PRs that qualify.
 
-Skip a task whose open PR's recorded head equals its branch tip (step 1). One tech-lead run per
-batch. Tech-lead is the only agent that pushes a task's rework commits; the implementer commits
-locally, and the rework reaches its open PR only through an update run.
+One tech-lead run per batch. Tech-lead is the only agent that pushes a task's rework commits; the
+implementer commits locally, and the rework reaches its open PR only through an update run.
 
 **Recorded PR head**: `checkpoint.json` `openPRs.<PR>.headSha` is the PR's head commit SHA, a
 string; absent means unknown. Write it each time you learn the PR head moved: after tech-lead pushes
