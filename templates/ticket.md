@@ -30,6 +30,9 @@
 - **Depends on**: <IDs or none>
 - **On merge**: <exactly `none`, or `; `-separated state-dir updates, e.g. `REPO.md commands.unit: npm test; PROJECT.md Decisions: delete "<line>"`. No prose after `none`.>
 - **Source**: <milestone criterion, bug report, failing test, or design-doc section>
+  <!-- When the item, bug report, or RCA this ticket comes from names a GitHub issue of the code repo,
+       Source carries it as `GitHub issue #<n>`, also when Source otherwise holds an RCA path or a
+       design section. Tech-lead reads only that form to link the issue from the PR body. -->
 
 ## Context
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A PR that fixes a GitHub issue now closes it on merge: tickets carry `GitHub issue #<n>` in `Source`
+  (ticket agent and template), and tech-lead writes `Fixes #<n>` as the last line of the PR's
+  `## Summary` for the ticket no other ticket naming that issue depends on (highest id on a tie),
+  and `Refs #<n>` for the rest.
 - `scripts/drive-loop.sh`: the lock renewer runs with stdout and stderr on `/dev/null`, so its `sleep 20` no longer holds the loop's output open for up to 20 s after the loop ends; a caller reading the loop through a pipe sees end of file at once.
 - CI lint and `commands.lint` run `shellcheck -S warning scripts/*.sh migrations/*.sh` (CI fails when shellcheck is missing; the local command skips it with a note). `scripts/drive-loop.sh` splits the declare-and-assign of `CODE_FACTORY_LOCK_OWNER`.
 - A reworked task whose PR is already open now reaches that PR: the batch gate hands a `tested` task
