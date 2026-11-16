@@ -27,7 +27,8 @@ case $cmd in
   *) echo "unknown command: $cmd" >&2; exit 1 ;;
 esac
 
-args=$(printf '%s\037' "$@")
+args=
+(( $# == 0 )) || args=$(printf '%s\037' "$@")
 tmp=$(mktemp) row=$(mktemp)
 trap 'rm -f "$tmp" "$row"' EXIT
 

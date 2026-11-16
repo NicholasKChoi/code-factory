@@ -108,14 +108,21 @@ class GraphTest(ScratchCase):
         ]
         for name, args in cases:
             with self.subTest(name):
-                self.assertNotEqual(self.run_graph(*args).returncode, 0)
+                done = self.run_graph(*args)
+                self.assertNotEqual(done.returncode, 0)
+                if name == "unknown column on list":
+                    self.assertIn("unknown column: nope", done.stderr)
                 self.assertEqual(self.text(self.graph), before)
         self.assertFalse(os.path.exists(self.archive))
 
-    @unittest.expectedFailure   # `list` with no columns fails "unknown column: " though the header says [col ...]
     def test_list_without_columns_prints_ids(self):
         self.s.add_row(id="T-1")
         self.assertEqual(self.ok("list"), "T-1\n")
+
+    def test_list_without_columns_prints_only_each_rows_id_in_order(self):
+        self.s.add_row(id="T-2", title="Second", status="draft")
+        self.s.add_row(id="T-1", title="First", status="ready")
+        self.assertEqual(self.ok("list"), "T-2\nT-1\n")
 
     def test_get_of_missing_id_fails_naming_it(self):
         done = self.run_graph("get", "T-9")
