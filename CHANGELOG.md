@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `commands/manage.md` Auto-merge now states one decline line for all three callers (Batch gate,
+  babysit GREEN, the drive's open-PR pass): `needs-you: #<n> not auto-merged: <reason>`, where the
+  reason starts with a cause class (`risk`, `gate`, `stale-body`, `stack`, `no-head`, `no-green`,
+  `checks-pending`, `checks-failed`). Such a line is never an open stop, so a later Auto-merge
+  re-checks the PR; Batch gate and babysit used to log free-form lines that read as open stops which
+  nothing closed. A new line is logged only when the class differs from the PR's latest
+  decline line; a drive files a handoff item only in the pass that logs the line; the Final summary
+  lists each PR's latest decline line once, only while the PR is open.
 - `commands/manage.md` Final summary now places the handoff filing of a drive pass with `questionBoard`
   true between building the message and the `ended` line. Filed handoff items used to have no place in
   the mode-end order and could land after the state commit, uncommitted. The message is amended with
