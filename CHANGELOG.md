@@ -104,6 +104,12 @@
   auto-merging them. Babysit's GREEN log line now names the PR and the head SHA. `pipelines/retro.md`
   states that a pending retro blocks only the milestone pipeline, and `docs/guide.md` says a drive
   merges the open standalone and docs PRs that qualify before it stops at milestone close.
+- `checkout.sh clean` now prints one `cleanup:` line when the code repo's `.git/worktrees` holds stale admin
+  dirs (left by old worktrees; they make every `git fetch` report an auto-maintenance error in a
+  read-only sandbox), naming the count and `git -C <code repo> worktree prune` to run from a normal
+  shell. `clean` still never writes the code repo. Every `git fetch` the factory runs in the code repo
+  (`discovery.sh due`, the ticket and spec-gate agents, manage.md Merges) now passes
+  `--no-auto-maintenance`.
 - tech-lead and rebase now name PROJECT.md `stackMarker` as the source of the stack-footer marker;
   rebase reads that one field from `$PROJECT_DIR/PROJECT.md` for footer bookkeeping.
 - `commands/manage.md` Stale PR body: a failed body retry now logs its `needs-you:` line only when no run log

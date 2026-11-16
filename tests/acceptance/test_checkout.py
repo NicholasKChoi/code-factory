@@ -12,7 +12,9 @@ SCRIPT = "scripts/checkout.sh"
 ACTION_LINE = re.compile(r"^(created|reused|updated) \S+ [0-9a-f]{40}$|^fetched \S+ [0-9a-f]{40}$"
                          r"|^(removed|absent) \S+$"
                          r"|^kept \S+ \((live row|debug branch|no graph row|legacy worktree"
-                         r"|no checkout tag|remove failed)\)$")
+                         r"|no checkout tag|remove failed)\)$"
+                         r"|^cleanup: \d+ stale worktree admin dir\(s\) in \S+; from a normal shell run: "
+                         r"git -C '\S+' worktree prune$")
 
 
 RAW_GIT = "RAWGIT boom"
@@ -1951,6 +1953,67 @@ class CleanTest(ScratchBase):
         self.assertEqual(len(kept), 3)
         self.assertEqual(len(first), 5)
         self.assertEqual(self.lines(self.clean()), kept)
+
+
+class StaleAdminDirTest(ScratchBase):
+    def admin_dir(self, name, state):
+        """An admin dir in the code repo's .git/worktrees in the given state."""
+        wt = os.path.join(self.s.root, f"wt-{name}")
+        self.s.git("worktree", "add", "-q", "--detach", wt)
+        admin = os.path.join(self.s.code, ".git", "worktrees", f"wt-{name}")
+        if state == "live":
+            return admin
+        if state in ("gone", "locked"):
+            shutil.rmtree(wt)
+        if state == "no-gitdir":
+            os.remove(os.path.join(admin, "gitdir"))
+        if state == "empty-gitdir":
+            open(os.path.join(admin, "gitdir"), "w").close()
+        if state == "relative":
+            with open(os.path.join(admin, "gitdir"), "w") as f:
+                f.write("../../../no-such/.git\n")
+        if state == "relative-live":
+            with open(os.path.join(admin, "gitdir"), "w") as f:
+                f.write("../../../../wt-relative-live/.git\n")
+        if state == "locked":
+            with open(os.path.join(admin, "locked"), "w") as f:
+                f.write("held\n")
+        return admin
+
+    def line(self, count):
+        admin = os.path.join(self.s.code, ".git", "worktrees")
+        return (f"cleanup: {count} stale worktree admin dir(s) in {admin}; from a normal shell run: "
+                f"git -C '{self.s.code}' worktree prune")
+
+    def test_stale_dirs_are_counted_and_live_locked_ones_are_not(self):
+        self.assertFalse(os.path.exists(os.path.join(self.s.code, ".git", "worktrees")))
+        self.assertEqual(self.ok(self.clean()), "")
+        self.admin_dir("live", "live")
+        self.assertEqual(self.ok(self.clean()), "")
+        self.admin_dir("locked", "locked")
+        self.assertEqual(self.ok(self.clean()), "")
+        rel = self.admin_dir("relative-live", "relative-live")
+        self.assertTrue(os.path.exists(os.path.join(rel, "..", "..", "..", "..", "wt-relative-live", ".git")))
+        self.assertEqual(self.ok(self.clean()), "")
+        counted = ("gone", "no-gitdir", "empty-gitdir", "relative")
+        for n, state in enumerate(counted, 1):
+            with self.subTest(state=state):
+                self.admin_dir(state, state)
+                self.assertEqual(self.ok(self.clean()), self.line(n))
+
+    def test_line_prints_on_every_path_and_leaves_the_admin_dirs_alone(self):
+        admin = self.admin_dir("gone", "gone")
+        parent = os.path.dirname(admin)
+        before = self.contents(parent)
+        self.assertEqual(self.ok(self.clean()), self.line(1))
+        os.makedirs(self.root)
+        self.assertEqual(self.ok(self.clean()), self.line(1))
+        self.row("retired", "integrated")
+        self.ok(self.task("retired", "origin/main"))
+        self.assertEqual(self.lines(self.clean()),
+                         sorted([self.line(1), f"removed {self.p('retired')}"]))
+        self.assertEqual(self.contents(parent), before)
+        self.assertEqual(self.lines(self.clean()), [self.line(1)])
 
 
 class ScratchDocsTest(CheckoutCase):

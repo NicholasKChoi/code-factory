@@ -36,7 +36,11 @@
 #          untagged clone kept; this project's scratch removed, another project's left silently; a
 #          task checkout (branch = its path under <root>) kept when the branch is under debug/, on
 #          a live row (status not integrated, superseded, or discarded) of any TASK-GRAPH.md, or on
-#          no row; removed when it is only on retired or archived rows.
+#          no row; removed when it is only on retired or archived rows. Before any removal it also
+#          prints one `cleanup:` line when the code repo's .git/worktrees holds stale admin dirs
+#          (no gitdir file, an empty one, or a target that is gone; a dir with a `locked` file is not
+#          counted), naming the count and `git -C <code repo> worktree prune` to run from a normal
+#          shell. clean never prunes or writes the code repo.
 #        checkout.sh convert <FACTORY_DIR>
 #          Turns legacy worktrees under <root> (any checkout whose .git is a file) into task clones,
 #          in sorted path order. Each is judged by the first matching case: a missing gitdir or no
@@ -50,9 +54,9 @@
 #          mount table path (/proc/self/mountinfo) for tests only.
 # Stdout, one line per action: task prints `created|reused|updated <path> <sha>`; scratch prints
 # `created <path> <sha>`; fetch prints `fetched <branch> <sha>` per branch; remove prints
-# `removed <path>` or `absent <path>`; clean prints `removed <path>` or `kept <path> (<reason>)`,
+# `removed <path>` or `absent <path>`; clean prints `removed <path>`, `kept <path> (<reason>)`,
 # reason one of `live row`, `debug branch`, `no graph row`, `legacy worktree`, `no checkout tag`,
-# `remove failed`; convert prints `converted <path> <branch>`, `removed <path>`,
+# `remove failed`, or the stale-admin-dir `cleanup:` line; convert prints `converted <path> <branch>`, `removed <path>`,
 # `skipped <path> (<reason>)` with reason one of `other repo`, `broken worktree link`,
 # `operation in progress`, `branch differs from path`, a `cleanup: <text>` line after a skip other
 # than `other repo` or when an admin dir cannot be removed, and `normal-shell:` followed by the
@@ -64,7 +68,8 @@
 # Only a clone whose own config has code-factory.checkout=task (or =scratch with a non-empty
 # code-factory.project) is a factory checkout; no subcommand removes any other clone.
 # Exit codes:
-#   0 done, including no-ops (`absent`, `reused`, a clean with nothing to do or no <root>, convert
+#   0 done, including no-ops (`absent`, `reused`, a clean with nothing to do or no <root>, a clean that
+#     prints the stale-admin-dir `cleanup:` line, convert
 #     with nothing to convert or only skips); clean exits 0 after a `kept <path> (remove failed)`
 #   1 git or filesystem failure, no origin remote, a create that lost a race to the path; task at a
 #     path that is a plain dir, an untagged clone, or a scratch checkout; clean when a graph or
@@ -758,12 +763,32 @@ judge_checkout() {
   esac
 }
 
+# Prints one cleanup: line when the code repo holds admin dirs `git worktree prune` would remove
+# (no gitdir, an empty one, or a target that is gone; a locked dir is skipped). Never writes the repo.
+report_stale_admin_dirs() {
+  local common admin line target stale=0
+  common=$(git_p -C "$code" rev-parse --path-format=absolute --git-common-dir) ||
+    die 1 "cannot read the git dir of $code"
+  for admin in "$common"/worktrees/*/; do
+    admin=${admin%/}
+    [[ -d $admin && ! -e $admin/locked ]] || continue
+    line=""
+    if [[ -f $admin/gitdir ]]; then IFS= read -r line <"$admin/gitdir" || true; fi
+    [[ -z $line || $line == /* ]] || line=$admin/$line
+    if [[ -z $line || ! -e $line ]]; then stale=$((stale + 1)); fi
+  done
+  (( stale == 0 )) ||
+    printf "cleanup: %d stale worktree admin dir(s) in %s/worktrees; from a normal shell run: git -C '%s' worktree prune\n" \
+      "$stale" "$common" "$code"
+}
+
 cmd_clean() {
   (( $# == 1 )) || usage
   load_context "$1"
   local e name found
   local -A live=() retired=()
   read_rows
+  report_stale_admin_dirs
   [[ -d $root && ! -L $root ]] || return 0
   shopt -s nullglob dotglob
   for e in "$root"/.tmp-*; do

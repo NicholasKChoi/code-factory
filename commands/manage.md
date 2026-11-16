@@ -594,7 +594,9 @@ are all retired. Log its output as one `cleanup:` line, not an `issue:`. Every `
 (<reason>)` line goes in that `cleanup:` line whatever the reason (`live row`, `debug branch`,
 `no graph row`, `legacy worktree`, `no checkout tag`, `remove failed`), and you never remove a kept
 path by other means. `remove failed` is deferred cleanup; `legacy worktree` is the legacy handoff
-below. No step removes `.claude/worktrees` entries or runs `git worktree prune`.
+below. When the code repo holds stale `.git/worktrees` admin dirs, `clean` also prints a `cleanup:`
+line with their count and the `git -C <code repo> worktree prune` command; it prints it on every
+pass until the owner runs that from a normal shell, so put it in the same `cleanup:` log line. No step removes `.claude/worktrees` entries or runs `git worktree prune`.
 
 Legacy handoff: a `checkout.sh` exit 5, a `clean` `legacy worktree` line, or a `normal-shell:` line
 from migration 005 means a task worktree from before checkouts were clones is still on disk. Put
@@ -760,7 +762,7 @@ One pass over every gate, in this order, launching each gate's eligible tasks in
 
 0. Reconcile, so the ready set reflects PRs merged since the last pass:
    1. **Tickets to rows**: add a `draft` row for any ticket without one.
-   2. **Merges**: `git fetch -q origin <baseBranch>`. If the base tip equals `checkpoint.json`
+   2. **Merges**: `git fetch --no-auto-maintenance -q origin <baseBranch>`. If the base tip equals `checkpoint.json`
       `lastBaseSha`, no PR can have merged; only check for un-drafted PRs with one `gh pr list` call.
       Otherwise one batched `gh pr list --json number,state,isDraft,mergedAt,headRefName` for the tracked
       PRs. Merged → `integrated` and remove its `openPRs` entry (`headSha`, `rerunTally`) from

@@ -82,6 +82,41 @@ class DiscoveryTest(ScratchCase):
         self.assertNotEqual(advanced, recorded)
         self.assertEqual(self.due(), (0, ["docs"]))
 
+    def advance_origin(self, name):
+        pusher = os.path.join(self.s.root, "pusher")
+        if not os.path.isdir(pusher):
+            self.s.git("clone", "-q", self.s.origin, pusher, cwd=self.s.root)
+        sha = self.s.commit(pusher, f"{name}.txt", f"{name}\n", name)
+        self.s.git("push", "-q", "origin", "main", cwd=pusher)
+        return sha
+
+    def test_due_fetches_without_starting_auto_gc(self):
+        ran = os.path.join(self.s.root, "auto-gc-ran")
+        # gc.auto=1 counts loose objects by sampling objects/17, so two stand-in files pass the threshold.
+        hook = os.path.join(self.s.code, ".git", "hooks", "pre-auto-gc")
+        with open(hook, "w") as f:
+            f.write(f'#!/usr/bin/env bash\necho ran >> "{ran}"\nexit 0\n')
+        os.chmod(hook, 0o755)
+        bucket = os.path.join(self.s.code, ".git", "objects", "17")
+        os.makedirs(bucket, exist_ok=True)
+        for tail in ("0", "1"):
+            open(os.path.join(bucket, "0" * 37 + tail), "w").close()
+        for key, value in (("gc.auto", "1"), ("gc.autoDetach", "false"),
+                           ("fetch.unpackLimit", "100000")):
+            self.s.git("config", key, value)
+
+        first = self.advance_origin("first")
+        self.s.git("fetch", "-q", "origin", "main")
+        self.assertEqual(self.s.git("rev-parse", "origin/main"), first)
+        self.assertTrue(os.path.exists(ran), "a plain fetch must start auto gc for this test to mean anything")
+        os.remove(ran)
+
+        second = self.advance_origin("second")
+        self.assertNotEqual(second, first)
+        self.assertEqual(self.due()[0], 0)
+        self.assertEqual(self.s.git("rev-parse", "origin/main"), second)
+        self.assertFalse(os.path.exists(ran), "due started auto gc")
+
     def test_standalone_is_due_early_for_a_newer_issue(self):
         self.only("standalone")
         self.assertEqual(self.record("standalone", "issue=5").returncode, 0)
