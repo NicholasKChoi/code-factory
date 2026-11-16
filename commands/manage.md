@@ -460,7 +460,7 @@ report names):
 |-------|------|-----|----------------------|
 | review | `review-<branch>` | `<branch>` | `<branch>`, plus its dependency branch when stacked |
 | suite | `suite-<batch>` | the top-of-stack SHA | the top branch |
-| tech-lead | `tech-lead-<batch>` | the top branch | every branch in the batch |
+| tech-lead | `tech-lead-<batch>` | the top branch | every branch in the batch, plus each base-only branch below it (Batch gate step 1) |
 | rebase | `rebase-<bottom branch>` | `origin/<bottom branch>` | none |
 | babysitter | `babysit-pr-<n>` | `origin/<head>` | none |
 | ticket | `ticket-<id>` | `origin/<baseBranch>`, or the dependency branch | each not-integrated dependency branch |
@@ -666,7 +666,8 @@ One pass over every gate, in this order, launching each gate's eligible tasks in
 2. implementer on the ready set (one per task, each in its own task checkout).
 3. review on `needs_review`.
 4. acceptance-test on `reviewed`.
-5. Batch gate on any dependency-closed batch of `tested` tasks. Launch it as soon as such a batch
+5. Batch gate on any batch of `tested` tasks whose dependencies are each in the batch, `integrated`,
+   or, for an update task, a base-only branch (Batch gate step 1). Launch it as soon as such a batch
    exists, without waiting for other gates of the pass to return; tasks that reach `tested` later
    form the next batch.
 
@@ -753,11 +754,25 @@ help either.
 
 ## Batch gate
 
-1. **Batch**: `tested` tasks whose dependencies are all in the batch or `integrated`, either all
+1. **Batch**: `tested` tasks whose dependencies are each satisfied (below), either all
    standalone tasks or all of one milestone (Graph rules). A task whose row has no PR joins as
    **new**. A task whose row has an open PR joins as an **update** when its branch tip
    (`git -C <task checkout> rev-parse <branch>`) differs from that PR's recorded head (below), and is
    skipped when the two are equal.
+   A dependency is satisfied when it is in the batch or `integrated`. For an update task only, it is
+   also satisfied as a **base-only** branch when all of these hold: its row is `in_review` or
+   `awaiting_merge` with an open PR; its branch tip equals that PR's recorded head, filled first
+   when absent (Recorded PR head); and none of its own dependencies is in the batch, so it sits
+   below every batch member and does not move in this run. A new task whose dependency is neither in the batch nor
+   `integrated` stays unbatched, also when that dependency is `in_review` or `awaiting_merge`: it
+   waits until the dependency is `integrated`, and its PR then bases on the base branch. The Graph
+   rule for `spec_ready` to `ready` is unchanged. Any other dependency leaves the task unbatched
+   this pass: another status (`rework`, `in_progress`, `needs_review`, `blocked`, ...), or an
+   `in_review` or `awaiting_merge` row whose tip differs from its recorded head.
+   A base-only branch is not a batch member: it is not simplified, nothing is rebased onto it, it is
+   not suite-tested on its own, not pushed, gets no PR created or edited, is not re-marked new or
+   update, is not recorded as pushed, and is not counted in the batch name `<first id>-<last id>`
+   or the risk list.
 2. **Simplify**: one general-purpose agent (model `sonnet`) for the whole batch, with the task
    checkouts (`$FACTORY_DIR/<worktreeRoot>/<branch>`) bottom-up. Brief: first read
    `${CLAUDE_PLUGIN_ROOT}/references/common.md` and load what its table lists for simplify (style
@@ -772,19 +787,22 @@ help either.
    then `git -C <upper checkout> rebase --onto <lower branch> <fork point SHA> <upper branch>` with
    that SHA written out (a shell variable does not survive from one command to the next).
    A non-zero `checkout.sh` exit stops the batch and is reported with its message. Simplify pushes
-   nothing, for new and update tasks alike. Skip `low` risk tasks. Record the new tips. The brief names the report,
+   nothing, for new and update tasks alike. Skip `low` risk tasks. A base-only branch is not in the
+   brief: it is not simplified, and the member above it is simplified with nothing to rebase onto.
+   Record the new tips. The brief names the report,
    `$PROJECT_DIR/reports/batch-<first id>-<last id>-simplify-<n>.md`, with the verbatim report line
    above, since a general-purpose agent does not follow common.md's report rules unprompted.
-3. **Suite**: `code-factory:suite` on the top-of-stack SHA. stale-test or
+3. **Suite**: `code-factory:suite` on the top-of-stack SHA, which contains any base-only branch. stale-test or
    impl-defect → rework that task; spec-gap → `needs_spec`; BLOCKER → `blocked`; environmental →
    rerun the suite once, then log an `issue:` and put it under Needs you. No PRs on a red suite.
    A runtime mismatch under Environment goes under Needs you with the install command; it does not
    block the batch.
 4. **Tech-lead**: exactly one `code-factory:tech-lead` with the batch as `<first id>-<last id>` (its
    scratch is `tech-lead-<first id>-<last id>`), the task-to-branch-to-base list with each task
-   marked new or update (an update with its PR number), and each task's risk. When every task is
+   marked new or update (an update with its PR number) and each base-only branch below them marked
+   `**base** (open PR #<n>, not pushed)`, and each batch member's risk. When every batch member is
    `low`, launch it on `sonnet` (it runs its reduced check). No
-   blockers → record each pushed head as its PR's `headSha` (below), record a PR on the row only for
+   blockers → record each pushed head (never a base-only branch, which is not pushed) as its PR's `headSha` (below), record a PR on the row only for
    new tasks, set `in_review`, and if `babysit` is true start babysitting once per stack, at the
    lowest PR the run pushed (new or update), on its pushed head; Mode `babysit` walks up from there,
    so CI is awaited on each pushed head above it. When an update push moved a branch that has open
@@ -809,9 +827,9 @@ locally, and the rework reaches its open PR only through an update run.
 string; absent means unknown. Write it each time you learn the PR head moved: after tech-lead pushes
 (new or update), after a babysitter FIXED (the new SHA it reports), and after each rebase-agent
 rewrite of the PR's branch (Rebases). When it is absent for an open PR, fill it once from
-`gh pr view <n> --json headRefOid` before step 1 decides. Never fill it for a merged PR. The row's
-`branchTip` cannot stand in for it: simplify's new tips are recorded there before any push. Babysit's
-expected head SHA is this value.
+`gh pr view <n> --json headRefOid` before step 1 decides, also for a dependency's PR whose task is
+not itself a batch candidate. Never fill it for a merged PR. The row's `branchTip` cannot stand in for
+it: simplify's new tips are recorded there before any push. Babysit's expected head SHA is this value.
 
 ### Auto-merge
 
