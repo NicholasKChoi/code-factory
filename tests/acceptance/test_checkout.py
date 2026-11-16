@@ -854,6 +854,31 @@ class RepeatTest(CheckoutCase):
                                   "above the origin tip this checkout last fetched")
         self.assertEqual(self.snap(self.p(branch)), before)
 
+    UNMOVED = "this call's fetch did not move origin/eng-1 and eng-1 does not descend from it"
+
+    def assert_unmoved_stop(self, done, before):
+        self.assert_guard_stop(done, before)
+        for text in (self.UNMOVED, "rewritten locally", "rebase onto a new base",
+                     "origin moved in an earlier call that fetched the move and stopped"):
+            self.assertIn(text, done.stderr)
+
+    def rewrite_tip_locally(self):
+        self.s.git("reset", "-q", "--hard", "HEAD~1", cwd=self.path)
+        self.s.commit(self.path, "rewritten.txt", "r\n", "rewritten")
+
+    def test_local_rewrite_with_origin_unmoved_exits_4_naming_both_causes(self):
+        self.rewrite_tip_locally()
+        before = self.snap(self.path)
+        self.assert_unmoved_stop(self.task("eng-1"), before)
+
+    def test_local_rewrite_with_origin_moved_by_this_call_omits_the_unmoved_statement(self):
+        self.advance_origin("eng-1")
+        self.rewrite_tip_locally()
+        before = self.snap(self.path)
+        done = self.task("eng-1")
+        self.assert_guard_stop(done, before)
+        self.assertNotIn("did not move", done.stderr)
+
     def test_squash_merged_lower_commits_under_the_previous_origin_tip_exit_4_unreplayed(self):
         dev = self.origin_clone("main")
         self.s.commit(dev, "a.txt", "base\n", "a base")
@@ -874,7 +899,9 @@ class RepeatTest(CheckoutCase):
         self.s.git("rebase", "-q", "--onto", "main", "eng-up~1", "eng-up", cwd=dev)
         self.push_from(dev, "eng-up", force=True)
         before = self.snap(up)
-        self.assert_guard_stop(self.task("eng-up"), before, "eng-up")
+        done = self.task("eng-up")
+        self.assert_guard_stop(done, before, "eng-up")
+        self.assertNotIn("did not move", done.stderr)
         cherry = self.s.git("cherry", "-v", "refs/remotes/origin/eng-up", "eng-up", cwd=up).splitlines()
         self.assertEqual([(l[0], l.split(" ", 2)[2]) for l in cherry],
                          [("+", "lower 1"), ("+", "lower 2"), ("-", "upper"), ("+", "rework")])
@@ -884,7 +911,9 @@ class RepeatTest(CheckoutCase):
         self.s.commit(self.path, "l.txt", "l\n", "local")
         self.s.git("update-ref", "-d", "refs/remotes/origin/eng-1", cwd=self.path)
         before = self.snap(self.path)
-        self.assert_guard_stop(self.task("eng-1"), before)
+        done = self.task("eng-1")
+        self.assert_guard_stop(done, before)
+        self.assertNotIn("did not move", done.stderr)
 
     def test_repeat_call_after_a_stopped_call_fetched_the_move_exits_4_unreplayed(self):
         remote = self.advance_origin("eng-1")
@@ -894,7 +923,7 @@ class RepeatTest(CheckoutCase):
         self.assertEqual(self.head(self.path, "refs/remotes/origin/eng-1"), remote)
         self.s.git("checkout", "-q", "HEAD", "--", "f.txt", cwd=self.path)
         before = self.snap(self.path)
-        self.assert_guard_stop(self.task("eng-1"), before)
+        self.assert_unmoved_stop(self.task("eng-1"), before)
 
     def test_failing_guard_reads_exit_1_leaving_the_branch(self):
         self.advance_origin("eng-1")
