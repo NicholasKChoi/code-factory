@@ -646,7 +646,8 @@ One pass over every gate, in this order, launching each gate's eligible tasks in
    2. **Merges**: `git fetch -q origin <baseBranch>`. If the base tip equals `checkpoint.json`
       `lastBaseSha`, no PR can have merged; only check for un-drafted PRs with one `gh pr list` call.
       Otherwise one batched `gh pr list --json number,state,isDraft,mergedAt,headRefName` for the tracked
-      PRs. Merged → `integrated`, then apply the ticket's `On merge` items and retire lessons (On merge).
+      PRs. Merged → `integrated` and remove its `openPRs` entry (`headSha`, `rerunTally`) from
+      `checkpoint.json`, then apply the ticket's `On merge` items and retire lessons (On merge).
       When the merged diff adds or changes a design doc or an API schema (such as `openapi.json`),
       delete each PROJECT.md `## Decisions` line it now states. Human review signal (`humanReviewSignal`) → `awaiting_merge`.
    3. **Retire**, only when the base tip moved: `$G archive <id>` each `superseded` or `discarded` row whose successor is closed, and
@@ -654,8 +655,7 @@ One pass over every gate, in this order, launching each gate's eligible tasks in
       Prune PROJECT.md `## Decisions`: delete each line a merged design doc or the milestone design now
       states, and each line that names an integrated or closed ticket or PR. List the deleted lines in
       the report.
-   4. Update `checkpoint.json` (`lastBaseSha`, `openPRs`). Remove the `openPRs` entry (its `headSha` and
-      `rerunTally`) of every tracked PR step 0.2 found merged in this pass.
+   4. Update `checkpoint.json` (`lastBaseSha`, `openPRs`).
 
    Then run backlog intake (Backlog intake), then the standalone
    pipeline's ticket stage (`${CLAUDE_PLUGIN_ROOT}/pipelines/standalone.md`) for every
@@ -809,8 +809,9 @@ locally, and the rework reaches its open PR only through an update run.
 string; absent means unknown. Write it each time you learn the PR head moved: after tech-lead pushes
 (new or update), after a babysitter FIXED (the new SHA it reports), and after each rebase-agent
 rewrite of the PR's branch (Rebases). When it is absent for an open PR, fill it once from
-`gh pr view <n> --json headRefOid` before step 1 decides. A merged PR has no entry and is not refilled. The row's
-`branchTip` cannot stand in for it: simplify's new tips are recorded there before any push. Babysit's expected head SHA is this value.
+`gh pr view <n> --json headRefOid` before step 1 decides. Never fill it for a merged PR. The row's
+`branchTip` cannot stand in for it: simplify's new tips are recorded there before any push. Babysit's
+expected head SHA is this value.
 
 ### Auto-merge
 

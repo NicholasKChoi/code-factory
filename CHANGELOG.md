@@ -4,6 +4,7 @@
 
 - `agents/tech-lead.md` Issue line no longer counts `discarded` or `superseded` tickets when choosing which PR carries `Fixes #<n>`, so a dropped sibling that depends on the shipping ticket no longer leaves the issue open. Status is read from the graph row, then the `ARCHIVE.md` row; a ticket with neither is live.
 - `commands/manage.md` run step 0.4 removes the `checkpoint.json` `openPRs` entry (`headSha`, `rerunTally`) of each PR step 0.2 found merged, so `openPRs` no longer accumulates merged PRs.
+- `commands/manage.md` run step 0.2 (Merges) removes a merged PR's `checkpoint.json` `openPRs` entry (`headSha`, `rerunTally`) when its row goes to `integrated`, and the recorded PR head is never filled for a merged PR.
 - `agents/suite.md` step 4 names where the suite writes its unit log: `<scratchpad>/suite-<batch>.unit.log`, never under `worktreeRoot` or inside the scratch checkout.
 - Backlog intake now runs once in every pass that holds the manager lock (`run` after reconcile,
   `discover` at its step 4, other picks and a drive's terminal picks right after the lock), over every
