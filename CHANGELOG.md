@@ -10,6 +10,10 @@
 - `commands/manage.md` Auto-merge and the open-PR pass step 5 no longer say a PR that does not qualify "stays draft". The
   factory leaves it in its current state: a draft stays a draft, and a PR already ready for review (an
   `awaiting_merge` row under `humanReviewSignal: undraft`) stays ready. Qualification conditions are unchanged.
+- The drive's open-PR pass (`commands/manage.md`) now skips its Auto-merge step when `REPO.md`
+  `autoMerge.maxMergeRisk` is empty: it runs only the reconcile, intake, and end, with no
+  `checks-evidence.sh` or `ci-wait.sh` wait and no `needs-you: ... not auto-merged` line, since no PR
+  could qualify. `pipelines/retro.md` and the Auto-merge caller list agree.
 - New `scripts/next.sh <PROJECT_DIR>` computes `next` step 2's file-decidable picks (a live milestone
   step record, RCAs, `(debug)` items, due discovery, tagged standalone/docs items, standalone rows in a
   gate status) and prints `pick:`, `why:`, and `forced:`. `commands/manage.md` Mode `next` now starts
