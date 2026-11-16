@@ -1,16 +1,32 @@
 #!/usr/bin/env bash
-# Merges code-factory's permission allow rules into <repo>/.claude/settings.local.json, so spawned
-# agents' routine calls never stop for the owner's approval in the manager session.
-# Usage: allow.sh [--with-run] [repo-dir]
+# Merges code-factory's permission allow rules into <repo>/.claude/settings.local.json (or, with
+# --user, ~/.claude/settings.json), so spawned agents' routine calls and headless drive passes never
+# stop for the owner's approval.
+# Usage: allow.sh [--with-run] [--with-prs] [--with-merge] [--user] [repo-dir]
 #   Always allowed: the plugin's bookkeeping scripts (graph, locate, ci-wait, pr-comments, lock,
 #   checkout, ticket-lint, serve stop and status) and Read/Write/Edit inside the factory state dir.
 #   --with-run also allows run.sh and serve.sh start, which run any command string they are given:
 #   that is broad, so it is opt-in.
-# Existing settings are kept; rules already present are not duplicated. Prints the rules it added.
+#   --with-prs allows `gh pr create`, which the tech-lead gate uses to open draft PRs.
+#   --with-merge allows `gh pr ready` and `gh pr merge`, which Auto-merge (REPO.md autoMerge) needs;
+#   without it a headless pass is denied and every green PR waits on the owner.
+#   --user writes the user-level settings, which apply in every repo, instead of the repo's own
+#   untracked settings.local.json. The state-dir rules still name this repo's state dir.
+# Flags come before repo-dir, in any order. Existing settings are kept; rules already present are
+# not duplicated. Prints the rules it added.
 set -euo pipefail
 
-with_run=false
-if [[ ${1:-} == --with-run ]]; then with_run=true; shift; fi
+with_run=false with_prs=false with_merge=false user=false
+while [[ ${1:-} == --* ]]; do
+  case $1 in
+    --with-run) with_run=true ;;
+    --with-prs) with_prs=true ;;
+    --with-merge) with_merge=true ;;
+    --user) user=true ;;
+    *) echo "allow.sh: unknown flag $1" >&2; exit 2 ;;
+  esac
+  shift
+done
 scripts=$(cd "$(dirname "$0")" && pwd)
 repo=${1:-.}
 cd "$repo"
@@ -34,9 +50,12 @@ rules=(
 if $with_run; then
   rules+=("Bash(bash $scripts/run.sh *)" "Bash(bash $scripts/serve.sh start *)")
 fi
+if $with_prs; then rules+=("Bash(gh pr create *)"); fi
+if $with_merge; then rules+=("Bash(gh pr ready *)" "Bash(gh pr merge *)"); fi
 
-mkdir -p "$root/.claude"
-python3 - "$root/.claude/settings.local.json" "${rules[@]}" <<'PY'
+if $user; then settings=$HOME/.claude/settings.json; else settings=$root/.claude/settings.local.json; fi
+mkdir -p "$(dirname "$settings")"
+python3 - "$settings" "${rules[@]}" <<'PY'
 import json, os, sys
 path, rules = sys.argv[1], sys.argv[2:]
 data = {}

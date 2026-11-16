@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -1683,6 +1684,38 @@ class InstallDocsTest(CheckoutCase):
         second = self.s.run("scripts/allow.sh", self.s.code, check=True).stdout
         self.assertIn("added 0 rule(s)", second)
         self.assertEqual(open(settings).read().count("checkout.sh"), 1)
+
+    def test_allow_with_prs_and_merge_adds_gh_rules_once(self):
+        settings = os.path.join(self.s.code, ".claude", "settings.local.json")
+        gh_rules = ["Bash(gh pr create *)", "Bash(gh pr ready *)", "Bash(gh pr merge *)"]
+        first = self.s.run("scripts/allow.sh", "--with-merge", "--with-prs", self.s.code,
+                           check=True).stdout
+        for rule in gh_rules:
+            self.assertIn(rule, first)
+        second = self.s.run("scripts/allow.sh", "--with-prs", "--with-merge", self.s.code,
+                            check=True).stdout
+        self.assertIn("added 0 rule(s)", second)
+        allow = json.load(open(settings))["permissions"]["allow"]
+        for rule in gh_rules:
+            self.assertEqual(allow.count(rule), 1)
+
+    def test_allow_without_merge_flags_adds_no_gh_rules(self):
+        out = self.s.run("scripts/allow.sh", self.s.code, check=True).stdout
+        self.assertNotIn("gh pr", out)
+
+    def test_allow_user_writes_home_settings_not_the_repo(self):
+        home = os.path.join(self.s.root, "home")
+        os.mkdir(home)
+        self.s.run("scripts/allow.sh", "--user", "--with-merge", self.s.code,
+                   env={"HOME": home}, check=True)
+        allow = json.load(open(os.path.join(home, ".claude", "settings.json")))["permissions"]["allow"]
+        self.assertIn("Bash(gh pr merge *)", allow)
+        self.assertFalse(os.path.exists(os.path.join(self.s.code, ".claude", "settings.local.json")))
+
+    def test_allow_rejects_an_unknown_flag(self):
+        done = self.s.run("scripts/allow.sh", "--with-everything", self.s.code)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("unknown flag --with-everything", done.stderr)
 
     def test_allow_header_names_checkout_among_always_allowed_scripts(self):
         header = open(os.path.join(PLUGIN_ROOT, "scripts", "allow.sh")).read().split("set -euo")[0]

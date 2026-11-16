@@ -828,6 +828,11 @@ is true. Log each merge, reconcile the row per `run` step 0 (Merges), then rebas
 and wait on its checks before merging it. A PR that does not qualify stays draft; list it under
 Needs you with the reason.
 
+When the permission check denies `gh pr ready` or `gh pr merge`, stop merging, log an `issue:`, and
+put under Needs you (a handoff item in a drive pass) the command that allows them, to run in a normal
+shell: `bash ${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh --with-merge [--user] <code repo>`. Name the PRs
+that qualified. When the tech-lead reports `gh pr create` denied, do the same with `--with-prs`.
+
 ### Rebases
 
 When a branch under an open stack moves, including by a tech-lead update push, launch

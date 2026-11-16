@@ -36,6 +36,12 @@
   `scripts/push.sh`. It runs the push under `CODE_FACTORY_PUSH_TIMEOUT` seconds (default 30) and, when
   the SSH transport fails (git exit 128) or times out, retries once over HTTPS with `gh auth
   git-credential`; a remote rejection (exit 1) is returned as is, never retried.
+- `scripts/allow.sh` takes `--with-prs` (`gh pr create`), `--with-merge` (`gh pr ready`, `gh pr merge`),
+  and `--user` (write `~/.claude/settings.json` instead of the repo's `.claude/settings.local.json`);
+  flags go in any order before the repo dir, and an unknown one exits 2. Init's Permissions step asks
+  the scope and rule groups, recommends `--with-merge` when `autoMerge` is set, and prints the command
+  for the owner to run. Upgrade prints it when auto-merge is on and no settings file allows
+  `gh pr merge`, and a denied merge or `gh pr create` names it under Needs you.
 - CI lint and `commands.lint` run `shellcheck -S warning scripts/*.sh migrations/*.sh` (CI fails when shellcheck is missing; the local command skips it with a note). `scripts/drive-loop.sh` splits the declare-and-assign of `CODE_FACTORY_LOCK_OWNER`.
 - A reworked task whose PR is already open now reaches that PR: the batch gate hands a `tested` task
   whose branch tip differs from the PR's recorded head to tech-lead as an update, instead of

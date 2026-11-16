@@ -157,16 +157,29 @@ CI behavior in REPO.md.
 
 ### Permissions
 
-Subagents run many plugin scripts. Each one that is not allowed stops for the owner's approval in
-the manager session. Offer to add allow rules for them to `.claude/settings.local.json`:
+Subagents run many plugin scripts, and the PR steps run `gh`. Each call that is not allowed stops
+for the owner's approval in the manager session, and is denied outright in a headless drive pass.
+The owner installs the allow rules; init asks two things, then prints the command:
+
+1. **Scope**: `A) This repo only` (`.claude/settings.local.json`, untracked; recommended) or
+   `B) User level` (`~/.claude/settings.json`, every repo; adds `--user`).
+2. **Rule groups**, each a flag:
+   - base, always: the read-only and bookkeeping scripts and the state dir's files.
+   - `--with-run`: `run.sh` and `serve.sh start`, which run any command string. It removes most
+     prompts (toolchain and dev-server calls) but is broad; ask, never recommend it unasked.
+   - `--with-prs`: `gh pr create`, which the tech-lead gate needs to open draft PRs. Recommend it.
+   - `--with-merge`: `gh pr ready` and `gh pr merge`, which Auto-merge needs. Offer it only when
+     `autoMerge.maxMergeRisk` is set, and recommend it then; without it every green PR waits on
+     the owner.
+
+Then print the one command, for the owner to run in a normal shell or with `! ` in Claude Code:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh" [--with-run] "$(git rev-parse --show-toplevel)"
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh" [--with-run] [--with-prs] [--with-merge] [--user] "$(git rev-parse --show-toplevel)"
 ```
 
-The base rules cover the read-only and bookkeeping scripts and the state dir's files. `--with-run`
-also allows `run.sh` and `serve.sh start`, which run any command string; ask before adding it. It
-is the rule that removes most prompts (toolchain and dev-server calls). Print the rules it added.
+When the owner says it ran, read the settings file back and confirm each chosen rule is in
+`permissions.allow`; name any that is missing.
 
 ## 3. Verify
 

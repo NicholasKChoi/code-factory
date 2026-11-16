@@ -18,7 +18,15 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" status
 ```
 
 - Exit 2 (no `REPO.md`): point the user at `/code-factory:init` and stop.
-- Exit 0: say the state is current (`stateVersion` n) and stop.
+- Exit 0: say the state is current (`stateVersion` n), do the permissions check below, and stop.
+
+**Permissions check** (every run, also when the state is current): when `REPO.md`
+`autoMerge.maxMergeRisk` is set and neither `<code repo>/.claude/settings.local.json` nor
+`~/.claude/settings.json` lists a `gh pr merge` rule in `permissions.allow`, print the command
+that adds it, for the owner to run in a normal shell or with `! `:
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh" --with-prs --with-merge [--user] "$(git rev-parse --show-toplevel)"`
+(init.md Permissions explains the scope and flags). Without it every auto-merge in a drive pass is
+denied.
 - A live manager lock whose `repo` is this repo: name its project, mode, and phase, and stop; a
   migration under a running manager can lose its writes. Go on only when the owner says it is gone.
 
