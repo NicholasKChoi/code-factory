@@ -824,9 +824,11 @@ help either.
    PRs above it outside the batch, rebase them (Rebases). Blockers or hotspots found before pushing →
    human-stop: the tasks stay `tested` and nothing is pushed, so an update PR stays at its old
    head. A non-fast-forward rejection is a human-stop too, but tech-lead has already pushed the
-   branches below it and lists each with its SHA: record each pushed update's SHA as its PR's
+   branches below it and lists each with its SHA, and each pushed update with its body rewritten or
+   its rewrite failed: record each pushed update's SHA as its PR's
    `headSha`, set those tasks `in_review`, start babysitting at the lowest of them if `babysit` is
-   true, and rebase the open PRs above it (Rebases); a pushed new branch has no PR yet and stays
+   true, and rebase the open PRs above it (Rebases); each update whose rewrite failed is handled by
+   Stale PR body (below), first retry now; a pushed new branch has no PR yet and stays
    `tested`. Both stops cover batch members only: a task skipped in step 1 is already `in_review`
    and stays so. Each
    blocker goes under Needs you with tech-lead's
@@ -846,6 +848,23 @@ rewrite of the PR's branch (Rebases). When it is absent for an open PR, fill it 
 not itself a batch candidate. Never fill it for a merged PR. The row's `branchTip` cannot stand in for
 it: simplify's new tips are recorded there before any push. Babysit's expected head SHA is this value.
 
+**Stale PR body**: a file `$PROJECT_DIR/reports/pr-<n>-stale-body-<k>.md` whose PR `<n>` is still
+open is an open stale-body item: that PR's body does not match its head. Tech-lead saves one when a
+body rewrite fails on a non-fast-forward stop (step 4). The file, not a run-log line, is the record,
+so the item holds across run logs and sessions; a file whose PR is merged or closed is no item.
+Check the item at each of these points: when tech-lead returns with a failed rewrite; each time you
+enter the Batch gate, before step 1, for every such file present; and whenever Auto-merge considers
+that PR, which covers babysit GREEN. At each, first read the PR's state
+(`gh pr view <n> --json state`). Merged or closed: close the item and send no PATCH. Open: when the
+PR has more than one file, keep the highest `<k>` and delete the rest, then PATCH the body from it once:
+`gh api --hostname <host> -X PATCH repos/<repo>/pulls/<n> -F body=@<file>` (host and repo from
+`REPO.md`). Success closes the item. A failed retry logs a `needs-you:` line naming the PR, the
+file, and that command, and goes under Needs you; the file stays. A later tech-lead report that states
+the PR's body was rewritten (a normal-path update or a non-fast-forward stop) also closes the item,
+and the file is not applied; a later tech-lead run that saves a new file for the PR supersedes the
+older ones, which are deleted. Closing means deleting that PR's stale-body files by exact path and
+logging the closure.
+
 ### Auto-merge
 
 With `autoMerge.maxMergeRisk` empty, the factory never merges or un-drafts. Otherwise a PR qualifies
@@ -855,6 +874,7 @@ when all of these hold:
   the ticket's risk tier does not count;
 - every gate passed it (review, acceptance-test or a logged skip, suite, tech-lead with no blockers),
   and no human-stop or `needs-you:` line is open on it;
+- no stale-body file exists for it after the retry Stale PR body (Batch gate) requires here;
 - every PR below it in the stack is merged;
 - with `requireChecks` true, `ci-wait.sh` exited 0 on its current head.
 
