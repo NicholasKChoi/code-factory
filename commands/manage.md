@@ -227,7 +227,8 @@ that would be empty, except Needs you:
 
 1. **Headline**: one sentence on where things stand and whether the user is needed.
 2. **Needs you**: numbered, most urgent first. Each item names the PR or task, the decision or action,
-   and where to do it. With nothing open, write "Nothing."
+   and where to do it. With nothing open, write "Nothing." A stale-body `needs-you:` line is listed
+   only while open per the open rule in Stale PR body (Batch gate).
 3. **PRs**: opened or changed this session, in stack order: link, task (glossed), base, then the
    tech-lead's risk summary for that PR as written in its body: the merge-risk level and its factor,
    and each Review focus entry (linked line range, how it could break, what to check) or its
@@ -734,8 +735,9 @@ already shows open for the same action. On an answer, or once its condition clea
 
 `drive` keeps one session, so its context grows pass by pass. `scripts/drive-loop.sh <PROJECT_DIR>`
 instead runs each pass as a new headless `drive once` session (`claude -p`, Sonnet by default), since all
-state lives in files. It stops after a pass that changes none of the graph, the board, and
-`checkpoint.json` `milestone` (a terminal pick changes none of them), at a cap of
+state lives in files. It stops after a pass that changes none of the graph, the board, BACKLOG.md,
+`discovery.json`, the RCAs (`reports/*-rca.md`), the stale-body files
+(`reports/pr-*-stale-body-*.md`), and `checkpoint.json` `milestone`, at a cap of
 20 passes, and logs each pass's session, cost, running cost total, and headline, then the loop total, to
 `reports/drive-<time>.md`. When code-factory is not installed, it loads its own plugin with `--plugin-dir`. A failed pass (CLI error,
 error result, or `/code-factory:manage` not loaded) never counts as unchanged: it is retried once, and
@@ -854,16 +856,43 @@ body rewrite fails on a non-fast-forward stop (step 4). The file, not a run-log 
 so the item holds across run logs and sessions; a file whose PR is merged or closed is no item.
 Check the item at each of these points: when tech-lead returns with a failed rewrite; each time you
 enter the Batch gate, before step 1, for every such file present; and whenever Auto-merge considers
-that PR, which covers babysit GREEN. At each, first read the PR's state
-(`gh pr view <n> --json state`). Merged or closed: close the item and send no PATCH. Open: when the
-PR has more than one file, keep the highest `<k>` and delete the rest, then PATCH the body from it once:
-`gh api --hostname <host> -X PATCH repos/<repo>/pulls/<n> -F body=@<file>` (host and repo from
-`REPO.md`). Success closes the item. A failed retry logs a `needs-you:` line naming the PR, the
-file, and that command, and goes under Needs you; the file stays. A later tech-lead report that states
-the PR's body was rewritten (a normal-path update or a non-fast-forward stop) also closes the item,
-and the file is not applied; a later tech-lead run that saves a new file for the PR supersedes the
-older ones, which are deleted. Closing means deleting that PR's stale-body files by exact path and
-logging the closure.
+that PR, which covers babysit GREEN. At each, first read the PR's state and head
+(`gh pr view <n> --json state,headRefOid`). Merged or closed: close the item and send no PATCH. Open:
+when the PR has more than one file, keep the highest `<k>` and delete the rest. Then compare the SHA
+in the kept file's first line, `<!-- stale-body head: <SHA> -->` (tech-lead.md, the failed-PATCH
+save), with `headRefOid`:
+
+- Equal: PATCH the body from the file once:
+  `gh api --hostname <host> -X PATCH repos/<repo>/pulls/<n> -F body=@<file>` (host and repo from
+  `REPO.md`). Success closes the item. A failed retry logs
+  `needs-you: PR #<n> body retry failed for <file>: <that command>`; the file stays.
+- Different, or the first line is not in that form (no recorded SHA): send no PATCH and leave the
+  file in place; it stays the open item, so Auto-merge does not merge the PR. The file is never
+  applied to a head it was not written for. Log
+  `needs-you: PR #<n> head moved after <file> was written; replace the PR body by hand with one written for the current head, then delete <file>`,
+  only when no run log of the project holds an open head-moved line for that PR and file (open rule
+  below), so later check points, passes, and sessions add nothing. The owner's route out is that
+  line: once the file is gone, the next check point logs its `resolved:` line. A later tech-lead update run
+  for the PR (Batch gate step 1: the task `tested` again with a branch tip that differs from the
+  recorded head) also closes it, by the rewrite rule below; the manager does not start one for this.
+
+`<file>` in the `needs-you:` and `resolved:` lines is the path relative to `$PROJECT_DIR`, `reports/pr-<n>-stale-body-<k>.md`.
+A later tech-lead report that states the PR's body was rewritten (a normal-path update or a
+non-fast-forward stop) also closes the item, and the file is not applied; a later tech-lead run that
+saves a new file for the PR supersedes the older ones, which are deleted.
+
+Closing, and deleting a superseded file, means deleting the file by exact path (when it is still
+there) and appending to the current run log, for each such file, one line in this form:
+`resolved: PR #<n> <file> (<retried | merged | closed | rewritten | superseded | deleted by owner>)`.
+At each check point, also read every run log of the project for stale-body `needs-you:` lines that
+are still open: each one whose file no longer exists gets its `resolved:` line then (`deleted by
+owner` when no other closure applies).
+
+Open rule: a stale-body `needs-you:` line (retry failed or head moved) is open until a later
+`resolved: PR #<n> <file>` line for the same PR and file exists in any of
+`$PROJECT_DIR/reports/run-*.md`, all of them, not only the current one. Later means further down the
+same log, or in a log created after it. An open line goes under Needs you and blocks Auto-merge; a
+resolved one does neither.
 
 ### Auto-merge
 
@@ -873,7 +902,8 @@ when all of these hold:
 - the merge risk the tech-lead wrote in its body is at or below `maxMergeRisk` (low < medium < high);
   the ticket's risk tier does not count;
 - every gate passed it (review, acceptance-test or a logged skip, suite, tech-lead with no blockers),
-  and no human-stop or `needs-you:` line is open on it;
+  and no human-stop or `needs-you:` line is open on it (a stale-body `needs-you:` line is open per
+  the open rule in Stale PR body, Batch gate);
 - no stale-body file exists for it after the retry Stale PR body (Batch gate) requires here;
 - every PR below it in the stack is merged;
 - with `requireChecks` true, `ci-wait.sh` exited 0 on its current head.

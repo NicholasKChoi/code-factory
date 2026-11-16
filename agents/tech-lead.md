@@ -93,7 +93,11 @@ its old head. "no PRs opened" covers that.
    PATCH. A new-task branch pushed earlier has no PR and gets no body; a base-only branch was not
    pushed and its PR is not touched. When a PATCH fails, save that body to
    `$PROJECT_DIR/reports/pr-<PR number>-stale-body-<k>.md`, `<k>` the next free number (never
-   overwrite; the file lives outside the scratch, which you remove). Then report
+   overwrite; the file lives outside the scratch, which you remove). Its first line is
+   `<!-- stale-body head: <SHA> -->`, `<SHA>` the full SHA this run pushed for that PR, the head the
+   body was written for; the rest of the file is the complete body. The comment line is not part of
+   the Merge risk or Review focus content; GitHub does not render it when the file is applied as the
+   body. Then report
    `NEEDS HUMAN REVIEW - no PRs opened` with the branch and git's message, plus each branch this run
    already pushed, with the SHA pushed, whether it was new or update, and for each update whether its body was
    rewritten or the rewrite failed, with the saved file, so the manager can record those heads and

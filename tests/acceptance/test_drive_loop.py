@@ -23,6 +23,12 @@ print(json.dumps({"type": "system", "subtype": "init", "slash_commands": ["code-
 if "changed" in step:
     with open(os.path.join(os.environ["STUB_PROJECT"], "TASK-GRAPH.md"), "a") as f:
         f.write("pass %d\\n" % n)
+stale_body = os.path.join(os.environ["STUB_PROJECT"], "reports", "pr-7-stale-body-1.md")
+if step.get("stale_body") == "create":
+    with open(stale_body, "w") as f:
+        f.write("<!-- head: %d -->\\nbody\\n" % n)
+elif step.get("stale_body") == "delete":
+    os.remove(stale_body)
 if not step.get("no_result"):
     result = {"type": "result", "subtype": "success", "is_error": step.get("failed", False),
               "session_id": "s%d" % n, "num_turns": 1, "result": "headline %d" % n}
@@ -83,6 +89,16 @@ CASES = [
 ]
 
 
+# name, stale-body file present before and after the loop, steps, each pass's changed= value
+STALE_BODY_CASES = [
+    ("pass that only creates a stale-body file", False, True,
+     [{"stale_body": "create"}, UNCHANGED], ["yes", "no"]),
+    ("pass that only deletes a stale-body file", True, False,
+     [{"stale_body": "delete"}, UNCHANGED], ["yes", "no"]),
+    ("pass that leaves a stale-body file alone", True, True, [UNCHANGED], ["no"]),
+]
+
+
 class DriveLoopTest(unittest.TestCase):
     def drive(self, s, steps, **env):
         stub = os.path.join(s.root, "bin", "claude-stub")
@@ -132,6 +148,20 @@ class DriveLoopTest(unittest.TestCase):
                     self.assertTrue(any(stop in line for line in lines), lines)
                 self.assertEqual(self.pass_totals(lines), totals)
                 self.assertEqual(self.final_total(lines), final)
+
+    def test_stale_body_file_counts_as_change(self):
+        for name, before, after, steps, changed in STALE_BODY_CASES:
+            with self.subTest(name):
+                s = Scratch()
+                self.addCleanup(s.cleanup)
+                stale_body = os.path.join(s.project, "reports", "pr-7-stale-body-1.md")
+                if before:
+                    os.makedirs(os.path.dirname(stale_body), exist_ok=True)
+                    with open(stale_body, "w") as f:
+                        f.write("<!-- head: old -->\nbody\n")
+                _, lines, _ = self.drive(s, steps)
+                self.assertEqual(os.path.exists(stale_body), after)
+                self.assertEqual(re.findall(r" pass \d+: .* changed=(\w+) ", "\n".join(lines)), changed)
 
     def test_rerun_handoff_releases_output(self):
         s = Scratch()
