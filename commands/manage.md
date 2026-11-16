@@ -789,7 +789,8 @@ shell outside Claude Code), what waits on it, and what proceeds without it; opti
 decline listed under Needs you only from a line an earlier session's run log holds is not part of
 "everything under Needs you" here. A decline is filed only at Final summary step 4, so a single-session
 `drive` files a decline its first pass logged at the session's end. Skip one `$B list` already shows
-open for the same action. On an answer, or once its condition clears (the retro ran, `stateVersion` is current), delete it.
+open for the same action. On an answer, or once its condition clears (the retro ran, `stateVersion` is
+current), delete it.
 
 ### Open-PR pass
 
@@ -1141,8 +1142,8 @@ decline line for a PR only when the latest decline line for that PR in any run l
 or none exists; a decline line whose class cannot be read counts as a different class. A
 `resolved: PR #<n> <file> (merged)` or `(closed)` line for the PR later than its latest decline line
 counts as none existing, so a PR closed and reopened logs a line on its first decline after the
-reopen even with the class unchanged. Whether a
-decline becomes a handoff item is decided by Handoffs (Mode: `drive`).
+reopen even with the class unchanged. Whether a decline becomes a handoff item is decided by Handoffs
+(Mode: `drive`).
 
 When the permission check denies `gh pr ready`, `gh pr merge`, or `checks-evidence.sh`, stop merging, log an `issue:`, and
 put under Needs you (a handoff item in a drive pass) the command that allows them (`--with-merge` adds the `checks-evidence.sh` rule too), to run in a normal
