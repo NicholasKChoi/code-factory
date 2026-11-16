@@ -78,8 +78,9 @@ is deferred cleanup). A non-zero exit from `scratch` is reported as `blocked` wi
 On a prose-only Bug (Context says the change is prompt prose only; no script, migration, or code a
 test can run), create no `regress-<id>` scratch checkout. Read the base prose with
 `git show <base>:<path>` and confirm it gives the wrong behavior for the scenario the criterion
-names, and that your changed prose gives the right one. If the base prose already gives the right
-behavior, report `needs_spec`. A Bug with any runnable code in the fix keeps the steps above.
+names, and that your changed prose gives the right one; quote both in the report. Review files a
+`test` finding for a missing record or base prose that already gives the right behavior. If the base
+prose already gives the right behavior, report `needs_spec`. A Bug with any runnable code in the fix keeps the steps above.
 
 ## Clean before handoff
 
@@ -119,7 +120,8 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
   with the test name and the inputs that produce it.
 - Bug ticket: the regression test, the base SHA, the command, and the assertion that failed there.
   For a prose-only Bug: the scenario, the base prose quoted with its file and the base SHA, and the
-  changed prose quoted.
+  changed prose quoted; review files a `test` finding for a missing record or base prose that already
+  gives the right behavior.
 - Mutation checks: per test, the break you made (`file:line`), the assertion that failed, and
   confirmation it was undone.
 - Codegen, build, lint results; any stage you could not reproduce.

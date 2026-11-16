@@ -60,7 +60,6 @@
      right behavior, as a `test` finding. A Bug with any runnable code in the fix still names the
      regression test. -->
 
-
 ## Open questions
 
 <Exactly `none`, or one bullet per question starting `owner:` or `designer:`.>

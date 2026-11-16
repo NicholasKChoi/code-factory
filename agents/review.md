@@ -91,8 +91,9 @@ By ticket Type:
 
 - **Bug**: the implementer's report records the regression test failing at the base on the
   assertion that names the bug. A missing record, or a failure from setup or another assertion, is a
-  `test` finding. For a prose-only Bug (Context says the change is prompt prose only), the record is
-  instead the scenario, the base prose quoted with its file and the base SHA, and the changed prose
+  `test` finding. For a prose-only Bug (Context says the change is prompt prose only), the criterion names a
+  concrete input scenario and the behavior the corrected prose must produce for it, and the record is
+  instead that scenario, the base prose quoted with its file and the base SHA, and the changed prose
   quoted; a missing record, or quoted base prose that already gives the right behavior, is a `test`
   finding. A Bug with any runnable code in the fix still needs the failing regression test. The fix
   lands at the cause the ticket's Context names, not where the symptom shows.
