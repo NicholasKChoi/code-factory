@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `commands/manage.md` Final summary: after the closing board check it now runs the Stale PR body run-log
+  sweep (a `resolved:` line for each open stale-body line whose file the owner deleted), so Needs you no
+  longer lists an item the owner handled after the session's last check point. The sweep retries no PATCH,
+  deletes no file, and logs no `needs-you:` line; a line whose file still exists is still listed.
 - tech-lead and rebase now name PROJECT.md `stackMarker` as the source of the stack-footer marker;
   rebase reads that one field from `$PROJECT_DIR/PROJECT.md` for footer bookkeeping.
 - `commands/manage.md` Stale PR body: a failed body retry now logs its `needs-you:` line only when no run log
