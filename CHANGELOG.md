@@ -10,12 +10,22 @@
   still needs the failing test. Edits in `templates/ticket.md`, `agents/ticket.md`,
   `agents/implementer.md`, `agents/review.md`, and `commands/manage.md`.
 
+- A saved stale PR body now starts with `<!-- stale-body head: <SHA> -->`, the head it was written
+  for, and the manager applies it only while the PR's current head is that SHA. When the head moved
+  (or the file records none) it sends no PATCH, keeps the file so the PR is not auto-merged, and logs
+  one `needs-you:` line asking the owner to replace the body by hand and delete the file. Every
+  stale-body closure logs `resolved: PR #<n> <file> (<reason>)`, and a stale-body `needs-you:` line
+  stays open, under Needs you and blocking Auto-merge, until such a line follows it in any of the
+  project's run logs. `scripts/drive-loop.sh` also counts creating, changing, or deleting a
+  `reports/pr-*-stale-body-*.md` file as a changed pass, so the loop no longer stops while that work
+  is unfinished.
 - A tech-lead push rejected as non-fast-forward no longer leaves update PRs pushed earlier in the
   run with their old body and merge risk: before reporting, tech-lead rewrites each one's body from
   the current diff. A failed rewrite is saved to `reports/pr-<n>-stale-body-<k>.md`; while that file
-  exists and the PR is open, the manager retries the PATCH on tech-lead's return, on each Batch gate
-  entry, and whenever Auto-merge considers the PR, which does not qualify until the file is gone. A
-  later body rewrite or the PR's merge or close also removes the file.
+  exists and the PR is open, the manager retries the PATCH (when the PR's head is still the one the
+  body was written for) on tech-lead's return, on each Batch gate entry, and whenever Auto-merge
+  considers the PR, which does not qualify until the file is gone. A later body rewrite or the PR's
+  merge or close also removes the file.
 - `commands/manage.md` Batch gate step 1 now sets a `tested` task whose branch tip equals its open
   PR's recorded head to `in_review` at once, with no push and no gate agent, when each dependency is
   `integrated`, a `tested` task of the same group, or `in_review`/`awaiting_merge` at its recorded

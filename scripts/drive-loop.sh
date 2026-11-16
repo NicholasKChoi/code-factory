@@ -78,11 +78,12 @@ $from_answer && sleep "${CODE_FACTORY_DRIVE_DEBOUNCE:-60}"
 mkdir -p "$project/reports"
 log=$project/reports/drive-$(date +%Y%m%d-%H%M).md
 # A pass changed something when the graph, the board, the milestone step record, the backlog, an
-# RCA, or the discovery schedule moved.
+# RCA, a saved stale PR body, or the discovery schedule moved.
 fingerprint() {
   {
     cat "$project/TASK-GRAPH.md" "$project/QUESTIONS.md" "$(dirname "$(dirname "$project")")/BACKLOG.md" \
-      "$(dirname "$(dirname "$project")")/discovery.json" "$project"/reports/*-rca.md 2>/dev/null
+      "$(dirname "$(dirname "$project")")/discovery.json" "$project"/reports/*-rca.md \
+      "$project"/reports/pr-*-stale-body-*.md 2>/dev/null
     python3 -c 'import json, sys; print(json.dumps(json.load(open(sys.argv[1])).get("milestone")))' \
       "$project/checkpoint.json" 2>/dev/null
   } | sha1sum || true
