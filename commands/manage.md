@@ -813,8 +813,8 @@ it does not make a row a candidate. With no candidate, the pass is intake, then 
 4. **Merged**: a candidate that merges is reconciled per `run` step 0 (Merges): its row turns
    `integrated`, its `openPRs` entry is removed, and its `On merge` items are applied. No Rebases
    step follows, since no PR stacks on a standalone or docs PR.
-5. **Not qualified**: a candidate that does not qualify keeps its current state (a draft stays a draft, a ready
-   PR stays ready) and goes under Needs you with its reason, as Auto-merge requires, logged as
+5. **Not qualified**: a candidate that does not qualify keeps its current state (a draft stays a draft, a ready PR
+   stays ready) and goes under Needs you with its reason, as Auto-merge requires, logged as
    `needs-you: #<n> not auto-merged: <reason>`; with `questionBoard` true it becomes a handoff item
    only where Handoffs says so. The drive still ends on **milestone close**.
 6. **Intake**: Backlog intake, once, after the reconcile.
