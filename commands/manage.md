@@ -763,13 +763,14 @@ A pass with no state change and no eligible work is drained. Never loop on an un
 
 **Handoffs**: a headless pass's Needs you lands only in the drive log, which the owner on a phone
 never sees. So in a drive pass with `questionBoard` true, everything under Needs you that the board
-does not already carry is filed as a `kind=handoff` item, at the step Final summary gives for it: a terminal pick (the retro at milestone
-close, a new project), a required `/code-factory:upgrade`, a debug escalation, a cap's retro
-recommendation, a missing prerequisite, a `normal-shell:` or cleanup command. The item names the
-exact command and where to run it (a terminal in the code repo, or a shell outside Claude Code),
-what waits on it, and what proceeds without it; options `A) Done | B) Not now`. Skip one `$B list`
-already shows open for the same action. On an answer, or once its condition clears (the retro ran,
-`stateVersion` is current), delete it.
+does not already carry is filed as a `kind=handoff` item, at the step Final summary gives for it,
+or, for a required upgrade found while loading state, at once before the pass stops (Load state): a
+terminal pick (the retro at milestone close, a new project), a required `/code-factory:upgrade`, a
+debug escalation, a cap's retro recommendation, a missing prerequisite, a `normal-shell:` or cleanup
+command. The item names the exact command and where to run it (a terminal in the code repo, or a
+shell outside Claude Code), what waits on it, and what proceeds without it; options
+`A) Done | B) Not now`. Skip one `$B list` already shows open for the same action. On an answer,
+or once its condition clears (the retro ran, `stateVersion` is current), delete it.
 
 ### Open-PR pass
 
