@@ -251,7 +251,20 @@ Use these sections in the message, in this order, and omit a section that would 
 1. **Headline**: one sentence on where things stand and whether the user is needed.
 2. **Needs you**: numbered, most urgent first. Each item names the PR or task, the decision or action,
    and where to do it. With nothing open, write "Nothing." A stale-body `needs-you:` line is listed
-   only while open per the open rule in Stale PR body (Batch gate), after that sweep.
+   only while open per the open rule in Stale PR body (Batch gate), after that sweep. For Auto-merge
+   decline lines (`not auto-merged:`), each PR's latest one across every run log of the project is
+   listed, once, and only while the PR is open, judged after the session's last reconcile with no new
+   `gh` call:
+   - not open: its task row is `integrated`, whatever any run log says; or a run log holds, later than
+     that decline line ("later" as in the open rule), a `resolved: PR #<n> <file> (merged)` or
+     `resolved: PR #<n> <file> (closed)` line for the PR. No other log line counts as a merge or close
+     record.
+   - open: any other case, including a row still `in_review` or `awaiting_merge`, a reopened PR
+     whose latest decline line is later than its `(closed)` line, and a PR closed unmerged with no
+     such line.
+     `checkpoint.json` `openPRs` decides neither way.
+
+   A PR with an open stale-body line and a listed decline line gets two items, one for each.
 3. **PRs**: opened or changed this session, in stack order: link, task (glossed), base, then the
    tech-lead's risk summary for that PR as written in its body: the merge-risk level and its factor,
    and each Review focus entry (linked line range, how it could break, what to check) or its
@@ -771,8 +784,13 @@ terminal pick (the retro at milestone close, a new project), a required `/code-f
 debug escalation, a cap's retro recommendation, a missing prerequisite, a `normal-shell:` or cleanup
 command. The item names the exact command and where to run it (a terminal in the code repo, or a
 shell outside Claude Code), what waits on it, and what proceeds without it; options
-`A) Done | B) Not now`. Skip one `$B list` already shows open for the same action. On an answer,
-or once its condition clears (the retro ran, `stateVersion` is current), delete it.
+`A) Done | B) Not now`. An Auto-merge decline is filed only when the session's own run log holds its
+`not auto-merged:` line (Auto-merge, Decline line), whichever pass of the session logged it; a
+decline listed under Needs you only from a line an earlier session's run log holds is not part of
+"everything under Needs you" here. A decline is filed only at Final summary step 4, so a single-session
+`drive` files a decline its first pass logged at the session's end. Skip one `$B list` already shows
+open for the same action. On an answer, or once its condition clears (the retro ran, `stateVersion` is
+current), delete it.
 
 ### Open-PR pass
 
@@ -802,9 +820,8 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
    conditions, reading the evidence for a PR opened in an earlier pass from:
    - merge risk: the tech-lead merge risk in the PR body;
    - gates and human-stops: the row's status, the ticket, and the project's run logs
-     (`reports/run-*.md`), with open `needs-you:` lines judged per the open rule (Stale PR body). A
-     `needs-you: #<n> not auto-merged: <reason>` line (step 5) is never open: this step re-checks the
-     conditions instead of reading it as a stop;
+     (`reports/run-*.md`), with open `needs-you:` lines judged per the open rule (Stale PR body) and
+     decline lines never open (Auto-merge, Decline line);
    - stale body: the Stale PR body check point Auto-merge already includes;
    - stack: a standalone or docs PR never stacks (Graph), so it bases on the base branch with
      no PR below it;
@@ -817,7 +834,7 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
      meets the condition. Every other exit (1 no current head or a failed or missing check, 3 not
      qualified with `babysit` false, 124 checks still pending at the bound, any other a failed or
      missing check) means the PR does not qualify this pass, and a later pass checks it again. Its
-     one output line is the step 5 `<reason>`.
+     one output line is the detail of the step 5 decline reason.
 
      With `babysit` false the pass watches no CI, so a candidate with no logged GREEN at its current
      head does not qualify (step 5). With `requireChecks` false the pass does not call the script.
@@ -827,9 +844,8 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
    `integrated`, its `openPRs` entry is removed, and its `On merge` items are applied. No Rebases
    step follows, since no PR stacks on a standalone or docs PR.
 5. **Not qualified**: a candidate that does not qualify keeps its current state (a draft stays a draft, a ready PR
-   stays ready) and goes under Needs you with its reason, as Auto-merge requires, logged as
-   `needs-you: #<n> not auto-merged: <reason>`; with `questionBoard` true it becomes a handoff item
-   only where Handoffs says so. The drive still ends on **milestone close**.
+   stays ready) and is logged and listed as Auto-merge (Decline line) requires; with `questionBoard`
+   true it becomes a handoff item only where Handoffs says so. The drive still ends on **milestone close**.
 6. **Intake**: Backlog intake, once, after the reconcile.
 7. **End**: the pick is not re-evaluated after the reconcile, even when 0.1 added a row. The pass
    ends on **milestone close** through the same Final summary order (its handoff filing, `ended` line,
@@ -1008,7 +1024,8 @@ help either.
    direction (filed on the board when `questionBoard` is true). The owner's answer routes per Owner
    answers: rework, re-spec, or approval to rerun the batch. NEEDS_SPEC (untested hotspots) → `needs_spec` for each named task, re-spec
    with its test cases, and the batch reruns once they are `tested` again. Not a linear stack → have the branches linearized, then rerun.
-5. **Auto-merge**: when `REPO.md` `autoMerge.maxMergeRisk` is set, merge the opened PRs that qualify.
+5. **Auto-merge**: when `REPO.md` `autoMerge.maxMergeRisk` is set, merge the opened PRs that qualify,
+   and log each one that does not per Auto-merge (Decline line).
 
 One tech-lead run per batch. Tech-lead is the only agent that pushes a task's rework commits; the
 implementer commits locally, and the rework reaches its open PR only through an update run.
@@ -1086,7 +1103,7 @@ when all of these hold:
   the ticket's risk tier does not count;
 - every gate passed it (review, acceptance-test or a logged skip, suite, tech-lead with no blockers),
   and no human-stop or `needs-you:` line is open on it (a stale-body `needs-you:` line is open per
-  the open rule in Stale PR body, Batch gate);
+  the open rule in Stale PR body, Batch gate; a `not auto-merged:` decline line, below, is never open);
 - no stale-body file exists for it after the retry Stale PR body (Batch gate) requires here;
 - every PR below it in the stack is merged;
 - with `requireChecks` true, `ci-wait.sh` exited 0 on its current head.
@@ -1095,6 +1112,38 @@ Merge bottom-up: `gh pr ready <n>`, then `gh pr merge <n> --<method>`, adding `-
 is true. Log each merge, reconcile the row per `run` step 0 (Merges), then rebase the next PR up (Rebases)
 and wait on its checks before merging it. A PR that does not qualify keeps its current state (a draft stays a
 draft, a PR already ready for review stays ready); list it under Needs you with the reason.
+
+**Decline line**: with `maxMergeRisk` set, every caller logs a PR that does not qualify as
+`needs-you: #<n> not auto-merged: <reason>`. With it empty, no PR qualifies, and no caller logs a
+decline line or files a handoff item for one. Such a line is never open: it records the decision at
+that moment, no caller reads it as a human-stop or an open `needs-you:` line, and every later
+Auto-merge consideration of the PR re-checks the conditions. Any other `needs-you:` line on the PR (a
+human-stop, an open stale-body line, an owner decision) still blocks it.
+
+`<reason>` starts with one class label, then any detail (for the open-PR pass, the
+`checks-evidence.sh` output line). When several conditions fail, the class is the first that applies
+in this order, which follows the conditions above:
+
+- `risk`: merge risk above `maxMergeRisk`;
+- `gate`: a gate did not pass it, or a human-stop or open `needs-you:` line is on it;
+- `stale-body`: a stale-body file exists for it;
+- `stack`: a PR below it in the stack is unmerged;
+- `no-head`: no current head (the PR view failed; `checks-evidence.sh` exit 1 with a `no current
+  head` line);
+- `no-green`: no logged babysit GREEN at the current head with `babysit` false (exit 3);
+- `checks-pending`: checks still pending at the bound (`ci-wait.sh` or `checks-evidence.sh` exit 124);
+- `checks-failed`: a check failed or is missing, or the check call errored (any other non-zero
+  `ci-wait.sh` exit, whatever the code).
+
+Repeat rule: two reasons are the same when their class is the same; the head SHA, a duration or
+bound, an exit code, and the detail's wording are ignored, so a push alone is not a new reason. Log a
+decline line for a PR only when the latest decline line for that PR in any run log of the project
+(`$PROJECT_DIR/reports/run-*.md`, "later" as in the open rule, Stale PR body) has a different class,
+or none exists; a decline line whose class cannot be read counts as a different class. A
+`resolved: PR #<n> <file> (merged)` or `(closed)` line for the PR later than its latest decline line
+counts as none existing, so a PR closed and reopened logs a line on its first decline after the
+reopen even with the class unchanged. Whether a decline becomes a handoff item is decided by Handoffs
+(Mode: `drive`).
 
 When the permission check denies `gh pr ready`, `gh pr merge`, or `checks-evidence.sh`, stop merging, log an `issue:`, and
 put under Needs you (a handoff item in a drive pass) the command that allows them (`--with-merge` adds the `checks-evidence.sh` rule too), to run in a normal
@@ -1136,7 +1185,8 @@ Match the interval to CI duration (default 60s). When it exits:
     tech-lead update push (Batch gate); restart babysitting from that push, on the pushed head.
   - ESCALATE otherwise: stop and surface it to the user.
 
-On GREEN, merge the PR if it qualifies under Auto-merge. Otherwise never merge or un-draft.
+On GREEN, with `autoMerge.maxMergeRisk` set, merge the PR if it qualifies under Auto-merge, or log
+its decline per Auto-merge (Decline line) if it does not. Never merge or un-draft outside Auto-merge.
 
 ## Mode: `retro`
 
