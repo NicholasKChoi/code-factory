@@ -62,7 +62,7 @@ label from the plugin's hook and `/code-factory:managers` show it. Phases are sh
 `implement SGS-012`, `review SGS-012`, `acceptance SGS-012`, `batch gate SGS-012,SGS-013`,
 `babysit #41`, `rebase #41-#43`, `waiting on board Q3,Q4`, `plan M2`, `summary`. With several gates
 in flight, name what you are waiting on. A `run`, `drive`, or `babysit` ends in the order Final summary
-gives, and `$L release $PROJECT_DIR` is its last command before the message returns.
+gives, and `$L release $PROJECT_DIR` is its last command before the message returns. Every other mode that takes the lock does the closing board check (Question board) before its final summary, then `$L release $PROJECT_DIR` as the mode's last command.
 
 ### Files
 
