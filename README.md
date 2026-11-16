@@ -74,6 +74,8 @@ Requires Claude Code, git 2.42+, and `gh` authenticated to a GitHub repo.
 
 Set `questionBoard: true` to answer from Discord, and `driveOnAnswer: true` to keep work moving
 without a terminal ([setup](docs/guide.md#answering-questions-from-discord)). After a plugin update,
-run `/code-factory:upgrade`.
+with `REPO.md` `upgrade.auto: true`, the next `/code-factory:manage` pass on an existing project (any
+mode but `status`) upgrades the state itself; run `/code-factory:upgrade` when it asks you to (a
+migration it cannot run unattended), and while `upgrade.auto` is false or not yet in `REPO.md`.
 
 More: [guide](docs/guide.md) · [changelog](CHANGELOG.md)

@@ -4,7 +4,8 @@
 # stop for the owner's approval.
 # Usage: allow.sh [--with-run] [--with-prs] [--with-merge] [--user] [repo-dir]
 #   Always allowed: the plugin's bookkeeping scripts (graph, locate, ci-wait, checks-evidence,
-#   pr-comments, lock, checkout, ticket-lint, serve stop and status) and Read/Write/Edit inside the factory state dir.
+#   pr-comments, lock, checkout, ticket-lint, serve stop and status, and the auto-upgrade's read-only
+#   state-version and upgrade-plan) and Read/Write/Edit inside the factory state dir.
 #   --with-run also allows run.sh and serve.sh start, which run any command string they are given:
 #   that is broad, so it is opt-in.
 #   --with-prs allows `gh pr create`, which the tech-lead gate uses to open draft PRs.
@@ -43,6 +44,8 @@ rules=(
   "Bash(bash $scripts/serve.sh status *)"
   "Bash(bash $scripts/lock.sh *)"
   "Bash(bash $scripts/checkout.sh *)"
+  "Bash(bash $scripts/state-version.sh *)"
+  "Bash(bash $scripts/upgrade-plan.sh *)"
   "Bash(python3 $scripts/ticket-lint.py *)"
   "Read(/$factory/**)"
   "Write(/$factory/**)"

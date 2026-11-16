@@ -23,11 +23,56 @@ PROJECT_DIR="$FACTORY_DIR/projects/<slug>"
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/state-version.sh" "$FACTORY_DIR"
 ```
 
-When `state-version.sh` exits 1, the state is older than the plugin. With a `required` migration
-pending, do nothing else: tell the user to run `/code-factory:upgrade` and stop (under `claude -p`,
-file it as a handoff item when `questionBoard` is true (Mode: `drive`, Handoffs), then end with
-`blocked: state upgrade required`). With only `optional` ones, go on, and put "run
-`/code-factory:upgrade`" under Needs you in the final summary. `status` only reports it.
+When `state-version.sh` exits 1, the state is older than the plugin. `status` only reports it. In
+every other mode, when `REPO.md` `upgrade.auto` is true and `$PROJECT_DIR` exists, run the
+auto-upgrade below first; otherwise, or when it leaves migrations pending, follow the fallback.
+
+**Auto-upgrade**:
+
+1. Take the manager lock now (`$L acquire`, Manager lock), under the mode's own name (`run`, `drive`,
+   `babysit`, `milestone <id>`, `debug`, `retro`, `discover`; `next` under `next`), instead of later
+   in the mode. `HELD` stops the pass as Manager lock says, with no migration run.
+2. Plan: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/upgrade-plan.sh" "$FACTORY_DIR" "$PROJECT_DIR"`. The
+   script decides which pending migrations may run unattended and whether another project's manager
+   on this repo holds a live lock (its header gives the rules); act only on its exit code and lines.
+   - Exit 0: its lines are the plan, each `<file> required|optional`, possibly ending in a
+     `stop <file>` line.
+   - Exit 4 (repo guard): run no migration; the fallback's item names each printed `held` holder's
+     project, mode, and phase.
+   - Any other nonzero exit, or a denied call: run no migration; the fallback's item names the
+     script's error.
+3. Run exactly the listed `<file>` lines, in order, each as `${CLAUDE_PLUGIN_ROOT}/commands/upgrade.md`
+   step 2 says. Do not run a `stop` line's file or anything after it. A migration's exit 3 with
+   `normal-shell:`, any other nonzero exit, or a denied call stops the auto-upgrade at that migration;
+   later ones do not run.
+4. When at least one migration applied, commit the state as `upgrade.md` step 3 says, naming the
+   version `state-version.sh` reports as `current` (or `REPO.md` `stateVersion`) after the run, never
+   one taken from the plan, and push when `pushState` is true. Log `upgrade: <migration file> applied`
+   per migration (in the run log once the mode opens it) and list them in the final summary; every
+   `cleanup:` line a migration printed goes under Needs you (a handoff item in a drive pass, Mode:
+   `drive`, Handoffs).
+5. Re-run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/state-version.sh" "$FACTORY_DIR"`, after a full run and
+   after any stop, guard skip, or plan error. Exit 0: nothing is left; go on with the mode in this
+   pass. Exit 1: the fallback decides from the `required|optional` kinds this re-run prints, never
+   from the plan's lines. A denied re-run counts as a `required` migration left.
+
+**Fallback** (migrations left after the auto-upgrade, or `upgrade.auto` false or missing), for what
+`state-version.sh` last reported pending. With a `required` migration left, do nothing else: tell the
+user to run `/code-factory:upgrade` and stop (under `claude -p`, file it as a handoff item when
+`questionBoard` is true (Mode: `drive`, Handoffs), then end with `blocked: state upgrade required`). A
+pass that holds the lock runs `$L release $PROJECT_DIR` before it ends, since `upgrade.md` step 1
+refuses under a live lock on this repo (a drive-loop pass's release leaves the lock to the loop). With
+only `optional` ones left, go on, and put "run `/code-factory:upgrade`" under Needs you in the final
+summary. The item names what stopped the auto-upgrade:
+
+- a migration stop: the migration left and, for an exit 3, the printed `normal-shell:` command;
+- a denied `.sh` migration: that file, to run with `/code-factory:upgrade` from a normal shell (no
+  allow rule covers migrations);
+- a denied `upgrade-plan.sh` or `state-version.sh` call: plain `allow.sh`, which adds their rules,
+  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh" "$(git rev-parse --show-toplevel)"` (init.md
+  Permissions);
+- the repo guard: each other holder's project, mode, and phase;
+- a plan error: the script's message.
 
 ### New project
 
@@ -41,7 +86,8 @@ leave once stage 0 files the criteria confirmation; with `driveOnAnswer` the ans
 ### Manager lock
 
 Only one manager runs per project. Every mode except `status` takes the lock before it reads or
-writes anything else, and `drive-loop.sh` holds it for its whole loop:
+writes anything else (at Load state when an auto-upgrade runs), and `drive-loop.sh` holds it for its
+whole loop:
 
 ```bash
 L="bash ${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh"
@@ -285,7 +331,7 @@ with a message naming what changed, and push the state branch when `pushState` i
 If the state commit fails with `Read-only file system` and `$FACTORY_DIR/.git` is a file, the state
 dir is an old-style worktree the sandbox cannot commit to. Do not retry or work around it: log an
 `issue:` line, and put under Needs you the command that converts it
-(`/code-factory:upgrade`). The
+(`/code-factory:upgrade`; in a sandbox, its conversion runs once from a normal shell). The
 state stays uncommitted on disk until then.
 
 ## Owner questions
@@ -668,7 +714,8 @@ pipeline has any.
    - A `(standalone bug)`, `(standalone chore)`, or `(docs)` item in `BACKLOG.md`, a standalone row
      (`milestone=none`) in a gate-eligible status, or a pending `tested` standalone batch: `run`.
    - No active milestone: take no lock, say so, point the owner at `/code-factory:manage <new slug>` or
-     adding a milestone to `MILESTONES.md`, and stop.
+     adding a milestone to `MILESTONES.md`, and stop. A `next` that took its `next` lock for an
+     auto-upgrade (Load state) runs `$L release $PROJECT_DIR` before it stops.
    - No graph row has `milestone=<id>`: `retro` when the previous milestone has every criterion
      `done` and `retro.lastRun` predates its last row reaching `integrated` (in a drive, after the
      open-PR pass, Mode: `drive`); otherwise `milestone <id>` from stage 0.
@@ -679,8 +726,9 @@ pipeline has any.
      `retro` (in a drive, after the open-PR pass, Mode: `drive`).
    - Otherwise: `run` (its reconcile picks up merges; the drained report names what waits on a
      human: open PRs, `ops`/`evidence` criteria, board items).
-3. Take the lock under the chosen mode's name and follow that mode exactly, as if it had been asked
-   for by name, with backlog intake where Backlog intake places it for a picked mode. A `drive` pass
+3. Take the lock under the chosen mode's name (after an auto-upgrade, this acquire only updates the
+   mode of the `next` lock) and follow that mode exactly, as if it had been asked for by name, with
+   backlog intake where Backlog intake places it for a picked mode. A `drive` pass
    keeps its `drive` lock and stops at terminal picks (Mode: `drive`).
 
 ## Mode: `milestone <id>`
@@ -779,8 +827,9 @@ A pass with no state change and no eligible work is drained. Never loop on an un
 **Handoffs**: a headless pass's Needs you lands only in the drive log, which the owner on a phone
 never sees. So in a drive pass with `questionBoard` true, everything under Needs you that the board
 does not already carry is filed as a `kind=handoff` item, at the step Final summary gives for it,
-or, for a required upgrade found while loading state, at once before the pass stops (Load state): a
-terminal pick (the retro at milestone close, a new project), a required `/code-factory:upgrade`, a
+or, for a required upgrade left pending while loading state, at once before the pass stops (Load
+state): a terminal pick (the retro at milestone close, a new project), a required
+`/code-factory:upgrade` (naming what stopped the auto-upgrade, Load state Fallback), a
 debug escalation, a cap's retro recommendation, a missing prerequisite, a `normal-shell:` or cleanup
 command. The item names the exact command and where to run it (a terminal in the code repo, or a
 shell outside Claude Code), what waits on it, and what proceeds without it; options
