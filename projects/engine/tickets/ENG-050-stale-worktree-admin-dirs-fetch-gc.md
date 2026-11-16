@@ -97,3 +97,16 @@ Review of tip c10002aff0e551e0e042bfe817bdb8ae1541670e (report `reports/ENG-050-
 - [x] Reword the Stdout sentence in the `checkout.sh` header so `cleanup:` is a separate line kind, not a `kept` reason; use the replacement text in `reports/ENG-050-review-1.md` finding 1 as written, and keep lines within the header's usual width. ScratchDocsTest must still pass.
 - [x] Make the fetch-wording test find every `git ... fetch` command in `agents/`, `commands/`, `pipelines/`, `references/`: inline code spans containing `git` before `fetch` (including after `&&`), and lines inside fenced code blocks. Exclude `checkout.sh fetch` and prose. Use the regex direction in `reports/ENG-050-review-1.md` finding 2. Prove it can fail: a fenced `git fetch origin` without the option must fail it.
 - [x] Non-blocking, do it: in the discovery test call `due` first, then the plain fetch, so a newer CI git does not hide the check.
+
+## Rework 2 - 2026-11-16 (babysit)
+
+CI on #97 at head 0210a1c failed one acceptance test, `test_discovery.DiscoveryTest.test_due_fetches_without_starting_auto_gc` (tests/acceptance/test_discovery.py:117), with "a plain fetch must start auto gc for this test to mean anything"; the other 310 passed. Review passed at c10002a, acceptance-test and suite passed earlier; this rework changes only that test, so those gates run in delta mode. Scope and Acceptance are unchanged.
+
+### Findings
+
+- `tests/acceptance/test_discovery.py:117`: the control assertion that a plain `git fetch` fires the `pre-auto-gc` hook does not hold on the GitHub Actions runner's git, though it holds at git 2.43. The stand-in loose-object setup (two empty files in `objects/17`, `gc.auto=1`) is not a reliable trigger across git versions, so the test fails for a reason unrelated to the diff.
+
+### Required fixes
+
+- [x] Make the control deterministic across git versions: make the plain fetch fire auto gc on any recent git (for example, create enough real loose objects with `git hash-object -w`, or set `gc.auto` and the objects so the loose-object estimate is above the limit and verify by running `git gc --auto` once), or drop the plain-fetch control and keep the assertion that `due` starts no auto gc, with the hook still wired so a removed `--no-auto-maintenance` fails the test. Keep the mutation check: removing `--no-auto-maintenance` from `scripts/discovery.sh` must fail the test.
+- [x] Run the whole acceptance suite once (`python3 -m unittest discover -s tests/acceptance`) before handing off, and report the git version used.
