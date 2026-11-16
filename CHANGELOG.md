@@ -14,6 +14,10 @@
   `autoMerge.maxMergeRisk` is empty: it runs only the reconcile, intake, and end, with no
   `checks-evidence.sh` or `ci-wait.sh` wait and no `needs-you: ... not auto-merged` line, since no PR
   could qualify. `pipelines/retro.md` and the Auto-merge caller list agree.
+- `commands/upgrade.md` Permissions check now also fires when no settings file has a `checks-evidence.sh`
+  allow rule, so a repo that ran `allow.sh --with-merge` before that rule existed is told to re-run it
+  (idempotent) instead of having every auto-merge's checks-evidence call denied. `commands/manage.md`
+  Auto-merge treats a denied `checks-evidence.sh` call like a denied `gh pr merge`.
 - New `scripts/next.sh <PROJECT_DIR>` computes `next` step 2's file-decidable picks (a live milestone
   step record, RCAs, `(debug)` items, due discovery, tagged standalone/docs items, standalone rows in a
   gate status) and prints `pick:`, `why:`, and `forced:`. `commands/manage.md` Mode `next` now starts
