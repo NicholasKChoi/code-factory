@@ -20,7 +20,7 @@ After task checkouts moved from worktrees to clones, the code repo keeps one `.g
 
 - `scripts/checkout.sh` `cmd_clean` (not `read_rows`, `judge_checkout`, or `clear_scratch_path`): add a check of the code repo's admin dirs (`<common dir of $code>/worktrees/*`). It runs on every path of `clean` that does not die, including both early returns: no `<root>` (absent or a symlink) and a `<root>` where `walk_checkouts` finds no checkout.
   - An admin dir counts as stale when its `gitdir` file is missing or empty, or the path it holds no longer exists. A relative path in `gitdir` resolves against the admin dir. A dir holding a `locked` file is never counted, since `git worktree prune` skips it. An admin dir whose `gitdir` target exists is not stale.
-  - When the count is above zero, `clean` prints one new `cleanup:` line to stdout, the same prefix and stream `convert` uses for its owner-action lines (`clean` has no such line today). The line names the count and the exact command to run from a normal shell, `git -C <code repo> worktree prune`.
+  - When the count is above zero, `clean` prints one new `cleanup:` line to stdout, the same prefix and stream `convert` uses for its owner-action lines (`clean` has no such line today). The line names the count and the exact command to run from a normal shell, `git -C <code repo> worktree prune`. The line prints on every `clean` pass while stale dirs remain; there is no marker file or once-per-state-dir suppression (owner answer).
   - `clean` never prunes or writes the code repo, and the check never changes `clean`'s exit code.
   - Update the script header: the `clean` paragraph, the Stdout sentence (which today lists only `removed <path>` and `kept <path> (<reason>)` for `clean`), and the exit-0 note, so they describe the new line.
 - Fetch option: every fetch the factory runs in the code repo passes `--no-auto-maintenance`, the fetch option that skips `git maintenance run --auto`. This one form is used in scripts and in instruction text alike; it keeps the command starting `git fetch`. The call sites:
@@ -47,7 +47,7 @@ Single-component change outside the core control loop; no diagram required.
 
 ## Acceptance criteria
 
-- [ ] `checkout.sh clean` on a code repo with a stale admin dir prints one `cleanup:` line on stdout naming the count and the exact `git -C <code repo> worktree prune` command, exits 0, and leaves the code repo's `.git/worktrees` unchanged. A test creates the stale dir (a worktree whose checkout is then deleted). It fails if the line is missing or the admin dir is removed. (respec 1)
+- [ ] `checkout.sh clean` on a code repo with a stale admin dir prints one `cleanup:` line on stdout naming the count and the exact `git -C <code repo> worktree prune` command, exits 0, and leaves the code repo's `.git/worktrees` unchanged. Running `clean` again with the stale dir still present prints the line again, and `clean` writes no marker file. A test creates the stale dir (a worktree whose checkout is then deleted). It fails if the line is missing or the admin dir is removed. (respec 1)
 - [ ] The line prints on every path of `clean` that does not die: with no `<root>` dir, with an empty `<root>`, and after a normal pass that judges checkouts. A test row covers each, and a test fails if the check runs only after the walk. (respec 1)
 - [ ] Stale means the `gitdir` file is missing, empty, or points at a path that is gone. A dir with a `locked` file is not counted, and neither is a live admin dir whose `gitdir` target exists. Cases a test must cover:
   - no `.git/worktrees`, and only live admin dirs: no line;
@@ -65,7 +65,7 @@ Single-component change outside the core control loop; no diagram required.
 
 ## Open questions
 
-- owner: should `clean` print the prune line on every pass while stale dirs remain (matches how its `kept` lines repeat), or once per state dir (needs a marker file)? Ticket assumes every pass.
+none
 
 ## Re-spec 1 - 2026-11-15
 

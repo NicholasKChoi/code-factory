@@ -1,0 +1,2 @@
+# ENG-051 ticket 7 (Re-spec 6)
+Ticket: tickets/ENG-051-auto-upgrade-state-in-manager-pass.md. Q61 (B) folded in: Scope 9 and its criterion now allow only scripts/upgrade-plan.sh and scripts/state-version.sh; no migrations/ rule or test; a denied .sh migration stops, falls back, and names the allow command. Out of scope lists the migrations/ rule. Re-spec 6 appended, both changed items tagged (respec 6). Lint clean. No open questions.

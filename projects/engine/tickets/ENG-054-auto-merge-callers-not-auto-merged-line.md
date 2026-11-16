@@ -41,7 +41,11 @@ line form and its rules on top of that wording and keeps ENG-053's state rule as
 - `commands/manage.md` Auto-merge, the declined-PR sentence as ENG-053 leaves it (keeps its current
   state, listed under Needs you with the reason): keep the state rule and add, once, for all three
   callers:
-  - the decline is logged as `needs-you: #<n> not auto-merged: <reason>`;
+  - (respec 4) with `autoMerge.maxMergeRisk` set, the decline is logged as
+    `needs-you: #<n> not auto-merged: <reason>`. With it empty, no PR qualifies and no caller logs a
+    decline line or files a handoff item for one, as the open-PR pass already states for itself;
+    babysit On GREEN, which runs whatever `maxMergeRisk` holds, then merges nothing and logs no
+    decline, as at the base. The guard sits in this rule and in babysit's On GREEN sentence;
   - such a line is never open: it records the decision at that moment, no caller reads it as a
     human-stop or an open `needs-you:` line, and every later Auto-merge consideration re-checks the
     conditions. This resolves the backlog's "is it ever open" question as "never"; it is the existing
@@ -60,14 +64,21 @@ line form and its rules on top of that wording and keeps ENG-053's state rule as
     not a new reason. A caller logs a new decline line for a PR only when the latest decline line for
     that PR in any run log of the project (`$PROJECT_DIR/reports/run-*.md`; latest as "later" is
     defined in the open rule, Stale PR body) has a different class, or none exists; a decline line
-    whose class cannot be read (one logged before this change) counts as a different class. Whether
-    a decline becomes a handoff item is decided by the Handoffs rule below, not here.
+    whose class cannot be read (one logged before this change) counts as a different class.
+    (respec 4) A `resolved: PR #<n> <file> (merged)` or `(closed)` line for that PR later than its
+    latest decline line counts as none existing, so a PR closed and reopened logs a new decline line
+    on its first decline after the reopen even when the class is unchanged, and the Final summary
+    lists it. Whether a decline becomes a handoff item is decided by the Handoffs rule below, not here.
 - (respec 3) `commands/manage.md` Mode: `drive`, Handoffs: its "everything under Needs you that the
   board does not already carry is filed" sentence lists no decline, and read alone it files every decline
   the Final summary lists. State there, once, that in a drive pass with `questionBoard` true a decline
-  is filed as a `kind=handoff` item only in the pass that logs its `not auto-merged:` line (a new cause
-  class under the repeat rule), and not for a decline that is only listed again under Needs you from a
-  line an earlier log holds; "everything under Needs you" excludes that case. The existing skip (an
+  is filed as a `kind=handoff` item only when the session's own run log holds its `not auto-merged:`
+  line, whichever pass of the session logged it, and not for a decline listed under Needs you only
+  from a line an earlier session's run log holds; "everything under Needs you" excludes that case.
+  (respec 4) The unit is the session's run log because handoff filing happens only at Final summary
+  step 4: a single-session `drive` runs it once, after its terminal pass, and all its passes write one
+  log, so a decline logged in its first pass is filed at its end. For `drive once` and each
+  `drive-loop.sh` pass, pass, session, and log coincide. The existing skip (an
   item `$B list` already shows open for the same action) and the delete-on-answer rule stay as they
   are.
 - `commands/manage.md` Final summary, Needs you item: state the listing rule for decline lines, next to
@@ -85,13 +96,16 @@ line form and its rules on top of that wording and keeps ENG-053's state rule as
     `checkpoint.json` `openPRs` decides neither way (an open PR may have no entry: the open-PR pass
     reads `""` when none);
   - on disagreement, the later record wins (order as "later" in the open rule), except that an
-    `integrated` row always wins, since a merge is final: a decline line later than a close record
-    (the PR was reopened and declined again) is listed, and a merge or close record later than the
-    decline line is not;
+    `integrated` row always wins, since a merge is final: (respec 4) a reopened PR whose latest decline line is
+    later than its `(closed)` line is listed, and a merge or close record later than the latest
+    decline line is not. Under the repeat rule's reopen clause, a reopened PR declined again always
+    has such a later line; no sentence may claim a listed case these rules do not produce;
   - a PR closed unmerged with no such record and a row still `in_review` or `awaiting_merge` stays
     listed; the owner acts on that row anyway.
 - `commands/manage.md` Batch gate step 5 and Mode: `babysit` (On GREEN): each points at the Auto-merge
-  rule for the decline line instead of leaving the form unstated.
+  rule for the decline line instead of leaving the form unstated. (respec 4) Babysit's On GREEN
+  sentence considers Auto-merge only with `maxMergeRisk` set and keeps the base rule that nothing is
+  merged or un-drafted outside Auto-merge.
 - `commands/manage.md` open-PR pass steps 3 and 5 (step 5 as ENG-053 leaves it): remove any restatement
   that now duplicates the Auto-merge rule (the line form, never-open) so each fact is stated once; step 5
   keeps the pass-specific handoff and `milestone close` behavior, and step 3 may point at the Auto-merge
@@ -105,7 +119,9 @@ line form and its rules on top of that wording and keeps ENG-053's state rule as
   stop. Scope names the statements; the implementer writes the replacements. (At the base, the chore
   budget's "does not qualify for Auto-merge" in Graph rules describes a waiting PR, not a decline line,
   and needs no change.)
-- `CHANGELOG.md` `## Unreleased`: add the change.
+- `CHANGELOG.md` `## Unreleased`: add the change; (respec 4) any statement of when a decline becomes a
+  handoff item names the session's run log as the unit, matching Handoffs, and any statement of when a
+  decline line is logged says it needs `maxMergeRisk` set.
 
 **Out of scope:** the `maxMergeRisk`-empty cost of the open-PR pass's `ci-wait.sh` (ENG-055),
 `--match-head-commit` on `gh pr merge` (ENG-056), and the `allow.sh` upgrade check (separate BACKLOG
@@ -119,10 +135,11 @@ Single-component change outside the core control loop; no diagram required.
 ## Acceptance criteria
 
 - [ ] Prose-only scenario 1: Batch gate step 5 declines a PR because `requireChecks` is true and its checks are pending. Base prose gives no line form, so the free-form line it logs is an open `needs-you:` line that blocks a later open-PR pass. Corrected prose states the line is `needs-you: #<n> not auto-merged: <reason>` and that a later open-PR pass does not treat it as open, so it re-checks the conditions and merges the PR when they now hold.
-- [ ] (respec 2) Prose-only scenario 2: babysit GREEN declines a PR whose merge risk is above `maxMergeRisk`; the owner then pushes a commit (new head SHA) without changing the risk, and a later open-PR pass, with `questionBoard` true, declines it again for the same risk. Corrected prose has babysit log the `not auto-merged:` form naming the risk class; the later pass re-checks without treating the earlier line as a stop, logs no new line and files no new handoff item, because the class is the same and the head SHA is ignored. Base prose gives babysit no line form and no repeat rule or reason comparison.
+- [ ] (respec 4) Prose-only scenario 2: with `maxMergeRisk` set, babysit GREEN declines a PR whose merge risk is above `maxMergeRisk`; the owner then pushes a commit (new head SHA) without changing the risk, and a later open-PR pass, with `questionBoard` true, declines it again for the same risk. Corrected prose has babysit log the `not auto-merged:` form naming the risk class; the later pass re-checks without treating the earlier line as a stop, logs no new line and files no new handoff item, because the class is the same and the head SHA is ignored. Base prose gives babysit no line form and no repeat rule or reason comparison.
 - [ ] (respec 2) Prose-only scenario 3: a PR is declined in one pass with checks pending at the bound and in a later pass, in another run log, with `ci-wait.sh` exiting non-zero for a failed check; in a third pass it is declined pending again at a new head with a different bound. Corrected prose has the second pass log a new line (class changed), the third log a new line (class changed back), and the Final summary list the PR once under Needs you with the pending reason only. Two pending declines at different heads or bounds count as the same class. Base prose states no class comparison and no listing rule for decline lines.
-- [ ] (respec 3) Prose-only scenario 5 (still open): a PR's row is `integrated` after the session's reconcile while no run log holds a `resolved:` line for it: the Final summary lists no decline item for it. A PR whose latest decline line is later than a `resolved: PR #<n> <file> (closed)` line for it (reopened and declined again), with its row `in_review`, is listed; the same PR with the `(closed)` line later than its latest decline line is not. A PR with no `openPRs` entry and its row `in_review` is listed. Base prose names no record for "still open".
-- [ ] (respec 3) Prose-only scenario 6 (handoffs): in a drive pass with `questionBoard` true, a PR declined in an earlier pass is declined again with the same class, so the pass logs no line, and the Final summary lists the earlier decline under Needs you: corrected prose files no `kind=handoff` item for it. In a later pass the class changes and a new decline line is logged: corrected prose files one handoff item for it (unless `$B list` already shows one open for the same action). Base Handoffs prose files everything under Needs you the board does not carry, so it would file the re-listed decline.
+- [ ] (respec 4) Prose-only scenario 5 (still open): a PR's row is `integrated` after the session's reconcile while no run log holds a `resolved:` line for it: the Final summary lists no decline item for it. A PR whose latest decline line is later than a `resolved: PR #<n> <file> (closed)` line for it, with its row `in_review`, is listed; the same PR with the `(closed)` line later than its latest decline line is not. A PR with no `openPRs` entry and its row `in_review` is listed. A PR declined, then closed with a `(closed)` line, then reopened and declined again with the same class as before: corrected prose logs a new decline line (the later `resolved:` line counts as no prior decline) and the Final summary lists it. Base prose names no record for "still open" and no repeat rule.
+- [ ] (respec 4) Prose-only scenario 6 (handoffs), `questionBoard` true: (i) a `drive once` session declines a PR that an earlier session's run log already declined with the same class, so it logs no line, and its Final summary lists the earlier decline under Needs you: corrected prose files no `kind=handoff` item for it; a later session in which the class changes logs a new line and files one item (unless `$B list` already shows one open for the same action). (ii) A single-session `drive` whose first pass logs a decline line and whose third pass is terminal: corrected prose files one handoff item for that decline at the session's Final summary. Base Handoffs prose files everything under Needs you the board does not carry, so in (i) it would file the re-listed decline.
+- [ ] (respec 4) With `autoMerge.maxMergeRisk` empty, no caller logs a `not auto-merged:` line or files a handoff item for a decline: babysit GREEN merges nothing and logs no decline, agreeing with the open-PR pass's statement for itself. The implementer's report quotes the Auto-merge and babysit On GREEN sentences that state this.
 - [ ] Prose-only scenario 4 (still blocks): a PR with an open stale-body `needs-you:` line, or an open human-stop, is not merged by any caller even when a `not auto-merged:` line also exists for it. Corrected prose keeps these blocking.
 - [ ] (respec 2) manage.md states the `not auto-merged:` form, its never-open rule, its reason classes, and its repeat rule once, under Auto-merge, alongside ENG-053's keep-its-state rule; every caller section refers to it; no caller section describes a different decline line form.
 - [ ] The implementer's report quotes the base prose (file and base SHA, the base being `origin/main` with ENG-053 integrated) and the changed prose for each scenario above; a missing or non-discriminating record is a `test` finding.
@@ -151,3 +168,37 @@ none
 - Underspecified: the repeat rule said a repeat files no handoff item, but Handoffs (Mode: `drive`) files everything under Needs you, which the Final summary fills with the latest decline every pass, and Scope did not edit Handoffs; "still open" named a merge or reconcile line that has no fixed form at the base.
 - Changed: Scope adds a Handoffs edit (a decline is filed only in the pass that logs its line, not when re-listed from an earlier log) and scenario 6 covers it; "still open" now names only the `integrated` row and the `resolved: PR #<n> <file> (merged|closed)` forms, and scenario 5 uses them.
 - No branch work exists yet; nothing to keep or discard.
+
+## Re-spec 4 - 2026-11-16
+
+- Underspecified: the decline-line rule had no `maxMergeRisk` guard, so babysit GREEN would log a decline for every PR at the template default; the Handoffs unit "the pass that logs the line" dropped a first-pass decline in a single-session `drive`, whose Final summary runs once; a closed-then-reopened PR declined with the same class logged no line and was never listed.
+- Changed: decline lines need `maxMergeRisk` set (Auto-merge rule and babysit On GREEN) with a new criterion; Handoffs files a decline when the session's run log holds its line, and scenario 6 and the CHANGELOG rule follow; a later `resolved: ... (merged|closed)` line counts as no prior decline in the repeat rule, and the Final summary wording names the latest decline line, with scenario 5 extended.
+- Branch work at df1eec0 stands (Decline line, classes, repeat rule, Final summary listing, caller pointers, doc search); the rework adds the guard, the Handoffs unit, the reopen clause, the "open" bullet wording, and the CHANGELOG wording.
+
+## Rework 1 - 2026-11-16 (review)
+
+Branch tip review bounced: df1eec093fa576c44a871f112a656c4d28e8b86f. No earlier gate had passed it (spec-gate passed the ticket, not the branch).
+
+Findings (see reports/ENG-054-review-1.md):
+- `commands/manage.md` Decline line and babysit On GREEN log a decline when `maxMergeRisk` is empty; the open-PR pass says they do not.
+- Final summary "open" bullet claims a reopened-and-redeclined PR is listed, which the repeat rule did not produce.
+- Handoffs "only in the pass that logs its line" misses a decline logged in an earlier pass of a single-session `drive`.
+
+Required fixes:
+- [x] Add "with `autoMerge.maxMergeRisk` set" to the Decline line rule and to the babysit On GREEN sentence, per Scope (re-spec 4).
+- [x] Reword the Final summary "open" bullet to "a reopened PR whose latest decline line is later than its `(closed)` line".
+- [x] Make Handoffs file a decline when the session's own run log holds its line (not one only in an earlier session's log); update the CHANGELOG entry to the same unit.
+- [x] Add the repeat-rule clause: a `resolved: PR #<n> <file> (merged|closed)` line later than the PR's latest decline line counts as no prior decline.
+- [x] Scenarios 2, 5, 6 per the corrected Acceptance criteria (rework 1).
+
+## Rework 2 - 2026-11-16 (review, text)
+
+Review 2 bounced tip 5c35a1b9c55b07a696db7d865bdb0a20a21b4254 (see reports/ENG-054-review-2.md). Every other criterion passed there.
+
+Findings:
+- `commands/manage.md` Handoffs (about lines 790-791): "Filing happens only at Final summary step 4" contradicts the same paragraph, which files a required-upgrade handoff at once. (text)
+- `CHANGELOG.md` (about lines 10-12): the entry omits the "PR has no earlier decline line" case that manage.md's repeat rule includes. (text)
+
+Required fixes:
+- [x] In Handoffs, replace the opening words "Filing happens only at Final summary step 4" with "A decline is filed only at Final summary step 4", keeping the rest of the sentence.
+- [x] In the CHANGELOG entry, replace the condition with: "and only when the PR has no earlier decline line, its class differs from the PR's latest decline line, or a later `resolved: ... (merged|closed)` line follows that line;"
