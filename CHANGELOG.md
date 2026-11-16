@@ -57,12 +57,13 @@
   combined diff at its tip, leaves it out of flags, risk, and hotspots, and never pushes it or edits
   its PR. A new task still waits for its dependency to be `integrated`.
 - `agents/suite.md` step 4 names where the suite writes its unit log: `<scratchpad>/suite-<batch>.unit.log`, never under `worktreeRoot` or inside the scratch checkout.
-- Backlog intake now runs once in every pass that holds the manager lock: every `run`, `discover`, and
-  `next`-picked pass, and a named `milestone <id>` that starts a milestone (`run` after reconcile, `discover` at its step 4, other picks
-  and a drive's terminal picks right after the lock), over every untagged item, so a `milestone`,
-  `debug`, or `discover` drive pass no longer leaves them. Each such pass that keeps a run log logs a
-  `triage: found <n> untagged, tagged <t>, filed <f>, asked <a>, left <l>` line, plus one `triage:` line
-  per item tagged or filed.
+- Backlog intake now runs once in every `run`, `discover`, and `next`-picked pass that holds the
+  manager lock, and in a named `milestone <id>` that starts a milestone. It runs at `run` after
+  reconcile, at `discover` step 4, right after the lock for other picks, and before the drive ends
+  for a drive's terminal picks. It covers every untagged item, so a `milestone`, `debug`, or
+  `discover` drive pass no longer leaves them. Each such pass that keeps a run log logs a
+  `triage: found <n> untagged, tagged <t>, filed <f>, asked <a>, left <l>` line, plus one `triage:`
+  line per item tagged or filed.
 - A PR that fixes a GitHub issue now closes it on merge: tickets carry `GitHub issue #<n>` in `Source`
   (ticket agent and template), and tech-lead writes `Fixes #<n>` as the last line of the PR's
   `## Summary` for the ticket no other ticket naming that issue depends on (highest id on a tie),
