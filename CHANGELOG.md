@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `commands/manage.md` Batch gate step 2: simplify no longer trims a batch member that has an update
+  task (one with an open PR) above it in the batch, directly or through other members; the manager
+  names those members in the brief and simplify's report lists them as skipped trims. Trimming such a
+  branch rebased the update task above it, rewriting commits its PR already holds, so step 4's
+  re-check stopped the batch on exit 4, and tech-lead's no-force push could not have pushed it. An
+  update task's own trim is a commit on its tip, which still descends from `origin/<branch>`. Step 4 still
+  stops on exit 4 for a branch rewritten locally while `origin/<branch>` stayed put.
 - The question bot now starts a drive pass (`--from-answer`, so after the usual debounce) for each
   project with `driveOnAnswer: true` when it starts, so waiting work resumes after a restart. Each
   restart costs one headless pass per opted-in project.
