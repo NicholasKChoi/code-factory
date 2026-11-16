@@ -57,12 +57,8 @@
   combined diff at its tip, leaves it out of flags, risk, and hotspots, and never pushes it or edits
   its PR. A new task still waits for its dependency to be `integrated`.
 - `agents/suite.md` step 4 names where the suite writes its unit log: `<scratchpad>/suite-<batch>.unit.log`, never under `worktreeRoot` or inside the scratch checkout.
-- Backlog intake now runs once in every pass that holds the manager lock (`run` after reconcile,
-  `discover` at its step 4, other picks and a drive's terminal picks right after the lock), over every
-  untagged item, so a `milestone`, `debug`, or `discover` drive pass no longer leaves them. Each such
-  pass logs a `triage: found <n> untagged, ...` line, plus one `triage:` line per item tagged or filed.
-- Backlog intake now runs once in every `run`, `discover`, and `next`-picked pass, and in a named
-  `milestone <id>` that starts a milestone (`run` after reconcile, `discover` at its step 4, other picks
+- Backlog intake now runs once in every pass that holds the manager lock: every `run`, `discover`, and
+  `next`-picked pass, and a named `milestone <id>` that starts a milestone (`run` after reconcile, `discover` at its step 4, other picks
   and a drive's terminal picks right after the lock), over every untagged item, so a `milestone`,
   `debug`, or `discover` drive pass no longer leaves them. Each such pass that keeps a run log logs a
   `triage: found <n> untagged, tagged <t>, filed <f>, asked <a>, left <l>` line, plus one `triage:` line
@@ -74,7 +70,6 @@
 - `/code-factory:init` warns when the owner enables `autoMerge` with `requireChecks` true and the repo has no GitHub Actions workflows: PRs would never auto-merge. The Confirm reply shows the warning and offers setting `requireChecks` false; the value stays true until the owner answers. `babysit` and this warning share one CI check (Actions workflows only).
 - `scripts/drive-loop.sh`: the lock renewer runs with stdout and stderr on `/dev/null`, so its `sleep 20` no longer holds the loop's output open for up to 20 s after the loop ends; a caller reading the loop through a pipe sees end of file at once.
 - An acceptance case pins that only `standalone` is due early for a newer open issue; `docs` and `milestone` stay not due.
-- A root `.gitattributes` sets `CHANGELOG.md merge=union`, so branches that each add a bullet under Unreleased merge and rebase without a text conflict.
 - A root `.gitattributes` sets `CHANGELOG.md merge=union`, so branches that each add a bullet under the Unreleased section merge and rebase without a text conflict.
 - `commands/init.md` (discovery step) and `commands/manage.md` (Batch gate Tech-lead item) each
   break one over-100-column line in two; only line breaks move, no wording changes.
