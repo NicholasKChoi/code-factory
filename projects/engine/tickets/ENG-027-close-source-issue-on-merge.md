@@ -6,11 +6,11 @@
 - **Priority**: standard
 - **Risk**: standard
 - **Invariants**: Rules agree across agents (agents/**, pipelines/**); State upgrades are never skipped (templates/** is touched, but no field or file format changes)
-- **Unverified assumptions**: GitHub closes the issue a merged PR body names with `Fixes #<n>` when the PR targets the default branch and the issue is in the PR's repo
-- **LOC estimate**: 20 (prompt text in agents/tech-lead.md, agents/ticket.md, templates/ticket.md; no code)
+- **Unverified assumptions**: GitHub closes the issue a merged PR body names with `Fixes #<n>` when the PR targets the default branch and the issue is in the PR's repo; a stacked PR opened with `--base <dependency branch>` and retargeted to the default branch (by the rebase agent or by GitHub) after its base PR merges still closes the issue when it merges; a `Refs #<n>` line links the issue without closing it
+- **LOC estimate**: 30 (prompt text in agents/tech-lead.md, agents/ticket.md, templates/ticket.md; no code)
 - **Depends on**: none
 - **On merge**: none
-- **Source**: GitHub #46; discovery standalone 2026-11-15
+- **Source**: GitHub issue #46; discovery standalone 2026-11-15
 
 ## Context
 
@@ -18,13 +18,19 @@ Issues the discovery scanner turns into tickets stay open after the fix merges (
 
 ## Scope
 
-- `agents/ticket.md`: when the item, bug report, or RCA the ticket comes from names a GitHub issue of the code repo, the ticket's `Source` carries it as `GitHub issue #<n>`, also when `Source` otherwise holds an RCA path or a design section (pipelines/debug.md CONFIRMED passes the RCA path as Source).
-- `templates/ticket.md`: the `Source` field states that convention, in the template's existing comment style. No header field is added or renamed, so no migration or `ticket-lint.py` change.
-- `agents/tech-lead.md`, "PR body": for each ticket in the PR whose `Source` names `GitHub issue #<n>`, the PR body gets a closing line `Fixes #<n>` (in the `## Summary` section, or as its own line the template shows). A ticket with no issue adds nothing. For an update task the body is regenerated whole, so the line is regenerated too. Tech-lead reads each ticket's `Source` from `$PROJECT_DIR/tickets/`. The PR body keeps the shipped-artifact rules: no ticket id, no process history.
-- Docs that become untrue: the "PR body" template block in `agents/tech-lead.md` (no closing line shown) and the ticket template's `Source` comment. Grep `agents/`, `commands/manage.md`, `pipelines/` for other statements of what the PR body or `Source` holds and make them agree. Add a line to `CHANGELOG.md` under `## Unreleased`.
-- Check against `references/common.md`: `Fixes #<n>` is an issue number, not a PR number, so the commit-message rule does not apply; the line goes in the PR body only, never a commit message.
+- `agents/ticket.md` (the Explore/Write guidance next to the RCA-Source bullet): when the item, bug report, or RCA the ticket comes from names a GitHub issue of the code repo, the ticket's `Source` carries it as `GitHub issue #<n>`, also when `Source` otherwise holds an RCA path or a design section (pipelines/debug.md CONFIRMED passes the RCA path as Source). (respec 2)
+- `templates/ticket.md`: the `Source` field has only a `<...>` placeholder today and no comment. Add an indented `<!-- -->` comment under it, in the style of the `Type`, `Milestone`, and `Priority` comments, stating the `GitHub issue #<n>` convention. No header field is added or renamed, so no migration or `ticket-lint.py` change. (respec 2)
+- `agents/tech-lead.md`, "PR body" (respec 2):
+  - Matching: a ticket names issue `<n>` only when its `Source` contains the exact form `GitHub issue #<n>`. Other `#<n>` text in `Source` (for example `PR #30` in ENG-028, or `GitHub #46`) is not an issue reference.
+  - Which tickets are compared: for each ticket in the PR that names an issue, tech-lead scans every ticket file in `$PROJECT_DIR/tickets/` for the same `GitHub issue #<n>`, whatever its status (merged, in this batch, or not yet built), and applies the rule below over that whole set.
+  - Rule, for every ticket (milestone or standalone; a standalone ticket can depend on another): the ticket carries `Fixes #<n>` when no other ticket in the set depends on it, directly or transitively, through `Depends on` (a chain is followed through a ticket that names no issue, so A depends on B depends on C, with B naming none, still makes A depend on C). (respec 3) When more than one ticket in the set meets that (no dependency between them), only the one with the highest ticket id carries `Fixes #<n>`. Every other ticket in the set carries `Refs #<n>`, which links the issue without closing it, so the issue closes when the carrying ticket's PR merges into the default branch.
+  - Placement: the line goes as the last line of the `## Summary` section, one line per issue the PR's tickets name; a PR whose tickets name no issue adds none. The PR body template block shows that line, marked as omitted when no ticket names an issue.
+  - An update task regenerates the body whole, so the line is regenerated by the same rule.
+  - The PR body keeps the shipped-artifact rules: no ticket id, no process history.
+- Docs that become untrue: the "PR body" template block in `agents/tech-lead.md` (no closing line shown), the ticket template's `Source` placeholder, and the `agents/ticket.md` Source guidance. Grep `agents/`, `commands/manage.md`, `pipelines/` for other statements of what the PR body or `Source` holds and make them agree. Add a line to `CHANGELOG.md` under `## Unreleased`.
+- Check against `references/common.md`: `Fixes #<n>` and `Refs #<n>` are issue numbers, not PR numbers, so the commit-message rule does not apply; the lines go in the PR body only, never a commit message.
 
-**Out of scope:** closing issues by script or from the manager after merge (reconcile); issues in a repo other than `REPO.md` `repo`; closing milestone-level issues that no single ticket's `Source` names; closing already-merged tickets' issues (#27, #28 are closed by the owner); changing `ticket-lint.py`.
+**Out of scope:** closing issues by script or from the manager after merge (reconcile); issues in a repo other than `REPO.md` `repo`; closing milestone-level issues that no single ticket's `Source` names; closing already-merged tickets' issues (#27, #28 are closed by the owner); rewriting the body of a PR already merged when a later ticket names the same issue; changing `ticket-lint.py`.
 
 ## Diagrams
 
@@ -32,14 +38,33 @@ Single-component change outside the core control loop; no diagram required.
 
 ## Acceptance criteria
 
-- [ ] `agents/tech-lead.md` says that a ticket whose `Source` names `GitHub issue #<n>` puts `Fixes #<n>` in its PR body, that a ticket without an issue adds none, and that an update PR's regenerated body keeps the line (read the prompt text; no test harness covers prompts).
-- [ ] `agents/ticket.md` and the `Source` comment in `templates/ticket.md` state the same `GitHub issue #<n>` form, including when `Source` is an RCA path.
+- [ ] (respec 2) (respec 3) `agents/tech-lead.md` "PR body" section states the rule: only `Source` text of the form `GitHub issue #<n>` counts; tech-lead compares against every ticket file in `$PROJECT_DIR/tickets/` naming that issue, whatever its status; the ticket no other such ticket depends on (directly or transitively, following a chain through a ticket that names no issue) carries `Fixes #<n>`, the highest ticket id breaking a tie between tickets with no dependency between them; every other such ticket carries `Refs #<n>`; a ticket without an issue adds no line; an update PR's regenerated body applies the same rule. The rule has no standalone-ticket exception.
+- [ ] (respec 2) The PR body template block in `agents/tech-lead.md` shows the `Fixes #<n>` / `Refs #<n>` line as the last line of `## Summary`, marked as omitted when no ticket in the PR names an issue.
+- [ ] (respec 2) `agents/ticket.md` and an indented `<!-- -->` comment under `Source` in `templates/ticket.md` state the same `GitHub issue #<n>` form, including when `Source` is an RCA path.
 - [ ] No doc under `agents/`, `commands/`, `pipelines/`, or `templates/` describes the PR body or the ticket `Source` in a way that contradicts the new rule; the PR description lists the greps run.
 - [ ] No ticket-id or process wording appears in the text tech-lead writes into a PR body.
-- [ ] `python3 scripts/ticket-lint.py` still passes on an existing ticket whose `Source` uses the form (for example ENG-007).
+- [ ] `python3 scripts/ticket-lint.py` still passes on existing tickets whose `Source` uses the form (for example ENG-007, and ENG-028, whose Source also holds `PR #30`).
 - [ ] `CHANGELOG.md` `## Unreleased` has an entry.
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
 
-- owner: A milestone ticket's PR is stacked on a dependency branch, and GitHub closes an issue only on a merge into the default branch (the stack retargets to it as each base merges). Is `Fixes #<n>` on every ticket naming the issue acceptable, so the issue closes when the first such PR merges even if sibling tickets for it are still open, or should only the last ticket carry it?
+none
+
+## Re-spec 1 - 2026-11-15
+
+- Underspecified: which ticket carries `Fixes #<n>` when several tickets of a milestone cover one issue (owner answer: only the last in dependency order).
+- Changed: Scope and the tech-lead criterion now state the last-ticket rule and the standalone case; the owner question is removed.
+- Stands: all other scope and criteria are unchanged; no branch work exists.
+
+## Re-spec 2 - 2026-11-15
+
+- Underspecified: the tie between tickets with no dependency, which tickets tech-lead compares, where the line goes, the stacked-PR close, the standalone exception (wrong: standalone tickets can stack), and the missing `Source` comment in the template.
+- Changed: Scope states exact `GitHub issue #<n>` matching, a scan of all of `tickets/`, the highest-id tiebreak, one rule for every ticket, the last-line-of-Summary placement; Unverified assumptions add the retargeted stacked PR and `Refs`; criteria name the rule text and the template block.
+- Stands: Re-spec 1's last-in-dependency-order rule; no branch work exists.
+
+## Re-spec 3 - 2026-11-15
+
+- Underspecified: the header Source did not use the `GitHub issue #<n>` form the ticket sets, and "transitively" did not say a chain passes through a ticket naming no issue.
+- Changed: Source is `GitHub issue #46; discovery standalone 2026-11-15`; the matching rule and its criterion state the chain case.
+- Stands: all other scope and criteria; no branch work exists.

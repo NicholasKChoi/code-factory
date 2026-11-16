@@ -81,21 +81,6 @@ Expect CHANGELOG.md conflicts after the first merges; rebase the PR branch if on
 ### Answer
 Try it again
 
-## Q38: ENG-027: for a milestone issue covered by several tickets, who carries Fixes #n?
-kind: decision
-blocks: ENG-027 (Close source GitHub issue when the fix merges)
-options: A) Every ticket naming the issue: issue may close when the first PR merges, siblings still open | B) Only the last ticket: issue closes at the end, needs ordering knowledge
-recommendation: B: closes only when the work is done
-research: none
-thread: 1571668254177497210
-answered: 2026-11-16T02:13Z discord
-
-ENG-027 (close source GitHub issue on merge) adds Fixes #<n> to PR bodies. GitHub closes an issue when a PR merges into the default branch.
-- Standalone tickets never stack, so only milestone tickets covering one issue matter.
-
-### Answer
-B) Only the last ticket: issue closes at the end, needs ordering knowledge
-
 ## Q39: Triage: init offers gh PR/merge allow rules (#64)
 kind: decision
 blocks: none

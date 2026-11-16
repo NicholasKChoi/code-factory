@@ -32,5 +32,5 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-026 | gitattributes union merge for CHANGELOG | none | none | scripts | low | | | eng-026-gitattributes-changelog-union | 57ff39b | in_review | | 57 | tickets/ENG-026-gitattributes-changelog-union.md |
 | ENG-024 | Add the fail-closed rule for destructive-step guards to the Scripts checklist and LESSONS | none | none | | low | | | | | discarded | | | tickets/ENG-024-destructive-step-fail-closed-rule.md |
 | ENG-025 | Extend the REPO.md engine-prompts trace item to inputs a launch does not provide | none | none | | low | | | | | discarded | | | tickets/ENG-025-repo-md-trace-launch-inputs.md |
-| ENG-027 | Close source GitHub issue when the fix merges | none | none | | standard | | | | | draft | | | tickets/ENG-027-close-source-issue-on-merge.md |
+| ENG-027 | Close source GitHub issue when the fix merges | none | none | | standard | | | eng-027-close-source-issue-on-merge | 8415a7133f16aa8228a0b47992281f9259d95883 | integrated | | 65 | tickets/ENG-027-close-source-issue-on-merge.md |
 | ENG-028 | init warns when autoMerge requires checks and no CI exists | none | none | | low | | | eng-028-init-warn-automerge-no-ci | 60cc47a | in_review | | 63 | tickets/ENG-028-init-warn-automerge-no-ci.md |
