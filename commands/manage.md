@@ -779,7 +779,7 @@ help either.
    whose recorded head equals the dependency's branch tip. A **candidate**, for the skip decision
    only, is any `tested` task of the same standalone or milestone group, whether it ends up a batch
    member, skipped, or unbatched. Unlike the base-only rule, the skipped task need not be an update.
-   Batch membership keeps the rule above; a candidate does not satisfy it. A same-head task with any
+   Batch membership keeps the rule above; the candidate wording does not apply to it. A same-head task with any
    other dependency stays `tested` and unbatched.
    Decide skips bottom-up: set a skipped task `in_review` at once, before checking the dependencies
    of the tasks above it, so they see an `in_review` dependency with an unchanged tip (base-only for
