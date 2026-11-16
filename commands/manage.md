@@ -26,8 +26,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/state-version.sh" "$FACTORY_DIR"
 When that first call is denied or exits other than 0 or 1, the state version is unknown and the pass
 fails closed; a denied call or an empty result never reads as current. `status` reports the outcome
 below in place of a version and goes on with the rest of its read-only report. Every other mode runs
-no auto-upgrade, no mode work, and no New project pipeline, and takes no lock; no lock is held yet,
-so there is nothing to release. The outcome:
+no auto-upgrade, no mode work, and no New project pipeline, and takes no lock. The outcome:
 
 - a denied call: the item is plain `allow.sh`, the command the Fallback's denied-call bullet gives;
 - exit 2 (`no REPO.md in <dir>`): New project's missing-`REPO.md` rule decides, whether or not
@@ -849,9 +848,8 @@ or, for a required upgrade left pending or a failed first `state-version.sh` cal
 state, at once before the pass stops (Load state): a terminal pick (the retro at milestone close, a
 new project), a required `/code-factory:upgrade` (naming what stopped the auto-upgrade, Load state
 Fallback), a failed first `state-version.sh` call (plain `allow.sh` or the script's message, Load
-state), a
-debug escalation, a cap's retro recommendation, a missing prerequisite, a `normal-shell:` or cleanup
-command. The item names the exact command and where to run it (a terminal in the code repo, or a
+state), a debug escalation, a cap's retro recommendation, a missing prerequisite, a `normal-shell:`
+or cleanup command. The item names the exact command and where to run it (a terminal in the code repo, or a
 shell outside Claude Code), what waits on it, and what proceeds without it; options
 `A) Done | B) Not now`. An Auto-merge decline is filed only when the session's own run log holds its
 `not auto-merged:` line (Auto-merge, Decline line), whichever pass of the session logged it; a
