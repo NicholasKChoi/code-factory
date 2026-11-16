@@ -215,8 +215,4 @@ remove is deferred cleanup (common.md Checkouts).
 Decision; for opened and updated PRs, bottom to top, each URL with its base, `new` or `update`, and
 the head SHA you pushed, followed by its Merge risk and Review focus sections copied verbatim from
 the body (never a base-only branch, which is not opened, updated, or pushed); what you reviewed (commit range, files, LoC);
-non-blocking notes.
-
-On a non-fast-forward stop (step 3), keep the list of pushed branches, each with its SHA and `new` or
-`update`, and state for each pushed update PR whether its body was rewritten or the rewrite failed,
-naming the saved `pr-<PR number>-stale-body-<k>.md` file.
+non-blocking notes. A non-fast-forward stop reports as step 3 says.
