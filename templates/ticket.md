@@ -52,6 +52,13 @@
 
 - [ ] <observable, testable outcome>
 - [ ] No INVARIANTS.md regressions
+<!-- A Bug names a regression test that fails at the base. When the fix is prompt prose only (no
+     script, migration, or code a test can run), Context says the change is prose only and the
+     criterion names a concrete input scenario and the behavior the corrected prose must produce for
+     it, which the base prose does not. The implementer's report quotes the base prose (file and base
+     SHA) and the changed prose; review treats a missing record, or base prose that already gives the
+     right behavior, as a `test` finding. A Bug with any runnable code in the fix still names the
+     regression test. -->
 
 ## Open questions
 

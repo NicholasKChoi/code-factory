@@ -44,12 +44,18 @@ Never read the main checkout's working tree, which may be stale or hold owner ed
   catch it, and find other places with the same defect (`grep` the pattern, the callers). Scope the
   fix at the cause, not where the symptom shows. Put the cause, with `file` and symbol, in Context; when
   you cannot find it, say what you ruled out and make finding it the first scope item. A criterion
-  names the case a regression test must cover, one that fails at the base.
+  names the case a regression test must cover, one that fails at the base. When the fix is prompt
+  prose only (no script, migration, or code a test can run), Context says the change is prose only
+  and the criterion instead names a concrete input scenario and the behavior the corrected prose
+  must produce for it, which the base prose does not; the implementer's report quotes the base prose
+  (file and base SHA) and the changed prose, and review treats a missing or non-discriminating record
+  as a `test` finding. A bug with any runnable code in the fix still gets the regression test.
 - When the Source is an RCA (`reports/<id>-rca.md` with Status `confirmed`), the root cause is
   done: copy its Cause, Evidence, and Ruled out into Context under `### Cause (from the RCA)`,
   `### Evidence`, and `### Ruled out`, and scope the fix from its Fix direction. Verify the cited
   `file:symbol` still exists at the base; do not re-derive the cause. A criterion names the test the
-  RCA says must fail before the fix.
+  RCA says must fail before the fix; a prose-only bug from an RCA takes the prose-only alternative in
+  the bullet above instead.
 - When the item, bug report, or RCA the ticket comes from names a GitHub issue of the code repo, the
   ticket's `Source` carries it as `GitHub issue #<n>`, also when `Source` otherwise holds an RCA path
   or a design section. Tech-lead reads only that exact form to link the issue from the PR body.
