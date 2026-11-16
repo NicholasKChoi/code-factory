@@ -222,13 +222,13 @@ condition>` and commit the log with the state.
 ### Final summary
 
 When `run`, `drive`, or `babysit` returns to the user, first do the closing board check (Question
-board). Then build the message from the run log, not from memory, so it covers every pass of the session. Use these sections in this order, and omit a section
+board), then the run-log sweep for deleted stale-body files (Stale PR body, Batch gate). Then build the message from the run log, not from memory, so it covers every pass of the session. Use these sections in this order, and omit a section
 that would be empty, except Needs you:
 
 1. **Headline**: one sentence on where things stand and whether the user is needed.
 2. **Needs you**: numbered, most urgent first. Each item names the PR or task, the decision or action,
    and where to do it. With nothing open, write "Nothing." A stale-body `needs-you:` line is listed
-   only while open per the open rule in Stale PR body (Batch gate).
+   only while open per the open rule in Stale PR body (Batch gate), after that sweep.
 3. **PRs**: opened or changed this session, in stack order: link, task (glossed), base, then the
    tech-lead's risk summary for that PR as written in its body: the merge-risk level and its factor,
    and each Review focus entry (linked line range, how it could break, what to check) or its
@@ -938,7 +938,7 @@ save), with `headRefOid`:
   applied to a head it was not written for. Log
   `needs-you: PR #<n> head moved after <file> was written; replace the PR body by hand with one written for the current head, then delete <file>`
   under the same once-per-file rule. The owner's route out is that
-  line: once the file is gone, the next check point logs its `resolved:` line. A later tech-lead update run
+  line: once the file is gone, the next check point or the Final summary logs its `resolved:` line. A later tech-lead update run
   for the PR (Batch gate step 1: the task `tested` again with a branch tip that differs from the
   recorded head) also closes it, by the rewrite rule below; the manager does not start one for this.
 
@@ -950,9 +950,11 @@ saves a new file for the PR supersedes the older ones, which are deleted.
 Closing, and deleting a superseded file, means deleting the file by exact path (when it is still
 there) and appending to the current run log, for each such file, one line in this form:
 `resolved: PR #<n> <file> (<retried | merged | closed | rewritten | superseded | deleted by owner>)`.
-At each check point, also read every run log of the project for stale-body `needs-you:` lines that
+At each check point, and once more in the Final summary after the closing board check and before
+Needs you is built, also read every run log of the project for stale-body `needs-you:` lines that
 are still open: each one whose file no longer exists gets its `resolved:` line then (`deleted by
-owner` when no other closure applies).
+owner` when no other closure applies). The Final summary runs only this sweep: it retries no PATCH,
+deletes no file, and logs no `needs-you:` line.
 
 Open rule: a stale-body `needs-you:` line (retry failed or head moved) is open until a later
 `resolved: PR #<n> <file>` line for the same PR and file exists in any of
