@@ -179,7 +179,7 @@ them in chat and a drive pass leaves them. Intake never waits on an answer. Wher
 
 A pick other than `run` gets intake only, not `run`'s reconcile. A pass whose pick changes mid-pass
 (`milestone M1 -> run`) still does intake once, and milestone stage 0 files no second question for an
-item it already filed or tagged.
+item that intake already filed or tagged in this pass.
 
 A pass that does intake and keeps a run log appends one line per pass, even when no item was
 untagged: `triage: found <n> untagged, tagged <t>, filed <f>, asked <a>, left <l>`, where `left`
