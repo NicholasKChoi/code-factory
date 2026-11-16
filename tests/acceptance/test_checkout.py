@@ -176,15 +176,17 @@ class CheckoutCase(ScratchCase):
     def fail_git(self, pattern):
         self.git_wrapper(f'case " $* " in *"{pattern}"*) exit 1;; esac')
 
-    def noisy_git(self, pattern, nth=None):
-        """Matching git calls (all, or only the nth match) print RAW_GIT to stderr and exit 1."""
+    def noisy_git(self, pattern, nth=None, code=1, earlier=None):
+        """Matching git calls (all, or only the nth match) print RAW_GIT to stderr and exit `code`.
+        With `nth`, matches before it exit `earlier` when set, else reach real git."""
         counter = os.path.join(self.s.root, "noisy-count")
         if os.path.exists(counter):
             os.remove(counter)
         want = "true" if nth is None else f'[ "$n" -eq {nth} ]'
+        skip = "" if earlier is None or nth is None else f'; elif [ "$n" -lt {nth} ]; then exit {earlier}'
         self.git_wrapper(
             f'case " $* " in *"{pattern}"*) n=$(( $(cat "{counter}" 2>/dev/null || echo 0) + 1 )); '
-            f'echo $n > "{counter}"; if {want}; then echo "{RAW_GIT}" >&2; exit 1; fi;; esac')
+            f'echo $n > "{counter}"; if {want}; then echo "{RAW_GIT}" >&2; exit {code}{skip}; fi;; esac')
 
     def log_git(self):
         self.git_wrapper(f'echo "$*" >> "{self.git_log}"')
@@ -535,14 +537,7 @@ class GitStderrTest(CheckoutCase):
         for nth in (1, 2):
             with self.subTest(failing_probe=nth):
                 before = self.snap(self.path)
-                counter = os.path.join(self.s.root, "probe-count")
-                if os.path.exists(counter):
-                    os.remove(counter)
-                self.git_wrapper(
-                    f'case " $* " in *" merge-base --is-ancestor "*) '
-                    f'n=$(( $(cat "{counter}" 2>/dev/null || echo 0) + 1 )); echo $n > "{counter}"; '
-                    f'if [ "$n" -eq {nth} ]; then echo "{RAW_GIT}" >&2; exit 128; fi; '
-                    f'[ "$n" -lt {nth} ] && exit 1;; esac')
+                self.noisy_git(" merge-base --is-ancestor ", nth=nth, code=128, earlier=1)
                 done = self.task("eng-1")
                 self.assert_exit(done, 1, "git merge-base failed")
                 self.assert_raw_prefixed(done)
@@ -938,11 +933,11 @@ class RepeatTest(CheckoutCase):
     def test_failing_guard_reads_exit_1_leaving_the_branch(self):
         self.advance_origin("eng-1")
         mine = self.s.commit(self.path, "l.txt", "l\n", "local")
-        for pattern, message in ((" merge-base --is-ancestor ", "git merge-base failed"),
-                                 (" rev-list ", "git rev-list failed")):
+        for pattern, nth, message in ((" merge-base --is-ancestor ", 3, "git merge-base failed"),
+                                      (" rev-list ", None, "git rev-list failed")):
             with self.subTest(read=pattern):
                 before = self.snap(self.path)
-                self.git_wrapper(f'case " $* " in *"{pattern}"*) exit 128;; esac')
+                self.noisy_git(pattern, nth=nth, code=128)
                 self.assert_exit(self.task("eng-1"), 1, message)
                 self.assertEqual(self.snap(self.path), before)
                 self.assertEqual(self.head(self.path), mine)
