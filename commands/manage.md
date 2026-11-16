@@ -834,10 +834,12 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
      meets the condition. Every other exit (1 no current head or a failed or missing check, 3 not
      qualified with `babysit` false, 124 checks still pending at the bound, any other a failed or
      missing check) means the PR does not qualify this pass, and a later pass checks it again. Its
-     one output line is the detail of the step 5 decline reason.
+     one output line is the detail of the step 5 decline reason; on exit 0, the SHA after
+     `qualified at` in that line is the merge pin (Auto-merge, Head pin).
 
      With `babysit` false the pass watches no CI, so a candidate with no logged GREEN at its current
-     head does not qualify (step 5). With `requireChecks` false the pass does not call the script.
+     head does not qualify (step 5). With `requireChecks` false the pass does not call the script,
+     and the pin is the recorded head (Auto-merge, Head pin).
 
    Launch no babysitter and run no gate from this pass.
 4. **Merged**: a candidate that merges is reconciled per `run` step 0 (Merges): its row turns
@@ -1025,7 +1027,8 @@ help either.
    answers: rework, re-spec, or approval to rerun the batch. NEEDS_SPEC (untested hotspots) → `needs_spec` for each named task, re-spec
    with its test cases, and the batch reruns once they are `tested` again. Not a linear stack → have the branches linearized, then rerun.
 5. **Auto-merge**: when `REPO.md` `autoMerge.maxMergeRisk` is set, merge the opened PRs that qualify,
-   and log each one that does not per Auto-merge (Decline line).
+   each pinned per Auto-merge (Head pin), and log each one that does not, or whose merge fails, per
+   Auto-merge (Decline line).
 
 One tech-lead run per batch. Tech-lead is the only agent that pushes a task's rework commits; the
 implementer commits locally, and the rework reaches its open PR only through an update run.
@@ -1108,10 +1111,36 @@ when all of these hold:
 - every PR below it in the stack is merged;
 - with `requireChecks` true, `ci-wait.sh` exited 0 on its current head.
 
-Merge bottom-up: `gh pr ready <n>`, then `gh pr merge <n> --<method>`, adding `--admin` when `admin`
-is true. Log each merge, reconcile the row per `run` step 0 (Merges), then rebase the next PR up (Rebases)
-and wait on its checks before merging it. A PR that does not qualify keeps its current state (a draft stays a
-draft, a PR already ready for review stays ready); list it under Needs you with the reason.
+Merge bottom-up: `gh pr ready <n>`, then `gh pr merge <n> --<method> --match-head-commit <pin>`,
+adding `--admin` when `admin` is true; the pin stays with `--admin` too. Log each merge, reconcile the
+row per `run` step 0 (Merges), then rebase the next PR up (Rebases) and wait on its checks before
+merging it; its pin is the `openPRs.<PR>.headSha` Rebases recorded for its rewritten branch, not the
+head recorded before the rebase. A PR that does not qualify keeps its current state (a draft stays a
+draft, a PR already ready for review stays ready); list it under Needs you with the reason. A PR whose
+merge failed (Failed merge) already ran `gh pr ready`, so it is ready for review and open; the manager
+does not re-draft it.
+
+**Head pin**: `<pin>` is the head the qualifying evidence judged:
+
+- open-PR pass with `requireChecks` true: the SHA after `qualified at` on the one output line of the
+  `checks-evidence.sh` call that qualified the PR in this pass, taken from that call's own output,
+  never from another call or a later read;
+- Batch gate step 5 and babysit GREEN, whatever `requireChecks` is: the recorded
+  `openPRs.<PR>.headSha` (Recorded PR head, Batch gate); babysit fills it per Recorded PR head when
+  absent, before its first `ci-wait.sh` call. It stays the pin even when `ci-wait.sh` passed on a
+  newer head; GitHub then refuses the merge, which is a failed merge;
+- open-PR pass with `requireChecks` false: the recorded `openPRs.<PR>.headSha`, filled per Recorded
+  PR head when absent, read before the conditions are judged.
+
+The pin is never empty, and never a head read after the qualifying evidence was taken.
+
+**Failed merge**: a non-zero exit of `gh pr merge` other than a permission denial (below) means the
+PR is not auto-merged this call. Do not retry it, with or without `--admin`; move on as for a PR that
+does not qualify. After the failure you may read `gh pr view <n> --json headRefOid` once, as a
+diagnostic only: that head is never a pin and is never written to `openPRs.<PR>.headSha`, so a later
+merge of the PR needs fresh qualifying evidence, from a later pass or the next gate. The failure is
+logged under Decline line with the `merge-failed` class; the never-open and repeat rules apply to it as
+to any decline line.
 
 **Decline line**: with `maxMergeRisk` set, every caller logs a PR that does not qualify as
 `needs-you: #<n> not auto-merged: <reason>`. With it empty, no PR qualifies, and no caller logs a
@@ -1121,8 +1150,9 @@ Auto-merge consideration of the PR re-checks the conditions. Any other `needs-yo
 human-stop, an open stale-body line, an owner decision) still blocks it.
 
 `<reason>` starts with one class label, then any detail (for the open-PR pass, the
-`checks-evidence.sh` output line). When several conditions fail, the class is the first that applies
-in this order, which follows the conditions above:
+`checks-evidence.sh` output line). There is one class per unmet condition or checks-evidence outcome,
+plus `merge-failed`, last, for a merge that ran after every condition held and failed. When several
+apply, the class is the first in this order, which follows the conditions above:
 
 - `risk`: merge risk above `maxMergeRisk`;
 - `gate`: a gate did not pass it, or a human-stop or open `needs-you:` line is on it;
@@ -1133,7 +1163,10 @@ in this order, which follows the conditions above:
 - `no-green`: no logged babysit GREEN at the current head with `babysit` false (exit 3);
 - `checks-pending`: checks still pending at the bound (`ci-wait.sh` or `checks-evidence.sh` exit 124);
 - `checks-failed`: a check failed or is missing, or the check call errored (any other non-zero
-  `ci-wait.sh` exit, whatever the code).
+  `ci-wait.sh` exit, whatever the code);
+- `merge-failed`: `gh pr merge` exited non-zero for a reason other than a permission denial (Failed
+  merge). The detail is the first line of its stderr, then, when the diagnostic head differs from the
+  pin, `head moved from <pin> to <head>`.
 
 Repeat rule: two reasons are the same when their class is the same; the head SHA, a duration or
 bound, an exit code, and the detail's wording are ignored, so a push alone is not a new reason. Log a
@@ -1185,8 +1218,9 @@ Match the interval to CI duration (default 60s). When it exits:
     tech-lead update push (Batch gate); restart babysitting from that push, on the pushed head.
   - ESCALATE otherwise: stop and surface it to the user.
 
-On GREEN, with `autoMerge.maxMergeRisk` set, merge the PR if it qualifies under Auto-merge, or log
-its decline per Auto-merge (Decline line) if it does not. Never merge or un-draft outside Auto-merge.
+On GREEN, with `autoMerge.maxMergeRisk` set, merge the PR, pinned per Auto-merge (Head pin), if it
+qualifies under Auto-merge, or log its decline per Auto-merge (Decline line) if it does not or its
+merge fails. Never merge or un-draft outside Auto-merge.
 
 ## Mode: `retro`
 
