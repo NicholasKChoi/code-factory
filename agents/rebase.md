@@ -48,7 +48,9 @@ uncertain: `git rebase --abort`, leave it unpushed, report it.
 1. **Base branch**: if a rung merged or a branch was re-pointed, fix with
    `gh api --hostname <host> -X PATCH repos/<repo>/pulls/<n> -f base=<parent>` (host and repo from
    `REPO.md`; `-f`, not `-F`, so the branch name is sent as a string).
-2. **Stack footer**: recompute it from the current topology for every PR in the stack. Replace only the
+2. **Stack footer**: recompute it from the current topology for every PR in the stack. The marker text
+   in `<!-- <stackMarker> -->` is `stackMarker` from `$PROJECT_DIR/PROJECT.md`; read that one field for
+   this step (common.md skips the rest of PROJECT.md for rebase, and REPO.md has no such field). Replace only the
    block from `<!-- <stackMarker> -->` to the end of the body: read the current body with
    `gh pr view <n> --json body --jq .body`, replace that block (append it if the marker is missing),
    write the result to a temp file, apply with
