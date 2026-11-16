@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q66
+next: Q67
 
 ## Q64: Run a retro on ENG-051's 7 re-specs?
 kind: handoff
@@ -78,18 +78,13 @@ Run `/code-factory:manage retro` in a terminal in the code repo (an interactive 
 
 ### Answer
 
-## Q65: Triage 'CI skips 21 Discord bot tests': how should it be filed?
-kind: decision
-blocks: backlog
-options: A) Standalone bug: ticket now, treated as a defect | B) Standalone chore: small CI ticket, standard priority | C) Debug: cause unknown, investigate first | D) Milestone: part of a larger planned effort | E) Docs: documentation change only | F) Drop: leave tests skipping
-recommendation: B: CI setup gap, no visible behavior change, cause known
-research: reports/triage-research-1.md
-thread: 1571991638190850190
+## Q66: Review or close draft PR #97 (ENG-050)?
+kind: handoff
+blocks: ENG-050 (Stale worktree admin dirs and fetch gc)
+options: A) Done | B) Not now
+thread: 1572008091531083816
 
-Only you decide how much review time this gets; nothing else waits on it.
-- CI never installs the Discord library, so 21 Discord bot tests are skipped on every CI run and locally (OK (skipped=21)).
-- That includes the boot-and-drive test, so changes there merge with no coverage.
-- Fix is small: add the install to CI. Risk: tests that never ran may fail once enabled.
-- Recommended: standalone chore, Priority standard.
+ENG-050 (stale worktree admin dirs report in clean) PR #97 has sat as a draft across several passes; nothing else waits on it.
+- Run: open https://github.com/NicholasKChoi/code-factory/pull/97, review, and un-draft or close it.
 
 ### Answer

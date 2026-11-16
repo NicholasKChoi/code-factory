@@ -14,7 +14,7 @@ commands:
   shellSetup: ""                  # run before every command, e.g. source ~/.nvm/nvm.sh && nvm use 24
   build: ""                       # e.g. make build
   lint: "for f in scripts/*.sh migrations/*.sh; do bash -n \"$f\" || exit 1; done && python3 -m py_compile bot/*.py scripts/*.py tests/acceptance/*.py && if command -v shellcheck >/dev/null 2>&1; then shellcheck -S warning scripts/*.sh migrations/*.sh; else echo \"shellcheck not found; skipped\"; fi"
-  unit: "python3 -m unittest discover -s bot/tests"   # 71 tests, ~1s; discord.py tests skip without it
+  unit: "python3 -m unittest discover -s bot/tests"   # CI installs discord.py (bot/requirements.txt) so its tests run there; a local run without it skips them
   codegen: ""                     # e.g. make generate; followed by `git diff --exit-code`
   acceptance: "python3 -m unittest discover -s tests/acceptance"   # acceptance-test harness run command (integration suite, e2e, ...)
   acceptanceSetup: ""             # one-time env setup the harness needs (exports, asset downloads)
@@ -125,7 +125,7 @@ go through PRs.
 
 ## Tooling gaps
 
-`discord.py` (bot/requirements.txt) is not installed in a fresh sandbox; 18 bot tests skip without it.
+`discord.py` (bot/requirements.txt) is not installed in a fresh sandbox; the discord bot tests skip without it locally (CI installs it).
 `shellcheck` may be absent locally; `commands.lint` skips it with a note (install: `pip install shellcheck-py`
 in a venv; the sandbox lacks `python3-venv`).
 

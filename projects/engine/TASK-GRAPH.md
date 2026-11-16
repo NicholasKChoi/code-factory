@@ -68,3 +68,4 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-061 | Assert qualified-at wording in checks-evidence test | none | none | scripts | low | | | eng-061-checks-evidence-qualified-at-test | 7286848 | integrated | | 108 | tickets/ENG-061-checks-evidence-qualified-at-test.md |
 | ENG-062 | Load state handles a denied state-version call | none | none | | high | | | eng-062-load-state-version-denied | 9e1771e | integrated | | 110 | tickets/ENG-062-load-state-version-denied.md |
 | ENG-063 | Simplify skips branch below an update task | none | none | | high | | | eng-063-simplify-skips-branch-below-update-task | 9a2e166 | integrated | | 111 | tickets/ENG-063-simplify-skips-branch-below-update-task.md |
+| ENG-064 | CI installs discord.py so bot tests run | none | none | | low | | | eng-064-ci-install-discord-py | | integrated | | 112 | tickets/ENG-064-ci-install-discord-py.md |
