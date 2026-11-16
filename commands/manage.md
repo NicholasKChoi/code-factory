@@ -885,9 +885,10 @@ help either.
    **Record origin's tip**: after recording the pushed heads on either path (no blockers, or a
    non-fast-forward stop), run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" <branch>`
    for each task tech-lead pushed, bottom-up, so its checkout's `origin/<branch>` is the pushed head.
-   Tech-lead pushes from its scratch, so without this the task checkout never fetches its own push,
-   and the next rework after a rebase cascade or a babysitter fix would stop on the replay guard
-   (step 1), which needs the origin tip the checkout last fetched. A non-zero exit, or a printed tip
+   Tech-lead pushes from its scratch, so until a later `checkout.sh` call fetches, the task checkout's
+   `origin/<branch>` is a tip from before the push; the replay guard (step 1) measures local-only
+   commits against the origin tip the checkout last fetched, and with the pushed head there it replays
+   only commits made after the push. A non-zero exit, or a printed tip
    other than the pushed head, goes under Needs you naming the branch; it changes no row state and
    pushes nothing. A base-only branch is not pushed and is not synced here. Each
    blocker goes under Needs you with tech-lead's
