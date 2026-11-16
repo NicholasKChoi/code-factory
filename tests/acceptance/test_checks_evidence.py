@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import shlex
 import stat
 import time
@@ -53,6 +54,17 @@ class ChecksEvidenceCase(ScratchCase):
             return []
         return open(self.calls).read().splitlines()
 
+    def assert_pin(self, pr, head, out, qualified):
+        """The pin is the capture of `^#<pr>: qualified at (\\S+)`; a declined line must not match it
+        and must read `not qualified at <head>`."""
+        found = re.match(rf"#{pr}: qualified at (\S+)", out)
+        if qualified:
+            self.assertIsNotNone(found, out)
+            self.assertEqual(found.group(1), head, out)
+        else:
+            self.assertIsNone(found, out)
+            self.assertIn(f"not qualified at {head}", out)
+
     def evidence(self, pr, recorded, babysit, *bound):
         return self.s.run("scripts/checks-evidence.sh", REPO, pr, recorded, self.s.project, babysit,
                           *bound)
@@ -96,6 +108,7 @@ class ChecksEvidenceDecisionTest(ChecksEvidenceCase):
                 self.assertIn("pr view", self.gh_calls())
                 self.assertEqual(len(done.stdout.splitlines()), 1, done.stdout)
                 self.assertIn(head, done.stdout)
+                self.assert_pin("12", head, done.stdout, code == 0)
 
     def test_7_checks_pending_at_the_bound_exit_124_and_leave_no_process(self):
         self.write_run_log("#12 babysit: started")
@@ -106,6 +119,7 @@ class ChecksEvidenceDecisionTest(ChecksEvidenceCase):
         self.assertEqual(done.returncode, 124, done.stdout + done.stderr)
         self.assertIn("pr checks", self.gh_calls())
         self.assertIn("pending", done.stdout)
+        self.assert_pin("12", A, done.stdout, False)
         self.assertLess(elapsed, 15)
 
     def test_8_failed_or_empty_gh_pr_view_fails_closed(self):
