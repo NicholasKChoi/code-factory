@@ -20,6 +20,9 @@
   stacked sync where both origin branches moved and the upper holds a copy of the lower rework
   (identical, different context, conflicting): the rebase drops the first two and fails on the third.
 
+- `checkout.sh task` now exits 1 when either `git merge-base --is-ancestor` check fails with a status
+  other than 0 or 1, instead of reading the failure as "not an ancestor" and going on to reset or
+  replay the branch.
 - `checkout.sh task` now rebases a task branch's local-only commits onto a moved `origin/<branch>`
   (dropping commits patch-identical to one on origin) instead of exiting 4, but only when a replay
   guard passes: the checkout held an `origin/<branch>` before the call's fetch, the branch descends

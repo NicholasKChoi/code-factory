@@ -369,6 +369,14 @@ untracked_hit() {
   return 1
 }
 
+# Returns 0 when <a> is an ancestor of <b> and 1 when it is not; any other git status exits 1.
+is_ancestor() {
+  local ck=$1 rc=0
+  git_p -C "$ck" merge-base --is-ancestor "$2" "$3" || rc=$?
+  (( rc <= 1 )) || die 1 "git merge-base failed in $ck"
+  return "$rc"
+}
+
 # Decides how the branch meets origin/<branch>: sets the globals action (none, ff, reset, or replay
 # for diverged with local-only commits) and ahead (the local-only commit count) for reconcile.
 # <prev> is origin/<branch> as the checkout held it before this call's fetch, or empty.
@@ -379,10 +387,10 @@ decide_reconcile() {
   local_sha=$(sha_of "$ck" "refs/heads/$b")
   remote_sha=$(sha_of "$ck" "refs/remotes/origin/$b") || return 0
   if [[ $local_sha == "$remote_sha" ]] ||
-     git_p -C "$ck" merge-base --is-ancestor "$remote_sha" "$local_sha"; then
+     is_ancestor "$ck" "$remote_sha" "$local_sha"; then
     return 0
   fi
-  if git_p -C "$ck" merge-base --is-ancestor "$local_sha" "$remote_sha"; then
+  if is_ancestor "$ck" "$local_sha" "$remote_sha"; then
     action=ff
     return 0
   fi
@@ -401,15 +409,13 @@ decide_reconcile() {
 # Exits 4 unless every local-only commit in the cherry output is above <prev>. A squash-merged lower
 # branch's commits sit below it, and a rebase would replay them over what origin changed since.
 guard_replay() {
-  local ck=$1 b=$2 prev=$3 local_sha=$4 cherry=$5 remote_sha=$6 above line rc=0 note=
+  local ck=$1 b=$2 prev=$3 local_sha=$4 cherry=$5 remote_sha=$6 above line note=
   local -A is_above=()
   local stop="$b in $ck: its local-only commits are not all above the origin tip this checkout last fetched"
   [[ -n $prev ]] || die 4 "$stop (none); not replayed"
   [[ $prev != "$remote_sha" ]] ||
     note="; this call's fetch did not move origin/$b and $b does not descend from it: its history was rewritten locally (for example a rebase onto a new base), or origin moved in an earlier call that fetched the move and stopped before reconciling"
-  git_p -C "$ck" merge-base --is-ancestor "$prev" "$local_sha" || rc=$?
-  (( rc != 1 )) || die 4 "$stop ($prev)$note; not replayed"
-  (( rc == 0 )) || die 1 "git merge-base failed in $ck"
+  is_ancestor "$ck" "$prev" "$local_sha" || die 4 "$stop ($prev)$note; not replayed"
   above=$(git_p -C "$ck" rev-list "$prev..$local_sha") || die 1 "git rev-list failed in $ck"
   while IFS= read -r line; do
     [[ -z $line ]] || is_above[$line]=1
