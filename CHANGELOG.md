@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A tech-lead push rejected as non-fast-forward no longer leaves update PRs pushed earlier in the
+  run with their old body and merge risk: before reporting, tech-lead rewrites each one's body from
+  the current diff. A failed rewrite is saved to `reports/pr-<n>-stale-body-<k>.md`; while that file
+  exists and the PR is open, the manager retries the PATCH on tech-lead's return, on each Batch gate
+  entry, and whenever Auto-merge considers the PR, which does not qualify until the file is gone. A
+  later body rewrite or the PR's merge or close also removes the file.
 - `commands/manage.md` Batch gate step 1 now sets a `tested` task whose branch tip equals its open
   PR's recorded head to `in_review` at once, with no push and no gate agent, when each dependency is
   `integrated`, a `tested` task of the same group, or `in_review`/`awaiting_merge` at its recorded

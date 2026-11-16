@@ -87,9 +87,18 @@ its old head. "no PRs opened" covers that.
 3. `bash ${CLAUDE_PLUGIN_ROOT}/scripts/push.sh <scratch path> <branch>` for each task, new and update alike, bottom up across
    the whole batch. Never push a base-only branch. No new commits. Never force-push: the rebase agent is the only agent that
    force-pushes (`--force-with-lease`). A push rejected as non-fast-forward, for a new or an update
-   task, stops the batch: push nothing further, open no PRs, and report `NEEDS HUMAN REVIEW - no PRs
-   opened` with the branch and git's message, plus each branch this run already pushed, with the SHA
-   pushed and whether it was new or update, so the manager can record those heads. Never retry it
+   task, stops the batch: push nothing further and open no PRs. Before reporting, rewrite the body
+   of each update PR this run already pushed, whole and from the current diff, by step 5's rule
+   (Merge risk, Review focus, and the step 6 stack footer regenerated) and with step 5's `gh api`
+   PATCH. A new-task branch pushed earlier has no PR and gets no body; a base-only branch was not
+   pushed and its PR is not touched. When a PATCH fails, save that body to
+   `$PROJECT_DIR/reports/pr-<PR number>-stale-body-<k>.md`, `<k>` the next free number (never
+   overwrite; the file lives outside the scratch, which you remove). Then report
+   `NEEDS HUMAN REVIEW - no PRs opened` with the branch and git's message, plus each branch this run
+   already pushed, with the SHA pushed, whether it was new or update, and for each update whether its body was
+   rewritten or the rewrite failed, with the saved file, so the manager can record those heads and
+   retry the failed bodies (manage.md Batch gate, Stale PR body). Here "no PRs opened" means no PR
+   was created: an already-open update PR may have a new head and body. Never retry the push
    with force (the script retries only a transport failure, over HTTPS, never a rejection). After a rebase cascade or a
    babysitter fix a plain push still suffices, because `checkout.sh task` reconciles each task
    branch onto a moved `origin/<branch>` before new commits land on it.
@@ -206,4 +215,4 @@ remove is deferred cleanup (common.md Checkouts).
 Decision; for opened and updated PRs, bottom to top, each URL with its base, `new` or `update`, and
 the head SHA you pushed, followed by its Merge risk and Review focus sections copied verbatim from
 the body (never a base-only branch, which is not opened, updated, or pushed); what you reviewed (commit range, files, LoC);
-non-blocking notes.
+non-blocking notes. A non-fast-forward stop reports as step 3 says.
