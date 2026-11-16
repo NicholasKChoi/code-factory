@@ -731,7 +731,7 @@ through the gates, and stops when the milestone closes: the retro and its propos
 owner, because they change the engine and the repo profile. `retro` is terminal only for the
 milestone pipeline: gate-eligible standalone, docs, and debug work still runs while a retro is
 pending (`next` picks it as `run` or `debug` before `retro`), open standalone and docs PRs are
-reconciled and auto-merged by the open-PR pass, and the next milestone does not start before the
+reconciled by the open-PR pass (and auto-merged when `autoMerge.maxMergeRisk` is set), and the next milestone does not start before the
 retro. With `questionBoard` true, a drive starts the next milestone itself: stage 0 files the
 criteria confirmation, the pass drains, and the owner's
 answer resumes it at design. With `questionBoard` false, it stops before a milestone starts. Inside a drive, `milestone` follows the drive
@@ -778,6 +778,10 @@ Milestone rows are never candidates, so this pass never auto-merges a milestone 
 it does not make a row a candidate. With no candidate, the pass is intake, then the end on
 **milestone close**. With one or more, in order, under phases `reconcile` and `open-pr #<n>`:
 
+With `REPO.md` `autoMerge.maxMergeRisk` empty, nothing could qualify under Auto-merge, so the pass runs
+only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wait.sh` call, and no
+`needs-you: #<n> not auto-merged` line or handoff item.
+
 1. **Reconcile**: `run` step 0, 0.1 to 0.4, exactly as `run` does it, over every tracked PR. A
    milestone PR found merged is recorded as in any `run`; that starts no milestone stage and runs no
    gate.
@@ -785,7 +789,7 @@ it does not make a row a candidate. With no candidate, the pass is intake, then 
    started earlier in this session and has not returned its verdict is skipped, with
    `open-pr: #<n> skipped (babysit in flight)` logged; babysit's own GREEN merges it under
    Auto-merge. A `drive once` or `drive-loop.sh` pass is a new session, so it skips none.
-3. **Auto-merge** each other candidate still open, under the unchanged Auto-merge conditions, reading
+3. **Auto-merge** (`maxMergeRisk` set) each other candidate still open, under the unchanged Auto-merge conditions, reading
    the evidence for a PR opened in an earlier pass from:
    - merge risk: the tech-lead merge risk in the PR body;
    - gates and human-stops: the row's status, the ticket, and the project's run logs
@@ -1063,7 +1067,8 @@ points, passes, and sessions add no duplicate while the file stays. A failure af
 ### Auto-merge
 
 Three callers consider PRs here: Batch gate step 5 (the PRs that batch opened), babysit GREEN, and
-the open-PR pass (Mode: `drive`) for open standalone and docs PRs before a drive's terminal `retro`.
+the open-PR pass (Mode: `drive`) for open standalone and docs PRs before a drive's terminal `retro`
+(only with `maxMergeRisk` set; the pass skips the step otherwise).
 
 With `autoMerge.maxMergeRisk` empty, the factory never merges or un-drafts. Otherwise a PR qualifies
 when all of these hold:
