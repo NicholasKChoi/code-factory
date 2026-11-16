@@ -142,12 +142,11 @@ Merge bottom-up (this PR marked `->`):
   standalone alike. Read a status from the ticket's row in `$PROJECT_DIR/TASK-GRAPH.md` (`bash
   ${CLAUDE_PLUGIN_ROOT}/scripts/graph.sh $PROJECT_DIR/TASK-GRAPH.md get <id>`), else from its row in
   the `ARCHIVE.md` beside the graph (`get` does not read it; read the file directly). A ticket with
-  a row in neither is live and stays in the set, as does every other status. A dropped ticket is
-  treated like a ticket that names no issue: it carries no line, is never a candidate for `Fixes`,
-  and its own dependence on a ticket does not stop that ticket from carrying `Fixes`. A ticket
-  carries `Fixes #<n>` when no other ticket in the set depends on it, directly or transitively
-  through `Depends on` (follow a chain through a ticket that names no issue or is dropped, so a
-  live B depending on a dropped D depending on A still makes A carry `Refs`). When several tickets
+  a row in neither is live, as is every other status. A dropped ticket carries no line and is never
+  a candidate for `Fixes`. A ticket carries `Fixes #<n>` when no other ticket in the set depends on
+  it, directly or transitively through `Depends on` (follow a chain through a ticket that names no
+  issue or is dropped, so a live B depending on a dropped D depending on A still makes A carry
+  `Refs`, while D's own dependence on A does not). When several tickets
   meet that with no dependency between them, only the highest ticket id carries `Fixes #<n>`.
   Every other ticket in the set carries `Refs #<n>`, which links the issue without closing it, so
   the issue closes when the carrying ticket's PR merges into the default branch. Write one line per
