@@ -8,7 +8,9 @@
 #          begins origin/ is read as origin/<x>; any other <base> is a task branch, fetched (forced)
 #          into refs/heads/<base> on every call from a task checkout at <root>/<base>, else from
 #          origin/<base>. A reused checkout is checked out on <branch>, then reconciled with
-#          origin/<branch>: fast-forward, or reset when `git cherry` finds no local-only commits.
+#          origin/<branch>: fast-forward; when diverged, reset when `git cherry` finds no local-only
+#          commits, else rebase onto origin/<branch> (commits origin already has are dropped). A
+#          rebase that fails is aborted, leaving the branch, HEAD, and tree as they were, exit 4.
 #        checkout.sh scratch <PROJECT_DIR> <name> <ref> [<task branch> ...]
 #          Throwaway checkout at <root>/<name>, always a fresh clone, HEAD detached at <ref>. Each
 #          listed task branch is fetched (forced) into refs/heads/<task branch> first, from the same
@@ -72,8 +74,8 @@
 #   3 not found: <base>, <ref>, or a fetched or listed branch resolves nowhere; task without <base>
 #     for a branch that exists nowhere. For convert: a legacy .git file is a mount point (a sandbox
 #     mounts it read-only), so it prints `normal-shell:` and the command, before any change
-#   4 task would lose work: a move over a dirty tree or an untracked file, or the branch and
-#     origin/<branch> diverged with local-only commits
+#   4 task would lose work: a move over a dirty tree or an untracked file, or a rebase of local-only
+#     commits onto origin/<branch> that conflicted or failed (aborted)
 #   5 legacy worktree (.git is a file) at the path, or at <root>/<branch> for a branch source
 set -Eeuo pipefail
 on_err() {
@@ -361,11 +363,12 @@ untracked_hit() {
   return 1
 }
 
-# Decides how the branch meets origin/<branch>: sets action to none, ff, or reset; exit 4 on
-# local-only commits.
+# Decides how the branch meets origin/<branch>: sets action to none, ff, reset, or replay (diverged
+# with local-only commits).
 decide_reconcile() {
-  local ck=$1 b=$2 local_sha remote_sha cherry ahead
+  local ck=$1 b=$2 local_sha remote_sha cherry line
   action=none
+  ahead=0
   local_sha=$(sha_of "$ck" "refs/heads/$b")
   remote_sha=$(sha_of "$ck" "refs/remotes/origin/$b") || return 0
   if [[ $local_sha == "$remote_sha" ]] ||
@@ -377,11 +380,37 @@ decide_reconcile() {
     return 0
   fi
   cherry=$(git_p -C "$ck" cherry "$remote_sha" "$local_sha") || die 1 "git cherry failed in $ck"
-  ahead=$(grep -c '^+' <<<"$cherry" || true)
-  if (( ahead > 0 )); then
-    die 4 "$b and origin/$b diverged with $ahead local-only commit(s) in $ck"
+  while IFS= read -r line; do
+    [[ $line != +* ]] || ahead=$((ahead + 1))
+  done <<<"$cherry"
+  if (( ahead > 0 )); then action=replay; else action=reset; fi
+}
+
+# Rebases the checked-out branch onto origin/<branch>. User config that would change a plain
+# rebase (rerere resolving a conflict, autostash, moving other branches, signing, hooks) is off.
+replay() {
+  local ck=$1 b=$2
+  git_q -C "$ck" -c rerere.enabled=false -c rebase.autoStash=false -c rebase.updateRefs=false \
+    -c rebase.autoSquash=false -c commit.gpgSign=false -c core.hooksPath=/dev/null \
+    -c core.editor=true rebase -q --no-fork-point "refs/remotes/origin/$b"
+}
+
+# Puts the branch, HEAD, and tree back as they were before a failed replay; exit 1 when it cannot.
+undo_replay() {
+  local ck=$1 b=$2 local_sha=$3 head_ref=$4 head_sha=$5 now
+  if [[ -e $ck/.git/rebase-merge || -e $ck/.git/rebase-apply ]]; then
+    git_q -C "$ck" rebase --abort ||
+      die 1 "git rebase --abort failed in $ck; finish it with git -C '$ck' rebase --abort"
   fi
-  action=reset
+  now=$(sha_of "$ck" "refs/heads/$b") || die 1 "no branch $b in $ck after an aborted replay"
+  [[ $now == "$local_sha" ]] || die 1 "$b moved to $now in $ck after an aborted replay; it was $local_sha"
+  now=$(git_p -C "$ck" symbolic-ref -q HEAD) || die 1 "HEAD is not on $b in $ck after an aborted replay"
+  [[ $now == "refs/heads/$b" ]] || die 1 "HEAD is on $now, not $b, in $ck after an aborted replay"
+  if [[ $head_ref == refs/heads/* && $head_ref != "refs/heads/$b" ]]; then
+    git_q -C "$ck" checkout -q "${head_ref#refs/heads/}" || die 1 "cannot check out ${head_ref#refs/heads/} again in $ck"
+  elif [[ -z $head_ref && -n $head_sha ]]; then
+    git_q -C "$ck" checkout -q --detach "$head_sha" || die 1 "cannot detach HEAD at $head_sha again in $ck"
+  fi
 }
 
 guard_untracked() {
@@ -409,6 +438,12 @@ reconcile() {
   case $action in
     ff) git_q -C "$ck" merge -q --ff-only "refs/remotes/origin/$b" ;;
     reset) git_q -C "$ck" reset -q --hard "refs/remotes/origin/$b" ;;
+    replay)
+      if ! replay "$ck" "$b"; then
+        undo_replay "$ck" "$b" "$local_sha" "$head_ref" "$head_sha"
+        die 4 "replaying $ahead local-only commit(s) of $b onto origin/$b conflicted or failed in $ck; aborted, $b left at $local_sha"
+      fi
+      ;;
   esac
 }
 
