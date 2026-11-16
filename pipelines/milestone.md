@@ -99,8 +99,8 @@ Launch `code-factory:designer` for the milestone. Present the contracts, extensi
 map, and owner decisions. Defaults ride in the design approval: one item whose lines list them, so
 approving the design approves them in one answer; only Owner decisions get items of their own. Write
 the owner's answers into the design (relaunch the designer if they change a contract) and get
-approval before planning (`1b design approval`). Backlog intake files the triage questions each
-pass, so they are already on the board.
+approval before planning (`1b design approval`). Design approval asks no triage question; backlog
+intake (manage.md Backlog intake) files, tags, or asks them.
 
 ## 2 plan, 2b design questions
 

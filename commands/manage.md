@@ -159,8 +159,9 @@ asking, and log `triage: <item> -> <tag> (auto)`. A drop recommendation is still
 every item the milestone discovery scanner filed untagged (it adds scope; `discovery.autoFile`
 decides those).
 
-**Intake**: a pass that holds the manager lock triages the backlog exactly once, over every untagged
-item in it, not only items filed this pass. With `triage.auto`, tag each item it may tag; otherwise,
+**Intake**: in a pass that holds the manager lock, intake runs exactly once, at the point the list
+below gives for its mode, over every untagged item in the backlog, not only items filed this pass; a
+mode the list does not place it in (`babysit`, a named `debug` or `retro`) does none. With `triage.auto`, tag each item it may tag; otherwise,
 with `questionBoard` true, file one triage question per item not already on the board (research
 `frame` drafts them together, one launch for the batch); with neither, an interactive session asks
 them in chat and a drive pass leaves them. Intake never waits on an answer. Where it runs:
@@ -181,9 +182,10 @@ A pick other than `run` gets intake only, not `run`'s reconcile. A pass whose pi
 item intake already filed or tagged this pass.
 
 A pass that does intake and keeps a run log appends one line per pass, even when no item was
-untagged: `triage: found <n> untagged, <filed <k> | tagged <k> | left (no triage.auto, no
-questionBoard) | none to do>`; and one `triage:` line per item, `triage: <item> -> <tag> (auto)` for a
-tag or `triage: <item> -> Q<n> filed` for a question.
+untagged: `triage: found <n> untagged, tagged <t>, filed <f>, asked <a>, left <l>`, where `left`
+counts items whose question is already on the board and items a drive pass leaves because neither
+`triage.auto` nor `questionBoard` applies; and one `triage:` line per item, `triage: <item> -> <tag>
+(auto)` for a tag or `triage: <item> -> Q<n> filed` for a question.
 
 ## Talking to the user
 
