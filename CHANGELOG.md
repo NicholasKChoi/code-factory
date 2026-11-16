@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- New `scripts/next.sh <PROJECT_DIR>` computes `next` step 2's file-decidable picks (a live milestone
+  step record, RCAs, `(debug)` items, due discovery, tagged standalone/docs items, standalone rows in a
+  gate status) and prints `pick:`, `why:`, and `forced:`. `commands/manage.md` Mode `next` now starts
+  from it and never picks from an old run log; drive passes had been copying a previous `pick: drive
+  once ... drained` line past six tagged backlog items and a due scanner. A `checkpoint.json` `milestone`
+  record whose step is not a stage 0-4 name is reported stale, and the pass deletes it.
+  `scripts/drive-loop.sh` runs `next.sh` before each pass: a pass that changes nothing despite a
+  `forced: yes` pick is rerun once, and a second one stops the loop with exit 1.
 - `commands/manage.md` Final summary: after the closing board check it now runs the Stale PR body run-log
   sweep (a `resolved:` line for each open stale-body line whose file the owner deleted), so Needs you no
   longer lists an item the owner handled after the session's last check point. The sweep retries no PATCH,

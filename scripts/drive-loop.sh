@@ -16,7 +16,9 @@
 # --plugin-dir. A failed pass (CLI error, error result, or manage command not loaded) never counts as
 # a pass that changed nothing: it is retried once, and the loop stops with exit 1 on a second failure
 # in a row, or at once when the plugin did not load. Each pass runs with CODE_FACTORY_DRIVE_PASS=1,
-# so its own lock release leaves the loop's lock in place. An answer queued after the last pass
+# so its own lock release leaves the loop's lock in place. Before each pass the loop runs
+# next.sh; a pass that changes nothing while next.sh reported a `forced: yes` pick skipped visible
+# work, so it is rerun once, and a second such pass stops the loop with exit 1. An answer queued after the last pass
 # (while the loop was ending) starts the loop again.
 set -euo pipefail
 
@@ -170,9 +172,14 @@ total=0
 shown=0
 failed=0
 limit_waits=0
+skipped=0
 for ((n = 1; n <= max; n++)); do
   rm -f "$rerun"   # this pass sees every answer recorded so far
   before=$(fingerprint)
+  pick=$(bash "$plugin_root/scripts/next.sh" "$project" 2>/dev/null) || pick=""
+  forced=no
+  [[ $pick == *"forced: yes"* ]] && forced=yes
+  pick_line=$(sed -n 's/^pick: //p' <<< "$pick")
   phase "drive-loop pass $n of $max starting"
   rc=0
   CODE_FACTORY_DRIVE_PASS=1 "$claude" -p "/code-factory:manage $slug drive once" --model "$model" "${plugin_args[@]}" \
@@ -210,6 +217,18 @@ for ((n = 1; n <= max; n++)); do
   fi
   failed=0
   limit_waits=0
+  if [[ $changed == no && $forced == yes ]]; then
+    skipped=$((skipped + 1))
+    if (( skipped >= 2 )); then
+      printf '%s stopped: two passes in a row changed nothing despite next.sh pick %s\n' \
+        "$(date +%H:%M)" "$pick_line" >> "$log"
+      status=1
+      break
+    fi
+    printf '%s pass %d skipped next.sh pick %s; running it again\n' "$(date +%H:%M)" "$n" "$pick_line" >> "$log"
+    continue
+  fi
+  skipped=0
   if [[ $changed == no ]]; then
     [[ -f $rerun ]] && continue
     break

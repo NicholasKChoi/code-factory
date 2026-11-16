@@ -611,8 +611,20 @@ pipeline has any.
    `MILESTONES.md` with an exit criterion not `done`; otherwise the last milestone. When
    `MILESTONES.md` has no milestone section (or is missing), there is none: skip every milestone pick
    below.
-2. **Pick the mode**, first match, and say it in one line ("next: M2 -> run"):
-   - `checkpoint.json` `milestone` is set: `milestone <id>`, resuming at its stage.
+2. **Pick the mode**, first match, and say it in one line ("next: M2 -> run"). Start from the
+   script, which applies the rules below through the standalone one from the state files:
+
+   ```bash
+   bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR"
+   ```
+
+   Its `pick:` is the mode unless it is `continue`; then go on from "No active milestone". Never
+   pick from a previous run log or summary, and never override a `pick:` other than `continue`:
+   a pass that drains past a `forced: yes` pick has skipped work, and `drive-loop.sh` reruns it.
+   Log `pick: <mode> (next.sh: <why>)`. When `why:` names a stale checkpoint milestone record,
+   delete `checkpoint.json` `milestone` and commit the state. The rules:
+   - `checkpoint.json` `milestone` is set with a stage `0 criteria` to `4 questions` step:
+     `milestone <id>`, resuming at its stage.
    - A `reports/*-rca.md` has Status `investigating`, or `waiting` on board items now answered:
      `debug <id>`.
    - A `(debug)` item in `BACKLOG.md`: `debug <item>`, for the first one.
@@ -804,7 +816,9 @@ state lives in files. It stops after a pass that changes none of the graph, the 
 `discovery.json`, the RCAs (`reports/*-rca.md`), the stale-body files
 (`reports/pr-*-stale-body-*.md`), and `checkpoint.json` `milestone`, at a cap of
 20 passes, and logs each pass's session, cost, running cost total, and headline, then the loop total, to
-`reports/drive-<time>.md`. When code-factory is not installed, it loads its own plugin with `--plugin-dir`. A failed pass (CLI error,
+`reports/drive-<time>.md`. A pass that changes nothing while `scripts/next.sh`, run before it,
+printed `forced: yes` does not end the loop: it skipped work it could see, so the loop runs it again,
+and stops with exit 1 after a second such pass. When code-factory is not installed, it loads its own plugin with `--plugin-dir`. A failed pass (CLI error,
 error result, or `/code-factory:manage` not loaded) never counts as unchanged: it is retried once, and
 a second failure, or a missing plugin, stops the loop with exit 1. Only one loop
 runs per project. Each pass runs with `CODE_FACTORY_DRIVE_PASS=1`, so the pass's `$L release` leaves

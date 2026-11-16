@@ -99,8 +99,20 @@ STALE_BODY_CASES = [
 ]
 
 
+def discovery_off(s):
+    """Turns every discovery scanner off, so next.sh forces no pick unless a test adds one."""
+    path = os.path.join(s.factory, "REPO.md")
+    with open(path) as f:
+        text = f.read()
+    for scanner in ("docs", "standalone", "milestone"):
+        text = re.sub(rf'(?m)^(  {scanner}:)\s*\S+', r'\1 ""', text, count=1)
+    with open(path, "w") as f:
+        f.write(text)
+
+
 class DriveLoopTest(unittest.TestCase):
     def drive(self, s, steps, **env):
+        discovery_off(s)
         stub = os.path.join(s.root, "bin", "claude-stub")
         with open(stub, "w") as f:
             f.write(STUB)
@@ -183,3 +195,27 @@ class DriveLoopTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ForcedPickTest(unittest.TestCase):
+    """A pass that changes nothing while next.sh forced a pick skipped visible work."""
+
+    def run_loop(self, steps):
+        s = Scratch()
+        self.addCleanup(s.cleanup)
+        with open(os.path.join(s.factory, "BACKLOG.md"), "w") as f:
+            f.write("# Backlog\n\n- (standalone bug) Priority: low. x breaks.\n")
+        return DriveLoopTest.drive(self, s, steps)
+
+    def test_skipped_forced_pick_reruns_then_stops(self):
+        code, lines, _ = self.run_loop([UNCHANGED, UNCHANGED, UNCHANGED])
+        self.assertEqual(code, 1)
+        self.assertEqual(re.findall(r" pass \d+: .* changed=(\w+) ", "\n".join(lines)), ["no", "no"])
+        self.assertTrue(any("pass 1 skipped next.sh pick run" in line for line in lines), lines)
+        self.assertTrue(any("stopped: two passes in a row" in line for line in lines), lines)
+
+    def test_changed_pass_resets_the_skip_count(self):
+        code, lines, _ = self.run_loop([UNCHANGED, CHANGED, UNCHANGED, UNCHANGED, UNCHANGED])
+        self.assertEqual(code, 1)
+        self.assertEqual(re.findall(r" pass \d+: .* changed=(\w+) ", "\n".join(lines)),
+                         ["no", "yes", "no", "no"])
