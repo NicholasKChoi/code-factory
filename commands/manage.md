@@ -654,7 +654,8 @@ One pass over every gate, in this order, launching each gate's eligible tasks in
       Prune PROJECT.md `## Decisions`: delete each line a merged design doc or the milestone design now
       states, and each line that names an integrated or closed ticket or PR. List the deleted lines in
       the report.
-   4. Update `checkpoint.json` (`lastBaseSha`, `openPRs`).
+   4. Update `checkpoint.json` (`lastBaseSha`, `openPRs`). Remove the `openPRs` entry (its `headSha` and
+      `rerunTally`) of every tracked PR step 0.2 found merged in this pass.
 
    Then run backlog intake (Backlog intake), then the standalone
    pipeline's ticket stage (`${CLAUDE_PLUGIN_ROOT}/pipelines/standalone.md`) for every
@@ -808,8 +809,8 @@ locally, and the rework reaches its open PR only through an update run.
 string; absent means unknown. Write it each time you learn the PR head moved: after tech-lead pushes
 (new or update), after a babysitter FIXED (the new SHA it reports), and after each rebase-agent
 rewrite of the PR's branch (Rebases). When it is absent for an open PR, fill it once from
-`gh pr view <n> --json headRefOid` before step 1 decides. The row's `branchTip` cannot stand in for
-it: simplify's new tips are recorded there before any push. Babysit's expected head SHA is this value.
+`gh pr view <n> --json headRefOid` before step 1 decides. A merged PR has no entry and is not refilled. The row's
+`branchTip` cannot stand in for it: simplify's new tips are recorded there before any push. Babysit's expected head SHA is this value.
 
 ### Auto-merge
 
