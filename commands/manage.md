@@ -787,7 +787,7 @@ shell outside Claude Code), what waits on it, and what proceeds without it; opti
 `A) Done | B) Not now`. An Auto-merge decline is filed only when the session's own run log holds its
 `not auto-merged:` line (Auto-merge, Decline line), whichever pass of the session logged it; a
 decline listed under Needs you only from a line an earlier session's run log holds is not part of
-"everything under Needs you" here. Filing happens only at Final summary step 4, so a single-session
+"everything under Needs you" here. A decline is filed only at Final summary step 4, so a single-session
 `drive` files a decline its first pass logged at the session's end. Skip one `$B list` already shows
 open for the same action. On an answer, or once its condition clears (the retro ran, `stateVersion` is current), delete it.
 
