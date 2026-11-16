@@ -11,7 +11,7 @@ Intake: `(milestone)` items in `$FACTORY_DIR/BACKLOG.md` feed the criteria (stag
 |-------|--------|-----------------|-------|
 | discover | discovery (`milestone`; `discovery.md`) | none; its items get triage unless `discovery.autoFile` takes them | runs |
 | `project` | | interview, invariants (in chat) | interactive |
-| `0 criteria` | research (frame) | confirm the exit criteria; triage of untriaged backlog items | `board` when it starts a milestone; `runs` when resumed |
+| `0 criteria` | research (frame) | confirm the exit criteria; any triage question intake has not filed | `board` when it starts a milestone; `runs` when resumed |
 | `1 design` | designer | the design's owner decisions | runs |
 | `1b design approval` | | approve the design and its defaults | runs |
 | `2 plan` | planner | spec gaps, `blocked-on:` questions | runs |
@@ -86,8 +86,10 @@ Read the milestone's section in `MILESTONES.md`. When its exit-criteria table ha
 draft criteria (id, criterion, kind) from its outcome, its delivery sequence, and the `(milestone)`
 items in `BACKLOG.md`, and write them there. A fix or debt item (a bug, missing tests, cleanup) is
 never an exit criterion; it becomes a standalone ticket (`standalone.md`). Ask the owner to confirm
-the criteria (Owner questions drafts them as items the owner can tap), together with the triage
-question for each untriaged backlog item and any open design choice a backlog item raises, and record
+the criteria (Owner questions drafts them as items the owner can tap), together with any triage
+question backlog intake has not already filed or tagged this pass (manage.md Backlog intake; a named
+`milestone <id>` that starts a milestone runs intake here) and any open design choice a backlog item
+raises, so the owner has one wait, and record
 their ids in `milestone.waiting`. On approval, go to stage 1; on a reply asking for a change, edit
 the criteria as stated, then go to stage 1 (the design approval shows the owner the result).
 
@@ -97,8 +99,8 @@ Launch `code-factory:designer` for the milestone. Present the contracts, extensi
 map, and owner decisions. Defaults ride in the design approval: one item whose lines list them, so
 approving the design approves them in one answer; only Owner decisions get items of their own. Write
 the owner's answers into the design (relaunch the designer if they change a contract) and get
-approval before planning (`1b design approval`). Ask the triage questions in stage 0's round when
-they have not been asked, so the owner has one wait, not two.
+approval before planning (`1b design approval`). Backlog intake files the triage questions each
+pass, so they are already on the board.
 
 ## 2 plan, 2b design questions
 
