@@ -9,8 +9,8 @@ phone item cannot carry.
 
 Intake: none. `next` picks `retro` at milestone close; recommend it when a task hits its cap. A
 pending retro blocks only the milestone pipeline: in a drive with open standalone or docs PRs, the
-pass first reconciles them and, when `autoMerge.maxMergeRisk` is set, auto-merges those that qualify (manage.md Mode: `drive`, Open-PR pass),
-then ends.
+pass first reconciles them and, when `autoMerge.maxMergeRisk` is set, auto-merges those that qualify
+(manage.md Mode: `drive`, Open-PR pass), then ends.
 
 | stage | agents | owner questions | drive |
 |-------|--------|-----------------|-------|

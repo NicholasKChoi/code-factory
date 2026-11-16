@@ -731,8 +731,8 @@ through the gates, and stops when the milestone closes: the retro and its propos
 owner, because they change the engine and the repo profile. `retro` is terminal only for the
 milestone pipeline: gate-eligible standalone, docs, and debug work still runs while a retro is
 pending (`next` picks it as `run` or `debug` before `retro`), open standalone and docs PRs are
-reconciled by the open-PR pass (and auto-merged when `autoMerge.maxMergeRisk` is set), and the next milestone does not start before the
-retro. With `questionBoard` true, a drive starts the next milestone itself: stage 0 files the
+reconciled by the open-PR pass (and auto-merged when `autoMerge.maxMergeRisk` is set), and the next
+milestone does not start before the retro. With `questionBoard` true, a drive starts the next milestone itself: stage 0 files the
 criteria confirmation, the pass drains, and the owner's
 answer resumes it at design. With `questionBoard` false, it stops before a milestone starts. Inside a drive, `milestone` follows the drive
 rules for questions (Question board): it files every question of its stage, records them in
@@ -789,8 +789,8 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
    started earlier in this session and has not returned its verdict is skipped, with
    `open-pr: #<n> skipped (babysit in flight)` logged; babysit's own GREEN merges it under
    Auto-merge. A `drive once` or `drive-loop.sh` pass is a new session, so it skips none.
-3. **Auto-merge** (`maxMergeRisk` set) each other candidate still open, under the unchanged Auto-merge conditions, reading
-   the evidence for a PR opened in an earlier pass from:
+3. **Auto-merge** (`maxMergeRisk` set) each other candidate still open, under the unchanged Auto-merge
+   conditions, reading the evidence for a PR opened in an earlier pass from:
    - merge risk: the tech-lead merge risk in the PR body;
    - gates and human-stops: the row's status, the ticket, and the project's run logs
      (`reports/run-*.md`), with open `needs-you:` lines judged per the open rule (Stale PR body). A
