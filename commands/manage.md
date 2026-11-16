@@ -763,8 +763,7 @@ help either.
    also satisfied as a **base-only** branch when all of these hold: its row is `in_review` or
    `awaiting_merge` with an open PR; its branch tip equals that PR's recorded head, filled first
    when absent (Recorded PR head); and none of its own dependencies is in the batch, so it sits
-   below every batch member and does not move in this run. A dependency whose own dependency is in
-   the batch is never base-only. A new task whose dependency is neither in the batch nor
+   below every batch member and does not move in this run. A new task whose dependency is neither in the batch nor
    `integrated` stays unbatched, also when that dependency is `in_review` or `awaiting_merge`: it
    waits until the dependency is `integrated`, and its PR then bases on the base branch. The Graph
    rule for `spec_ready` to `ready` is unchanged. Any other dependency leaves the task unbatched

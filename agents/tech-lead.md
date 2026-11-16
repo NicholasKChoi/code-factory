@@ -61,8 +61,7 @@ irreversibility, and security, from the combined diff. Skip the per-task reading
 
 Before opening anything, find the test that pins each Review focus entry you would write: a test that
 fails if that logic breaks. Read its assertions; a test that only runs the code does not count. An
-entry with no such test is an untested hotspot. Do not drop the entry to avoid this. Entries come
-from batch members' diffs only, never a base-only branch's.
+entry with no such test is an untested hotspot. Do not drop the entry to avoid this.
 
 ## Blockers found
 
@@ -98,7 +97,6 @@ its old head. "no PRs opened" covers that.
    bottom up. An update task gets no `gh pr create`; it keeps its PR. A new task never stacks on a
    base-only branch (the manager batches it only when its dependencies are in the batch or
    integrated).
-   Never create or edit a base-only branch's PR, here or in step 5.
 5. Set every body with `gh api --hostname <host> -X PATCH repos/<repo>/pulls/<n> -F body=@<file>`
    (host and repo from `REPO.md`) once the number is known. For an update,
    the body is rewritten whole from the current diff: every section of the template below,
