@@ -8,10 +8,5 @@
     "lastRun": "2026-11-15",
     "sha": "0941f1e"
   },
-  "milestone": {
-    "id": "M1",
-    "step": "delivery",
-    "waiting": []
-  },
   "lastBaseSha": "d54c0ce04bff94392708d0dfb36f2af61bb0075f"
 }

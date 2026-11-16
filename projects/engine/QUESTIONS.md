@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q60
+next: Q61
 
 ## Q56: Make step 4 treat a simplify-rewritten stacked update branch as 'no move'?
 kind: decision
@@ -122,5 +122,19 @@ Only you can weigh the risk of an unattended upgrade; the auto-upgrade feature w
 - New upgrade steps will carry an unattended: yes or no label. The 6 existing ones (001 to 006) have none.
 - A: a missing label counts as yes. Shell steps stop themselves and hand you a command when they need a normal shell; 002, 003, 004, 006 are plain config edits. Note 005 runs allow.sh, which would then run unattended.
 - B: add unattended: yes to all 6 files. Same behavior today, but a future unlabeled step could not slip through as safe.
+
+### Answer
+
+## Q60: Ticket 'start a drive pass for each project at bot startup' as what kind of work?
+kind: decision
+blocks: none
+options: A) Standalone bug: a defect fix, one PR | B) Standalone chore: small improvement, one PR, standard priority | C) Debug first: cause unknown, investigate before a ticket | D) Milestone: bigger planned work | E) Docs only | F) Drop it: remove from backlog
+recommendation: B: no visible bug, the bot only starts a loop at boot when a scanner is due, and the issue's acceptance is clear
+research: reports/backlog-triage-research-2.md
+thread: 1571953137189785610
+
+Only you can set how this gets scheduled; it is a backlog item with no ticket yet, and nothing else waits on it.
+- After a bot restart, projects with pending work sit idle until a scanner comes due, instead of starting a drive pass right away (GitHub #99).
+- No wrong behavior is visible today, and the issue's acceptance is clear, so it fits one small ticket. Priority standard.
 
 ### Answer
