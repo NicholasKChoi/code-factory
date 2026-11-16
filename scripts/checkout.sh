@@ -369,6 +369,14 @@ untracked_hit() {
   return 1
 }
 
+# Returns 0 when <a> is an ancestor of <b> and 1 when it is not; any other git status exits 1.
+is_ancestor() {
+  local ck=$1 rc=0
+  git_p -C "$ck" merge-base --is-ancestor "$2" "$3" || rc=$?
+  (( rc <= 1 )) || die 1 "git merge-base failed in $ck"
+  return "$rc"
+}
+
 # Decides how the branch meets origin/<branch>: sets the globals action (none, ff, reset, or replay
 # for diverged with local-only commits) and ahead (the local-only commit count) for reconcile.
 # <prev> is origin/<branch> as the checkout held it before this call's fetch, or empty.
@@ -379,10 +387,10 @@ decide_reconcile() {
   local_sha=$(sha_of "$ck" "refs/heads/$b")
   remote_sha=$(sha_of "$ck" "refs/remotes/origin/$b") || return 0
   if [[ $local_sha == "$remote_sha" ]] ||
-     git_p -C "$ck" merge-base --is-ancestor "$remote_sha" "$local_sha"; then
+     is_ancestor "$ck" "$remote_sha" "$local_sha"; then
     return 0
   fi
-  if git_p -C "$ck" merge-base --is-ancestor "$local_sha" "$remote_sha"; then
+  if is_ancestor "$ck" "$local_sha" "$remote_sha"; then
     action=ff
     return 0
   fi

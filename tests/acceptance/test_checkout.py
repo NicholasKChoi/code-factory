@@ -530,15 +530,25 @@ class GitStderrTest(CheckoutCase):
                     self.assert_exit(done, code)
                 self.assert_raw_prefixed(done)
 
-    def test_failing_merge_base_probe_still_leads_to_the_cherry_check(self):
-        new = self.rebase_origin("eng-1", self.created, "h.txt", "h\n")
-        for nth in (1, 2, None):
-            with self.subTest(nth=nth):
-                self.noisy_git(" merge-base --is-ancestor ", nth)
+    def test_failing_ancestor_probe_exits_1_before_any_move(self):
+        self.rebase_origin("eng-1", self.created, "h.txt", "h\n")
+        for nth in (1, 2):
+            with self.subTest(failing_probe=nth):
+                before = self.snap(self.path)
+                counter = os.path.join(self.s.root, "probe-count")
+                if os.path.exists(counter):
+                    os.remove(counter)
+                self.git_wrapper(
+                    f'case " $* " in *" merge-base --is-ancestor "*) '
+                    f'n=$(( $(cat "{counter}" 2>/dev/null || echo 0) + 1 )); echo $n > "{counter}"; '
+                    f'if [ "$n" -eq {nth} ]; then echo "{RAW_GIT}" >&2; exit 128; fi; '
+                    f'[ "$n" -lt {nth} ] && exit 1;; esac')
                 done = self.task("eng-1")
-                self.assertEqual(self.ok(done), f"updated {self.path} {new}")
+                self.assert_exit(done, 1, "git merge-base failed")
                 self.assert_raw_prefixed(done)
-                self.s.git("reset", "-q", "--hard", self.created, cwd=self.path)
+                self.assertEqual(self.snap(self.path), before)
+                self.assertEqual(self.head(self.path), self.created)
+                self.s.git("update-ref", "refs/remotes/origin/eng-1", self.created, cwd=self.path)
 
     def test_failing_symbolic_ref_read_is_treated_as_a_detached_head(self):
         self.noisy_git(" symbolic-ref -q HEAD")
