@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `commands/manage.md` Auto-merge now runs `gh pr merge` with `--match-head-commit <pin>`, also with
+  `--admin`, where the pin is the head the qualifying evidence judged: the `qualified at` SHA from the
+  drive's open-PR pass `checks-evidence.sh` call, otherwise the recorded `openPRs.<PR>.headSha`.
+  A push between the check and the merge used to land unchecked. A failed merge is not retried, the
+  PR stays ready for review and open, and it is logged as a decline line with the new `merge-failed`
+  class (stderr first line, and the moved head when it moved).
 - `commands/manage.md` Auto-merge now states one decline line for all three callers (Batch gate,
   babysit GREEN, the drive's open-PR pass): `needs-you: #<n> not auto-merged: <reason>`, where the
   reason starts with a cause class (`risk`, `gate`, `stale-body`, `stack`, `no-head`, `no-green`,
