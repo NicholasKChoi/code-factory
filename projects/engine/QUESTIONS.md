@@ -64,17 +64,15 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q49
+next: Q50
 
-## Q48: Triage 6/7 (again, with an example): a rework push is rejected after the branch moved on GitHub. How do we handle it?
+## Q49: Triage: fix the wrong-subject sentence in manage.md intake?
 kind: decision
 blocks: backlog
-options: A) Standalone bug, Priority standard: make checkout.sh re-sync before the push, about 1 PR | B) Standalone chore: no behavior change, wrong fit | C) Debug first: cause unknown, costs an investigation | D) Milestone: part of a bigger rework, slower | E) Docs only: note the limit, bug stays | F) Drop: manual rebase is fine
-recommendation: A: visible failure, plain cause, standard priority
-thread: 1571735357052162099
+options: A) Standalone chore (low): one-line wording fix | B) Docs | F) Drop: harmless wording
+recommendation: A: no behavior change, one line
+thread: 1571744339200053269
 
-You asked for an example. Same finding, with a concrete case.
-- Example: ticket X has a PR open, and its branch on GitHub is at commit c1. A reviewer finds a bug, so the manager starts a rework: the fix lands locally as c2, but meanwhile a rebase agent rewrote the branch on GitHub to c1'. When the update push runs, the local branch (c1, c2) no longer descends from c1', so the push is rejected, or checkout.sh stops with exit 4. The task checkout only re-syncs to GitHub before the rework commit is made, not after.
-- Today the fix is manual: someone rebases c2 onto c1' by hand. Recommendation: a bug, since the failure is visible and the cause is plain.
+manage.md:181 intake sentence has the wrong subject ("milestone stage 0 files no second question for an item it already filed or tagged"); the tech-lead on ENG-030 says it should read "intake already filed or tagged this pass". Pure wording.
 
 ### Answer
