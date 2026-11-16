@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import subprocess
 import unittest
 
 from fixture import ScratchCase
@@ -81,6 +82,41 @@ class DiscoveryTest(ScratchCase):
         self.s.git("push", "-q", "origin", "main", cwd=pusher)
         self.assertNotEqual(advanced, recorded)
         self.assertEqual(self.due(), (0, ["docs"]))
+
+    def advance_origin(self, name):
+        pusher = os.path.join(self.s.root, "pusher")
+        if not os.path.isdir(pusher):
+            self.s.git("clone", "-q", self.s.origin, pusher, cwd=self.s.root)
+        sha = self.s.commit(pusher, f"{name}.txt", f"{name}\n", name)
+        self.s.git("push", "-q", "origin", "main", cwd=pusher)
+        return sha
+
+    def maintenance_children(self, trace):
+        with open(trace) as f:
+            events = [json.loads(line) for line in f if line.strip()]
+        return [e["argv"] for e in events
+                if e.get("event") == "child_start" and "maintenance" in e.get("argv", [])]
+
+    def test_due_fetches_without_starting_auto_maintenance(self):
+        trace = os.path.join(self.s.root, "trace2.json")
+        env = {"GIT_TRACE2_EVENT": trace}
+
+        first = self.advance_origin("first")
+        done = self.s.run("scripts/discovery.sh", "due", self.s.factory, env=env)
+        self.assertEqual(done.returncode, 0)
+        self.assertEqual(self.s.git("rev-parse", "origin/main"), first)
+        self.assertTrue(os.path.exists(trace), "trace2 recorded nothing, so the check observes nothing")
+        self.assertEqual(self.maintenance_children(trace), [])
+
+        os.remove(trace)
+        second = self.advance_origin("second")
+        self.assertNotEqual(second, first)
+        merged = dict(self.s.env, **env)
+        subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=self.s.code, env=merged,
+                       check=True, capture_output=True)
+        self.assertEqual(self.s.git("rev-parse", "origin/main"), second)
+        self.assertNotEqual(self.maintenance_children(trace), [],
+                            "a plain fetch must start auto maintenance for this test to mean anything")
 
     def test_standalone_is_due_early_for_a_newer_issue(self):
         self.only("standalone")

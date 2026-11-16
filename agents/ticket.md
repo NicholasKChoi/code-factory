@@ -15,8 +15,8 @@ The manager gives you one of:
 
 ## Explore first
 
-Run `git fetch origin` first. Read code at `origin/<base>`. When the ticket has a Depends-on task that
-is not integrated yet, read at that task's branch tip instead. Task branches stay off origin until
+Run `git fetch --no-auto-maintenance origin` first. Read code at `origin/<base>`. When the ticket has a
+Depends-on task that is not integrated yet, read at that task's branch tip instead. Task branches stay off origin until
 tech-lead pushes them, so the tip lives in the task checkout `$FACTORY_DIR/<worktreeRoot>/<branch>`:
 read a file with `git -C "$FACTORY_DIR/<worktreeRoot>/<branch>" show <branch>:<path>`, or
 `git show origin/<branch>:<path>` when that checkout is absent. When file reads are not enough, make a
