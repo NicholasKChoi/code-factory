@@ -8,7 +8,12 @@
 #          begins origin/ is read as origin/<x>; any other <base> is a task branch, fetched (forced)
 #          into refs/heads/<base> on every call from a task checkout at <root>/<base>, else from
 #          origin/<base>. A reused checkout is checked out on <branch>, then reconciled with
-#          origin/<branch>: fast-forward, or reset when `git cherry` finds no local-only commits.
+#          origin/<branch>: fast-forward; when diverged, reset when `git cherry` finds no local-only
+#          commits, else rebase onto origin/<branch> (commits patch-identical to one on origin are
+#          dropped). The rebase runs only when the replay guard passes: the checkout held an
+#          origin/<branch> before this call's fetch (the previous origin tip), the branch descends
+#          from it, and every local-only commit is above it. A rebase that fails is aborted, leaving
+#          the branch, HEAD, and tree as they were, exit 4.
 #        checkout.sh scratch <PROJECT_DIR> <name> <ref> [<task branch> ...]
 #          Throwaway checkout at <root>/<name>, always a fresh clone, HEAD detached at <ref>. Each
 #          listed task branch is fetched (forced) into refs/heads/<task branch> first, from the same
@@ -72,8 +77,9 @@
 #   3 not found: <base>, <ref>, or a fetched or listed branch resolves nowhere; task without <base>
 #     for a branch that exists nowhere. For convert: a legacy .git file is a mount point (a sandbox
 #     mounts it read-only), so it prints `normal-shell:` and the command, before any change
-#   4 task would lose work: a move over a dirty tree or an untracked file, or the branch and
-#     origin/<branch> diverged with local-only commits
+#   4 task would lose work: a move over a dirty tree or an untracked file, local-only commits the
+#     replay guard stops (not all above the previous origin tip), or a rebase of local-only commits
+#     onto origin/<branch> that conflicted or failed (aborted)
 #   5 legacy worktree (.git is a file) at the path, or at <root>/<branch> for a branch source
 set -Eeuo pipefail
 on_err() {
@@ -361,11 +367,13 @@ untracked_hit() {
   return 1
 }
 
-# Decides how the branch meets origin/<branch>: sets action to none, ff, or reset; exit 4 on
-# local-only commits.
+# Decides how the branch meets origin/<branch>: sets the globals action (none, ff, reset, or replay
+# for diverged with local-only commits) and ahead (the local-only commit count) for reconcile.
+# <prev> is origin/<branch> as the checkout held it before this call's fetch, or empty.
 decide_reconcile() {
-  local ck=$1 b=$2 local_sha remote_sha cherry ahead
+  local ck=$1 b=$2 prev=$3 local_sha remote_sha cherry line
   action=none
+  ahead=0
   local_sha=$(sha_of "$ck" "refs/heads/$b")
   remote_sha=$(sha_of "$ck" "refs/remotes/origin/$b") || return 0
   if [[ $local_sha == "$remote_sha" ]] ||
@@ -377,11 +385,62 @@ decide_reconcile() {
     return 0
   fi
   cherry=$(git_p -C "$ck" cherry "$remote_sha" "$local_sha") || die 1 "git cherry failed in $ck"
-  ahead=$(grep -c '^+' <<<"$cherry" || true)
+  while IFS= read -r line; do
+    [[ $line != +* ]] || ahead=$((ahead + 1))
+  done <<<"$cherry"
   if (( ahead > 0 )); then
-    die 4 "$b and origin/$b diverged with $ahead local-only commit(s) in $ck"
+    guard_replay "$ck" "$b" "$prev" "$local_sha" "$cherry"
+    action=replay
+  else
+    action=reset
   fi
-  action=reset
+}
+
+# Exits 4 unless every local-only commit in the cherry output is above <prev>. A squash-merged lower
+# branch's commits sit below it, and a rebase would replay them over what origin changed since.
+guard_replay() {
+  local ck=$1 b=$2 prev=$3 local_sha=$4 cherry=$5 above line rc=0
+  local -A is_above=()
+  local stop="$b in $ck: its local-only commits are not all above the origin tip this checkout last fetched"
+  [[ -n $prev ]] || die 4 "$stop (none); not replayed"
+  git_p -C "$ck" merge-base --is-ancestor "$prev" "$local_sha" || rc=$?
+  (( rc != 1 )) || die 4 "$stop ($prev); not replayed"
+  (( rc == 0 )) || die 1 "git merge-base failed in $ck"
+  above=$(git_p -C "$ck" rev-list "$prev..$local_sha") || die 1 "git rev-list failed in $ck"
+  while IFS= read -r line; do
+    [[ -z $line ]] || is_above[$line]=1
+  done <<<"$above"
+  while IFS= read -r line; do
+    [[ $line == "+ "* ]] || continue
+    [[ -n ${is_above[${line#+ }]:-} ]] || die 4 "$stop ($prev); not replayed"
+  done <<<"$cherry"
+}
+
+# Rebases the checked-out branch onto origin/<branch>. User config that would change a plain
+# rebase (rerere resolving a conflict, autostash, moving other branches, signing, hooks) is off.
+replay() {
+  local ck=$1 b=$2
+  git_q -C "$ck" -c rerere.enabled=false -c rebase.autoStash=false -c rebase.updateRefs=false \
+    -c rebase.autoSquash=false -c commit.gpgSign=false -c core.hooksPath=/dev/null \
+    -c core.editor=true rebase -q --no-fork-point "refs/remotes/origin/$b"
+}
+
+# Puts the branch, HEAD, and tree back as they were before a failed replay; exit 1 when it cannot.
+undo_replay() {
+  local ck=$1 b=$2 local_sha=$3 head_ref=$4 head_sha=$5 now
+  if [[ -e $ck/.git/rebase-merge || -e $ck/.git/rebase-apply ]]; then
+    git_q -C "$ck" rebase --abort ||
+      die 1 "git rebase --abort failed in $ck; finish it with git -C '$ck' rebase --abort"
+  fi
+  now=$(sha_of "$ck" "refs/heads/$b") || die 1 "no branch $b in $ck after an aborted replay"
+  [[ $now == "$local_sha" ]] || die 1 "$b moved to $now in $ck after an aborted replay; it was $local_sha"
+  now=$(git_p -C "$ck" symbolic-ref -q HEAD) || die 1 "HEAD is not on $b in $ck after an aborted replay"
+  [[ $now == "refs/heads/$b" ]] || die 1 "HEAD is on $now, not $b, in $ck after an aborted replay"
+  if [[ $head_ref == refs/heads/* && $head_ref != "refs/heads/$b" ]]; then
+    git_q -C "$ck" checkout -q "${head_ref#refs/heads/}" || die 1 "cannot check out ${head_ref#refs/heads/} again in $ck"
+  elif [[ -z $head_ref && -n $head_sha ]]; then
+    git_q -C "$ck" checkout -q --detach "$head_sha" || die 1 "cannot detach HEAD at $head_sha again in $ck"
+  fi
 }
 
 guard_untracked() {
@@ -393,11 +452,11 @@ guard_untracked() {
 
 # Checks out <branch> if needed and reconciles it; every refusal happens before the first move.
 reconcile() {
-  local ck=$1 b=$2 head_ref head_sha local_sha
+  local ck=$1 b=$2 prev=$3 head_ref head_sha local_sha
   head_ref=$(git_p -C "$ck" symbolic-ref -q HEAD || true)
   head_sha=$(sha_of "$ck" HEAD || true)
   local_sha=$(sha_of "$ck" "refs/heads/$b") || die 1 "no branch $b in $ck"
-  decide_reconcile "$ck" "$b"
+  decide_reconcile "$ck" "$b" "$prev"
   if [[ $head_ref != "refs/heads/$b" || $action != none ]] && is_dirty "$ck"; then
     die 4 "uncommitted changes in $ck; $b needs a move"
   fi
@@ -409,6 +468,12 @@ reconcile() {
   case $action in
     ff) git_q -C "$ck" merge -q --ff-only "refs/remotes/origin/$b" ;;
     reset) git_q -C "$ck" reset -q --hard "refs/remotes/origin/$b" ;;
+    replay)
+      if ! replay "$ck" "$b"; then
+        undo_replay "$ck" "$b" "$local_sha" "$head_ref" "$head_sha"
+        die 4 "replaying $ahead local-only commit(s) of $b onto origin/$b conflicted or failed in $ck; aborted, $b left at $local_sha"
+      fi
+      ;;
   esac
 }
 
@@ -446,7 +511,7 @@ check_task_target() {
 cmd_task() {
   (( $# == 2 || $# == 3 )) || usage
   load_context "$1"
-  local branch=$2 base=${3:-} path=$root/$2 src local_sha
+  local branch=$2 base=${3:-} path=$root/$2 src local_sha prev
   valid_branch "$branch" || die 2 "bad branch name $branch"
   if [[ -n $base && $base != origin/* ]]; then
     valid_branch "$base" || die 2 "bad base $base"
@@ -455,9 +520,10 @@ cmd_task() {
   check_task_target "$branch" "$base"
 
   if [[ $(kind_of "$path") == task ]]; then
+    prev=$(sha_of "$path" "refs/remotes/origin/$branch" || true)
     fetch_origin "$path" no
     [[ -z $base ]] || resolve_base "$path" "$base"
-    reconcile_existing "$path" "$branch" "$base"
+    reconcile_existing "$path" "$branch" "$base" "$prev"
     return 0
   fi
 
@@ -477,7 +543,7 @@ cmd_task() {
   esac
   git_q -C "$tmp" symbolic-ref HEAD "refs/heads/$branch"
   git_q -C "$tmp" reset -q --hard
-  reconcile "$tmp" "$branch"
+  reconcile "$tmp" "$branch" ""
   git_q -C "$tmp" config code-factory.checkout task
   local_sha=$(sha_of "$tmp" "refs/heads/$branch")
   move_into_place "$path"
@@ -485,9 +551,9 @@ cmd_task() {
 }
 
 reconcile_existing() {
-  local path=$1 branch=$2 base=$3 before after
+  local path=$1 branch=$2 base=$3 prev=$4 before after
   before=$(sha_of "$path" "refs/heads/$branch" || true)
-  reconcile_and_fetch "$path" "$branch" "$base"
+  reconcile_and_fetch "$path" "$branch" "$base" "$prev"
   after=$(sha_of "$path" "refs/heads/$branch")
   if [[ $before != "$after" ]]; then
     printf 'updated %s %s\n' "$path" "$after"
@@ -498,14 +564,14 @@ reconcile_existing() {
 }
 
 reconcile_and_fetch() {
-  local ck=$1 b=$2 base=$3 head_ref
+  local ck=$1 b=$2 base=$3 prev=$4 head_ref
   head_ref=$(git_p -C "$ck" symbolic-ref -q HEAD || true)
   if [[ $head_ref != "refs/heads/$b" ]]; then
-    reconcile "$ck" "$b"
+    reconcile "$ck" "$b" "$prev"
     fetch_base "$ck" "$base"
   else
     fetch_base "$ck" "$base"
-    reconcile "$ck" "$b"
+    reconcile "$ck" "$b" "$prev"
   fi
 }
 

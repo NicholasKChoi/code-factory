@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- `checkout.sh task` now rebases a task branch's local-only commits onto a moved `origin/<branch>`
+  (dropping commits patch-identical to one on origin) instead of exiting 4, but only when a replay
+  guard passes: the checkout held an `origin/<branch>` before the call's fetch, the branch descends
+  from it, and every local-only commit is above it. Otherwise it exits 4 with nothing moved, so a
+  squash-merged lower branch's commits are never replayed over what origin has changed since. A
+  rebase that conflicts or fails is aborted, the branch, HEAD, and tree are left as they were, and it
+  exits 4; the dirty-tree and untracked-file guards still run first. The rebase ignores user config
+  for rerere, autostash, update-refs, autosquash, signing, and hooks. The manager's Batch gate now
+  syncs each `tested` task with an open PR in step 1 (bottom-up, before deciding new, update, or
+  skipped), stops a task whose sync fails or whose own commits' patch-ids changed (with its
+  dependents) under Needs you, re-checks update tasks before tech-lead, re-running the suite once
+  for a move of the top task only, and syncs each task tech-lead pushed so its checkout holds the
+  pushed head. `agents/tech-lead.md` states when a plain push suffices.
+
 - `commands/manage.md`: the intake paragraph now says milestone stage 0 files no second question for an item that intake already filed or tagged in this pass, not for any item filed or tagged at any time.
 
 - A Bug whose fix is prompt prose only now has a defined substitute for the base-failing regression

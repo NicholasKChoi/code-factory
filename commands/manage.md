@@ -453,7 +453,8 @@ worktree, so the agent cannot write its report to `$PROJECT_DIR/reports/` or mak
 the state dir.
 
 Task checkouts are at `<branch>`: implementer and docs make them with `checkout.sh task`, and
-acceptance-test, simplify, and rework reuse them; the debugger's `debug/<id>` is one too. Scratch
+acceptance-test, simplify, and rework reuse them; the manager runs `checkout.sh task` on them too, to
+sync open-PR tasks (Batch gate steps 1 and 4); the debugger's `debug/<id>` is one too. Scratch
 checkouts are made with `checkout.sh scratch` (`<batch>` is `<first id>-<last id>`, as in batch
 report names):
 
@@ -758,7 +759,43 @@ help either.
 ## Batch gate
 
 1. **Batch**: `tested` tasks whose dependencies are each satisfied (below), either all
-   standalone tasks or all of one milestone (Graph rules). A task whose row has no PR joins as
+   standalone tasks or all of one milestone (Graph rules).
+   **Sync** first, before anything below decides new, update, or skipped: for every `tested`
+   candidate whose row has an open PR, bottom-up through each stack, run
+   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" <branch>`. It brings the
+   branch onto an `origin/<branch>` that a rebase cascade or a babysitter fix moved: a fast-forward,
+   a reset when every local-only commit is patch-identical to one on origin, or a rebase of the
+   local-only commits onto it (commits patch-identical to one on origin are dropped). The rebase runs
+   only when the script's replay guard passes: the checkout held an `origin/<branch>` before the call
+   fetched, the branch descends from it, and every local-only commit is above it. Otherwise the call
+   exits 4 with nothing moved, as for a squash-merged lower branch whose individual commits the
+   checkout still holds. Before each call, take the task's **pre-call record** in its task checkout: the branch tip
+   (the pre-sync tip, `git -C <task checkout> rev-parse <branch>`) and its own-commit list (below),
+   taken against the checkout's `origin/<branch>` as it stands before the call fetches. Run the
+   own-commit check right after the call, before the next task's sync. Everything below decides on
+   the post-sync tips: a task whose tip now equals its PR's recorded head (every local commit
+   dropped as patch-identical to one on origin) is skipped by the skip rule, and a changed tip is recorded as the
+   row's branch tip. After a sync moves a tip only tests re-run (the suite, step 3); no review or
+   acceptance-test re-runs, and a sync that changed the task's own commits is a human-stop instead.
+   A non-zero exit (exit 4 on a replay the guard stopped or a rebase that conflicted, or any other) stops that task only, not the
+   batch: it stays `tested`, leaves the batch, nothing is pushed for it, and the script's message
+   goes under Needs you (filed on the board when `questionBoard` is true). Every candidate that
+   depends on it, directly or through another candidate, is not synced and leaves the batch this
+   pass, staying `tested`.
+   **Own-commit list**: the ordered patch-ids of the commits in `origin/<branch>..<branch>` in the
+   task checkout, the local commits a replay carries: the first field of each line that
+   `set -o pipefail && git -C <task checkout> log -p --reverse origin/<branch>..<branch> | git patch-id --stable`
+   prints. **Own-commit check**: compare the list from the pre-call record with the list taken after
+   the call (against the fetched `origin/<branch>`). Both read only refs the task checkout holds, so
+   the pre-sync tip need not stay reachable. Skip the check when the post-sync tip equals the
+   pre-sync tip or the PR's recorded head. Equal lists keep the task in the batch. Unequal lists (a
+   commit changed, dropped, or added), or a failed command while taking either list, are a
+   human-stop: the task stays `tested`, leaves the batch, nothing is pushed for it, and it goes under
+   Needs you naming the branch and that the sync changed its own commits; its dependents leave the
+   batch as for a stopped sync. A patch-id also hashes the context lines, so a rebase onto a base
+   that changed lines next to a task's hunks changes its list without a conflict; that human-stop is
+   expected and fail-safe.
+   A task whose row has no PR joins as
    **new**. A task whose row has an open PR joins as an **update** when its branch tip
    (`git -C <task checkout> rev-parse <branch>`) differs from that PR's recorded head (below), and is
    **skipped** when the two are equal and its dependencies allow it (below).
@@ -803,7 +840,8 @@ help either.
    `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh fetch "$PROJECT_DIR" <upper checkout> <lower branch>`,
    then `git -C <upper checkout> rebase --onto <lower branch> <fork point SHA> <upper branch>` with
    that SHA written out (a shell variable does not survive from one command to the next).
-   A non-zero `checkout.sh` exit stops the batch and is reported with its message. Simplify pushes
+   A non-zero exit from simplify's `checkout.sh fetch` calls stops the batch and is reported with its
+   message (a step 1 sync that exits non-zero stops only its task and dependents). Simplify pushes
    nothing, for new and update tasks alike. Skip `low` risk tasks. A base-only branch is not in the
    brief: it is not simplified, and the member above it is simplified with nothing to rebase onto.
    Record the new tips. The brief names the report,
@@ -814,7 +852,18 @@ help either.
    rerun the suite once, then log an `issue:` and put it under Needs you. No PRs on a red suite.
    A runtime mismatch under Environment goes under Needs you with the install command; it does not
    block the batch.
-4. **Tech-lead**: exactly one `code-factory:tech-lead` with the batch as `<first id>-<last id>` (its
+4. **Tech-lead**: first **re-check** each update task, bottom-up: take a fresh pre-call record (tip
+   and own-commit list, as in step 1), then run `checkout.sh task "$PROJECT_DIR" <branch>` again. A
+   **move** is an `updated` output line, or a printed tip that differs from the tip the suite ran on
+   for that branch. No move: launch tech-lead. When the only moved task is the top of the batch's
+   stack and its own-commit check (against this pre-call record) passes, re-run the suite once on the
+   new top-of-stack SHA (results route as step 3), then launch tech-lead. These are human-stops (the
+   tasks stay `tested`, nothing is pushed, the cause goes under Needs you): a moved task with batch
+   members above it (they no longer sit on its tip); a moved task whose own-commit check fails; a
+   non-zero exit, reported with the script's message. The suite re-runs at most once per Batch gate;
+   the re-check is not repeated after that re-run, and a later move surfaces as tech-lead's
+   non-fast-forward human-stop.
+   Then exactly one `code-factory:tech-lead` with the batch as `<first id>-<last id>` (its
    scratch is `tech-lead-<first id>-<last id>`), the task-to-branch-to-base list with each task
    marked new or update (an update with its PR number) and each base-only branch below them marked
    `**base** (open PR #<n>, not pushed)`, and each batch member's risk. When every batch member is
@@ -832,7 +881,16 @@ help either.
    true, and rebase the open PRs above it (Rebases); each update whose rewrite failed is handled by
    Stale PR body (below), first retry now; a pushed new branch has no PR yet and stays
    `tested`. Both stops cover batch members only: a task skipped in step 1 is already `in_review`
-   and stays so. Each
+   and stays so.
+   **Record origin's tip**: after recording the pushed heads on either path (no blockers, or a
+   non-fast-forward stop), run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" <branch>`
+   for each task tech-lead pushed, bottom-up, so its checkout's `origin/<branch>` is the pushed head.
+   Tech-lead pushes from its scratch, so until a later `checkout.sh` call fetches, the task checkout's
+   `origin/<branch>` is a tip from before the push; the replay guard (step 1) measures local-only
+   commits against the origin tip the checkout last fetched, and with the pushed head there it replays
+   only commits made after the push. A non-zero exit, or a printed tip
+   other than the pushed head, goes under Needs you naming the branch; it changes no row state and
+   pushes nothing. A base-only branch is not pushed and is not synced here. Each
    blocker goes under Needs you with tech-lead's
    direction (filed on the board when `questionBoard` is true). The owner's answer routes per Owner
    answers: rework, re-spec, or approval to rerun the batch. NEEDS_SPEC (untested hotspots) → `needs_spec` for each named task, re-spec

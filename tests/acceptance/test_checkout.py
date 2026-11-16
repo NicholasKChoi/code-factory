@@ -194,12 +194,7 @@ class CheckoutCase(ScratchCase):
 
     def snap(self, path):
         """Everything a refusal must leave alone: refs, HEAD, index, config, and the files."""
-        files = {}
-        for dirpath, dirs, names in os.walk(path):
-            dirs[:] = [d for d in dirs if d != ".git"]
-            for n in names:
-                full = os.path.join(dirpath, n)
-                files[os.path.relpath(full, path)] = hashlib.sha1(open(full, "rb").read()).hexdigest()
+        files = self.files(path)
         if os.path.isdir(os.path.join(path, ".git")):
             git = (self.heads(path), self.s.git("symbolic-ref", "-q", "HEAD", cwd=path),
                    self.s.git("ls-files", "-s", cwd=path),
@@ -207,6 +202,15 @@ class CheckoutCase(ScratchCase):
         else:
             git = None
         return git, files
+
+    def files(self, path):
+        files = {}
+        for dirpath, dirs, names in os.walk(path):
+            dirs[:] = [d for d in dirs if d != ".git"]
+            for n in names:
+                full = os.path.join(dirpath, n)
+                files[os.path.relpath(full, path)] = hashlib.sha1(open(full, "rb").read()).hexdigest()
+        return files
 
     def set_repo_md(self, line):
         repo = os.path.join(self.s.factory, "REPO.md")
@@ -725,22 +729,185 @@ class RepeatTest(CheckoutCase):
         self.assertEqual(self.ok(self.task("eng-1")), f"updated {self.path} {new}")
         self.assertEqual(self.head(self.path), new)
 
-    def test_diverged_with_local_only_commits_exits_4_untouched(self):
+    def own_commits(self, upstream="refs/remotes/origin/eng-1"):
+        return self.s.git("log", "--format=%s", f"{upstream}..eng-1", cwd=self.path).splitlines()
+
+    def assert_replayed(self, done, remote, messages):
+        tip = self.head(self.path, "refs/heads/eng-1")
+        self.assertEqual(self.ok(done), f"updated {self.path} {tip}")
+        self.assertEqual(self.head(self.path, "refs/remotes/origin/eng-1"), remote)
+        self.s.git("merge-base", "--is-ancestor", remote, tip, cwd=self.path)
+        self.assertEqual(self.own_commits(), messages)
+        self.assertEqual(self.s.git("symbolic-ref", "--short", "HEAD", cwd=self.path), "eng-1")
+        self.assertEqual(self.s.git("status", "--porcelain", cwd=self.path), "")
+        self.s.git("push", "-q", "--dry-run", "origin", "eng-1", cwd=self.path)
+
+    def test_local_only_commit_is_replayed_onto_an_advanced_origin(self):
+        remote = self.advance_origin("eng-1")
+        mine = self.s.commit(self.path, "l.txt", "l\n", "local")
+        self.assert_replayed(self.task("eng-1"), remote, ["local"])
+        self.assertNotEqual(self.head(self.path), mine)
+        self.assertEqual(open(os.path.join(self.path, "l.txt")).read(), "l\n")
+        self.assertEqual(open(os.path.join(self.path, "g.txt")).read(), "g\n")
+
+    def test_rework_on_a_rewritten_origin_is_replayed_without_duplicating_old_base_commits(self):
+        remote = self.rebase_origin("eng-1", self.created, "h.txt", "h\n")
+        self.s.commit(self.path, "r.txt", "r\n", "rework")
+        self.assertEqual(self.own_commits("origin/main"), ["rework", "eng-1"])
+        done = self.task("eng-1")
+        self.assert_replayed(done, remote, ["rework"])
+        self.assertEqual(self.s.git("log", "--format=%s", "origin/main..eng-1", cwd=self.path).splitlines(),
+                         ["rework", "eng-1", "new base"])
+
+    def commit_clashing_with_origin(self):
+        self.advance_origin("eng-1", "f.txt", "from origin\n")
+        return self.s.commit(self.path, "f.txt", "mine\n", "clash")
+
+    def assert_replay_aborted(self, done, before, tip, take):
+        self.assert_exit(done, 4, "local-only commit(s) of eng-1 onto origin/eng-1 conflicted")
+        self.assertEqual(take(self.path), before)
+        self.assertEqual(self.head(self.path, "refs/heads/eng-1"), tip)
+        for state in ("rebase-merge", "rebase-apply"):
+            self.assertFalse(os.path.exists(os.path.join(self.path, ".git", state)))
+
+    def test_conflicting_replay_is_aborted_and_exits_4_leaving_everything_as_before(self):
+        mine = self.commit_clashing_with_origin()
+        before = self.snap(self.path)
+        self.assert_replay_aborted(self.task("eng-1"), before, mine, self.snap)
+
+    def test_conflicting_replay_from_another_head_restores_that_head(self):
+        mine = self.commit_clashing_with_origin()
+        for how in ("branch", "detached"):
+            with self.subTest(head=how):
+                if how == "branch":
+                    self.s.git("checkout", "-q", "-b", "side", cwd=self.path)
+                else:
+                    self.s.git("checkout", "-q", "--detach", self.created + "~1", cwd=self.path)
+                head = (self.head(self.path), self.s.git("rev-parse", "--symbolic-full-name", "HEAD",
+                                                          cwd=self.path))
+                before = self.snap_files(self.path)
+                self.assert_replay_aborted(self.task("eng-1"), before, mine, self.snap_files)
+                self.assertEqual((self.head(self.path), self.s.git(
+                    "rev-parse", "--symbolic-full-name", "HEAD", cwd=self.path)), head)
+                self.s.git("checkout", "-q", "eng-1", cwd=self.path)
+                self.unfetch_origin()
+
+    def unfetch_origin(self):
+        """Puts origin/eng-1 back at the tip the checkout held before the call fetched the move."""
+        self.s.git("update-ref", "refs/remotes/origin/eng-1", self.created, cwd=self.path)
+
+    def snap_files(self, path):
+        return self.heads(path), self.s.git("ls-files", "-s", cwd=path), self.files(path)
+
+    def test_replay_ignores_signing_update_refs_and_hooks_from_git_config(self):
+        remote = self.advance_origin("eng-1")
+        lower = self.s.commit(self.path, "l.txt", "l\n", "lower")
+        self.s.git("branch", "lower", lower, cwd=self.path)
+        self.s.commit(self.path, "u.txt", "u\n", "upper")
+        hooks = os.path.join(self.s.root, "hooks")
+        os.makedirs(hooks)
+        with open(os.path.join(hooks, "pre-rebase"), "w") as f:
+            f.write("#!/bin/sh\nexit 1\n")
+        os.chmod(os.path.join(hooks, "pre-rebase"), 0o755)
+        for key, value in (("commit.gpgSign", "true"), ("gpg.program", "false"),
+                           ("rebase.updateRefs", "true"), ("core.hooksPath", hooks)):
+            self.s.git("config", key, value, cwd=self.path)
+        self.assert_replayed(self.task("eng-1"), remote, ["upper", "lower"])
+        self.assertEqual(self.head(self.path, "refs/heads/lower"), lower)
+
+    def test_replay_needed_with_a_dirty_tree_or_an_overwritten_untracked_file_exits_4_unmoved(self):
+        self.advance_origin("eng-1", "g.txt", "from origin\n")
+        mine = self.s.commit(self.path, "l.txt", "l\n", "local")
+        for name, text in (("dirty", "uncommitted changes"), ("untracked", "untracked g.txt")):
+            with self.subTest(case=name):
+                target = "f.txt" if name == "dirty" else "g.txt"
+                open(os.path.join(self.path, target), "w").write("mine\n")
+                before = self.snap(self.path)
+                self.assert_exit(self.task("eng-1"), 4, text)
+                self.assertEqual(self.snap(self.path), before)
+                self.assertEqual(self.head(self.path), mine)
+                if name == "dirty":
+                    self.s.git("checkout", "-q", "HEAD", "--", "f.txt", cwd=self.path)
+                else:
+                    os.remove(os.path.join(self.path, "g.txt"))
+                self.unfetch_origin()
+
+    def test_failing_replay_steps_exit_non_zero_leaving_the_branch(self):
+        mine = self.commit_clashing_with_origin()
+        for pattern, code, text in ((" rebase -q ", 4, "conflicted or failed"),
+                                    (" rebase --abort ", 1, "git rebase --abort failed")):
+            with self.subTest(step=pattern):
+                before = self.snap(self.path)
+                self.fail_git(pattern)
+                done = self.task("eng-1")
+                self.assert_exit(done, code, text)
+                self.assertEqual(self.head(self.path, "refs/heads/eng-1"), mine)
+                if code == 4:
+                    self.assertEqual(self.snap(self.path), before)
+                else:
+                    self.assertTrue(os.path.exists(os.path.join(self.path, ".git", "rebase-merge")))
+                    self.assertNotIn("conflicted or failed", done.stderr)
+                self.unfetch_origin()
+
+    def assert_guard_stop(self, done, before, branch="eng-1"):
+        self.assert_exit(done, 4, f"{branch} in {self.p(branch)}: its local-only commits are not all "
+                                  "above the origin tip this checkout last fetched")
+        self.assertEqual(self.snap(self.p(branch)), before)
+
+    def test_squash_merged_lower_commits_under_the_previous_origin_tip_exit_4_unreplayed(self):
+        dev = self.origin_clone("main")
+        self.s.commit(dev, "a.txt", "base\n", "a base")
+        self.push_from(dev, "main")
+        self.s.git("checkout", "-q", "-b", "eng-up", cwd=dev)
+        self.s.commit(dev, "a.txt", "base\nX\n", "lower 1")
+        self.s.commit(dev, "b.txt", "Y\n", "lower 2")
+        self.s.commit(dev, "u.txt", "u\n", "upper")
+        self.push_from(dev, "eng-up")
+        self.ok(self.task("eng-up"))
+        up = self.p("eng-up")
+        self.s.commit(up, "r.txt", "r\n", "rework")
+        self.s.git("checkout", "-q", "main", cwd=dev)
+        self.s.git("merge", "-q", "--squash", "eng-up~1", cwd=dev)
+        self.s.git("commit", "-q", "-m", "squash lower", cwd=dev)
+        self.s.commit(dev, "a.txt", "base\n", "drop X")
+        self.push_from(dev, "main")
+        self.s.git("rebase", "-q", "--onto", "main", "eng-up~1", "eng-up", cwd=dev)
+        self.push_from(dev, "eng-up", force=True)
+        before = self.snap(up)
+        self.assert_guard_stop(self.task("eng-up"), before, "eng-up")
+        cherry = self.s.git("cherry", "-v", "refs/remotes/origin/eng-up", "eng-up", cwd=up).splitlines()
+        self.assertEqual([(l[0], l.split(" ", 2)[2]) for l in cherry],
+                         [("+", "lower 1"), ("+", "lower 2"), ("-", "upper"), ("+", "rework")])
+
+    def test_no_previous_origin_tip_exits_4_unreplayed(self):
+        self.advance_origin("eng-1")
+        self.s.commit(self.path, "l.txt", "l\n", "local")
+        self.s.git("update-ref", "-d", "refs/remotes/origin/eng-1", cwd=self.path)
+        before = self.snap(self.path)
+        self.assert_guard_stop(self.task("eng-1"), before)
+
+    def test_repeat_call_after_a_stopped_call_fetched_the_move_exits_4_unreplayed(self):
+        remote = self.advance_origin("eng-1")
+        self.s.commit(self.path, "l.txt", "l\n", "local")
+        open(os.path.join(self.path, "f.txt"), "w").write("dirty\n")
+        self.assert_exit(self.task("eng-1"), 4, "uncommitted changes")
+        self.assertEqual(self.head(self.path, "refs/remotes/origin/eng-1"), remote)
+        self.s.git("checkout", "-q", "HEAD", "--", "f.txt", cwd=self.path)
+        before = self.snap(self.path)
+        self.assert_guard_stop(self.task("eng-1"), before)
+
+    def test_failing_guard_reads_exit_1_leaving_the_branch(self):
         self.advance_origin("eng-1")
         mine = self.s.commit(self.path, "l.txt", "l\n", "local")
-        before = self.snap(self.path)
-        self.assert_exit(self.task("eng-1"), 4, "1 local-only")
-        self.assertEqual(self.snap(self.path), before)
-        self.assertEqual(self.head(self.path), mine)
-
-    def test_cherry_is_consulted_so_a_rewritten_remote_with_new_patches_exits_4(self):
-        other = self.origin_clone("eng-1")
-        self.s.git("reset", "-q", "--hard", self.created + "~1", cwd=other)
-        self.s.commit(other, "f.txt", "different patch\n", "other work")
-        self.push_from(other, "eng-1", force=True)
-        before = self.snap(self.path)
-        self.assert_exit(self.task("eng-1"), 4, "1 local-only")
-        self.assertEqual(self.snap(self.path), before)
+        for pattern, message in ((" merge-base --is-ancestor ", "git merge-base failed"),
+                                 (" rev-list ", "git rev-list failed")):
+            with self.subTest(read=pattern):
+                before = self.snap(self.path)
+                self.git_wrapper(f'case " $* " in *"{pattern}"*) exit 128;; esac')
+                self.assert_exit(self.task("eng-1"), 1, message)
+                self.assertEqual(self.snap(self.path), before)
+                self.assertEqual(self.head(self.path), mine)
+                self.unfetch_origin()
 
     def test_move_needed_with_dirty_tree_exits_4_touching_nothing(self):
         self.advance_origin("eng-1")
@@ -873,7 +1040,6 @@ class RepeatTest(CheckoutCase):
     def test_failing_cherry_exits_1_keeping_local_commits(self):
         self.advance_origin("eng-1")
         mine = self.s.commit(self.path, "l.txt", "l\n", "local")
-        self.assertEqual(self.task("eng-1").returncode, 4)
         self.fail_check(" cherry ", "git cherry failed", mine)
         self.assertTrue(os.path.exists(os.path.join(self.path, "l.txt")))
 

@@ -1,6 +1,6 @@
 ---
 name: tech-lead
-description: Terminal gate on a batch of tested task branches whose dependencies are each in the batch, integrated, or, for a reworked task whose PR is open, a base-only branch below the batch (an open, unchanged PR it reads but never pushes or edits). Decides one thing - does anything here require a human before merge? Tuned hard against false positives. With no blockers it pushes the task branches and opens one stacked draft PR per task with a reviewer guide (for a reworked task whose PR is already open, it updates that PR instead: plain push, body rewritten); with blockers it pushes and opens nothing and reports them. Use once per batch.
+description: Terminal gate on a batch of tested task branches whose dependencies are each in the batch, integrated, or, for a reworked task whose PR is open, a base-only branch below the batch (an open, unchanged PR it reads but never pushes or edits). Decides one thing - does anything here require a human before merge? Tuned hard against false positives. With no blockers it pushes the task branches and opens one stacked draft PR per task with a reviewer guide (for a reworked task whose PR is already open, it updates that PR instead: plain push of the branch the manager synced onto origin, body rewritten); with blockers it pushes and opens nothing and reports them. Use once per batch.
 tools: Read, Write, Grep, Glob, Bash
 model: opus
 ---
@@ -103,9 +103,14 @@ its old head. "no PRs opened" covers that.
    rewritten or the rewrite failed, with the saved file, so the manager can record those heads and
    retry the failed bodies (manage.md Batch gate, Stale PR body). Here "no PRs opened" means no PR
    was created: an already-open update PR may have a new head and body. Never retry the push
-   with force (the script retries only a transport failure, over HTTPS, never a rejection). After a rebase cascade or a
-   babysitter fix a plain push still suffices, because `checkout.sh task` reconciles each task
-   branch onto a moved `origin/<branch>` before new commits land on it.
+   with force (the script retries only a transport failure, over HTTPS, never a rejection). After a
+   rebase cascade or a babysitter fix moves `origin/<branch>`, a plain push suffices only because the
+   manager syncs each open-PR task onto it with `checkout.sh task` in Batch gate step 1, before
+   simplify and suite, makes a sync that changed the task's own commits a human-stop, and syncs each
+   update task again before launching you. It holds for a branch origin has not moved since that
+   last sync; a later move reaches you as a non-fast-forward rejection, the human-stop above. After
+   you return, the manager runs `checkout.sh task` on each task you pushed, so its task checkout holds
+   the pushed head as `origin/<branch>` for the next sync.
 4. New tasks only: `gh pr create --draft --base <dependency branch or baseBranch> --head <branch>`
    bottom up. An update task gets no `gh pr create`; it keeps its PR. A new task never stacks on a
    base-only branch (the manager batches it only when its dependencies are in the batch or
