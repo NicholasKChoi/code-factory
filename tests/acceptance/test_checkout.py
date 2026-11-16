@@ -14,6 +14,10 @@ ACTION_LINE = re.compile(r"^(created|reused|updated) \S+ [0-9a-f]{40}$|^fetched 
                          r"|no checkout tag|remove failed)\)$")
 
 
+RAW_GIT = "RAWGIT boom"
+PREFIXED_RAW_GIT = f"checkout.sh: {RAW_GIT}"
+
+
 class CheckoutCase(ScratchCase):
     def setUp(self):
         super().setUp()
@@ -170,6 +174,16 @@ class CheckoutCase(ScratchCase):
 
     def fail_git(self, pattern):
         self.git_wrapper(f'case " $* " in *"{pattern}"*) exit 1;; esac')
+
+    def noisy_git(self, pattern, nth=None):
+        """Matching git calls (all, or only the nth match) print RAW_GIT to stderr and exit 1."""
+        counter = os.path.join(self.s.root, "noisy-count")
+        if os.path.exists(counter):
+            os.remove(counter)
+        want = "true" if nth is None else f'[ "$n" -eq {nth} ]'
+        self.git_wrapper(
+            f'case " $* " in *"{pattern}"*) n=$(( $(cat "{counter}" 2>/dev/null || echo 0) + 1 )); '
+            f'echo $n > "{counter}"; if {want}; then echo "{RAW_GIT}" >&2; exit 1; fi;; esac')
 
     def log_git(self):
         self.git_wrapper(f'echo "$*" >> "{self.git_log}"')
@@ -431,6 +445,117 @@ class OfflineAndFailureTest(CheckoutCase):
                 else:
                     self.assertEqual(sorted(os.listdir(target)), sorted(contents))
                     self.assertFalse(os.path.exists(os.path.join(target, ".git")))
+
+
+class GitStderrTest(CheckoutCase):
+    """A failing git prints only checkout.sh:-prefixed lines (`co` checks every stderr line)."""
+
+    def setUp(self):
+        super().setUp()
+        self.push_branch("eng-1")
+        self.ok(self.task("eng-1"))
+        self.path = self.p("eng-1")
+        self.created = self.head(self.path)
+
+    def assert_raw_prefixed(self, done):
+        self.assertIn(PREFIXED_RAW_GIT, done.stderr.splitlines())
+
+    def test_failed_git_q_names_the_git_call_in_one_failed_line(self):
+        for pattern, name in ((" clone ", "clone"), (" config code-factory.repo ", "config code-factory.repo")):
+            with self.subTest(call=name):
+                self.noisy_git(pattern)
+                done = self.task("eng-9", "origin/main")
+                self.assert_exit(done, 1)
+                self.assert_raw_prefixed(done)
+                failed = [l for l in done.stderr.splitlines() if l.startswith("checkout.sh: failed:")]
+                self.assertEqual(len(failed), 1, done.stderr)
+                self.assertIn(name, failed[0])
+                self.assertNotIn("return 1", done.stderr)
+
+    def test_failure_in_the_clone_ref_steps_fails_the_command(self):
+        for pattern in (" update-ref --no-deref --stdin", " for-each-ref --format=delete ",
+                        " for-each-ref --format=%(refname:short) refs/heads/"):
+            with self.subTest(pattern=pattern):
+                self.noisy_git(pattern)
+                done = self.task("eng-9", "origin/main")
+                self.assert_exit(done, 1)
+                self.assert_raw_prefixed(done)
+                self.assertEqual(self.tmp_left(), [])
+                self.assertFalse(os.path.exists(self.p("eng-9")))
+
+    def test_failing_reads_print_only_prefixed_lines(self):
+        def dirty_status(b, path, created):
+            self.rebase_origin(b, created, "h.txt", "h\n")
+            open(os.path.join(path, "f.txt"), "w").write("dirty edit\n")
+
+        def dir_in_the_way(b, path, created):
+            self.advance_origin(b, "foo", "file\n")
+            os.makedirs(os.path.join(path, "foo"))
+
+        def tracked_file_clash(b, path, created):
+            self.advance_origin(b, "g.txt", "from origin\n")
+            open(os.path.join(path, "g.txt"), "w").write("mine")
+
+        def untracked_dir_in_the_way(b, path, created):
+            self.rebase_origin(b, created, "foo", "file\n")
+            os.makedirs(os.path.join(path, "foo"))
+            open(os.path.join(path, "foo", "x"), "w").write("precious")
+
+        def local_commit(b, path, created):
+            self.advance_origin(b)
+            self.s.commit(path, "l.txt", "l\n", "local")
+
+        rows = (
+            ("status", dirty_status, " status ", 1),
+            ("diff", dir_in_the_way, " diff -z ", 1),
+            ("ls-files tracked", tracked_file_clash, " ls-files -- ", None),
+            ("ls-files others", untracked_dir_in_the_way, " ls-files --others ", 1),
+            ("cherry", local_commit, " cherry ", 1),
+        )
+        for n, (name, setup, pattern, code) in enumerate(rows):
+            with self.subTest(call=name):
+                branch = f"read-{n}"
+                self.push_branch(branch)
+                self.ok(self.task(branch))
+                path = self.p(branch)
+                setup(branch, path, self.head(path))
+                self.noisy_git(pattern)
+                done = self.task(branch)
+                if code is not None:
+                    self.assert_exit(done, code)
+                self.assert_raw_prefixed(done)
+
+    def test_failing_merge_base_probe_still_leads_to_the_cherry_check(self):
+        new = self.rebase_origin("eng-1", self.created, "h.txt", "h\n")
+        for nth in (1, 2, None):
+            with self.subTest(nth=nth):
+                self.noisy_git(" merge-base --is-ancestor ", nth)
+                done = self.task("eng-1")
+                self.assertEqual(self.ok(done), f"updated {self.path} {new}")
+                self.assert_raw_prefixed(done)
+                self.s.git("reset", "-q", "--hard", self.created, cwd=self.path)
+
+    def test_failing_symbolic_ref_read_is_treated_as_a_detached_head(self):
+        self.noisy_git(" symbolic-ref -q HEAD")
+        done = self.task("eng-1")
+        self.assertEqual(self.ok(done), f"reused {self.path} {self.created}")
+        self.assert_raw_prefixed(done)
+
+    def test_failing_symbolic_ref_read_in_fetch_is_treated_as_a_detached_head(self):
+        self.ok(self.task("eng-2", "origin/main"))
+        self.noisy_git(" symbolic-ref -q --short HEAD")
+        done = self.fetch(self.p("eng-2"), "eng-1")
+        self.assertEqual(self.ok(done), f"fetched eng-1 {self.created}")
+        self.assert_raw_prefixed(done)
+
+    def test_failing_git_common_dir_read_in_convert_is_prefixed(self):
+        self.s.legacy_worktree("eng-5")
+        self.noisy_git(" rev-parse --path-format=absolute --git-common-dir")
+        done = self.s.run(SCRIPT, "convert", self.s.factory)
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assert_raw_prefixed(done)
+        for line in done.stderr.splitlines():
+            self.assertTrue(line.startswith("checkout.sh: "), f"unprefixed stderr line: {line!r}")
 
 
 class RefusalTest(CheckoutCase):

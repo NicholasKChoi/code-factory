@@ -76,8 +76,16 @@
 #     origin/<branch> diverged with local-only commits
 #   5 legacy worktree (.git is a file) at the path, or at <root>/<branch> for a branch source
 set -Eeuo pipefail
+on_err() {
+  local cmd=$1
+  # A `return` inside git_q reports the git call it wrapped; a handled git_q never reaches the trap.
+  [[ $cmd != "return "* ]] || cmd="git $git_call"
+  (( BASH_SUBSHELL > 0 )) || printf 'checkout.sh: failed: %s\n' "$cmd" >&2
+  exit 1
+}
 # Only the top-level shell reports, so a failure inside $(...) is not printed twice.
-trap '(( BASH_SUBSHELL > 0 )) || printf "checkout.sh: failed: %s\n" "$BASH_COMMAND" >&2; exit 1' ERR
+trap 'on_err "$BASH_COMMAND"' ERR
+git_call=""
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
 
 self=$(realpath "${BASH_SOURCE[0]}")
@@ -95,10 +103,21 @@ usage() { die 2 "$usage_text"; }
 
 git_q() {
   local out
+  if [[ $1 == -C ]]; then git_call=${*:3}; else git_call=$*; fi
   if ! out=$(git "$@" 2>&1); then
     [[ -z $out ]] || sed 's/^/checkout.sh: /' <<<"$out" >&2
     return 1
   fi
+}
+
+# Like git, but git's stderr is printed prefixed; stdout and the exit status pass through.
+git_p() {
+  local errf rc=0
+  errf=$(mktemp)
+  git "$@" 2>"$errf" || rc=$?
+  [[ ! -s $errf ]] || sed 's/^/checkout.sh: /' <"$errf" >&2
+  rm -f -- "$errf"
+  return "$rc"
 }
 
 load_context() {
@@ -253,7 +272,7 @@ clone_into_tmp() {
   local ref
   git_q clone -q --no-checkout --dissociate "$code" "$tmp"
   git_q -C "$tmp" update-ref --no-deref HEAD HEAD
-  git -C "$tmp" for-each-ref --format='%(refname:short)' refs/heads/ | while IFS= read -r ref; do
+  git_p -C "$tmp" for-each-ref --format='%(refname:short)' refs/heads/ | while IFS= read -r ref; do
     git_q -C "$tmp" branch -q -D "$ref"
   done
   drop_origin_refs "$tmp"
@@ -263,8 +282,8 @@ clone_into_tmp() {
 
 # A clone of the code repo copies its local branches into refs/remotes/origin/*.
 drop_origin_refs() {
-  git -C "$1" for-each-ref --format='delete %(refname)' refs/remotes/origin/ |
-    git -C "$1" update-ref --no-deref --stdin
+  git_p -C "$1" for-each-ref --format='delete %(refname)' refs/remotes/origin/ |
+    git_p -C "$1" update-ref --no-deref --stdin
 }
 
 # The clone config table, except the code-factory.checkout tag.
@@ -311,7 +330,7 @@ fetch_branch() {
 
 is_dirty() {
   local out
-  out=$(git -C "$1" status --porcelain --untracked-files=no) || die 1 "git status failed in $1"
+  out=$(git_p -C "$1" status --porcelain --untracked-files=no) || die 1 "git status failed in $1"
   [[ -n $out ]]
 }
 
@@ -319,20 +338,20 @@ is_dirty() {
 # overwrite. Runs in the caller's shell so a failed git read exits instead of reading as no hit.
 untracked_hit() {
   local ck=$1 from=$2 to=$3 f part prefix others added
-  mapfile -d '' -t added < <(git -C "$ck" diff -z --name-only --no-renames --diff-filter=A "$from" "$to")
+  mapfile -d '' -t added < <(git_p -C "$ck" diff -z --name-only --no-renames --diff-filter=A "$from" "$to")
   wait $! || die 1 "git diff failed in $ck"
   for f in "${added[@]}"; do
     prefix=""
     while IFS= read -r -d / part; do
       prefix=${prefix:+$prefix/}$part
       if [[ -L $ck/$prefix || ( -e $ck/$prefix && ! -d $ck/$prefix ) ]] &&
-         [[ -z $(git -C "$ck" ls-files -- ":(literal)$prefix") ]]; then
+         [[ -z $(git_p -C "$ck" ls-files -- ":(literal)$prefix") ]]; then
         hit=$prefix
         return 0
       fi
     done <<<"$f/"
     if [[ ! -L $ck/$f && -d $ck/$f ]]; then
-      others=$(git -C "$ck" ls-files --others -- ":(literal)$f") || die 1 "git ls-files failed in $ck"
+      others=$(git_p -C "$ck" ls-files --others -- ":(literal)$f") || die 1 "git ls-files failed in $ck"
       if [[ -n $others ]]; then
         hit=$f
         return 0
@@ -350,14 +369,14 @@ decide_reconcile() {
   local_sha=$(sha_of "$ck" "refs/heads/$b")
   remote_sha=$(sha_of "$ck" "refs/remotes/origin/$b") || return 0
   if [[ $local_sha == "$remote_sha" ]] ||
-     git -C "$ck" merge-base --is-ancestor "$remote_sha" "$local_sha"; then
+     git_p -C "$ck" merge-base --is-ancestor "$remote_sha" "$local_sha"; then
     return 0
   fi
-  if git -C "$ck" merge-base --is-ancestor "$local_sha" "$remote_sha"; then
+  if git_p -C "$ck" merge-base --is-ancestor "$local_sha" "$remote_sha"; then
     action=ff
     return 0
   fi
-  cherry=$(git -C "$ck" cherry "$remote_sha" "$local_sha") || die 1 "git cherry failed in $ck"
+  cherry=$(git_p -C "$ck" cherry "$remote_sha" "$local_sha") || die 1 "git cherry failed in $ck"
   ahead=$(grep -c '^+' <<<"$cherry" || true)
   if (( ahead > 0 )); then
     die 4 "$b and origin/$b diverged with $ahead local-only commit(s) in $ck"
@@ -375,7 +394,7 @@ guard_untracked() {
 # Checks out <branch> if needed and reconciles it; every refusal happens before the first move.
 reconcile() {
   local ck=$1 b=$2 head_ref head_sha local_sha
-  head_ref=$(git -C "$ck" symbolic-ref -q HEAD || true)
+  head_ref=$(git_p -C "$ck" symbolic-ref -q HEAD || true)
   head_sha=$(sha_of "$ck" HEAD || true)
   local_sha=$(sha_of "$ck" "refs/heads/$b") || die 1 "no branch $b in $ck"
   decide_reconcile "$ck" "$b"
@@ -480,7 +499,7 @@ reconcile_existing() {
 
 reconcile_and_fetch() {
   local ck=$1 b=$2 base=$3 head_ref
-  head_ref=$(git -C "$ck" symbolic-ref -q HEAD || true)
+  head_ref=$(git_p -C "$ck" symbolic-ref -q HEAD || true)
   if [[ $head_ref != "refs/heads/$b" ]]; then
     reconcile "$ck" "$b"
     fetch_base "$ck" "$base"
@@ -503,7 +522,7 @@ cmd_fetch() {
   real_root=$(realpath -m -- "$root")
   real_target=$(realpath -- "$target")
   [[ $real_target == "$real_root"/* ]] || die 2 "not a checkout under $root: $target"
-  head=$(git -C "$target" symbolic-ref -q --short HEAD || true)
+  head=$(git_p -C "$target" symbolic-ref -q --short HEAD || true)
   for b in "$@"; do
     [[ $b != "$head" ]] || die 2 "$b is checked out in $target"
   done
@@ -826,7 +845,9 @@ cmd_convert() {
   done
 
   load_origin
-  code_common=$(realpath -- "$(git -C "$code" rev-parse --path-format=absolute --git-common-dir)")
+  code_common=$(git_p -C "$code" rev-parse --path-format=absolute --git-common-dir) ||
+    die 1 "cannot read the git dir of $code"
+  code_common=$(realpath -- "$code_common")
   for p in "${legacy[@]}"; do convert_one "$p" "$rerun"; done
 }
 
