@@ -837,8 +837,15 @@ help either.
    When the lower branch's tip moved, that rebase rewrites the upper branch's commits while
    `origin/<upper>` stays put, so for an update task step 4's re-check of it stops on the replay guard
    (exit 4).
+   The rebase drops an upper commit whose change is already on the lower branch (such as a copy of
+   a lower rework). When `git rebase --onto` exits non-zero, run
+   `git -C <upper checkout> rebase --abort`, confirm the upper branch is back at its pre-rebase tip,
+   simplify no further branch, and report the upper branch and the commit that did not apply.
    A non-zero exit from simplify's `checkout.sh fetch` calls stops the batch and is reported with its
-   message (a step 1 sync that exits non-zero stops only its task and dependents). Simplify pushes
+   message (a step 1 sync that exits non-zero stops only its task and dependents). A non-zero
+   `git rebase --onto` reported by simplify stops the batch the same way: its tasks stay `tested`,
+   nothing is pushed, and the cause goes under Needs you (filed on the board when `questionBoard`
+   is true). Simplify pushes
    nothing, for new and update tasks alike. Skip `low` risk tasks. A base-only branch is not in the
    brief: it is not simplified, and the member above it is simplified with nothing to rebase onto.
    Record the new tips. The brief names the report,

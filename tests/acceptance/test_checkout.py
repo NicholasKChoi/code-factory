@@ -1237,6 +1237,100 @@ class SimplifyRebaseUpTest(CheckoutCase):
                 self.assertEqual(self.s.git("merge-base", "eng-1", "eng-2", cwd=up), self.head(lower))
 
 
+class SimplifyRebaseOnCopyOfLowerReworkTest(CheckoutCase):
+    BASE = "".join(f"line{n}\n" for n in range(1, 9))
+
+    def with_line(self, n, text):
+        lines = self.BASE.splitlines(keepends=True)
+        lines[n - 1] = text + "\n"
+        return "".join(lines)
+
+    def patch_ids(self, args, path):
+        diff = subprocess.run(["git", *args], cwd=path, env=self.s.env, capture_output=True,
+                              text=True, check=True).stdout
+        out = subprocess.run(["git", "patch-id", "--stable"], input=diff, env=self.s.env,
+                             capture_output=True, text=True, check=True).stdout
+        return [line.split()[0] for line in out.splitlines()]
+
+    def own_commits(self, path, branch):
+        return self.patch_ids(["log", "-p", "--reverse", f"origin/{branch}..{branch}"], path)
+
+    def commit_id(self, path, sha):
+        return self.patch_ids(["show", sha], path)[0]
+
+    def build_stack(self, own_path, own_text, amend):
+        self.push_branch("eng-1", "a.txt", self.BASE)
+        other = self.origin_clone("eng-1")
+        self.s.git("checkout", "-q", "-b", "eng-2", cwd=other)
+        self.s.commit(other, own_path, own_text, "upper")
+        self.push_from(other, "eng-2")
+        self.ok(self.task("eng-1"))
+        self.ok(self.task("eng-2", "eng-1"))
+        lower, up = self.p("eng-1"), self.p("eng-2")
+        self.s.commit(lower, "a.txt", self.with_line(4, "lower-4"), "rework")
+        self.ok(self.fetch(up, "eng-1"))
+        self.s.git("cherry-pick", "eng-1", cwd=up)
+        upper_own = self.s.git("rev-parse", "HEAD~1", cwd=up)
+        if amend:
+            with open(os.path.join(lower, "a.txt"), "w") as f:
+                f.write(self.with_line(4, "amended-4"))
+            self.s.git("commit", "-q", "--amend", "-a", "--no-edit", cwd=lower)
+        return lower, up, other, upper_own
+
+    def move_origin(self, other, upper_own):
+        low = self.origin_clone("eng-1")
+        self.s.commit(low, "c.txt", "c\n", "lower moved")
+        self.push_from(low, "eng-1")
+        self.s.git("fetch", "-q", "origin", cwd=other)
+        self.s.git("reset", "-q", "--hard", "origin/eng-1", cwd=other)
+        self.s.git("cherry-pick", upper_own, cwd=other)
+        self.push_from(other, "eng-2", force=True)
+
+    def run_case(self, name, own_path, own_text, amend, same_id):
+        lower, up, other, upper_own = self.build_stack(own_path, own_text, amend)
+        copy, rework = self.head(up), self.head(lower)
+        if same_id:
+            self.assertEqual(self.commit_id(up, copy), self.commit_id(lower, rework))
+        else:
+            self.assertNotEqual(self.commit_id(up, copy), self.commit_id(lower, rework))
+        before = {b: self.own_commits(self.p(b), b) for b in ("eng-1", "eng-2")}
+        self.assertEqual([len(v) for v in before.values()], [1, 1])
+        self.move_origin(other, upper_own)
+        for b in ("eng-1", "eng-2"):
+            self.assertTrue(self.ok(self.task(b)).startswith("updated "))
+            self.assertEqual(self.own_commits(self.p(b), b), before[b])
+        cherry = self.s.git("cherry", "-v", "origin/eng-2", "eng-2", cwd=up).splitlines()
+        self.assertEqual([line.split(" ", 2)[::2] for line in cherry if line[0] == "+"],
+                         [["+", "rework"]])
+        self.step_two(name, up)
+
+    def test_identical_copy_is_dropped_by_the_step_two_rebase(self):
+        self.run_case("identical", "b.txt", "b\n", False, True)
+
+    def test_copy_with_different_context_is_dropped_by_the_step_two_rebase(self):
+        self.run_case("context", "a.txt", self.with_line(6, "upper-6"), False, False)
+
+    def test_conflicting_copy_fails_the_step_two_rebase_and_abort_restores_the_tip(self):
+        self.run_case("conflict", "b.txt", "b\n", True, False)
+
+    def step_two(self, name, up):
+        fork = self.s.git("merge-base", "eng-1", "eng-2", cwd=up)
+        pre = self.head(up, "refs/heads/eng-2")
+        self.ok(self.fetch(up, "eng-1"))
+        done = subprocess.run(["git", "rebase", "--onto", "eng-1", fork, "eng-2"], cwd=up,
+                              env=self.s.env, capture_output=True, text=True)
+        if name == "conflict":
+            self.assertNotEqual(done.returncode, 0)
+            self.s.git("rebase", "--abort", cwd=up)
+            self.assertEqual(self.head(up, "refs/heads/eng-2"), pre)
+            self.assertFalse(os.path.exists(self.s.git("rev-parse", "--path-format=absolute",
+                                                       "--git-path", "rebase-merge", cwd=up)))
+            return
+        self.assertEqual(done.returncode, 0, done.stderr)
+        log = self.s.git("log", "--format=%s", "eng-1..eng-2", cwd=up)
+        self.assertEqual(log.splitlines(), ["upper"])
+
+
 class RemoveTest(CheckoutCase):
     def test_remove_deletes_task_and_foreign_scratch_checkouts_even_when_dirty(self):
         self.ok(self.task("eng-1", "origin/main"))

@@ -12,6 +12,13 @@
   as `blocked` when the sync changed the task's own commits. The definition moved to
   `references/common.md` Checkouts (skipped for a new checkout, one without `origin/<branch>`, or an
   unmoved tip); `commands/manage.md` keeps only the manager's extra skip and human-stop.
+- `commands/manage.md` Batch gate step 2: when simplify's `git rebase --onto` exits non-zero (for
+  example an upper task holding a copy of a lower rework that conflicts with the amended lower
+  commit), simplify aborts the rebase, leaves the upper branch at its pre-rebase tip, simplifies no
+  further branch, and reports the branch and commit; the batch stops with its tasks `tested`,
+  nothing pushed, and the cause under Needs you. `tests/acceptance/test_checkout.py` covers the
+  stacked sync where both origin branches moved and the upper holds a copy of the lower rework
+  (identical, different context, conflicting): the rebase drops the first two and fails on the third.
 
 - `checkout.sh task` now rebases a task branch's local-only commits onto a moved `origin/<branch>`
   (dropping commits patch-identical to one on origin) instead of exiting 4, but only when a replay
