@@ -839,8 +839,8 @@ help either.
    (exit 4).
    The rebase drops an upper commit whose change is already on the lower branch (such as a copy of
    a lower rework). When `git rebase --onto` exits non-zero, run
-   `git -C <upper checkout> rebase --abort`, confirm the upper branch is back at its pre-rebase tip,
-   simplify no further branch, and report the upper branch and the commit that did not apply.
+   `git -C <upper checkout> rebase --abort`, confirm the checkout's HEAD is back on the upper branch
+   at its pre-rebase tip, simplify no further branch, and report the upper branch and the commit that did not apply.
    A non-zero exit from simplify's `checkout.sh fetch` calls stops the batch and is reported with its
    message (a step 1 sync that exits non-zero stops only its task and dependents). A non-zero
    `git rebase --onto` reported by simplify stops the batch the same way: its tasks stay `tested`,

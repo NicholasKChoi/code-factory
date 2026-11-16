@@ -1321,8 +1321,10 @@ class SimplifyRebaseOnCopyOfLowerReworkTest(CheckoutCase):
                               env=self.s.env, capture_output=True, text=True)
         if name == "conflict":
             self.assertNotEqual(done.returncode, 0)
+            self.assertNotEqual(self.head(up), pre)
             self.s.git("rebase", "--abort", cwd=up)
-            self.assertEqual(self.head(up, "refs/heads/eng-2"), pre)
+            self.assertEqual(self.head(up), pre)
+            self.assertEqual(self.s.git("symbolic-ref", "HEAD", cwd=up), "refs/heads/eng-2")
             self.assertFalse(os.path.exists(self.s.git("rev-parse", "--path-format=absolute",
                                                        "--git-path", "rebase-merge", cwd=up)))
             return
