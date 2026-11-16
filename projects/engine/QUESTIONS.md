@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q57
+next: Q60
 
 ## Q56: Make step 4 treat a simplify-rewritten stacked update branch as 'no move'?
 kind: decision
@@ -77,5 +77,50 @@ thread: 1571783262274068551
 ENG-046 (merged) made the replay-guard stop message honest, but its review and tip-top trace found a related gap you may want fixed separately.
 - After simplify rewrites an upper stacked update branch (because its lower branch moved), origin/<upper> has not moved, so the branch no longer descends from it and Batch gate step 4's re-check always stops that batch on the replay guard (exit 4).
 - Today a human has to unstick every such stacked update; standalone work never stacks, so this only hits milestone stacks with an open PR below an update.
+
+### Answer
+
+## Q57: Remind you about leftover worktree folders on every cleanup pass, or only once?
+kind: decision
+blocks: ENG-050 (Stale worktree admin dirs and fetch gc)
+options: A) Every pass until fixed: a repeat line each time, no extra state to store | B) Once only: quieter, but needs a marker file and a forgotten fix stays hidden
+recommendation: A: matches how the existing kept lines repeat, adds no file to keep in sync
+research: reports/ENG-050-research-1.md
+thread: 1571784131728248852
+
+Only you can settle how noisy the reminder should be; the fix for stale folders in the code repo waits on it.
+- The factory leaves old worktree folders in the code repo's .git/worktrees. In the sandbox they are read-only, so every fetch shows an error until you run git worktree prune in a normal shell.
+- The cleanup step will print one line with the count and the exact prune command. It never prunes by itself.
+- A: the line shows on every cleanup pass until you prune. B: it shows once, then stays silent even if you have not pruned.
+
+### Answer
+
+## Q58: Turn on automatic state upgrades in repos that already exist?
+kind: decision
+blocks: ENG-051 (Auto-upgrade state in manager pass)
+options: A) Off for existing repos: you opt in, new repos get it on | B) On for existing repos: drives upgrade state unattended right away
+recommendation: A: a drive changes and commits your state only after you opt in; the cost is one setting to flip
+research: reports/ENG-050-research-1.md
+thread: 1571784133913612300
+
+Only you can decide how much a drive may change your repo's state files without you present; the auto-upgrade feature waits on it.
+- A drive would apply pending state upgrades itself, commit them, and push if state pushing is on. Today you run the upgrade by hand and it refuses during a drive.
+- New repos get the setting on by default (per GitHub #85).
+- A: the upgrade step adds the setting as off to existing repos; nothing changes until you turn it on. B: it adds it as on, so the next drive after a plugin update upgrades and commits state on its own.
+
+### Answer
+
+## Q59: Upgrade steps with no 'safe to run unattended' label: assume they are safe?
+kind: decision
+blocks: ENG-051 (Auto-upgrade state in manager pass)
+options: A) Treat unlabeled as safe: no edits to the 6 old steps; they stop themselves if they need you | B) Label the 6 old steps by hand: explicit, but 6 more files change
+recommendation: A: shell steps already stop and ask for a normal shell, and the markdown ones are plain config edits (check 005's allow.sh first)
+research: reports/ENG-050-research-1.md
+thread: 1571784137218588723
+
+Only you can weigh the risk of an unattended upgrade; the auto-upgrade feature waits on it.
+- New upgrade steps will carry an unattended: yes or no label. The 6 existing ones (001 to 006) have none.
+- A: a missing label counts as yes. Shell steps stop themselves and hand you a command when they need a normal shell; 002, 003, 004, 006 are plain config edits. Note 005 runs allow.sh, which would then run unattended.
+- B: add unattended: yes to all 6 files. Same behavior today, but a future unlabeled step could not slip through as safe.
 
 ### Answer

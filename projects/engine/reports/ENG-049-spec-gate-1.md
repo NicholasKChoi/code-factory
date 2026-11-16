@@ -1,0 +1,24 @@
+# ENG-049 spec gate 1
+
+Verdict: NEEDS_SPEC
+
+## Gaps
+
+1. Scope / Out of scope - contradiction on the `milestone <id>` start pick - Scope says the rule covers "any other terminal pick" the table marks terminal that holds the drive lock, which includes `milestone <id>` starting a milestone when `questionBoard` is false (**new milestone**). Out of scope says "the `milestone <id>` start pick's own behavior" is excluded. The implementer must guess whether `new milestone` reconciles. Fix: state explicitly that terminal picks covered are `retro` (both branches) and `new milestone` (reconcile before it ends), or that only `retro` is covered, and drop the "any other" wording and the Out of scope clause accordingly.
+
+2. Scope / Auto-merge - the merge path is new and undefined (owner-level risk, Merging stays gated) - In `commands/manage.md` Auto-merge is invoked from Batch gate step 5 ("merge the opened PRs that qualify", the PRs the batch just opened) and from babysit GREEN. Run's step 0 reconcile only records merges; it merges nothing. The ticket asks a terminal pick to "run Auto-merge of qualifying PRs" over PRs opened in earlier passes. For those PRs the qualifying evidence has to come from somewhere: the tech-lead merge risk in the PR body, gates passed, open `needs-you:` lines, stale-body files, stack position, and `ci-wait.sh` on the current head. The implementer would have to guess which PRs are candidates (every `in_review`/`awaiting_merge` row? every `openPRs` entry?), whether `gh pr ready` applies to a draft that is `in_review`, and how a PR with a babysitter already running is handled (double merge or race). Fix: state the candidate set, that each is evaluated against the unchanged Auto-merge list with the evidence read from the PR body, run logs and `checkpoint.json`, that a PR with a live babysit is skipped, and that a PR that does not qualify goes under Needs you with its reason. Add a criterion for a non-qualifying PR (stays draft, listed under Needs you, drive still ends on `milestone close`). Also add an `Unverified assumptions` line if Auto-merge on older PRs relies on gh behavior (`gh pr ready` on a PR whose base moved), or state `none` with the reason.
+
+3. Scope trigger - "standalone or docs" vs `openPRs` non-empty - The trigger is "a `milestone=none` row `in_review`/`awaiting_merge`, or `checkpoint.json` `openPRs` non-empty". `openPRs` also holds milestone PRs, which the retro block is meant to leave to the milestone pipeline. Criterion 1 says "standalone or docs PRs ... or `openPRs` non-empty". Either milestone PRs are reconciled and merged at a terminal pick (a change of the milestone pipeline, contradicting "milestone pipeline only") or they are not. Fix: define the trigger and candidate set as `milestone=none` rows only, with `openPRs` used only to look up those rows' PRs, or say milestone PRs still pending at close are reconciled too and why.
+
+4. Scope / criteria - two `retro` branches versus a one-row drive table - The drive table lists only `retro (every criterion done)` as terminal; the "No graph row has `milestone=<id>`" branch is not in the table. The ticket says the table is updated but not how the second branch is represented. Fix: say the table row covers both `retro` picks, or add a row, so the table and `next` step 2 agree (Rules agree across agents).
+
+5. Criteria 2 and 3 - "same reconcile rules as `run`" - Acceptable as a rule, but criterion 3 "behaves as today" and criterion 4 have no observable outcome for a reviewer on prose. Fix: restate them as checkable manage.md content (for example "Backlog intake's terminal-pick bullet and the drive pass paragraph both state that the terminal pass reconciles before intake, and intake runs exactly once"), since there is no test harness for pick prose. Note this also should name whether a non-drive `next` (interactive) that picks `retro` is affected (the ticket scopes to drive only; say so, otherwise the interactive path still skips reconcile and the "retro does not reconcile" statements stay true there).
+
+## Checks passed
+
+Grounded scope (manage.md `next` step 2, Mode: `drive`, Backlog intake, `pipelines/retro.md` line 10 all exist and match the quoted text, including "A pick other than `run` gets intake only, not `run`'s reconcile"). No Depends-on. No open questions. Diagram present. On merge `none` is valid. No tests in `tests/` reference manage.md pick logic. Risk `high` matches (touches Merging stays gated). Other docs: `pipelines/milestone.md` line 137 and `docs/guide.md` describe the retro pick at milestone close; the grep sweep in Scope should check them but they do not state a "no reconcile" claim today.
+
+## Notes
+
+- `pipelines/milestone.md:137` and `docs/guide.md` (retro at milestone close) are worth including in the stated grep (`docs/` is not in the ticket's list).
+- LOC 40 is plausible.
