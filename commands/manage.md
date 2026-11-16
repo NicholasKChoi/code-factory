@@ -774,10 +774,10 @@ it does not make a row a candidate. With no candidate, the pass is intake, then 
      with the recorded head from `openPRs.<PR>.headSha` (`""` when none) and `<babysit>` the
      `REPO.md` `babysit` value. The script judges the PR's current head on GitHub, accepts a logged
      babysit GREEN only at that head, and runs `ci-wait.sh` only when `babysit` is true. Exit 0
-     meets the condition. Every other exit (1 no current head, 3 not qualified with `babysit` false,
-     124 checks still pending at the bound, any other a failed or missing check) means the PR does
-     not qualify this pass, and a later pass checks it again. Its one output line is the step 5
-     `<reason>`.
+     meets the condition. Every other exit (1 no current head or a failed or missing check, 3 not
+     qualified with `babysit` false, 124 checks still pending at the bound, any other a failed or
+     missing check) means the PR does not qualify this pass, and a later pass checks it again. Its
+     one output line is the step 5 `<reason>`.
 
      With `babysit` false the pass watches no CI, so a candidate with no logged GREEN at its current
      head does not qualify (step 5). With `requireChecks` false the pass does not call the script.

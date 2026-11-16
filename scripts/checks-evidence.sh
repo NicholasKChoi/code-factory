@@ -11,7 +11,7 @@
 # head. Otherwise, with babysit true, ci-wait.sh runs under the bound.
 # Prints one line on stdout: the outcome and the head it judged (ci-wait.sh's output goes to stderr).
 # Exit 0: qualified, by a logged GREEN at the current head or a ci-wait.sh pass in this call.
-# Exit 1: gh pr view failed or returned no head; nothing else ran.
+# Exit 1: gh pr view failed or returned no head (nothing else ran), or ci-wait.sh exited 1.
 # Exit 2: usage error; no gh call.
 # Exit 3: not qualified; babysit false, so no CI was watched.
 # Exit 124: checks still pending at the bound.
