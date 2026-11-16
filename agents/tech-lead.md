@@ -139,19 +139,20 @@ Merge bottom-up (this PR marked `->`):
   `Source` (`PR #30`, `GitHub #46`) is not an issue reference. For each issue a ticket in the PR
   names, scan every ticket file in `$PROJECT_DIR/tickets/` for the same `GitHub issue #<n>`, leave out
   each ticket whose status is `discarded` or `superseded`, and apply this to the rest, milestone or
-  standalone alike. Read a status from the ticket's row in `TASK-GRAPH.md` (`scripts/graph.sh <graph>
-  get <id>`), else from its row in the `ARCHIVE.md` beside the graph (`get` does not read it; read the
-  file directly). A ticket with a row in neither is live and stays in the set, as does every other
-  status. A dropped ticket is treated like a ticket that names no issue: it carries no line, is never a
-  candidate for `Fixes`, and its own dependence on a ticket does not stop that ticket from carrying
-  `Fixes`. A ticket carries `Fixes #<n>` when no other ticket in the set depends on it, directly or
-  transitively through `Depends on` (follow a chain through a ticket that names no issue or is
-  dropped, so a live B depending on a dropped D depending on A still makes A carry `Refs`). When
-  several tickets meet that with no dependency between them, only the highest ticket id carries
-  `Fixes #<n>`. Every other ticket in the set carries `Refs #<n>`, which links the issue without closing it, so the issue
-  closes when the carrying ticket's PR merges into the default branch. Write one line per issue
-  the PR's tickets name, and none when no ticket names one. The line goes in the PR body only, never
-  a commit message, and carries no ticket id.
+  standalone alike. Read a status from the ticket's row in `$PROJECT_DIR/TASK-GRAPH.md` (`bash
+  ${CLAUDE_PLUGIN_ROOT}/scripts/graph.sh $PROJECT_DIR/TASK-GRAPH.md get <id>`), else from its row in
+  the `ARCHIVE.md` beside the graph (`get` does not read it; read the file directly). A ticket with
+  a row in neither is live and stays in the set, as does every other status. A dropped ticket is
+  treated like a ticket that names no issue: it carries no line, is never a candidate for `Fixes`,
+  and its own dependence on a ticket does not stop that ticket from carrying `Fixes`. A ticket
+  carries `Fixes #<n>` when no other ticket in the set depends on it, directly or transitively
+  through `Depends on` (follow a chain through a ticket that names no issue or is dropped, so a
+  live B depending on a dropped D depending on A still makes A carry `Refs`). When several tickets
+  meet that with no dependency between them, only the highest ticket id carries `Fixes #<n>`.
+  Every other ticket in the set carries `Refs #<n>`, which links the issue without closing it, so
+  the issue closes when the carrying ticket's PR merges into the default branch. Write one line per
+  issue the PR's tickets name, and none when no ticket names one. The line goes in the PR body
+  only, never a commit message, and carries no ticket id.
 - Files-view links: `https://<host>/<repo>/pull/<n>/files#diff-<sha256 of repo-relative path>`
   (`printf '%s' "<path>" | sha256sum`). For a line range, append `R<start>-R<end>` (new-side lines).
 - Order the guide by importance; list only hand-written business logic.
