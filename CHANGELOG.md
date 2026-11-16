@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `tests/acceptance/test_allow_coverage.py` checks every `bash`/`python3` plugin-script call in
+  `commands/`, `agents/`, `pipelines/`, and `references/` against the rules `allow.sh` prints with every
+  flag, and fails on an unallowed script or a `timeout`/env prefix; scripts allowed nowhere are listed
+  in a table with reasons.
 - CI installs `bot/requirements.txt` before the unit tests, so the Discord transport, router, and
   boot-drive tests run there instead of skipping for lack of `discord.py`.
 
