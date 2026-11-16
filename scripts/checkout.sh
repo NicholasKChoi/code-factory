@@ -54,9 +54,10 @@
 #          mount table path (/proc/self/mountinfo) for tests only.
 # Stdout, one line per action: task prints `created|reused|updated <path> <sha>`; scratch prints
 # `created <path> <sha>`; fetch prints `fetched <branch> <sha>` per branch; remove prints
-# `removed <path>` or `absent <path>`; clean prints `removed <path>`, `kept <path> (<reason>)`,
+# `removed <path>` or `absent <path>`; clean prints `removed <path>` or `kept <path> (<reason>)`,
 # reason one of `live row`, `debug branch`, `no graph row`, `legacy worktree`, `no checkout tag`,
-# `remove failed`, or the stale-admin-dir `cleanup:` line; convert prints `converted <path> <branch>`, `removed <path>`,
+# `remove failed`, and at most one `cleanup: <text>` line for stale admin dirs (not a kept
+# reason); convert prints `converted <path> <branch>`, `removed <path>`,
 # `skipped <path> (<reason>)` with reason one of `other repo`, `broken worktree link`,
 # `operation in progress`, `branch differs from path`, a `cleanup: <text>` line after a skip other
 # than `other repo` or when an admin dir cannot be removed, and `normal-shell:` followed by the

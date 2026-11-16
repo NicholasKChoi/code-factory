@@ -106,16 +106,15 @@ class DiscoveryTest(ScratchCase):
             self.s.git("config", key, value)
 
         first = self.advance_origin("first")
-        self.s.git("fetch", "-q", "origin", "main")
+        self.assertEqual(self.due()[0], 0)
         self.assertEqual(self.s.git("rev-parse", "origin/main"), first)
-        self.assertTrue(os.path.exists(ran), "a plain fetch must start auto gc for this test to mean anything")
-        os.remove(ran)
+        self.assertFalse(os.path.exists(ran), "due started auto gc")
 
         second = self.advance_origin("second")
         self.assertNotEqual(second, first)
-        self.assertEqual(self.due()[0], 0)
+        self.s.git("fetch", "-q", "origin", "main")
         self.assertEqual(self.s.git("rev-parse", "origin/main"), second)
-        self.assertFalse(os.path.exists(ran), "due started auto gc")
+        self.assertTrue(os.path.exists(ran), "a plain fetch must start auto gc for this test to mean anything")
 
     def test_standalone_is_due_early_for_a_newer_issue(self):
         self.only("standalone")
