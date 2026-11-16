@@ -13,10 +13,10 @@
   from `gh pr view --json headRefOid` and is met by a logged babysit GREEN at that head (when it
   equals the recorded head) or, only with `babysit` true, a `ci-wait.sh` run bounded at 5 minutes.
   A PR that does not qualify is logged `needs-you: #<n> not auto-merged: <reason>`, a line that never
-  blocks a later pass's re-check. Before, open standalone and docs PRs sat unmerged until the owner
-  ran the retro. Babysit's GREEN log line now names the PR and the head SHA.
-  `pipelines/retro.md` and `docs/guide.md` state that a pending retro blocks only the milestone
-  pipeline.
+  blocks a later pass's re-check. Before, a drive ended on the retro pick without reconciling or
+  auto-merging them. Babysit's GREEN log line now names the PR and the head SHA. `pipelines/retro.md`
+  states that a pending retro blocks only the milestone pipeline, and `docs/guide.md` says a drive
+  merges the open standalone and docs PRs that qualify before it stops at milestone close.
 - tech-lead and rebase now name PROJECT.md `stackMarker` as the source of the stack-footer marker;
   rebase reads that one field from `$PROJECT_DIR/PROJECT.md` for footer bookkeeping.
 - `commands/manage.md` Stale PR body: a failed body retry now logs its `needs-you:` line only when no run log
