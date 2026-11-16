@@ -1,0 +1,166 @@
+import json
+import os
+import shlex
+import stat
+import time
+import unittest
+
+from fixture import PLUGIN_ROOT, ScratchCase
+
+A, B, C = "a" * 40, "b" * 40, "c" * 40
+REPO = "github.com/owner/repo"
+HANG = "hang"
+
+
+class ChecksEvidenceCase(ScratchCase):
+    with_state = False
+
+    def setUp(self):
+        super().setUp()
+        self.calls = os.path.join(self.s.root, "gh-calls")
+        self.reports = os.path.join(self.s.project, "reports")
+        os.makedirs(self.reports)
+
+    def stub_gh(self, head=A, view_code=0, checks=1):
+        """A gh that answers `pr view` with head and `pr checks` with exit checks (HANG: sleeps),
+        appending each call's subcommand to self.calls."""
+        checks_body = "exec sleep 30" if checks == HANG else f"exit {checks}"
+        path = os.path.join(self.s.root, "bin", "gh")
+        with open(path, "w") as f:
+            f.write("#!/usr/bin/env bash\n"
+                    f"printf '%s %s\\n' \"$1\" \"$2\" >> {shlex.quote(self.calls)}\n"
+                    'case "$1 $2" in\n'
+                    f"  'pr view') printf '%s\\n' {shlex.quote(head)}; exit {view_code} ;;\n"
+                    f"  'pr checks') {checks_body} ;;\n"
+                    "esac\n"
+                    "exit 99\n")
+        os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
+
+    def write_run_log(self, *lines):
+        path = os.path.join(self.reports, "run-2026-11-15-1000.md")
+        with open(path, "w") as f:
+            f.write("# Run\n\n10:00:00 started\n")
+            for line in lines:
+                f.write(f"10:05:00 {line}\n")
+        self.assertTrue(os.path.isfile(path))
+        text = open(path).read()
+        for line in lines:
+            self.assertIn(line, text)
+        return text
+
+    def gh_calls(self):
+        if not os.path.exists(self.calls):
+            return []
+        return open(self.calls).read().splitlines()
+
+    def evidence(self, pr, recorded, babysit, *bound):
+        return self.s.run("scripts/checks-evidence.sh", REPO, pr, recorded, self.s.project, babysit,
+                          *bound)
+
+
+class ChecksEvidenceDecisionTest(ChecksEvidenceCase):
+    def test_decisions(self):
+        cases = [
+            # name, current head, recorded, run-log lines, babysit, checks exit, expected exit,
+            #   pr checks called
+            ("1 stale recorded head and GREEN at the old head", B, A,
+             [f"#12 babysit: GREEN at {A}"], "false", 0, 3, False),
+            ("2 GREEN at the current head equal to the recorded head", A, A,
+             [f"#12 babysit: GREEN at {A}"], "false", 1, 0, False),
+            ("3 GREEN at another SHA, babysit true, checks fail", A, A,
+             [f"#12 babysit: GREEN at {C}"], "true", 1, 1, True),
+            ("4 GREEN at another SHA, babysit false", A, A,
+             [f"#12 babysit: GREEN at {C}"], "false", 0, 3, False),
+            ("5 GREEN for PR 13 and PR 123 only", A, A,
+             [f"#13 babysit: GREEN at {A}", f"#123 babysit: GREEN at {A}"], "false", 0, 3, False),
+            ("5 GREEN at a prefix of the current head", A, A,
+             [f"#12 babysit: GREEN at {A[:-1]}"], "false", 0, 3, False),
+            ("5 GREEN at an extension of the current head", A, A,
+             [f"#12 babysit: GREEN at {A}a"], "false", 0, 3, False),
+            ("6 no logged GREEN, babysit true, checks pass", A, A,
+             ["#12 babysit: started"], "true", 0, 0, True),
+            ("GREEN at current head but nothing recorded, babysit false", A, "",
+             [f"#12 babysit: GREEN at {A}"], "false", 0, 3, False),
+        ]
+        for name, head, recorded, lines, babysit, checks, code, checked in cases:
+            with self.subTest(name):
+                if os.path.exists(self.calls):
+                    os.remove(self.calls)
+                text = self.write_run_log(*lines)
+                if name.startswith("6"):
+                    self.assertNotIn("GREEN", text)
+                self.stub_gh(head=head, checks=checks)
+                done = self.evidence("12", recorded, babysit)
+                self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+                self.assertEqual("pr checks" in self.gh_calls(), checked, self.gh_calls())
+                self.assertIn("pr view", self.gh_calls())
+                self.assertEqual(len(done.stdout.splitlines()), 1, done.stdout)
+                self.assertIn(head, done.stdout)
+
+    def test_7_checks_pending_at_the_bound_exit_124_and_leave_no_process(self):
+        self.write_run_log("#12 babysit: started")
+        self.stub_gh(head=A, checks=HANG)
+        start = time.monotonic()
+        done = self.evidence("12", A, "true", "2")
+        elapsed = time.monotonic() - start
+        self.assertEqual(done.returncode, 124, done.stdout + done.stderr)
+        self.assertIn("pr checks", self.gh_calls())
+        self.assertIn("pending", done.stdout)
+        self.assertLess(elapsed, 15)
+
+    def test_8_failed_or_empty_gh_pr_view_fails_closed(self):
+        self.write_run_log(f"#12 babysit: GREEN at {A}")
+        for name, head, view_code in [("view fails", A, 1), ("empty head", "", 0)]:
+            with self.subTest(name):
+                if os.path.exists(self.calls):
+                    os.remove(self.calls)
+                self.stub_gh(head=head, view_code=view_code, checks=0)
+                done = self.evidence("12", A, "true")
+                self.assertNotEqual(done.returncode, 0, done.stdout)
+                self.assertEqual(self.gh_calls(), ["pr view"])
+
+
+class ChecksEvidenceUsageTest(ChecksEvidenceCase):
+    def test_usage_errors_exit_2_without_calling_gh(self):
+        self.stub_gh(head=A, checks=0)
+        project = self.s.project
+        cases = [
+            ("missing babysit", (REPO, "12", A, project)),
+            ("babysit yes", (REPO, "12", A, project, "yes")),
+            ("non-numeric pr", (REPO, "x12", A, project, "true")),
+            ("zero bound", (REPO, "12", A, project, "true", "0")),
+        ]
+        for name, args in cases:
+            with self.subTest(name):
+                if os.path.exists(self.calls):
+                    os.remove(self.calls)
+                done = self.s.run("scripts/checks-evidence.sh", *args)
+                self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+                self.assertIn("usage:", done.stderr)
+                self.assertEqual(self.gh_calls(), [])
+
+    def test_header_lists_arguments_and_exit_codes(self):
+        header = open(os.path.join(PLUGIN_ROOT, "scripts", "checks-evidence.sh")).read()
+        header = header.split("set -uo")[0]
+        for text in ("<host/owner/repo>", "<pr>", "<recorded-head>", "<project-dir>",
+                     "<true|false>", "[bound-seconds]", "Exit 0:", "Exit 1:", "Exit 2:",
+                     "Exit 3:", "Exit 124:"):
+            self.assertIn(text, header)
+
+
+class ChecksEvidenceAllowTest(ScratchCase):
+    def test_plain_allow_adds_the_checks_evidence_rule(self):
+        settings = os.path.join(self.s.code, ".claude", "settings.local.json")
+        rule = "Bash(bash %s/scripts/checks-evidence.sh *)" % os.path.realpath(PLUGIN_ROOT)
+        out = self.s.run("scripts/allow.sh", self.s.code, check=True).stdout
+        self.assertIn(rule, out)
+        self.assertIn(rule, json.load(open(settings))["permissions"]["allow"])
+
+    def test_allow_header_names_checks_evidence_among_always_allowed_scripts(self):
+        header = open(os.path.join(PLUGIN_ROOT, "scripts", "allow.sh")).read().split("set -euo")[0]
+        always = header.split("Always allowed:")[1].split("--with-run")[0]
+        self.assertIn("checks-evidence", always)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -768,21 +768,19 @@ it does not make a row a candidate. With no candidate, the pass is intake, then 
    - stale body: the Stale PR body check point Auto-merge already includes;
    - stack: a standalone or docs PR never stacks (Graph), so it bases on the base branch with
      no PR below it;
-   - checks, with `requireChecks` true: a `ci-wait.sh` exit 0 on the PR's current head. The current
-     head is the `headRefOid` from `gh pr view <PR> --json headRefOid`, read in this pass; the
-     recorded head (`openPRs.<PR>.headSha`) is never taken as the current head, since a push made
-     outside the factory leaves it stale. The exit 0 comes from one of two sources:
-     - a logged babysit GREEN: the `headRefOid` equals the recorded head, and a run log
-       (`reports/run-*.md`) holds a `#<PR> babysit: GREEN at <SHA>` line (Mode: `babysit`) for that
-       PR with `<SHA>` equal to it. A GREEN logged at any other SHA is not evidence.
-     - otherwise, only when `REPO.md` `babysit` is true, a `ci-wait.sh` run in this pass, in the
-       foreground and bounded at 5 minutes:
-       `timeout 300 bash "${CLAUDE_PLUGIN_ROOT}/scripts/ci-wait.sh" <host>/<repo> <PR> 30`, with the
-       Bash tool timeout set to match. Exit 124 (checks still pending at the bound) or any other
-       non-zero exit means the PR does not qualify this pass; a later pass checks it again.
+   - checks, with `requireChecks` true: decided only by this call, once per candidate, in the
+     foreground with the Bash tool timeout above its 5-minute bound (6 minutes):
+     `bash "${CLAUDE_PLUGIN_ROOT}/scripts/checks-evidence.sh" <host>/<repo> <PR> <recorded head> "$PROJECT_DIR" <babysit>`,
+     with the recorded head from `openPRs.<PR>.headSha` (`""` when none) and `<babysit>` the
+     `REPO.md` `babysit` value. The script judges the PR's current head on GitHub, accepts a logged
+     babysit GREEN only at that head, and runs `ci-wait.sh` only when `babysit` is true. Exit 0
+     meets the condition. Every other exit (1 no current head, 3 not qualified with `babysit` false,
+     124 checks still pending at the bound, any other a failed or missing check) means the PR does
+     not qualify this pass, and a later pass checks it again. Its one output line is the step 5
+     `<reason>`.
 
-     With `babysit` false the pass runs no `ci-wait.sh`, so a candidate with no logged GREEN at its
-     current head does not qualify (step 5).
+     With `babysit` false the pass watches no CI, so a candidate with no logged GREEN at its current
+     head does not qualify (step 5). With `requireChecks` false the pass does not call the script.
 
    Launch no babysitter and run no gate from this pass.
 4. **Merged**: a candidate that merges is reconciled per `run` step 0 (Merges): its row turns
