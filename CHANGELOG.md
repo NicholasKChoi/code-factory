@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `commands/manage.md`: the intake paragraph now says milestone stage 0 files no second question for an item that intake already filed or tagged in this pass, not for any item filed or tagged at any time.
+
 - A Bug whose fix is prompt prose only now has a defined substitute for the base-failing regression
   test: Context says the change is prose only, the criterion names a concrete scenario and the
   behavior the corrected prose must produce, the implementer's report quotes the base prose (file and
