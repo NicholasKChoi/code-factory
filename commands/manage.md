@@ -231,12 +231,18 @@ step writes is in the commit:
 1. The closing board check (Question board).
 2. The run-log sweep for deleted stale-body files (Stale PR body, Batch gate).
 3. Build the message from the run log, not from memory, so it covers every pass of the session.
-4. Append `ended <HH:MM> <terminal condition>`, the last line of the log.
-5. Commit the state dir (Commits) and push the state branch when `pushState` is true.
-6. `$L release $PROJECT_DIR`.
-7. Return the message to the user.
+4. In a drive pass with `questionBoard` true, file the handoff items (Mode: `drive`, Handoffs) for the
+   message's Needs you list, skipping any the closing board check routed or `$B list` shows open.
+   Log `needs-you: Q<n> <question>` for each, then amend the message to name each filed item's
+   `Q<n>`. Other modes, and `questionBoard` false, skip this step. A filing that fails is logged as
+   an `issue:` line before `ended`, the message gets the Factory issues bullet as for a failed commit
+   below, and the item stays under Needs you without a `Q<n>`.
+5. Append `ended <HH:MM> <terminal condition>`, the last line of the log.
+6. Commit the state dir (Commits) and push the state branch when `pushState` is true.
+7. `$L release $PROJECT_DIR`.
+8. Return the message to the user.
 
-If the commit at step 5 fails, add the failure to the message already built: a Needs you item and a
+If the commit at step 6 fails, add the failure to the message already built: a Needs you item and a
 Factory issues bullet. The `issue:` line it appends to the log is the one allowed exception to `ended`
 being the last line.
 
@@ -757,13 +763,14 @@ A pass with no state change and no eligible work is drained. Never loop on an un
 
 **Handoffs**: a headless pass's Needs you lands only in the drive log, which the owner on a phone
 never sees. So in a drive pass with `questionBoard` true, everything under Needs you that the board
-does not already carry is filed as a `kind=handoff` item: a terminal pick (the retro at milestone
-close, a new project), a required `/code-factory:upgrade`, a debug escalation, a cap's retro
-recommendation, a missing prerequisite, a `normal-shell:` or cleanup command. The item names the
-exact command and where to run it (a terminal in the code repo, or a shell outside Claude Code),
-what waits on it, and what proceeds without it; options `A) Done | B) Not now`. Skip one `$B list`
-already shows open for the same action. On an answer, or once its condition clears (the retro ran,
-`stateVersion` is current), delete it.
+does not already carry is filed as a `kind=handoff` item, at the step Final summary gives for it,
+or, for a required upgrade found while loading state, at once before the pass stops (Load state): a
+terminal pick (the retro at milestone close, a new project), a required `/code-factory:upgrade`, a
+debug escalation, a cap's retro recommendation, a missing prerequisite, a `normal-shell:` or cleanup
+command. The item names the exact command and where to run it (a terminal in the code repo, or a
+shell outside Claude Code), what waits on it, and what proceeds without it; options
+`A) Done | B) Not now`. Skip one `$B list` already shows open for the same action. On an answer,
+or once its condition clears (the retro ran, `stateVersion` is current), delete it.
 
 ### Open-PR pass
 
@@ -823,9 +830,9 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
    only where Handoffs says so. The drive still ends on **milestone close**.
 6. **Intake**: Backlog intake, once, after the reconcile.
 7. **End**: the pick is not re-evaluated after the reconcile, even when 0.1 added a row. The pass
-   ends on **milestone close** through the same Final summary order (its `ended` line, commit, and
-   release) and retro handoff as a pass with no candidate. The next milestone still does not start before the retro, and the retro still
-   never runs inside a drive pass.
+   ends on **milestone close** through the same Final summary order (its handoff filing, `ended` line,
+   commit, and release) and retro handoff as a pass with no candidate. The next milestone still does
+   not start before the retro, and the retro still never runs inside a drive pass.
 
 ### Fresh-session loop
 
