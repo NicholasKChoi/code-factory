@@ -21,7 +21,7 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-011 | Name who pushes rework to an open PR | none | none | | high | | | eng-011-rework-push-owner | bb94e043e6ef7f9156282c1f0fde46766b5e1c4c | integrated | 1 | 53 | tickets/ENG-011-rework-push-owner.md |
 | ENG-012 | Babysitter stages without git add -A | none | none | | low | | | eng-012-babysitter-no-git-add-all | | integrated | | 51 | tickets/ENG-012-babysitter-no-git-add-all.md |
 | ENG-013 | Drive loop renewer releases stdout and stderr | none | none | scripts | low | | | eng-013-drive-loop-renewer-releases-stdio | d0aeaf7 | integrated | 1 | 54 | tickets/ENG-013-drive-loop-renewer-releases-stdio.md |
-| ENG-014 | Test that only standalone can be due early | none | none | scripts | low | | | eng-014-discovery-early-due-standalone-only | 2096f53 | in_review | | 55 | tickets/ENG-014-discovery-early-due-standalone-only.md |
+| ENG-014 | Test that only standalone can be due early | none | none | scripts | low | | | eng-014-discovery-early-due-standalone-only | 2096f53 | integrated | | 55 | tickets/ENG-014-discovery-early-due-standalone-only.md |
 | ENG-015 | Document remove inside-checkout exit in design M1 | none | none | scripts | low | | | | | integrated | | | tickets/ENG-015-design-m1-remove-inside-checkout.md |
 | ENG-016 | checkout.sh prefixes every git error | none | none | scripts | low | | | eng-016-checkout-sh-prefix-git-errors | 6c43d70 | in_review | 1 | 61 | tickets/ENG-016-checkout-sh-prefix-git-errors.md |
 | ENG-017 | graph.sh list without columns | none | none | scripts | low | | | eng-017-graph-list-without-columns | 6f8f3f7 | in_review | | 60 | tickets/ENG-017-graph-list-without-columns.md |
