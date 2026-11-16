@@ -50,6 +50,9 @@ Never read the main checkout's working tree, which may be stale or hold owner ed
   `### Evidence`, and `### Ruled out`, and scope the fix from its Fix direction. Verify the cited
   `file:symbol` still exists at the base; do not re-derive the cause. A criterion names the test the
   RCA says must fail before the fix.
+- When the item, bug report, or RCA the ticket comes from names a GitHub issue of the code repo, the
+  ticket's `Source` carries it as `GitHub issue #<n>`, also when `Source` otherwise holds an RCA path
+  or a design section. Tech-lead reads only that exact form to link the issue from the PR body.
 - Note which INVARIANTS.md entries the change is adjacent to (their `Paths:` match the files it
   touches, or they guard behavior it changes); they go in the `Invariants` field.
 - Size it in business-logic lines (exclude tests and generated files). If it clearly exceeds ~400 lines

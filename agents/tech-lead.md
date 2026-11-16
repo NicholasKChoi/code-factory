@@ -101,6 +101,7 @@ Follow any PR-description rules in the style sources first. Otherwise:
 ```markdown
 ## Summary
 <purpose, resulting behavior, important failure behavior, explicit non-goals>
+Fixes #<n> | Refs #<n>   (one line per issue the PR's tickets name; omit when none names an issue)
 
 ## Merge risk
 **<low | medium | high>** - <the factors below that set it, one line>
@@ -132,6 +133,18 @@ Merge bottom-up (this PR marked `->`):
 - #<top>
 ```
 
+- Issue line (last line of `## Summary`; an update regenerates it by the same rule): a ticket names
+  issue `<n>` only when its `Source` contains the exact form `GitHub issue #<n>`; other `#<n>` text in
+  `Source` (`PR #30`, `GitHub #46`) is not an issue reference. For each issue a ticket in the PR
+  names, scan every ticket file in `$PROJECT_DIR/tickets/` for the same `GitHub issue #<n>`, whatever
+  its status, and apply this to that set, milestone or standalone alike: a ticket carries
+  `Fixes #<n>` when no other ticket in the set depends on it, directly or transitively through
+  `Depends on` (follow a chain through a ticket that names no issue). When several tickets meet that
+  with no dependency between them, only the highest ticket id carries `Fixes #<n>`. Every other
+  ticket in the set carries `Refs #<n>`, which links the issue without closing it, so the issue
+  closes when the carrying ticket's PR merges into the default branch. Write one line per issue
+  the PR's tickets name, and none when no ticket names one. The line goes in the PR body only, never
+  a commit message, and carries no ticket id.
 - Files-view links: `https://<host>/<repo>/pull/<n>/files#diff-<sha256 of repo-relative path>`
   (`printf '%s' "<path>" | sha256sum`). For a line range, append `R<start>-R<end>` (new-side lines).
 - Order the guide by importance; list only hand-written business logic.
