@@ -54,9 +54,13 @@ Claude Code.
 /code-factory:managers             # which managers run now, on any repo
 ```
 
-After updating the plugin, run `/code-factory:upgrade` in each repo that uses it. It applies the
-pending `migrations/` (state layout, new `REPO.md` fields) and commits the state; the manager stops
-and asks for it when a required one is pending.
+After a plugin update, with `REPO.md` `upgrade.auto: true` (the template default; migration 007
+adds it to older state), the next manager pass on an existing project (any mode but `status`)
+applies the pending `migrations/` (state layout, new `REPO.md` fields) under its lock, commits the
+state, and goes on. Run `/code-factory:upgrade` by hand while `upgrade.auto` is false or missing,
+when a migration cannot run unattended (it asks you, or needs a normal shell), or when another
+project's manager on the same repo holds its lock; the manager stops and asks for it (a handoff item
+in a drive) when a required one is left pending.
 
 ## How it works
 
@@ -103,7 +107,7 @@ flowchart TD
   BATCH --> PR["stacked draft PRs<br/>CI babysit, auto-merge"]
   BATCH -. "needs human review" .-> BOARD
   PR -- "milestone closed" --> HAND
-  NEXT -. "terminal stage, required upgrade,<br/>escalation" .-> HAND
+  NEXT -. "terminal stage, required upgrade<br/>not run unattended, escalation" .-> HAND
   HAND --> RETRO
   HAND --> UP
   RETRO -- "repo and docs fixes" --> BL
@@ -116,7 +120,7 @@ flowchart TD
 
 | Runs headless (drive) | Asks you on Discord | Needs a terminal |
 |-----------------------|---------------------|------------------|
-| discover, triage when confident, tickets, every gate, PRs, CI babysit, auto-merge, debug passes, milestone design and planning | triage, milestone criteria and design decisions, spec questions, debug repro steps, human-review stops, handoffs | init, a new project's interview, retro, upgrade (and its one normal-shell step in a sandbox) |
+| discover, triage when confident, tickets, every gate, PRs, CI babysit, auto-merge, debug passes, milestone design and planning, state migrations that run unattended | triage, milestone criteria and design decisions, spec questions, debug repro steps, human-review stops, handoffs | init, a new project's interview, retro, upgrade when a migration cannot run unattended or `upgrade.auto` is false (and its one normal-shell step in a sandbox) |
 
 ### Layers
 
@@ -140,7 +144,8 @@ its branch at `<worktreeRoot>/<branch>`, and the review, suite, and tech-lead ga
 scratch checkouts they remove after their reports. Ticket branches move between checkouts by local fetch and reach GitHub only
 when tech-lead pushes them, to open their PRs or to bring an open PR up to a reworked branch (the debugger pushes its `debug/<id>` branches for their
 previews). Every such push goes through `scripts/push.sh`, which bounds it with a timeout and retries once over HTTPS when the SSH transport fails or hangs. Task worktrees from older versions are converted by
-`/code-factory:upgrade`.
+a state upgrade (`/code-factory:upgrade`, or a manager pass's auto-upgrade); when the sandbox blocks
+the conversion, it prints a command to run once from a normal shell.
 
 State dir resolution: `$CODE_FACTORY_DIR`, then `stateDir` in `<repo>/.claude/code-factory.json`
 (relative to the repo root), then `<repo>/.claude/code-factory`. A legacy `<repo-parent>/<repo-name>-factory`

@@ -7,7 +7,12 @@ description: Bring this repo's code-factory state up to the installed plugin ver
 Updating the plugin (`/plugin update`, or `git pull` in a local clone) changes the engine. This
 command brings one repo's state dir up to it. Run it from the code repo's main checkout or any
 worktree, in an interactive session: migrations may ask the owner, and one may need a normal shell.
-A drive pass never runs it; it files a handoff item instead (manage.md Mode: `drive`, Handoffs).
+With `REPO.md` `upgrade.auto` true, a manager pass that holds its project's lock runs steps 2 and 3
+itself for the migrations that can run unattended (manage.md Load state), so this command then finds
+nothing pending. It is left to the owner when `upgrade.auto` is false or missing, when another
+project's manager on this repo holds its lock, and from the first migration that stops the
+auto-upgrade (`unattended: no`, an exit 3 with `normal-shell:`, or another failure); a drive pass
+files a handoff item for it (manage.md Mode: `drive`, Handoffs).
 
 ## 1. Check
 
@@ -65,6 +70,11 @@ For maintainers of the plugin. Each change that existing state must follow (a `R
 renamed, or reshaped; a file format change; a state dir layout change) ships with one file in
 `migrations/`, numbered one above the last: `NNN-<slug>.sh` taking the state dir as `$1`, or
 `NNN-<slug>.md` with instructions for this command. Within its first five lines it says
-`required: yes` when the manager cannot work correctly without it, else `required: no`. It must be
+`required: yes` when the manager cannot work correctly without it, else `required: no`. Next to it,
+also within the first five lines, it says `unattended: yes` when it can run with no owner present (it
+asks the owner nothing and needs no normal shell beyond its own `normal-shell:` exit 3), else
+`unattended: no`; a manager pass's auto-upgrade stops before an `unattended: no` migration. A missing
+`unattended:` line means safe to run unattended, so a `.sh` step that needs a normal shell stops
+itself with exit 3 and a `normal-shell:` line. It must be
 idempotent, and must keep every value the owner set. Bump `stateVersion` in `templates/REPO.md` to
 the new number in the same commit.

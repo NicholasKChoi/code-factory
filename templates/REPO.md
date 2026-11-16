@@ -6,9 +6,12 @@ host: github.com                  # gh host: github.com or a GitHub Enterprise S
 repo: owner/name                  # gh repo slug
 baseBranch: main
 stateBranch: code-factory-state   # orphan branch holding factory state (this file's branch)
-stateVersion: 6                   # last migration applied; set by init and /code-factory:upgrade
+stateVersion: 7                   # last migration applied; set by init, /code-factory:upgrade, and auto-upgrade
 pushState: true                   # push the state branch after each commit so teammates share it
 worktreeRoot: worktrees           # task and scratch checkouts (clones), relative to the state dir (gitignored there)
+upgrade:
+  auto: true                      # true: a manager pass applies pending migrations that can run unattended
+                                  #   (manage.md Load state); false: the owner runs /code-factory:upgrade
 
 commands:
   shellSetup: ""                  # run before every command, e.g. source ~/.nvm/nvm.sh && nvm use 24

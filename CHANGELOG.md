@@ -18,6 +18,16 @@
   `resolved: ... (merged|closed)` line follows that line; a drive files a handoff item for a decline
   only when the session's run log holds its line; the Final summary lists each PR's latest decline
   line once, only while the PR is open.
+- A manager pass now applies pending state migrations itself when `REPO.md` `upgrade.auto` is true
+  (new block, template default `true`; migration 007 adds it to existing state without changing a value
+  already set). Every mode but `status` on an existing project takes its lock first (`next` under
+  `next`), checks that no other project's manager on the same repo holds a lock, runs the migrations
+  as `/code-factory:upgrade` step 2 does, commits as step 3 does, and goes on in the same pass. A
+  migration with `unattended: no` (new optional header, documented in `commands/upgrade.md` Writing a
+  migration; a missing header means safe), an exit 3 with `normal-shell:`, or any other failure stops
+  it there, and the pass falls back to the old behavior for what is left; a pass ending `blocked:
+  state upgrade required` releases its lock first so `/code-factory:upgrade` can run. `README.md`,
+  `docs/guide.md`, and `commands/upgrade.md` no longer say a drive never upgrades the state.
 - `commands/manage.md` Final summary now places the handoff filing of a drive pass with `questionBoard`
   true between building the message and the `ended` line. Filed handoff items used to have no place in
   the mode-end order and could land after the state commit, uncommitted. The message is amended with
