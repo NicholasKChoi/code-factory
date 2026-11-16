@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `agents/suite.md` step 4 names where the suite writes its unit log: `<scratchpad>/suite-<batch>.unit.log`, never under `worktreeRoot` or inside the scratch checkout.
 - A PR that fixes a GitHub issue now closes it on merge: tickets carry `GitHub issue #<n>` in `Source`
   (ticket agent and template), and tech-lead writes `Fixes #<n>` as the last line of the PR's
   `## Summary` for the ticket no other ticket naming that issue depends on (highest id on a tie),
