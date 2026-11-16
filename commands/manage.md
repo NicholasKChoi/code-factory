@@ -633,7 +633,9 @@ pipeline has any.
    `MILESTONES.md` has no milestone section (or is missing), there is none: skip every milestone pick
    below.
 2. **Pick the mode**, first match, and say it in one line ("next: M2 -> run"). Start from the
-   script, which applies the rules below through the standalone one from the state files:
+   script, which applies the rules below through the standalone one from the state files (a
+   `needs_spec` row with a `reports/<id>-ticket-<n>.md` newer than its last `<id>-spec-gate-<n>.md`
+   was re-specced and is gate-eligible):
 
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR"
@@ -839,7 +841,7 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
 `drive` keeps one session, so its context grows pass by pass. `scripts/drive-loop.sh <PROJECT_DIR>`
 instead runs each pass as a new headless `drive once` session (`claude -p`, Sonnet by default), since all
 state lives in files. It stops after a pass that changes none of the graph, the board, BACKLOG.md,
-`discovery.json`, the RCAs (`reports/*-rca.md`), the stale-body files
+`discovery.json`, the tickets, the RCAs (`reports/*-rca.md`), the stale-body files
 (`reports/pr-*-stale-body-*.md`), and `checkpoint.json` `milestone`, at a cap of
 20 passes, and logs each pass's session, cost, running cost total, and headline, then the loop total, to
 `reports/drive-<time>.md`. A pass that changes nothing while `scripts/next.sh`, run before it,

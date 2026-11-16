@@ -84,3 +84,25 @@ class NextTest(ScratchCase):
         self.write(os.path.join(self.s.project, "reports", "BUG-1-rca.md"),
                    "# RCA\n\nStatus: investigating\n")
         self.assertEqual(self.pick()["pick"], "debug BUG-1")
+
+    def reports(self, *names):
+        os.makedirs(os.path.join(self.s.project, "reports"), exist_ok=True)
+        for name in names:
+            self.write(os.path.join(self.s.project, "reports", name), "x\n")
+
+    def test_respecced_needs_spec_row_forces_run(self):
+        self.s.add_row(id="ENG-001", title="t", milestone="none", status="needs_spec")
+        self.reports("ENG-001-ticket-1.md", "ENG-001-spec-gate-1.md", "ENG-001-ticket-2.md")
+        got = self.pick()
+        self.assertEqual((got["pick"], got["forced"]), ("run", "yes"))
+        self.assertIn("ENG-001", got["why"])
+
+    def test_needs_spec_row_waiting_on_owner_continues(self):
+        self.s.add_row(id="ENG-001", title="t", milestone="none", status="needs_spec")
+        self.reports("ENG-001-ticket-1.md", "ENG-001-spec-gate-1.md")
+        self.assertEqual(self.pick()["pick"], "continue")
+
+    def test_report_numbers_compare_as_numbers(self):
+        self.s.add_row(id="ENG-001", title="t", milestone="none", status="needs_spec")
+        self.reports("ENG-001-ticket-9.md", "ENG-001-spec-gate-10.md")
+        self.assertEqual(self.pick()["pick"], "continue")

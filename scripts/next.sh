@@ -68,6 +68,13 @@ for path in sorted(glob.glob(os.path.join(project, "reports", "*-rca.md"))):
     if m.group(1) == "waiting" and set(re.findall(r"Q\d+", m.group(2))) & answered:
         out("debug %s" % rid, "RCA %s waits on an answered board item" % rid, True)
 
+def last(task, kind):
+    """The highest <n> of reports/<task>-<kind>-<n>.md, or 0."""
+    ns = [int(m.group(1)) for p in glob.glob(os.path.join(project, "reports", "%s-%s-*.md" % (task, kind)))
+          if (m := re.search(r"-(\d+)\.md$", p))]
+    return max(ns, default=0)
+
+
 # Backlog items are lines that start with "- "; the tag is the item's leading "(...)".
 items = re.findall(r"(?m)^- \(([^)]*)\)", read(os.path.join(factory, "BACKLOG.md")))
 
@@ -94,7 +101,14 @@ header = next((l for l in read(os.path.join(project, "TASK-GRAPH.md")).splitline
 cols = [c.strip() for c in header.strip().strip("|").split("|")]
 if "status" in cols and "milestone" in cols:
     st, mi = cols.index("status"), cols.index("milestone")
-    ready = [r[0] for r in rows if len(r) > max(st, mi) and r[mi] == "none" and r[st] in ELIGIBLE]
+    standalone = [r for r in rows if len(r) > max(st, mi) and r[mi] == "none"]
+    # A needs_spec row re-specced since its last spec-gate (a newer reports/<id>-ticket-<n>.md than
+    # any <id>-spec-gate-<n>.md) waits on spec-gate, not on the owner.
+    regate = [r[0] for r in standalone if r[st] == "needs_spec"
+              and last(r[0], "ticket") > last(r[0], "spec-gate")]
+    if regate:
+        out("run", "re-specced row(s) awaiting spec-gate: %s" % ", ".join(regate), True)
+    ready = [r[0] for r in standalone if r[st] in ELIGIBLE]
     if ready:
         out("run", "standalone row(s) in a gate status: %s" % ", ".join(ready), False)
 

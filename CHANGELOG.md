@@ -31,6 +31,10 @@
   record whose step is not a stage 0-4 name is reported stale, and the pass deletes it.
   `scripts/drive-loop.sh` runs `next.sh` before each pass: a pass that changes nothing despite a
   `forced: yes` pick is rerun once, and a second one stops the loop with exit 1.
+  A standalone `needs_spec` row re-specced since its last spec-gate (its latest
+  `reports/<id>-ticket-<n>.md` numbered above its latest `<id>-spec-gate-<n>.md`) is a forced `run`, and the
+  drive loop's change fingerprint now includes `tickets/*.md`, since a bounce and re-spec only rewrite
+  the ticket.
 - `commands/manage.md` Final summary: after the closing board check it now runs the Stale PR body run-log
   sweep (a `resolved:` line for each open stale-body line whose file the owner deleted), so Needs you no
   longer lists an item the owner handled after the session's last check point. The sweep retries no PATCH,
