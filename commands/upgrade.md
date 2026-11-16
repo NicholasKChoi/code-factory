@@ -73,7 +73,8 @@ renamed, or reshaped; a file format change; a state dir layout change) ships wit
 `required: yes` when the manager cannot work correctly without it, else `required: no`. Next to it,
 also within the first five lines, it says `unattended: yes` when it can run with no owner present (it
 asks the owner nothing and needs no normal shell beyond its own `normal-shell:` exit 3), else
-`unattended: no`; a manager pass's auto-upgrade stops before an `unattended: no` migration. A missing
+`unattended: no`; a manager pass's auto-upgrade stops before an `unattended: no` migration
+(`${CLAUDE_PLUGIN_ROOT}/scripts/upgrade-plan.sh` applies this rule). A missing
 `unattended:` line means safe to run unattended, so a `.sh` step that needs a normal shell stops
 itself with exit 3 and a `normal-shell:` line. It must be
 idempotent, and must keep every value the owner set. Bump `stateVersion` in `templates/REPO.md` to

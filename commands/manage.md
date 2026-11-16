@@ -32,27 +32,47 @@ auto-upgrade below first; otherwise, or when it leaves migrations pending, follo
 1. Take the manager lock now (`$L acquire`, Manager lock), under the mode's own name (`run`, `drive`,
    `babysit`, `milestone <id>`, `debug`, `retro`, `discover`; `next` under `next`), instead of later
    in the mode. `HELD` stops the pass as Manager lock says, with no migration run.
-2. Repo guard: `$L status` (no argument). When it shows another live lock whose `repo` equals this
-   lock's `repo` and whose `project` differs, run no migration: go to the fallback, and name that
-   holder's project, mode, and phase in its handoff or Needs you item.
-3. Run the pending migrations in the printed order exactly as `${CLAUDE_PLUGIN_ROOT}/commands/upgrade.md`
-   step 2 says, one at a time. Before each, read its first five lines: `unattended: no` stops the
-   auto-upgrade before it (no `unattended:` line counts as `yes`). An exit 3 with `normal-shell:`, or
-   any other nonzero exit, stops it at that migration. Later migrations do not run.
-4. When at least one migration applied, commit the state as `upgrade.md` step 3 says, and push when
-   `pushState` is true. Log `upgrade: <migration file> applied` per migration (in the run log once the
-   mode opens it) and list them in the final summary; every `cleanup:` line a migration printed goes
-   under Needs you (a handoff item in a drive pass, Mode: `drive`, Handoffs).
-5. With nothing left pending, go on with the mode in this pass.
+2. Plan: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/upgrade-plan.sh" "$FACTORY_DIR" "$PROJECT_DIR"`. The
+   script decides which pending migrations may run unattended and whether another project's manager
+   on this repo holds a live lock (its header gives the rules); act only on its exit code and lines.
+   - Exit 0: its lines are the plan, each `<file> required|optional`, possibly ending in a
+     `stop <file>` line.
+   - Exit 4 (repo guard): run no migration; the fallback's item names each printed `held` holder's
+     project, mode, and phase.
+   - Any other nonzero exit, or a denied call: run no migration; the fallback's item names the
+     script's error.
+3. Run exactly the listed `<file>` lines, in order, each as `${CLAUDE_PLUGIN_ROOT}/commands/upgrade.md`
+   step 2 says. Do not run a `stop` line's file or anything after it. A migration's exit 3 with
+   `normal-shell:`, any other nonzero exit, or a denied call stops the auto-upgrade at that migration;
+   later ones do not run.
+4. When at least one migration applied, commit the state as `upgrade.md` step 3 says, naming the
+   version `state-version.sh` reports as `current` (or `REPO.md` `stateVersion`) after the run, never
+   one taken from the plan, and push when `pushState` is true. Log `upgrade: <migration file> applied`
+   per migration (in the run log once the mode opens it) and list them in the final summary; every
+   `cleanup:` line a migration printed goes under Needs you (a handoff item in a drive pass, Mode:
+   `drive`, Handoffs).
+5. Re-run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/state-version.sh" "$FACTORY_DIR"`, after a full run and
+   after any stop, guard skip, or plan error. Exit 0: nothing is left; go on with the mode in this
+   pass. Exit 1: the fallback decides from the `required|optional` kinds this re-run prints, never
+   from the plan's lines. A denied re-run counts as a `required` migration left.
 
-**Fallback** (auto-upgrade stopped, repo guard hit, or `upgrade.auto` false or missing), for what is
-still pending. With a `required` migration left, do nothing else: tell the user to run
-`/code-factory:upgrade` and stop (under `claude -p`, file it as a handoff item when `questionBoard` is
-true (Mode: `drive`, Handoffs), then end with `blocked: state upgrade required`). A pass that holds the
-lock runs `$L release $PROJECT_DIR` before it ends, since `upgrade.md` step 1 refuses under a live
-lock on this repo (a drive-loop pass's release leaves the lock to the loop). With only `optional` ones
-left, go on, and put "run `/code-factory:upgrade`" under Needs you in the final summary. After a stop,
-the item names the migration it stopped at and, for an exit 3, the printed `normal-shell:` command.
+**Fallback** (migrations left after the auto-upgrade, or `upgrade.auto` false or missing), for what
+`state-version.sh` last reported pending. With a `required` migration left, do nothing else: tell the
+user to run `/code-factory:upgrade` and stop (under `claude -p`, file it as a handoff item when
+`questionBoard` is true (Mode: `drive`, Handoffs), then end with `blocked: state upgrade required`). A
+pass that holds the lock runs `$L release $PROJECT_DIR` before it ends, since `upgrade.md` step 1
+refuses under a live lock on this repo (a drive-loop pass's release leaves the lock to the loop). With
+only `optional` ones left, go on, and put "run `/code-factory:upgrade`" under Needs you in the final
+summary. The item names what stopped the auto-upgrade:
+
+- a migration stop: the migration left and, for an exit 3, the printed `normal-shell:` command;
+- a denied `.sh` migration: that file, to run with `/code-factory:upgrade` from a normal shell (no
+  allow rule covers migrations);
+- a denied `upgrade-plan.sh` or `state-version.sh` call: plain `allow.sh`, which adds their rules,
+  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh" "$(git rev-parse --show-toplevel)"` (init.md
+  Permissions);
+- the repo guard: each other holder's project, mode, and phase;
+- a plan error: the script's message.
 
 ### New project
 
@@ -809,7 +829,7 @@ never sees. So in a drive pass with `questionBoard` true, everything under Needs
 does not already carry is filed as a `kind=handoff` item, at the step Final summary gives for it,
 or, for a required upgrade left pending while loading state, at once before the pass stops (Load
 state): a terminal pick (the retro at milestone close, a new project), a required
-`/code-factory:upgrade` (with the migration it stopped at, or the other project's lock holder), a
+`/code-factory:upgrade` (naming what stopped the auto-upgrade, Load state Fallback), a
 debug escalation, a cap's retro recommendation, a missing prerequisite, a `normal-shell:` or cleanup
 command. The item names the exact command and where to run it (a terminal in the code repo, or a
 shell outside Claude Code), what waits on it, and what proceeds without it; options
