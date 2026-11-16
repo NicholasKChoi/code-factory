@@ -1126,12 +1126,13 @@ does not re-draft it.
   `checks-evidence.sh` call that qualified the PR in this pass, taken from that call's own output,
   never from another call or a later read;
 - Batch gate step 5 and babysit GREEN, whatever `requireChecks` is: the recorded
-  `openPRs.<PR>.headSha` (Recorded PR head, Batch gate). It stays the pin even when `ci-wait.sh`
-  passed on a newer head; GitHub then refuses the merge, which is a failed merge;
+  `openPRs.<PR>.headSha` (Recorded PR head, Batch gate); babysit fills it per Recorded PR head when
+  absent, before its first `ci-wait.sh` call. It stays the pin even when `ci-wait.sh` passed on a
+  newer head; GitHub then refuses the merge, which is a failed merge;
 - open-PR pass with `requireChecks` false: the recorded `openPRs.<PR>.headSha`, filled per Recorded
   PR head when absent, read before the conditions are judged.
 
-The pin is never a head read after the qualifying evidence was taken.
+The pin is never empty, and never a head read after the qualifying evidence was taken.
 
 **Failed merge**: a non-zero exit of `gh pr merge` other than a permission denial (below) means the
 PR is not auto-merged this call. Do not retry it, with or without `--admin`; move on as for a PR that
