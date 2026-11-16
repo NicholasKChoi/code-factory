@@ -1025,9 +1025,14 @@ help either.
    `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh fetch "$PROJECT_DIR" <upper checkout> <lower branch>`,
    then `git -C <upper checkout> rebase --onto <lower branch> <fork point SHA> <upper branch>` with
    that SHA written out (a shell variable does not survive from one command to the next).
-   When the lower branch's tip moved, that rebase rewrites the upper branch's commits while
-   `origin/<upper>` stays put, so for an update task step 4's re-check of it stops on the replay guard
-   (exit 4).
+   The brief names each batch member that has an update task above it in the batch, directly or
+   through other members (step 1 decides update): simplify does not run `/simplify` in it, so its tip
+   does not move and nothing is rebased onto it, and simplify's report lists each such branch as a
+   skipped trim. Every other member follows the rest of this step, including an update task with no member
+   above it or only new tasks above it. So the rebase rewrites only new tasks' branches: an update
+   task's lower batch members are all skipped, and its own trim is a commit on its tip, which still
+   descends from `origin/<branch>`, so tech-lead's plain push of it is a fast-forward while origin
+   stays put.
    The rebase drops an upper commit whose change is already on the lower branch (such as a copy of
    a lower rework). When `git rebase --onto` exits non-zero, run
    `git -C <upper checkout> rebase --abort`, confirm the checkout's HEAD is back on the upper branch
@@ -1055,9 +1060,10 @@ help either.
    new top-of-stack SHA (results route as step 3), then launch tech-lead. These are human-stops (the
    tasks stay `tested`, nothing is pushed, the cause goes under Needs you): a moved task with batch
    members above it (they no longer sit on its tip); a moved task whose own-commit check fails; a
-   non-zero exit, reported with the script's message (a branch simplify rewrote in step 2 while
-   `origin/<branch>` stayed put stops here with exit 4, an expected guard stop whose message says this
-   call's fetch did not move origin and names a local rewrite as a cause). The suite re-runs at most
+   non-zero exit, reported with the script's message (exit 4 included: a branch rewritten locally
+   while `origin/<branch>` stayed put stops here on the replay guard, whose message says this call's
+   fetch did not move origin and names a local rewrite as a cause; simplify's step 2 rebase rewrites
+   no update task's branch). The suite re-runs at most
    once per Batch gate;
    the re-check is not repeated after that re-run, and a later move surfaces as tech-lead's
    non-fast-forward human-stop.
