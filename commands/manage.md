@@ -764,23 +764,27 @@ help either.
    candidate whose row has an open PR, bottom-up through each stack, run
    `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" <branch>`. It brings the
    branch onto an `origin/<branch>` that a rebase cascade or a babysitter fix moved: a fast-forward,
-   a reset when origin already has every local commit, or a rebase of the local-only commits onto
-   it. Before each call, take the task's **pre-call record** in its task checkout: the branch tip
+   a reset when every local-only commit is patch-identical to one on origin, or a rebase of the
+   local-only commits onto it (commits patch-identical to one on origin are dropped). The rebase runs
+   only when the script's replay guard passes: the checkout held an `origin/<branch>` before the call
+   fetched, the branch descends from it, and every local-only commit is above it. Otherwise the call
+   exits 4 with nothing moved, as for a squash-merged lower branch whose individual commits the
+   checkout still holds. Before each call, take the task's **pre-call record** in its task checkout: the branch tip
    (the pre-sync tip, `git -C <task checkout> rev-parse <branch>`) and its own-commit list (below),
    taken against the checkout's `origin/<branch>` as it stands before the call fetches. Run the
    own-commit check right after the call, before the next task's sync. Everything below decides on
    the post-sync tips: a task whose tip now equals its PR's recorded head (every local commit
-   dropped as already on origin) is skipped by the skip rule, and a changed tip is recorded as the
+   dropped as patch-identical to one on origin) is skipped by the skip rule, and a changed tip is recorded as the
    row's branch tip. After a sync moves a tip only tests re-run (the suite, step 3); no review or
    acceptance-test re-runs, and a sync that changed the task's own commits is a human-stop instead.
-   A non-zero exit (exit 4 on a rebase that conflicted, or any other) stops that task only, not the
+   A non-zero exit (exit 4 on a replay the guard stopped or a rebase that conflicted, or any other) stops that task only, not the
    batch: it stays `tested`, leaves the batch, nothing is pushed for it, and the script's message
    goes under Needs you (filed on the board when `questionBoard` is true). Every candidate that
    depends on it, directly or through another candidate, is not synced and leaves the batch this
    pass, staying `tested`.
    **Own-commit list**: the ordered patch-ids of the commits in `origin/<branch>..<branch>` in the
    task checkout, the local commits a replay carries: the first field of each line that
-   `set -o pipefail; git -C <task checkout> log -p --reverse origin/<branch>..<branch> | git patch-id --stable`
+   `set -o pipefail && git -C <task checkout> log -p --reverse origin/<branch>..<branch> | git patch-id --stable`
    prints. **Own-commit check**: compare the list from the pre-call record with the list taken after
    the call (against the fetched `origin/<branch>`). Both read only refs the task checkout holds, so
    the pre-sync tip need not stay reachable. Skip the check when the post-sync tip equals the
@@ -790,7 +794,7 @@ help either.
    Needs you naming the branch and that the sync changed its own commits; its dependents leave the
    batch as for a stopped sync. A patch-id also hashes the context lines, so a rebase onto a base
    that changed lines next to a task's hunks changes its list without a conflict; that human-stop is
-   expected.
+   expected and fail-safe.
    A task whose row has no PR joins as
    **new**. A task whose row has an open PR joins as an **update** when its branch tip
    (`git -C <task checkout> rev-parse <branch>`) differs from that PR's recorded head (below), and is
@@ -877,7 +881,15 @@ help either.
    true, and rebase the open PRs above it (Rebases); each update whose rewrite failed is handled by
    Stale PR body (below), first retry now; a pushed new branch has no PR yet and stays
    `tested`. Both stops cover batch members only: a task skipped in step 1 is already `in_review`
-   and stays so. Each
+   and stays so.
+   **Record origin's tip**: after recording the pushed heads on either path (no blockers, or a
+   non-fast-forward stop), run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" <branch>`
+   for each task tech-lead pushed, bottom-up, so its checkout's `origin/<branch>` is the pushed head.
+   Tech-lead pushes from its scratch, so without this the task checkout never fetches its own push,
+   and the next rework after a rebase cascade or a babysitter fix would stop on the replay guard
+   (step 1), which needs the origin tip the checkout last fetched. A non-zero exit, or a printed tip
+   other than the pushed head, goes under Needs you naming the branch; it changes no row state and
+   pushes nothing. A base-only branch is not pushed and is not synced here. Each
    blocker goes under Needs you with tech-lead's
    direction (filed on the board when `questionBoard` is true). The owner's answer routes per Owner
    answers: rework, re-spec, or approval to rerun the batch. NEEDS_SPEC (untested hotspots) → `needs_spec` for each named task, re-spec

@@ -108,7 +108,9 @@ its old head. "no PRs opened" covers that.
    manager syncs each open-PR task onto it with `checkout.sh task` in Batch gate step 1, before
    simplify and suite, makes a sync that changed the task's own commits a human-stop, and syncs each
    update task again before launching you. It holds for a branch origin has not moved since that
-   last sync; a later move reaches you as a non-fast-forward rejection, the human-stop above.
+   last sync; a later move reaches you as a non-fast-forward rejection, the human-stop above. After
+   you return, the manager runs `checkout.sh task` on each task you pushed, so its task checkout holds
+   the pushed head as `origin/<branch>` for the next sync.
 4. New tasks only: `gh pr create --draft --base <dependency branch or baseBranch> --head <branch>`
    bottom up. An update task gets no `gh pr create`; it keeps its PR. A new task never stacks on a
    base-only branch (the manager batches it only when its dependencies are in the batch or

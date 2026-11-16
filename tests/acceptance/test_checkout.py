@@ -759,26 +759,24 @@ class RepeatTest(CheckoutCase):
         self.assertEqual(self.s.git("log", "--format=%s", "origin/main..eng-1", cwd=self.path).splitlines(),
                          ["rework", "eng-1", "new base"])
 
-    def rewrite_origin_with_a_clashing_patch(self):
-        other = self.origin_clone("eng-1")
-        self.s.git("reset", "-q", "--hard", self.created + "~1", cwd=other)
-        self.s.commit(other, "f.txt", "different patch\n", "other work")
-        self.push_from(other, "eng-1", force=True)
+    def commit_clashing_with_origin(self):
+        self.advance_origin("eng-1", "f.txt", "from origin\n")
+        return self.s.commit(self.path, "f.txt", "mine\n", "clash")
 
-    def assert_replay_aborted(self, done, before):
+    def assert_replay_aborted(self, done, before, tip, take):
         self.assert_exit(done, 4, "local-only commit(s) of eng-1 onto origin/eng-1 conflicted")
-        self.assertEqual(self.snap(self.path), before)
-        self.assertEqual(self.head(self.path, "refs/heads/eng-1"), self.created)
+        self.assertEqual(take(self.path), before)
+        self.assertEqual(self.head(self.path, "refs/heads/eng-1"), tip)
         for state in ("rebase-merge", "rebase-apply"):
             self.assertFalse(os.path.exists(os.path.join(self.path, ".git", state)))
 
     def test_conflicting_replay_is_aborted_and_exits_4_leaving_everything_as_before(self):
-        self.rewrite_origin_with_a_clashing_patch()
+        mine = self.commit_clashing_with_origin()
         before = self.snap(self.path)
-        self.assert_replay_aborted(self.task("eng-1"), before)
+        self.assert_replay_aborted(self.task("eng-1"), before, mine, self.snap)
 
     def test_conflicting_replay_from_another_head_restores_that_head(self):
-        self.rewrite_origin_with_a_clashing_patch()
+        mine = self.commit_clashing_with_origin()
         for how in ("branch", "detached"):
             with self.subTest(head=how):
                 if how == "branch":
@@ -788,14 +786,15 @@ class RepeatTest(CheckoutCase):
                 head = (self.head(self.path), self.s.git("rev-parse", "--symbolic-full-name", "HEAD",
                                                           cwd=self.path))
                 before = self.snap_files(self.path)
-                done = self.task("eng-1")
-                self.assert_exit(done, 4, "local-only commit(s) of eng-1 onto origin/eng-1 conflicted")
-                self.assertEqual(self.head(self.path, "refs/heads/eng-1"), self.created)
-                self.assertFalse(os.path.exists(os.path.join(self.path, ".git", "rebase-merge")))
+                self.assert_replay_aborted(self.task("eng-1"), before, mine, self.snap_files)
                 self.assertEqual((self.head(self.path), self.s.git(
                     "rev-parse", "--symbolic-full-name", "HEAD", cwd=self.path)), head)
-                self.assertEqual(self.snap_files(self.path), before)
                 self.s.git("checkout", "-q", "eng-1", cwd=self.path)
+                self.unfetch_origin()
+
+    def unfetch_origin(self):
+        """Puts origin/eng-1 back at the tip the checkout held before the call fetched the move."""
+        self.s.git("update-ref", "refs/remotes/origin/eng-1", self.created, cwd=self.path)
 
     def snap_files(self, path):
         return self.heads(path), self.s.git("ls-files", "-s", cwd=path), self.files(path)
@@ -831,9 +830,10 @@ class RepeatTest(CheckoutCase):
                     self.s.git("checkout", "-q", "HEAD", "--", "f.txt", cwd=self.path)
                 else:
                     os.remove(os.path.join(self.path, "g.txt"))
+                self.unfetch_origin()
 
     def test_failing_replay_steps_exit_non_zero_leaving_the_branch(self):
-        self.rewrite_origin_with_a_clashing_patch()
+        mine = self.commit_clashing_with_origin()
         for pattern, code, text in ((" rebase -q ", 4, "conflicted or failed"),
                                     (" rebase --abort ", 1, "git rebase --abort failed")):
             with self.subTest(step=pattern):
@@ -841,12 +841,73 @@ class RepeatTest(CheckoutCase):
                 self.fail_git(pattern)
                 done = self.task("eng-1")
                 self.assert_exit(done, code, text)
-                self.assertEqual(self.head(self.path, "refs/heads/eng-1"), self.created)
+                self.assertEqual(self.head(self.path, "refs/heads/eng-1"), mine)
                 if code == 4:
                     self.assertEqual(self.snap(self.path), before)
                 else:
                     self.assertTrue(os.path.exists(os.path.join(self.path, ".git", "rebase-merge")))
                     self.assertNotIn("conflicted or failed", done.stderr)
+                self.unfetch_origin()
+
+    def assert_guard_stop(self, done, before, branch="eng-1"):
+        self.assert_exit(done, 4, f"{branch} in {self.p(branch)}: its local-only commits are not all "
+                                  "above the origin tip this checkout last fetched")
+        self.assertEqual(self.snap(self.p(branch)), before)
+
+    def test_squash_merged_lower_commits_under_the_previous_origin_tip_exit_4_unreplayed(self):
+        dev = self.origin_clone("main")
+        self.s.commit(dev, "a.txt", "base\n", "a base")
+        self.push_from(dev, "main")
+        self.s.git("checkout", "-q", "-b", "eng-up", cwd=dev)
+        self.s.commit(dev, "a.txt", "base\nX\n", "lower 1")
+        self.s.commit(dev, "b.txt", "Y\n", "lower 2")
+        self.s.commit(dev, "u.txt", "u\n", "upper")
+        self.push_from(dev, "eng-up")
+        self.ok(self.task("eng-up"))
+        up = self.p("eng-up")
+        self.s.commit(up, "r.txt", "r\n", "rework")
+        self.s.git("checkout", "-q", "main", cwd=dev)
+        self.s.git("merge", "-q", "--squash", "eng-up~1", cwd=dev)
+        self.s.git("commit", "-q", "-m", "squash lower", cwd=dev)
+        self.s.commit(dev, "a.txt", "base\n", "drop X")
+        self.push_from(dev, "main")
+        self.s.git("rebase", "-q", "--onto", "main", "eng-up~1", "eng-up", cwd=dev)
+        self.push_from(dev, "eng-up", force=True)
+        before = self.snap(up)
+        self.assert_guard_stop(self.task("eng-up"), before, "eng-up")
+        cherry = self.s.git("cherry", "-v", "refs/remotes/origin/eng-up", "eng-up", cwd=up).splitlines()
+        self.assertEqual([(l[0], l.split(" ", 2)[2]) for l in cherry],
+                         [("+", "lower 1"), ("+", "lower 2"), ("-", "upper"), ("+", "rework")])
+
+    def test_no_previous_origin_tip_exits_4_unreplayed(self):
+        self.advance_origin("eng-1")
+        self.s.commit(self.path, "l.txt", "l\n", "local")
+        self.s.git("update-ref", "-d", "refs/remotes/origin/eng-1", cwd=self.path)
+        before = self.snap(self.path)
+        self.assert_guard_stop(self.task("eng-1"), before)
+
+    def test_repeat_call_after_a_stopped_call_fetched_the_move_exits_4_unreplayed(self):
+        remote = self.advance_origin("eng-1")
+        self.s.commit(self.path, "l.txt", "l\n", "local")
+        open(os.path.join(self.path, "f.txt"), "w").write("dirty\n")
+        self.assert_exit(self.task("eng-1"), 4, "uncommitted changes")
+        self.assertEqual(self.head(self.path, "refs/remotes/origin/eng-1"), remote)
+        self.s.git("checkout", "-q", "HEAD", "--", "f.txt", cwd=self.path)
+        before = self.snap(self.path)
+        self.assert_guard_stop(self.task("eng-1"), before)
+
+    def test_failing_guard_reads_exit_1_leaving_the_branch(self):
+        self.advance_origin("eng-1")
+        mine = self.s.commit(self.path, "l.txt", "l\n", "local")
+        for pattern, message in ((" merge-base --is-ancestor ", "git merge-base failed"),
+                                 (" rev-list ", "git rev-list failed")):
+            with self.subTest(read=pattern):
+                before = self.snap(self.path)
+                self.git_wrapper(f'case " $* " in *"{pattern}"*) exit 128;; esac')
+                self.assert_exit(self.task("eng-1"), 1, message)
+                self.assertEqual(self.snap(self.path), before)
+                self.assertEqual(self.head(self.path), mine)
+                self.unfetch_origin()
 
     def test_move_needed_with_dirty_tree_exits_4_touching_nothing(self):
         self.advance_origin("eng-1")
