@@ -64,15 +64,4 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q50
-
-## Q49: Triage: fix the wrong-subject sentence in manage.md intake?
-kind: decision
-blocks: backlog
-options: A) Standalone chore (low): one-line wording fix | B) Docs | F) Drop: harmless wording
-recommendation: A: no behavior change, one line
-thread: 1571744339200053269
-
-manage.md:181 intake sentence has the wrong subject ("milestone stage 0 files no second question for an item it already filed or tagged"); the tech-lead on ENG-030 says it should read "intake already filed or tagged this pass". Pure wording.
-
-### Answer
+next: Q51
