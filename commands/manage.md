@@ -919,8 +919,8 @@ a second failure, or a missing plugin, stops the loop with exit 1. Only one loop
 runs per project. Each pass runs with `CODE_FACTORY_DRIVE_PASS=1`, so the pass's `$L release` leaves
 the loop's lock in place. Use it with `questionBoard: true`, so a question waits on the board instead of
 ending the loop. With `driveOnAnswer: true` too, the question bot starts the loop when the owner
-answers. It waits a minute so answers sent together share a pass. An answer that arrives while a
-loop runs queues one more pass, including one that arrives as the loop ends.
+answers, and for each such project when the bot starts. It waits a minute so answers sent together
+share a pass. An answer that arrives while a loop runs queues one more pass, including one that arrives as the loop ends.
 
 Keep every stage a pipeline marks `interactive` (a new project, retro), and, without the
 board, starting a milestone in an interactive session; they need judgment the routing table does

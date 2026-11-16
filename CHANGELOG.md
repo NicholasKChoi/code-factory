@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The question bot now starts a drive pass (`--from-answer`, so after the usual debounce) for each
+  project with `driveOnAnswer: true` when it starts, so waiting work resumes after a restart. Each
+  restart costs one headless pass per opted-in project.
 - `commands/manage.md` Auto-merge now runs `gh pr merge` with `--match-head-commit <pin>`, also with
   `--admin`, where the pin is the head the qualifying evidence judged: the `qualified at` SHA from the
   drive's open-PR pass `checks-evidence.sh` call, otherwise the recorded `openPRs.<PR>.headSha`.
