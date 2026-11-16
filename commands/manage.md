@@ -934,7 +934,7 @@ save), with `headRefOid`:
   `gh api --hostname <host> -X PATCH repos/<repo>/pulls/<n> -F body=@<file>` (host and repo from
   `REPO.md`). Success closes the item. A failed retry keeps the file, so the next check point retries
   it, and logs `needs-you: PR #<n> body retry failed for <file>: <that command>` under the
-  once-per-file rule below (it logs nothing when that rule says a line is already open).
+  once-per-file rule below.
 - Different, or the first line is not in that form (no recorded SHA): send no PATCH and leave the
   file in place; it stays the open item, so Auto-merge does not merge the PR. The file is never
   applied to a head it was not written for. Log
@@ -964,9 +964,8 @@ resolved one does neither.
 
 Once-per-file rule: log a retry-failed or head-moved line for a PR and file only when no run log of the
 project holds an open line of that kind for that PR and file; otherwise log nothing, so later check
-points, passes, and sessions add no duplicate while the file stays. A `resolved:` line closes every
-earlier line for its PR and file (open rule above), never a later one: a failure after it (a new file,
-or a new failure of a file after a closure) logs a new line.
+points, passes, and sessions add no duplicate while the file stays. A failure after a `resolved:` line
+(a new file, or a new failure of a file after a closure) logs a new line.
 
 ### Auto-merge
 
