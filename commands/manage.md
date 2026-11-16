@@ -1026,13 +1026,12 @@ help either.
    then `git -C <upper checkout> rebase --onto <lower branch> <fork point SHA> <upper branch>` with
    that SHA written out (a shell variable does not survive from one command to the next).
    The brief names each batch member that has an update task above it in the batch, directly or
-   through other members (step 1 decides update): simplify does not run `/simplify` in it, so its tip
-   does not move and nothing is rebased onto it, and simplify's report lists each such branch as a
-   skipped trim. Every other member follows the rest of this step, including an update task with no member
-   above it or only new tasks above it. So the rebase rewrites only new tasks' branches: an update
-   task's lower batch members are all skipped, and its own trim is a commit on its tip, which still
-   descends from `origin/<branch>`, so tech-lead's plain push of it is a fast-forward while origin
-   stays put.
+   through other members (step 1 decides update). Simplify does not run `/simplify` in those, so
+   their tips do not move, and its report lists each as a skipped trim. Every other member follows
+   the rest of this step, including an update task with no member above it or only new tasks above
+   it. The rebase then rewrites only new tasks' branches, and an update task's own trim is a commit
+   on its tip, which still descends from `origin/<branch>`, so tech-lead's plain push of it is a
+   fast-forward.
    The rebase drops an upper commit whose change is already on the lower branch (such as a copy of
    a lower rework). When `git rebase --onto` exits non-zero, run
    `git -C <upper checkout> rebase --abort`, confirm the checkout's HEAD is back on the upper branch
