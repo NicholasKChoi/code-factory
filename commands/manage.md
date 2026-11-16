@@ -932,14 +932,14 @@ save), with `headRefOid`:
 
 - Equal: PATCH the body from the file once:
   `gh api --hostname <host> -X PATCH repos/<repo>/pulls/<n> -F body=@<file>` (host and repo from
-  `REPO.md`). Success closes the item. A failed retry logs
-  `needs-you: PR #<n> body retry failed for <file>: <that command>`; the file stays.
+  `REPO.md`). Success closes the item. A failed retry keeps the file, so the next check point retries
+  it, and logs `needs-you: PR #<n> body retry failed for <file>: <that command>` under the
+  once-per-file rule below (it logs nothing when that rule says a line is already open).
 - Different, or the first line is not in that form (no recorded SHA): send no PATCH and leave the
   file in place; it stays the open item, so Auto-merge does not merge the PR. The file is never
   applied to a head it was not written for. Log
-  `needs-you: PR #<n> head moved after <file> was written; replace the PR body by hand with one written for the current head, then delete <file>`,
-  only when no run log of the project holds an open head-moved line for that PR and file (open rule
-  below), so later check points, passes, and sessions add nothing. The owner's route out is that
+  `needs-you: PR #<n> head moved after <file> was written; replace the PR body by hand with one written for the current head, then delete <file>`
+  under the same once-per-file rule. The owner's route out is that
   line: once the file is gone, the next check point logs its `resolved:` line. A later tech-lead update run
   for the PR (Batch gate step 1: the task `tested` again with a branch tip that differs from the
   recorded head) also closes it, by the rewrite rule below; the manager does not start one for this.
@@ -961,6 +961,12 @@ Open rule: a stale-body `needs-you:` line (retry failed or head moved) is open u
 `$PROJECT_DIR/reports/run-*.md`, all of them, not only the current one. Later means further down the
 same log, or in a log created after it. An open line goes under Needs you and blocks Auto-merge; a
 resolved one does neither.
+
+Once-per-file rule: log a retry-failed or head-moved line for a PR and file only when no run log of the
+project holds an open line of that kind for that PR and file; otherwise log nothing, so later check
+points, passes, and sessions add no duplicate while the file stays. A `resolved:` line closes only the
+line it follows: a failure after it (a new file, or a new failure of a file after a closure) logs a new
+line.
 
 ### Auto-merge
 

@@ -4,6 +4,10 @@
 
 - tech-lead and rebase now name PROJECT.md `stackMarker` as the source of the stack-footer marker;
   rebase reads that one field from `$PROJECT_DIR/PROJECT.md` for footer bookkeeping.
+- `commands/manage.md` Stale PR body: a failed body retry now logs its `needs-you:` line only when no run log
+  holds an open retry-failed line for that PR and file, under one once-per-file rule shared with the
+  head-moved line, instead of at every check point. The file still stays and still blocks Auto-merge.
+
 - `checkout.sh task` now rebases a task branch's local-only commits onto a moved `origin/<branch>`
   (dropping commits patch-identical to one on origin) instead of exiting 4, but only when a replay
   guard passes: the checkout held an `origin/<branch>` before the call's fetch, the branch descends
