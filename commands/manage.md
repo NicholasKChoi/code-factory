@@ -62,7 +62,9 @@ label from the plugin's hook and `/code-factory:managers` show it. Phases are sh
 `implement SGS-012`, `review SGS-012`, `acceptance SGS-012`, `batch gate SGS-012,SGS-013`,
 `babysit #41`, `rebase #41-#43`, `waiting on board Q3,Q4`, `plan M2`, `summary`. With several gates
 in flight, name what you are waiting on. A `run`, `drive`, or `babysit` ends in the order Final summary
-gives, and `$L release $PROJECT_DIR` is its last command before the message returns. Every other mode that takes the lock does the closing board check (Question board) before its final summary, then `$L release $PROJECT_DIR` as the mode's last command.
+gives, and `$L release $PROJECT_DIR` is its last command before the message returns. Every other mode
+that takes the lock does the closing board check (Question board) before its final summary, then
+`$L release $PROJECT_DIR` as the mode's last command.
 
 ### Files
 
@@ -258,8 +260,8 @@ agent did its work, workarounds, and cleanup belong in Factory issues or the log
 
 ## Commits
 
-After each wave, and at the end of a `run`, `drive`, or `babysit` (Final summary), commit the state dir with a message naming what changed, and push the state
-branch when `pushState` is true. Never put a PR number in a commit message.
+After each wave, and at the end of a `run`, `drive`, or `babysit` (Final summary), commit the state dir
+with a message naming what changed, and push the state branch when `pushState` is true. Never put a PR number in a commit message.
 
 If the state commit fails with `Read-only file system` and `$FACTORY_DIR/.git` is a file, the state
 dir is an old-style worktree the sandbox cannot commit to. Do not retry or work around it: log an
@@ -353,8 +355,8 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
 - **Chat answers**: when the owner answers an open item in chat, record it with
   `printf '%s\n' "<answer>" | $B answer <id> chat`, then route and delete it like a board answer.
 - **Closing board check**: the start-of-mode `$B list` is not enough. After the mode's last step
-  and as the first step of the Final summary order (also when a `drive once` pass or a `milestone` step ends on open
-  questions), run `$B list` again and route every item answered since, as below. An answer that
+  and as the first step of the Final summary order (also when a `drive once` pass or a `milestone` step
+  ends on open questions), run `$B list` again and route every item answered since, as below. An answer that
   arrives while you hold the lock starts no pass of its own, so an item you skip here waits. If one
   unblocks work, do that work before ending; never report an item open that the list shows answered.
 - **At the start of every mode, and of every turn that resumes one**, `$B list`. For each `answered` item, `$B get <id>`, route the answer
@@ -736,8 +738,8 @@ answer resumes it at design. With `questionBoard` false, it stops before a miles
 rules for questions (Question board): it files every question of its stage, records them in
 `milestone.waiting`, and the pass ends instead of returning to the user. A step whose `waiting`
 items are all still open changes nothing, so it drains the pass. Log each pick as
-`pick: <mode> (<why>)`; a terminal pick ends the drive through the Final summary order, whose `ended` line carries the terminal phase, and
-the final summary's Needs you names the mode the owner runs next (`milestone <id>` or `retro`).
+`pick: <mode> (<why>)`; a terminal pick ends the drive through the Final summary order, whose `ended`
+line carries the terminal phase, and the final summary's Needs you names the mode the owner runs next (`milestone <id>` or `retro`).
 
 Terminal conditions:
 
@@ -817,8 +819,8 @@ it does not make a row a candidate. With no candidate, the pass is intake, then 
    only where Handoffs says so. The drive still ends on **milestone close**.
 6. **Intake**: Backlog intake, once, after the reconcile.
 7. **End**: the pick is not re-evaluated after the reconcile, even when 0.1 added a row. The pass
-   ends on **milestone close** through the same Final summary order (its `ended` line, commit, and release) and retro handoff as a pass
-   with no candidate. The next milestone still does not start before the retro, and the retro still
+   ends on **milestone close** through the same Final summary order (its `ended` line, commit, and
+   release) and retro handoff as a pass with no candidate. The next milestone still does not start before the retro, and the retro still
    never runs inside a drive pass.
 
 ### Fresh-session loop
