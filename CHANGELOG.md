@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- CI installs `bot/requirements.txt` before the unit tests, so the Discord transport, router, and
+  boot-drive tests run there instead of skipping for lack of `discord.py`.
+
 - `commands/manage.md` Batch gate step 2: simplify no longer trims a batch member that has an update
   task (one with an open PR) above it in the batch, directly or through other members; the manager
   names those members in the brief and simplify's report lists them as skipped trims. Trimming such a
