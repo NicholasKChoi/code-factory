@@ -44,9 +44,8 @@ manager names. A non-zero exit stops the task: report `blocked` with the script'
 Checkouts; exit 3 means `<base>` resolves nowhere).
 
 Take the pre-call record before the call and run the own-commit check after it, as common.md
-Checkouts defines (skipped when the checkout is new, has no `origin/<branch>`, or the tip did not
-move). A failed check ends the run as `blocked`, reported like the non-zero-exit stop above, with a
-message naming the branch, the pre-call tip, and that the sync changed its own commits.
+Checkouts defines. A failed check ends the run as `blocked`, reported like the non-zero-exit stop
+above, with a message naming the branch, the pre-call tip, and that the sync changed its own commits.
 
 ## Implement
 

@@ -105,8 +105,7 @@ move between checkouts by local fetch and stay off origin until tech-lead pushes
   - **Skips**: no pre-call record and no check when the checkout did not exist before the call, or
     existed without an `origin/<branch>` ref (the script replays only onto an `origin/<branch>` the
     checkout held before the call, so no local commit can be rewritten then). No check when the
-    post-call tip equals the pre-call tip. A list command can fail the check only when
-    `origin/<branch>` existed before the call.
+    post-call tip equals the pre-call tip.
   - A patch-id also hashes the context lines, so a rebase onto a base that changed lines next to a
     task's hunks changes the list without a conflict; that failure is expected and fail-safe.
 - Never use bare `git stash`. A stash dies with its checkout when `checkout.sh remove` deletes it;
