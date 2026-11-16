@@ -64,4 +64,31 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q62
+next: Q65
+
+## Q63: A batch of stacked PRs stops early today. Let the bot force-push the rewritten upper PR to avoid that? No: keep the early stop, fix it elsewhere
+kind: decision
+blocks: ENG-060 (Batch gate re-check accepts simplify rewrite)
+options: A) Let the bot force-push the rewritten upper PR, guarded so it only overwrites what it last saw: stack batches go through unattended, but a second bot role may now overwrite remote branches | B) Keep the early stop, fix the cause elsewhere (simplify leaves the upper PR alone, or the rebase bot handles the stack): force-push stays with one bot, needs a new small spec | C) Drop the ticket: such batches keep stopping and you unstick them by hand
+recommendation: B: it keeps overwriting remote branches confined to the one bot already trusted to do it; the stop today is safe because nothing is pushed
+research: reports/ENG-060-research-1.md
+thread: 1571981653231014079
+
+Only you can change who may overwrite a PR branch on the remote. When a stacked batch trims the lower PR, the upper PR's commits are rewritten. Today the batch stops before pushing anything, so both PRs stay consistent and you unstick it. The ticket's fix removes that stop, but then the bot pushes the lower PR and the upper push is rejected, leaving the stack half-updated and still needing you, later. Making that push succeed needs a force push.
+- A changes a rule that only the rebase bot may force-push, and touches the merging-stays-gated and rules-agree-across-agents invariants. The ticket needs a re-spec with push steps traced.
+- B withdraws the current ticket work (branch eng-060-batch-gate-recheck-simplify-rewrite, tip a5c97f5) and needs a new small spec. Stacked batches keep stopping until it lands.
+- C leaves the backlog bug open. No cost, no change.
+
+### Answer
+
+## Q64: Run a retro on ENG-051's 7 re-specs?
+kind: handoff
+blocks: ENG-051 (Auto-upgrade state in manager pass)
+options: A) Done | B) Not now
+recommendation: B: nothing waits on it, run it when you next sit at the terminal
+thread: 1571982066239799326
+
+ENG-051 (auto-upgrade state in manager pass) took 7 re-specs and 8 spec-gates before it built, over the cap-recommendation threshold. A retro would find why spec-gate kept finding new text gaps one at a time.
+Run `/code-factory:manage retro` in a terminal in the code repo (an interactive session). Nothing else waits on it; drive passes keep running without it.
+
+### Answer
