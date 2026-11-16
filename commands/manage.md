@@ -259,8 +259,9 @@ Use these sections in the message, in this order, and omit a section that would 
      that decline line ("later" as in the open rule), a `resolved: PR #<n> <file> (merged)` or
      `resolved: PR #<n> <file> (closed)` line for the PR. No other log line counts as a merge or close
      record.
-   - open: any other case, including a row still `in_review` or `awaiting_merge`, a PR reopened and
-     declined after its `(closed)` line, and a PR closed unmerged with no such line.
+   - open: any other case, including a row still `in_review` or `awaiting_merge`, a reopened PR
+     whose latest decline line is later than its `(closed)` line, and a PR closed unmerged with no
+     such line.
      `checkpoint.json` `openPRs` decides neither way.
 
    A PR with an open stale-body line and a listed decline line gets two items, one for each.
@@ -783,10 +784,12 @@ terminal pick (the retro at milestone close, a new project), a required `/code-f
 debug escalation, a cap's retro recommendation, a missing prerequisite, a `normal-shell:` or cleanup
 command. The item names the exact command and where to run it (a terminal in the code repo, or a
 shell outside Claude Code), what waits on it, and what proceeds without it; options
-`A) Done | B) Not now`. An Auto-merge decline is filed only in the pass that logs its
-`not auto-merged:` line (Auto-merge, Decline line); a decline listed again under Needs you from a line
-an earlier log holds is not part of "everything under Needs you" here. Skip one `$B list` already shows open for the same action. On an answer,
-or once its condition clears (the retro ran, `stateVersion` is current), delete it.
+`A) Done | B) Not now`. An Auto-merge decline is filed only when the session's own run log holds its
+`not auto-merged:` line (Auto-merge, Decline line), whichever pass of the session logged it; a
+decline listed under Needs you only from a line an earlier session's run log holds is not part of
+"everything under Needs you" here. Filing happens only at Final summary step 4, so a single-session
+`drive` files a decline its first pass logged at the session's end. Skip one `$B list` already shows
+open for the same action. On an answer, or once its condition clears (the retro ran, `stateVersion` is current), delete it.
 
 ### Open-PR pass
 
@@ -1109,8 +1112,9 @@ is true. Log each merge, reconcile the row per `run` step 0 (Merges), then rebas
 and wait on its checks before merging it. A PR that does not qualify keeps its current state (a draft stays a
 draft, a PR already ready for review stays ready); list it under Needs you with the reason.
 
-**Decline line**: every caller logs a PR that does not qualify as
-`needs-you: #<n> not auto-merged: <reason>`. Such a line is never open: it records the decision at
+**Decline line**: with `maxMergeRisk` set, every caller logs a PR that does not qualify as
+`needs-you: #<n> not auto-merged: <reason>`. With it empty, no PR qualifies, and no caller logs a
+decline line or files a handoff item for one. Such a line is never open: it records the decision at
 that moment, no caller reads it as a human-stop or an open `needs-you:` line, and every later
 Auto-merge consideration of the PR re-checks the conditions. Any other `needs-you:` line on the PR (a
 human-stop, an open stale-body line, an owner decision) still blocks it.
@@ -1134,7 +1138,10 @@ Repeat rule: two reasons are the same when their class is the same; the head SHA
 bound, an exit code, and the detail's wording are ignored, so a push alone is not a new reason. Log a
 decline line for a PR only when the latest decline line for that PR in any run log of the project
 (`$PROJECT_DIR/reports/run-*.md`, "later" as in the open rule, Stale PR body) has a different class,
-or none exists; a decline line whose class cannot be read counts as a different class. Whether a
+or none exists; a decline line whose class cannot be read counts as a different class. A
+`resolved: PR #<n> <file> (merged)` or `(closed)` line for the PR later than its latest decline line
+counts as none existing, so a PR closed and reopened logs a line on its first decline after the
+reopen even with the class unchanged. Whether a
 decline becomes a handoff item is decided by Handoffs (Mode: `drive`).
 
 When the permission check denies `gh pr ready`, `gh pr merge`, or `checks-evidence.sh`, stop merging, log an `issue:`, and
@@ -1177,8 +1184,8 @@ Match the interval to CI duration (default 60s). When it exits:
     tech-lead update push (Batch gate); restart babysitting from that push, on the pushed head.
   - ESCALATE otherwise: stop and surface it to the user.
 
-On GREEN, merge the PR if it qualifies under Auto-merge, or log its decline per Auto-merge (Decline
-line) if it does not. Never merge or un-draft outside Auto-merge.
+On GREEN, with `autoMerge.maxMergeRisk` set, merge the PR if it qualifies under Auto-merge, or log
+its decline per Auto-merge (Decline line) if it does not. Never merge or un-draft outside Auto-merge.
 
 ## Mode: `retro`
 

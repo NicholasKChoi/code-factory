@@ -7,9 +7,11 @@
   reason starts with a cause class (`risk`, `gate`, `stale-body`, `stack`, `no-head`, `no-green`,
   `checks-pending`, `checks-failed`). Such a line is never an open stop, so a later Auto-merge
   re-checks the PR; Batch gate and babysit used to log free-form lines that read as open stops which
-  nothing closed. A new line is logged only when the class differs from the PR's latest
-  decline line; a drive files a handoff item only in the pass that logs the line; the Final summary
-  lists each PR's latest decline line once, only while the PR is open.
+  nothing closed. A decline line is logged only with `autoMerge.maxMergeRisk` set, and only when
+  the class differs from the PR's latest decline line or a later `resolved: ... (merged|closed)`
+  line follows that line; a drive files a handoff item for a decline only when the session's run log
+  holds its line; the Final summary lists each PR's latest decline line once, only while the PR is
+  open.
 - `commands/manage.md` Final summary now places the handoff filing of a drive pass with `questionBoard`
   true between building the message and the `ended` line. Filed handoff items used to have no place in
   the mode-end order and could land after the state commit, uncommitted. The message is amended with
