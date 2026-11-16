@@ -7,6 +7,11 @@
 - `commands/manage.md` Stale PR body: a failed body retry now logs its `needs-you:` line only when no run log
   holds an open retry-failed line for that PR and file, under one once-per-file rule shared with the
   head-moved line, instead of at every check point. The file still stays and still blocks Auto-merge.
+- The implementer and docs agents now guard their `checkout.sh task` call with the own-commit check
+  the manager already ran: a pre-call tip and patch-id list, compared after the call, ending the run
+  as `blocked` when the sync changed the task's own commits. The definition moved to
+  `references/common.md` Checkouts (skipped for a new checkout, one without `origin/<branch>`, or an
+  unmoved tip); `commands/manage.md` keeps only the manager's extra skip and human-stop.
 
 - `checkout.sh task` now rebases a task branch's local-only commits onto a moved `origin/<branch>`
   (dropping commits patch-identical to one on origin) instead of exiting 4, but only when a replay

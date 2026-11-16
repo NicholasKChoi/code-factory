@@ -43,6 +43,10 @@ path it prints. `<base>` is `origin/<baseBranch>` for a root task, or the depend
 manager names. A non-zero exit stops the task: report `blocked` with the script's message (common.md
 Checkouts; exit 3 means `<base>` resolves nowhere).
 
+Take the pre-call record before the call and run the own-commit check after it, as common.md
+Checkouts defines. A failed check ends the run as `blocked`, reported like the non-zero-exit stop
+above, with a message naming the branch, the pre-call tip, and that the sync changed its own commits.
+
 ## Implement
 
 - Exactly one ticket. Bugs outside scope go in your report under Out-of-scope findings.
