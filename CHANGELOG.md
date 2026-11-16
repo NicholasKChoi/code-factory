@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- A Bug whose fix is prompt prose only now has a defined substitute for the base-failing regression
+  test: Context says the change is prose only, the criterion names a concrete scenario and the
+  behavior the corrected prose must produce, the implementer's report quotes the base prose (file and
+  base SHA) and the changed prose (read with `git show`, no `regress-<id>` scratch checkout), and
+  review files a `test` finding for a missing or non-discriminating record. A Bug with runnable code
+  still needs the failing test. Edits in `templates/ticket.md`, `agents/ticket.md`,
+  `agents/implementer.md`, `agents/review.md`, and `commands/manage.md`.
+
 - A tech-lead push rejected as non-fast-forward no longer leaves update PRs pushed earlier in the
   run with their old body and merge risk: before reporting, tech-lead rewrites each one's body from
   the current diff. A failed rewrite is saved to `reports/pr-<n>-stale-body-<k>.md`; while that file

@@ -91,7 +91,11 @@ By ticket Type:
 
 - **Bug**: the implementer's report records the regression test failing at the base on the
   assertion that names the bug. A missing record, or a failure from setup or another assertion, is a
-  `test` finding. The fix lands at the cause the ticket's Context names, not where the symptom shows.
+  `test` finding. For a prose-only Bug (Context says the change is prompt prose only), the record is
+  instead the scenario, the base prose quoted with its file and the base SHA, and the changed prose
+  quoted; a missing record, or quoted base prose that already gives the right behavior, is a `test`
+  finding. A Bug with any runnable code in the fix still needs the failing regression test. The fix
+  lands at the cause the ticket's Context names, not where the symptom shows.
 - **Chore**: no behavior the owner sees changes and no pre-existing test assertion changes (setup,
   names, and structure may). Either one is a `contract` finding; when the change cannot be made
   without it, NEEDS_SPEC: it is not a Chore. acceptance-test does not run on a Chore, so this check

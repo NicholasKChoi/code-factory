@@ -75,6 +75,12 @@ confirm it fails on the assertion that names the bug, then
 `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" regress-<id>` (a failed remove
 is deferred cleanup). A non-zero exit from `scratch` is reported as `blocked` with its message.
 
+On a prose-only Bug (Context says the change is prompt prose only; no script, migration, or code a
+test can run), create no `regress-<id>` scratch checkout. Read the base prose with
+`git show <base>:<path>` and confirm it gives the wrong behavior for the scenario the criterion
+names, and that your changed prose gives the right one. If the base prose already gives the right
+behavior, report `needs_spec`. A Bug with any runnable code in the fix keeps the steps above.
+
 ## Clean before handoff
 
 If the `LSP` tool is available, use it to navigate (definitions, references, callers) before you change a
@@ -112,6 +118,8 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
 - Pinned outputs: each value a test pins because the ticket said to pin what the engine returns,
   with the test name and the inputs that produce it.
 - Bug ticket: the regression test, the base SHA, the command, and the assertion that failed there.
+  For a prose-only Bug: the scenario, the base prose quoted with its file and the base SHA, and the
+  changed prose quoted.
 - Mutation checks: per test, the break you made (`file:line`), the assertion that failed, and
   confirmation it was undone.
 - Codegen, build, lint results; any stage you could not reproduce.
