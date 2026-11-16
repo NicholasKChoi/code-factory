@@ -88,6 +88,27 @@ move between checkouts by local fetch and stay off origin until tech-lead pushes
   as `blocked`, or as your role's BLOCKER-style verdict, with the script's message; for 5, the message
   points at `/code-factory:upgrade`.
 - A `checkout.sh remove` that fails is deferred cleanup, not an `issue:`; note the path and continue.
+- **Own-commit check**: `checkout.sh task` on an existing checkout can rebase the branch's local-only
+  commits onto a moved `origin/<branch>`, which rewrites or drops them. An agent that makes the call
+  guards it:
+  - **Pre-call record**, taken in the task checkout before the call: the branch tip
+    (`git -C <task checkout> rev-parse <branch>`) and the own-commit list, against the checkout's
+    `origin/<branch>` as it stands before the call fetches.
+  - **Own-commit list**: the ordered patch-ids of `origin/<branch>..<branch>`, the first field of each
+    line that
+    `set -o pipefail && git -C <task checkout> log -p --reverse origin/<branch>..<branch> | git patch-id --stable`
+    prints.
+  - **Check**: after the call, take the list again against the fetched `origin/<branch>` and compare.
+    Equal lists pass. Unequal lists (a commit changed, dropped, or added), or a failed command while
+    taking either list, fail. Both lists read only refs the checkout holds, so the pre-call tip need
+    not stay reachable.
+  - **Skips**: no pre-call record and no check when the checkout did not exist before the call, or
+    existed without an `origin/<branch>` ref (the script replays only onto an `origin/<branch>` the
+    checkout held before the call, so no local commit can be rewritten then). No check when the
+    post-call tip equals the pre-call tip. A list command can fail the check only when
+    `origin/<branch>` existed before the call.
+  - A patch-id also hashes the context lines, so a rebase onto a base that changed lines next to a
+    task's hunks changes the list without a conflict; that failure is expected and fail-safe.
 - Never use bare `git stash`. A stash dies with its checkout when `checkout.sh remove` deletes it;
   commit instead.
 

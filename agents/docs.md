@@ -31,6 +31,11 @@ Run it on the first pass and on rework alike: it creates the task checkout at
 path it prints. `<base>` is the base the manager names, `origin/<baseBranch>` for a root task. A
 non-zero exit stops the task: report `blocked` with the script's message (common.md Checkouts).
 
+Take the pre-call record before the call and run the own-commit check after it, as common.md
+Checkouts defines (skipped when the checkout is new, has no `origin/<branch>`, or the tip did not
+move). A failed check ends the run as `blocked`, reported like the non-zero-exit stop above, with a
+message naming the branch, the pre-call tip, and that the sync changed its own commits.
+
 ## Write
 
 - Change only docs: Markdown, reference pages, doc comments the ticket names, and generated API

@@ -772,10 +772,9 @@ help either.
    checkout still holds, or a branch rewritten locally (a rebase) while `origin/<branch>` stayed put;
    when this call's fetch did not move `origin/<branch>`, the stop's message says so and names both
    possible causes: a local rewrite, or an earlier call that fetched an origin move and stopped before
-   reconciling. Before each call, take the task's **pre-call record** in its task checkout: the branch tip
-   (the pre-sync tip, `git -C <task checkout> rev-parse <branch>`) and its own-commit list (below),
-   taken against the checkout's `origin/<branch>` as it stands before the call fetches. Run the
-   own-commit check right after the call, before the next task's sync. Everything below decides on
+   reconciling. Before each call, take the task's pre-call record, and run the own-commit check
+   right after the call, before the next task's sync, as `references/common.md` Checkouts defines
+   them (the pre-call tip is the pre-sync tip). Everything below decides on
    the post-sync tips: a task whose tip now equals its PR's recorded head (every local commit
    dropped as patch-identical to one on origin) is skipped by the skip rule, and a changed tip is recorded as the
    row's branch tip. After a sync moves a tip only tests re-run (the suite, step 3); no review or
@@ -785,19 +784,11 @@ help either.
    goes under Needs you (filed on the board when `questionBoard` is true). Every candidate that
    depends on it, directly or through another candidate, is not synced and leaves the batch this
    pass, staying `tested`.
-   **Own-commit list**: the ordered patch-ids of the commits in `origin/<branch>..<branch>` in the
-   task checkout, the local commits a replay carries: the first field of each line that
-   `set -o pipefail && git -C <task checkout> log -p --reverse origin/<branch>..<branch> | git patch-id --stable`
-   prints. **Own-commit check**: compare the list from the pre-call record with the list taken after
-   the call (against the fetched `origin/<branch>`). Both read only refs the task checkout holds, so
-   the pre-sync tip need not stay reachable. Skip the check when the post-sync tip equals the
-   pre-sync tip or the PR's recorded head. Equal lists keep the task in the batch. Unequal lists (a
-   commit changed, dropped, or added), or a failed command while taking either list, are a
+   **Own-commit check** additions: besides the generic skips, skip the check when the post-sync tip
+   equals the PR's recorded head. Equal lists keep the task in the batch. A failed check is a
    human-stop: the task stays `tested`, leaves the batch, nothing is pushed for it, and it goes under
    Needs you naming the branch and that the sync changed its own commits; its dependents leave the
-   batch as for a stopped sync. A patch-id also hashes the context lines, so a rebase onto a base
-   that changed lines next to a task's hunks changes its list without a conflict; that human-stop is
-   expected and fail-safe.
+   batch as for a stopped sync.
    A task whose row has no PR joins as
    **new**. A task whose row has an open PR joins as an **update** when its branch tip
    (`git -C <task checkout> rev-parse <branch>`) differs from that PR's recorded head (below), and is
@@ -858,8 +849,8 @@ help either.
    rerun the suite once, then log an `issue:` and put it under Needs you. No PRs on a red suite.
    A runtime mismatch under Environment goes under Needs you with the install command; it does not
    block the batch.
-4. **Tech-lead**: first **re-check** each update task, bottom-up: take a fresh pre-call record (tip
-   and own-commit list, as in step 1), then run `checkout.sh task "$PROJECT_DIR" <branch>` again. A
+4. **Tech-lead**: first **re-check** each update task, bottom-up: take a fresh pre-call record
+   (as in step 1), then run `checkout.sh task "$PROJECT_DIR" <branch>` again. A
    **move** is an `updated` output line, or a printed tip that differs from the tip the suite ran on
    for that branch. No move: launch tech-lead. When the only moved task is the top of the batch's
    stack and its own-commit check (against this pre-call record) passes, re-run the suite once on the
