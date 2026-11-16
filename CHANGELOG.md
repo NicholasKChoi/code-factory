@@ -7,6 +7,9 @@
   `$L release`, return the message. The commit used to sit at the `ended` line, ahead of the sweep's
   `resolved:` lines and the board check's routing, which stayed uncommitted until the next commit. A
   failed mode-end commit adds a Needs you item and a Factory issues bullet to the built message.
+- `commands/manage.md` Auto-merge and the open-PR pass step 5 no longer say a PR that does not qualify "stays draft". The
+  factory leaves it in its current state: a draft stays a draft, and a PR already ready for review (an
+  `awaiting_merge` row under `humanReviewSignal: undraft`) stays ready. Qualification conditions are unchanged.
 - New `scripts/next.sh <PROJECT_DIR>` computes `next` step 2's file-decidable picks (a live milestone
   step record, RCAs, `(debug)` items, due discovery, tagged standalone/docs items, standalone rows in a
   gate status) and prints `pick:`, `why:`, and `forced:`. `commands/manage.md` Mode `next` now starts
