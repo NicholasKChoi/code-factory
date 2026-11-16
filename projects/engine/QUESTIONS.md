@@ -64,19 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q39
-
-## Q33: Triage: Backlog triage skipped in drive passes (#49)
-kind: decision
-blocks: none
-options: A) standalone bug | B) standalone chore | C) debug | D) milestone | E) docs | F) drop
-recommendation: standalone bug: standard
-research: discovery/standalone-2026-11-15-2.md
-thread: 1571666804739150005
-
-Discovery found this backlog item (see BACKLOG.md and discovery/standalone-2026-11-15-2.md).
-
-### Answer
+next: Q40
 
 ## Q37: Merge #55-#62 from a normal shell (classifier blocked the merge)
 kind: handoff
@@ -84,12 +72,14 @@ blocks: ENG-014 (Test that only standalone can be due early), ENG-016 (checkout.
 options: A) Done | B) Not now
 recommendation: A: owner approved; CI green
 thread: 1571667834411421857
+answered: 2026-11-16T02:13Z discord
 
 Merge PRs #55-#62: owner said "Just merge" on the board; gh pr ready/merge was blocked by the auto-mode classifier after #54 merged. Run from a normal shell:
 - for n in 55 56 57 58 59 60 61 62; do gh pr ready $n && gh pr merge $n --squash --admin; done
 Expect CHANGELOG.md conflicts after the first merges; rebase the PR branch if one appears. Q32 answered "Just merge"; delete Q32 once merged.
 
 ### Answer
+Try it again
 
 ## Q38: ENG-027: for a milestone issue covered by several tickets, who carries Fixes #n?
 kind: decision
@@ -98,8 +88,23 @@ options: A) Every ticket naming the issue: issue may close when the first PR mer
 recommendation: B: closes only when the work is done
 research: none
 thread: 1571668254177497210
+answered: 2026-11-16T02:13Z discord
 
 ENG-027 (close source GitHub issue on merge) adds Fixes #<n> to PR bodies. GitHub closes an issue when a PR merges into the default branch.
 - Standalone tickets never stack, so only milestone tickets covering one issue matter.
+
+### Answer
+B) Only the last ticket: issue closes at the end, needs ordering knowledge
+
+## Q39: Triage: init offers gh PR/merge allow rules (#64)
+kind: decision
+blocks: none
+options: A) standalone bug | B) standalone chore | C) debug | D) milestone | E) docs | F) drop (already doing it by hand)
+recommendation: B: no visible behavior change; drop if your uncommitted edits cover it
+research: discovery/standalone-2026-11-15-3.md
+thread: 1571710023619575979
+
+Discovery found GitHub #64 (init should offer gh PR and merge allow rules). Your main checkout already has uncommitted edits to allow.sh, init.md, upgrade.md, manage.md that look like this work, so you may be doing it by hand.
+- Report: discovery/standalone-2026-11-15-3.md
 
 ### Answer
