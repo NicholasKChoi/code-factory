@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `commands/manage.md` Batch gate step 1 now sets a `tested` task whose branch tip equals its open
+  PR's recorded head to `in_review` at once, with no push and no gate agent, when each dependency is
+  `integrated`, a `tested` task of the same group, or `in_review`/`awaiting_merge` at its recorded
+  head. Before, the task was skipped but stayed `tested`, so `run` kept re-entering an empty batch.
+  Skips are decided bottom-up, a group of only skipped tasks runs no simplify, suite, tech-lead, or
+  auto-merge, and step 4's human-stops cover batch members only.
+
 - `agents/tech-lead.md` Issue line no longer counts `discarded` or `superseded` tickets when choosing which PR carries `Fixes #<n>`, so a dropped sibling that depends on the shipping ticket no longer leaves the issue open. Status is read from the graph row, then the `ARCHIVE.md` row; a ticket with neither is live.
 - `commands/manage.md` run step 0.4 removes the `checkpoint.json` `openPRs` entry (`headSha`, `rerunTally`) of each PR step 0.2 found merged, so `openPRs` no longer accumulates merged PRs.
 - `commands/manage.md` run step 0.2 (Merges) removes a merged PR's `checkpoint.json` `openPRs` entry (`headSha`, `rerunTally`) when its row goes to `integrated`, and the recorded PR head is never filled for a merged PR.
