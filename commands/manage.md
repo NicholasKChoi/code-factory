@@ -171,15 +171,17 @@ them in chat and a drive pass leaves them. Intake never waits on an answer. Wher
 - `discover` (picked or named): at `${CLAUDE_PLUGIN_ROOT}/pipelines/discovery.md` step 4, after the
   scanners filed their items, so the new items reach the board the same pass.
 - `milestone <id>`, `debug`, or `retro` picked by `next`: right after the lock, before the mode's own
-  steps. Named `milestone <id>`: at stage `0 criteria` when it starts a milestone, and otherwise
-  never. Named `debug` or `retro`: never.
+  steps, except a drive's terminal `retro` (next bullet). Named `milestone <id>`: at stage
+  `0 criteria` when it starts a milestone, and otherwise never. Named `debug` or `retro`: never.
 - A drive's terminal pick that holds the drive lock (`retro` at milestone close, a `new milestone`
-  stop): before the drive ends. A pick that takes no lock (`next`'s "no active milestone" stop, a
-  drive's `no milestone` terminal) does none.
+  stop): before the drive ends. For the terminal `retro` with open-PR pass candidates (Mode:
+  `drive`, Open-PR pass), that is after the pass's reconcile, once. A pick that takes no lock
+  (`next`'s "no active milestone" stop, a drive's `no milestone` terminal) does none.
 
-A pick other than `run` gets intake only, not `run`'s reconcile. A pass whose pick changes mid-pass
-(`milestone M1 -> run`) still does intake once, and milestone stage 0 files no second question for an
-item that intake already filed or tagged in this pass.
+A pick other than `run` gets intake only, not `run`'s reconcile. The one exception is a drive's
+terminal `retro` with open-PR pass candidates: it runs `run`'s reconcile first, then intake once. A
+pass whose pick changes mid-pass (`milestone M1 -> run`) still does intake once, and milestone stage 0
+files no second question for an item that intake already filed or tagged in this pass.
 
 A pass that does intake and keeps a run log appends one line per pass, even when no item was
 untagged: `triage: found <n> untagged, tagged <t>, filed <f>, asked <a>, left <l>`, where `left`
@@ -620,13 +622,13 @@ pipeline has any.
    - No active milestone: take no lock, say so, point the owner at `/code-factory:manage <new slug>` or
      adding a milestone to `MILESTONES.md`, and stop.
    - No graph row has `milestone=<id>`: `retro` when the previous milestone has every criterion
-     `done` and `retro.lastRun` predates its last row reaching `integrated`; otherwise `milestone <id>`
-     from stage 0.
+     `done` and `retro.lastRun` predates its last row reaching `integrated` (in a drive, after the
+     open-PR pass, Mode: `drive`); otherwise `milestone <id>` from stage 0.
    - Any row of the milestone is in a gate-eligible status, or a `tested` batch is pending: `run`.
    - A `code` criterion has no covering ticket: `milestone <id>`, starting at stage `2 plan` when
      `design/<id>.md` exists, else `1 design`.
    - Every criterion is `done`, and `retro.lastRun` predates the last row reaching `integrated`:
-     `retro`.
+     `retro` (in a drive, after the open-PR pass, Mode: `drive`).
    - Otherwise: `run` (its reconcile picks up merges; the drained report names what waits on a
      human: open PRs, `ops`/`evidence` criteria, board items).
 3. Take the lock under the chosen mode's name and follow that mode exactly, as if it had been asked
@@ -694,13 +696,17 @@ would run ends the drive: its `drive` column (Pipelines) says `interactive`, or 
 | `milestone <id>` resuming `checkpoint.json` `milestone` | its recorded stage | runs |
 | `milestone <id>` covering a `code` criterion of a milestone that already has graph rows | `1 design` or `2 plan` | runs |
 | `milestone <id>` for a milestone with no graph rows and no `checkpoint.json` record (starting it) | `0 criteria` (`board`) | `questionBoard` true: runs; false: terminal: **new milestone** |
-| `retro` (every criterion `done`) | retro (`interactive`) | terminal: **milestone close** |
+| `retro`, from either `next` step 2 `retro` branch (every criterion `done`, or no graph row for the active milestone while the previous one's retro is due) | retro (`interactive`) | the open-PR pass (below), then terminal: **milestone close** |
 | no milestone in `MILESTONES.md` | milestone `project` (`interactive`) | terminal: **no milestone** |
 
 So a drive takes a milestone from its criteria through design, plan, tickets, and questions, then
 through the gates, and stops when the milestone closes: the retro and its proposals stay with the
-owner, because they change the engine and the repo profile. With `questionBoard` true, a drive starts
-the next milestone itself: stage 0 files the criteria confirmation, the pass drains, and the owner's
+owner, because they change the engine and the repo profile. `retro` is terminal only for the
+milestone pipeline: gate-eligible standalone, docs, and debug work still runs while a retro is
+pending (`next` picks it as `run` or `debug` before `retro`), open standalone and docs PRs are
+reconciled and auto-merged by the open-PR pass, and the next milestone does not start before the
+retro. With `questionBoard` true, a drive starts the next milestone itself: stage 0 files the
+criteria confirmation, the pass drains, and the owner's
 answer resumes it at design. With `questionBoard` false, it stops before a milestone starts. Inside a drive, `milestone` follows the drive
 rules for questions (Question board): it files every question of its stage, records them in
 `milestone.waiting`, and the pass ends instead of returning to the user. A step whose `waiting`
@@ -731,6 +737,54 @@ exact command and where to run it (a terminal in the code repo, or a shell outsi
 what waits on it, and what proceeds without it; options `A) Done | B) Not now`. Skip one `$B list`
 already shows open for the same action. On an answer, or once its condition clears (the retro ran,
 `stateVersion` is current), delete it.
+
+### Open-PR pass
+
+A drive pass (single-session `drive`, `drive once`, and so each `drive-loop.sh` pass) whose `next`
+step 2 pick is `retro`, from either `retro` branch, runs this pass under the drive lock the pick
+holds, then ends on **milestone close**. An interactive `next` that picks `retro` does not: it runs
+the retro in the session, and the owner's next `next` or `run` reconciles.
+
+Candidates are the graph rows with `milestone=none` that are `in_review` or `awaiting_merge`.
+Milestone rows are never candidates, so this pass never auto-merges a milestone PR. `checkpoint.json`
+`openPRs` is read only for a candidate's recorded head (`openPRs.<PR>.headSha`, Recorded PR head);
+it does not make a row a candidate. With no candidate, the pass is intake, then the end on
+**milestone close**. With one or more, in order:
+
+1. **Reconcile**: `run` step 0, 0.1 to 0.4, exactly as `run` does it, over every tracked PR. A
+   milestone PR found merged is recorded as in any `run`; that starts no milestone stage and runs no
+   gate.
+2. **Skip in-flight babysitting**: within a single-session `drive`, a candidate whose babysitting
+   started earlier in this session and has not returned its verdict is skipped, with
+   `open-pr: #<n> skipped (babysit in flight)` logged; babysit's own GREEN merges it under
+   Auto-merge. A `drive once` or `drive-loop.sh` pass is a new session, so it skips none.
+3. **Auto-merge** each other candidate still open, under the unchanged Auto-merge conditions, reading
+   the evidence for a PR opened in an earlier pass from:
+   - merge risk: the tech-lead merge risk in the PR body;
+   - gates and human-stops: the row's status, the ticket, and the project's run logs
+     (`reports/run-*.md`), with open `needs-you:` lines judged per the open rule (Stale PR body);
+   - stale body: the Stale PR body check point Auto-merge already includes;
+   - stack: a standalone or docs PR never stacks (Graph), so it bases on the base branch with
+     no PR below it;
+   - checks, with `requireChecks` true: a `ci-wait.sh` exit 0 on the PR's current head, the recorded
+     head. Either a run log (`reports/run-*.md`) holds a babysit GREEN line for that PR at that head
+     (Mode: `babysit`), or this pass runs `ci-wait.sh` in the foreground, bounded at 5 minutes:
+     `timeout 300 bash "${CLAUDE_PLUGIN_ROOT}/scripts/ci-wait.sh" <host>/<repo> <PR> 30`, with the
+     Bash tool timeout set to match. Exit 124 (checks still pending at the bound) or any other
+     non-zero exit means the PR does not qualify this pass; a later pass checks it again.
+
+   Launch no babysitter and run no gate from this pass.
+4. **Merged**: a candidate that merges is reconciled per `run` step 0 (Merges): its row turns
+   `integrated`, its `openPRs` entry is removed, and its `On merge` items are applied. No Rebases
+   step follows, since no PR stacks on a standalone or docs PR.
+5. **Not qualified**: a candidate that does not qualify stays as it is (a draft stays draft) and goes
+   under Needs you with its reason, as Auto-merge requires; with `questionBoard` true it becomes a
+   handoff item only where Handoffs says so. The drive still ends on **milestone close**.
+6. **Intake**: Backlog intake, once, after the reconcile.
+7. **End**: the pick is not re-evaluated after the reconcile, even when 0.1 added a row. The pass
+   ends on **milestone close** with the same `ended` line, final summary, and retro handoff as a pass
+   with no candidate. The next milestone still does not start before the retro, and the retro still
+   never runs inside a drive pass.
 
 ### Fresh-session loop
 
@@ -969,6 +1023,9 @@ points, passes, and sessions add no duplicate while the file stays. A failure af
 
 ### Auto-merge
 
+Three callers consider PRs here: Batch gate step 5 (the PRs that batch opened), babysit GREEN, and
+the open-PR pass (Mode: `drive`) for open standalone and docs PRs before a drive's terminal `retro`.
+
 With `autoMerge.maxMergeRisk` empty, the factory never merges or un-drafts. Otherwise a PR qualifies
 when all of these hold:
 
@@ -1013,7 +1070,8 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/ci-wait.sh" <host>/<repo> <PR> <interval>   
 
 Match the interval to CI duration (default 60s). When it exits:
 
-- Exit 0: GREEN. Record it, move to the next PR up the stack.
+- Exit 0: GREEN. Record it in the run log as `#<PR> babysit: GREEN at <SHA>`, with the PR's
+  recorded head (`openPRs.<PR>.headSha`), and move to the next PR up the stack.
 - Anything else: launch one `code-factory:babysitter` with `FACTORY_DIR`,
   `PROJECT_DIR`, the PR, the expected head SHA (`checkpoint.json` `openPRs.<PR>.headSha`, Batch
   gate), and `checkpoint.json` `openPRs.<PR>.rerunTally`. On its verdict:

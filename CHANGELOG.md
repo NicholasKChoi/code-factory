@@ -6,6 +6,14 @@
   sweep (a `resolved:` line for each open stale-body line whose file the owner deleted), so Needs you no
   longer lists an item the owner handled after the session's last check point. The sweep retries no PATCH,
   deletes no file, and logs no `needs-you:` line; a line whose file still exists is still listed.
+- `commands/manage.md` Mode: `drive`: a drive pass that picks `retro` (from either `next` step 2
+  `retro` branch) now runs an open-PR pass before it ends on milestone close: with any
+  `milestone=none` row `in_review` or `awaiting_merge`, it runs `run`'s step 0 reconcile, then
+  Auto-merge over those rows (checks read from a logged babysit GREEN at the current head or a
+  `ci-wait.sh` run bounded at 5 minutes), then intake once. Before, open standalone and docs PRs sat
+  unmerged until the owner ran the retro. Babysit's GREEN log line now names the head SHA.
+  `pipelines/retro.md` and `docs/guide.md` state that a pending retro blocks only the milestone
+  pipeline.
 - tech-lead and rebase now name PROJECT.md `stackMarker` as the source of the stack-footer marker;
   rebase reads that one field from `$PROJECT_DIR/PROJECT.md` for footer bookkeeping.
 - `commands/manage.md` Stale PR body: a failed body retry now logs its `needs-you:` line only when no run log
