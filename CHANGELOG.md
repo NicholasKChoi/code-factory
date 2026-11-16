@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `commands/manage.md` Final summary now places the handoff filing of a drive pass with `questionBoard`
+  true between building the message and the `ended` line. Filed handoff items used to have no place in
+  the mode-end order and could land after the state commit, uncommitted. The message is amended with
+  each filed `Q<n>`; a failed filing is logged as an `issue:` line before `ended` and the item stays
+  under Needs you.
 - `commands/manage.md` Final summary now states the mode-end order for `run`, `drive`, and `babysit`:
   closing board check, stale-body sweep, build the message, `ended` line, state commit and push,
   `$L release`, return the message. The commit used to sit at the `ended` line, ahead of the sweep's
