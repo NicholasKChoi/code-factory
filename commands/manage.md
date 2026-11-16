@@ -23,6 +23,22 @@ PROJECT_DIR="$FACTORY_DIR/projects/<slug>"
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/state-version.sh" "$FACTORY_DIR"
 ```
 
+When that first call is denied or exits other than 0 or 1, the state version is unknown and the pass
+fails closed; a denied call or an empty result never reads as current. `status` reports the outcome
+below in place of a version and goes on with the rest of its read-only report. Every other mode runs
+no auto-upgrade, no mode work, and no New project pipeline, and takes no lock; no lock is held yet,
+so there is nothing to release. The outcome:
+
+- a denied call: the item is plain `allow.sh`, the command the Fallback's denied-call bullet gives;
+- exit 2 (`no REPO.md in <dir>`): New project's missing-`REPO.md` rule decides, whether or not
+  `$PROJECT_DIR` exists;
+- any other nonzero exit: the item names the script's printed message.
+
+For a denied call or another nonzero exit, under `claude -p`, file the item as a handoff when
+`questionBoard` is true (Mode: `drive`, Handoffs), then end with `blocked: state version check failed`;
+with `questionBoard` false, file nothing, end with the same line, and put the item in the final
+output. In an interactive session, tell the user the item and stop.
+
 When `state-version.sh` exits 1, the state is older than the plugin. `status` only reports it. In
 every other mode, when `REPO.md` `upgrade.auto` is true and `$PROJECT_DIR` exists, run the
 auto-upgrade below first; otherwise, or when it leaves migrations pending, follow the fallback.
@@ -68,7 +84,8 @@ summary. The item names what stopped the auto-upgrade:
 - a migration stop: the migration left and, for an exit 3, the printed `normal-shell:` command;
 - a denied `.sh` migration: that file, to run with `/code-factory:upgrade` from a normal shell (no
   allow rule covers migrations);
-- a denied `upgrade-plan.sh` or `state-version.sh` call: plain `allow.sh`, which adds their rules,
+- a denied `upgrade-plan.sh` or `state-version.sh` call, Load state's first `state-version.sh` call
+  included: plain `allow.sh`, which adds their rules,
   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh" "$(git rev-parse --show-toplevel)"` (init.md
   Permissions);
 - the repo guard: each other holder's project, mode, and phase;
@@ -76,9 +93,10 @@ summary. The item names what stopped the auto-upgrade:
 
 ### New project
 
-When `$PROJECT_DIR` does not exist: with `$FACTORY_DIR/REPO.md` missing, tell the user to run
-`/code-factory:init` and stop. Under `claude -p`, end with `blocked: new project needs an
-interactive session`. Otherwise ignore any mode word, and run the milestone pipeline's stage
+With `$FACTORY_DIR/REPO.md` missing (Load state's `state-version.sh` exit 2), whether or not
+`$PROJECT_DIR` exists, every mode but `status` tells the user to run `/code-factory:init` and stops.
+Under `claude -p`, end with `blocked: new project needs an interactive session`. Otherwise, when
+`$PROJECT_DIR` does not exist, ignore any mode word, and run the milestone pipeline's stage
 `project` (`${CLAUDE_PLUGIN_ROOT}/pipelines/milestone.md`), which takes the lock once it has
 scaffolded, then stage `0 criteria` for M1 in this session. With `questionBoard` true the owner can
 leave once stage 0 files the criteria confirmation; with `driveOnAnswer` the answer carries M1 on.
@@ -827,9 +845,11 @@ A pass with no state change and no eligible work is drained. Never loop on an un
 **Handoffs**: a headless pass's Needs you lands only in the drive log, which the owner on a phone
 never sees. So in a drive pass with `questionBoard` true, everything under Needs you that the board
 does not already carry is filed as a `kind=handoff` item, at the step Final summary gives for it,
-or, for a required upgrade left pending while loading state, at once before the pass stops (Load
-state): a terminal pick (the retro at milestone close, a new project), a required
-`/code-factory:upgrade` (naming what stopped the auto-upgrade, Load state Fallback), a
+or, for a required upgrade left pending or a failed first `state-version.sh` call while loading
+state, at once before the pass stops (Load state): a terminal pick (the retro at milestone close, a
+new project), a required `/code-factory:upgrade` (naming what stopped the auto-upgrade, Load state
+Fallback), a failed first `state-version.sh` call (plain `allow.sh` or the script's message, Load
+state), a
 debug escalation, a cap's retro recommendation, a missing prerequisite, a `normal-shell:` or cleanup
 command. The item names the exact command and where to run it (a terminal in the code repo, or a
 shell outside Claude Code), what waits on it, and what proceeds without it; options
