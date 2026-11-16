@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- tech-lead and rebase now name PROJECT.md `stackMarker` as the source of the stack-footer marker;
+  rebase reads that one field from `$PROJECT_DIR/PROJECT.md` for footer bookkeeping.
 - `checkout.sh task` now rebases a task branch's local-only commits onto a moved `origin/<branch>`
   (dropping commits patch-identical to one on origin) instead of exiting 4, but only when a replay
   guard passes: the checkout held an `origin/<branch>` before the call's fetch, the branch descends

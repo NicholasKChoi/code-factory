@@ -122,7 +122,8 @@ its old head. "no PRs opened" covers that.
    included.
 6. Write the stack footer below into each PR body you write or edit. It lists every open PR in that
    PR's dependency stack, read from the graph rows (the `pr` cells of the task's dependency chain and
-   of the tasks stacked on it), not only the PRs of this batch.
+   of the tasks stacked on it), not only the PRs of this batch. The marker text in
+   `<!-- <stackMarker> -->` is `stackMarker` from `$PROJECT_DIR/PROJECT.md` (REPO.md has no such field).
 
 ### PR body
 
