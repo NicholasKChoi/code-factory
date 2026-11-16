@@ -34,5 +34,5 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-025 | Extend the REPO.md engine-prompts trace item to inputs a launch does not provide | none | none | | low | | | | | discarded | | | tickets/ENG-025-repo-md-trace-launch-inputs.md |
 | ENG-027 | Close source GitHub issue when the fix merges | none | none | | standard | | | eng-027-close-source-issue-on-merge | 8415a7133f16aa8228a0b47992281f9259d95883 | integrated | | 65 | tickets/ENG-027-close-source-issue-on-merge.md |
 | ENG-028 | init warns when autoMerge requires checks and no CI exists | none | none | | low | | | eng-028-init-warn-automerge-no-ci | 60cc47a | integrated | | 63 | tickets/ENG-028-init-warn-automerge-no-ci.md |
-| ENG-029 | Name the suite unit log location in agents/suite.md | none | none | | low | | | | | draft | | | tickets/ENG-029-suite-log-location.md |
-| ENG-030 | Run backlog triage in every drive pass | none | none | | standard | | | | | draft | | | tickets/ENG-030-drive-triage-skipped.md |
+| ENG-029 | Name the suite unit log location in agents/suite.md | none | none | | low | | | eng-029-suite-log-location | 44889efd2cd69aa47380e92798a4f19b8e6193a3 | integrated | | 69 | tickets/ENG-029-suite-log-location.md |
+| ENG-030 | Run backlog triage in every drive pass | none | none | | standard | | | eng-030-drive-triage-every-pass | 0d207b47cb53c1da7b6c3c25ec69baae451f8ded | integrated | | 70 | tickets/ENG-030-drive-triage-skipped.md |
