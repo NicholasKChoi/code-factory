@@ -7,6 +7,7 @@
   `## Summary` for the ticket no other ticket naming that issue depends on (highest id on a tie),
   and `Refs #<n>` for the rest.
 - `scripts/drive-loop.sh`: the lock renewer runs with stdout and stderr on `/dev/null`, so its `sleep 20` no longer holds the loop's output open for up to 20 s after the loop ends; a caller reading the loop through a pipe sees end of file at once.
+- An acceptance case pins that only `standalone` is due early for a newer open issue; `docs` and `milestone` stay not due.
 - CI lint and `commands.lint` run `shellcheck -S warning scripts/*.sh migrations/*.sh` (CI fails when shellcheck is missing; the local command skips it with a note). `scripts/drive-loop.sh` splits the declare-and-assign of `CODE_FACTORY_LOCK_OWNER`.
 - A reworked task whose PR is already open now reaches that PR: the batch gate hands a `tested` task
   whose branch tip differs from the PR's recorded head to tech-lead as an update, instead of
