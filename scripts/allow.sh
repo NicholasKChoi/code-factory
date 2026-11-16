@@ -3,8 +3,8 @@
 # --user, ~/.claude/settings.json), so spawned agents' routine calls and headless drive passes never
 # stop for the owner's approval.
 # Usage: allow.sh [--with-run] [--with-prs] [--with-merge] [--user] [repo-dir]
-#   Always allowed: the plugin's bookkeeping scripts (graph, locate, ci-wait, pr-comments, lock,
-#   checkout, ticket-lint, serve stop and status) and Read/Write/Edit inside the factory state dir.
+#   Always allowed: the plugin's bookkeeping scripts (graph, locate, ci-wait, checks-evidence,
+#   pr-comments, lock, checkout, ticket-lint, serve stop and status) and Read/Write/Edit inside the factory state dir.
 #   --with-run also allows run.sh and serve.sh start, which run any command string they are given:
 #   that is broad, so it is opt-in.
 #   --with-prs allows `gh pr create`, which the tech-lead gate uses to open draft PRs.
@@ -37,6 +37,7 @@ rules=(
   "Bash(bash $scripts/graph.sh *)"
   "Bash(bash $scripts/locate.sh)"
   "Bash(bash $scripts/ci-wait.sh *)"
+  "Bash(bash $scripts/checks-evidence.sh *)"
   "Bash(bash $scripts/pr-comments.sh *)"
   "Bash(bash $scripts/serve.sh stop *)"
   "Bash(bash $scripts/serve.sh status *)"

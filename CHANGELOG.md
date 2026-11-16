@@ -6,6 +6,20 @@
   sweep (a `resolved:` line for each open stale-body line whose file the owner deleted), so Needs you no
   longer lists an item the owner handled after the session's last check point. The sweep retries no PATCH,
   deletes no file, and logs no `needs-you:` line; a line whose file still exists is still listed.
+- `commands/manage.md` Mode: `drive`: a drive pass that picks `retro` (from either `next` step 2
+  `retro` branch) now runs an open-PR pass before it ends on milestone close: with any
+  `milestone=none` row `in_review` or `awaiting_merge`, it runs `run`'s step 0 reconcile, then
+  Auto-merge over those rows, then intake once. The checks condition is decided by the new
+  `scripts/checks-evidence.sh`: it reads the PR's current head from `gh pr view --json headRefOid`,
+  accepts a logged babysit GREEN at that head (when it equals the recorded head) or, only with
+  `babysit` true, a `ci-wait.sh` run bounded at 5 minutes, and exits 0 only then.
+  `scripts/allow.sh` always allows `bash <plugin>/scripts/checks-evidence.sh *`, so a headless
+  pass runs it without a permission stop.
+  A PR that does not qualify is logged `needs-you: #<n> not auto-merged: <reason>`, a line that never
+  blocks a later pass's re-check. Before, a drive ended on the retro pick without reconciling or
+  auto-merging them. Babysit's GREEN log line now names the PR and the head SHA. `pipelines/retro.md`
+  states that a pending retro blocks only the milestone pipeline, and `docs/guide.md` says a drive
+  merges the open standalone and docs PRs that qualify before it stops at milestone close.
 - tech-lead and rebase now name PROJECT.md `stackMarker` as the source of the stack-footer marker;
   rebase reads that one field from `$PROJECT_DIR/PROJECT.md` for footer bookkeeping.
 - `commands/manage.md` Stale PR body: a failed body retry now logs its `needs-you:` line only when no run log

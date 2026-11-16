@@ -7,7 +7,10 @@ run it; put `retro recommended: <why>` under Needs you, which a board files as a
 the board, even with `questionBoard` true: the owner weighs proposals against the evidence, which a
 phone item cannot carry.
 
-Intake: none. `next` picks `retro` at milestone close; recommend it when a task hits its cap.
+Intake: none. `next` picks `retro` at milestone close; recommend it when a task hits its cap. A
+pending retro blocks only the milestone pipeline: in a drive with open standalone or docs PRs, the
+pass first reconciles and auto-merges those that qualify (manage.md Mode: `drive`, Open-PR pass),
+then ends.
 
 | stage | agents | owner questions | drive |
 |-------|--------|-----------------|-------|
