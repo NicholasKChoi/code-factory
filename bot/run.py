@@ -10,6 +10,7 @@ DISCORD_DELETE_CLOSED_HOURS sets how long a closed thread stays before the bot d
 24; 0 deletes it at once; never keeps it). Every board posts
 into the same channel; each thread name starts with the board's project folder name. Thread state
 lives under ~/.local/state/code-factory/ ($XDG_STATE_HOME), outside the repos.
+At startup the bot also starts a drive pass for each project with driveOnAnswer.
 scripts/question-bot.sh runs it in the background.
 """
 import asyncio
@@ -143,6 +144,22 @@ async def discovery_loop(boards, interval=DISCOVERY_CHECK):
         await asyncio.sleep(interval)
 
 
+async def start_boot_drives(boards):
+    """Starts a pass for each opted-in project, once per project dir, so work left waiting across a
+    restart resumes. Never raises: one failing project does not stop the others."""
+    seen = set()
+    for b in boards:
+        project = os.path.dirname(b)
+        if project in seen:
+            continue
+        seen.add(project)
+        try:
+            if drive_on_answer(project):
+                await start_drive(project, "bot boot", "--from-answer")
+        except Exception:
+            log.exception("boot drive start failed for %s", project)
+
+
 def main(argv):
     if not argv:
         print(__doc__.strip(), file=sys.stderr)
@@ -202,6 +219,7 @@ def main(argv):
             await sync.start()
             tasks.append(asyncio.create_task(watch(sync)))
             log.info("watching %s as %s", b, label)
+        await start_boot_drives(boards)
         tasks.append(asyncio.create_task(discovery_loop(boards)))
 
     client.event(router.on_message)

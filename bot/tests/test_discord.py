@@ -4,6 +4,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from types import SimpleNamespace as NS
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -254,6 +255,68 @@ class DriveHookTest(unittest.IsolatedAsyncioTestCase):
     async def test_answer_does_nothing_when_the_project_did_not_opt_in(self):
         await self.answer("driveOnAnswer: false\n")
         self.assertFalse(os.path.exists(self.called))
+
+
+@unittest.skipIf(discord is None, "discord.py not installed")
+class BootDriveTest(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.called = os.path.join(self.dir, "called")
+        stub = os.path.join(self.dir, "drive.sh")
+        with open(stub, "w") as f:
+            f.write(f'echo "$@" >> {self.called}\n')
+        self.saved = run.DRIVE, run.STATE_DIR
+        run.DRIVE, run.STATE_DIR = stub, self.dir
+
+    def tearDown(self):
+        run.DRIVE, run.STATE_DIR = self.saved
+        shutil.rmtree(self.dir)
+
+    def board(self, name, opted_in=True, state="state"):
+        project = os.path.join(self.dir, state, "projects", name)
+        os.makedirs(project, exist_ok=True)
+        with open(os.path.join(project, "PROJECT.md"), "w") as f:
+            f.write(f"driveOnAnswer: {'true' if opted_in else 'false'}\n")
+        return os.path.join(project, "QUESTIONS.md")
+
+    async def started(self, count):
+        for _ in range(100):
+            if os.path.exists(self.called):
+                with open(self.called) as f:
+                    lines = f.read().splitlines()
+                if len(lines) >= count:
+                    return lines
+            await asyncio.sleep(0.05)
+        return []
+
+    async def test_each_opted_in_project_starts_once_and_opted_out_never(self):
+        a, b, off = self.board("a"), self.board("b"), self.board("off", opted_in=False)
+        await run.start_boot_drives([a, off, b, a])
+        await self.started(2)
+        await asyncio.sleep(0.3)
+        with open(self.called) as f:
+            lines = f.read().splitlines()
+        self.assertEqual(sorted(lines), sorted("--from-answer " + os.path.dirname(x) for x in (a, b)))
+
+    async def test_a_failing_project_does_not_stop_the_next(self):
+        a, b = self.board("a"), self.board("b")
+        calls = []
+
+        async def flaky(project, why, *flags):
+            calls.append(project)
+            if len(calls) == 1:
+                raise OSError("boom")
+        with mock.patch.object(run, "start_drive", flaky):
+            await run.start_boot_drives([a, b])
+        self.assertEqual(calls, [os.path.dirname(a), os.path.dirname(b)])
+
+    async def test_the_reason_logged_says_boot(self):
+        a = self.board("a")
+        await run.start_boot_drives([a])
+        await self.started(1)
+        with open(os.path.join(self.dir, "drive-loop.log")) as f:
+            line = f.read()
+        self.assertIn(" bot boot: drive-loop --from-answer " + os.path.dirname(a), line)
 
 
 @unittest.skipIf(discord is None, "discord.py not installed")

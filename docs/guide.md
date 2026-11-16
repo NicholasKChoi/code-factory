@@ -78,7 +78,7 @@ flowchart TD
     BOARD["board question<br/>tap an option or reply"]
     HAND["handoff item<br/>run a command at a terminal"]
   end
-  CRON["bot: hourly check,<br/>a discovery scanner is due"]
+  CRON["bot: at boot, and hourly when<br/>a discovery scanner is due"]
   SLASH --> BL[(BACKLOG.md)]
   BOARD -- answer --> LOOP
   SLASH --> LOOP
@@ -208,7 +208,7 @@ put to you unless you opt in). Each item carries a confidence: `REPO.md`
 default high-confidence docs and standalone items, and standard docs items); the rest get a
 triage question, and low ones stay in the report. Each files at most `maxItems` backlog items per run. `next` runs the due ones
 first; with `driveOnAnswer: true`, the question bot checks hourly and starts a drive when one is due,
-so discovery keeps running with no terminal open. `manage discover [<scanner>]` runs them by hand.
+so discovery keeps running with no terminal open. The bot also starts a drive at boot (see `driveOnAnswer` below). `manage discover [<scanner>]` runs them by hand.
 
 ### Agents
 
@@ -327,8 +327,8 @@ dependency source, a failing test, a `debug/<id>` branch whose preview logs the 
 files any step only you can take (a signed-in repro, a screenshot) on the board as a `repro`
 question. Once the cause is confirmed it writes the fix ticket from the RCA.
 
-To keep a project moving without a terminal, add `driveOnAnswer: true`. Each answer then starts
-`scripts/drive-loop.sh`, which runs fresh headless Sonnet `drive once` passes until one changes
+To keep a project moving without a terminal, add `driveOnAnswer: true`. Each answer, and each bot start, then starts
+`scripts/drive-loop.sh` (a boot start waits the same one-minute debounce before its first pass), which runs fresh headless Sonnet `drive once` passes until one changes
 nothing (manage.md, Fresh-session loop). A pass does the active milestone's next step, so a drive
 carries a milestone through design, planning, tickets, and the gates, filing its questions on the
 board. It starts the next milestone by filing its exit criteria for your confirmation, and stops when
