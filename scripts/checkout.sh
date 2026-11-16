@@ -409,15 +409,13 @@ decide_reconcile() {
 # Exits 4 unless every local-only commit in the cherry output is above <prev>. A squash-merged lower
 # branch's commits sit below it, and a rebase would replay them over what origin changed since.
 guard_replay() {
-  local ck=$1 b=$2 prev=$3 local_sha=$4 cherry=$5 remote_sha=$6 above line rc=0 note=
+  local ck=$1 b=$2 prev=$3 local_sha=$4 cherry=$5 remote_sha=$6 above line note=
   local -A is_above=()
   local stop="$b in $ck: its local-only commits are not all above the origin tip this checkout last fetched"
   [[ -n $prev ]] || die 4 "$stop (none); not replayed"
   [[ $prev != "$remote_sha" ]] ||
     note="; this call's fetch did not move origin/$b and $b does not descend from it: its history was rewritten locally (for example a rebase onto a new base), or origin moved in an earlier call that fetched the move and stopped before reconciling"
-  git_p -C "$ck" merge-base --is-ancestor "$prev" "$local_sha" || rc=$?
-  (( rc != 1 )) || die 4 "$stop ($prev)$note; not replayed"
-  (( rc == 0 )) || die 1 "git merge-base failed in $ck"
+  is_ancestor "$ck" "$prev" "$local_sha" || die 4 "$stop ($prev)$note; not replayed"
   above=$(git_p -C "$ck" rev-list "$prev..$local_sha") || die 1 "git rev-list failed in $ck"
   while IFS= read -r line; do
     [[ -z $line ]] || is_above[$line]=1
