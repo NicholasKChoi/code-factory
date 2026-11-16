@@ -12,5 +12,4 @@ upgrade:
 
 Skip any part already done. When `REPO.md` already has an `upgrade` block, leave it and its `auto`
 value as they are, `true` or `false`; add only an `auto: true` line when the block lacks `auto`.
-Change no other line. With `auto: true`, a manager pass that holds the lock applies the next pending
-migrations itself; the owner sets `auto: false` to keep running `/code-factory:upgrade` by hand.
+Change no other line.
