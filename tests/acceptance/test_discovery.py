@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import subprocess
 import unittest
 
 from fixture import ScratchCase
@@ -90,31 +91,32 @@ class DiscoveryTest(ScratchCase):
         self.s.git("push", "-q", "origin", "main", cwd=pusher)
         return sha
 
-    def test_due_fetches_without_starting_auto_gc(self):
-        ran = os.path.join(self.s.root, "auto-gc-ran")
-        # gc.auto=1 counts loose objects by sampling objects/17, so two stand-in files pass the threshold.
-        hook = os.path.join(self.s.code, ".git", "hooks", "pre-auto-gc")
-        with open(hook, "w") as f:
-            f.write(f'#!/usr/bin/env bash\necho ran >> "{ran}"\nexit 0\n')
-        os.chmod(hook, 0o755)
-        bucket = os.path.join(self.s.code, ".git", "objects", "17")
-        os.makedirs(bucket, exist_ok=True)
-        for tail in ("0", "1"):
-            open(os.path.join(bucket, "0" * 37 + tail), "w").close()
-        for key, value in (("gc.auto", "1"), ("gc.autoDetach", "false"),
-                           ("fetch.unpackLimit", "100000")):
-            self.s.git("config", key, value)
+    def maintenance_children(self, trace):
+        with open(trace) as f:
+            events = [json.loads(line) for line in f if line.strip()]
+        return [e["argv"] for e in events
+                if e.get("event") == "child_start" and "maintenance" in e.get("argv", [])]
+
+    def test_due_fetches_without_starting_auto_maintenance(self):
+        trace = os.path.join(self.s.root, "trace2.json")
+        env = {"GIT_TRACE2_EVENT": trace}
 
         first = self.advance_origin("first")
-        self.assertEqual(self.due()[0], 0)
+        done = self.s.run("scripts/discovery.sh", "due", self.s.factory, env=env)
+        self.assertEqual(done.returncode, 0)
         self.assertEqual(self.s.git("rev-parse", "origin/main"), first)
-        self.assertFalse(os.path.exists(ran), "due started auto gc")
+        self.assertTrue(os.path.exists(trace), "trace2 recorded nothing, so the check observes nothing")
+        self.assertEqual(self.maintenance_children(trace), [])
 
+        os.remove(trace)
         second = self.advance_origin("second")
         self.assertNotEqual(second, first)
-        self.s.git("fetch", "-q", "origin", "main")
+        merged = dict(self.s.env, **env)
+        subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=self.s.code, env=merged,
+                       check=True, capture_output=True)
         self.assertEqual(self.s.git("rev-parse", "origin/main"), second)
-        self.assertTrue(os.path.exists(ran), "a plain fetch must start auto gc for this test to mean anything")
+        self.assertNotEqual(self.maintenance_children(trace), [],
+                            "a plain fetch must start auto maintenance for this test to mean anything")
 
     def test_standalone_is_due_early_for_a_newer_issue(self):
         self.only("standalone")
