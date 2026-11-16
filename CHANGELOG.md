@@ -6,6 +6,7 @@
   (ticket agent and template), and tech-lead writes `Fixes #<n>` as the last line of the PR's
   `## Summary` for the ticket no other ticket naming that issue depends on (highest id on a tie),
   and `Refs #<n>` for the rest.
+- `/code-factory:init` warns when the owner enables `autoMerge` with `requireChecks` true and the repo has no GitHub Actions workflows: PRs would never auto-merge. The Confirm reply shows the warning and offers setting `requireChecks` false; the value stays true until the owner answers. `babysit` and this warning share one CI check (Actions workflows only).
 - `scripts/drive-loop.sh`: the lock renewer runs with stdout and stderr on `/dev/null`, so its `sleep 20` no longer holds the loop's output open for up to 20 s after the loop ends; a caller reading the loop through a pipe sees end of file at once.
 - An acceptance case pins that only `standalone` is due early for a newer open issue; `docs` and `milestone` stay not due.
 - A root `.gitattributes` sets `CHANGELOG.md merge=union`, so branches that each add a bullet under Unreleased merge and rebase without a text conflict.
