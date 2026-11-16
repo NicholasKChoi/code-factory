@@ -21,12 +21,15 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" status
 - Exit 0: say the state is current (`stateVersion` n), do the permissions check below, and stop.
 
 **Permissions check** (every run, also when the state is current): when `REPO.md`
-`autoMerge.maxMergeRisk` is set and neither `<code repo>/.claude/settings.local.json` nor
-`~/.claude/settings.json` lists a `gh pr merge` rule in `permissions.allow`, print the command
-that adds it, for the owner to run in a normal shell or with `! `:
+`autoMerge.maxMergeRisk` is set, look up each rule independently across `<code repo>/.claude/settings.local.json`
+and `~/.claude/settings.json`: a `gh pr merge` rule, and a rule for `checks-evidence.sh` (any
+`permissions.allow` entry containing `checks-evidence.sh`; the path is not matched). When either is
+listed in neither file, print the command that adds them, for the owner to run in a normal shell or with `! `:
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh" --with-prs --with-merge [--user] "$(git rev-parse --show-toplevel)"`
-(init.md Permissions explains the scope and flags). Without it every auto-merge in a drive pass is
-denied.
+(init.md Permissions explains the scope and flags). The `checks-evidence.sh` half fires whatever
+`requireChecks` is, since `allow.sh` is idempotent and re-running it is harmless. Without the merge rule
+every auto-merge in a drive pass is denied; without the `checks-evidence.sh` rule the auto-merge's
+checks-evidence call is denied.
 - A live manager lock whose `repo` is this repo: name its project, mode, and phase, and stop; a
   migration under a running manager can lose its writes. Go on only when the owner says it is gone.
 
