@@ -193,5 +193,5 @@ whether or not REPO.md `discovery` sets an interval for them. Skip a scanner the
 (`code-factory: first discovery`) and push if
 `pushState` is true.
 
-Show the items each scanner filed, grouped by recommended pipeline. They are triaged at the first
-`run` (Backlog intake). Then point the user at `/code-factory:manage <slug>` to start a project.
+Show the items each scanner filed, grouped by recommended pipeline. The first manager pass that runs
+backlog intake triages them. Then point the user at `/code-factory:manage <slug>` to start a project.

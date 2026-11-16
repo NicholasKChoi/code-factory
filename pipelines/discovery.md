@@ -44,11 +44,9 @@ $D record $FACTORY_DIR <scanner> [key=value ...]   # stamps the run time and bas
 3. `$D record $FACTORY_DIR <scanner> <watermarks the scanner reported>`, for each scanner that
    returned a report, including one that found nothing. A scanner that failed is not recorded, so
    the next pass retries it.
-4. Triage the new untagged items now, in this pass (manage.md Backlog intake): with `triage.auto`,
-   tag those it may tag; otherwise, with `questionBoard` true, file one triage question per item on
-   the board (research `frame` drafts them together, one launch for the batch), so they reach
-   Discord the same pass; without the board, an interactive session asks them and a drive pass
-   leaves them for the next `run`. Auto-filed items need no question.
+4. Run backlog intake now, in this pass (manage.md Backlog intake): it covers the new untagged items
+   and the backlog's older ones, so the new ones reach the board the same pass. Auto-filed items
+   need no question.
 5. Commit (`code-factory: discover <scanners>`). The final summary lists every auto-filed item with
    its tag and confidence, so the owner sees what went in unasked; untagging or deleting the bullet
    before its pipeline pulls it takes it back.

@@ -150,8 +150,7 @@ next state commit.
 with a recommendation: a bug when behavior the owner sees is wrong and the cause is plain, debug when the
 cause is unknown (above all a bug seen only in a deployed environment), a chore when no visible
 behavior changes, milestone when it adds behavior or needs a design, docs when only a doc is missing or wrong. A or B also recommends a
-Priority (ticket template). With `questionBoard` true, `run` files them at its reconcile; otherwise
-`run` asks them in an interactive session (a drive pass leaves them), and the milestone pipeline's stage 0 asks them. An answer A to E writes its tag at the start of
+Priority (ticket template). Intake (below) asks them. An answer A to E writes its tag at the start of
 the bullet (A or B adds `Priority: <p>` after it); F deletes the item. The item's pipeline then pulls
 it: standalone and docs at the next `run`, debug at the next `next`, milestone at its stages 0 and 2.
 
@@ -159,6 +158,34 @@ With `REPO.md` `triage.auto: true`, tag each untagged item with the recommendati
 asking, and log `triage: <item> -> <tag> (auto)`. A drop recommendation is still asked, and so is
 every item the milestone discovery scanner filed untagged (it adds scope; `discovery.autoFile`
 decides those).
+
+**Intake**: in a pass that holds the manager lock, intake runs exactly once, at the point the list
+below gives for its mode, over every untagged item in the backlog, not only items filed this pass; a
+mode the list does not place it in (`babysit`, a named `debug` or `retro`) does none. With `triage.auto`, tag each item it may tag; otherwise,
+with `questionBoard` true, file one triage question per item not already on the board (research
+`frame` drafts them together, one launch for the batch); with neither, an interactive session asks
+them in chat and a drive pass leaves them. Intake never waits on an answer. Where it runs:
+
+- `run` (picked or named): at step 0, after reconcile (0.1 to 0.4), so an item whose ticket just
+  merged or that has a row is not asked again.
+- `discover` (picked or named): at `${CLAUDE_PLUGIN_ROOT}/pipelines/discovery.md` step 4, after the
+  scanners filed their items, so the new items reach the board the same pass.
+- `milestone <id>`, `debug`, or `retro` picked by `next`: right after the lock, before the mode's own
+  steps. Named `milestone <id>`: at stage `0 criteria` when it starts a milestone, and otherwise
+  never. Named `debug` or `retro`: never.
+- A drive's terminal pick that holds the drive lock (`retro` at milestone close, a `new milestone`
+  stop): before the drive ends. A pick that takes no lock (`next`'s "no active milestone" stop, a
+  drive's `no milestone` terminal) does none.
+
+A pick other than `run` gets intake only, not `run`'s reconcile. A pass whose pick changes mid-pass
+(`milestone M1 -> run`) still does intake once, and milestone stage 0 files no second question for an
+item it already filed or tagged.
+
+A pass that does intake and keeps a run log appends one line per pass, even when no item was
+untagged: `triage: found <n> untagged, tagged <t>, filed <f>, asked <a>, left <l>`, where `left`
+counts items whose question is already on the board and items a drive pass leaves because neither
+`triage.auto` nor `questionBoard` applies; and one `triage:` line per item, `triage: <item> -> <tag>
+(auto)` for a tag or `triage: <item> -> Q<n> filed` for a question.
 
 ## Talking to the user
 
@@ -601,7 +628,8 @@ pipeline has any.
    - Otherwise: `run` (its reconcile picks up merges; the drained report names what waits on a
      human: open PRs, `ops`/`evidence` criteria, board items).
 3. Take the lock under the chosen mode's name and follow that mode exactly, as if it had been asked
-   for by name. A `drive` pass keeps its `drive` lock and stops at terminal picks (Mode: `drive`).
+   for by name, with backlog intake where Backlog intake places it for a picked mode. A `drive` pass
+   keeps its `drive` lock and stops at terminal picks (Mode: `drive`).
 
 ## Mode: `milestone <id>`
 
@@ -628,10 +656,7 @@ One pass over every gate, in this order, launching each gate's eligible tasks in
       the report.
    4. Update `checkpoint.json` (`lastBaseSha`, `openPRs`).
 
-   Then backlog intake (Backlog intake): with `triage.auto`
-   true, tag each untagged item; otherwise, with `questionBoard` true, file the triage question for
-   each untagged item not already on the board; never wait on one. With neither, an interactive
-   session asks them in chat and a drive pass leaves them. Then run the standalone
+   Then run backlog intake (Backlog intake), then the standalone
    pipeline's ticket stage (`${CLAUDE_PLUGIN_ROOT}/pipelines/standalone.md`) for every
    `(standalone bug)` and `(standalone chore)` item, and the docs pipeline's
    (`${CLAUDE_PLUGIN_ROOT}/pipelines/docs.md`) for every `(docs)` item, so their rows reach spec-gate
@@ -651,7 +676,8 @@ Route every return per the gate table. Then report and return to the user.
 Repeat drive passes without returning until a terminal condition. If `babysit` is true, start babysitting (below) for each batch that opens or updates PRs, without blocking on it. `drive once` runs a single pass and returns;
 `drive-loop.sh` runs each pass that way.
 
-A **drive pass** is `next` step 2's pick, run as that mode, unless the pipeline stage the pick
+A **drive pass** is `next` step 2's pick, run as that mode with backlog intake once per pass (Backlog
+intake, terminal picks included), unless the pipeline stage the pick
 would run ends the drive: its `drive` column (Pipelines) says `interactive`, or `board` while
 `questionBoard` is false. That gives:
 
