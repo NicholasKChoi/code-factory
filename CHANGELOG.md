@@ -9,9 +9,8 @@
   squash-merged lower branch's commits are never replayed over what origin has changed since. When
   the checkout's previous `origin/<branch>` equals the fetched one, the stop adds that this call's
   fetch did not move origin and the branch does not descend from it, naming a local rewrite and an
-  earlier call's fetched move as causes. A
-  rebase that conflicts or fails is aborted, the branch, HEAD, and tree are left as they were, and it
-  exits 4; the dirty-tree and untracked-file guards still run first. The rebase ignores user config
+  earlier call's fetched move as causes. A rebase that conflicts or fails is aborted, the branch, HEAD, and tree are left as they
+  were, and it exits 4; the dirty-tree and untracked-file guards still run first. The rebase ignores user config
   for rerere, autostash, update-refs, autosquash, signing, and hooks. The manager's Batch gate now
   syncs each `tested` task with an open PR in step 1 (bottom-up, before deciding new, update, or
   skipped), stops a task whose sync fails or whose own commits' patch-ids changed (with its

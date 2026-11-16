@@ -770,7 +770,9 @@ help either.
    fetched, the branch descends from it, and every local-only commit is above it. Otherwise the call
    exits 4 with nothing moved, as for a squash-merged lower branch whose individual commits the
    checkout still holds, or a branch rewritten locally (a rebase) while `origin/<branch>` stayed put;
-   when this call's fetch did not move `origin/<branch>`, the stop's message says so and names both possible causes: a local rewrite, or an earlier call that fetched an origin move and stopped before reconciling. Before each call, take the task's **pre-call record** in its task checkout: the branch tip
+   when this call's fetch did not move `origin/<branch>`, the stop's message says so and names both
+   possible causes: a local rewrite, or an earlier call that fetched an origin move and stopped before
+   reconciling. Before each call, take the task's **pre-call record** in its task checkout: the branch tip
    (the pre-sync tip, `git -C <task checkout> rev-parse <branch>`) and its own-commit list (below),
    taken against the checkout's `origin/<branch>` as it stands before the call fetches. Run the
    own-commit check right after the call, before the next task's sync. Everything below decides on
@@ -841,7 +843,9 @@ help either.
    `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh fetch "$PROJECT_DIR" <upper checkout> <lower branch>`,
    then `git -C <upper checkout> rebase --onto <lower branch> <fork point SHA> <upper branch>` with
    that SHA written out (a shell variable does not survive from one command to the next).
-   When the lower branch's tip moved, that rebase rewrites the upper branch's commits while `origin/<upper>` stays put, so for an update task step 4's re-check of it stops on the replay guard (exit 4).
+   When the lower branch's tip moved, that rebase rewrites the upper branch's commits while
+   `origin/<upper>` stays put, so for an update task step 4's re-check of it stops on the replay guard
+   (exit 4).
    A non-zero exit from simplify's `checkout.sh fetch` calls stops the batch and is reported with its
    message (a step 1 sync that exits non-zero stops only its task and dependents). Simplify pushes
    nothing, for new and update tasks alike. Skip `low` risk tasks. A base-only branch is not in the
@@ -864,7 +868,8 @@ help either.
    members above it (they no longer sit on its tip); a moved task whose own-commit check fails; a
    non-zero exit, reported with the script's message (a branch simplify rewrote in step 2 while
    `origin/<branch>` stayed put stops here with exit 4, an expected guard stop whose message says this
-   call's fetch did not move origin and names a local rewrite as a cause). The suite re-runs at most once per Batch gate;
+   call's fetch did not move origin and names a local rewrite as a cause). The suite re-runs at most
+   once per Batch gate;
    the re-check is not repeated after that re-run, and a later move surfaces as tech-lead's
    non-fast-forward human-stop.
    Then exactly one `code-factory:tech-lead` with the batch as `<first id>-<last id>` (its

@@ -400,7 +400,6 @@ decide_reconcile() {
 
 # Exits 4 unless every local-only commit in the cherry output is above <prev>. A squash-merged lower
 # branch's commits sit below it, and a rebase would replay them over what origin changed since.
-# When <prev> equals <remote_sha> this call's fetch moved nothing, and the stop says so.
 guard_replay() {
   local ck=$1 b=$2 prev=$3 local_sha=$4 cherry=$5 remote_sha=$6 above line rc=0 note=
   local -A is_above=()
