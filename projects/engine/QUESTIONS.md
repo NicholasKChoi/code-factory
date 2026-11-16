@@ -65,15 +65,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q67
-
-## Q64: Run a retro on ENG-051's 7 re-specs?
-kind: handoff
-blocks: ENG-051 (Auto-upgrade state in manager pass)
-options: A) Done | B) Not now
-recommendation: B: nothing waits on it, run it when you next sit at the terminal
-thread: 1571982066239799326
-
-ENG-051 (auto-upgrade state in manager pass) took 7 re-specs and 8 spec-gates before it built, over the cap-recommendation threshold. A retro would find why spec-gate kept finding new text gaps one at a time.
-Run `/code-factory:manage retro` in a terminal in the code repo (an interactive session). Nothing else waits on it; drive passes keep running without it.
-
-### Answer
