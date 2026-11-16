@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `commands/manage.md` Final summary now states the mode-end order for `run`, `drive`, and `babysit`:
+  closing board check, stale-body sweep, build the message, `ended` line, state commit and push,
+  `$L release`, return the message. The commit used to sit at the `ended` line, ahead of the sweep's
+  `resolved:` lines and the board check's routing, which stayed uncommitted until the next commit. A
+  failed mode-end commit adds a Needs you item and a Factory issues bullet to the built message.
 - New `scripts/next.sh <PROJECT_DIR>` computes `next` step 2's file-decidable picks (a live milestone
   step record, RCAs, `(debug)` items, due discovery, tagged standalone/docs items, standalone rows in a
   gate status) and prints `pick:`, `why:`, and `forced:`. `commands/manage.md` Mode `next` now starts
