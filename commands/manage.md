@@ -749,7 +749,7 @@ Candidates are the graph rows with `milestone=none` that are `in_review` or `awa
 Milestone rows are never candidates, so this pass never auto-merges a milestone PR. `checkpoint.json`
 `openPRs` is read only for a candidate's recorded head (`openPRs.<PR>.headSha`, Recorded PR head);
 it does not make a row a candidate. With no candidate, the pass is intake, then the end on
-**milestone close**. With one or more, in order:
+**milestone close**. With one or more, in order, under phases `reconcile` and `open-pr #<n>`:
 
 1. **Reconcile**: `run` step 0, 0.1 to 0.4, exactly as `run` does it, over every tracked PR. A
    milestone PR found merged is recorded as in any `run`; that starts no milestone stage and runs no
@@ -762,24 +762,36 @@ it does not make a row a candidate. With no candidate, the pass is intake, then 
    the evidence for a PR opened in an earlier pass from:
    - merge risk: the tech-lead merge risk in the PR body;
    - gates and human-stops: the row's status, the ticket, and the project's run logs
-     (`reports/run-*.md`), with open `needs-you:` lines judged per the open rule (Stale PR body);
+     (`reports/run-*.md`), with open `needs-you:` lines judged per the open rule (Stale PR body). A
+     `needs-you: #<n> not auto-merged: <reason>` line (step 5) is never open: this step re-checks the
+     conditions instead of reading it as a stop;
    - stale body: the Stale PR body check point Auto-merge already includes;
    - stack: a standalone or docs PR never stacks (Graph), so it bases on the base branch with
      no PR below it;
-   - checks, with `requireChecks` true: a `ci-wait.sh` exit 0 on the PR's current head, the recorded
-     head. Either a run log (`reports/run-*.md`) holds a babysit GREEN line for that PR at that head
-     (Mode: `babysit`), or this pass runs `ci-wait.sh` in the foreground, bounded at 5 minutes:
-     `timeout 300 bash "${CLAUDE_PLUGIN_ROOT}/scripts/ci-wait.sh" <host>/<repo> <PR> 30`, with the
-     Bash tool timeout set to match. Exit 124 (checks still pending at the bound) or any other
-     non-zero exit means the PR does not qualify this pass; a later pass checks it again.
+   - checks, with `requireChecks` true: a `ci-wait.sh` exit 0 on the PR's current head. The current
+     head is the `headRefOid` from `gh pr view <PR> --json headRefOid`, read in this pass; the
+     recorded head (`openPRs.<PR>.headSha`) is never taken as the current head, since a push made
+     outside the factory leaves it stale. The exit 0 comes from one of two sources:
+     - a logged babysit GREEN: the `headRefOid` equals the recorded head, and a run log
+       (`reports/run-*.md`) holds a `#<PR> babysit: GREEN at <SHA>` line (Mode: `babysit`) for that
+       PR with `<SHA>` equal to it. A GREEN logged at any other SHA is not evidence.
+     - otherwise, only when `REPO.md` `babysit` is true, a `ci-wait.sh` run in this pass, in the
+       foreground and bounded at 5 minutes:
+       `timeout 300 bash "${CLAUDE_PLUGIN_ROOT}/scripts/ci-wait.sh" <host>/<repo> <PR> 30`, with the
+       Bash tool timeout set to match. Exit 124 (checks still pending at the bound) or any other
+       non-zero exit means the PR does not qualify this pass; a later pass checks it again.
+
+     With `babysit` false the pass runs no `ci-wait.sh`, so a candidate with no logged GREEN at its
+     current head does not qualify (step 5).
 
    Launch no babysitter and run no gate from this pass.
 4. **Merged**: a candidate that merges is reconciled per `run` step 0 (Merges): its row turns
    `integrated`, its `openPRs` entry is removed, and its `On merge` items are applied. No Rebases
    step follows, since no PR stacks on a standalone or docs PR.
 5. **Not qualified**: a candidate that does not qualify stays as it is (a draft stays draft) and goes
-   under Needs you with its reason, as Auto-merge requires; with `questionBoard` true it becomes a
-   handoff item only where Handoffs says so. The drive still ends on **milestone close**.
+   under Needs you with its reason, as Auto-merge requires, logged as
+   `needs-you: #<n> not auto-merged: <reason>`; with `questionBoard` true it becomes a handoff item
+   only where Handoffs says so. The drive still ends on **milestone close**.
 6. **Intake**: Backlog intake, once, after the reconcile.
 7. **End**: the pick is not re-evaluated after the reconcile, even when 0.1 added a row. The pass
    ends on **milestone close** with the same `ended` line, final summary, and retro handoff as a pass
