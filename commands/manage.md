@@ -964,9 +964,9 @@ resolved one does neither.
 
 Once-per-file rule: log a retry-failed or head-moved line for a PR and file only when no run log of the
 project holds an open line of that kind for that PR and file; otherwise log nothing, so later check
-points, passes, and sessions add no duplicate while the file stays. A `resolved:` line closes only the
-line it follows: a failure after it (a new file, or a new failure of a file after a closure) logs a new
-line.
+points, passes, and sessions add no duplicate while the file stays. A `resolved:` line closes every
+earlier line for its PR and file (open rule above), never a later one: a failure after it (a new file,
+or a new failure of a file after a closure) logs a new line.
 
 ### Auto-merge
 
