@@ -855,7 +855,8 @@ open is an open stale-body item: that PR's body does not match its head. Tech-le
 body rewrite fails on a non-fast-forward stop (step 4). The file, not a run-log line, is the record,
 so the item holds across run logs and sessions; a file whose PR is merged or closed is no item.
 Check the item at each of these points: when tech-lead returns with a failed rewrite; each time you
-enter the Batch gate, before step 1, for every such file present; and whenever Auto-merge considers
+enter the Batch gate, before step 1, whether or not any such file is present (the checks below run
+for every file present, and the run-log sweep below runs either way); and whenever Auto-merge considers
 that PR, which covers babysit GREEN. At each, first read the PR's state and head
 (`gh pr view <n> --json state,headRefOid`). Merged or closed: close the item and send no PATCH. Open:
 when the PR has more than one file, keep the highest `<k>` and delete the rest. Then compare the SHA
