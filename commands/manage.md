@@ -835,10 +835,8 @@ help either.
    with its test cases, and the batch reruns once they are `tested` again. Not a linear stack → have the branches linearized, then rerun.
 5. **Auto-merge**: when `REPO.md` `autoMerge.maxMergeRisk` is set, merge the opened PRs that qualify.
 
-A task whose open PR's recorded head equals its branch tip, and whose dependencies allow it, is
-skipped and set `in_review` in step 1, with no push and no gate agent. One tech-lead run per
-batch. Tech-lead is the only agent that pushes a task's rework commits; the implementer commits
-locally, and the rework reaches its open PR only through an update run.
+One tech-lead run per batch. Tech-lead is the only agent that pushes a task's rework commits; the
+implementer commits locally, and the rework reaches its open PR only through an update run.
 
 **Recorded PR head**: `checkpoint.json` `openPRs.<PR>.headSha` is the PR's head commit SHA, a
 string; absent means unknown. Write it each time you learn the PR head moved: after tech-lead pushes
