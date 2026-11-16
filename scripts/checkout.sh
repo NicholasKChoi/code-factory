@@ -14,6 +14,8 @@
 #          origin/<branch> before this call's fetch (the previous origin tip), the branch descends
 #          from it, and every local-only commit is above it. A rebase that fails is aborted, leaving
 #          the branch, HEAD, and tree as they were, exit 4.
+#          A guard stop with the previous origin tip equal to the fetched one also says this call's
+#          fetch moved nothing.
 #        checkout.sh scratch <PROJECT_DIR> <name> <ref> [<task branch> ...]
 #          Throwaway checkout at <root>/<name>, always a fresh clone, HEAD detached at <ref>. Each
 #          listed task branch is fetched (forced) into refs/heads/<task branch> first, from the same
@@ -389,7 +391,7 @@ decide_reconcile() {
     [[ $line != +* ]] || ahead=$((ahead + 1))
   done <<<"$cherry"
   if (( ahead > 0 )); then
-    guard_replay "$ck" "$b" "$prev" "$local_sha" "$cherry"
+    guard_replay "$ck" "$b" "$prev" "$local_sha" "$cherry" "$remote_sha"
     action=replay
   else
     action=reset
@@ -398,13 +400,16 @@ decide_reconcile() {
 
 # Exits 4 unless every local-only commit in the cherry output is above <prev>. A squash-merged lower
 # branch's commits sit below it, and a rebase would replay them over what origin changed since.
+# When <prev> equals <remote_sha> this call's fetch moved nothing, and the stop says so.
 guard_replay() {
-  local ck=$1 b=$2 prev=$3 local_sha=$4 cherry=$5 above line rc=0
+  local ck=$1 b=$2 prev=$3 local_sha=$4 cherry=$5 remote_sha=$6 above line rc=0 note=
   local -A is_above=()
   local stop="$b in $ck: its local-only commits are not all above the origin tip this checkout last fetched"
   [[ -n $prev ]] || die 4 "$stop (none); not replayed"
+  [[ $prev != "$remote_sha" ]] ||
+    note="; this call's fetch did not move origin/$b and $b does not descend from it: its history was rewritten locally (for example a rebase onto a new base), or origin moved in an earlier call that fetched the move and stopped before reconciling"
   git_p -C "$ck" merge-base --is-ancestor "$prev" "$local_sha" || rc=$?
-  (( rc != 1 )) || die 4 "$stop ($prev); not replayed"
+  (( rc != 1 )) || die 4 "$stop ($prev)$note; not replayed"
   (( rc == 0 )) || die 1 "git merge-base failed in $ck"
   above=$(git_p -C "$ck" rev-list "$prev..$local_sha") || die 1 "git rev-list failed in $ck"
   while IFS= read -r line; do
