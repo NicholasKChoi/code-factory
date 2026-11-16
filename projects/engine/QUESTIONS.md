@@ -77,14 +77,3 @@ ENG-051 (auto-upgrade state in manager pass) took 7 re-specs and 8 spec-gates be
 Run `/code-factory:manage retro` in a terminal in the code repo (an interactive session). Nothing else waits on it; drive passes keep running without it.
 
 ### Answer
-
-## Q66: Review or close draft PR #97 (ENG-050)?
-kind: handoff
-blocks: ENG-050 (Stale worktree admin dirs and fetch gc)
-options: A) Done | B) Not now
-thread: 1572008091531083816
-
-ENG-050 (stale worktree admin dirs report in clean) PR #97 has sat as a draft across several passes; nothing else waits on it.
-- Run: open https://github.com/NicholasKChoi/code-factory/pull/97, review, and un-draft or close it.
-
-### Answer
