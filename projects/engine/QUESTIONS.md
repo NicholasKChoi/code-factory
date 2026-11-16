@@ -64,4 +64,18 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q51
+next: Q57
+
+## Q56: Make step 4 treat a simplify-rewritten stacked update branch as 'no move'?
+kind: decision
+blocks: none
+options: A) Yes, file a standalone bug (standard): step 4 accepts a branch simplify rewrote while origin is unmoved | B) No: keep the stop, a human unsticks it | C) Debug first: reproduce the stop end to end before deciding
+recommendation: A: removes a guaranteed human stop in stacked updates; ENG-046's trace is read from code, not reproduced, so C is the cautious alternative
+research: reports/ENG-046-ticket-2.md
+thread: 1571783262274068551
+
+ENG-046 (merged) made the replay-guard stop message honest, but its review and tip-top trace found a related gap you may want fixed separately.
+- After simplify rewrites an upper stacked update branch (because its lower branch moved), origin/<upper> has not moved, so the branch no longer descends from it and Batch gate step 4's re-check always stops that batch on the replay guard (exit 4).
+- Today a human has to unstick every such stacked update; standalone work never stacks, so this only hits milestone stacks with an open PR below an update.
+
+### Answer
