@@ -139,7 +139,7 @@ gitignored). Each is a standalone clone of the code repo, so making one never wr
 its branch at `<worktreeRoot>/<branch>`, and the review, suite, and tech-lead gates work in throwaway
 scratch checkouts they remove after their reports. Ticket branches move between checkouts by local fetch and reach GitHub only
 when tech-lead pushes them, to open their PRs or to bring an open PR up to a reworked branch (the debugger pushes its `debug/<id>` branches for their
-previews). Task worktrees from older versions are converted by
+previews). Every such push goes through `scripts/push.sh`, which bounds it with a timeout and retries once over HTTPS when the SSH transport fails or hangs. Task worktrees from older versions are converted by
 `/code-factory:upgrade`.
 
 State dir resolution: `$CODE_FACTORY_DIR`, then `stateDir` in `<repo>/.claude/code-factory.json`

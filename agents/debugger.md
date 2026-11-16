@@ -46,7 +46,7 @@ When the cause only shows in a deployed environment (a CDN, a managed store, rea
 branch `debug/<id>` in its own task checkout,
 `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" debug/<id> origin/<baseBranch>`,
 add logging at the suspect values and nothing else, commit, and push it from there with
-`git push origin debug/<id>`. The host builds a preview from the branch; never open a PR
+`bash ${CLAUDE_PLUGIN_ROOT}/scripts/push.sh <task checkout path> debug/<id>`. The host builds a preview from the branch; never open a PR
 for it. Each log line has a fixed prefix (`[debug <id>]`) so it is easy to filter, and logs shapes,
 not contents: header names and etag formats, lengths, types, status codes. Never log a secret, token,
 cookie, password, or a user's data, and never print an environment variable's value. Record the branch

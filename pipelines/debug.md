@@ -27,7 +27,7 @@ answered, and otherwise `debug <item>` for the first `(debug)` item.
    each answered item once passed (manage.md Question board). Route the verdict:
    - **CONFIRMED**: launch `code-factory:ticket` (Type Bug, Milestone `none`, Source the RCA path),
      then add the standalone row (`$G add ... milestone=none criteria=none status=draft`) and
-     spec-gate as usual. Delete the diagnostic branch (`git push origin --delete debug/<id>`, then
+     spec-gate as usual. Delete the diagnostic branch (`bash ${CLAUDE_PLUGIN_ROOT}/scripts/push.sh <debug/<id> task checkout path> --delete debug/<id>`, then
      `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" debug/<id>`, which removes
      its task checkout and with it the local branch; its preview goes with it) and write the ticket
      path into the RCA's `Ticket` line. A failed remove is deferred cleanup (manage.md Checkouts).

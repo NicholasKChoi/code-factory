@@ -37,7 +37,7 @@ For each child:
 2. `git checkout --detach origin/<child> && git rebase --onto <new-parent-tip> <replay-base>`.
 3. Verify: `git merge-base --is-ancestor <new-parent-tip> HEAD` and `git log --oneline
    <new-parent-tip>..HEAD` shows exactly the `+` commits. Otherwise stop and report.
-4. `git push --force-with-lease=<child> origin HEAD:refs/heads/<child>`.
+4. `bash ${CLAUDE_PLUGIN_ROOT}/scripts/push.sh <rebase scratch path> --force-with-lease=<child> HEAD:refs/heads/<child>`.
 5. The new tip becomes the parent tip for this child's children.
 
 Conflicts: resolve only to match the parent's own resolution, minimally. Anything semantic or
