@@ -5,6 +5,14 @@
 - The question bot now starts a drive pass (`--from-answer`, so after the usual debounce) for each
   project with `driveOnAnswer: true` when it starts, so waiting work resumes after a restart. Each
   restart costs one headless pass per opted-in project.
+- `commands/manage.md` Load state now says what a pass does when its first `state-version.sh` call is
+  denied or exits other than 0 or 1: the state version is unknown, so the pass fails closed (no
+  auto-upgrade, no mode work, no lock) and `status` reports the outcome in place of a version. A
+  denial names plain `allow.sh`; any other nonzero exit but 2 names the script's message; both end a
+  `claude -p` pass with `blocked: state version check failed`, filing a handoff item when
+  `questionBoard` is true. Exit 2 (no `REPO.md`) follows New project's `/code-factory:init` rule,
+  which now applies whether or not the project dir exists. A headless drive pass on a repo that had
+  not re-run `allow.sh` used to have no instruction for the denial.
 - `commands/manage.md` Auto-merge now runs `gh pr merge` with `--match-head-commit <pin>`, also with
   `--admin`, where the pin is the head the qualifying evidence judged: the `qualified at` SHA from the
   drive's open-PR pass `checks-evidence.sh` call, otherwise the recorded `openPRs.<PR>.headSha`.
