@@ -95,7 +95,8 @@ By ticket Type:
   concrete input scenario and the behavior the corrected prose must produce for it, and the record is
   instead that scenario, the base prose quoted with its file and the base SHA, and the changed prose
   quoted; a missing record, or quoted base prose that already gives the right behavior, is a `test`
-  finding. A Bug with any runnable code in the fix still needs the failing regression test. The fix
+  finding. A Bug with any runnable code in the fix still needs the failing regression test. A `high` risk Bug is still
+  held to spec-gate's "Untested hotspots" item, so a prose-only fix is not enough there. The fix
   lands at the cause the ticket's Context names, not where the symptom shows.
 - **Chore**: no behavior the owner sees changes and no pre-existing test assertion changes (setup,
   names, and structure may). Either one is a `contract` finding; when the change cannot be made

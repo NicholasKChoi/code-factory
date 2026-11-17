@@ -58,7 +58,8 @@
      it, which the base prose does not. The implementer's report quotes the base prose (file and base
      SHA) and the changed prose; review treats a missing record, or base prose that already gives the
      right behavior, as a `test` finding. A Bug with any runnable code in the fix still names the
-     regression test. -->
+     regression test. A `high` risk ticket is still held to spec-gate's "Untested hotspots" item, so a
+     prose-only fix is not enough there. -->
 
 ## Open questions
 
