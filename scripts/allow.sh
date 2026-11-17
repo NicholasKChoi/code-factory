@@ -4,11 +4,13 @@
 # stop for the owner's approval.
 # Usage: allow.sh [--with-run] [--with-prs] [--with-merge] [--user] [repo-dir]
 #   Always allowed: the plugin's bookkeeping scripts (graph, locate, ci-wait, checks-evidence,
-#   pr-comments, lock, checkout, ticket-lint, serve stop and status, and the auto-upgrade's read-only
-#   state-version and upgrade-plan) and Read/Write/Edit inside the factory state dir.
+#   pr-comments, lock, checkout, ticket-lint, serve stop and status, next, fold-knowledge, discovery,
+#   question-bot start, and the auto-upgrade's read-only state-version and upgrade-plan) and
+#   Read/Write/Edit inside the factory state dir.
 #   --with-run also allows run.sh and serve.sh start, which run any command string they are given:
 #   that is broad, so it is opt-in.
-#   --with-prs allows `gh pr create`, which the tech-lead gate uses to open draft PRs.
+#   --with-prs allows `gh pr create`, which the tech-lead gate uses to open draft PRs, and push.sh,
+#   which pushes branches and passes any argument to `git push` (so it can force-push or delete).
 #   --with-merge allows `gh pr ready` and `gh pr merge`, which Auto-merge (REPO.md autoMerge) needs;
 #   without it a headless pass is denied and every green PR waits on the owner.
 #   --user writes the user-level settings, which apply in every repo, instead of the repo's own
@@ -46,6 +48,10 @@ rules=(
   "Bash(bash $scripts/checkout.sh *)"
   "Bash(bash $scripts/state-version.sh *)"
   "Bash(bash $scripts/upgrade-plan.sh *)"
+  "Bash(bash $scripts/next.sh *)"
+  "Bash(bash $scripts/fold-knowledge.sh *)"
+  "Bash(bash $scripts/discovery.sh *)"
+  "Bash(bash $scripts/question-bot.sh start *)"
   "Bash(python3 $scripts/ticket-lint.py *)"
   "Read(/$factory/**)"
   "Write(/$factory/**)"
@@ -54,7 +60,7 @@ rules=(
 if $with_run; then
   rules+=("Bash(bash $scripts/run.sh *)" "Bash(bash $scripts/serve.sh start *)")
 fi
-if $with_prs; then rules+=("Bash(gh pr create *)"); fi
+if $with_prs; then rules+=("Bash(gh pr create *)" "Bash(bash $scripts/push.sh *)"); fi
 if $with_merge; then rules+=("Bash(gh pr ready *)" "Bash(gh pr merge *)"); fi
 
 if $user; then settings=$HOME/.claude/settings.json; else settings=$root/.claude/settings.local.json; fi
