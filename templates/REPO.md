@@ -6,7 +6,7 @@ host: github.com                  # gh host: github.com or a GitHub Enterprise S
 repo: owner/name                  # gh repo slug
 baseBranch: main
 stateBranch: code-factory-state   # orphan branch holding factory state (this file's branch)
-stateVersion: 7                   # last migration applied; set by init, /code-factory:upgrade, and auto-upgrade
+stateVersion: 8                   # last migration applied; set by init, /code-factory:upgrade, and auto-upgrade
 pushState: true                   # push the state branch after each commit so teammates share it
 worktreeRoot: worktrees           # task and scratch checkouts (clones), relative to the state dir (gitignored there)
 upgrade:
@@ -96,7 +96,9 @@ discovery:                        # scheduled scanners that file backlog items (
                                   #   scanner; the rest get the triage question; low is never filed
     docs: [high, standard]
     standalone: [high]
-    milestone: []                 # [high] lets a clear idea feed the next milestone's criteria
+    milestone: []                 # [high]: a clear idea, or an issue proposing new behavior, starts
+                                  #   the next milestone once the last one closed (criteria still
+                                  #   go to the owner)
 prAuthor: "@me"
 ---
 

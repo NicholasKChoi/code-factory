@@ -211,7 +211,10 @@ research into where the product stands in its field, proposing milestone-sized i
 put to you unless you opt in). Each item carries a confidence: `REPO.md`
 `discovery.autoFile` says which confidences each scanner files straight into its pipeline (by
 default high-confidence docs and standalone items, and standard docs items); the rest get a
-triage question, and low ones stay in the report. Each files at most `maxItems` backlog items per run. `next` runs the due ones
+triage question, and low ones stay in the report. Each files at most `maxItems` backlog items per run;
+open issues the cap holds back come back on the next run, which is due at once. With
+`autoFile.milestone: [high]`, a high-confidence milestone idea, or an issue proposing new behavior,
+is tagged `(milestone)` and starts the next milestone once the last one has closed and its retro has run. `next` runs the due ones
 first; with `driveOnAnswer: true`, the question bot checks hourly and starts a drive when one is due,
 so discovery keeps running with no terminal open. The bot also starts a drive at boot (see
 `driveOnAnswer` below). `manage discover [<scanner>]` runs them by hand.
@@ -338,7 +341,9 @@ To keep a project moving without a terminal, add `driveOnAnswer: true`. Each ans
 runs fresh headless Sonnet `drive once` passes until one changes
 nothing (manage.md, Fresh-session loop). A pass does the active milestone's next step, so a drive
 carries a milestone through design, planning, tickets, and the gates, filing its questions on the
-board. It starts the next milestone by filing its exit criteria for your confirmation, and stops when
+board. When the last milestone has closed and its retro has run, a `(milestone)` backlog item starts
+the next one: the pass writes its `MILESTONES.md` section and files its exit criteria for your
+confirmation. It stops when
 a milestone closes (retro), after merging the open standalone and docs PRs that qualify for
 auto-merge. It loads the plugin it ships in with `--plugin-dir` when code-factory
 is not installed, so no wrapper is needed. A failed pass stops the loop and is logged in

@@ -60,7 +60,13 @@ with the file and the evidence; later runs only look at what is new.
   `standalone bug` when the log names the cause, `debug` when it does not. One that fails and passes on
   the same SHA more than once: a flake, `standalone chore`, unless REPO.md CI behavior already lists it.
 - **Issues**: `gh issue list --state open --json number,title,labels,body` above the `issue` watermark.
-  Recommend a pipeline per the triage rules (manage.md Backlog intake).
+  Every one that no BACKLOG.md bullet, ticket, or open board item covers is an item, owner-authored
+  proposals included: an issue is filed work, so it is never "already filed". Recommend a pipeline per
+  the triage rules (manage.md Backlog intake); `milestone` for one that adds behavior or needs a
+  design. The `issue` watermark you report is the highest number with every open issue at or below it
+  reported, covered, or not work (a question or a duplicate, named with its reason in your report).
+  When `maxItems` cuts issues, it is one below the lowest cut issue, never the highest issue seen, so
+  the cut ones come back next run.
 - **Dependencies**: `gh api repos/<repo>/dependabot/alerts?state=open` (skip on 403/404), then the
   stack's outdated check (`npm outdated --json`, `pip list --outdated`, `go list -u -m all`) only
   for direct dependencies a major version or more behind. Security alerts at high or critical

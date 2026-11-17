@@ -82,6 +82,14 @@ board exist yet, so every question here is asked in chat. `PROJECT_DIR` is
 
 ## 0 criteria
 
+When `MILESTONES.md` has no section for the milestone (`next` picked the next milestone after the
+last one closed), append one first, in the template's form
+(`${CLAUDE_PLUGIN_ROOT}/templates/MILESTONES.md`): `## <id>: <outcome in one line>`, the
+**Outcome**, and an exit-criteria table with no filled row, all drawn from the `(milestone)` items
+in `BACKLOG.md`. When those items pull in different directions, take the one the milestone scanner
+or the owner ranked first and leave the rest for a later milestone; the criteria confirmation shows
+the owner which items it took.
+
 Read the milestone's section in `MILESTONES.md`. When its exit-criteria table has no filled row,
 draft criteria (id, criterion, kind) from its outcome, its delivery sequence, and the `(milestone)`
 items in `BACKLOG.md`, and write them there. A fix or debt item (a bug, missing tests, cleanup) is
@@ -135,4 +143,6 @@ before the first spec-gate.
 
 The tickets go through the shared gates (manage.md `run`, Gate order, Batch gate). When a merge marks
 the last exit criterion `done`, the milestone closes: `next` picks `retro` (`retro.md`), which a
-drive leaves to the owner, and the next milestone starts at stage 0.
+drive leaves to the owner. Once the retro has run, `next` starts the next milestone at stage 0 when
+`BACKLOG.md` holds a `(milestone)` item (manage.md Mode: `next`, Next milestone); stage 0 writes its
+section.

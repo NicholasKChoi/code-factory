@@ -13,7 +13,8 @@ it files goes through Backlog intake (manage.md) like any other item.
 Each scanner runs at most once per its interval (`REPO.md` `discovery.<scanner>`; `""` turns it off),
 and `docs` only when the base branch moved since its last run. `standalone` is also due as soon as an
 open GitHub issue is numbered above its `issue` watermark, so the bot's hourly check picks up a new
-issue within the hour. Scanners share one schedule per repo,
+issue within the hour. The scanner keeps the watermark below the first issue it did not report, so
+issues `maxItems` held back make it due again and the backlog of issues drains a few per run. Scanners share one schedule per repo,
 whichever project runs them, recorded in `$FACTORY_DIR/discovery.json`:
 
 ```bash
@@ -39,8 +40,10 @@ $D record $FACTORY_DIR <scanner> [key=value ...]   # stamps the run time and bas
    and evidence. An item whose confidence `REPO.md` `discovery.autoFile.<scanner>` lists goes in
    with its recommended tag (`Priority: <p>` after a standalone tag), so its pipeline pulls it
    without a question; log `discovery-auto: <title> -> <tag> (<confidence>)`. Absent `autoFile`
-   means `docs: [high, standard]`, `standalone: [high]`, `milestone: []`. The rest go in untagged,
-   with the scanner's recommendation, so the triage question carries it.
+   means `docs: [high, standard]`, `standalone: [high]`, `milestone: []`. An item any scanner
+   recommends for the `milestone` pipeline (an issue proposing new behavior, say) is checked against
+   `autoFile.milestone`, not its own scanner's list. The rest go in untagged, with the scanner's
+   recommendation, so the triage question carries it.
 3. `$D record $FACTORY_DIR <scanner> <watermarks the scanner reported>`, for each scanner that
    returned a report, including one that found nothing. A scanner that failed is not recorded, so
    the next pass retries it.
@@ -59,6 +62,8 @@ before any project exists and pass no `PROJECT_DIR`, so the `standalone` scanner
 check and says so in its report.
 
 Milestone items add scope, so `triage.auto` never tags them; only `autoFile.milestone` can, and it
-defaults to none. A tagged milestone idea still reaches the owner when stage 0 drafts the next
-milestone's criteria. Each milestone item links the scanner's report, which holds the landscape and
+defaults to none. A `(milestone)` item starts the next milestone once the last one has closed and its
+retro has run (manage.md Mode: `next`), so `autoFile.milestone: [high]` lets a high-confidence idea
+start one with no triage question. It still reaches the owner: stage 0 files the drafted criteria
+for confirmation before any design or ticket work. Each milestone item links the scanner's report, which holds the landscape and
 the case for it.

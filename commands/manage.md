@@ -764,16 +764,25 @@ pipeline has any.
    - No active milestone: take no lock, say so, point the owner at `/code-factory:manage <new slug>` or
      adding a milestone to `MILESTONES.md`, and stop. A `next` that took its `next` lock for an
      auto-upgrade (Load state) runs `$L release $PROJECT_DIR` before it stops.
-   - No graph row has `milestone=<id>`: `retro` when the previous milestone has every criterion
+   - No graph row has `milestone=<id>` and the milestone has a criterion not `done` (or an
+     exit-criteria table with no filled row): `retro` when the previous milestone has every criterion
      `done` and `retro.lastRun` predates its last row reaching `integrated` (in a drive, after the
-     open-PR pass, Mode: `drive`); otherwise `milestone <id>` from stage 0.
+     open-PR pass, Mode: `drive`); otherwise `milestone <id>` from stage 0. A closed milestone whose
+     rows were archived does not match: it never restarts at stage 0.
    - Any row of the milestone is in a gate-eligible status, or a `tested` batch is pending: `run`.
    - A `code` criterion has no covering ticket: `milestone <id>`, starting at stage `2 plan` when
      `design/<id>.md` exists, else `1 design`.
    - Every criterion is `done`, and `retro.lastRun` predates the last row reaching `integrated`:
      `retro` (in a drive, after the open-PR pass, Mode: `drive`).
+   - **Next milestone**: every criterion is `done`, the active milestone is the last section in
+     `MILESTONES.md`, and `BACKLOG.md` has a `(milestone)` item: `milestone M<n+1>` from stage 0,
+     where `M<n>` is the active milestone. Stage `0 criteria` appends its section
+     (`pipelines/milestone.md`). In a drive this is the table's "starting it" row (Mode: `drive`).
    - Otherwise: `run` (its reconcile picks up merges; the drained report names what waits on a
-     human: open PRs, `ops`/`evidence` criteria, board items).
+     human: open PRs, `ops`/`evidence` criteria, board items). When every criterion of the last
+     milestone is `done` and no `(milestone)` item is queued, Needs you says no next milestone is
+     queued: tag a backlog item `(milestone)`, or let the milestone scanner file one
+     (`discovery.autoFile.milestone`).
 3. Take the lock under the chosen mode's name (after an auto-upgrade, this acquire only updates the
    mode of the `next` lock) and follow that mode exactly, as if it had been asked for by name, with
    backlog intake where Backlog intake places it for a picked mode. A `drive` pass

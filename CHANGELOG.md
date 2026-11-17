@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- `next` now starts the next milestone after the last one closes: when every criterion is `done`,
+  the milestone is the last in `MILESTONES.md`, its retro has run, and `BACKLOG.md` holds a
+  `(milestone)` item, it picks `milestone M<n+1>`, and stage `0 criteria` appends that milestone's
+  section before drafting criteria. A closed milestone whose rows were archived no longer matches the
+  "no graph row" rule, so it is never restarted at stage 0.
+- An item any discovery scanner recommends for the milestone pipeline (such as an issue proposing new
+  behavior) is auto-filed only when `discovery.autoFile.milestone` lists its confidence;
+  `autoFile.milestone: [high]` now lets such an item start the next milestone.
+- The standalone scanner files every open issue no backlog item, ticket, or board item covers,
+  owner-authored proposals included, and keeps its `issue` watermark below the first issue
+  `maxItems` cut, so cut issues come back next run instead of being skipped for good. Migration 008
+  (optional, unattended) resets the watermark so issues skipped before this fix are checked again.
 - The upgrade permissions check now looks up `next.sh`, `fold-knowledge.sh`, `discovery.sh`,
   `question-bot.sh start`, and `push.sh` allow rules (with or without `autoMerge.maxMergeRisk`), names
   each missing rule, and prints one `allow.sh` command whose flags are the union the missing rules
