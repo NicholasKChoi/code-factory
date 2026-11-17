@@ -135,7 +135,13 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
   expected value only when it is an input or the design, CONTEXT.md, PROJECT.md Decisions, or an owner answer sets it;
   otherwise the rule decides it and the implementer's test pins what the code returns. Name the
   cases, not a full table of test rows. Do not dictate a test's setup or starting state: making the
-  test able to fail is the implementer's job (common.md, Tests).
+  test able to fail is the implementer's job (common.md, Tests). On a `high` risk ticket "review
+  reads it" does not meet this rule, and the logic it covers is every entry tech-lead would write
+  under Review focus (`${CLAUDE_PLUGIN_ROOT}/agents/tech-lead.md` "Merge risk and review focus"),
+  not only the examples above. When that logic would live in text no test can run (a prompt, a
+  config, a doc), Scope puts the decision in code the text calls (a script, with its arguments,
+  output lines, and exit codes stated) and the criterion names the test on that code that fails when
+  the decision breaks.
 - Every open question goes under Open questions. Never answer one with an invented constant.
 - `Unverified assumptions` lists each behavior of an external service, library, or platform the
   change relies on that unit tests can only fake: what a call returns, which header or etag form,
