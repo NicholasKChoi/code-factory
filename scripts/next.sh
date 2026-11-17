@@ -21,9 +21,10 @@
 #   gaps    prints the absolute path of the id's latest spec-gate report when no ticket report of
 #           the id is newer; prints nothing otherwise.
 # Exit 0; 1 when the <PROJECT_DIR> argument is missing or a state file cannot be read; 2 when
-# <PROJECT_DIR> is not a directory, or on an unknown subcommand, a wrong argument count, an id or
-# agent that is empty or holds a `/`, or a count that is not a positive integer (each with a stderr
-# message and empty stdout).
+# <PROJECT_DIR> is not a directory, or on an unknown subcommand, a wrong argument count, an id that
+# is empty or holds a `/`, an agent that is empty, holds a `/`, or (for report) is not a lowercase
+# letter then lowercase letters and `-` (the form the counter counts), or a count that is not a
+# positive integer (each with a stderr message and empty stdout).
 set -euo pipefail
 
 project=${1:?usage: next.sh <PROJECT_DIR> [report <id> <agent> [count] | gaps <id>]}
@@ -38,6 +39,8 @@ esac
 for arg in "${@:3:2}"; do
   [[ -n $arg && $arg != */* ]] || { echo "next.sh: bad id or agent: '$arg'" >&2; exit 2; }
 done
+[[ $sub != report || $4 =~ ^[a-z][a-z-]*$ ]] ||
+  { echo "next.sh: agent is not a lowercase name the counter counts: '$4'" >&2; exit 2; }
 [[ ${5-1} =~ ^0*[1-9][0-9]*$ ]] ||
   { echo "next.sh: count is not a positive integer: '${5-}'" >&2; exit 2; }
 here=$(dirname "${BASH_SOURCE[0]}")

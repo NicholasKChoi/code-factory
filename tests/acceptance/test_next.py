@@ -163,6 +163,18 @@ class NextTest(ScratchCase):
             self.report_path("ENG-1-research-%d.md" % n) for n in (6, 7)])
         self.assertEqual(sorted(os.listdir(os.path.join(self.s.project, "reports"))), before)
 
+    def test_report_rejects_an_agent_the_counter_never_counts(self):
+        for agent in ("Review", "review2", "-review", "2fa", "re_view", "re view"):
+            with self.subTest(agent):
+                done = self.sub("report", "ENG-1", agent)
+                self.assertEqual(done.returncode, 2)
+                self.assertEqual(done.stdout, "")
+                self.assertIn(agent, done.stderr)
+
+    def test_report_accepts_a_hyphenated_agent_and_numbers_it_as_before(self):
+        self.reports("ENG-1-ticket-1.md")
+        self.assertEqual(self.path_of("report", "ENG-1", "spec-gate"), self.report_path("ENG-1-spec-gate-2.md"))
+
     def test_gaps_names_the_latest_gate_only_while_no_ticket_report_is_newer(self):
         cases = [
             ("no reports", [], None),
