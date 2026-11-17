@@ -92,6 +92,16 @@ class PullMainTest(PullMainCase):
         self.s.git("remote", "set-url", "origin", os.path.join(self.s.root, "missing.git"))
         self.assert_skip("fetch failed", self.pull())
 
+    def test_a_failing_git_guard_stops_the_script_without_pulling(self):
+        self.advance_origin()
+        before = self.s.git("rev-parse", "HEAD")
+        with open(os.path.join(self.s.code, ".git", "index"), "w") as f:
+            f.write("garbage\n")
+        done = self.pull()
+        self.assertNotIn(done.returncode, (0, 2), done.stderr)
+        self.assertEqual(done.stdout, "")
+        self.assertEqual(self.s.git("rev-parse", "HEAD"), before)
+
     def test_bad_arguments_and_unresolvable_path_exit_nonzero(self):
         self.assertEqual(self.s.run(SCRIPT, self.s.code).returncode, 2)
         self.assertEqual(self.pull(base="bad..name").returncode, 2)

@@ -17,7 +17,8 @@
 #                                    file would be overwritten
 # Untracked files do not block the pull. It never makes a merge commit, rebases, resets, stashes, or
 # touches a branch other than <baseBranch>.
-# Exit status: 0 for every line above; 2 for bad arguments or a path with no resolvable checkout.
+# Exit status: 0 for every line above; 2 for bad arguments or a path with no resolvable checkout;
+# git's own nonzero status when a git command that guards the pull fails (a corrupt index, say).
 set -euo pipefail
 
 [[ $# -eq 2 ]] || { echo "usage: pull-main.sh <path in code repo> <baseBranch>" >&2; exit 2; }
@@ -33,15 +34,17 @@ skip() { echo "skipped: $1"; exit 0; }
 g() { git -C "$repo" "$@"; }
 
 for marker in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD BISECT_LOG rebase-merge rebase-apply; do
-  [[ -e $(g rev-parse --path-format=absolute --git-path "$marker") ]] && skip "operation in progress ($marker)"
+  marker_path=$(g rev-parse --path-format=absolute --git-path "$marker")
+  [[ -e $marker_path ]] && skip "operation in progress ($marker)"
 done
 
 branch=$(g symbolic-ref -q --short HEAD) || skip "detached HEAD"
 [[ $branch == "$base" ]] || skip "wrong branch (on $branch, expected $base)"
 
-[[ -z $(g status --porcelain --untracked-files=no) ]] || skip "tracked changes"
+changes=$(g status --porcelain --untracked-files=no)
+[[ -z $changes ]] || skip "tracked changes"
 
-timeout --kill-after=5 60 git -C "$repo" fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base" 2>/dev/null \
+timeout --kill-after=5 60 git -C "$repo" fetch --no-auto-maintenance -q origin "+refs/heads/$base:refs/remotes/origin/$base" 2>/dev/null \
   || skip "fetch failed"
 
 old=$(g rev-parse HEAD)
