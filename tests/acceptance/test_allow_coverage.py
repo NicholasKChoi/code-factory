@@ -117,8 +117,7 @@ class CollectorTest(unittest.TestCase):
 
 class AllowCoverageTest(ScratchCase):
     def rules(self):
-        out = self.s.run("scripts/allow.sh", *ALL_FLAGS, self.s.code, check=True).stdout
-        return parse_rules(out)
+        return self.printed(*ALL_FLAGS)
 
     def printed(self, *flags):
         return parse_rules(self.s.run("scripts/allow.sh", *flags, self.s.code, check=True).stdout)
