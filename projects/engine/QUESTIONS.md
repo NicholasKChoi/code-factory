@@ -65,27 +65,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q85
-
-## Q77: Pull main (15 commits behind) so the plugin loads the merged changes?
-kind: handoff
-blocks: none
-options: A) Done | B) Not now
-recommendation: A: fast-forward pull, nothing else changes
-thread: 1572117746752163880
-
-PRs #116 to #121 merged and changed agents/, commands/, pipelines/, scripts/ and tests/. Your main checkout is 15 commits behind origin/main, so sessions still use the old prompts and next.sh.
-- Run in a terminal in /home/choin/git/code-factory: git pull --ff-only
-- Your request to automate this is filed in BACKLOG.md (untagged) for triage; until it ships this stays manual.
-
-### Answer
-
-## Q83: Revert the leftover mutation in the ENG-078 worktree so its acceptance test can run?
-kind: handoff
-blocks: ENG-078 (Auto-pull main checkout after plugin merges)
-options: A) Done | B) Not now
-recommendation: A: run git -C /home/choin/git/code-factory/.claude/code-factory/worktrees/eng-078-auto-pull-main checkout -- scripts/pull-main.sh in a terminal
-thread: 1572316699527483394
-
-ENG-078's acceptance-test is blocked: its worktree holds an uncommitted mutation of scripts/pull-main.sh (the is-ancestor guard replaced by true). Revert it and the next pass resumes acceptance.
-
-### Answer
