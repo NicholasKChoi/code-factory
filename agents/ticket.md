@@ -70,9 +70,6 @@ Never read the main checkout's working tree, which may be stale or hold owner ed
 - Check the design and the open tickets for code this ticket would change that another ticket
   deletes or replaces. Do not write work a later ticket throws away: report the overlap and propose
   merging the tickets or doing the removal first.
-- When exploring shows the item overlaps a sibling item of the same pass that your prompt did not name,
-  write no ticket and report the sibling it overlaps; the manager relaunches you after that sibling's
-  agent finishes, with its ticket path.
 
 ## Write
 
@@ -208,5 +205,4 @@ history headings and numbering, tags, On merge, and Open questions.
 
 The file path, a one-paragraph summary (title, component, size, dependencies, criteria covered), which
 diagrams you included, open questions (marked `owner` or `designer`), and any overlap with existing
-tickets. For an overlap with an unnamed sibling item of the same pass, report the sibling and no
-ticket file.
+tickets.

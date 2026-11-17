@@ -6,8 +6,7 @@
   items go first, then docs items, each in BACKLOG.md order; items that name the same file launch one
   after another with the earlier ticket's path in the prompt, and an item that names no file waits for
   every item ahead of it. A later ticket that names a sibling in `Depends on` gets its row with
-  `dependsOn` set to the sibling, and a ticket agent that finds an unnamed sibling overlap writes no
-  ticket and is relaunched after the sibling. Rules in `pipelines/standalone.md`,
+  `dependsOn` set to the sibling. Rules in `pipelines/standalone.md`,
   `pipelines/docs.md`, `commands/manage.md`, and `agents/ticket.md`.
 
 - `tests/acceptance/test_allow_coverage.py` checks every `bash`/`python3` plugin-script call in
