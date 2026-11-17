@@ -9,8 +9,8 @@
   only to bounce at tech-lead after it is built.
 - `scripts/allow.sh` now allows the scripts prompts call but had no rule for: `next.sh`,
   `fold-knowledge.sh`, `discovery.sh`, and `question-bot.sh start` in the base rules, and `push.sh`
-  under `--with-prs` (it passes any argument to `git push`, so it stays opt-in). Rerun `allow.sh`
-  to pick them up. `tests/acceptance/test_allow_coverage.py` drops the five exemptions.
+  under `--with-prs` (it passes any argument to `git push`, so it is opt-in). Rerun `allow.sh`
+  to pick them up; `push.sh` is picked up only with `--with-prs`. `tests/acceptance/test_allow_coverage.py` drops the five exemptions.
 
 - Ticket agents for tagged standalone and docs items no longer all launch in parallel: standalone
   items go first, then docs items, each in BACKLOG.md order; items that name the same file launch one

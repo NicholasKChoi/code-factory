@@ -139,10 +139,13 @@ class AllowCoverageTest(ScratchCase):
         self.assertEqual(problems(push, prs, {}), [])
 
     def test_question_bot_is_allowed_for_start_only(self):
+        rules = self.rules()
+        start = collect_calls("bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start x")
+        self.assertEqual(problems(start, rules, {}), [])
         for sub in ("stop", "status", "forget", "install-service", "uninstall-service", "run"):
             with self.subTest(sub):
                 call = collect_calls(f"bash ${{CLAUDE_PLUGIN_ROOT}}/scripts/question-bot.sh {sub} x")
-                self.assertEqual(len(problems(call, self.printed("--with-prs"), {})), 1)
+                self.assertEqual(len(problems(call, rules, {})), 1)
 
     def test_rules_parse_for_every_bash_and_python_rule(self):
         rules = self.rules()
