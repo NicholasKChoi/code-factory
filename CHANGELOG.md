@@ -12,7 +12,6 @@
 - `scripts/next.sh report <id> <agent>` now exits 2 for an agent that is not a lowercase letter then
   lowercase letters and `-`, the form its counter counts; such a name used to print a path the
   counter never counted, so a later report could reuse the same `n`.
-
 - Reports of one id now share one counter across agents: a new `reports/<id>-<agent>-<n>.md` takes
   `n` one above the highest `n` of any report of that id, so a higher `n` is a newer report.
   `scripts/next.sh` gains `report <id> <agent> [count]` (prints the next report path, or `count`
