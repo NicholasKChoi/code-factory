@@ -194,4 +194,8 @@ Paths: `hooks/**`, `types/**`. No design doc.
 
 ## Conventions not captured in styleSources
 
+- The plugin runs from this repo's main checkout, which only the owner updates. When reconcile records a merge that
+  changed a plugin directory (for example `commands/`, `agents/`, `pipelines/`, `references/`, `scripts/`, `migrations/`,
+  `templates/`, `bot/`, `hooks/`) and the main checkout's HEAD is not the new base tip, file one handoff asking the owner to
+  `git pull --ff-only` (and restart the bot if `bot/` changed). Keep one open item; later merges extend its list of merged PRs.
 - Work directly on `main`; commit and push there (CLAUDE.md).

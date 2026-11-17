@@ -64,74 +64,17 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q76
+next: Q77
 
-## Q71: Make the ticket stage write same-file tickets one at a time instead of in parallel?
-kind: confirmation
+## Q76: Pull main so the plugin loads the merged changes?
+kind: handoff
 blocks: none
-options: A) standalone bug | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
-recommendation: B: Priority standard. It changes pipeline process, not visible product behavior, and the evidence is eight re-specs.
-thread: 1572022156118986924
+options: A) Done | B) Not now
+recommendation: A: a fast-forward pull, nothing else changes
+thread: 1572096309257568409
 
-Backlog triage (GitHub #115): the standalone pipeline's ticket stage writes all tagged tickets in parallel, so two tickets editing the same file section cannot see each other and later get re-specced.
-- Evidence: eight re-spec sections across ENG-033, ENG-034, ENG-054, ENG-056.
-- Proposed change: in pipelines/standalone.md, write tickets that touch the same file section one after another.
-- Discovery recommended a standalone chore, standard priority.
-
-### Answer
-
-## Q72: Check the untested-hotspot bar at spec-gate, before a high-risk ticket is built?
-kind: confirmation
-blocks: none
-options: A) standalone bug | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
-recommendation: B: Priority standard. It is a prompt/process change with no visible product behavior, and it saves late rework.
-thread: 1572022158601748571
-
-Backlog triage (GitHub #114): tech-lead's review demands tests for risky untested code, but only after the ticket is built, so it returns the ticket for a re-spec late; spec-gate has no matching check up front.
-- Evidence: ENG-049 (Re-spec 3, Reworks 3-4) and ENG-051 (Re-spec 4).
-- Proposed change: spec-gate and the ticket agent hold a high-risk ticket to the same untested-hotspot bar before it is built.
-- Discovery recommended a standalone chore, standard priority.
-
-### Answer
-
-## Q73: Fix needs_spec routing in next.sh and carry pending gate gaps into owner-answer re-specs?
-kind: confirmation
-blocks: none
-options: A) standalone bug | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
-recommendation: A: Priority standard (treat as high risk). Visible wrong behavior with a named cause in next.sh and manage.md.
-thread: 1572022161160282202
-
-Backlog triage (GitHub #113): for a ticket marked needs_spec, the scheduler can pick the wrong next step, and an owner-answer re-spec drops pending spec-gate gaps.
-- Cause is plain: scripts/next.sh compares last(id,"ticket") > last(id,"spec-gate"), which misreads two re-specs between gates; manage.md Owner answers does not fold pending gate gaps into the re-spec.
-- Evidence: ENG-051.
-- Discovery recommended a standalone bug, standard priority; it may be high risk because it touches the scheduler.
-
-### Answer
-
-## Q74: How to handle helper scripts that run unprompted in a headless pass?
-kind: decision
-blocks: none
-options: A) Standalone bug: a headless pass can stall on a prompt | B) Standalone chore: add the missing permission rules | C) Debug: find out which scripts really prompt first | D) Milestone: fold into a larger permissions rework | E) Docs: record which are deliberately unlisted | F) Drop: leave as is
-recommendation: B: a small, low-risk rule addition; check first which omissions were deliberate
-research: reports/backlog-triage-research-4.md
-thread: 1572091739450376213
-
-Only you can say whether leaving these without a permission rule was deliberate (risk vs. unattended runs). Nothing else waits on this; it is standard priority.
-- Five helper scripts the prompts run (next, fold-knowledge, question-bot, discovery, push) have no allow rule, so an unattended pass may stop and ask for permission on them.
-- Some may be left out on purpose. The test's exempt list is the evidence; the ENG-065 implementer found it.
-
-### Answer
-
-## Q75: How to handle the permission-coverage test missing some command forms?
-kind: decision
-blocks: none
-options: A) Standalone bug: the test gives false passes | B) Standalone chore: tighten the test's command check | C) Debug: cause unknown | D) Milestone: fold into a larger test rework | E) Docs: note the limit in the test | F) Drop: no such call exists today
-recommendation: E: nothing breaks today; a short note costs least, or B if you want it closed
-research: reports/backlog-triage-research-4.md
-thread: 1572091742218358848
-
-Only you can say whether closing a gap that nothing hits today is worth a change. Nothing waits on this; it is low priority.
-- The test only recognises `timeout 60 bash`. Forms like `timeout -k 5 60 bash` or `FOO="a b" bash` would slip past it unnoticed.
-- No prompt uses either form today. Found in the ENG-065 review.
+The plugin runs from your main checkout, which is behind origin/main. PRs #116 and #117 merged and changed agents/, commands/, pipelines/ and tests/.
+- Run in a terminal in /home/choin/git/code-factory: git pull --ff-only
+- Until then sessions use the old prompts; ENG-068 (spec-gate hotspot bar) is ready and proceeds either way.
 
 ### Answer

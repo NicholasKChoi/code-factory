@@ -69,4 +69,10 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-062 | Load state handles a denied state-version call | none | none | | high | | | eng-062-load-state-version-denied | 9e1771e | integrated | | 110 | tickets/ENG-062-load-state-version-denied.md |
 | ENG-063 | Simplify skips branch below an update task | none | none | | high | | | eng-063-simplify-skips-branch-below-update-task | 9a2e166 | integrated | | 111 | tickets/ENG-063-simplify-skips-branch-below-update-task.md |
 | ENG-064 | CI installs discord.py so bot tests run | none | none | | low | | | eng-064-ci-install-discord-py | | integrated | | 112 | tickets/ENG-064-ci-install-discord-py.md |
-| ENG-065 | Allow-coverage acceptance test | none | none | | low | | | eng-065-allow-coverage-acceptance-test | 05a389b4f35e08c32e24b5012fcbd9e51dafa6e9 | tested | | | tickets/ENG-065-allow-coverage-acceptance-test.md |
+| ENG-065 | Allow-coverage acceptance test | none | none | | low | | | eng-065-allow-coverage-acceptance-test | 05a389b4f35e08c32e24b5012fcbd9e51dafa6e9 | integrated | | 116 | tickets/ENG-065-allow-coverage-acceptance-test.md |
+| ENG-069 | Lesson: a script ticket states exit codes and allow rules | none | none | | low | | | | | integrated | | | tickets/ENG-069-lesson-script-contract.md |
+| ENG-066 | REPO.md note: plugin runs from owner-updated main checkout | none | none | | low | | | | | integrated | | | tickets/ENG-066-repo-md-plugin-main-checkout-note.md |
+| ENG-068 | spec-gate holds high-risk tickets to the untested-hotspot bar | none | none | | standard | ENG-067 | | | | ready | | | tickets/ENG-068-spec-gate-untested-hotspot-bar.md |
+| ENG-067 | Standalone ticket stage writes same-file tickets one at a time | none | none | | standard | | | eng-067-standalone-ticket-stage-same-file-serial | 29499afaad08fdc00c79260b7081770c1d65c2e8 | integrated | 1 | 117 | tickets/ENG-067-standalone-ticket-stage-same-file-serial.md |
+| ENG-070 | Lesson: reread the whole changelog entry every pass | none | none | | low | | | | | integrated | | | tickets/ENG-070-lesson-changelog-reread.md |
+| ENG-071 | Lesson: acceptance tests avoid version-varying git behavior | none | none | | low | | | | | integrated | | | tickets/ENG-071-lesson-acceptance-git-version.md |
