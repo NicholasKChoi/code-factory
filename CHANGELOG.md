@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `question-bot.sh start` restarts a running bot when the committed `bot/` tree of the plugin checkout
+  changed, not only when the board set did. The plugin runs from one checkout, so a pull that changed
+  `bot/` left the old code running. Outside a git checkout the restart rule is unchanged.
 - `next` now starts the next milestone after the last one closes: when every criterion is `done`,
   the milestone is the last in `MILESTONES.md`, its retro has run, and `BACKLOG.md` holds a
   `(milestone)` item, it picks `milestone M<n+1>`, and stage `0 criteria` appends that milestone's

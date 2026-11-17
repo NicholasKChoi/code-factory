@@ -430,7 +430,8 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
 
 - **Bot**: at the start of every mode but `status`, run
   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start $PROJECT_DIR/QUESTIONS.md`. It starts the
-  bot, or leaves it running when it already serves this board, and waits for it to log in. If it
+  bot, or leaves it running when it already serves this board with the current `bot/` code (a changed
+  board set or a committed `bot/` change restarts it), and waits for it to log in. If it
   fails, log an `issue:` with its message and keep filing on the board; the bot posts the items once
   it runs. Under Needs you put the setup (`${CLAUDE_PLUGIN_ROOT}/docs/guide.md`, Answering questions from Discord) when settings
   are missing, or, when the bot cannot log in (a sandboxed session without a proxy, or whose

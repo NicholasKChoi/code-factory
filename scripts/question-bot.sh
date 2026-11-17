@@ -79,8 +79,11 @@ boards_list() {
     echo "no boards registered; pass a QUESTIONS.md path" >&2
     exit 1
   fi
-  # The bot restarts when the board set or the plugin version (its path) changed.
-  sig=$(printf '%s\n' "$root" "${list[@]}" | sha1sum | cut -c1-16)
+  # The bot restarts when the board set, the plugin path, or the committed bot/ tree changed: a pull
+  # keeps the path, so the path alone misses new bot code. Empty outside a git checkout.
+  local botTree
+  botTree=$(git -C "$root" rev-parse -q --verify HEAD:bot 2>/dev/null || true)
+  sig=$(printf '%s\n' "$root" "$botTree" "${list[@]}" | sha1sum | cut -c1-16)
 }
 
 # True when the systemd user service is installed and systemctl can reach the user manager. False
