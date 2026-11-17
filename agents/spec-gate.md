@@ -95,6 +95,17 @@ Never read the main checkout's working tree, which may be stale or hold owner ed
    change relies on and its tests can only fake is listed in `Unverified assumptions`. A Scope that
    calls such a dependency with `Unverified assumptions: none`, or lists only error cases while the
    happy path rests on an unlisted one, is a gap.
+16. **Untested hotspots (`high` risk only).** List every entry tech-lead would write under Review
+   focus for the change, by the definition in `${CLAUDE_PLUGIN_ROOT}/agents/tech-lead.md` "Merge risk
+   and review focus": where a defect would do the most damage and the earlier gates were weakest,
+   each a concrete failure. Examples, which do not bound the set: a decision on a `criticalPaths`
+   symbol, an order of operations, an action a revert does not undo (a merge, a push, a deletion, a
+   rewrite of shared state). Each entry needs a criterion naming a test that fails when that logic
+   breaks; a test that only runs the code does not count. A criterion met only by a reviewer reading
+   the change ("review confirms by reading X") is a gap. When the logic lives in text no test can run
+   (a prompt, a config, a doc), the proposed fix is to move the decision into code the text calls,
+   with the test on that code. Offer no waiver: tech-lead has none and returns `NEEDS_SPEC` for an
+   untested hotspot. A `standard` or `low` ticket is not held to this item.
 
 ## Report back
 
