@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q83
+next: Q84
 
 ## Q77: Pull main (15 commits behind) so the plugin loads the merged changes?
 kind: handoff
@@ -79,13 +79,12 @@ PRs #116 to #121 merged and changed agents/, commands/, pipelines/, scripts/ and
 
 ### Answer
 
-## Q82: Triage backlog item: question bot runs stale code (#125). How should it be handled?
-kind: decision
-blocks: BACKLOG
-options: A) standalone bug: wrong behavior, plain cause | B) standalone chore: no visible behavior change | C) debug: cause unknown | D) milestone | E) docs | F) drop
-recommendation: B: plain cause, small script change, no user-visible behavior change; Priority standard
-thread: 1572313085513834536
+## Q83: Revert the leftover mutation in the ENG-078 worktree so its acceptance test can run?
+kind: handoff
+blocks: ENG-078 (Auto-pull main checkout after plugin merges)
+options: A) Done | B) Not now
+recommendation: A: run git -C /home/choin/git/code-factory/.claude/code-factory/worktrees/eng-078-auto-pull-main checkout -- scripts/pull-main.sh in a terminal
 
-Discovery found GitHub #125: the question bot can run stale code because nothing pulls main before it starts or restarts it after a pull moves HEAD. Fix is in scripts/question-bot.sh install_service; the owner's pull timer lives outside the repo.
+ENG-078's acceptance-test is blocked: its worktree holds an uncommitted mutation of scripts/pull-main.sh (the is-ancestor guard replaced by true). Revert it and the next pass resumes acceptance.
 
 ### Answer
