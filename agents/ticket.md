@@ -54,7 +54,8 @@ Never read the main checkout's working tree, which may be stale or hold owner ed
   must produce for it, which the base prose does not; the implementer's report quotes the base prose
   (file and base SHA) and the changed prose, and review treats a missing or non-discriminating record
   as a `test` finding. A bug with any runnable code in the fix still gets the regression test. A `high` risk
-  ticket is not exempt from spec-gate's "Untested hotspots" item: a prose-only fix there moves the decision into code the prose calls.
+  ticket is not exempt from spec-gate's "Untested hotspots" item: a prose-only fix there moves the
+  decision into code the prose calls.
 - When the Source is an RCA (`reports/<id>-rca.md` with Status `confirmed`), the root cause is
   done: copy its Cause, Evidence, and Ruled out into Context under `### Cause (from the RCA)`,
   `### Evidence`, and `### Ruled out`, and scope the fix from its Fix direction. Verify the cited

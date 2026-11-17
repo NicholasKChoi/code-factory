@@ -84,8 +84,9 @@ test can run), create no `regress-<id>` scratch checkout. Read the base prose wi
 `git show <base>:<path>` and confirm it gives the wrong behavior for the scenario the criterion
 names, and that your changed prose gives the right one; quote both in the report. Review files a
 `test` finding for a missing record or base prose that already gives the right behavior. If the base
-prose already gives the right behavior, report `needs_spec`. A Bug with any runnable code in the fix keeps the steps above.
-A `high` risk Bug is still held to spec-gate's "Untested hotspots" item, so a prose-only fix is not enough there; report `needs_spec`.
+prose already gives the right behavior, report `needs_spec`. A Bug with any runnable code in the fix
+keeps the steps above. A `high` risk Bug is still held to spec-gate's "Untested hotspots" item, so a
+prose-only fix is not enough there; report `needs_spec`.
 
 ## Clean before handoff
 
