@@ -174,7 +174,7 @@ class NextTest(ScratchCase):
             ("other id's gate", ["ENG-1-ticket-1.md", "ENG-10-spec-gate-4.md"], None),
             ("rca and drive names", ["ENG-1-spec-gate-1.md", "ENG-1-rca.md", "drive-20261116-0930.md"],
              "ENG-1-spec-gate-1.md"),
-            ("longer id with the id as a - prefix", ["ENG-1-spec-gate-2.md", "ENG-1-2-x-9.md"],
+            ("longer id with the id as a - prefix", ["ENG-1-spec-gate-2.md", "ENG-1-2-spec-gate-9.md"],
              "ENG-1-spec-gate-2.md"),
         ]
         for label, names, want in cases:
