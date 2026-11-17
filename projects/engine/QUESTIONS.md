@@ -64,63 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q74
-
-## Q67: Add the 'script contract' rule to LESSONS.md, or drop it?
-kind: confirmation
-blocks: none
-options: A) standalone bug | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
-recommendation: E: it is a one-line doc append with no behavior change, backed by four tickets of rework.
-thread: 1572022145280639056
-
-Backlog triage: the retro found tickets that add a script keep getting re-specced because the script's output, exit codes, and permission rules were never stated up front; the fix is one added rule in LESSONS.md.
-- The rule: a ticket that adds a script (or a prompt call to one) must state its stdout forms, every exit code and meaning, what each caller does on each exit, and the allow rule group a headless pass needs.
-- Evidence: repeated re-specs and reworks on ENG-051, ENG-062, ENG-049, ENG-021 (retro 2026-11-16, pattern 3).
-- Only a doc line is added; no code changes.
-
-### Answer
-
-## Q68: Add the 'reread the whole CHANGELOG entry on every pass' rule to LESSONS.md, or drop it?
-kind: confirmation
-blocks: none
-options: A) standalone bug | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
-recommendation: E: a one-line doc append, no behavior change, five tickets of evidence.
-thread: 1572022147549892712
-
-Backlog triage: reviewers repeatedly missed that the CHANGELOG entry no longer matched the branch after a rework; the retro proposes a rule in LESSONS.md.
-- The rule: on every pass, rework and text rework included, reread the whole CHANGELOG Unreleased entry against the whole branch diff.
-- Evidence: stale changelog entries on ENG-030, ENG-049, ENG-054, ENG-032, ENG-042 (retro 2026-11-16, pattern 6).
-- Only a doc line is added; no code changes.
-
-### Answer
-
-## Q69: Add the 'no version-dependent git in acceptance tests' rule to LESSONS.md, or drop it?
-kind: confirmation
-blocks: none
-options: A) standalone bug | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
-recommendation: E: a one-line doc append with no behavior change; evidence is two tickets, so it is the weakest of the three LESSONS rules but cheap.
-thread: 1572022150213148792
-
-Backlog triage: two acceptance tests broke on rework because they relied on git behavior that differs between git versions; the retro proposes a rule in LESSONS.md.
-- The rule: an acceptance test does not rest on version-dependent git behavior; force the condition with config or observe our own command, and assert the control first.
-- Evidence: ENG-005 and ENG-050, each reworked twice (retro 2026-11-16, pattern 7).
-- Only a doc line is added; no code changes.
-
-### Answer
-
-## Q70: Add the 'plugin runs from owner-updated main, so file a pull-main handoff' note to REPO.md, or drop it?
-kind: confirmation
-blocks: none
-options: A) standalone bug | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
-recommendation: E: only a doc note is missing. If the handoff does not exist in the commands yet, a follow-up chore can add it.
-thread: 1572022152956346450
-
-Backlog triage: the plugin runs from a main checkout only the owner updates, so merged plugin changes sit unloaded until the owner pulls main (on 2026-11-16, #97 and #105-#112 were merged but not loaded).
-- Proposed note for REPO.md under 'Conventions not captured in styleSources': when a reconcile records a merge that changes plugin dirs and the code repo HEAD is not the new base tip, it files one 'pull main' handoff.
-- Source: retro 2026-11-16, pattern 8, and Q8.
-- This documents a convention; whether any command actually files that handoff today is unverified at this depth.
-
-### Answer
+next: Q76
 
 ## Q71: Make the ticket stage write same-file tickets one at a time instead of in parallel?
 kind: confirmation
@@ -161,5 +105,33 @@ Backlog triage (GitHub #113): for a ticket marked needs_spec, the scheduler can 
 - Cause is plain: scripts/next.sh compares last(id,"ticket") > last(id,"spec-gate"), which misreads two re-specs between gates; manage.md Owner answers does not fold pending gate gaps into the re-spec.
 - Evidence: ENG-051.
 - Discovery recommended a standalone bug, standard priority; it may be high risk because it touches the scheduler.
+
+### Answer
+
+## Q74: How to handle helper scripts that run unprompted in a headless pass?
+kind: decision
+blocks: none
+options: A) Standalone bug: a headless pass can stall on a prompt | B) Standalone chore: add the missing permission rules | C) Debug: find out which scripts really prompt first | D) Milestone: fold into a larger permissions rework | E) Docs: record which are deliberately unlisted | F) Drop: leave as is
+recommendation: B: a small, low-risk rule addition; check first which omissions were deliberate
+research: reports/backlog-triage-research-4.md
+thread: 1572091739450376213
+
+Only you can say whether leaving these without a permission rule was deliberate (risk vs. unattended runs). Nothing else waits on this; it is standard priority.
+- Five helper scripts the prompts run (next, fold-knowledge, question-bot, discovery, push) have no allow rule, so an unattended pass may stop and ask for permission on them.
+- Some may be left out on purpose. The test's exempt list is the evidence; the ENG-065 implementer found it.
+
+### Answer
+
+## Q75: How to handle the permission-coverage test missing some command forms?
+kind: decision
+blocks: none
+options: A) Standalone bug: the test gives false passes | B) Standalone chore: tighten the test's command check | C) Debug: cause unknown | D) Milestone: fold into a larger test rework | E) Docs: note the limit in the test | F) Drop: no such call exists today
+recommendation: E: nothing breaks today; a short note costs least, or B if you want it closed
+research: reports/backlog-triage-research-4.md
+thread: 1572091742218358848
+
+Only you can say whether closing a gap that nothing hits today is worth a change. Nothing waits on this; it is low priority.
+- The test only recognises `timeout 60 bash`. Forms like `timeout -k 5 60 bash` or `FOO="a b" bash` would slip past it unnoticed.
+- No prompt uses either form today. Found in the ENG-065 review.
 
 ### Answer

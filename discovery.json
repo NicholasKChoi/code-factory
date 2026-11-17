@@ -1,11 +1,11 @@
 {
   "docs": {
-    "at": 1794784965,
-    "date": "2026-11-15T15:22:45-0800",
+    "at": 1794886261,
+    "date": "2026-11-16T19:31:01-0800",
     "marks": {
-      "docs_base_sha": "2060a3a"
+      "docs_base_sha": "b61eace"
     },
-    "sha": "2060a3a10dc1e0e1a55e66bc98d6ae14b8f9336d"
+    "sha": "b61eacecbdb20a857e67f05dfe03c2d5bd4363f7"
   },
   "milestone": {
     "at": 1794693395,

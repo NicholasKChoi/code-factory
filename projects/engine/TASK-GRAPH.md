@@ -69,3 +69,4 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-062 | Load state handles a denied state-version call | none | none | | high | | | eng-062-load-state-version-denied | 9e1771e | integrated | | 110 | tickets/ENG-062-load-state-version-denied.md |
 | ENG-063 | Simplify skips branch below an update task | none | none | | high | | | eng-063-simplify-skips-branch-below-update-task | 9a2e166 | integrated | | 111 | tickets/ENG-063-simplify-skips-branch-below-update-task.md |
 | ENG-064 | CI installs discord.py so bot tests run | none | none | | low | | | eng-064-ci-install-discord-py | | integrated | | 112 | tickets/ENG-064-ci-install-discord-py.md |
+| ENG-065 | Allow-coverage acceptance test | none | none | | low | | | eng-065-allow-coverage-acceptance-test | 05a389b4f35e08c32e24b5012fcbd9e51dafa6e9 | tested | | | tickets/ENG-065-allow-coverage-acceptance-test.md |
