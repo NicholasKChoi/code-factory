@@ -16,7 +16,11 @@ The manager gives you one of:
 ## Explore first
 
 Run `git fetch --no-auto-maintenance origin` first. Read code at `origin/<base>`. When the ticket has a
-Depends-on task that is not integrated yet, read at that task's branch tip instead. Task branches stay off origin until
+Depends-on task that is not integrated yet, read at that task's branch tip instead. A sibling ticket
+named in your launch prompt (written earlier in the same pass, a `draft` row with no branch) has no
+tip: read its ticket file, take the end state of the code it changes from its Scope, and read
+`origin/<base>` for everything else. Set `Depends on` to the sibling when both tickets change the same
+section; that makes your task wait until the sibling is `integrated`. Task branches stay off origin until
 tech-lead pushes them, so the tip lives in the task checkout `$FACTORY_DIR/<worktreeRoot>/<branch>`:
 read a file with `git -C "$FACTORY_DIR/<worktreeRoot>/<branch>" show <branch>:<path>`, or
 `git show origin/<branch>:<path>` when that checkout is absent. When file reads are not enough, make a
@@ -66,6 +70,9 @@ Never read the main checkout's working tree, which may be stale or hold owner ed
 - Check the design and the open tickets for code this ticket would change that another ticket
   deletes or replaces. Do not write work a later ticket throws away: report the overlap and propose
   merging the tickets or doing the removal first.
+- When exploring shows the item overlaps a sibling item of the same pass that your prompt did not name,
+  write no ticket and report the sibling it overlaps; the manager relaunches you after that sibling's
+  agent finishes, with its ticket path.
 
 ## Write
 
@@ -80,7 +87,7 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
   owner can plan it in a milestone.
 - Name code by file and symbol (function, type, constant), never by line number. Code that a Depends
   on ticket adds or changes and that is not yet `integrated` is described as its end state from that
-  ticket, not as it reads today.
+  ticket, not as it reads today. For a sibling ticket named in the prompt, that is its Scope.
 - The ticket states behavior and the cases that must hold; the implementer works out values, wording,
   and test rows from the code it builds. A value or text you derived from today's code is a guess that
   is wrong as soon as the implementation differs, and the implementer then has to follow it or bounce.
@@ -201,4 +208,5 @@ history headings and numbering, tags, On merge, and Open questions.
 
 The file path, a one-paragraph summary (title, component, size, dependencies, criteria covered), which
 diagrams you included, open questions (marked `owner` or `designer`), and any overlap with existing
-tickets.
+tickets. For an overlap with an unnamed sibling item of the same pass, report the sibling and no
+ticket file.
