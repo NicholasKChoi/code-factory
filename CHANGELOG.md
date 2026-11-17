@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The upgrade permissions check now looks up `next.sh`, `fold-knowledge.sh`, `discovery.sh`,
+  `question-bot.sh start`, and `push.sh` allow rules (with or without `autoMerge.maxMergeRisk`), names
+  each missing rule, and prints one `allow.sh` command whose flags are the union the missing rules
+  need: plain for base-group rules, `--with-prs` for `push.sh`, `--with-prs --with-merge` for the merge rule.
 - Reports of one id now share one counter across agents: a new `reports/<id>-<agent>-<n>.md` takes
   `n` one above the highest `n` of any report of that id, so a higher `n` is a newer report.
   `scripts/next.sh` gains `report <id> <agent> [count]` (prints the next report path, or `count`
