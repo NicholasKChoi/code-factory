@@ -158,8 +158,14 @@ an absolute path, `$PROJECT_DIR/reports/<id>-<agent>-<n>.md`, the one line
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" report <id> <agent>` prints. Reports of
 one id share one counter across agents, so a higher `n` is a newer report. Run the call right before
 each launch, not ahead for several: it only reads, so two calls before either agent writes return the
-same `n`. When the call exits non-zero or prints nothing, do not launch that agent: log an `issue:`
-naming the id, the agent, and the exit, and stop that launch. Never pick `n` by hand. `<id>` is the
+same `n`. The exception is a parallel set of launches with one id and one agent (the Owner questions
+research launches): take all its paths from one call with a count,
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" report <id> <agent> <count>`, `<count>`
+the number of launches in the set. It prints `<count>` paths with consecutive `n`, and the k-th path
+goes to the k-th launch. Parallel launches of one id with different agents (review and
+acceptance-test) each make their own call and may share an `n`; their names differ. When the call
+exits non-zero or prints fewer paths than the launches it serves, do not launch those agents: log an
+`issue:` naming the id, the agent, and the exit, and stop those launches. Never pick `n` by hand. `<id>` is the
 ticket id, `batch-<first id>-<last id>` for a batch gate (simplify, suite, tech-lead), or
 `pr-<number>`. Designer, planner,
 and retro instead write their design, plan, or retro file, and that file is what you check. When an
@@ -369,10 +375,13 @@ Before asking the owner anything, sort each question:
 
 When `REPO.md` `questionResearch` is not `none`, launch one `code-factory:research` agent per decision
 question, all in parallel, and wait for them before the single ask. Pass the question, why it is
-asked, the ticket or milestone it blocks, the depth, and the report path
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" report <ticket id or milestone id> research`
-prints (`$PROJECT_DIR/reports/<ticket id or milestone id>-research-<n>.md`; a failed call stops that
-launch, as in Files).
+asked, the ticket or milestone it blocks, the depth, and a report path. Right before the launches,
+take the paths for each ticket or milestone id from one call,
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" report <ticket id or milestone id> research <launches>`,
+`<launches>` the number of research agents you launch for that id. It prints that many paths
+(`$PROJECT_DIR/reports/<ticket id or milestone id>-research-<n>.md`, consecutive `n`); give the k-th
+path to the k-th research launch, so no two research agents write to one path. A failed call stops
+every launch of that set, as in Files.
 
 | `questionResearch` | research agent | model | effort |
 |--------------------|----------------|-------|--------|

@@ -2,7 +2,7 @@
 # Computes the early, file-decidable picks of manage.md Mode `next` step 2, so a drive pass cannot
 # skip work it can see (tagged backlog items, a due scanner) by reasoning from an old run log.
 # Usage: next.sh <PROJECT_DIR>
-#        next.sh <PROJECT_DIR> report <id> <agent>
+#        next.sh <PROJECT_DIR> report <id> <agent> [count]
 #        next.sh <PROJECT_DIR> gaps <id>
 # The pick form prints three lines:
 #   pick: <mode>     milestone <id> | debug <id> | debug item | discover | run | continue
@@ -13,28 +13,33 @@
 # milestone". A `milestone` record whose step is not a stage 0-4 name is stale and ignored; the
 # reason says so.
 # Reports of one id share one counter: reports/<id>-<kind>-<n>.md, any kind, and a higher n is a
-# newer report. Names without a -<n>.md tail do not count.
-#   report  prints the absolute path of the id's next report for <agent>: n is one above the
-#           highest n of any of the id's reports (1 when none). Creates nothing.
+# newer report. Names without a -<n>.md tail do not count, and <kind> is a lowercase letter, then
+# lowercase letters and `-`, so a longer id's report such as <id>-2-x-9.md does not count for <id>.
+#   report  prints the absolute paths of the id's next <count> reports for <agent> (default 1), one
+#           per line with consecutive n; the first n is one above the highest n of any of the id's
+#           reports (1 when none). Creates nothing.
 #   gaps    prints the absolute path of the id's latest spec-gate report when no ticket report of
 #           the id is newer; prints nothing otherwise.
 # Exit 0; 1 when the <PROJECT_DIR> argument is missing or a state file cannot be read; 2 when
-# <PROJECT_DIR> is not a directory, or on an unknown subcommand, a wrong argument count, or an id
-# or agent that is empty or holds a `/` (each with a stderr message and empty stdout).
+# <PROJECT_DIR> is not a directory, or on an unknown subcommand, a wrong argument count, an id or
+# agent that is empty or holds a `/`, or a count that is not a positive integer (each with a stderr
+# message and empty stdout).
 set -euo pipefail
 
-project=${1:?usage: next.sh <PROJECT_DIR> [report <id> <agent> | gaps <id>]}
+project=${1:?usage: next.sh <PROJECT_DIR> [report <id> <agent> [count] | gaps <id>]}
 [[ -d $project ]] || { echo "next.sh: no project dir: $project" >&2; exit 2; }
 sub=${2-}
 case $sub:$# in
-  :1 | report:4 | gaps:3) ;;
+  :1 | report:4 | report:5 | gaps:3) ;;
   report:* | gaps:*)
-    echo "usage: next.sh <PROJECT_DIR> report <id> <agent> | gaps <id>" >&2; exit 2 ;;
+    echo "usage: next.sh <PROJECT_DIR> report <id> <agent> [count] | gaps <id>" >&2; exit 2 ;;
   *) echo "next.sh: unknown subcommand: $sub" >&2; exit 2 ;;
 esac
-for arg in "${@:3}"; do
+for arg in "${@:3:2}"; do
   [[ -n $arg && $arg != */* ]] || { echo "next.sh: bad id or agent: '$arg'" >&2; exit 2; }
 done
+[[ ${5-1} =~ ^0*[1-9][0-9]*$ ]] ||
+  { echo "next.sh: count is not a positive integer: '${5-}'" >&2; exit 2; }
 here=$(dirname "${BASH_SOURCE[0]}")
 factory=$(dirname "$(dirname "$project")")
 due="" due_rc=1 board=""
@@ -72,7 +77,7 @@ def read(path):
 
 def numbered(task):
     """(n, kind, path) for each reports/<task>-<kind>-<n>.md."""
-    name = re.compile(r"%s-(.+)-(\d+)\.md" % re.escape(task))
+    name = re.compile(r"%s-([a-z][a-z-]*)-(\d+)\.md" % re.escape(task))
     try:
         files = os.listdir(reports_dir)
     except FileNotFoundError:
@@ -93,8 +98,9 @@ def awaits_gate(task):
 
 
 if sub and sub[0] == "report":
-    n = max((n for n, _, _ in numbered(sub[1])), default=0) + 1
-    print(os.path.join(reports_dir, "%s-%s-%d.md" % (sub[1], sub[2], n)))
+    first = max((n for n, _, _ in numbered(sub[1])), default=0) + 1
+    for n in range(first, first + int(sub[3] if len(sub) > 3 else 1)):
+        print(os.path.join(reports_dir, "%s-%s-%d.md" % (sub[1], sub[2], n)))
     sys.exit(0)
 if sub and sub[0] == "gaps":
     gate = latest(sub[1], "spec-gate")[1]

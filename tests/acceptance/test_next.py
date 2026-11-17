@@ -136,6 +136,8 @@ class NextTest(ScratchCase):
             ("skips a prefix-sharing id", ["ENG-1-ticket-1.md", "ENG-10-ticket-5.md"], "ENG-1-ticket-2.md"),
             ("skips names without an n tail",
              ["ENG-1-ticket-1.md", "ENG-1-rca.md", "drive-20261116-0930.md"], "ENG-1-ticket-2.md"),
+            ("skips a longer id with the id as a - prefix", ["ENG-1-ticket-1.md", "ENG-1-2-x-9.md"],
+             "ENG-1-ticket-2.md"),
         ]
         for label, names, want in cases:
             with self.subTest(label):
@@ -150,6 +152,17 @@ class NextTest(ScratchCase):
         self.assertEqual(self.path_of("report", "ENG-1", "review"), self.report_path("ENG-1-review-1.md"))
         self.assertFalse(os.path.exists(os.path.join(self.s.project, "reports")))
 
+    def test_report_count_prints_consecutive_paths_from_the_one_path_n(self):
+        self.reports("ENG-1-ticket-1.md", "ENG-1-spec-gate-4.md")
+        before = sorted(os.listdir(os.path.join(self.s.project, "reports")))
+        first = self.path_of("report", "ENG-1", "research")
+        self.assertEqual(first, self.report_path("ENG-1-research-5.md"))
+        done = self.sub("report", "ENG-1", "research", "3")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.splitlines(), [first] + [
+            self.report_path("ENG-1-research-%d.md" % n) for n in (6, 7)])
+        self.assertEqual(sorted(os.listdir(os.path.join(self.s.project, "reports"))), before)
+
     def test_gaps_names_the_latest_gate_only_while_no_ticket_report_is_newer(self):
         cases = [
             ("no reports", [], None),
@@ -161,6 +174,8 @@ class NextTest(ScratchCase):
             ("other id's gate", ["ENG-1-ticket-1.md", "ENG-10-spec-gate-4.md"], None),
             ("rca and drive names", ["ENG-1-spec-gate-1.md", "ENG-1-rca.md", "drive-20261116-0930.md"],
              "ENG-1-spec-gate-1.md"),
+            ("longer id with the id as a - prefix", ["ENG-1-spec-gate-2.md", "ENG-1-2-x-9.md"],
+             "ENG-1-spec-gate-2.md"),
         ]
         for label, names, want in cases:
             with self.subTest(label):
@@ -201,6 +216,14 @@ class NextTest(ScratchCase):
             "report without id": ("report",),
             "gaps without id": ("gaps",),
             "id with a slash": ("gaps", "../ENG-1"),
+            "empty id": ("report", "", "ticket"),
+            "empty agent": ("report", "ENG-1", ""),
+            "extra argument to gaps": ("gaps", "ENG-1", "x"),
+            "extra argument past report's count": ("report", "ENG-1", "ticket", "2", "x"),
+            "extra argument to the pick form": ("",),
+            "count 0": ("report", "ENG-1", "ticket", "0"),
+            "negative count": ("report", "ENG-1", "ticket", "-1"),
+            "count not a number": ("report", "ENG-1", "ticket", "abc"),
         }
         for label, args in cases.items():
             with self.subTest(label):
