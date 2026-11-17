@@ -11,6 +11,10 @@ ALL_FLAGS = ("--with-run", "--with-prs", "--with-merge")
 CALL = re.compile(
     r"(?:\b(?P<interp>bash|python3)\s+)?[\"']?\$\{CLAUDE_PLUGIN_ROOT\}/scripts/(?P<name>[\w.-]+)"
     r"[\"']?(?P<rest>[^\n]*)")
+# Recognizes only `timeout <one token>`, `env`, and a plain `VAR=token` assignment before the
+# interpreter. It misses `timeout` with options or anything other than a single duration token
+# (`timeout -k 5 60 bash`) and an assignment whose value contains whitespace (`FOO="a b" bash`).
+# A prompt must not use those forms: the allow rule `Bash(bash <path> ...)` would not match them.
 PREFIX_BREAKER = re.compile(r"(?:\btimeout[ \t]+\S+|\benv|\b[A-Za-z_]\w*=\S*)[ \t]+\Z")
 RULE = re.compile(r"^\s*Bash\((bash|python3) \S+/scripts/([\w.-]+)(?: ([a-z]+))?( \*)?\)$")
 
