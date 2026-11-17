@@ -1,4 +1,4 @@
 # Backlog
 
 - (milestone) Backlog intake should match existing items by file and symbol (GitHub #48): BACKLOG.md had three duplicate pairs (`graph.sh list`, drive-loop `sleep 20`, `gh pr edit`); manage.md Backlog intake says only "unless ... already covers it". Recommend standalone chore, standard. Source: discovery standalone 2026-11-15, standard.
-- (standalone chore) Priority: medium. Automate the "pull main" handoff: when reconcile records a merge that changed a plugin dir and the code repo main checkout is clean, on main, and fast-forwardable, run `git pull --ff-only` there instead of filing a handoff (owner asked in Q76; the plugin loads from that checkout, so the pull must never touch a dirty tree or another branch, and a bot restart for bot/ changes still needs a handoff). Source: owner answer to Q76.
+- Question bot can run stale code: pull before it starts, restart after a pull that moves HEAD (GitHub #125; `scripts/question-bot.sh` `install_service`). Source: discovery standalone 2026-11-17, standard. Recommended: standalone chore, Priority standard. Report: discovery/standalone-2026-11-17-1.md

@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q82
+next: Q83
 
 ## Q77: Pull main (15 commits behind) so the plugin loads the merged changes?
 kind: handoff
@@ -76,5 +76,16 @@ thread: 1572117746752163880
 PRs #116 to #121 merged and changed agents/, commands/, pipelines/, scripts/ and tests/. Your main checkout is 15 commits behind origin/main, so sessions still use the old prompts and next.sh.
 - Run in a terminal in /home/choin/git/code-factory: git pull --ff-only
 - Your request to automate this is filed in BACKLOG.md (untagged) for triage; until it ships this stays manual.
+
+### Answer
+
+## Q82: Triage backlog item: question bot runs stale code (#125). How should it be handled?
+kind: decision
+blocks: BACKLOG
+options: A) standalone bug: wrong behavior, plain cause | B) standalone chore: no visible behavior change | C) debug: cause unknown | D) milestone | E) docs | F) drop
+recommendation: B: plain cause, small script change, no user-visible behavior change; Priority standard
+thread: 1572313085513834536
+
+Discovery found GitHub #125: the question bot can run stale code because nothing pulls main before it starts or restarts it after a pull moves HEAD. Fix is in scripts/question-bot.sh install_service; the owner's pull timer lives outside the repo.
 
 ### Answer
