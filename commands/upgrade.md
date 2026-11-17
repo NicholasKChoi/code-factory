@@ -46,7 +46,8 @@ fires whatever `requireChecks` is, since `allow.sh` is idempotent and re-running
 What each missing rule costs: without the merge rule every auto-merge in a drive pass is denied;
 without the `checks-evidence.sh` rule the auto-merge's checks-evidence call is denied; without the
 `next.sh`, `fold-knowledge.sh`, `discovery.sh`, or `question-bot.sh start` rule the drive pass's call
-to that script is denied; without the `push.sh` rule the push of a task branch is denied; without the `pull-main.sh` rule the reconcile's pull call is denied.
+to that script is denied; without the `push.sh` rule the push of a task branch is denied; without the `pull-main.sh` rule the
+reconcile's pull call is denied.
 - A live manager lock whose `repo` is this repo: name its project, mode, and phase, and stop; a
   migration under a running manager can lose its writes. Go on only when the owner says it is gone.
 
