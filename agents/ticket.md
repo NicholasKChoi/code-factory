@@ -16,7 +16,11 @@ The manager gives you one of:
 ## Explore first
 
 Run `git fetch --no-auto-maintenance origin` first. Read code at `origin/<base>`. When the ticket has a
-Depends-on task that is not integrated yet, read at that task's branch tip instead. Task branches stay off origin until
+Depends-on task that is not integrated yet, read at that task's branch tip instead. A sibling ticket
+named in your launch prompt (written earlier in the same pass, a `draft` row with no branch) has no
+tip: read its ticket file, take the end state of the code it changes from its Scope, and read
+`origin/<base>` for everything else. Set `Depends on` to the sibling when both tickets change the same
+section; that makes your task wait until the sibling is `integrated`. Task branches stay off origin until
 tech-lead pushes them, so the tip lives in the task checkout `$FACTORY_DIR/<worktreeRoot>/<branch>`:
 read a file with `git -C "$FACTORY_DIR/<worktreeRoot>/<branch>" show <branch>:<path>`, or
 `git show origin/<branch>:<path>` when that checkout is absent. When file reads are not enough, make a
@@ -80,7 +84,7 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
   owner can plan it in a milestone.
 - Name code by file and symbol (function, type, constant), never by line number. Code that a Depends
   on ticket adds or changes and that is not yet `integrated` is described as its end state from that
-  ticket, not as it reads today.
+  ticket, not as it reads today. For a sibling ticket named in the prompt, that is its Scope.
 - The ticket states behavior and the cases that must hold; the implementer works out values, wording,
   and test rows from the code it builds. A value or text you derived from today's code is a guess that
   is wrong as soon as the implementation differs, and the implementer then has to follow it or bounce.

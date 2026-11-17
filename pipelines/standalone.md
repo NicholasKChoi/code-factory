@@ -18,11 +18,28 @@ next step.
 
 ## ticket
 
-`run` step 0 does this for every tagged item, in parallel: launch `code-factory:ticket` with the
+`run` step 0 does this for every tagged item: launch `code-factory:ticket` with the
 item (Type Bug for `(standalone bug)`, Chore for `(standalone chore)`; Milestone `none`; the Priority
 the triage recommended, when it gave one), add the row with the graph script
-(`milestone=none criteria=none status=draft`), and remove the item from BACKLOG.md. Route the
-ticket's open questions per Owner answers.
+(`milestone=none criteria=none status=draft`, plus `dependsOn=<sibling id>` per Depends on below), and
+remove the item from BACKLOG.md. Route the ticket's open questions per Owner answers.
+
+Launch order: the ticket stage launches ticket agents in this order, not all together. This is the
+exception to `manage.md`'s rule to launch parallel agents together in one message.
+
+- Order: all standalone items first, then all docs items, each group in BACKLOG.md order.
+- Same file: decide it from the files each item names. An item whose files overlap a file named by an
+  item ahead of it launches only after that item's ticket agent has finished, and its launch prompt
+  names the ticket path(s) already written for that file.
+- Disjoint files: items whose named files share nothing with any item still in flight launch in
+  parallel.
+- No file named: the item launches only after every item ahead of it has finished, and every item
+  behind it waits for it, whether or not that later item names a file.
+- Sibling paths: the launch prompt names only sibling tickets that got a row (a sibling reported too
+  big or needing a design has its ticket file deleted and is not passed), so a later ticket can only
+  name in `Depends on` a sibling that has a row.
+- Depends on: when the ticket a later agent writes names a sibling in `Depends on`, add its row with
+  `dependsOn=<sibling id>`.
 
 When the ticket agent reports the item as over ~400 lines or needing a design, add no row: delete
 the ticket file, remove the item's tag, and file its triage question recommending milestone.

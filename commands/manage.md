@@ -162,7 +162,8 @@ and log an `issue:`.
 
 In a drive pass (`CODE_FACTORY_DRIVE_PASS=1`), `claude -p` kills a background agent about 10 minutes
 after the pass ends its turn. Launch an agent in the foreground when no other agent is running.
-Launch parallel agents together in one message, and never end the pass's turn while one is still
+Launch parallel agents together in one message, except the ticket stage, whose agents launch in the
+same-file order `pipelines/standalone.md` and `pipelines/docs.md` state. Never end the pass's turn while one is still
 running: wait for each background agent's result first.
 
 LSP diagnostics that arrive after an agent's edit in a checkout are not yours to act on or relay;
@@ -781,7 +782,8 @@ One pass over every gate, in this order, launching each gate's eligible tasks in
    pipeline's ticket stage (`${CLAUDE_PLUGIN_ROOT}/pipelines/standalone.md`) for every
    `(standalone bug)` and `(standalone chore)` item, and the docs pipeline's
    (`${CLAUDE_PLUGIN_ROOT}/pipelines/docs.md`) for every `(docs)` item, so their rows reach spec-gate
-   this pass.
+   this pass. Standalone items run before docs items, and ticket agents for items that name the same
+   file run one after another; those two pipeline files own the launch order.
 1. spec-gate on `draft` and re-specced `needs_spec` tasks.
 2. implementer on the ready set (one per task, each in its own task checkout).
 3. review on `needs_review`.
