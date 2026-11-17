@@ -81,6 +81,7 @@ kind: decision
 blocks: M2
 options: A) Retag standalone chore: it runs at the next run, M2 waits for a real milestone item | B) Keep (milestone): start M2 on it | C) Drop
 recommendation: A: the scanner recommended a standalone chore
+thread: 1572400359186366596
 
 M1 is closed and the only (milestone) backlog item reads as a chore: 'Backlog intake should match existing items by file and symbol (GitHub #48)'. The discovery scanner itself recommended a standalone chore, and a fix or debt item is never an exit criterion, so starting M2 from it would leave M2 with no criteria.
 - Nothing else is queued: no ready rows, no other backlog items.
