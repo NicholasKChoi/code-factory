@@ -71,3 +71,13 @@ none
 - Underspecified: criterion 4 described the signature's internals instead of the observable outcome, and criterion 5 was a negative search-style check on code behavior.
 - Changed: criterion 4 now states that `start` exits 0 and prints "started" in a root with no git ancestor; criterion 5 is dropped (Scope still says the script must not pull).
 - Branch work: none exists yet; everything else stands.
+
+## Rework 1 - 2026-11-17 (review)
+
+Findings:
+- tests/acceptance/test_question_bot_stale.py:1-64: the only acceptance test not built on tests/acceptance/fixture.py. It hand-rolls sh/git/commit helpers and passes git identity with -c, so git runs under the user's global and system gitconfig and the ambient TMPDIR and CODE_FACTORY_* variables.
+
+Required fixes:
+- [ ] Make the test a ScratchCase with with_state = False (exemplar: tests/acceptance/test_lock.py). Use self.s.code as the plugin root and commit with self.s.git / self.s.commit.
+- [ ] For the no-git-ancestor case use self.s.root/plugin as the root. Build the env from self.s.env plus the overrides.
+- [ ] Keep all four cases and their assertions unchanged.

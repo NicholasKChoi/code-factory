@@ -95,6 +95,7 @@ kind: handoff
 blocks: none
 options: A) Done | B) Not now
 recommendation: A: applies 007 and 008 so passes can auto-upgrade
+thread: 1572318221200007180
 
 Optional state migrations 007 (upgrade.auto field) and 008 (rescan issues) are pending; nothing is blocked on them.
 
