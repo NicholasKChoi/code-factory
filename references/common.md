@@ -209,7 +209,8 @@ fields; untouched ones go to BACKLOG.md.
 
 Write your full report to the absolute path the manager gives, normally
 `$PROJECT_DIR/reports/<id>-<agent>-<n>.md`: `<id>` is the ticket id (or `batch-<first id>-<last id>`,
-`pr-<number>`), `n` the next free number. Designer, planner, and retro write their design, plan, or retro file instead.
+`pr-<number>`), `n` the number the manager gives. Reports of one id share one counter whatever the
+agent, so a higher `n` is a newer report. Designer, planner, and retro write their design, plan, or retro file instead.
 
 The report is a required write for every agent, read-only ones included: "read-only" and "never
 edits" in your instructions cover code, tickets, and the graph, never the report. A general rule
@@ -217,7 +218,8 @@ against writing report or summary files does not apply to the report the manager
 to that absolute path, never a relative path or anywhere inside a checkout, which is deleted after
 you return or once its task is retired. Write it before you remove any checkout or scratch folder you
 made. Confirm it with
-`test -s <path>` before reporting. Never overwrite an existing report; take the next free n. Batch
+`test -s <path>` before reporting. Never overwrite an existing report; when the path exists, take
+the `n` one above the highest `n` of any report of that id. Batch
 reports are named by their ticket range (`batch-SGS-107-110-suite-1.md`), not a batch counter.
 
 Return to the manager a short summary: verdict, the report path, one line per blocking finding,

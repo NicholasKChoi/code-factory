@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import shutil
 
 from fixture import ScratchCase
 
@@ -92,17 +93,122 @@ class NextTest(ScratchCase):
 
     def test_respecced_needs_spec_row_forces_run(self):
         self.s.add_row(id="ENG-001", title="t", milestone="none", status="needs_spec")
-        self.reports("ENG-001-ticket-1.md", "ENG-001-spec-gate-1.md", "ENG-001-ticket-2.md")
+        self.reports("ENG-001-ticket-1.md", "ENG-001-spec-gate-2.md", "ENG-001-ticket-3.md")
         got = self.pick()
         self.assertEqual((got["pick"], got["forced"]), ("run", "yes"))
         self.assertIn("ENG-001", got["why"])
 
     def test_needs_spec_row_waiting_on_owner_continues(self):
         self.s.add_row(id="ENG-001", title="t", milestone="none", status="needs_spec")
-        self.reports("ENG-001-ticket-1.md", "ENG-001-spec-gate-1.md")
+        self.reports("ENG-001-ticket-1.md", "ENG-001-spec-gate-2.md")
         self.assertEqual(self.pick()["pick"], "continue")
 
     def test_report_numbers_compare_as_numbers(self):
         self.s.add_row(id="ENG-001", title="t", milestone="none", status="needs_spec")
         self.reports("ENG-001-ticket-9.md", "ENG-001-spec-gate-10.md")
         self.assertEqual(self.pick()["pick"], "continue")
+
+    def test_needs_spec_row_with_ticket_report_and_no_gate_forces_run(self):
+        self.s.add_row(id="ENG-001", title="t", milestone="none", status="needs_spec")
+        self.reports("ENG-001-ticket-1.md")
+        got = self.pick()
+        self.assertEqual((got["pick"], got["forced"]), ("run", "yes"))
+        self.assertIn("ENG-001", got["why"])
+
+    def sub(self, *args):
+        return self.s.run("scripts/next.sh", self.s.project, *args)
+
+    def path_of(self, *args):
+        done = self.sub(*args)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        lines = done.stdout.splitlines()
+        self.assertLessEqual(len(lines), 1, done.stdout)
+        return lines[0] if lines else None
+
+    def report_path(self, name):
+        return os.path.join(self.s.project, "reports", name)
+
+    def test_report_numbers_past_every_kind_of_the_id_only(self):
+        cases = [
+            ("none yet", [], "ENG-1-ticket-1.md"),
+            ("counts across kinds", ["ENG-1-ticket-1.md", "ENG-1-spec-gate-2.md"], "ENG-1-ticket-3.md"),
+            ("compares as numbers", ["ENG-1-ticket-9.md", "ENG-1-spec-gate-10.md"], "ENG-1-ticket-11.md"),
+            ("skips a prefix-sharing id", ["ENG-1-ticket-1.md", "ENG-10-ticket-5.md"], "ENG-1-ticket-2.md"),
+            ("skips names without an n tail",
+             ["ENG-1-ticket-1.md", "ENG-1-rca.md", "drive-20261116-0930.md"], "ENG-1-ticket-2.md"),
+        ]
+        for label, names, want in cases:
+            with self.subTest(label):
+                shutil.rmtree(os.path.join(self.s.project, "reports"), ignore_errors=True)
+                self.reports(*names)
+                before = sorted(os.listdir(os.path.join(self.s.project, "reports")))
+                self.assertEqual(self.path_of("report", "ENG-1", "ticket"), self.report_path(want))
+                self.assertEqual(sorted(os.listdir(os.path.join(self.s.project, "reports"))), before)
+
+    def test_report_creates_no_reports_dir(self):
+        self.assertFalse(os.path.exists(os.path.join(self.s.project, "reports")))
+        self.assertEqual(self.path_of("report", "ENG-1", "review"), self.report_path("ENG-1-review-1.md"))
+        self.assertFalse(os.path.exists(os.path.join(self.s.project, "reports")))
+
+    def test_gaps_names_the_latest_gate_only_while_no_ticket_report_is_newer(self):
+        cases = [
+            ("no reports", [], None),
+            ("ticket only", ["ENG-1-ticket-1.md"], None),
+            ("gate newest", ["ENG-1-ticket-1.md", "ENG-1-spec-gate-2.md"], "ENG-1-spec-gate-2.md"),
+            ("latest of two gates", ["ENG-1-spec-gate-9.md", "ENG-1-spec-gate-10.md", "ENG-1-ticket-8.md"],
+             "ENG-1-spec-gate-10.md"),
+            ("newer ticket", ["ENG-1-spec-gate-2.md", "ENG-1-ticket-3.md"], None),
+            ("other id's gate", ["ENG-1-ticket-1.md", "ENG-10-spec-gate-4.md"], None),
+            ("rca and drive names", ["ENG-1-spec-gate-1.md", "ENG-1-rca.md", "drive-20261116-0930.md"],
+             "ENG-1-spec-gate-1.md"),
+        ]
+        for label, names, want in cases:
+            with self.subTest(label):
+                shutil.rmtree(os.path.join(self.s.project, "reports"), ignore_errors=True)
+                self.reports(*names)
+                self.assertEqual(self.path_of("gaps", "ENG-1"), want and self.report_path(want))
+
+    def test_shared_counter_sequence_routes_pick_and_gaps_together(self):
+        self.s.add_row(id="ENG-001", title="t", milestone="none", status="needs_spec")
+        os.makedirs(os.path.join(self.s.project, "reports"), exist_ok=True)
+
+        def write(agent):
+            path = self.path_of("report", "ENG-001", agent)
+            self.write(path, "x\n")
+            return os.path.basename(path)
+
+        def step(want_pick):
+            got, gaps = self.pick(), self.path_of("gaps", "ENG-001")
+            self.assertEqual(got["pick"], want_pick)
+            names_row = "ENG-001" in got["why"]
+            self.assertEqual(names_row, want_pick == "run")
+            self.assertNotEqual(names_row, gaps is not None)
+            return got, gaps
+
+        self.assertEqual([write("ticket"), write("ticket")], ["ENG-001-ticket-1.md", "ENG-001-ticket-2.md"])
+        step("run")
+        self.assertEqual(write("spec-gate"), "ENG-001-spec-gate-3.md")
+        _, gaps = step("continue")
+        self.assertEqual(gaps, self.report_path("ENG-001-spec-gate-3.md"))
+        self.assertEqual(write("ticket"), "ENG-001-ticket-4.md")
+        got, _ = step("run")
+        self.assertEqual(got["forced"], "yes")
+
+    def test_usage_errors_exit_2_with_empty_stdout(self):
+        cases = {
+            "unknown subcommand": ("bogus",),
+            "report without agent": ("report", "ENG-1"),
+            "report without id": ("report",),
+            "gaps without id": ("gaps",),
+            "id with a slash": ("gaps", "../ENG-1"),
+        }
+        for label, args in cases.items():
+            with self.subTest(label):
+                done = self.sub(*args)
+                self.assertEqual(done.returncode, 2)
+                self.assertEqual(done.stdout, "")
+                self.assertTrue(done.stderr.strip())
+
+    def test_missing_project_exits_1_and_non_directory_exits_2(self):
+        self.assertEqual(self.s.run("scripts/next.sh").returncode, 1)
+        self.assertEqual(self.s.run("scripts/next.sh", os.path.join(self.s.project, "nope")).returncode, 2)
