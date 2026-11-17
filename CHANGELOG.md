@@ -6,6 +6,9 @@
   `question-bot.sh start`, and `push.sh` allow rules (with or without `autoMerge.maxMergeRisk`), names
   each missing rule, and prints one `allow.sh` command whose flags are the union the missing rules
   need: plain for base-group rules, `--with-prs` for `push.sh`, `--with-prs --with-merge` for the merge rule.
+- The prose-only Bug rule in `agents/ticket.md`, `templates/ticket.md`, `agents/review.md`, and
+  `agents/implementer.md` now says a `high` risk ticket is still held to spec-gate's "Untested hotspots"
+  item, so a prose-only fix is not enough there. The rule for a Bug that is not `high` risk is unchanged.
 - Reports of one id now share one counter across agents: a new `reports/<id>-<agent>-<n>.md` takes
   `n` one above the highest `n` of any report of that id, so a higher `n` is a newer report.
   `scripts/next.sh` gains `report <id> <agent> [count]` (prints the next report path, or `count`
