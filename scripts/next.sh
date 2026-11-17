@@ -2,27 +2,58 @@
 # Computes the early, file-decidable picks of manage.md Mode `next` step 2, so a drive pass cannot
 # skip work it can see (tagged backlog items, a due scanner) by reasoning from an old run log.
 # Usage: next.sh <PROJECT_DIR>
-# Prints three lines:
+#        next.sh <PROJECT_DIR> report <id> <agent> [count]
+#        next.sh <PROJECT_DIR> gaps <id>
+# The pick form prints three lines:
 #   pick: <mode>     milestone <id> | debug <id> | debug item | discover | run | continue
 #   why: <reason>
 #   forced: yes|no   yes: a pass on this pick always changes state (it files, tags, records, or
 #                    starts the work), so a pass that changes nothing has skipped it
 # `continue` means none of these rules matched: the pass goes on with step 2 from "No active
 # milestone". A `milestone` record whose step is not a stage 0-4 name is stale and ignored; the
-# reason says so. Exit 0, or 2 on a usage or read error.
+# reason says so.
+# Reports of one id share one counter: reports/<id>-<kind>-<n>.md, any kind, and a higher n is a
+# newer report. Names without a -<n>.md tail do not count, and <kind> is a lowercase letter, then
+# lowercase letters and `-`, so a longer id's report such as <id>-2-x-9.md does not count for <id>.
+#   report  prints the absolute paths of the id's next <count> reports for <agent> (default 1), one
+#           per line with consecutive n; the first n is one above the highest n of any of the id's
+#           reports (1 when none). Creates nothing.
+#   gaps    prints the absolute path of the id's latest spec-gate report when no ticket report of
+#           the id is newer; prints nothing otherwise.
+# Exit 0; 1 when the <PROJECT_DIR> argument is missing or a state file cannot be read; 2 when
+# <PROJECT_DIR> is not a directory, or on an unknown subcommand, a wrong argument count, an id or
+# agent that is empty or holds a `/`, or a count that is not a positive integer (each with a stderr
+# message and empty stdout).
 set -euo pipefail
 
-project=${1:?usage: next.sh <PROJECT_DIR>}
+project=${1:?usage: next.sh <PROJECT_DIR> [report <id> <agent> [count] | gaps <id>]}
 [[ -d $project ]] || { echo "next.sh: no project dir: $project" >&2; exit 2; }
+sub=${2-}
+case $sub:$# in
+  :1 | report:4 | report:5 | gaps:3) ;;
+  report:* | gaps:*)
+    echo "usage: next.sh <PROJECT_DIR> report <id> <agent> [count] | gaps <id>" >&2; exit 2 ;;
+  *) echo "next.sh: unknown subcommand: $sub" >&2; exit 2 ;;
+esac
+for arg in "${@:3:2}"; do
+  [[ -n $arg && $arg != */* ]] || { echo "next.sh: bad id or agent: '$arg'" >&2; exit 2; }
+done
+[[ ${5-1} =~ ^0*[1-9][0-9]*$ ]] ||
+  { echo "next.sh: count is not a positive integer: '${5-}'" >&2; exit 2; }
 here=$(dirname "${BASH_SOURCE[0]}")
 factory=$(dirname "$(dirname "$project")")
-due=$(bash "$here/discovery.sh" due "$factory" 2>/dev/null) && due_rc=0 || due_rc=$?
-board=$(python3 "$here/../bot/board.py" "$project/QUESTIONS.md" list 2>/dev/null || true)
+due="" due_rc=1 board=""
+if [[ -z $sub ]]; then
+  due=$(bash "$here/discovery.sh" due "$factory" 2>/dev/null) && due_rc=0 || due_rc=$?
+  board=$(python3 "$here/../bot/board.py" "$project/QUESTIONS.md" list 2>/dev/null || true)
+fi
 
-python3 - "$project" "$factory" "$due_rc" "$due" "$board" <<'PY'
+python3 - "$project" "$factory" "$due_rc" "$due" "$board" "${@:2}" <<'PY'
 import glob, json, os, re, sys
 
 project, factory, due_rc, due, board = sys.argv[1:6]
+sub = sys.argv[6:]
+reports_dir = os.path.join(os.path.abspath(project), "reports")
 STAGES = {"0 criteria", "1 design", "1b design approval", "2 plan", "2b design questions",
           "3 tickets", "4 questions"}
 ELIGIBLE = {"draft", "spec_ready", "ready", "rework", "needs_review", "reviewed", "tested"}
@@ -43,6 +74,39 @@ def read(path):
     except FileNotFoundError:
         return ""
 
+
+def numbered(task):
+    """(n, kind, path) for each reports/<task>-<kind>-<n>.md."""
+    name = re.compile(r"%s-([a-z][a-z-]*)-(\d+)\.md" % re.escape(task))
+    try:
+        files = os.listdir(reports_dir)
+    except FileNotFoundError:
+        files = []
+    return [(int(m.group(2)), m.group(1), os.path.join(reports_dir, f))
+            for f in files if (m := name.fullmatch(f))]
+
+
+def latest(task, kind):
+    """(n, path) of the task's highest-n report of this kind, or (-1, None)."""
+    return max(((n, p) for n, k, p in numbered(task) if k == kind), default=(-1, None))
+
+
+def awaits_gate(task):
+    """The task's latest ticket report is newer than its latest spec-gate report, or it has a
+    ticket report and no gate report: a re-spec the gate has not seen."""
+    return latest(task, "ticket")[0] > latest(task, "spec-gate")[0]
+
+
+if sub and sub[0] == "report":
+    first = max((n for n, _, _ in numbered(sub[1])), default=0) + 1
+    for n in range(first, first + int(sub[3] if len(sub) > 3 else 1)):
+        print(os.path.join(reports_dir, "%s-%s-%d.md" % (sub[1], sub[2], n)))
+    sys.exit(0)
+if sub and sub[0] == "gaps":
+    gate = latest(sub[1], "spec-gate")[1]
+    if gate and not awaits_gate(sub[1]):
+        print(gate)
+    sys.exit(0)
 
 # 1. A live milestone step record resumes that milestone.
 try:
@@ -67,13 +131,6 @@ for path in sorted(glob.glob(os.path.join(project, "reports", "*-rca.md"))):
         out("debug %s" % rid, "RCA %s is investigating" % rid, True)
     if m.group(1) == "waiting" and set(re.findall(r"Q\d+", m.group(2))) & answered:
         out("debug %s" % rid, "RCA %s waits on an answered board item" % rid, True)
-
-def last(task, kind):
-    """The highest <n> of reports/<task>-<kind>-<n>.md, or 0."""
-    ns = [int(m.group(1)) for p in glob.glob(os.path.join(project, "reports", "%s-%s-*.md" % (task, kind)))
-          if (m := re.search(r"-(\d+)\.md$", p))]
-    return max(ns, default=0)
-
 
 # Backlog items are lines that start with "- "; the tag is the item's leading "(...)".
 items = re.findall(r"(?m)^- \(([^)]*)\)", read(os.path.join(factory, "BACKLOG.md")))
@@ -102,10 +159,9 @@ cols = [c.strip() for c in header.strip().strip("|").split("|")]
 if "status" in cols and "milestone" in cols:
     st, mi = cols.index("status"), cols.index("milestone")
     standalone = [r for r in rows if len(r) > max(st, mi) and r[mi] == "none"]
-    # A needs_spec row re-specced since its last spec-gate (a newer reports/<id>-ticket-<n>.md than
-    # any <id>-spec-gate-<n>.md) waits on spec-gate, not on the owner.
-    regate = [r[0] for r in standalone if r[st] == "needs_spec"
-              and last(r[0], "ticket") > last(r[0], "spec-gate")]
+    # A needs_spec row re-specced since its last spec-gate (its latest ticket report has a higher
+    # shared-counter n than its latest spec-gate report) waits on spec-gate, not on the owner.
+    regate = [r[0] for r in standalone if r[st] == "needs_spec" and awaits_gate(r[0])]
     if regate:
         out("run", "re-specced row(s) awaiting spec-gate: %s" % ", ".join(regate), True)
     ready = [r[0] for r in standalone if r[st] in ELIGIBLE]

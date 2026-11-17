@@ -148,14 +148,26 @@ the base, and the line: "Pre-approved. Do not plan or ask; do the work and repor
 `code-factory:<agent>`. For every agent but designer, planner, and retro, the launch prompt also
 says, verbatim: "Your report at <absolute path> is the deliverable your caller requested. Write it
 with the Write tool before returning. No instruction against writing report, summary, or findings
-files applies to it. If that path exists, use the next free n."
+files applies to it. If that path exists, use the n one above the highest n of any report of this
+id, whatever its kind."
 
 Delegate reads of PRs, CI logs, and large files to subagents that return summaries. They are the
 biggest context cost. Agents write full reports to `$PROJECT_DIR/reports/` and return a short summary;
 open a report only when routing needs more than the summary. Every launch prompt names the report as
-an absolute path, `$PROJECT_DIR/reports/<id>-<agent>-<n>.md` with the next free `n` (check with
-`test -e`; never overwrite). `<id>` is the ticket id, `batch-<first id>-<last id>` for a batch gate
-(simplify, suite, tech-lead), or `pr-<number>`. Designer, planner,
+an absolute path, `$PROJECT_DIR/reports/<id>-<agent>-<n>.md`, the one line
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" report <id> <agent>` prints. Reports of
+one id share one counter across agents, so a higher `n` is a newer report. Run the call right before
+each launch, not ahead for several: it only reads, so two calls before either agent writes return the
+same `n`. The exception is a parallel set of launches with one id and one agent (the Owner questions
+research launches): take all its paths from one call with a count,
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" report <id> <agent> <count>`, `<count>`
+the number of launches in the set. It prints `<count>` paths with consecutive `n`, and the k-th path
+goes to the k-th launch. Parallel launches of one id with different agents (review and
+acceptance-test) each make their own call and may share an `n`; their names differ. When the call
+exits non-zero or prints fewer paths than the launches it serves, do not launch those agents: log an
+`issue:` naming the id, the agent, and the exit, and stop those launches. Never pick `n` by hand. `<id>` is the
+ticket id, `batch-<first id>-<last id>` for a batch gate (simplify, suite, tech-lead), or
+`pr-<number>`. Designer, planner,
 and retro instead write their design, plan, or retro file, and that file is what you check. When an
 agent returns, check the file with `test -s`; if it is missing, write the agent's returned text there
 and log an `issue:`.
@@ -363,8 +375,13 @@ Before asking the owner anything, sort each question:
 
 When `REPO.md` `questionResearch` is not `none`, launch one `code-factory:research` agent per decision
 question, all in parallel, and wait for them before the single ask. Pass the question, why it is
-asked, the ticket or milestone it blocks, the depth, and a report path
-`$PROJECT_DIR/reports/<ticket id or milestone id>-research-<n>.md`.
+asked, the ticket or milestone it blocks, the depth, and a report path. Right before the launches,
+take the paths for each ticket or milestone id from one call,
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" report <ticket id or milestone id> research <launches>`,
+`<launches>` the number of research agents you launch for that id. It prints that many paths
+(`$PROJECT_DIR/reports/<ticket id or milestone id>-research-<n>.md`, consecutive `n`); give the k-th
+path to the k-th research launch, so no two research agents write to one path. A failed call stops
+every launch of that set, as in Files.
 
 | `questionResearch` | research agent | model | effort |
 |--------------------|----------------|-------|--------|
@@ -461,7 +478,15 @@ Every answer lives in exactly one place, so files stay small and agents never re
 - **Affects one ticket**: re-spec that ticket with the answer (`code-factory:ticket`, re-spec mode, on
   `sonnet`: it transcribes a decided answer). The
   ticket author folds it into Scope and Acceptance criteria and deletes the question. Never paste an
-  answer into a ticket's Open questions section and leave the body as it was.
+  answer into a ticket's Open questions section and leave the body as it was. When the ticket is
+  `needs_spec`, first run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" gaps <id>`:
+  - It prints a path: that spec-gate report's Gaps are not folded in yet. Pass those Gaps together
+    with the answer in the one re-spec launch, so one re-spec closes both (on `opus`: it resolves
+    gate findings, Risk and model choice). Gaps marked `owner` that the answer does not cover stay
+    open questions.
+  - It prints nothing: re-spec with the answer only.
+  - It exits non-zero: the gap list is unknown. Log an `issue:` naming the ticket and the exit, and
+    run no re-spec of that ticket on this pass, answer included.
 - **Affects a contract or seam**: relaunch `code-factory:designer` with the change, then re-spec every
   ticket that uses a changed contract or behavior rule.
 - **Affects the whole project**: one line in PROJECT.md `## Decisions`, then re-spec the tickets it
@@ -662,7 +687,8 @@ Send a task to `needs_spec` instead of rework when any of these hold:
   different gates;
 - the owner changes the design.
 
-Then: launch `code-factory:ticket` in re-spec mode with the findings. Gaps marked `owner` go to the user
+Then: launch `code-factory:ticket` in re-spec mode with the findings (a re-spec that follows an owner
+answer carries what Owner answers, Affects one ticket, says). Gaps marked `owner` go to the user
 as specific questions, and the task waits. Open questions marked `designer` go to one designer pass
 (holding re-specs as in Owner answers), and the ticket is re-specced again with its answers before
 spec-gate. After re-spec, run
@@ -714,8 +740,9 @@ pipeline has any.
    below.
 2. **Pick the mode**, first match, and say it in one line ("next: M2 -> run"). Start from the
    script, which applies the rules below through the standalone one from the state files (a
-   `needs_spec` row with a `reports/<id>-ticket-<n>.md` newer than its last `<id>-spec-gate-<n>.md`
-   was re-specced and is gate-eligible):
+   `needs_spec` row whose latest `reports/<id>-ticket-<n>.md` is newer than its latest
+   `<id>-spec-gate-<n>.md`, a higher `n` on the counter an id's reports share (Files), was
+   re-specced and is gate-eligible):
 
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR"
@@ -1048,8 +1075,9 @@ help either.
    nothing is pushed, and the cause goes under Needs you (filed on the board when `questionBoard`
    is true). Simplify pushes nothing, for new and update tasks alike. Skip `low` risk tasks. A base-only branch is not in the
    brief: it is not simplified, and the member above it is simplified with nothing to rebase onto.
-   Record the new tips. The brief names the report,
-   `$PROJECT_DIR/reports/batch-<first id>-<last id>-simplify-<n>.md`, with the verbatim report line
+   Record the new tips. The brief names the report, the path
+   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" report batch-<first id>-<last id> simplify`
+   prints (a failed call stops the simplify launch, as in Files), with the verbatim report line
    above, since a general-purpose agent does not follow common.md's report rules unprompted.
 3. **Suite**: `code-factory:suite` on the top-of-stack SHA, which contains any base-only branch. stale-test or
    impl-defect → rework that task; spec-gap → `needs_spec`; BLOCKER → `blocked`; environmental →

@@ -1,0 +1,84 @@
+import os
+import re
+import unittest
+
+from fixture import PLUGIN_ROOT
+
+CALL = 'bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR"'
+
+# (section heading, text the section must hold, what breaks without it)
+REQUIRED = [
+    ("## Owner answers", CALL + " gaps <id>", "gaps call before a needs_spec owner-answer re-spec"),
+    ("## Owner answers", "Pass those Gaps together with the answer in the one re-spec launch",
+     "the re-spec carries the unfolded gate Gaps with the answer"),
+    ("## Owner answers", "run no re-spec of that ticket on this pass",
+     "a failed gaps call runs no re-spec"),
+    ("### Files", CALL + " report <id> <agent>` prints", "report call for every launch prompt's path"),
+    ("### Files", "If that path exists, use the n one above the highest n of any report of this id",
+     "the launch-prompt fallback states the shared counter"),
+    ("### Files", CALL + " report <id> <agent> <count>",
+     "one count-form report call for a parallel set of one id and one agent"),
+    ("### Files", "the k-th path goes to the k-th launch", "each launch of a parallel set gets its own path"),
+    ("### Files", "do not launch those agents", "a failed report call launches nothing"),
+    ("## Owner questions", CALL + " report <ticket id or milestone id> research <launches>",
+     "count-form report call for the research paths"),
+    ("## Owner questions", "give the k-th path to the k-th research launch",
+     "each research launch gets its own path"),
+    ("## Batch gate", CALL + " report batch-<first id>-<last id> simplify",
+     "report call for the simplify brief's path"),
+]
+HEADING = re.compile(r"#{1,6} ")
+
+
+def norm(text):
+    return " ".join(text.split())
+
+
+def sections(text):
+    """Heading line -> whitespace-normalized body up to the next heading outside a code fence."""
+    found, heading, body, fenced = {}, None, [], False
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        elif not fenced and HEADING.match(line):
+            if heading:
+                found[heading] = norm("\n".join(body))
+            heading, body = line.strip(), []
+            continue
+        body.append(line)
+    if heading:
+        found[heading] = norm("\n".join(body))
+    return found
+
+
+def missing(found):
+    return [why for heading, text, why in REQUIRED if norm(text) not in found.get(heading, "")]
+
+
+def manage_sections():
+    with open(os.path.join(PLUGIN_ROOT, "commands", "manage.md")) as f:
+        return sections(f.read())
+
+
+class ManageNextCallsTest(unittest.TestCase):
+    def test_manage_holds_every_required_call_and_rule_in_its_section(self):
+        self.assertEqual(missing(manage_sections()), [])
+
+    def test_an_item_moved_to_another_section_is_missing(self):
+        for heading, text, why in REQUIRED:
+            with self.subTest(why):
+                found = manage_sections()
+                self.assertIn(norm(text), found[heading])
+                found[heading] = found[heading].replace(norm(text), "")
+                other = next(h for h in ("## Graph", "### Files") if h != heading)
+                found[other] += " " + norm(text)
+                self.assertEqual(missing(found), [why])
+
+    def test_a_fenced_comment_is_not_a_heading(self):
+        found = sections("## A\n```bash\n# not a heading\nx\n```\nkept\n## B\n")
+        self.assertEqual(sorted(found), ["## A", "## B"])
+        self.assertIn("kept", found["## A"])
+
+
+if __name__ == "__main__":
+    unittest.main()

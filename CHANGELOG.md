@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Reports of one id now share one counter across agents: a new `reports/<id>-<agent>-<n>.md` takes
+  `n` one above the highest `n` of any report of that id, so a higher `n` is a newer report.
+  `scripts/next.sh` gains `report <id> <agent> [count]` (prints the next report path, or `count`
+  paths with consecutive `n`; creates nothing) and `gaps <id>` (prints the latest spec-gate report
+  while no ticket report is newer); both count only names whose kind is a lowercase agent name, so a
+  longer id such as `<id>-2-x-9.md` does not count for `<id>`, and both exit 2 on bad arguments. Its
+  `needs_spec` re-gate pick reads the same order rule, so a row re-specced twice between gates no
+  longer picks a forced `run` while it waits on the owner. `commands/manage.md` takes every launch
+  prompt's report path from `report` (a failed call launches nothing; the parallel research launches
+  for one id take distinct paths from one call with a count), and an owner answer to a
+  `needs_spec` ticket runs `gaps` and re-specs with the answer and that report's Gaps together (a
+  failed call runs no re-spec). `references/common.md` Reports states the shared counter. Existing
+  reports keep their names; the next report of an id numbers past all of them.
+  `tests/acceptance/test_manage_next_calls.py` fails when `commands/manage.md` loses one of these
+  calls or rules from its section.
+
 - `agents/spec-gate.md` Check item 16 holds a `high` risk ticket to tech-lead's untested-hotspot bar:
   every Review focus entry needs a criterion naming a test that fails when it breaks, and logic in
   text no test can run is moved into code the text calls. `agents/ticket.md` Write says the same for
