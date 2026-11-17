@@ -1258,7 +1258,7 @@ reopen even with the class unchanged. Whether a decline becomes a handoff item i
 When the permission check denies `gh pr ready`, `gh pr merge`, or `checks-evidence.sh`, stop merging, log an `issue:`, and
 put under Needs you (a handoff item in a drive pass) the command that allows them (`--with-merge` adds the `checks-evidence.sh` rule too), to run in a normal
 shell: `bash ${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh --with-merge [--user] <code repo>`. Name the PRs
-that qualified. When the tech-lead reports `gh pr create` denied, do the same with `--with-prs`.
+that qualified. When the tech-lead, rebase, babysitter, or debugger agent reports `gh pr create` or `push.sh` denied, or the debug pipeline's own `push.sh` call is denied, do the same with `--with-prs`, which allows both.
 
 ### Rebases
 

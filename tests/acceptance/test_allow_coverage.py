@@ -18,14 +18,6 @@ Call = namedtuple("Call", "name interp sub noargs prefixed")
 Rule = namedtuple("Rule", "interp sub wildcard")
 
 EXEMPT = {
-    "next.sh": "gap: read-only pick of the next forced run that a drive pass calls, yet allow.sh "
-               "has no rule",
-    "fold-knowledge.sh": "gap: manage runs it on a state dir it already holds Write access to, yet "
-                         "allow.sh has no rule",
-    "question-bot.sh": "gap: manage starts the question bot with it, yet allow.sh has no rule",
-    "discovery.sh": "gap: the discovery pipeline calls it for every step, yet allow.sh has no rule",
-    "push.sh": "gap: tech-lead, rebase, babysitter, and debug push branches with it, yet allow.sh "
-               "has no rule",
     "init-state.sh": "by design: creates the state dir; only the interactive init command runs it",
     "allow.sh": "by design: edits the owner's permissions, so the owner approves each run",
 }
@@ -125,8 +117,34 @@ class CollectorTest(unittest.TestCase):
 
 class AllowCoverageTest(ScratchCase):
     def rules(self):
-        out = self.s.run("scripts/allow.sh", *ALL_FLAGS, self.s.code, check=True).stdout
-        return parse_rules(out)
+        return self.printed(*ALL_FLAGS)
+
+    def printed(self, *flags):
+        return parse_rules(self.s.run("scripts/allow.sh", *flags, self.s.code, check=True).stdout)
+
+    def test_base_rules_cover_the_prompt_scripts_and_push_needs_with_prs(self):
+        base, prs = self.printed(), self.printed("--with-prs")
+        calls = collect_calls(
+            "bash ${CLAUDE_PLUGIN_ROOT}/scripts/next.sh\n"
+            "bash ${CLAUDE_PLUGIN_ROOT}/scripts/next.sh $P\n"
+            "bash ${CLAUDE_PLUGIN_ROOT}/scripts/fold-knowledge.sh\n"
+            "bash ${CLAUDE_PLUGIN_ROOT}/scripts/discovery.sh due\n"
+            "bash ${CLAUDE_PLUGIN_ROOT}/scripts/discovery.sh record x\n"
+            "bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start x")
+        self.assertEqual(len(calls), 6)
+        self.assertEqual(problems(calls, base, {}), [])
+        push = collect_calls("bash ${CLAUDE_PLUGIN_ROOT}/scripts/push.sh -u feature")
+        self.assertEqual(len(problems(push, base, {})), 1)
+        self.assertEqual(problems(push, prs, {}), [])
+
+    def test_question_bot_is_allowed_for_start_only(self):
+        rules = self.rules()
+        start = collect_calls("bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start x")
+        self.assertEqual(problems(start, rules, {}), [])
+        for sub in ("stop", "status", "forget", "install-service", "uninstall-service", "run"):
+            with self.subTest(sub):
+                call = collect_calls(f"bash ${{CLAUDE_PLUGIN_ROOT}}/scripts/question-bot.sh {sub} x")
+                self.assertEqual(len(problems(call, rules, {})), 1)
 
     def test_rules_parse_for_every_bash_and_python_rule(self):
         rules = self.rules()

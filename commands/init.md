@@ -164,10 +164,12 @@ The owner installs the allow rules; init asks two things, then prints the comman
 1. **Scope**: `A) This repo only` (`.claude/settings.local.json`, untracked; recommended) or
    `B) User level` (`~/.claude/settings.json`, every repo; adds `--user`).
 2. **Rule groups**, each a flag:
-   - base, always: the read-only and bookkeeping scripts and the state dir's files.
+   - base, always: the read-only and bookkeeping scripts, `next.sh`, `fold-knowledge.sh`,
+     `discovery.sh`, `question-bot.sh start`, and the state dir's files.
    - `--with-run`: `run.sh` and `serve.sh start`, which run any command string. It removes most
      prompts (toolchain and dev-server calls) but is broad; ask, never recommend it unasked.
-   - `--with-prs`: `gh pr create`, which the tech-lead gate needs to open draft PRs. Recommend it.
+   - `--with-prs`: `gh pr create`, which the tech-lead gate needs to open draft PRs, and `push.sh`,
+     which pushes branches (it passes any argument to `git push`, force-push included). Recommend it.
    - `--with-merge`: `gh pr ready` and `gh pr merge`, which Auto-merge needs. Offer it only when
      `autoMerge.maxMergeRisk` is set, and recommend it then; without it every green PR waits on
      the owner.
