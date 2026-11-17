@@ -89,14 +89,3 @@ thread: 1572316699527483394
 ENG-078's acceptance-test is blocked: its worktree holds an uncommitted mutation of scripts/pull-main.sh (the is-ancestor guard replaced by true). Revert it and the next pass resumes acceptance.
 
 ### Answer
-
-## Q84: Run /code-factory:upgrade to apply optional migrations 007 and 008?
-kind: handoff
-blocks: none
-options: A) Done | B) Not now
-recommendation: A: applies 007 and 008 so passes can auto-upgrade
-thread: 1572318221200007180
-
-Optional state migrations 007 (upgrade.auto field) and 008 (rescan issues) are pending; nothing is blocked on them.
-
-### Answer
