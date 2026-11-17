@@ -83,3 +83,4 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-076 | Prose-only Bug rule points at high-risk test rule | none | none | | standard | | | eng-076-prose-only-bug-pointer | 7c156a7ed0efd8d8daff155209f8401ead6b7714 | integrated | | 123 | tickets/ENG-076-prose-only-bug-high-risk-pointer.md |
 | ENG-077 | next.sh report validates agent name | none | none | | standard | | | eng-077-next-report-agent-name | 2df98c42d1b739b97592f5e0193ed76af2b205c6 | integrated | | 124 | tickets/ENG-077-next-report-validate-agent-name.md |
 | ENG-078 | Auto-pull main checkout after plugin merges | none | none | | standard | | | eng-078-auto-pull-main | 65f76344cfe6bf0ebedb5e19ae51f18a085462fa | reviewed | 1 | | tickets/ENG-078-auto-pull-main.md |
+| ENG-079 | Question bot restarts after a bot/ change | none | none | | standard | | | | | spec_ready | | | tickets/ENG-079-question-bot-restart-on-bot-change.md |

@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q84
+next: Q85
 
 ## Q77: Pull main (15 commits behind) so the plugin loads the merged changes?
 kind: handoff
@@ -84,7 +84,18 @@ kind: handoff
 blocks: ENG-078 (Auto-pull main checkout after plugin merges)
 options: A) Done | B) Not now
 recommendation: A: run git -C /home/choin/git/code-factory/.claude/code-factory/worktrees/eng-078-auto-pull-main checkout -- scripts/pull-main.sh in a terminal
+thread: 1572316699527483394
 
 ENG-078's acceptance-test is blocked: its worktree holds an uncommitted mutation of scripts/pull-main.sh (the is-ancestor guard replaced by true). Revert it and the next pass resumes acceptance.
+
+### Answer
+
+## Q84: Run /code-factory:upgrade to apply optional migrations 007 and 008?
+kind: handoff
+blocks: none
+options: A) Done | B) Not now
+recommendation: A: applies 007 and 008 so passes can auto-upgrade
+
+Optional state migrations 007 (upgrade.auto field) and 008 (rescan issues) are pending; nothing is blocked on them.
 
 ### Answer
