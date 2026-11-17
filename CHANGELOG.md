@@ -5,8 +5,8 @@
 - `agents/spec-gate.md` Check item 16 holds a `high` risk ticket to tech-lead's untested-hotspot bar:
   every Review focus entry needs a criterion naming a test that fails when it breaks, and logic in
   text no test can run is moved into code the text calls. `agents/ticket.md` Write says the same for
-  by-eye logic on a `high` risk ticket, so such a ticket no longer passes on "review reads it" and
-  bounces only at tech-lead.
+  by-eye logic on a `high` risk ticket. Such a ticket no longer passes spec-gate on "review reads it"
+  only to bounce at tech-lead after it is built.
 
 - Ticket agents for tagged standalone and docs items no longer all launch in parallel: standalone
   items go first, then docs items, each in BACKLOG.md order; items that name the same file launch one
