@@ -64,4 +64,14 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q85
+next: Q86
+
+## Q85: Un-draft PR #127 so CI runs?
+kind: handoff
+blocks: ENG-078 (Auto-pull main checkout after plugin merges)
+options: A) Done | B) Not now
+thread: 1572400180442038272
+
+PR #127 (ENG-078, auto-pull main checkout after plugin merges) is a draft and GitHub shows no CI runs for its head, so CI never started and auto-merge cannot qualify. The factory only un-drafts under auto-merge, so it stopped. Mark #127 ready for review (gh pr ready 127) to trigger ci.yml, or push/reopen to fire a pull_request event; the next pass then babysits and auto-merges it. Everything else proceeds.
+
+### Answer
