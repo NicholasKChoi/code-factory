@@ -22,7 +22,8 @@
   merge, rebase, cherry-pick, revert, or bisect is under way. It prints `pulled <old> -> <new>`,
   `current <tip>`, or `skipped: <reason>` and exits 0 for all three. The manager's reconcile runs it,
   where the plugin runs from the main checkout, when a merged PR changed a plugin directory, and files
-  the pull handoff only when it skips or `bot/` changed. `allow.sh` allows it without a flag.
+  the pull handoff only when it skips, exits nonzero, or is denied, or when `bot/` changed. `allow.sh`
+  allows it without a flag.
 - The upgrade permissions check now looks up `next.sh`, `fold-knowledge.sh`, `discovery.sh`,
   `question-bot.sh start`, and `push.sh` allow rules (with or without `autoMerge.maxMergeRisk`), names
   each missing rule, and prints one `allow.sh` command whose flags are the union the missing rules
