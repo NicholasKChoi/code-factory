@@ -308,7 +308,7 @@ reply in the thread; the next manager pass applies the answer.
    ```
 
    systemd then restarts the bot if it exits. `question-bot.sh start` from a manager session
-   restarts the service when the board set changes instead of starting a second copy; a sandboxed
+   restarts the service when the board set or the committed `bot/` code changes instead of starting a second copy; a sandboxed
    session that cannot reach systemd prints the `systemctl --user restart code-factory-bot` to run.
    Rerun `install-service` after moving the plugin or changing where `claude` is installed: the
    unit names the plugin path and keeps the installing shell's `PATH`, which the drive loops need.
