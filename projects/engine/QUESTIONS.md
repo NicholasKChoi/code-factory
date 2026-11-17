@@ -64,17 +64,17 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q77
+next: Q78
 
-## Q76: Pull main so the plugin loads the merged changes?
+## Q77: Pull main (15 commits behind) so the plugin loads the merged changes?
 kind: handoff
 blocks: none
 options: A) Done | B) Not now
-recommendation: A: a fast-forward pull, nothing else changes
-thread: 1572096309257568409
+recommendation: A: fast-forward pull, nothing else changes
+thread: 1572117746752163880
 
-The plugin runs from your main checkout, which is behind origin/main. PRs #116 and #117 merged and changed agents/, commands/, pipelines/ and tests/.
+PRs #116 to #121 merged and changed agents/, commands/, pipelines/, scripts/ and tests/. Your main checkout is 15 commits behind origin/main, so sessions still use the old prompts and next.sh.
 - Run in a terminal in /home/choin/git/code-factory: git pull --ff-only
-- Until then sessions use the old prompts; ENG-068 (spec-gate hotspot bar) is ready and proceeds either way.
+- Your request to automate this is filed in BACKLOG.md (untagged) for triage; until it ships this stays manual.
 
 ### Answer

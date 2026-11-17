@@ -83,3 +83,10 @@ none
 - Underspecified: Scope offered an owner waiver that tech-lead cannot honor, and defined the hotspot set by three classes that tech-lead's Review focus definition does not use; no order with ENG-067's `agents/ticket.md` edit was stated.
 - Changed: waiver dropped (move-to-code is the only fix); the set is every entry tech-lead would write under Review focus, citing `agents/tech-lead.md`, with the classes as examples; Depends on ENG-067; Invariants now names "Rules agree across agents".
 - Branch work: none exists (ticket never built).
+
+## Rework 1 - 2026-11-16 (review, text)
+
+Findings: review (reports/ENG-068-review-1.md) finding 1, CHANGELOG.md:8-9, inverted last clause (text).
+
+Required fixes:
+- [ ] (text) Replace the whole ENG-068 CHANGELOG `## Unreleased` entry with the verbatim text in reports/ENG-068-review-1.md finding 1 (last sentence: "Such a ticket no longer passes spec-gate on "review reads it" only to bounce at tech-lead after it is built."). No other file changes.
