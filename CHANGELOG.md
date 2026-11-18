@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- The Batch gate simplify brief requires invoking the `/simplify` skill with the Skill tool in each
+  trimmed checkout (a hand review of the diff is not a substitute) and one
+  `simplify-proof: <branch> <kind> <value>` line per trimmed member (`skill` output, a `commit` SHA,
+  or `no-change` naming `/simplify`). The new `scripts/simplify-proof.sh` checks each line (a commit
+  SHA must be an ancestor of the member's branch) and returns pass, relaunch with the range from the
+  lowest member lacking proof through the top, or stop; the manager relaunches simplify once over that
+  range and stops the batch under Needs you when the relaunch still lacks proof, recording the tips
+  after each run. Plain `allow.sh` adds a rule for the script: owners rerun `scripts/allow.sh` to pick
+  it up, and `/code-factory:upgrade`'s permissions check now looks it up.
 - The designer lists every caller or launch site of each contract it adds or changes, with the inputs
   each has and a rule for any input a caller lacks, found by reading the code, with a matching
   pre-report check; the planner's design-question list and `templates/DESIGN.md` name the same case.

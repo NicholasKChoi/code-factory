@@ -28,7 +28,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" status
 **Permissions check** (every run, also when the state is current): look up each rule independently
 across `<code repo>/.claude/settings.local.json` and `~/.claude/settings.json`; a rule counts when any
 `permissions.allow` entry contains the script name (the path is not matched). Always look up
-`next.sh`, `pull-main.sh`, `fold-knowledge.sh`, `discovery.sh`, `question-bot.sh start` (the entry must contain
+`next.sh`, `pull-main.sh`, `fold-knowledge.sh`, `discovery.sh`, `simplify-proof.sh`, `question-bot.sh start` (the entry must contain
 `question-bot.sh start`; an entry for `question-bot.sh stop` or any other form does not count, since
 only `start` is allowed), and `push.sh`. When `REPO.md` `autoMerge.maxMergeRisk` is set, also look up a
 `gh pr merge` rule and a rule for `checks-evidence.sh`; with `maxMergeRisk` empty those two lookups are
@@ -36,7 +36,7 @@ skipped, the other lookups still run. Name every rule listed in neither file, by
 command for all of them, for the owner to run in a normal shell or with `! `:
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh" [--with-prs] [--with-merge] [--user] "$(git rev-parse --show-toplevel)"`
 The flags are the union of what the missing rules need, each at most once: none for `next.sh`,
-`pull-main.sh`, `fold-knowledge.sh`, `discovery.sh`, `question-bot.sh start`, or `checks-evidence.sh` (`allow.sh`
+`pull-main.sh`, `fold-knowledge.sh`, `discovery.sh`, `simplify-proof.sh`, `question-bot.sh start`, or `checks-evidence.sh` (`allow.sh`
 grants these without a flag); `--with-prs` when `push.sh` is missing; `--with-prs --with-merge` when
 the `gh pr merge` rule is missing. So a gap of only `checks-evidence.sh` prints plain `allow.sh`.
 `[--user]` stays as shown (init.md Permissions explains the scope and flags and recommends
@@ -46,8 +46,9 @@ fires whatever `requireChecks` is, since `allow.sh` is idempotent and re-running
 What each missing rule costs: without the merge rule every auto-merge in a drive pass is denied;
 without the `checks-evidence.sh` rule the auto-merge's checks-evidence call is denied; without the
 `next.sh`, `fold-knowledge.sh`, `discovery.sh`, or `question-bot.sh start` rule the drive pass's call
-to that script is denied; without the `push.sh` rule the push of a task branch is denied; without the `pull-main.sh` rule the
-reconcile's pull call is denied.
+to that script is denied; without the `simplify-proof.sh` rule the batch gate's proof-check call
+is denied; without the `push.sh` rule the push of a task branch is denied; without the `pull-main.sh` rule the reconcile's
+pull call is denied.
 - A live manager lock whose `repo` is this repo: name its project, mode, and phase, and stop; a
   migration under a running manager can lose its writes. Go on only when the owner says it is gone.
 
