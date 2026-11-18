@@ -35,6 +35,13 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/DESIGN.md`.
   engine, state machine, or pipeline: ordering, what wins on a conflict, what a repeat does, what
   happens with no valid target, and what pause, cancel, or failure leave behind. Ticket authors may not
   invent these, so each one you skip comes back as a designer pass and a re-spec.
+- For each operation that creates, reads, replaces, or removes something addressed by a name or path
+  (file, directory, branch, ref, key, lock, id), list what can already be at that target and state the
+  rule for each kind: nothing; an empty or non-empty occupant of the same kind; a different kind (a
+  file where a directory is expected, a symlink, a legacy or foreign-tagged layout); a stale leftover
+  from an interrupted run; an occupant another process is creating or holding at the same time; a
+  name that can be read as two forms. Each kind is a Behavior rules row, or the doc says why it
+  cannot occur.
 - For each UI the milestone adds or changes, add the same rules per screen or component: what each
   state visibly changes, what each control does with invalid input (rejected, disabled, or an error
   shown, and where), and keyboard behavior (focus order, Enter, Escape, shortcuts). Message text
@@ -79,6 +86,9 @@ Confirm the doc states each of these, and fix it if not:
   does not allow.
 - Every operation in Behavior rules has its ordering, conflict, repeat, no-target, and
   pause/cancel/failure cases, or says why one cannot occur.
+- Every name-addressed target an operation touches has the occupant enumeration (nothing, same kind,
+  different kind, stale leftover, concurrent occupant, two-form name), each kind a Behavior rules row
+  or a stated reason it cannot occur.
 - Planner check: walk each `code` criterion as the planner would (`${CLAUDE_PLUGIN_ROOT}/agents/planner.md`,
   Plan). Split it into 200-to-400-line outlines in your head and list the shape, name, owner, test,
   or behavior rule each outline's author would still have to ask about. Settle each one in the doc,

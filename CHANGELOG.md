@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The designer enumerates what can already occupy each name-addressed target (nothing, same kind,
+  different kind, stale leftover, concurrent occupant, two-form name) as Behavior rules rows, with a
+  matching pre-report check; the planner's design-question list and `templates/DESIGN.md` name the same case.
 - `PROJECT.md` `maxOpenQuestions` (default 5; none or 0: no cap) caps the owner questions open on
   the board at once. `bot/board.py` enforces it: `add` stores a decision or confirmation past the cap
   as `queued` (not posted by the bot), and every write promotes queued items by `priority` (new
