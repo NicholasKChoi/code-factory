@@ -9,9 +9,13 @@
 #   simplify-proof: <branch> skill <a line of the skill's output>
 #   simplify-proof: <branch> commit <trim commit SHA>
 #   simplify-proof: <branch> no-change <a sentence naming /simplify>
-# A `commit` proof verifies only when `git -C <checkout> merge-base --is-ancestor <SHA> <branch>`
-# exits 0. A `no-change` proof must contain `/simplify`. A line for a branch that is not a trimmed
-# member is ignored. Any verified line satisfies its member.
+# A line whose value has no alphanumeric character (empty, or only punctuation or backticks) counts
+# as no proof line. Only the `commit` kind is verified against git: its proof verifies only when
+# `git -C <checkout> merge-base --is-ancestor <SHA> <branch>` exits 0. `skill` and `no-change` are
+# checked for presence only (a `no-change` value must also contain `/simplify`); the script cannot
+# tell real skill output from invented text, and the manager's brief, not the script, is what asks
+# for real output. A line for a branch that is not a trimmed member is ignored. Any verified line
+# satisfies its member.
 # Output, one fact per line:
 #   missing <branch>     each trimmed member without a verified proof line, bottom-up
 #   rerun <branch>       first run only, when any is missing: the relaunch range, from the lowest
@@ -64,8 +68,9 @@ PROOF = re.compile(r"^\s*(?:[-*]\s+)?`?simplify-proof:\s+(\S+)\s+(skill|commit|n
 proofs = {}
 for line in lines:
     m = PROOF.match(line)
-    if m and m.group(3).strip():
-        proofs.setdefault(m.group(1), []).append((m.group(2), m.group(3).strip()))
+    value = m.group(3).strip() if m else ""
+    if any(c.isalnum() for c in value):
+        proofs.setdefault(m.group(1), []).append((m.group(2), value))
 
 def verified(branch, checkout, kind, value):
     if kind == "skill":

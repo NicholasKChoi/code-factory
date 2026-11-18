@@ -7,6 +7,9 @@
 - The Batch gate states that a batch stopped by a failed simplify rebase or fetch runs no proof
   check and no relaunch: stop wins over the `relaunch` the script would return, the tips are still
   recorded, and the cause goes under Needs you.
+- `scripts/simplify-proof.sh` treats a `skill` or `no-change` proof value with no alphanumeric character
+  (only punctuation or backticks) as missing, and its usage header states that only `commit` is verified
+  against git while `skill` and `no-change` are presence-only.
 - The Batch gate simplify brief requires invoking the `/simplify` skill with the Skill tool in each
   trimmed checkout (a hand review of the diff is not a substitute) and one
   `simplify-proof: <branch> <kind> <value>` line per trimmed member (`skill` output, a `commit` SHA,

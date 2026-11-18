@@ -67,6 +67,36 @@ class SimplifyProofTest(ScratchCase):
                 code, _ = self.check("first", f"simplify-proof: {branch} commit {sha}\n", f"{branch}:trim")
                 self.assertEqual(code, want)
 
+    def test_content_free_value_is_no_proof_line(self):
+        cases = [
+            ("skill punctuation only", "skill", "..."),
+            ("skill doubled backtick", "skill", "``"),
+            ("skill underscores are not alphanumeric", "skill", "___"),
+            ("no-change punctuation only", "no-change", "..."),
+            ("no-change doubled backtick", "no-change", "``"),
+            ("guard, already holds: skill empty", "skill", ""),
+            ("guard, already holds: skill whitespace", "skill", "   "),
+            ("guard, already holds: skill single backtick", "skill", "`"),
+            ("guard, already holds: no-change empty", "no-change", ""),
+            ("guard, already holds: no-change whitespace", "no-change", "   "),
+            ("guard, already holds: no-change single backtick", "no-change", "`"),
+        ]
+        for name, kind, value in cases:
+            with self.subTest(name):
+                report = f"simplify-proof: a {kind} {value}\n"
+                self.assertEqual(self.check("first", report, "a:trim"),
+                                 (EXIT["relaunch"], ["missing a", "rerun a", "verdict relaunch"]))
+                self.assertEqual(self.check("relaunch", report, "a:trim"),
+                                 (EXIT["stop"], ["missing a", "verdict stop"]))
+
+    def test_skill_value_with_only_non_ascii_letters_is_a_proof(self):
+        report = "simplify-proof: a skill 簡素化\n"
+        self.assertEqual(self.check("first", report, "a:trim"), (EXIT["pass"], ["verdict pass"]))
+
+    def test_content_free_line_does_not_hide_a_commit_proof(self):
+        report = f"simplify-proof: a skill ...\nsimplify-proof: a commit {self.tips['a']}\n"
+        self.assertEqual(self.check("first", report, "a:trim"), (EXIT["pass"], ["verdict pass"]))
+
     def test_missing_proof_on_relaunch_is_stop(self):
         code, out = self.check("relaunch", "reviewed by hand\n", "b:trim", "c:skip")
         self.assertEqual((code, out), (EXIT["stop"], ["missing b", "verdict stop"]))
