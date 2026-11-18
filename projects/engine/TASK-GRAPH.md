@@ -88,3 +88,11 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-081 | Mutation-check each table row, named claim, and assertion | none | none | | standard | | | eng-081-mutation-check-tables-and-assertions | 633d561c50908c0487e48609a4471ea2f332de1f | integrated | 1 | 129 | tickets/ENG-081-mutation-check-tables-and-assertions.md |
 | ENG-082 | graph.sh refuses status=rework without a new Rework section | none | none | | standard | | | eng-082-graph-rework-guard | 1cc2ec17a282864a586468ece3261dcf6087996b | integrated | | 131 | tickets/ENG-082-graph-rework-guard.md |
 | ENG-083 | ticket-lint flags Invariants none when Scope matches a Paths glob | none | none | | standard | | | eng-083-ticket-lint-invariants-none | 00e89b469ca49caf9bde5337646f03219efd6926 | integrated | 1 | 130 | tickets/ENG-083-ticket-lint-invariants-none.md |
+| ENG-084 | Make the designer enumerate what can already occupy each name-addressed target | none | none | | standard | | | | | ready | | | tickets/ENG-084-designer-target-occupants.md |
+| ENG-085 | Bound checkout.sh's origin fetch and retry it over HTTPS | none | none | | standard | | | | | ready | | | tickets/ENG-085-checkout-bound-fetch-https-fallback.md |
+| ENG-087 | Implementer runs and mutation-checks the acceptance specs its ticket makes it write | none | none | | standard | | | | | ready | | | tickets/ENG-087-implementer-runs-own-acceptance-specs.md |
+| ENG-088 | batch gate simplify agent must run /simplify and prove it | none | none | | standard | | | | | needs_spec | | | tickets/ENG-088-simplify-must-run-skill.md |
+| ENG-089 | Require tech-lead to trace a correctness blocker to a real producer | none | none | | standard | | | | | ready | | | tickets/ENG-089-tech-lead-reachability-check.md |
+| ENG-090 | Make the designer trace every caller of a new contract to the arguments it has | none | none | | standard | ENG-084 | | | | spec_ready | | | tickets/ENG-090-designer-trace-caller-arguments.md |
+| ENG-091 | squash and merge commits carry a type badge and a context body | none | none | | standard | | | | | needs_spec | | | tickets/ENG-091-squash-commit-type-badge-and-body.md |
+| ENG-086 | Number tech-lead's stale-body files with the report counter script | none | none | | standard | | | | | ready | | | tickets/ENG-086-stale-body-path-by-script.md |

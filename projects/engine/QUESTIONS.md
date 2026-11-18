@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q103
+next: Q106
 
 ## Q102: Drive discovery fix (#132): plan it as a milestone with a design first?
 kind: decision
@@ -79,5 +79,38 @@ You decide how much process this gets; the entry stays in the backlog until you 
 - Today a due discovery scan runs as its own drive pass before ready tickets, so tickets wait a full pass. Issue #132 asks to run it once per loop start, alongside ticket work.
 - Open design points: locking so two scans never overlap, and scheduling once per startup. That is why discovery suggests a milestone (medium priority).
 - A standalone bug would be cheaper (one PR) but would make those design calls inside a ticket.
+
+### Answer
+
+## Q103: ENG-088: how many times to relaunch simplify before stopping the batch?
+kind: decision
+blocks: ENG-088 (batch gate simplify agent must run /simplify and prove it)
+options: A) once: matches the rerun-once rule for missing reports | B) twice: tolerates a flaky agent, costs another run
+recommendation: A: same bound the manager already uses for agents that return no report
+thread: 1572473427200184410
+
+ENG-088 (make batch-gate simplify prove it ran /simplify): a report without the proof line fails the simplify pass and the manager relaunches it. Issue #67 says only 'relaunch'.
+
+### Answer
+
+## Q104: ENG-091: keep ticket ids out of the squash commit body?
+kind: decision
+blocks: ENG-091 (squash and merge commits carry a type badge and a context b…)
+options: A) keep them out: commit history stays readable without the state branch | B) allow them in Source: traceable to tickets
+recommendation: A: ticket ids mean nothing in the code repo history
+thread: 1572473430047985694
+
+ENG-091 (squash commit gets a type badge and body): the merge body lists summary, Source, merge risk, pipeline. Source may carry ticket ids.
+
+### Answer
+
+## Q105: ENG-091: allow '(#<n>)' in the squash subject, or drop it?
+kind: decision
+blocks: ENG-091 (squash and merge commits carry a type badge and a context b…)
+options: A) drop it: keeps the common.md rule, no exception | B) allow it: GitHub's default squash subject links the PR; common.md gets an exception for merge commits
+recommendation: A: no rule change needed
+thread: 1572474200944545924
+
+ENG-091 would suffix the squash subject with (#<n>), but references/common.md says never put a PR number in a commit message.
 
 ### Answer
