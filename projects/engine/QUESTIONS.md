@@ -64,69 +64,36 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q107
+next: Q109
 
-## Q102: Drive discovery fix (#132): plan it as a milestone with a design first?
-kind: decision
-blocks: backlog
-options: A) Milestone: design first (locking, scheduling), then tickets | B) Standalone bug: one small PR, design calls made in the ticket | C) Drop it: tickets keep waiting on due scans | D) Leave in backlog: decide later
-recommendation: A: it adds behavior with open locking and scheduling choices
-research: reports/triage-132-research-1.md
-thread: 1572472634610819073
-priority: low
-
-You decide how much process this gets; the entry stays in the backlog until you answer.
-- Today a due discovery scan runs as its own drive pass before ready tickets, so tickets wait a full pass. Issue #132 asks to run it once per loop start, alongside ticket work.
-- Open design points: locking so two scans never overlap, and scheduling once per startup. That is why discovery suggests a milestone (medium priority).
-- A standalone bug would be cheaper (one PR) but would make those design calls inside a ticket.
-
-### Answer
-
-## Q103: ENG-088: how many times to relaunch simplify before stopping the batch?
+## Q107: ENG-088: raise to high risk with a checking script, or keep it prose-only at standard?
 kind: decision
 blocks: ENG-088 (batch gate simplify agent must run /simplify and prove it)
-options: A) once: matches the rerun-once rule for missing reports | B) twice: tolerates a flaky agent, costs another run
-recommendation: A: same bound the manager already uses for agents that return no report
-thread: 1572473427200184410
-
-ENG-088 (make batch-gate simplify prove it ran /simplify): a report without the proof line fails the simplify pass and the manager relaunches it. Issue #67 says only 'relaunch'.
-
-### Answer
-
-## Q104: ENG-091: keep ticket ids out of the squash commit body?
-kind: decision
-blocks: ENG-091 (squash and merge commits carry a type badge and a context b…)
-options: A) keep them out: commit history stays readable without the state branch | B) allow them in Source: traceable to tickets
-recommendation: A: ticket ids mean nothing in the code repo history
-thread: 1572473430047985694
-
-ENG-091 (squash commit gets a type badge and body): the merge body lists summary, Source, merge risk, pipeline. Source may carry ticket ids.
-
-### Answer
-
-## Q105: ENG-091: allow '(#<n>)' in the squash subject, or drop it?
-kind: decision
-blocks: ENG-091 (squash and merge commits carry a type badge and a context b…)
-options: A) drop it: keeps the common.md rule, no exception | B) allow it: GitHub's default squash subject links the PR; common.md gets an exception for merge commits
-recommendation: A: no rule change needed
-thread: 1572474200944545924
-
-ENG-091 would suffix the squash subject with (#<n>), but references/common.md says never put a PR number in a commit message.
-
-### Answer
-
-## Q106: Triage backlog item: let terminal sessions file work and start a drive. How should it be handled?
-kind: decision
-blocks: backlog
-options: A) Standalone bug: fix as one small ticket|B) Standalone chore: one small ticket|C) Debug first: cause unknown|D) Milestone: design it together with the status and re-run-drive commands|E) Docs only: document the manual workaround|F) Drop: leave terminal sessions as they are
-recommendation: D: it adds new behavior and should be designed with the two related command requests
-research: reports/triage-133-research-1.md
+options: A) high risk plus a script and test: the proof check is tested, bigger ticket | B) stay standard and prose-only: small change, review is the only guard
+recommendation: A: the ticket matches two strong-model triggers, so the project's own rule says high
+research: reports/ENG-088-spec-gate-4.md
 priority: low
-thread: 1572474767435497512
+thread: 1572490634265370644
+answered: 2026-11-18T05:56Z discord
 
-Only you can decide how much effort this deserves; nothing else waits on it.
-- Today /bug, /chore and /docs work only in Discord. A terminal session had to hand-write four backlog lines, and no drive started until the bot was restarted.
-- Needs a new plugin command plus a safe way for a sandboxed session to ask for a drive. That is new behavior, not a fix.
-- Related: the Discord command to re-run a drive after a blocker is fixed, and the /status command. Both are already milestones; designing together avoids two competing request channels.
+ENG-088 makes the batch-gate simplify step prove it ran /simplify. Spec-gate (reports/ENG-088-spec-gate-4.md) says the new relaunch-once-then-stop path is a core control-loop change in commands/manage.md and decides rebase order, so it matches your strongModelTriggers and the ticket's Risk should be high.
+- At high risk, checking the proof line and choosing the relaunch range are untested hotspots; today only a prose criterion guards them.
+- (a) adds a small script plus test that checks the report, and moves the ticket's scope up to high.
+- (b) keeps it prose-only at standard risk, and you accept that review is the only guard.
+
+### Answer
+A) high risk plus a script and test: the proof check is tested, bigger ticket
+
+## Q108: ENG-091: confirm badge order for a mixed-type PR: feat > fix > chore > docs?
+kind: decision
+blocks: ENG-091 (squash and merge commits carry a type badge and a context b…)
+options: A) yes, that order: higher-impact type wins | B) different order: reply with it
+recommendation: A: the highest-impact change names the commit
+research: reports/ENG-091-spec-gate-4.md
+priority: low
+thread: 1572490687688220683
+
+ENG-091 puts a type badge on squash commits. When one PR holds several ticket types, the ticket names an order feat > fix > chore > docs to pick the badge, but no decision or owner answer states it (spec-gate: reports/ENG-091-spec-gate-4.md).
+- Only your call can confirm it; the ticket's other gap (what follows the badge in the title) the ticket author fixes on its own.
 
 ### Answer

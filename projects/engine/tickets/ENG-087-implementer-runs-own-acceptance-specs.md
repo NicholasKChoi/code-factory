@@ -36,7 +36,7 @@ Single-component change outside the core control loop; no diagram required.
 ## Acceptance criteria
 
 - [ ] `agents/implementer.md` no longer forbids writing acceptance-harness tests; it says to write one when a ticket criterion names one.
-- [ ] (respec 1) `agents/implementer.md` and `references/common.md` Processes state the same exception: acceptance spec files the implementer added or edited are run by file under `timeout` after `commands.acceptanceSetup` when set, using a single-file invocation derived from `commands.acceptance` and an existing spec, mutation-checked per row, claimed case, and assertion, and on a Bug ticket run at the base in a scratch checkout; the rest of the suite stays with acceptance-test, and the harness-change exception is kept.
+- [ ] (respec 1) `agents/implementer.md` and `references/common.md` Processes state the same exception: acceptance spec files the implementer added or edited are run by file under `timeout` after `commands.acceptanceSetup` when set, using a single-file invocation derived from `commands.acceptance` and an existing spec, mutation-checked per row, claimed case, and assertion, and on a Bug ticket run at the base in a scratch checkout; acceptance-test covers the criteria those specs leave uncovered and reruns them with the touched component's existing specs (not the full suite), and the harness-change exception is kept. (rework 1)
 - [ ] (respec 1) The implementer's Report back asks for the spec files run, the command, and the mutation and base-run records for them; a spec with no derivable single-file invocation or an unprovisionable harness is a blocker, not skipped.
 - [ ] (respec 1) `agents/acceptance-test.md` says it reads the specs the diff already adds or edits, does not duplicate a criterion one of them already covers, and runs them in its Run; its post-review run and its Write coverage for criteria those specs leave uncovered are unchanged.
 - [ ] (respec 1) Read each and confirm it agrees with the common.md exception: `commands/manage.md` Acceptance-test skip rules (no longer says no other gate runs acceptance specs; the never-skip rule is unchanged), `agents/review.md` test-authoring and "Run no acceptance ... tests" statements (review still runs no tests), `agents/acceptance-test.md` Checkout and Out of scope, and `agents/implementer.md` Clean-before-handoff.
@@ -53,3 +53,16 @@ none
 - Underspecified: how acceptance-test splits coverage with an implementer-written spec, how the implementer runs one spec file (setup, invocation), and the stale manage.md reason "no other gate runs acceptance specs"; the consistency criterion had no concrete targets.
 - Changed: Scope adds acceptance-test.md Load/Write, the manage.md skip-rule reason, and the single-file run rule; criterion 4 is now a read-each check over named sections; Invariants adds "Plugin paths stay portable".
 - No branch work exists yet; nothing to keep or discard.
+
+## Rework 1 - 2026-11-17 (review, text)
+
+Review ENG-087-review-6 bounced tip 7a7a94b5f22f7da9d0e7d482d0afb2d0425a2ba4. Findings (all text-only):
+
+1. `references/common.md:134-135`: the exception says "added or edited because a criterion names it", narrower than `agents/implementer.md:77-78`.
+2. `commands/manage.md:603-605`: "the suite run belongs to acceptance-test" contradicts `agents/acceptance-test.md:63` (full-suite runs out of scope).
+3. `agents/acceptance-test.md:53`: Write still says "Cover exactly:", contradicting Load item 4.
+
+Required fixes:
+- [ ] (text) `references/common.md:134-135`: replace "An acceptance spec file the implementer added\n  or edited because a criterion names it:" with "An acceptance spec file the implementer added\n  or edited:".
+- [ ] (text) `commands/manage.md:603-605`: replace "the implementer runs only\nits own spec files, and the suite run belongs to acceptance-test, so a skipped one leaves the suite\nunverified." with "the implementer runs only\nits own spec files, and acceptance-test covers the criteria they leave uncovered and reruns them\nwith the touched component's existing specs, so a skipped one leaves those unverified."
+- [ ] (text) `agents/acceptance-test.md:53`: replace "Cover exactly:" with "Cover exactly, leaving out what the spec files in Load item 4 already cover:".

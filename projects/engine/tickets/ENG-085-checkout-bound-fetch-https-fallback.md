@@ -55,3 +55,16 @@ none
 - Underspecified: the bad-timeout exit code and which subcommands check it; how SSH `BatchMode` would be set without overriding the user's or the tests' `GIT_SSH_COMMAND`; the hang criterion had no measurable bound.
 - Changed: bad value exits 2 for `task`/`scratch`/`fetch` only; BatchMode dropped in favor of `GIT_TERMINAL_PROMPT=0` plus `timeout`, with criteria on both env behaviors; per-attempt `--kill-after=5` bound and an elapsed-time window for the double-hang test; non-retry statuses and stale-warning tests named as rules and cases.
 - No branch work exists yet; nothing to keep or discard.
+
+## Rework 1 - 2026-11-17 (review)
+
+Review ENG-085-review-6 bounced tip 666dfe383389443af3a827a26e5ac4ada291a8ec. The fetch code has no defect; two blocking findings in the tests and the Bug record.
+
+Findings:
+1. No base-failure record: this is a Bug ticket, but the implementer report says the regression test was not run against the base. The `unbound2` mutation still bounds the first attempt and still retries, so it does not reproduce the base.
+2. Dead test code in `tests/acceptance/test_checkout.py`: `FetchBoundTest.call()` (line 2172) is never called (two tests copy its task/scratch/fetch choice inline, lines 2190 and 2284); `remove_flag()` (line 2149) is never called; `write_exec`'s `.replace("\\\\n", "\\n")` (line 2142) changes nothing.
+
+Required fixes:
+- [x] In a scratch checkout of the base (`1d2460b`, `checkout.sh scratch regress-ENG-085`), run the branch's hang test and retry test from `test_checkout.py` against the base `scripts/checkout.sh` and record each failure in the report (expected: the hang test raises `subprocess.TimeoutExpired` after the fixture's 60 s limit; the retry test fails on its stale-warning or fetch-count assertion). Remove the scratch afterwards.
+- [x] Delete `remove_flag()` and the no-op `.replace(...)` in `write_exec`; use `FetchBoundTest.call()` in both tests that copy its choice inline, or delete it.
+- [x] Rerun `commands.lint` and `commands.acceptance`; behavior of `scripts/checkout.sh` stays unchanged.

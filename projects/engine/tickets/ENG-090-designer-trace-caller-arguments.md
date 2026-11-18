@@ -44,3 +44,12 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-11-17 (review, text)
+
+Review ENG-090-review-4 bounced tip 230563b083fb6e9d73196a9bac63196158a53aed. One blocking finding, text-only:
+
+1. `agents/designer.md:50-52`: the rule searches only this plugin's own folders (`commands/`, `agents/`, `pipelines/`, `scripts/`) but designer.md runs on every repo the factory works on, so it misses callers elsewhere and fails "generic to any contract"; the sentence ending is also ungrammatical.
+
+Required fixes:
+- [x] (text) `agents/designer.md:50-52`: replace the sentence that lists those folders with exactly: "Find callers by reading the code, not from memory of how the contract is usually called: grep the name across the repo, including every launch site (a command, agent, pipeline, or script that invokes it), and include first-run and error paths that run before state exists."
