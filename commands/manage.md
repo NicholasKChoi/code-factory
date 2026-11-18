@@ -1007,12 +1007,13 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
 4. **Merged**: a candidate that merges is reconciled per `run` step 0 (Merges): its row turns
    `integrated`, its `openPRs` entry is removed, and its `On merge` items are applied. No Rebases
    step follows, since no PR stacks on a standalone or docs PR.
-5. **Not qualified**: a candidate that does not qualify, or whose commit message preparation or merge
-   fails, is logged and listed per Auto-merge (Decline line); with `questionBoard` true it becomes a
-   handoff item only where Handoffs says so. A candidate that does not qualify, or whose preparation
-   failed, keeps its current state (a draft stays a draft, a ready PR stays ready). A candidate whose
-   merge failed (Auto-merge, Failed merge) already ran `gh pr ready`, so it is ready for review and
-   open; the pass does not re-draft it. The drive still ends on **milestone close**.
+5. **Not qualified**: a candidate that does not qualify, or whose commit message preparation,
+   `gh pr ready`, or merge fails, is logged and listed per Auto-merge (Decline line); with
+   `questionBoard` true it becomes a handoff item only where Handoffs says so. A candidate that does
+   not qualify, whose preparation failed, or whose `gh pr ready` failed keeps its current state (a
+   draft stays a draft, a ready PR stays ready). A candidate whose `gh pr merge` failed (Auto-merge,
+   Failed merge) already ran `gh pr ready`, so it is ready for review and open; the pass does not
+   re-draft it. The drive still ends on **milestone close**.
 6. **Intake**: Backlog intake, once, after the reconcile.
 7. **End**: the pick is not re-evaluated after the reconcile, even when 0.1 added a row. The pass
    ends on **milestone close** through the same Final summary order (its handoff filing, `ended` line,
@@ -1230,7 +1231,7 @@ help either.
    with its test cases, and the batch reruns once they are `tested` again. Not a linear stack → have the branches linearized, then rerun.
 5. **Auto-merge**: when `REPO.md` `autoMerge.maxMergeRisk` is set, merge the opened PRs that qualify,
    each pinned per Auto-merge (Head pin), and log each one that does not, or whose commit message
-   preparation or merge fails, per Auto-merge (Decline line).
+   preparation, `gh pr ready`, or merge fails, per Auto-merge (Decline line).
 
 One tech-lead run per batch. Tech-lead is the only agent that pushes a task's rework commits; the
 implementer commits locally, and the rework reaches its open PR only through an update run.
@@ -1349,7 +1350,11 @@ writes. Then, by its exit:
   keeps its own message. After the merge call, whether it succeeded or failed, and also when the
   script printed a body file but no merge call ran (a failed or denied `gh pr ready`), run
   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.sh" clean "$PROJECT_DIR" <n>`. A non-zero
-  `clean` exit logs an `issue:` line naming the path it printed and changes no merge outcome.
+  `clean` exit logs an `issue:` line naming the path it printed and changes no merge outcome. A
+  non-zero `gh pr ready` exit other than a permission denial runs no `gh pr merge`, is not retried
+  this call, keeps the PR's current state (a draft stays a draft, a ready PR stays ready), and is
+  logged under Decline line with the `merge-failed` class, the first line of the `gh pr ready` stderr
+  as the detail. PRs above it in the stack then fail the `stack` condition, as for a Failed merge.
 - any other exit except a permission denial: a preparation failure. The PR runs neither
   `gh pr ready` nor `gh pr merge` this call, keeps its current state (a draft stays a draft), is not
   retried this call, and is logged under Decline line with the `merge-failed` class, the script's
@@ -1364,8 +1369,9 @@ Log each merge, reconcile the row per `run` step 0 (Merges), then rebase the nex
 and wait on its checks before merging it; its pin is the `openPRs.<PR>.headSha` Rebases recorded for its rewritten branch, not the
 head recorded before the rebase. A PR that does not qualify keeps its current state (a draft stays a
 draft, a PR already ready for review stays ready); list it under Needs you with the reason. A PR whose
-merge failed (Failed merge) already ran `gh pr ready`, so it is ready for review and open; the manager
-does not re-draft it. A PR whose preparation failed ran neither call and keeps its state.
+`gh pr merge` failed (Failed merge) already ran `gh pr ready`, so it is ready for review and open; the
+manager does not re-draft it. A PR whose preparation failed, or whose `gh pr ready` failed, ran no
+`gh pr merge` and keeps its state.
 
 **Head pin**: `<pin>` is the head the qualifying evidence judged:
 
@@ -1398,8 +1404,8 @@ human-stop, an open stale-body line, an owner decision) still blocks it.
 
 `<reason>` starts with one class label, then any detail (for the open-PR pass, the
 `checks-evidence.sh` output line). There is one class per unmet condition or checks-evidence outcome,
-plus `merge-failed`, last, for a merge that ran after every condition held and failed, or whose
-commit message could not be prepared after every condition held. When several
+plus `merge-failed`, last, for a merge or its `gh pr ready` that ran after every condition held and
+failed, or whose commit message could not be prepared after every condition held. When several
 apply, the class is the first in this order, which follows the conditions above:
 
 - `risk`: merge risk above `maxMergeRisk`;
@@ -1413,10 +1419,11 @@ apply, the class is the first in this order, which follows the conditions above:
 - `checks-failed`: a check failed or is missing, or the check call errored (any other non-zero
   `ci-wait.sh` exit, whatever the code);
 - `merge-failed`: `gh pr merge` exited non-zero for a reason other than a permission denial (Failed
-  merge), or `merge-message.sh prepare` did (a preparation failure, so neither `gh pr ready` nor
-  `gh pr merge` ran). For a failed merge the detail is the first line of its stderr, then, when the
-  diagnostic head differs from the pin, `head moved from <pin> to <head>`; for a preparation failure
-  it is the script's output line.
+  merge), `gh pr ready` did (so no `gh pr merge` ran), or `merge-message.sh prepare` did (a
+  preparation failure, so neither `gh pr ready` nor `gh pr merge` ran). For a failed merge the detail
+  is the first line of its stderr, then, when the diagnostic head differs from the pin,
+  `head moved from <pin> to <head>`; for a `gh pr ready` failure it is the first line of that call's
+  stderr; for a preparation failure it is the script's output line.
 
 Repeat rule: two reasons are the same when their class is the same; the head SHA, a duration or
 bound, an exit code, and the detail's wording are ignored, so a push alone is not a new reason. Log a
@@ -1470,7 +1477,7 @@ Match the interval to CI duration (default 60s). When it exits:
 
 On GREEN, with `autoMerge.maxMergeRisk` set, merge the PR, pinned per Auto-merge (Head pin), if it
 qualifies under Auto-merge, or log its decline per Auto-merge (Decline line) if it does not or its
-commit message preparation or merge fails. Never merge or un-draft outside Auto-merge.
+commit message preparation, `gh pr ready`, or merge fails. Never merge or un-draft outside Auto-merge.
 
 ## Mode: `retro`
 

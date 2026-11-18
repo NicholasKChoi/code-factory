@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Auto-merge names the decline class and PR state when `gh pr ready` fails: a non-zero exit other than
+  a permission denial runs no `gh pr merge`, is not retried, leaves the PR in its current state (a draft
+  stays a draft), and is logged as a `merge-failed` decline with the first stderr line as the detail.
 - Auto-merge passes the body file path and the co-author trailer to the shell single-quoted, as it
   already does the subject, so a path with a space or a trailer with `$`, backticks, or `"` is not
   split or expanded.
