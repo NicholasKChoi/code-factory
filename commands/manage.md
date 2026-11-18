@@ -808,6 +808,15 @@ One pass over every gate, in this order, launching each gate's eligible tasks in
       `checkpoint.json`, then apply the ticket's `On merge` items and retire lessons (On merge).
       When the merged diff adds or changes a design doc or an API schema (such as `openapi.json`),
       delete each PROJECT.md `## Decisions` line it now states. Human review signal (`humanReviewSignal`) → `awaiting_merge`.
+      Where the repo's REPO.md Conventions say the plugin runs from the main checkout, and a PR merged
+      this pass changed a plugin directory, run
+      `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pull-main.sh" "$FACTORY_DIR" <baseBranch>` in place of the
+      Conventions' "HEAD is not the new base tip" test. Its first word decides: `current` is nothing to
+      do and no handoff; `pulled` is no handoff; `skipped` files (or extends) the single open handoff,
+      which quotes the skip reason and asks the owner to pull. A `bot/` change still files or extends
+      that handoff to restart the bot, naming it.
+      A denied call or a nonzero exit is handled like `skipped`: the handoff names plain `allow.sh` for a
+      denied call (the rule is in its base group) or quotes the script's message.
    3. **Retire**, only when the base tip moved: `$G archive <id>` each `superseded` or `discarded` row whose successor is closed, and
       each `integrated` row that no live row depends on; the script refuses a row a live row depends on.
       Prune PROJECT.md `## Decisions`: delete each line a merged design doc or the milestone design now

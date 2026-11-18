@@ -134,8 +134,9 @@ class AllowCoverageTest(ScratchCase):
             "bash ${CLAUDE_PLUGIN_ROOT}/scripts/fold-knowledge.sh\n"
             "bash ${CLAUDE_PLUGIN_ROOT}/scripts/discovery.sh due\n"
             "bash ${CLAUDE_PLUGIN_ROOT}/scripts/discovery.sh record x\n"
-            "bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start x")
-        self.assertEqual(len(calls), 6)
+            "bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start x\n"
+            'bash "${CLAUDE_PLUGIN_ROOT}/scripts/pull-main.sh" "$FACTORY_DIR" main')
+        self.assertEqual(len(calls), 7)
         self.assertEqual(problems(calls, base, {}), [])
         push = collect_calls("bash ${CLAUDE_PLUGIN_ROOT}/scripts/push.sh -u feature")
         self.assertEqual(len(problems(push, base, {})), 1)
