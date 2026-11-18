@@ -1329,17 +1329,19 @@ when all of these hold:
 - with `requireChecks` true, `ci-wait.sh` exited 0 on its current head.
 
 Merge bottom-up. For each qualified PR, first prepare its commit message with
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.sh" prepare <host>/<repo> <n> "$PROJECT_DIR" <method> "<trailer>"`,
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.sh" prepare <host>/<repo> <n> "$PROJECT_DIR" <method> '<trailer>'`,
 `<method>` being `autoMerge.method` and `<trailer>` the co-author trailer your own commit attribution
-gives (`""` when it gives none). The script's header defines what it reads and the body file it
+gives, passed to the shell single-quoted, writing each `'` in it as `'\''` (an empty single-quoted
+argument, `''`, when it gives none). The script's header defines what it reads and the body file it
 writes. Then, by its exit:
 
 - exit 0: `gh pr ready <n>`, then `gh pr merge <n> --<method> --match-head-commit <pin>`, adding
   `--admin` when `admin` is true (the pin stays with `--admin` too), and adding
-  `--subject "<subject>" --body-file <path>` exactly when the script printed the `subject: <subject>`
-  and `body-file: <path>` lines, taken from those lines. Pass the subject to the shell
-  single-quoted, writing each `'` in it as `'\''`, so backticks, `$`, and `"` in a title reach gh
-  as text. With `squash` or `merge` it prints both, and
+  `--subject '<subject>' --body-file '<path>'` exactly when the script printed the `subject: <subject>`
+  and `body-file: <path>` lines, taken from those lines. Pass the subject and the body file path to
+  the shell single-quoted, writing each `'` in either as `'\''`, so backticks, `$`, and `"` in a
+  title reach gh as text and a path with a space or a shell metacharacter reaches gh as one
+  argument. With `squash` or `merge` it prints both, and
   no merge with those methods runs without them; with `rebase` it prints neither, so each commit
   keeps its own message. After the merge call, whether it succeeded or failed, and also when the
   script printed a body file but no merge call ran (a failed or denied `gh pr ready`), run

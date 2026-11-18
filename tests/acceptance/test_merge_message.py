@@ -338,7 +338,7 @@ class HeaderTest(unittest.TestCase):
 
 
 AUTO_MERGE = "### Auto-merge"
-PREPARE = 'bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.sh" prepare <host>/<repo> <n> "$PROJECT_DIR" <method> "<trailer>"'
+PREPARE = 'bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.sh" prepare <host>/<repo> <n> "$PROJECT_DIR" <method> \'<trailer>\''
 CLEAN = 'bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.sh" clean "$PROJECT_DIR" <n>'
 READY = "`gh pr ready <n>`"
 MERGE = "`gh pr merge <n> --<method> --match-head-commit <pin>`"
@@ -346,7 +346,7 @@ MERGE = "`gh pr merge <n> --<method> --match-head-commit <pin>`"
 PROSE = [
     (PREPARE, "the prepare call"),
     (CLEAN, "the clean call"),
-    ("`--subject \"<subject>\" --body-file <path>` exactly when the script printed",
+    ("`--subject '<subject>' --body-file '<path>'` exactly when the script printed",
      "the merge line passes --subject and --body-file exactly when printed"),
     ("After the merge call, whether it succeeded or failed, and also when the script printed a body "
      "file but no merge call ran (a failed or denied `gh pr ready`), run `" + CLEAN,
@@ -359,9 +359,14 @@ PROSE = [
      "detail", "a preparation failure logs merge-failed"),
     ("When the permission check denies `merge-message.sh`, `gh pr ready`, `gh pr merge`",
      "the permission paragraph names merge-message.sh"),
-    ("taken from those lines. Pass the subject to the shell single-quoted, writing each `'` in it as "
-     "`'\\''`, so backticks, `$`, and `\"` in a title reach gh as text.",
-     "the merge subject is passed single-quoted"),
+    ("taken from those lines. Pass the subject and the body file path to the shell single-quoted, "
+     "writing each `'` in either as `'\\''`, so backticks, `$`, and `\"` in a title reach gh as text",
+     "the merge subject and body file path are passed single-quoted"),
+    ("and a path with a space or a shell metacharacter reaches gh as one argument",
+     "a body file path with a space reaches gh as one argument"),
+    ("passed to the shell single-quoted, writing each `'` in it as `'\\''` (an empty single-quoted "
+     "argument, `''`, when it gives none)",
+     "the co-author trailer is passed single-quoted, empty as ''"),
 ]
 RUN = "## Mode: `run`"
 STEP_ONE = "1. spec-gate on"
