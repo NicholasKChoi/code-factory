@@ -14,6 +14,14 @@
 - tech-lead blocks on a correctness bug only when the report entry names a production producer of the
   claimed bad input (file and symbol; a test counts only through a production entry point). An
   uncited claim is a non-blocking note that neither blocks the merge nor becomes a Review focus entry.
+- Tech-lead saves a stale PR body to the path `next.sh report pr-<PR number> stale-body` prints,
+  on the counter shared with the PR's other reports, instead of a hand-picked next number; when the
+  call fails it writes no file and reports the failed PATCH with the call's exit. The manager logs
+  such an unsaved rewrite as an open `needs-you: PR #<n> body rewrite unsaved ...` line that blocks
+  Auto-merge until a `resolved: PR #<n> unsaved (...)` line closes it (body rewritten, a later saved
+  file, the PR merged or closed, or the owner replacing the body); each Stale PR body check point reads
+  the PR state for open unsaved lines, and the deleted-file sweep skips them. Acceptance test rows pin
+  the tech-lead and manager text.
 - `PROJECT.md` `maxOpenQuestions` (default 5; none or 0: no cap) caps the owner questions open on
   the board at once. `bot/board.py` enforces it: `add` stores a decision or confirmation past the cap
   as `queued` (not posted by the bot), and every write promotes queued items by `priority` (new

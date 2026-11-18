@@ -26,6 +26,27 @@ REQUIRED = [
      "each research launch gets its own path"),
     ("## Batch gate", CALL + " report batch-<first id>-<last id> simplify",
      "report call for the simplify brief's path"),
+    ("## Batch gate", "`needs-you: PR #<n> body rewrite unsaved (next.sh exit <code>):",
+     "an unsaved failed rewrite logs an open needs-you line"),
+    ("## Batch gate",
+     "`resolved: PR #<n> unsaved (<rewritten | superseded | merged | closed | replaced by owner>)`",
+     "the unsaved line's closing line form"),
+    ("## Batch gate", "the sweep skips `unsaved` lines",
+     "the deleted-file sweep does not close an unsaved line"),
+    ("## Batch gate", "read `gh pr view <n> --json state` for each PR with an open `unsaved` line",
+     "each check point reads the PR state for an open unsaved line"),
+]
+
+TECH_LEAD_STEP = "## No blockers or untested hotspots: open the stacked drafts"
+TECH_LEAD_REQUIRED = [
+    (TECH_LEAD_STEP, CALL + " report pr-<PR number> stale-body`",
+     "stale-body path comes from the report counter call"),
+    (TECH_LEAD_STEP, "write no file and report the failed PATCH with the call's exit",
+     "a failed counter call writes no file and reports the failed PATCH"),
+    (TECH_LEAD_STEP, "The saved file's first line is `<!-- stale-body head: <SHA> -->`",
+     "the stale-body head line belongs to the saved file"),
+    (TECH_LEAD_STEP, "when no file was saved, that it was not saved and the `next.sh` exit",
+     "the report covers a failed rewrite with no saved file"),
 ]
 HEADING = re.compile(r"#{1,6} ")
 
@@ -51,12 +72,17 @@ def sections(text):
     return found
 
 
-def missing(found):
-    return [why for heading, text, why in REQUIRED if norm(text) not in found.get(heading, "")]
+def missing(found, required=REQUIRED):
+    return [why for heading, text, why in required if norm(text) not in found.get(heading, "")]
 
 
 def manage_sections():
     with open(os.path.join(PLUGIN_ROOT, "commands", "manage.md")) as f:
+        return sections(f.read())
+
+
+def tech_lead_sections():
+    with open(os.path.join(PLUGIN_ROOT, "agents", "tech-lead.md")) as f:
         return sections(f.read())
 
 
@@ -73,6 +99,21 @@ class ManageNextCallsTest(unittest.TestCase):
                 other = next(h for h in ("## Graph", "### Files") if h != heading)
                 found[other] += " " + norm(text)
                 self.assertEqual(missing(found), [why])
+
+    def test_tech_lead_takes_the_stale_body_path_from_the_counter(self):
+        found = tech_lead_sections()
+        self.assertEqual(missing(found, TECH_LEAD_REQUIRED), [])
+        self.assertNotIn("next free number", found[TECH_LEAD_STEP])
+        self.assertNotIn("Its first line is", found[TECH_LEAD_STEP])
+
+    def test_a_tech_lead_item_moved_to_another_section_is_missing(self):
+        for heading, text, why in TECH_LEAD_REQUIRED:
+            with self.subTest(why):
+                found = tech_lead_sections()
+                self.assertIn(norm(text), found[heading])
+                found[heading] = found[heading].replace(norm(text), "")
+                found["## Load"] += " " + norm(text)
+                self.assertEqual(missing(found, TECH_LEAD_REQUIRED), [why])
 
     def test_a_fenced_comment_is_not_a_heading(self):
         found = sections("## A\n```bash\n# not a heading\nx\n```\nkept\n## B\n")

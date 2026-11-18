@@ -104,15 +104,18 @@ its old head. "no PRs opened" covers that.
    (Merge risk, Review focus, and the step 6 stack footer regenerated) and with step 5's `gh api`
    PATCH. A new-task branch pushed earlier has no PR and gets no body; a base-only branch was not
    pushed and its PR is not touched. When a PATCH fails, save that body to
-   `$PROJECT_DIR/reports/pr-<PR number>-stale-body-<k>.md`, `<k>` the next free number (never
-   overwrite; the file lives outside the scratch, which you remove). Its first line is
+   the path `bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" report pr-<PR number> stale-body`
+   prints, `$PROJECT_DIR/reports/pr-<PR number>-stale-body-<k>.md` with `<k>` the shared report counter
+   (the file lives outside the scratch, which you remove). When that call exits non-zero or prints no
+   path, write no file and report the failed PATCH with the call's exit. The saved file's first line is
    `<!-- stale-body head: <SHA> -->`, `<SHA>` the full SHA this run pushed for that PR, the head the
    body was written for; the rest of the file is the complete body. The comment line is not part of
    the Merge risk or Review focus content; GitHub does not render it when the file is applied as the
    body. Then report
    `NEEDS HUMAN REVIEW - no PRs opened` with the branch and git's message, plus each branch this run
    already pushed, with the SHA pushed, whether it was new or update, and for each update whether its body was
-   rewritten or the rewrite failed, with the saved file, so the manager can record those heads and
+   rewritten or the rewrite failed, with the saved file or, when no file was saved, that it was not
+   saved and the `next.sh` exit, so the manager can record those heads and
    retry the failed bodies (manage.md Batch gate, Stale PR body). Here "no PRs opened" means no PR
    was created: an already-open update PR may have a new head and body. Never retry the push
    with force (the script retries only a transport failure, over HTTPS, never a rejection). After a
