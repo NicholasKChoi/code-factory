@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """Checks code-factory tickets against templates/ticket.md. Read-only.
 
-Usage: ticket-lint.py [--graph <TASK-GRAPH.md>] <ticket.md | tickets-dir>...
+Usage: ticket-lint.py [--graph <TASK-GRAPH.md>] [--invariants <INVARIANTS.md>]
+                      <ticket.md | tickets-dir>...
 
 Prints `file:line: rule: message` per problem and exits 1 when any error is found (warnings alone
 exit 0). With --graph, Risk must match the ticket's graph row, and when a directory is given,
 tickets whose row is integrated, superseded, or discarded (or has no row) are skipped, and
 Milestone must match the row (a Feature, or a Chore in a milestone, must cover a criterion there).
+With INVARIANTS.md (--invariants, else the one in the state dir above the ticket's
+projects/<slug>/tickets/, else none and the check is skipped), `Invariants: none` is an error when a
+backticked path in Scope, before `**Out of scope:**`, matches the `Paths:` globs of an entry.
 templates/ticket.md itself (title `# <ID>:`) gets the structure checks only, not the value checks,
 so it lints clean.
 """
@@ -56,10 +60,65 @@ def read_graph(path):
     return rows
 
 
-def lint(path, rep, graph):
-    raw = open(path).read()
+def glob_regex(glob):
+    """`**` crosses `/`; `*` and `?` do not; everything else is literal."""
+    out, i = [], 0
+    while i < len(glob):
+        if glob.startswith("**", i):
+            out.append(".*")
+            i += 2
+            continue
+        c = glob[i]
+        out.append("[^/]*" if c == "*" else "[^/]" if c == "?" else re.escape(c))
+        i += 1
+    return re.compile("".join(out))
+
+
+def blank_comments(text):
+    return re.sub(r"<!--.*?-->", lambda m: re.sub(r"[^\n]", "", m.group(0)), text, flags=re.S)
+
+
+def read_invariants(path):
+    """[(title, [glob regex])] for each entry that has a Paths: line."""
+    entries = []
+    for block in re.split(r"(?m)^## ", blank_comments(open(path).read()))[1:]:
+        title, _, body = block.partition("\n")
+        m = re.search(r"(?m)^Paths:\s*(.*)$", body)
+        if m:
+            globs = [g.strip() for g in m.group(1).split(",") if g.strip()]
+            entries.append((title.strip(), [glob_regex(g) for g in globs]))
+    return entries
+
+
+def scope_paths(lines):
+    start = next((i for i, l in enumerate(lines) if l.strip() == "## Scope"), None)
+    if start is None:
+        return []
+    body = []
+    for l in lines[start + 1:]:
+        if l.startswith("## "):
+            break
+        body.append(l)
+    text = "\n".join(body).split("**Out of scope:**")[0]
+    paths = []
+    for tok in re.findall(r"`([^`\n]+)`", text):
+        tok = re.sub(r":[\w.-]+$", "", tok)
+        if " " not in tok and ("/" in tok or re.search(r"\.\w+$", tok)):
+            paths.append(tok)
+    return paths
+
+
+def find_invariants(path, explicit):
+    if explicit:
+        return explicit
+    state = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(path)))))
+    found = os.path.join(state, "INVARIANTS.md")
+    return found if os.path.isfile(found) else None
+
+
+def lint(path, rep, graph, invariants=None):
     # Blank out HTML comments (template guidance), keeping line numbers.
-    raw = re.sub(r"<!--.*?-->", lambda m: re.sub(r"[^\n]", "", m.group(0)), raw, flags=re.S)
+    raw = blank_comments(open(path).read())
     lines = raw.split("\n")
     template = lines[0].startswith("# <ID>")
     h2 =[(i, l) for i, l in enumerate(lines, 1) if l.startswith("## ")]
@@ -123,6 +182,15 @@ def lint(path, rep, graph):
         elif row and v != "none" and row.get("criteria", "none") in ("", "none"):
             rep(path, i, "milestone", f"the graph row covers no criterion of {v}; a ticket in a "
                 "milestone covers one, otherwise it is a standalone ticket (`none`)")
+    if fields.get("Invariants", (0, ""))[1] == "none" and not template:
+        source = find_invariants(path, invariants)
+        entries = read_invariants(source) if source else []
+        for sp in scope_paths(lines):
+            hit = next((t for t, gs in entries if any(g.fullmatch(sp) for g in gs)), None)
+            if hit:
+                rep(path, fields["Invariants"][0], "invariants",
+                    f"Invariants is `none` but Scope names `{sp}`, guarded by {hit!r}; list it")
+                break
     if "On merge" in fields:
         i, v = fields["On merge"]
         if not v:
@@ -204,11 +272,13 @@ def lint(path, rep, graph):
 
 
 def main(argv):
-    graph, paths = None, []
+    graph, invariants, paths = None, None, []
     it = iter(argv)
     for a in it:
         if a == "--graph":
             graph = read_graph(next(it))
+        elif a == "--invariants":
+            invariants = next(it)
         elif a in ("-h", "--help"):
             print(__doc__.strip())
             return 0
@@ -227,9 +297,9 @@ def main(argv):
                     row = graph.get(ticket_id(f))
                     if row is None or row.get("status") in DONE:
                         continue
-                lint(os.path.join(p, f), rep, graph)
+                lint(os.path.join(p, f), rep, graph, invariants)
         else:
-            lint(p, rep, graph)
+            lint(p, rep, graph, invariants)
     return 1 if rep.errors else 0
 
 

@@ -11,6 +11,10 @@
   items that need a question (`askSlots`), and each milestone stage passes the designer and planner a
   `questionSlots` budget: they settle the rest as Defaults or propose splitting the milestone.
   Migration 009 (optional, unattended) adds the field.
+- `scripts/ticket-lint.py` errors (rule `invariants`) on `Invariants: none` when a backticked path in
+  Scope, before `**Out of scope:**`, matches the `Paths:` globs of an INVARIANTS.md entry. It reads
+  `--invariants <file>`, else the state dir's INVARIANTS.md found from the ticket path, and skips the
+  check when neither exists. Older tickets are not edited.
 - The mutation check in the implementer and acceptance-test agents, and `references/common.md` Tests,
   takes each table-test row, each case a test name claims, and each assertion as its own unit, not the
   whole test. A break must fail on that unit's own check, an assertion no break can fail is deleted,
