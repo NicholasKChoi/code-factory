@@ -64,15 +64,20 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q102
+next: Q103
 
-## Q101: Run /code-factory:upgrade (optional migration 009 pending)
-kind: handoff
-blocks: none
-options: A) Done | B) Not now
-recommendation: A: applies the optional migration
+## Q102: Drive discovery fix (#132): plan it as a milestone with a design first?
+kind: decision
+blocks: backlog
+options: A) Milestone: design first (locking, scheduling), then tickets | B) Standalone bug: one small PR, design calls made in the ticket | C) Drop it: tickets keep waiting on due scans | D) Leave in backlog: decide later
+recommendation: A: it adds behavior with open locking and scheduling choices
+research: reports/triage-132-research-1.md
+thread: 1572472634610819073
+priority: low
 
-Migration 009 (max-open-questions, optional) is pending: stateVersion is 8, plugin is 9. Nothing is blocked; the pass ran without it.
-- Run /code-factory:upgrade from a terminal in the code repo to apply it.
+You decide how much process this gets; the entry stays in the backlog until you answer.
+- Today a due discovery scan runs as its own drive pass before ready tickets, so tickets wait a full pass. Issue #132 asks to run it once per loop start, alongside ticket work.
+- Open design points: locking so two scans never overlap, and scheduling once per startup. That is why discovery suggests a milestone (medium priority).
+- A standalone bug would be cheaper (one PR) but would make those design calls inside a ticket.
 
 ### Answer
