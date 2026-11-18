@@ -50,7 +50,7 @@ that changed since that tip.
 
 ## Write
 
-Cover exactly:
+Cover exactly, leaving out what the spec files in Load item 4 already cover:
 
 1. **The public surface the ticket touches**, through the real boundary (API server, HTTP handler,
    CLI), not a struct check: round-trip, validation that should reject, defaults, optional versus
