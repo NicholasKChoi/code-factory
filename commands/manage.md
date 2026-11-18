@@ -846,6 +846,10 @@ One pass over every gate, in this order, launching each gate's eligible tasks in
       Otherwise one batched `gh pr list --json number,state,isDraft,mergedAt,headRefName` for the tracked
       PRs. Merged → `integrated` and remove its `openPRs` entry (`headSha`, `rerunTally`) from
       `checkpoint.json`, then apply the ticket's `On merge` items and retire lessons (On merge).
+      For each PR the read reports merged, also run
+      `bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.sh" clean "$PROJECT_DIR" <n>`, which removes
+      a merge-body file an interrupted Auto-merge left. A non-zero `clean` exit logs an `issue:` line
+      naming the path it printed and changes no reconcile outcome.
       When the merged diff adds or changes a design doc or an API schema (such as `openapi.json`),
       delete each PROJECT.md `## Decisions` line it now states. Human review signal (`humanReviewSignal`) → `awaiting_merge`.
       Where the repo's REPO.md Conventions say the plugin runs from the main checkout, and a PR merged

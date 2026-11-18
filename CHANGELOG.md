@@ -10,6 +10,9 @@
 - `scripts/simplify-proof.sh` treats a `skill` or `no-change` proof value with no alphanumeric character
   (only punctuation or backticks) as missing, and its usage header states that only `commit` is verified
   against git while `skill` and `no-change` are presence-only.
+- Reconcile (`Mode: run` step 0, Merges) now runs `merge-message.sh clean` for each tracked PR it
+  records as merged, removing the merge-body file an Auto-merge that stopped between `prepare` and
+  `clean` left in `reports/`. A non-zero `clean` exit logs an `issue:` line and changes no outcome.
 - The Batch gate simplify brief requires invoking the `/simplify` skill with the Skill tool in each
   trimmed checkout (a hand review of the diff is not a substitute) and one
   `simplify-proof: <branch> <kind> <value>` line per trimmed member (`skill` output, a `commit` SHA,
