@@ -5,9 +5,10 @@ import re
 import shlex
 import shutil
 import stat
+import subprocess
 import unittest
 
-from fixture import PLUGIN_ROOT, ScratchCase
+from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase
 from test_manage_next_calls import manage_sections, norm, tech_lead_sections
 
 REPO = "github.com/owner/repo"
@@ -42,9 +43,15 @@ class MergeMessageCase(ScratchCase):
         self.stub_gh()
         self.graph([("ENG-091", "none", "12", self.ticket("ENG-091", "Chore", "GitHub issue #86"))])
 
-    def stub_gh(self, title=TITLE, body=None, code=0):
-        with open(self.view, "w") as f:
-            json.dump({"title": title, "body": pr_body() if body is None else body}, f)
+    def stub_gh(self, title=TITLE, body=None, code=0, raw=None, utf8=False):
+        """raw: bytes the stub prints instead of JSON; utf8: JSON with raw UTF-8, not \\uXXXX escapes."""
+        if raw is not None:
+            with open(self.view, "wb") as f:
+                f.write(raw)
+        else:
+            with open(self.view, "w", encoding="utf-8") as f:
+                json.dump({"title": title, "body": pr_body() if body is None else body}, f,
+                          ensure_ascii=not utf8)
         path = os.path.join(self.s.root, "bin", "gh")
         with open(path, "w") as f:
             f.write("#!/usr/bin/env bash\n"
@@ -229,6 +236,71 @@ class BodyContentTest(MergeMessageCase):
         out, crlf = self.prepared()
         self.assertEqual(crlf, lf)
         self.assertNotIn("\r", "".join(crlf) + "".join(out))
+
+
+class PrepareStdinTest(MergeMessageCase):
+    def scratch_paths(self):
+        found = set()
+        for here, dirs, files in os.walk(self.s.root):
+            found.update(os.path.join(here, name) for name in dirs + files)
+        return found - {self.calls}
+
+    def prepare_utf8(self, env=None):
+        """Runs prepare with stdout read as UTF-8 whatever the test's locale."""
+        return subprocess.run(
+            ["bash", os.path.join(PLUGIN_ROOT, self.script), "prepare", REPO, "12", self.s.project,
+             "squash"], cwd=self.s.code, env={**self.s.env, **(env or {})}, capture_output=True,
+            timeout=TIMEOUT)
+
+    def test_body_over_128_kib_gives_the_same_message_as_a_small_one(self):
+        _, small = self.prepared()
+        padding = "".join("filler line %05d %s\n" % (i, "x" * 60) for i in range(2000))
+        body = pr_body().replace("No hotspots: prose", "No hotspots: prose\n" + padding)
+        self.stub_gh(body=body)
+        self.assertGreater(os.path.getsize(self.view), 128 * 1024)
+        _, large = self.prepared()
+        self.assertEqual(large, small)
+
+    def test_raw_utf8_json_survives_a_non_utf8_stdio_encoding(self):
+        title, line = "fix: caf\u00e9 \u2014 na\u00efve", "Handles \u65e5\u672c\u8a9e and \u00fcber titles."
+        self.stub_gh(title=title, body=pr_body([line, "Second line."]), utf8=True)
+        with open(self.view, "rb") as f:
+            self.assertIn("\u00e9".encode("utf-8"), f.read())
+        env = {"PYTHONIOENCODING": "ascii"}
+        probe = subprocess.run(
+            ["python3", "-c", "import sys; print(sys.stdin.encoding)"], env={**self.s.env, **env},
+            capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=TIMEOUT)
+        self.assertNotEqual(probe.stdout.strip().lower().replace("_", "-"), "utf-8")
+        done = self.prepare_utf8(env)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        out = done.stdout.decode("utf-8").splitlines()
+        self.assertEqual(out[0], "subject: " + title)
+        with open(out[1][len("body-file: "):], encoding="utf-8", newline="") as f:
+            self.assertEqual(f.read().split("\n")[0], line)
+
+    def test_a_run_writes_only_the_body_file_and_a_failed_read_writes_nothing(self):
+        before = self.scratch_paths()
+        done = self.prepare()
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(self.scratch_paths() - before, set(self.bodies()))
+        self.assertEqual(len(self.bodies()), 1)
+
+    def test_an_unreadable_pr_ends_in_pr_read_failed_and_writes_nothing(self):
+        cases = [
+            ("failing gh", dict(code=1)),
+            ("invalid JSON", dict(raw=b"{not json")),
+            ("empty output", dict(raw=b"")),
+            ("bytes that are not UTF-8", dict(raw=b'{"title": "caf\xe9", "body": ""}')),
+        ]
+        for name, stub in cases:
+            with self.subTest(name):
+                self.stub_gh(**stub)
+                before = self.scratch_paths()
+                done = self.prepare()
+                self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+                self.assertEqual(len(done.stdout.splitlines()), 1, done.stdout)
+                self.assertTrue(done.stdout.startswith("#12: PR read failed: "), done.stdout)
+                self.assertEqual(self.scratch_paths(), before)
 
 
 class PrepareFailureTest(MergeMessageCase):

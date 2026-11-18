@@ -8,6 +8,9 @@
 - The Open-PR pass (step 5) names a failed commit message preparation and a failed merge as declines
   alongside a PR that does not qualify. A non-qualifying or preparation-failed PR keeps its state; a
   failed-merge PR is already ready for review and open.
+- `merge-message.sh prepare` now handles a PR body larger than 128 KiB instead of failing with
+  `body build failed: python3 exited 126` and declining the merge: it passes the PR JSON to python3 on
+  stdin, decoded and printed as UTF-8, and a `gh` output that is not valid UTF-8 ends in `PR read failed`.
 - The acceptance fixture no longer inherits `CODE_FACTORY_FETCH_TIMEOUT` or `CODE_FACTORY_PUSH_TIMEOUT`
   from the developer's shell, so tests that expect the default limits pass when either is set.
 - The Batch gate states that a batch stopped by a failed simplify rebase or fetch runs no proof
