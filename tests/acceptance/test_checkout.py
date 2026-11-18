@@ -2139,15 +2139,12 @@ class FetchBoundTest(CheckoutCase):
     def write_exec(self, name, text):
         path = os.path.join(self.bin, name)
         with open(path, "w") as f:
-            f.write(text.replace("\\\\n", "\\n"))
+            f.write(text)
         os.chmod(path, 0o755)
 
     def write_flag(self, name, text=""):
         with open(os.path.join(self.bin, name), "w") as f:
             f.write(text)
-
-    def remove_flag(self, name):
-        os.remove(os.path.join(self.bin, name))
 
     def use_origin(self, url, ssh=None):
         self.s.git("remote", "set-url", "origin", url)
@@ -2168,15 +2165,6 @@ class FetchBoundTest(CheckoutCase):
         self.ok(self.task(name, "origin/main"))
         self.reset_log()
         return self.p(name)
-
-    def call(self, kind, name, env=None):
-        """Runs task, scratch, or fetch against a checkout named `name` (made first for fetch)."""
-        if kind == "task":
-            return self.task(name, "origin/main", env=env)
-        if kind == "scratch":
-            return self.co("scratch", self.s.project, name, "origin/main", env=env)
-        target = self.new_target(name)
-        return self.co("fetch", self.s.project, target, "topic", env=env)
 
     def test_hanging_transport_is_killed_and_retried_then_falls_back_to_stale_refs(self):
         limit = 2
