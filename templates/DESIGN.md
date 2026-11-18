@@ -17,7 +17,8 @@
 
 <!-- Every name more than one ticket or a caller outside the milestone will depend on: types, fields,
      endpoints, request and response shapes, error formats, config keys, function signatures. Exact
-     names. Tickets copy these; they do not rename them. -->
+     names. Tickets copy these; they do not rename them. For each new or changed contract, list every
+     caller or launch site, the inputs each has, and the rule for any input a caller lacks. -->
 
 ## Criteria map
 

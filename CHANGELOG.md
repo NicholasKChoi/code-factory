@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The designer lists every caller or launch site of each contract it adds or changes, with the inputs
+  each has and a rule for any input a caller lacks, found by reading the code, with a matching
+  pre-report check; the planner's design-question list and `templates/DESIGN.md` name the same case.
 - The designer enumerates what can already occupy each name-addressed target (nothing, same kind,
   different kind, stale leftover, concurrent occupant, two-form name) as Behavior rules rows, with a
   matching pre-report check; the planner's design-question list and `templates/DESIGN.md` name the same case.

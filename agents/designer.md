@@ -42,6 +42,14 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/DESIGN.md`.
   from an interrupted run; an occupant another process is creating or holding at the same time; a
   name that can be read as two forms. Each kind is a Behavior rules row, or the doc says why it
   cannot occur.
+- For each contract the design adds or changes (a script's arguments or environment, an agent's
+  required inputs, a function signature at a seam, a file or message format), list every caller or
+  launch site. Per caller, state which of the contract's inputs it has at the point of the call and
+  where it gets each. A caller that lacks an input gets a stated rule: the input becomes optional
+  with the behavior when it is absent, or the caller changes and the doc names that change. Find
+  callers by reading the code, not from memory of how the contract is usually called: grep the name
+  across the repo, including every launch site (a command, agent, pipeline, or script that invokes
+  it), and include first-run and error paths that run before state exists.
 - For each UI the milestone adds or changes, add the same rules per screen or component: what each
   state visibly changes, what each control does with invalid input (rejected, disabled, or an error
   shown, and where), and keyboard behavior (focus order, Enter, Escape, shortcuts). Message text
@@ -89,6 +97,8 @@ Confirm the doc states each of these, and fix it if not:
 - Every name-addressed target an operation touches has the occupant enumeration (nothing, same kind,
   different kind, stale leftover, concurrent occupant, two-form name), each kind a Behavior rules row
   or a stated reason it cannot occur.
+- Every contract the design adds or changes has its caller table: each caller or launch site, the
+  contract inputs it has and where it gets them, and a rule for each input a caller lacks.
 - Planner check: walk each `code` criterion as the planner would (`${CLAUDE_PLUGIN_ROOT}/agents/planner.md`,
   Plan). Split it into 200-to-400-line outlines in your head and list the shape, name, owner, test,
   or behavior rule each outline's author would still have to ask about. Settle each one in the doc,
