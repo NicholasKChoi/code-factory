@@ -126,7 +126,7 @@ its old head. "no PRs opened" covers that.
    last sync; a later move reaches you as a non-fast-forward rejection, the human-stop above. After
    you return, the manager runs `checkout.sh task` on each task you pushed, so its task checkout holds
    the pushed head as `origin/<branch>` for the next sync.
-4. New tasks only: `gh pr create --draft --base <dependency branch or baseBranch> --head <branch>`
+4. New tasks only: `gh pr create --draft --base <dependency branch or baseBranch> --head <branch> --title "<PR title>"`
    bottom up. An update task gets no `gh pr create`; it keeps its PR. A new task never stacks on a
    base-only branch (the manager batches it only when its dependencies are in the batch or
    integrated).
@@ -134,7 +134,16 @@ its old head. "no PRs opened" covers that.
    (host and repo from `REPO.md`) once the number is known. For an update,
    the body is rewritten whole from the current diff: every section of the template below,
    stack footer included, is regenerated, and nothing is kept from the old body, owner edits
-   included.
+   included. An update's PATCH also carries `-F title="<PR title>"`, in the same call as the body, so
+   a change in the PR's ticket types reaches the title; a new task's PATCH sets the body only, its
+   title having been set at `gh pr create`. A failed PATCH is handled as step 3 says for a stale
+   body; the title needs no separate save.
+
+   **PR title**: `<badge> <text>`. The badge comes from the ticket's `Type`: Feature `feat:`, Bug
+   `fix:`, Chore `chore:`, Docs `docs:`. A PR whose tickets differ in type uses the highest, in the
+   order feat > fix > chore > docs. The text is the ticket's title, its `# <id>: <title>` heading with
+   the id and the colon removed; for a multi-ticket PR it is the title of the highest-type ticket, the
+   first in graph order on a tie. The title carries no ticket id, milestone id, or `#<n>`.
 6. Write the stack footer below into each PR body you write or edit. It lists every open PR in that
    PR's dependency stack, read from the graph rows (the `pr` cells of the task's dependency chain and
    of the tasks stacked on it), not only the PRs of this batch. The marker text in

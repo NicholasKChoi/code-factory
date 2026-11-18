@@ -11,6 +11,12 @@
   range and stops the batch under Needs you when the relaunch still lacks proof, recording the tips
   after each run. Plain `allow.sh` adds a rule for the script: owners rerun `scripts/allow.sh` to pick
   it up, and `/code-factory:upgrade`'s permissions check now looks it up.
+- PR titles carry a type badge (`feat:`, `fix:`, `chore:`, `docs:`, the highest ticket type for a
+  mixed PR) set by tech-lead at `gh pr create` and rewritten in an update's body PATCH. A `squash` or
+  `merge` auto-merge passes `--subject` (the PR title as read at merge time, no ` (#<n>)`) and
+  `--body-file` (summary lines, `Source:` kind, `Merge risk:`, `Pipeline:`, co-author trailer; no ids or
+  references), written under `reports/` as `pr-<n>-merge-body-<k>.md` and removed after the call; `rebase`
+  passes neither.
 - The designer lists every caller or launch site of each contract it adds or changes, with the inputs
   each has and a rule for any input a caller lacks, found by reading the code, with a matching
   pre-report check; the planner's design-question list and `templates/DESIGN.md` name the same case.

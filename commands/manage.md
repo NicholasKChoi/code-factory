@@ -384,6 +384,7 @@ agent did its work, workarounds, and cleanup belong in Factory issues or the log
 
 After each wave, and at the end of a `run`, `drive`, or `babysit` (Final summary), commit the state dir
 with a message naming what changed, and push the state branch when `pushState` is true. Never put a PR number in a commit message.
+An auto-merge commit message follows Auto-merge (Commit message).
 
 If the state commit fails with `Read-only file system` and `$FACTORY_DIR/.git` is a file, the state
 dir is an old-style worktree the sandbox cannot commit to. Do not retry or work around it: log an
@@ -1319,7 +1320,9 @@ when all of these hold:
 - with `requireChecks` true, `ci-wait.sh` exited 0 on its current head.
 
 Merge bottom-up: `gh pr ready <n>`, then `gh pr merge <n> --<method> --match-head-commit <pin>`,
-adding `--admin` when `admin` is true; the pin stays with `--admin` too. Log each merge, reconcile the
+adding `--admin` when `admin` is true; the pin stays with `--admin` too. With `method` `squash` or
+`merge`, the call also passes `--subject "<PR title>"` and `--body-file <file>` (Commit message, below);
+with `rebase` it passes neither, so each commit keeps its own message. Log each merge, reconcile the
 row per `run` step 0 (Merges), then rebase the next PR up (Rebases) and wait on its checks before
 merging it; its pin is the `openPRs.<PR>.headSha` Rebases recorded for its rewritten branch, not the
 head recorded before the rebase. A PR that does not qualify keeps its current state (a draft stays a
@@ -1340,6 +1343,31 @@ does not re-draft it.
   PR head when absent, read before the conditions are judged.
 
 The pin is never empty, and never a head read after the qualifying evidence was taken.
+
+**Commit message**: for a `squash` or `merge` method, read the PR's title at merge time
+(`gh pr view <n> --json title`); it is the `--subject` exactly as read, with no ` (#<n>)` or other
+suffix. A title without the `feat:`/`fix:`/`chore:`/`docs:` badge still merges; the subject is then the
+title as it is. Build the `--body-file` from the PR body and the PR's tickets (graph rows and ticket
+files), in this order:
+
+- the summary: the first one or two non-empty lines of the PR body's `## Summary` section, skipping the
+  issue line (`Fixes #<n>` / `Refs #<n>`) and any line holding a `#<digits>` reference;
+- `Source: <kinds>`: the origin kind of each ticket's `Source`, in plain words, with every id, number,
+  `#` reference, Q-number, and file path removed (`GitHub issue #86` gives `GitHub issue`; a discovery
+  report path gives `discovery report`; a design section gives `design`). Each distinct kind is listed
+  once, comma-separated; omit the line when no kind is left;
+- `Merge risk: <tier>`: the tier the tech-lead wrote in the PR body, the one the qualifying check read;
+- `Pipeline: <kind>`: `milestone` when any of the PR's graph rows has a `milestone` cell other than
+  `none`, else `docs` when every ticket's `Type` is Docs, else `standalone`;
+- the co-author trailer your commit attribution gives, when it gives one.
+
+The file holds no ticket id, milestone id, PR number, issue reference, or factory file path. Write it
+with the Write tool to the path `bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" report
+pr-<n> merge-body` prints (`$PROJECT_DIR/reports/pr-<n>-merge-body-<k>.md`; the stale-body file pattern
+does not match it). Remove that one path right after the merge call, whether the call succeeded or
+failed. When `next.sh` fails or prints no path, run no merge call for the PR and log its decline line with
+the `merge-failed` class and the detail `no merge body file`. The merge outcome, Head pin, Failed merge, and Decline line rules
+are unchanged.
 
 **Failed merge**: a non-zero exit of `gh pr merge` other than a permission denial (below) means the
 PR is not auto-merged this call. Do not retry it, with or without `--admin`; move on as for a PR that
