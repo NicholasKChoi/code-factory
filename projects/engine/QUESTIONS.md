@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q91
+next: Q95
 
 ## Q87: #75 graph.sh rework guard: how to track it?
 kind: decision
@@ -115,5 +115,57 @@ thread: 1572459263274782852
 You decide how this issue is tracked; the scanner's pick is milestone, designed together with the /drive issue (#29). Nothing else waits on it.
 - GitHub issue #39: add a /status [project] command to the question bot (bot/slash.py), so you can see a project's progress from Discord on your phone.
 - Recommended: D (milestone), designed with #29. Both add commands in the same file and share choices about output format and permissions.
+
+### Answer
+
+## Q91: #40 designer: list what already exists at each target: how to track it?
+kind: decision
+options: A) Standalone bug: a defect ticket, one PR | B) Standalone chore: small upkeep ticket, one PR | C) Debug, cause unknown: investigate first | D) Milestone: plan with a design, several PRs | E) Docs only: write it down, no code | F) Drop: close it, no work
+recommendation: B: one prompt edit, effect cannot be shown; Priority medium
+research: reports/triage-batch-research-1.md
+thread: 1572459762975637566
+
+You decide how this issue is tracked; the scanner's pick is chore. Nothing else waits on it.
+- GitHub issue #40: agents/designer.md should make the designer list what can already exist at each name-addressed target (file, directory, link, branch). ENG-003, 004, 005 were re-specified, about 8 spec-gate rounds, over checkout.sh edge cases.
+- Recommended: B (chore), Priority medium. A prompt-wording change in one file; its effect cannot be proven.
+
+### Answer
+
+## Q92: #42 designer: trace every caller of a new contract: how to track it?
+kind: decision
+options: A) Standalone bug: a defect ticket, one PR | B) Standalone chore: small upkeep ticket, one PR | C) Debug, cause unknown: investigate first | D) Milestone: plan with a design, several PRs | E) Docs only: write it down, no code | F) Drop: close it, no work
+recommendation: B: one prompt rule, the contradiction is already fixed; Priority medium
+research: reports/triage-batch-research-1.md
+thread: 1572459766247198802
+
+You decide how this issue is tracked; the scanner's pick is chore. Nothing else waits on it.
+- GitHub issue #42: agents/designer.md should make the designer trace every caller of a new contract to the arguments it has. ENG-006 was reworked because discovery was launched without a project directory. The common.md contradiction is already fixed.
+- Recommended: B (chore), Priority medium.
+
+### Answer
+
+## Q93: #44 git network calls hang in sandbox: how to track it?
+kind: decision
+options: A) Standalone bug: a defect ticket, one PR | B) Standalone chore: small upkeep ticket, one PR | C) Debug, cause unknown: investigate first | D) Milestone: plan with a design, several PRs | E) Docs only: write it down, no code | F) Drop: close it, no work
+recommendation: A: real defect with a clear fix; Priority high
+research: reports/triage-batch-research-1.md
+thread: 1572459770361815172
+
+You decide how this issue is tracked; the scanner's pick is a bug. Nothing else waits on it.
+- GitHub issue #44: git push, fetch and ls-remote over SSH hung 6 times in sandboxed sessions; checkout.sh has no bound. A hang stalls a run until the tool timeout, and one stalled agent read a stale origin/main. Fix: bound the calls and fall back to HTTPS.
+- Recommended: A (bug), Priority high.
+
+### Answer
+
+## Q94: #50 cap open triage questions: how to track it?
+kind: decision
+options: A) Standalone bug: a defect ticket, one PR | B) Standalone chore: small upkeep ticket, one PR | C) Debug, cause unknown: investigate first | D) Milestone: plan with a design, several PRs | E) Docs only: write it down, no code | F) Drop: close it, no work
+recommendation: D: new settings, a migration and intake changes need a design; Priority medium
+research: reports/triage-batch-research-1.md
+thread: 1572459772773404783
+
+You decide how this issue is tracked; the scanner's pick is milestone. Nothing else waits on it.
+- GitHub issue #50: 18 triage questions were filed at once after the M1 retro, too many to clear from a phone. Proposal: triage.maxOpen with a digest, and auto-triage per class and confidence.
+- Adds REPO.md fields, a migration with a stateVersion bump, and manage.md intake changes. Recommended: D (milestone), Priority medium.
 
 ### Answer
