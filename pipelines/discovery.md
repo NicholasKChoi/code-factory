@@ -31,7 +31,9 @@ $D uncovered $FACTORY_DIR [<above>]           # open issues above <above> no bac
 1. Launch one `code-factory:discovery` per due scanner, in parallel, each with `FACTORY_DIR`, your
    `PROJECT_DIR` (the lint-drift check makes its scratch under it), its scanner, its `discovery.json`
    entry (last run, base SHA, watermarks), `REPO.md` `discovery.maxItems` (default 5 when unset;
-   `none` or `0` passes as `none`, no cap), and its report path
+   `none` or `0` passes as `none`, no cap), `askSlots` (the project's `$B free` when `questionBoard`
+   is true, else `none`) with the `autoFile` lists, so the scanner returns at most `askSlots` items
+   that would get a triage question, and its report path
    `$FACTORY_DIR/discovery/<scanner>-<date>-<n>.md` (repo-level, like the backlog). The milestone scanner takes the
    `questionResearch` model (`opus` at `high`, else `sonnet`); the others use the agent's frontmatter
    model.

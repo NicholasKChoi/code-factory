@@ -269,6 +269,13 @@ answer typed in the terminal, or written into `QUESTIONS.md` by hand, counts too
 in the item's thread and archives the thread, so your phone stops showing it as open. Tap an option or
 reply in the thread; the next manager pass applies the answer.
 
+`maxOpenQuestions` in `PROJECT.md` (default 5) caps how many items are open at once. Past it,
+`board.py` stores a new question as queued and the bot posts it only when you answer or the manager
+deletes one; a handoff or repro step always posts, since only you can unblock it. The pipelines size
+their questions to the free slots: triage files only that many, discovery returns only that many
+items that need a question, and each milestone stage keeps its owner decisions within them, settling
+the rest as stated defaults or proposing a smaller milestone.
+
 1. In the Discord Developer Portal, create an application with a bot. Under **Installation**, enable
    Guild Install with the `bot` and `applications.commands` scopes and these permissions: View Channels, Send Messages, Create
    Public Threads, Send Messages in Threads, Manage Threads, Read Message History. Open the install

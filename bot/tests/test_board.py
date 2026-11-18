@@ -272,3 +272,95 @@ class File(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Cap(unittest.TestCase):
+    """PROJECT.md maxOpenQuestions caps open items; the rest queue and promote as room frees."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.path = os.path.join(self.dir, "QUESTIONS.md")
+        shutil.copy(TEMPLATE, self.path)
+        self.cap(2)
+
+    def tearDown(self):
+        shutil.rmtree(self.dir)
+
+    def cap(self, value):
+        with open(os.path.join(self.dir, "PROJECT.md"), "w") as f:
+            f.write(f"---\nslug: p\nmaxOpenQuestions: {value}            # cap\n---\n")
+
+    def cli(self, *args, stdin=""):
+        return subprocess.run([sys.executable, SCRIPT, self.path, *args], input=stdin,
+                              capture_output=True, text=True)
+
+    def add(self, question, **kv):
+        done = self.cli("add", f"question={question}", *[f"{k}={v}" for k, v in kv.items()])
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout.strip(), done.stderr
+
+    def states(self):
+        return {line.split("\t")[0]: line.split("\t")[2]
+                for line in self.cli("list").stdout.splitlines()}
+
+    def test_adds_past_the_cap_queue_and_say_so(self):
+        q1, _ = self.add("one", kind="decision")
+        q2, _ = self.add("two", kind="confirmation")
+        q3, err = self.add("three", kind="decision")
+        self.assertEqual(self.states(), {q1: "open", q2: "open", q3: "queued"})
+        self.assertIn(f"{q3} queued", err)
+        self.assertEqual(self.cli("free").stdout.strip(), "0")
+
+    def test_blockers_are_never_queued(self):
+        self.add("one", kind="decision")
+        self.add("two", kind="decision")
+        q3, err = self.add("run the upgrade", kind="handoff")
+        q4, _ = self.add("reproduce it", kind="repro")
+        self.assertEqual((self.states()[q3], self.states()[q4], err), ("open", "open", ""))
+        self.assertEqual(self.cli("free").stdout.strip(), "0")
+
+    def test_answer_or_delete_promotes_by_priority_then_age(self):
+        q1, _ = self.add("one", kind="decision")
+        q2, _ = self.add("two", kind="decision")
+        low, _ = self.add("low", kind="decision", priority="low")
+        old, _ = self.add("old", kind="decision")
+        high, _ = self.add("high", kind="decision", priority="high")
+        self.cli("answer", q1, "chat", stdin="A")
+        self.assertEqual(self.states()[high], "open")
+        self.cli("delete", q2)
+        st = self.states()
+        self.assertEqual((st[old], st[low]), ("open", "queued"))
+        self.assertNotIn("queued:", board.parse(read(self.path)).get(old).render())
+
+    def test_free_counts_only_unanswered_unqueued_items(self):
+        self.assertEqual(self.cli("free").stdout.strip(), "2")
+        q1, _ = self.add("one", kind="decision")
+        self.cli("answer", q1, "chat", stdin="A")
+        self.assertEqual(self.cli("free").stdout.strip(), "2")
+
+    def test_no_cap_means_nothing_queues_and_free_is_none(self):
+        for value in ("none", "0", '""'):
+            with self.subTest(value):
+                self.cap(value)
+                for n in range(3):
+                    self.add(f"q{n}", kind="decision")
+                self.assertNotIn("queued", self.states().values())
+                self.assertEqual(self.cli("free").stdout.strip(), "none")
+        os.remove(os.path.join(self.dir, "PROJECT.md"))
+        self.assertEqual(self.cli("free").stdout.strip(), "none")
+
+    def test_raising_the_cap_promotes_on_the_next_write(self):
+        for n in range(3):
+            self.add(f"q{n}", kind="decision")
+        self.cap(5)
+        self.add("q3", kind="decision")
+        self.assertNotIn("queued", self.states().values())
+
+    def test_a_queued_field_passed_to_add_is_ignored(self):
+        q1, _ = self.add("one", kind="decision", queued="yes")
+        self.assertEqual(self.states()[q1], "open")
+
+    def test_bad_priority_is_refused(self):
+        done = self.cli("add", "question=x", "kind=decision", "priority=urgent")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("priority", done.stderr)

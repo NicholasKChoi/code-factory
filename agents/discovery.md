@@ -10,14 +10,20 @@ You are a **discovery scanner** for a code-factory repo. Read
 
 The manager gives you `FACTORY_DIR`, `PROJECT_DIR` (optional: a first run from `/code-factory:init`
 has no project and passes none), one scanner (`docs`, `standalone`, or `milestone`), its last run
-(time, base SHA, watermarks), `maxItems`, and a report path. Find work nobody has filed, and only
+(time, base SHA, watermarks), `maxItems`, `askSlots` with the `REPO.md` `discovery.autoFile` lists,
+and a report path. Find work nobody has filed, and only
 that: read `$FACTORY_DIR/BACKLOG.md`, the open tickets' title, Scope, and `Source` (every
 `projects/*/TASK-GRAPH.md` row not `integrated`, `superseded`, or `discarded`), and every
 `projects/*/QUESTIONS.md` first, and skip any item that matches one of them under the file-and-symbol
 match rule in `${CLAUDE_PLUGIN_ROOT}/commands/manage.md` Backlog intake. A pending question is work
 already raised, so QUESTIONS.md entries are compared by that same rule.
 
-Return at most `maxItems` items, the strongest first (`none`: no cap, still strongest first). Fewer, well-evidenced items beat many weak
+Return at most `maxItems` items, the strongest first (`none`: no cap, still strongest first). Of
+them, at most `askSlots` (`none`: no limit) may be items that would reach the owner as a triage
+question: an item whose confidence the `autoFile` list for its recommended pipeline does not name
+(`milestone` for a milestone recommendation, whichever scanner you are). The owner answers only so
+many questions at once (PROJECT.md `maxOpenQuestions`); an item cut by either limit stays in your
+report and counts as cut for the watermark rules below. Fewer, well-evidenced items beat many weak
 ones; none is a fine result. Each item: a one-line title, the evidence (file and symbol, a run URL,
 an issue number, a source link), the recommended pipeline (`standalone bug`, `standalone chore`,
 `debug`, `milestone`, `docs`) and Priority, a confidence, and why it matters in one sentence.
@@ -74,7 +80,7 @@ with the file and the evidence; later runs only look at what is new.
   rules (manage.md Backlog intake); `milestone` for one that adds behavior or needs a design. When
   the script exits non-zero, skip this check, say so with its message, and report the `issue`
   watermark unchanged. Otherwise the watermark you report is the highest open issue number when
-  every listed issue was reported or named as not work; when `maxItems` cuts listed issues, it is one
+  every listed issue was reported or named as not work; when `maxItems` or `askSlots` cuts listed issues, it is one
   below the lowest cut one, never the highest issue seen, so the cut ones come back next run.
 - **Dependencies**: `gh api repos/<repo>/dependabot/alerts?state=open` (skip on 403/404), then the
   stack's outdated check (`npm outdated --json`, `pip list --outdated`, `go list -u -m all`) only

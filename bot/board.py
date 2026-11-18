@@ -14,6 +14,15 @@ MILESTONES.md beside the board: "SGS-014" becomes "SGS-014 (gather-rate data fil
                                                     record the answer from stdin; prints set,
                                                     unchanged, or gone
   board.py <QUESTIONS.md> delete <id>               remove an item once its answer is routed
+  board.py <QUESTIONS.md> free                      open slots under the cap: a number, or `none`
+                                                    when there is no cap
+
+Cap: PROJECT.md `maxOpenQuestions` beside the board (missing, 0, or none: no cap). An open item has
+no answer and no `queued` field. add files a decision or confirmation past the cap as queued
+(`queued: yes`, listed as `queued`, not posted by the bot) and says so on stderr; a handoff or repro
+item, which blocks work only the owner can unblock, is always open. After every write, queued items
+are promoted while there is room, by `priority` (high, standard, low; default standard), then
+oldest id first.
 
 Every write holds a lock beside the system temp dir and replaces the file atomically, so the bot and
 the manager's scripts never interleave. Field values may not contain newlines.
@@ -32,7 +41,10 @@ FIELD = re.compile(r"^([a-z]+): ?(.*)$")
 ANSWER = re.compile(r"^### Answer[ \t]*\n?", re.M)
 NEXT = re.compile(r"^next: Q(\d+)[ \t]*$", re.M)
 GLOSS_MAX = 60
-FIELD_ORDER = ["kind", "blocks", "options", "recommendation", "research", "thread", "answered"]
+FIELD_ORDER = ["kind", "blocks", "options", "recommendation", "research", "priority", "queued",
+               "thread", "answered"]
+BLOCKERS = ("handoff", "repro")
+PRIORITY = {"high": 0, "standard": 1, "low": 2}
 
 
 @dataclass
@@ -143,8 +155,45 @@ def gloss(value, names):
     return ", ".join(t for t in out if t)
 
 
-def add(board, question, fields, body="", names=None):
+def is_open(item):
+    return not item.answer and not item.fields.get("queued")
+
+
+def open_count(board):
+    return sum(1 for i in board.items if is_open(i))
+
+
+def load_cap(project_dir):
+    """PROJECT.md maxOpenQuestions as an int, or None for no cap."""
+    try:
+        with open(os.path.join(project_dir, "PROJECT.md")) as f:
+            m = re.search(r"^maxOpenQuestions:\s*([^\s#]*)", f.read(), re.M)
+    except FileNotFoundError:
+        return None
+    if not m or m.group(1) in ("", "none", "0", '""'):
+        return None
+    try:
+        return int(m.group(1))
+    except ValueError:
+        return None
+
+
+def promote(board, cap):
+    """Opens queued items, best priority then oldest first, while fewer than cap are open."""
+    queued = [i for i in board.items if i.fields.get("queued") and not i.answer]
+    room = len(queued) if cap is None else cap - open_count(board)
+    queued.sort(key=lambda i: (PRIORITY.get(i.fields.get("priority", "standard"), 1), int(i.id[1:])))
+    for item in queued[:max(room, 0)]:
+        set_fields(board, item.id, {"queued": ""})
+
+
+def add(board, question, fields, body="", names=None, cap=None):
     check_value(question)
+    if fields.get("priority", "standard") not in PRIORITY:
+        raise ValueError(f"priority must be high, standard, or low: {fields['priority']}")
+    fields = {k: v for k, v in fields.items() if k != "queued"}
+    if cap is not None and fields.get("kind") not in BLOCKERS and open_count(board) >= cap:
+        fields["queued"] = "yes"
     for v in fields.values():
         check_value(v)
     if fields.get("blocks") and names:
@@ -232,12 +281,15 @@ def locked(path):
 
 
 def update(path, fn):
-    """Applies fn(board) under the lock and writes only when the text changed. Returns fn's result."""
+    """Applies fn(board) under the lock, promotes queued items while the cap allows, and writes only
+    when the text changed. Returns fn's result."""
+    cap = load_cap(os.path.dirname(os.path.abspath(path)))
     with locked(path):
         with open(path) as f:
             text = f.read()
         board = parse(text)
         result = fn(board)
+        promote(board, cap)
         new = board.render()
         if new != text:
             fd, tmp = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(path)), prefix=".board-")
@@ -274,7 +326,7 @@ def main(argv):
         if cmd == "list":
             with open(path) as f:
                 for i in parse(f.read()).items:
-                    state = "answered" if i.answer else "open"
+                    state = "answered" if i.answer else "queued" if i.fields.get("queued") else "open"
                     print("\t".join([i.id, i.fields.get("kind", ""), state,
                                      i.fields.get("blocks", ""), i.question]))
         elif cmd == "get" and len(args) == 1:
@@ -292,8 +344,15 @@ def main(argv):
             if not question:
                 raise ValueError("add needs question=<text>")
             body = "" if sys.stdin.isatty() else sys.stdin.read()
-            names = load_names(os.path.dirname(os.path.abspath(path)))
-            print(update(path, lambda b: add(b, question, kv, body, names)))
+            project = os.path.dirname(os.path.abspath(path))
+            names, cap = load_names(project), load_cap(project)
+            qid = update(path, lambda b: add(b, question, kv, body, names, cap))
+            with open(path) as f:
+                item = parse(f.read()).get(qid)
+            if item is not None and item.fields.get("queued"):
+                print(f"{qid} queued: {cap} of {cap} open questions; it posts when one is answered",
+                      file=sys.stderr)
+            print(qid)
         elif cmd == "set" and len(args) >= 2:
             names = load_names(os.path.dirname(os.path.abspath(path)))
             update(path, lambda b: set_fields(b, args[0], pairs(args[1:]), names))
@@ -305,6 +364,11 @@ def main(argv):
             print(update(path, lambda b: set_answer(b, args[0], text, args[1], thread)))
         elif cmd == "delete" and len(args) == 1:
             update(path, lambda b: delete(b, args[0]))
+        elif cmd == "free" and not args:
+            cap = load_cap(os.path.dirname(os.path.abspath(path)))
+            with open(path) as f:
+                n = open_count(parse(f.read()))
+            print("none" if cap is None else max(cap - n, 0))
         else:
             print(f"unknown command or wrong arguments: {cmd}", file=sys.stderr)
             return 1

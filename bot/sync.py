@@ -7,7 +7,8 @@ the terminal driver (fake.py). An item answered outside Discord (in the terminal
 board) has its thread archived with the answer quoted, so the owner's phone does not show it as
 still waiting; the thread stays mapped until the manager deletes the item. A closed thread is deleted once delete_after seconds have passed
 (None keeps it); the close times live in the state file, so a restart does not reset the delay. Files the owner attaches are saved under reports/attachments/ next to
-the board and cited in the answer.
+the board and cited in the answer. A queued item (over PROJECT.md maxOpenQuestions, board.py) is not
+posted until board.py promotes it.
 """
 import asyncio
 import json
@@ -133,6 +134,8 @@ class Sync:
                     await self.settle(thread, item)
                     continue
                 if item.answer:  # answered before it was ever posted: nothing to ask
+                    continue
+                if item.fields.get("queued"):  # over the cap: posts once board.py promotes it
                     continue
                 thread = await self.transport.post(item)
                 try:

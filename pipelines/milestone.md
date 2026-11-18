@@ -21,6 +21,14 @@ Intake: `(milestone)` items in `$FACTORY_DIR/BACKLOG.md` feed the criteria (stag
 | delivery | the gates (manage.md Gate order) | per gate | runs |
 | close | | | interactive: the retro pipeline |
 
+**Question budget**: the owner answers at most `PROJECT.md` `maxOpenQuestions` items at once
+(manage.md Question board, Cap). Each stage below that files questions sizes them to the free slots,
+`$B free` when it starts (at least 1; `none`: no limit): it passes the number to its agent as
+`questionSlots`, and the agent settles the rest as stated defaults the approval item lists, or, when
+a milestone needs more owner decisions than that, proposes a split. A split moves whole criteria to a
+new `M<n+1>` section; the confirmation item says which. Anything filed past the slots still queues
+(board.py), so a slip costs time, not a flood.
+
 The milestone's exit criteria must be confirmed by the owner first. Every approval and question goes
 through Owner questions: on the board when `questionBoard` is true.
 
@@ -92,7 +100,9 @@ the owner which items it took.
 
 Read the milestone's section in `MILESTONES.md`. When its exit-criteria table has no filled row,
 draft criteria (id, criterion, kind) from its outcome, its delivery sequence, and the `(milestone)`
-items in `BACKLOG.md`, and write them there. A fix or debt item (a bug, missing tests, cleanup) is
+items in `BACKLOG.md`, and write them there. Size the milestone to the question budget: criteria
+whose design is likely to need no more owner decisions than `maxOpenQuestions`, so later stages fit;
+leave further items for the next milestone. A fix or debt item (a bug, missing tests, cleanup) is
 never an exit criterion; it becomes a standalone ticket (`standalone.md`). Ask the owner to confirm
 the criteria (Owner questions drafts them as items the owner can tap), together with any triage
 question backlog intake has not already filed or tagged this pass (manage.md Backlog intake; a named
@@ -103,7 +113,8 @@ the criteria as stated, then go to stage 1 (the design approval shows the owner 
 
 ## 1 design, 1b design approval
 
-Launch `code-factory:designer` for the milestone. Present the contracts, extension points, criteria
+Launch `code-factory:designer` for the milestone with `questionSlots` (Question budget, above;
+the design approval itself takes one slot, so pass one less, at least 1). Present the contracts, extension points, criteria
 map, and owner decisions. Defaults ride in the design approval: one item whose lines list them, so
 approving the design approves them in one answer; only Owner decisions get items of their own. Write
 the owner's answers into the design (relaunch the designer if they change a contract) and get
@@ -113,7 +124,7 @@ intake (manage.md Backlog intake) files, tags, or asks them.
 ## 2 plan, 2b design questions
 
 Launch `code-factory:planner` with the `(milestone)` backlog items the criteria cover as required
-outlines, and remove them from BACKLOG.md. The moment it returns, before anything else and even if
+outlines and `questionSlots` (Question budget, above), and remove them from BACKLOG.md. The moment it returns, before anything else and even if
 the session is about to end, file each spec gap, each owner-only design question, and each outline's
 `blocked-on:` question on the board (manage.md Question board) and record their ids in
 `milestone.waiting`. Then present outlines, coverage, design questions, spec gaps, and human
@@ -137,7 +148,8 @@ column.
 ## 4 questions
 
 Collect every ticket's Open questions, ask the owner once, and route the answers per Owner answers
-before the first spec-gate.
+before the first spec-gate. File at most `$B free` items, bundling questions the owner would answer
+alike (template rules); the rest queue (board.py) and their tickets wait for them.
 
 ## delivery and close
 

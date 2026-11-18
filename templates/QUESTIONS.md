@@ -41,6 +41,8 @@ Each item has this shape:
     options: A) <option>: <tradeoff> | B) <option>: <tradeoff>
     recommendation: <option letter>: <one line why>
     research: <report path relative to PROJECT_DIR>
+    priority: high | standard | low   (optional; orders the queue, default standard)
+    queued: yes                       (board.py only: over PROJECT.md maxOpenQuestions, not posted yet)
     thread: <Discord thread id; bot only>
     answered: <UTC time> <source>
 

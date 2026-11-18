@@ -13,6 +13,9 @@ reworkCap: 3                      # reworks per task before a human-stop
 respecThreshold: 2                # reworks citing the same criterion, or 2 distinct gates, before re-spec
 questionBoard: false              # true: every mode files owner questions on QUESTIONS.md (Discord bot), not polls
 driveOnAnswer: false              # true (needs questionBoard): an owner answer starts scripts/drive-loop.sh
+maxOpenQuestions: 5               # board items open at once; board.py queues the rest (handoffs and repros
+                                  #   always post), and stages size their questions to the free slots;
+                                  #   none or 0: no cap
 
 strongModelTriggers:              # any hit => ticket risk is high (strong model for implementer and review)
   # Not triggers alone: docs, data snapshots, dependency/config upgrades, dead-code deletion, UI styling, test-only.

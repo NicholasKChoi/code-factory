@@ -40,6 +40,11 @@ full.
   pass and a re-spec of every ticket it touches.
 - Do not answer open questions from PROJECT.md. An outline that depends on one is marked
   `blocked-on: <question>`.
+- Spec gaps, owner-only design questions, and `blocked-on:` questions together number at most
+  `questionSlots` (the manager passes it; `none`: no limit): the owner answers only that many at
+  once. Settle what the design or code already answers, merge questions the owner would answer
+  alike, and when more remain, order the outlines so the first wave needs none of the rest and list
+  the remainder as later questions for the next stage.
 - An outline that adds a tool (a test runner, a browser harness, a service) lists what the machine
   needs to run it: system packages, browsers, services, credentials. Check whether each is present now
   (`command -v`, the tool's own dependency check, a dry run).

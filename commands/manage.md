@@ -263,8 +263,11 @@ decides those).
 **Intake**: in a pass that holds the manager lock, intake runs exactly once, at the point the list
 below gives for its mode, over every untagged item in the backlog, not only items filed this pass; a
 mode the list does not place it in (`babysit`, a named `debug` or `retro`) does none. With `triage.auto`, tag each item it may tag; otherwise,
-with `questionBoard` true, file one triage question per item not already on the board (research
-`frame` drafts them together, one launch for the batch); with neither, an interactive session asks
+with `questionBoard` true, file one triage question per item not already on the board, at most
+`$B free` of them (all when it prints `none`), bugs first, then by recommended Priority, then
+oldest first (research `frame` drafts them together, one launch for the batch). The rest stay
+untagged in BACKLOG.md and are counted as queued; a later pass files them as answers free slots.
+With neither, an interactive session asks
 them in chat and a drive pass leaves them. Intake never waits on an answer. Where it runs:
 
 - `run` (picked or named): at step 0, after reconcile (0.1 to 0.4), so an item whose ticket just
@@ -285,9 +288,10 @@ pass whose pick changes mid-pass (`milestone M1 -> run`) still does intake once,
 files no second question for an item that intake already filed or tagged in this pass.
 
 A pass that does intake and keeps a run log appends one line per pass, even when no item was
-untagged: `triage: found <n> untagged, tagged <t>, filed <f>, asked <a>, left <l>`, where `left`
-counts items whose question is already on the board and items a drive pass leaves because neither
-`triage.auto` nor `questionBoard` applies; and one `triage:` line per item, `triage: <item> -> <tag>
+untagged: `triage: found <n> untagged, tagged <t>, filed <f>, asked <a>, left <l>, queued <q>`,
+where `left` counts items whose question is already on the board and items a drive pass leaves
+because neither `triage.auto` nor `questionBoard` applies, and `queued` counts items held back for
+lack of free slots; and one `triage:` line per item, `triage: <item> -> <tag>
 (auto)` for a tag or `triage: <item> -> Q<n> filed` for a question.
 
 ## Talking to the user
@@ -461,16 +465,25 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
   allowlist lacks the Discord hosts; `${CLAUDE_PLUGIN_ROOT}/docs/guide.md`, Answering questions from Discord), the start command
   to run from a normal shell:
   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start $PROJECT_DIR/QUESTIONS.md`.
+- **Cap**: `PROJECT.md` `maxOpenQuestions` (none or 0: no cap) bounds the items open at once, so
+  the owner never faces more than that many. `board.py` enforces it: an `add` past the cap is stored
+  `queued` (listed as `queued`, not posted; stderr says so) and opens, by `priority` then age, as
+  answers and deletes free slots. A `handoff` or `repro` item always opens: it blocks work only the
+  owner can unblock. A queued item is filed: the work it blocks waits as for an open one, and the
+  pass goes on with everything else. Stages that raise several questions at once size them to the
+  free slots, `$B free` (a number, or `none`): backlog intake, discovery, and each milestone stage
+  (their sections say how), so the queue holds an overflow, not a flood. Pass `priority=high` on an
+  item that blocks a task already in the gates, `low` on one nothing waits on.
 - **Filing**: file each owner question with `$B add` after its research, never as a poll. File the
   research agent's drafted items as written. A `repro` item (the debug pipeline)
   asks the owner to take a step only they can and send back what they saw; its body is the
   debugger's numbered steps. Each item stands alone on a phone
-  (the template's rules). Skip a question `$B list` already shows open for the same task
+  (the template's rules). Skip a question `$B list` already shows open or queued for the same task
   or milestone. Log `needs-you: Q<n> <question>`, and name each new `Q<n>` with its question in one
   chat line, so an owner at the terminal can answer there too.
 - **`run`, `drive`, `babysit`**: never stop for a question. The tasks it blocks wait; keep working
-  on everything else. A pass whose remaining work all waits on the board is drained; list each
-  `Q<n>` under Needs you.
+  on everything else. A pass whose remaining work all waits on the board, open or queued, is
+  drained; list each open `Q<n>` under Needs you, and the queued count in one line.
 - **`milestone`**: file every question of the step at once, finish the work that
   does not depend on them, then return to the user with the open `Q<n>` list and stop (inside a
   `drive`, end the pass instead; see Mode: `drive`). The next

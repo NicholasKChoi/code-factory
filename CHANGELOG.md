@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `PROJECT.md` `maxOpenQuestions` (default 5; none or 0: no cap) caps the owner questions open on
+  the board at once. `bot/board.py` enforces it: `add` stores a decision or confirmation past the cap
+  as `queued` (not posted by the bot), and every write promotes queued items by `priority` (new
+  optional field: high, standard, low), then age, as answers and deletes free slots. Handoff and repro
+  items always open. `board.py free` prints the free slots. Backlog intake files at most that many
+  triage questions (bugs, then Priority, then oldest), the discovery scanners return at most that many
+  items that need a question (`askSlots`), and each milestone stage passes the designer and planner a
+  `questionSlots` budget: they settle the rest as Defaults or propose splitting the milestone.
+  Migration 009 (optional, unattended) adds the field.
 - The mutation check in the implementer and acceptance-test agents, and `references/common.md` Tests,
   takes each table-test row, each case a test name claims, and each assertion as its own unit, not the
   whole test. A break must fail on that unit's own check, an assertion no break can fail is deleted,

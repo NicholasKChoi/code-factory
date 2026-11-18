@@ -53,6 +53,11 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/DESIGN.md`.
   build the extension itself.
 - Anything only the owner can decide goes under Owner decisions with a recommended option. Do not pick
   an answer and present it as settled.
+- Owner decisions holds at most `questionSlots` entries (the manager passes it; `none`: no limit):
+  the owner answers only that many at once. Rank the open choices by how much a wrong pick would
+  cost, keep the top ones, and settle the rest under Defaults with the alternative given up. When the
+  milestone cannot be designed without more owner decisions than that, propose a split in your
+  report: which criteria move to a new milestone, so each half fits.
 - Owner decisions holds only choices the doc leaves open: real alternatives the owner could
   plausibly pick between. A choice where you picked an option and the owner is unlikely to differ is
   settled in the section it affects and listed under Defaults, one line each: what was picked and the

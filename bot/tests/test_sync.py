@@ -100,6 +100,17 @@ class SyncTest(unittest.IsolatedAsyncioTestCase):
         await self.sync.reconcile()
         self.assertEqual(list(self.t.posts), [])
 
+    async def test_queued_item_is_posted_only_once_promoted(self):
+        with open(os.path.join(self.dir, "PROJECT.md"), "w") as f:
+            f.write("maxOpenQuestions: 1\n")
+        first = board.update(self.path, lambda b: board.add(b, "one", {"kind": "decision"}, cap=1))
+        second = board.update(self.path, lambda b: board.add(b, "two", {"kind": "decision"}, cap=1))
+        await self.sync.reconcile()
+        self.assertEqual(self.sync.threads, {"1001": first})
+        board.update(self.path, lambda b: board.set_answer(b, first, "A", "discord", "1001"))
+        await self.sync.reconcile()
+        self.assertEqual(self.item(second).fields.get("thread"), "1002")
+
     async def test_settled_threads_survive_a_restart(self):
         qid = self.add()
         await self.sync.reconcile()
