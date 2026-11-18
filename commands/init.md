@@ -165,8 +165,8 @@ The owner installs the allow rules; init asks two things, then prints the comman
    `B) User level` (`~/.claude/settings.json`, every repo; adds `--user`).
 2. **Rule groups**, each a flag:
    - base, always: the read-only and bookkeeping scripts, `next.sh`, `fold-knowledge.sh`,
-     `discovery.sh`, `simplify-proof.sh`, `question-bot.sh start`, `pull-main.sh`, and the state dir's
-     files.
+     `merge-message.sh` (Auto-merge's commit message), `discovery.sh`, `simplify-proof.sh`,
+     `question-bot.sh start`, `pull-main.sh`, and the state dir's files.
    - `--with-run`: `run.sh` and `serve.sh start`, which run any command string. It removes most
      prompts (toolchain and dev-server calls) but is broad; ask, never recommend it unasked.
    - `--with-prs`: `gh pr create`, which the tech-lead gate needs to open draft PRs, and `push.sh`,

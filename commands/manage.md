@@ -384,6 +384,7 @@ agent did its work, workarounds, and cleanup belong in Factory issues or the log
 
 After each wave, and at the end of a `run`, `drive`, or `babysit` (Final summary), commit the state dir
 with a message naming what changed, and push the state branch when `pushState` is true. Never put a PR number in a commit message.
+A `squash` or `merge` auto-merge's commit message is the one `merge-message.sh prepare` writes (Auto-merge).
 
 If the state commit fails with `Read-only file system` and `$FACTORY_DIR/.git` is a file, the state
 dir is an old-style worktree the sandbox cannot commit to. Do not retry or work around it: log an
@@ -1216,8 +1217,8 @@ help either.
    answers: rework, re-spec, or approval to rerun the batch. NEEDS_SPEC (untested hotspots) → `needs_spec` for each named task, re-spec
    with its test cases, and the batch reruns once they are `tested` again. Not a linear stack → have the branches linearized, then rerun.
 5. **Auto-merge**: when `REPO.md` `autoMerge.maxMergeRisk` is set, merge the opened PRs that qualify,
-   each pinned per Auto-merge (Head pin), and log each one that does not, or whose merge fails, per
-   Auto-merge (Decline line).
+   each pinned per Auto-merge (Head pin), and log each one that does not, or whose commit message
+   preparation or merge fails, per Auto-merge (Decline line).
 
 One tech-lead run per batch. Tech-lead is the only agent that pushes a task's rework commits; the
 implementer commits locally, and the rework reaches its open PR only through an update run.
@@ -1232,7 +1233,7 @@ it: simplify's new tips are recorded there before any push. Babysit's expected h
 
 **Stale PR body**: a file `$PROJECT_DIR/reports/pr-<n>-stale-body-<k>.md` whose PR `<n>` is still
 open is an open stale-body item: that PR's body does not match its head. Tech-lead saves one when a
-body rewrite fails on a non-fast-forward stop (step 4) and its `next.sh report` call prints a path;
+body rewrite fails on a non-fast-forward stop (step 3) and its `next.sh report` call prints a path;
 `<k>` is the report counter shared with the PR's other reports, so it need not start at 1 or be
 consecutive. For a saved rewrite the file, not a run-log line, is the record, so the item holds
 across run logs and sessions; a file whose PR is merged or closed is no item. A failed rewrite
@@ -1318,14 +1319,39 @@ when all of these hold:
 - every PR below it in the stack is merged;
 - with `requireChecks` true, `ci-wait.sh` exited 0 on its current head.
 
-Merge bottom-up: `gh pr ready <n>`, then `gh pr merge <n> --<method> --match-head-commit <pin>`,
-adding `--admin` when `admin` is true; the pin stays with `--admin` too. Log each merge, reconcile the
-row per `run` step 0 (Merges), then rebase the next PR up (Rebases) and wait on its checks before
-merging it; its pin is the `openPRs.<PR>.headSha` Rebases recorded for its rewritten branch, not the
+Merge bottom-up. For each qualified PR, first prepare its commit message with
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.sh" prepare <host>/<repo> <n> "$PROJECT_DIR" <method> "<trailer>"`,
+`<method>` being `autoMerge.method` and `<trailer>` the co-author trailer your own commit attribution
+gives (`""` when it gives none). The script's header defines what it reads and the body file it
+writes. Then, by its exit:
+
+- exit 0: `gh pr ready <n>`, then `gh pr merge <n> --<method> --match-head-commit <pin>`, adding
+  `--admin` when `admin` is true (the pin stays with `--admin` too), and adding
+  `--subject "<subject>" --body-file <path>` exactly when the script printed the `subject: <subject>`
+  and `body-file: <path>` lines, taken from those lines. Pass the subject to the shell
+  single-quoted, writing each `'` in it as `'\''`, so backticks, `$`, and `"` in a title reach gh
+  as text. With `squash` or `merge` it prints both, and
+  no merge with those methods runs without them; with `rebase` it prints neither, so each commit
+  keeps its own message. After the merge call, whether it succeeded or failed, and also when the
+  script printed a body file but no merge call ran (a failed or denied `gh pr ready`), run
+  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.sh" clean "$PROJECT_DIR" <n>`. A non-zero
+  `clean` exit logs an `issue:` line naming the path it printed and changes no merge outcome.
+- any other exit except a permission denial: a preparation failure. The PR runs neither
+  `gh pr ready` nor `gh pr merge` this call, keeps its current state (a draft stays a draft), is not
+  retried this call, and is logged under Decline line with the `merge-failed` class, the script's
+  output line as the detail. PRs above it in the stack then fail the `stack` condition, as for a
+  Failed merge.
+- a permission denial of the call: the permission paragraph at the end of this section.
+
+A PR whose title lacks the `feat:`/`fix:`/`chore:`/`docs:` badge still merges: the badge is a style
+rule, not a condition, and the subject is then the title as it is.
+
+Log each merge, reconcile the row per `run` step 0 (Merges), then rebase the next PR up (Rebases)
+and wait on its checks before merging it; its pin is the `openPRs.<PR>.headSha` Rebases recorded for its rewritten branch, not the
 head recorded before the rebase. A PR that does not qualify keeps its current state (a draft stays a
 draft, a PR already ready for review stays ready); list it under Needs you with the reason. A PR whose
 merge failed (Failed merge) already ran `gh pr ready`, so it is ready for review and open; the manager
-does not re-draft it.
+does not re-draft it. A PR whose preparation failed ran neither call and keeps its state.
 
 **Head pin**: `<pin>` is the head the qualifying evidence judged:
 
@@ -1358,7 +1384,8 @@ human-stop, an open stale-body line, an owner decision) still blocks it.
 
 `<reason>` starts with one class label, then any detail (for the open-PR pass, the
 `checks-evidence.sh` output line). There is one class per unmet condition or checks-evidence outcome,
-plus `merge-failed`, last, for a merge that ran after every condition held and failed. When several
+plus `merge-failed`, last, for a merge that ran after every condition held and failed, or whose
+commit message could not be prepared after every condition held. When several
 apply, the class is the first in this order, which follows the conditions above:
 
 - `risk`: merge risk above `maxMergeRisk`;
@@ -1372,8 +1399,10 @@ apply, the class is the first in this order, which follows the conditions above:
 - `checks-failed`: a check failed or is missing, or the check call errored (any other non-zero
   `ci-wait.sh` exit, whatever the code);
 - `merge-failed`: `gh pr merge` exited non-zero for a reason other than a permission denial (Failed
-  merge). The detail is the first line of its stderr, then, when the diagnostic head differs from the
-  pin, `head moved from <pin> to <head>`.
+  merge), or `merge-message.sh prepare` did (a preparation failure, so neither `gh pr ready` nor
+  `gh pr merge` ran). For a failed merge the detail is the first line of its stderr, then, when the
+  diagnostic head differs from the pin, `head moved from <pin> to <head>`; for a preparation failure
+  it is the script's output line.
 
 Repeat rule: two reasons are the same when their class is the same; the head SHA, a duration or
 bound, an exit code, and the detail's wording are ignored, so a push alone is not a new reason. Log a
@@ -1385,8 +1414,8 @@ counts as none existing, so a PR closed and reopened logs a line on its first de
 reopen even with the class unchanged. Whether a decline becomes a handoff item is decided by Handoffs
 (Mode: `drive`).
 
-When the permission check denies `gh pr ready`, `gh pr merge`, or `checks-evidence.sh`, stop merging, log an `issue:`, and
-put under Needs you (a handoff item in a drive pass) the command that allows them (`--with-merge` adds the `checks-evidence.sh` rule too), to run in a normal
+When the permission check denies `merge-message.sh`, `gh pr ready`, `gh pr merge`, or `checks-evidence.sh`, stop merging, log an `issue:`, and
+put under Needs you (a handoff item in a drive pass) the command that allows them (plain `allow.sh` grants the `merge-message.sh` and `checks-evidence.sh` rules; `--with-merge` adds `gh pr ready` and `gh pr merge`), to run in a normal
 shell: `bash ${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh --with-merge [--user] <code repo>`. Name the PRs
 that qualified. When the tech-lead, rebase, babysitter, or debugger agent reports `gh pr create` or `push.sh` denied, or the debug pipeline's own `push.sh` call is denied, do the same with `--with-prs`, which allows both.
 
@@ -1427,7 +1456,7 @@ Match the interval to CI duration (default 60s). When it exits:
 
 On GREEN, with `autoMerge.maxMergeRisk` set, merge the PR, pinned per Auto-merge (Head pin), if it
 qualifies under Auto-merge, or log its decline per Auto-merge (Decline line) if it does not or its
-merge fails. Never merge or un-draft outside Auto-merge.
+commit message preparation or merge fails. Never merge or un-draft outside Auto-merge.
 
 ## Mode: `retro`
 
