@@ -36,7 +36,8 @@ full.
   the dependency, so the work lands once on the end state.
 - For each outline, list the design questions its ticket author would hit: a shape, name, or behavior
   rule (ordering, conflicts, repeats, no target, pause/cancel/failure, what can already occupy a
-  name-addressed target) the design does not settle.
+  name-addressed target, an input a caller of a new or changed contract does not have) the design
+  does not settle.
   Read the code and the design closely enough to find them now; each one found later costs a designer
   pass and a re-spec of every ticket it touches.
 - Do not answer open questions from PROJECT.md. An outline that depends on one is marked
