@@ -280,10 +280,10 @@ move_into_place() {
   tmp=""
 }
 
-fetch_limit=30
+fetch_limit=30 # default; check_fetch_limit replaces it with CODE_FACTORY_FETCH_TIMEOUT
 
 check_fetch_limit() {
-  local v=${CODE_FACTORY_FETCH_TIMEOUT:-30}
+  local v=${CODE_FACTORY_FETCH_TIMEOUT:-$fetch_limit}
   [[ $v =~ ^[1-9][0-9]*$ ]] ||
     die 2 "CODE_FACTORY_FETCH_TIMEOUT must be a whole number of seconds of at least 1, got '$v'"
   fetch_limit=$v
