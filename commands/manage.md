@@ -384,7 +384,7 @@ agent did its work, workarounds, and cleanup belong in Factory issues or the log
 
 After each wave, and at the end of a `run`, `drive`, or `babysit` (Final summary), commit the state dir
 with a message naming what changed, and push the state branch when `pushState` is true. Never put a PR number in a commit message.
-An auto-merge's commit message is the one `merge-message.sh prepare` writes (Auto-merge).
+A `squash` or `merge` auto-merge's commit message is the one `merge-message.sh prepare` writes (Auto-merge).
 
 If the state commit fails with `Read-only file system` and `$FACTORY_DIR/.git` is a file, the state
 dir is an old-style worktree the sandbox cannot commit to. Do not retry or work around it: log an
@@ -1328,7 +1328,9 @@ writes. Then, by its exit:
 - exit 0: `gh pr ready <n>`, then `gh pr merge <n> --<method> --match-head-commit <pin>`, adding
   `--admin` when `admin` is true (the pin stays with `--admin` too), and adding
   `--subject "<subject>" --body-file <path>` exactly when the script printed the `subject: <subject>`
-  and `body-file: <path>` lines, taken from those lines. With `squash` or `merge` it prints both, and
+  and `body-file: <path>` lines, taken from those lines. Pass the subject to the shell
+  single-quoted, writing each `'` in it as `'\''`, so backticks, `$`, and `"` in a title reach gh
+  as text. With `squash` or `merge` it prints both, and
   no merge with those methods runs without them; with `rebase` it prints neither, so each commit
   keeps its own message. After the merge call, whether it succeeded or failed, and also when the
   script printed a body file but no merge call ran (a failed or denied `gh pr ready`), run

@@ -3,11 +3,12 @@ import json
 import os
 import re
 import shlex
+import shutil
 import stat
 import unittest
 
 from fixture import PLUGIN_ROOT, ScratchCase
-from test_manage_next_calls import manage_sections, norm
+from test_manage_next_calls import manage_sections, norm, tech_lead_sections
 
 REPO = "github.com/owner/repo"
 TITLE = "chore: squash commits carry a context body"
@@ -33,6 +34,7 @@ class MergeMessageCase(ScratchCase):
         self.calls = os.path.join(self.s.root, "gh-calls")
         self.view = os.path.join(self.s.root, "gh-view.json")
         self.reports = os.path.join(self.s.project, "reports")
+        self.script = "scripts/merge-message.sh"
         os.makedirs(self.reports)
         os.makedirs(os.path.join(self.s.project, "tickets"))
         with open(os.path.join(self.s.project, "PROJECT.md"), "w") as f:
@@ -73,8 +75,7 @@ class MergeMessageCase(ScratchCase):
         return sorted(glob.glob(os.path.join(self.reports, f"pr-{pr}-merge-body-*.md")))
 
     def prepare(self, method="squash", *trailer, pr="12"):
-        return self.s.run("scripts/merge-message.sh", "prepare", REPO, pr, self.s.project, method,
-                          *trailer)
+        return self.s.run(self.script, "prepare", REPO, pr, self.s.project, method, *trailer)
 
     def prepared(self, *trailer, method="squash"):
         """Runs a prepare expected to pass; returns (stdout lines, body file lines)."""
@@ -160,6 +161,7 @@ class BodyContentTest(MergeMessageCase):
             ("q-number", ["Q108"], "Source: owner answer"),
             ("owner", ["owner said so"], "Source: owner answer"),
             ("implementer", ["implementer report"], "Source: review follow-up"),
+            ("review", ["review note on the PR"], "Source: review follow-up"),
             ("upper case word", ["DESIGN doc"], "Source: design"),
             ("lower case rca", ["the rca found it"], "Source: RCA"),
             ("reviewer", ["a reviewer comment"], None),
@@ -235,19 +237,34 @@ class PrepareFailureTest(MergeMessageCase):
         self.addCleanup(os.chmod, self.reports, 0o755)
         self.assertFalse(os.access(self.reports, access))
 
+    def full_device_body(self):
+        """Runs a copy of the script whose next.sh names a body file that opens but cannot be written."""
+        scripts = os.path.join(self.s.root, "scripts-copy")
+        os.makedirs(scripts)
+        self.script = shutil.copy(os.path.join(PLUGIN_ROOT, self.script), scripts)
+        body = os.path.join(self.reports, "pr-12-merge-body-1.md")
+        os.symlink("/dev/full", body)
+        with open(os.path.join(scripts, "next.sh"), "w") as f:
+            f.write("echo %s\n" % shlex.quote(body))
+        self.assertEqual(self.bodies(), [body])
+
     def test_failures_exit_1_and_leave_no_body_file(self):
         cases = [
-            ("PR read", lambda: self.stub_gh(code=1)),
-            ("title check", lambda: self.stub_gh(title="")),
-            ("project profile read", lambda: os.remove(os.path.join(self.s.project, "PROJECT.md"))),
-            ("graph row lookup", lambda: self.graph([("ENG-091", "none", "13", "tickets/x.md")])),
-            ("ticket read", lambda: self.graph([("ENG-091", "none", "12", "tickets/ENG-091-gone.md")])),
-            ("merge risk read", lambda: self.stub_gh(body=pr_body(risk="low risk"))),
-            ("counter call", lambda: self.chmod_reports(0o300, os.R_OK)),
-            ("write", lambda: self.chmod_reports(0o500, os.W_OK)),
+            ("PR read", "PR read", lambda: self.stub_gh(code=1)),
+            ("title check", "title check", lambda: self.stub_gh(title="")),
+            ("project profile read", "project profile read",
+             lambda: os.remove(os.path.join(self.s.project, "PROJECT.md"))),
+            ("graph row lookup", "graph row lookup",
+             lambda: self.graph([("ENG-091", "none", "13", "tickets/x.md")])),
+            ("ticket read", "ticket read",
+             lambda: self.graph([("ENG-091", "none", "12", "tickets/ENG-091-gone.md")])),
+            ("merge risk read", "merge risk read", lambda: self.stub_gh(body=pr_body(risk="low risk"))),
+            ("counter call", "counter call", lambda: self.chmod_reports(0o300, os.R_OK)),
+            ("unwritable reports", "write", lambda: self.chmod_reports(0o500, os.W_OK)),
+            ("partial write", "write", self.full_device_body),
         ]
-        for step, breaks in cases:
-            with self.subTest(step):
+        for name, step, breaks in cases:
+            with self.subTest(name):
                 self.setUp()
                 breaks()
                 done = self.prepare()
@@ -342,6 +359,18 @@ PROSE = [
      "detail", "a preparation failure logs merge-failed"),
     ("When the permission check denies `merge-message.sh`, `gh pr ready`, `gh pr merge`",
      "the permission paragraph names merge-message.sh"),
+    ("taken from those lines. Pass the subject to the shell single-quoted, writing each `'` in it as "
+     "`'\\''`, so backticks, `$`, and `\"` in a title reach gh as text.",
+     "the merge subject is passed single-quoted"),
+]
+TECH_LEAD = "## No blockers or untested hotspots: open the stacked drafts"
+TECH_LEAD_PROSE = [
+    ("--title \"<PR title>\" --body \"\"` bottom up. Pass the title to the shell single-quoted, "
+     "writing each `'` in it as `'\\''`, so backticks, `$`, and `\"` in a title reach gh as text.",
+     "the gh pr create title is passed single-quoted"),
+    ("Pass the title to the shell single-quoted (`-f title='<PR title>'`), writing each `'` in it as "
+     "`'\\''`, so backticks, `$`, and `\"` in a title reach gh as text.",
+     "the PATCH title is passed single-quoted"),
 ]
 
 
@@ -375,6 +404,13 @@ class AutoMergeProseTest(unittest.TestCase):
         self.assertIn("prepare comes before gh pr ready", prose_problems(ready_first))
         clean_first = norm(CLEAN) + " " + section.replace(norm(CLEAN), "")
         self.assertIn("clean follows gh pr merge", prose_problems(clean_first))
+
+
+class TechLeadTitleQuotingTest(unittest.TestCase):
+    def test_each_title_call_states_single_quoting(self):
+        section = tech_lead_sections()[TECH_LEAD]
+        missing = [why for text, why in TECH_LEAD_PROSE if norm(text) not in section]
+        self.assertEqual(missing, [])
 
 
 class MergeMessageAllowTest(ScratchCase):

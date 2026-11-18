@@ -13,12 +13,12 @@
   it up, and `/code-factory:upgrade`'s permissions check now looks it up.
 - PR titles carry a type badge (`feat:`, `fix:`, `chore:`, `docs:`, the highest ticket type for a
   mixed PR): tech-lead sets the title with `gh pr create --title ... --body ""` and rewrites it as a
-  raw `-f title=` field in an update's body PATCH. New `scripts/merge-message.sh prepare` writes a
+  raw `-f title=` field in an update's body PATCH, passing the title single-quoted. New `scripts/merge-message.sh prepare` writes a
   `squash` or `merge` auto-merge's commit body (Summary lines with references, ids, and factory paths
   dropped, `Source:` kinds, `Merge risk:`, `Pipeline:`, the co-author trailer; CRLF bodies read too)
   to `reports/pr-<n>-merge-body-<k>.md` and prints the subject (the PR title as read, no ` (#<n>)`)
-  and the file; Auto-merge runs it before `gh pr ready`, passes `--subject` and `--body-file` exactly
-  when printed (`rebase` prints nothing), and removes the file with `merge-message.sh clean` after the
+  and the file; Auto-merge runs it before `gh pr ready`, passes `--subject` (single-quoted) and `--body-file`
+  exactly when printed (`rebase` prints nothing), and removes the file with `merge-message.sh clean` after the
   merge call or a failed `gh pr ready`. A preparation failure runs neither call and logs a
   `merge-failed` decline. `allow.sh` always allows the script; upgrade's permissions check and init
   name it. manage.md Stale PR body now names tech-lead's step 3.

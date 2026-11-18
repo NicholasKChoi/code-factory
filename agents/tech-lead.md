@@ -128,7 +128,9 @@ its old head. "no PRs opened" covers that.
    the pushed head as `origin/<branch>` for the next sync.
 4. New tasks only:
    `gh pr create --draft --base <dependency branch or baseBranch> --head <branch> --title "<PR title>" --body ""`
-   bottom up. An update task gets no `gh pr create`; it keeps its PR. A new task never stacks on a
+   bottom up. Pass the title to the shell single-quoted, writing each `'` in it as `'\''`, so
+   backticks, `$`, and `"` in a title reach gh as text.
+   An update task gets no `gh pr create`; it keeps its PR. A new task never stacks on a
    base-only branch (the manager batches it only when its dependencies are in the batch or
    integrated).
 5. Set every body with `gh api --hostname <host> -X PATCH repos/<repo>/pulls/<n> -F body=@<file>`
@@ -137,7 +139,9 @@ its old head. "no PRs opened" covers that.
    stack footer included, is regenerated, and nothing is kept from the old body, owner edits
    included. An update's PATCH also carries `-f title="<PR title>"`, in the same call as the body, a
    raw string field so gh does not read a title starting with `@` as a file; a change in the PR's
-   ticket types thus reaches the title. A new task's PATCH sets the body only, its title having been
+   ticket types thus reaches the title. Pass the title to the shell single-quoted
+   (`-f title='<PR title>'`), writing each `'` in it as `'\''`, so backticks, `$`, and `"` in a title
+   reach gh as text. A new task's PATCH sets the body only, its title having been
    set at `gh pr create` (with `--body ""`, since gh run without a terminal needs both flags).
 
    **PR title**: `<badge> <text>`. The badge comes from the ticket's `Type`: Feature `feat:`, Bug
