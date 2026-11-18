@@ -101,17 +101,11 @@ its old head. "no PRs opened" covers that.
    force-pushes (`--force-with-lease`). A push rejected as non-fast-forward, for a new or an update
    task, stops the batch: push nothing further and open no PRs. Before reporting, rewrite the body
    of each update PR this run already pushed, whole and from the current diff, by step 5's rule
-   (Merge risk, Review focus, and the step 6 stack footer regenerated) and with step 5's `gh api`
-   PATCH. A new-task branch pushed earlier has no PR and gets no body; a base-only branch was not
-   pushed and its PR is not touched. When a PATCH fails, save that body to
-   the path `bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" report pr-<PR number> stale-body`
-   prints, `$PROJECT_DIR/reports/pr-<PR number>-stale-body-<k>.md` with `<k>` the shared report counter
-   (the file lives outside the scratch, which you remove). When that call exits non-zero or prints no
-   path, write no file and report the failed PATCH with the call's exit. The saved file's first line is
-   `<!-- stale-body head: <SHA> -->`, `<SHA>` the full SHA this run pushed for that PR, the head the
-   body was written for; the rest of the file is the complete body. The comment line is not part of
-   the Merge risk or Review focus content; GitHub does not render it when the file is applied as the
-   body. Then report
+   (Merge risk, Review focus, and the step 6 stack footer regenerated) and with step 5's `pr.sh body`
+   call. A new-task branch pushed earlier has no PR and gets no body; a base-only branch was not
+   pushed and its PR is not touched. On a failed PATCH, `pr.sh body` saves the body as a stale-body
+   file for the manager to retry (exit 3) or reports it unsaved with the `next.sh` exit (exit 4).
+   Then report
    `NEEDS HUMAN REVIEW - no PRs opened` with the branch and git's message, plus each branch this run
    already pushed, with the SHA pushed, whether it was new or update, and for each update whether its body was
    rewritten or the rewrite failed, with the saved file or, when no file was saved, that it was not
@@ -126,31 +120,24 @@ its old head. "no PRs opened" covers that.
    last sync; a later move reaches you as a non-fast-forward rejection, the human-stop above. After
    you return, the manager runs `checkout.sh task` on each task you pushed, so its task checkout holds
    the pushed head as `origin/<branch>` for the next sync.
-4. New tasks only:
-   `gh pr create --draft --base <dependency branch or baseBranch> --head <branch> --title "<PR title>" --body ""`
-   bottom up. Pass the title to the shell single-quoted, writing each `'` in it as `'\''`, so
-   backticks, `$`, and `"` in a title reach gh as text.
-   An update task gets no `gh pr create`; it keeps its PR. A new task never stacks on a
+4. New tasks only, bottom up:
+   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/pr.sh create <host>/<repo> "$PROJECT_DIR" <dependency branch or baseBranch> <branch> <task ids>`
+   (host and repo from `REPO.md`). It sets the PR title (below), opens the draft, and prints
+   `created #<n> <url>`; on exit 1 report its `failed:` line and open nothing above that task.
+   An update task gets no `pr.sh create`; it keeps its PR. A new task never stacks on a
    base-only branch (the manager batches it only when its dependencies are in the batch or
    integrated).
-5. Set every body with `gh api --hostname <host> -X PATCH repos/<repo>/pulls/<n> -F body=@<file>`
-   (host and repo from `REPO.md`) once the number is known. For an update,
-   the body is rewritten whole from the current diff: every section of the template below,
-   stack footer included, is regenerated, and nothing is kept from the old body, owner edits
-   included. An update's PATCH also carries `-f title="<PR title>"`, in the same call as the body, a
-   raw string field so gh does not read a title starting with `@` as a file; a change in the PR's
-   ticket types thus reaches the title. Pass the title to the shell single-quoted
-   (`-f title='<PR title>'`), writing each `'` in it as `'\''`, so backticks, `$`, and `"` in a title
-   reach gh as text. A new task's PATCH sets the body only, its title having been
-   set at `gh pr create` (with `--body ""`, since gh run without a terminal needs both flags).
+5. Write each body to a file in your scratch, then set it once the number is known with
+   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/pr.sh body <host>/<repo> "$PROJECT_DIR" <n> <body file> <pushed head SHA> [<task ids>]`.
+   Pass the task ids for an update, so its title is rewritten from the current ticket types in the
+   same call; pass none for a new task, whose title `pr.sh create` set. For an update, the body is
+   rewritten whole from the current diff: every section of the template below, stack footer
+   included, is regenerated, and nothing is kept from the old body, owner edits included. Exit 3 or 4
+   is a failed PATCH: report the script's line.
 
-   **PR title**: `<badge> <text>`. The badge comes from the ticket's `Type`: Feature `feat:`, Bug
-   `fix:`, Chore `chore:`, Docs `docs:`. A PR whose tickets differ in type uses the highest, in the
-   order feat > fix > chore > docs. The text is the ticket's title, its `# <id>: <title>` heading with
-   the id and the colon removed; for a multi-ticket PR it is the title of the highest-type ticket, the
-   first in graph order on a tie. The title carries no ticket id, milestone id, or `#<n>`.
-   When step 3's rewrite PATCH fails, the stale-body file it saves holds the body only; the title
-   needs no separate save.
+   **PR title**: `pr.sh` computes it; its header states the rule (a `feat:`/`fix:`/`chore:`/`docs:`
+   badge from the ticket Types, the highest for a mixed PR, the ticket's title, no ids). Never write a
+   title yourself.
 6. Write the stack footer below into each PR body you write or edit. It lists every open PR in that
    PR's dependency stack, read from the graph rows (the `pr` cells of the task's dependency chain and
    of the tasks stacked on it), not only the PRs of this batch. The marker text in

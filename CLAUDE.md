@@ -14,6 +14,10 @@
   migration in `migrations/` and bump `stateVersion` in `templates/REPO.md` (commands/upgrade.md,
   Writing a migration).
 - Add each change to `## Unreleased` in `CHANGELOG.md`.
+- Never write a test that asserts wording in a command, agent, or pipeline file. When a prompt step is
+  mechanical enough to need a test (file bookkeeping, a fixed decision table, a command sequence),
+  move it into a script under `scripts/` with a header that states its contract, test the script,
+  and have the prompt call it.
 - Refer to plugin files as `${CLAUDE_PLUGIN_ROOT}/...` in commands and agents, never by absolute path.
 - Plugin fixes often start from a session in another repo. Transcripts live at
   `~/.claude/projects/<dir>/<session-id>.jsonl`; extract the user and assistant turns with a script

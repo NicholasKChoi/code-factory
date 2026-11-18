@@ -349,7 +349,7 @@ When `run`, `drive`, or `babysit` returns to the user, end the mode in this orde
 step writes is in the commit:
 
 1. The closing board check (Question board).
-2. The run-log sweep for deleted stale-body files (Stale PR body, Batch gate).
+2. `stale-body.sh sweep` (Stale PR body, Batch gate).
 3. Build the message from the run log, not from memory, so it covers every pass of the session.
 4. In a drive pass with `questionBoard` true, file the handoff items (Mode: `drive`, Handoffs) for the
    message's Needs you list, skipping any the closing board check routed or `$B list` shows open.
@@ -371,12 +371,12 @@ Use these sections in the message, in this order, and omit a section that would 
 1. **Headline**: one sentence on where things stand and whether the user is needed.
 2. **Needs you**: numbered, most urgent first. Each item names the PR or task, the decision or action,
    and where to do it. With nothing open, write "Nothing." A stale-body `needs-you:` line is listed
-   only while open per the open rule in Stale PR body (Batch gate), after that sweep. For Auto-merge
+   only while `stale-body.sh open` prints it, after that sweep. For Auto-merge
    decline lines (`not auto-merged:`), each PR's latest one across every run log of the project is
    listed, once, and only while the PR is open, judged after the session's last reconcile with no new
    `gh` call:
    - not open: its task row is `integrated`, whatever any run log says; or a run log holds, later than
-     that decline line ("later" as in the open rule), a `resolved: PR #<n> <file> (merged)` or
+     that decline line (further down the same log, or in a log whose name sorts after it), a `resolved: PR #<n> <file> (merged)` or
      `resolved: PR #<n> <file> (closed)` line for the PR. No other log line counts as a merge or close
      record.
    - open: any other case, including a row still `in_review` or `awaiting_merge`, a reopened PR
@@ -1027,7 +1027,7 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
    conditions, reading the evidence for a PR opened in an earlier pass from:
    - merge risk: the tech-lead merge risk in the PR body;
    - gates and human-stops: the row's status, the ticket, and the project's run logs
-     (`reports/run-*.md`), with open `needs-you:` lines judged per the open rule (Stale PR body) and
+     (`reports/run-*.md`), with open stale-body `needs-you:` lines as `stale-body.sh open` prints them and
      decline lines never open (Auto-merge, Decline line);
    - stale body: the Stale PR body check point Auto-merge already includes;
    - stack: a standalone or docs PR never stacks (Graph), so it bases on the base branch with
@@ -1255,8 +1255,7 @@ help either.
    its rewrite failed: record each pushed update's SHA as its PR's
    `headSha`, set those tasks `in_review`, start babysitting at the lowest of them if `babysit` is
    true, and rebase the open PRs above it (Rebases); each update whose rewrite failed with a saved
-   file is handled by Stale PR body (below), first retry now, and each one tech-lead reports as not
-   saved gets the unsaved line (Stale PR body), logged when tech-lead returns; a pushed new branch has no PR yet and stays
+   file or not saved goes through Stale PR body (below) when tech-lead returns; a pushed new branch has no PR yet and stays
    `tested`. Both stops cover batch members only: a task skipped in step 1 is already `in_review`
    and stays so.
    **Record origin's tip**: after recording the pushed heads on either path (no blockers, or a
@@ -1287,75 +1286,30 @@ rewrite of the PR's branch (Rebases). When it is absent for an open PR, fill it 
 not itself a batch candidate. Never fill it for a merged PR. The row's `branchTip` cannot stand in for
 it: simplify's new tips are recorded there before any push. Babysit's expected head SHA is this value.
 
-**Stale PR body**: a file `$PROJECT_DIR/reports/pr-<n>-stale-body-<k>.md` whose PR `<n>` is still
-open is an open stale-body item: that PR's body does not match its head. Tech-lead saves one when a
-body rewrite fails on a non-fast-forward stop (step 3) and its `next.sh report` call prints a path;
-`<k>` is the report counter shared with the PR's other reports, so it need not start at 1 or be
-consecutive. For a saved rewrite the file, not a run-log line, is the record, so the item holds
-across run logs and sessions; a file whose PR is merged or closed is no item. A failed rewrite
-tech-lead reports as not saved has no file; its record is the unsaved line (below).
-Check the item at each of these points: when tech-lead returns with a failed rewrite; each time you
-enter the Batch gate, before step 1, whether or not any such file is present (the checks below run
-for every file present, and the run-log sweep below runs either way); and whenever Auto-merge considers
-that PR, which covers babysit GREEN. At each, first read the PR's state and head
-(`gh pr view <n> --json state,headRefOid`). Merged or closed: close the item and send no PATCH. Open:
-when the PR has more than one file, keep the highest `<k>` and delete the rest. Then compare the SHA
-in the kept file's first line, `<!-- stale-body head: <SHA> -->` (tech-lead.md, the failed-PATCH
-save), with `headRefOid`:
+**Stale PR body**: when tech-lead's `pr.sh body` cannot rewrite a PR body, it saves the body as
+`$PROJECT_DIR/reports/pr-<n>-stale-body-<k>.md` with the head it was written for, or reports it
+unsaved. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/stale-body.sh"` keeps every record of these: the files,
+and the `needs-you:` and `resolved:` lines in the run logs. Its header is the contract. Never delete
+such a file, PATCH a body, or write one of those lines yourself. `<log>` below is the current run
+log; the script appends its lines there.
 
-- Equal: PATCH the body from the file once:
-  `gh api --hostname <host> -X PATCH repos/<repo>/pulls/<n> -F body=@<file>` (host and repo from
-  `REPO.md`). Success closes the item. A failed retry keeps the file, so the next check point retries
-  it, and logs `needs-you: PR #<n> body retry failed for <file>: <that command>` under the
-  once-per-file rule below.
-- Different, or the first line is not in that form (no recorded SHA): send no PATCH and leave the
-  file in place; it stays the open item, so Auto-merge does not merge the PR. The file is never
-  applied to a head it was not written for. Log
-  `needs-you: PR #<n> head moved after <file> was written; replace the PR body by hand with one written for the current head, then delete <file>`
-  under the same once-per-file rule. The owner's route out is that
-  line: once the file is gone, the next check point or the Final summary logs its `resolved:` line. A later tech-lead update run
-  for the PR (Batch gate step 1: the task `tested` again with a branch tip that differs from the
-  recorded head) also closes it, by the rewrite rule below; the manager does not start one for this.
+- **Tech-lead returns**: for each update PR it reports rewritten, `stale-body.sh resolve
+  "$PROJECT_DIR" <log> <n> rewritten`; reported saved, `resolve ... <n> superseded`; reported
+  unsaved, `stale-body.sh unsaved "$PROJECT_DIR" <log> <n> <next.sh exit>`. Then
+  `stale-body.sh check <host>/<repo> "$PROJECT_DIR" <log> <n>...` for the PRs it reported failed.
+- **Batch gate entry**, before step 1: `stale-body.sh check <host>/<repo> "$PROJECT_DIR" <log>`, which
+  checks every PR with an item.
+- **Auto-merge** considering a PR, babysit GREEN included: `stale-body.sh check <host>/<repo>
+  "$PROJECT_DIR" <log> <n>`. An `open #<n> stale-body` line in its output fails the `stale-body`
+  condition; `open #<n> unsaved` fails `gate`.
+- **Final summary**, after the closing board check and before Needs you is built:
+  `stale-body.sh sweep "$PROJECT_DIR" <log>`, then `stale-body.sh open "$PROJECT_DIR"` prints the open
+  lines Needs you lists.
+- **Owner replaced a body** (said in a message or a board answer): `stale-body.sh resolve
+  "$PROJECT_DIR" <log> <n> replaced`.
 
-`<file>` in the `needs-you:` and `resolved:` lines is the path relative to `$PROJECT_DIR`, `reports/pr-<n>-stale-body-<k>.md`.
-A later tech-lead report that states the PR's body was rewritten (a normal-path update or a
-non-fast-forward stop) also closes the item, and the file is not applied; a later tech-lead run that
-saves a new file for the PR supersedes the older ones, which are deleted.
-
-Closing, and deleting a superseded file, means deleting the file by exact path (when it is still
-there) and appending to the current run log, for each such file, one line in this form:
-`resolved: PR #<n> <file> (<retried | merged | closed | rewritten | superseded | deleted by owner>)`.
-At each check point, and once more in the Final summary after the closing board check and before
-Needs you is built, also read every run log of the project for stale-body `needs-you:` lines that
-are still open: each one whose file no longer exists gets its `resolved:` line then (`deleted by
-owner` when no other closure applies). An `unsaved` line (below) never has a file, so the sweep
-skips `unsaved` lines and never closes one as `deleted by owner`. The Final summary runs only this
-sweep: it reads no PR, retries no PATCH, deletes no file, and logs no `needs-you:` line.
-
-**Unsaved rewrite**: for each update tech-lead reports with a failed rewrite that was not saved,
-log, under the once-per-file rule with the literal record key `unsaved` as the file,
-`needs-you: PR #<n> body rewrite unsaved (next.sh exit <code>): replace the PR body by hand with one written for the current head, then tell the manager`.
-While open (open rule, below) it goes under Needs you and blocks Auto-merge, decline class `gate`.
-Its closing line is `resolved: PR #<n> unsaved (<rewritten | superseded | merged | closed | replaced by owner>)`,
-logged when: a later tech-lead report states the PR's body was rewritten (`rewritten`); a later
-tech-lead run saves a stale-body file for the PR (`superseded`; the file then is the item); the PR
-read below finds it merged or closed (`merged`, `closed`); or the owner says, in a message or a board
-answer, that the body was replaced (`replaced by owner`). At each check point above, the Batch gate
-entry included and with or without any stale-body file present, read
-`gh pr view <n> --json state` for each PR with an open `unsaved` line, and close it `merged` or
-`closed` when the PR is, with no PATCH. The Final summary does not run this read, so a merge or close
-shows at the next check point or Auto-merge consideration.
-
-Open rule: a stale-body `needs-you:` line (retry failed, head moved, or unsaved) is open until a
-later `resolved: PR #<n> <file>` line for the same PR and file (`unsaved` for an unsaved line) exists in any of
-`$PROJECT_DIR/reports/run-*.md`, all of them, not only the current one. Later means further down the
-same log, or in a log created after it. An open line goes under Needs you and blocks Auto-merge; a
-resolved one does neither.
-
-Once-per-file rule: log a retry-failed, head-moved, or unsaved line for a PR and file only when no run log of the
-project holds an open line of that kind for that PR and file; otherwise log nothing, so later check
-points, passes, and sessions add no duplicate while the file stays. A failure after a `resolved:` line
-(a new file, or a new failure of a file after a closure) logs a new line.
+A head-moved item clears only when the owner deletes its file (the next check or sweep resolves it)
+or a later tech-lead update rewrites the body; the manager does not start one for this.
 
 ### Auto-merge
 
@@ -1369,9 +1323,9 @@ when all of these hold:
 - the merge risk the tech-lead wrote in its body is at or below `maxMergeRisk` (low < medium < high);
   the ticket's risk tier does not count;
 - every gate passed it (review, acceptance-test or a logged skip, suite, tech-lead with no blockers),
-  and no human-stop or `needs-you:` line is open on it (a stale-body `needs-you:` line is open per
-  the open rule in Stale PR body, Batch gate; a `not auto-merged:` decline line, below, is never open);
-- no stale-body file exists for it after the retry Stale PR body (Batch gate) requires here;
+  and no human-stop or `needs-you:` line is open on it (a stale-body `needs-you:` line is open while
+  `stale-body.sh open` prints it; a `not auto-merged:` decline line, below, is never open);
+- no stale-body file exists for it after its `stale-body.sh check` (Stale PR body, Batch gate);
 - every PR below it in the stack is merged;
 - with `requireChecks` true, `ci-wait.sh` exited 0 on its current head.
 
@@ -1456,7 +1410,7 @@ apply, the class is the first in this order, which follows the conditions above:
 Repeat rule: two reasons are the same when their class is the same; the head SHA, a duration or
 bound, an exit code, and the detail's wording are ignored, so a push alone is not a new reason. Log a
 decline line for a PR only when the latest decline line for that PR in any run log of the project
-(`$PROJECT_DIR/reports/run-*.md`, "later" as in the open rule, Stale PR body) has a different class,
+(`$PROJECT_DIR/reports/run-*.md`, read in name order) has a different class,
 or none exists; a decline line whose class cannot be read counts as a different class. A
 `resolved: PR #<n> <file> (merged)` or `(closed)` line for the PR later than its latest decline line
 counts as none existing, so a PR closed and reopened logs a line on its first decline after the
@@ -1466,7 +1420,7 @@ reopen even with the class unchanged. Whether a decline becomes a handoff item i
 When the permission check denies `merge.sh` or `checks-evidence.sh`, stop merging, log an `issue:`, and
 put under Needs you (a handoff item in a drive pass) the command that allows them (plain `allow.sh` grants the `checks-evidence.sh` rule; `--with-merge` adds `merge.sh`), to run in a normal
 shell: `bash ${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh --with-merge [--user] <code repo>`. Name the PRs
-that qualified. When the tech-lead, rebase, babysitter, or debugger agent reports `gh pr create` or `push.sh` denied, or the debug pipeline's own `push.sh` call is denied, do the same with `--with-prs`, which allows both.
+that qualified. When the tech-lead, rebase, babysitter, or debugger agent reports `pr.sh` or `push.sh` denied, or the debug pipeline's own `push.sh` call is denied, do the same with `--with-prs`, which allows both.
 
 ### Rebases
 

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Tech-lead opens PRs and sets their bodies through `pr.sh`: `pr.sh title` computes the badge and
+  title from the tickets, `pr.sh create` opens the draft, and `pr.sh body` PATCHes the body (and an
+  update's title), saving a stale-body file itself when the PATCH fails. The manager's stale-body
+  bookkeeping (retry, head-moved and unsaved lines, the open rule, the owner-deleted sweep) moves into
+  `stale-body.sh` (`check`, `sweep`, `resolve`, `unsaved`, `open`). `allow.sh` grants `stale-body.sh`
+  always and `pr.sh` under `--with-prs`, in place of `gh pr create`; rerun it.
+- `CLAUDE.md`: never test prompt wording; move a mechanical step into a tested script instead.
+
 - Removed the acceptance tests that pinned sentences in `manage.md` and `tech-lead.md` (and two that
   pinned CHANGELOG text). A step that needs a test belongs in a script with a tested header; the
   scans that check every prompt command (allow-rule coverage, `git fetch` flags) stay.

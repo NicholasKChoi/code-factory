@@ -2042,7 +2042,7 @@ class InstallDocsTest(CheckoutCase):
 
     def test_allow_with_prs_and_merge_adds_gh_rules_once(self):
         settings = os.path.join(self.s.code, ".claude", "settings.local.json")
-        gh_rules = ["Bash(gh pr create *)",
+        gh_rules = ["Bash(bash %s/scripts/pr.sh *)" % os.path.realpath(PLUGIN_ROOT),
                     "Bash(bash %s/scripts/merge.sh *)" % os.path.realpath(PLUGIN_ROOT)]
         first = self.s.run("scripts/allow.sh", "--with-merge", "--with-prs", self.s.code,
                            check=True).stdout
