@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The mutation check in the implementer and acceptance-test agents, and `references/common.md` Tests,
+  takes each table-test row, each case a test name claims, and each assertion as its own unit, not the
+  whole test. A break must fail on that unit's own check, an assertion no break can fail is deleted,
+  and the report's "Mutation checks" line lists the break per row or claimed case.
 - `scripts/discovery.sh uncovered <state dir> [<above>]` lists the open GitHub issues above a number
   that no BACKLOG.md line, ticket, or board item names as `#<n>`. The standalone scanner now takes its
   issues from it instead of judging coverage itself, so an issue named only in an earlier discovery
