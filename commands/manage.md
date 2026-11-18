@@ -211,10 +211,33 @@ changes per pipeline.
 
 ### Backlog intake
 
-`$FACTORY_DIR/BACKLOG.md` holds work no ticket covers, one bullet per item. When an agent reports
+`$FACTORY_DIR/BACKLOG.md` holds work no ticket has taken up, one bullet per item. When an agent reports
 out-of-scope findings (a bug, missing test, or follow-up outside its ticket), append each one there
-as a bullet with the file, the evidence, and the reporting ticket, unless a ticket or backlog bullet
-already covers it.
+as a bullet with the file, the evidence, and the reporting ticket, unless the finding matches an
+existing item.
+
+A finding matches an item by file and symbol, never by wording or title similarity alone. The items
+compared are BACKLOG.md bullets, open tickets (a row in a project's `TASK-GRAPH.md` that is not
+`integrated`, `superseded`, or `discarded`), and open board items, the last only when `PROJECT.md`
+`questionBoard` is true. The text compared is the whole bullet; a ticket's title and Scope section; a
+board item's title and body. A symbol is a function, type, constant, command, or flag named with its
+file. A finding naming several files, or an item naming several, is compared file by file, and a match
+on any one file is a match.
+
+- Same file and at least one shared symbol (several symbols on either side are fine): match.
+- Same file, both name symbols, none in common: no match, filed.
+- The finding names a symbol in a file and the item names only that file: no match, filed.
+- The finding names only a file and the item names that file plus a symbol in it: no match, filed.
+- Both name only the same file, neither a symbol in it: match.
+- No shared file and no shared identifier: no match, filed.
+- The finding names an external identifier (a GitHub issue number, a CI run URL, or a dependency alert
+  id) and the item names the same one (a bullet or ticket in its text or `Source`; a board item in its
+  title or body): match, whatever files either names.
+- The finding names no file and no such identifier (a milestone idea, say): no match, always filed.
+
+On a match, write no new bullet. When the match is a BACKLOG.md bullet and the finding carries evidence
+the bullet lacks (another reporting ticket, another file or symbol), add that evidence to the bullet.
+When the match is a ticket or board item, skip the finding and edit neither.
 
 A tag assigns an item to a pipeline: `(milestone)`, `(standalone bug)`, `(standalone chore)`,
 `(debug)`, or `(docs)`, written at the start of the bullet; a tag elsewhere in its first line counts too. Each
