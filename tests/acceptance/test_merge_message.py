@@ -363,6 +363,42 @@ PROSE = [
      "`'\\''`, so backticks, `$`, and `\"` in a title reach gh as text.",
      "the merge subject is passed single-quoted"),
 ]
+RUN = "## Mode: `run`"
+STEP_ONE = "1. spec-gate on"
+# (phrase step 0 of Mode: run must hold, what breaks without it)
+RECONCILE_CLEAN = [
+    ("For each PR the read reports merged, also run `" + CLEAN + "`",
+     "reconcile runs clean for each merged PR"),
+    ("A non-zero `clean` exit logs an `issue:` line naming the path it printed and changes no "
+     "reconcile outcome", "a failed clean logs an issue and changes no outcome"),
+]
+
+
+def reconcile_problems(section):
+    step_one = section.find(STEP_ONE)
+    step_zero = section[:step_one] if step_one >= 0 else ""
+    return [why for text, why in RECONCILE_CLEAN if norm(text) not in step_zero]
+
+
+class ReconcileCleanProseTest(unittest.TestCase):
+    def test_run_step_zero_cleans_each_merged_pr(self):
+        self.assertEqual(reconcile_problems(manage_sections()[RUN]), [])
+
+    def test_each_dropped_phrase_is_missing(self):
+        section = manage_sections()[RUN]
+        for text, why in RECONCILE_CLEAN:
+            with self.subTest(why):
+                self.assertIn(norm(text), section)
+                self.assertEqual(reconcile_problems(section.replace(norm(text), "")), [why])
+
+    def test_an_instruction_after_step_one_is_not_in_step_zero(self):
+        section = manage_sections()[RUN]
+        for text, why in RECONCILE_CLEAN:
+            with self.subTest(why):
+                moved = section.replace(norm(text), "") + " " + norm(text)
+                self.assertEqual(reconcile_problems(moved), [why])
+
+
 TECH_LEAD = "## No blockers or untested hotspots: open the stacked drafts"
 TECH_LEAD_PROSE = [
     ("--title \"<PR title>\" --body \"\"` bottom up. Pass the title to the shell single-quoted, "
