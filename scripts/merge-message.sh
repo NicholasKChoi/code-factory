@@ -82,10 +82,11 @@ view=$(gh pr view "$pr" --repo "$repo" --json title,body)
 code=$?
 ((code == 0)) || fail "PR read" "gh pr view exited $code"
 
-body=$(python3 - "$view" "$project" "$pr" "$trailer" <<'PY'
+IFS= read -r -d '' prog <<'PY'
 import json, os, re, sys
 
-view, project, pr, trailer = sys.argv[1:5]
+project, pr, trailer = sys.argv[1:4]
+sys.stdout.reconfigure(encoding="utf-8")
 STATE_FILES = ("REPO.md", "CONTEXT.md", "INVARIANTS.md", "LESSONS.md", "BACKLOG.md",
                "spec-checklist.md", "PROJECT.md", "MILESTONES.md", "TASK-GRAPH.md",
                "checkpoint.json")
@@ -133,9 +134,9 @@ def field(text, name):
 
 
 try:
-    data = json.loads(view)
+    data = json.loads(sys.stdin.buffer.read().decode("utf-8"))
     title, pr_body = data["title"], data.get("body") or ""
-except (ValueError, KeyError, TypeError):
+except (OSError, ValueError, KeyError, TypeError):
     fail("PR read", "gh pr view returned no JSON title")
 title = " ".join(str(title or "").splitlines())
 if not title.strip():
@@ -198,7 +199,9 @@ if trailer:
 print(title)
 print("\n".join(out))
 PY
-)
+
+# The JSON goes over stdin: one argument is capped at 128 KiB, a PR body can be larger.
+body=$(printf '%s' "$view" | python3 -c "$prog" "$project" "$pr" "$trailer")
 code=$?
 if ((code != 0)); then
   [[ $body == "#$pr: "* ]] && { echo "$body"; exit 1; }
