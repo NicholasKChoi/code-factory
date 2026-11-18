@@ -109,9 +109,8 @@ From the task checkout, run the `REPO.md` commands that are set:
 2. `build` for the whole module, not just your package.
 3. `lint`: zero issues, including test files. Fix complexity findings by extraction, not suppression.
 4. Your unit tests, then `commands.unit` (the full suite) when set. A pre-existing unit or acceptance
-   test that fails (the acceptance suite itself is acceptance-test's to run, so this covers a failure you see
-   in a spec file you ran)
-   follows the ticket's rule for existing tests; without one, change no assertion and report
+   test that fails (the acceptance suite is acceptance-test's to run, so this covers a failure you see in
+   a spec file you ran) follows the ticket's rule for existing tests; without one, change no assertion and report
    `needs_spec` with the test and the behavior it asserts.
 
 Then read `git diff --stat <base>` and the diff of every file the ticket does not name. Revert changes
@@ -141,7 +140,8 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
   changed prose quoted; review files a `test` finding for a missing record or base prose that already
   gives the right behavior.
 - Mutation checks: per test (an acceptance spec included), and per table row, claimed case, and
-  assertion within it, the break you made (`file:line`), the assertion that failed, and confirmation it was undone.
+  assertion within it, the break you made (`file:line`), the assertion that failed, and confirmation
+  it was undone.
 - Codegen, build, lint results; any stage you could not reproduce, and each acceptance spec you could
   not run (no single-file invocation, or the harness not provisioned) as a blocker.
 - Invariant check: each adjacent invariant upheld, or the deviation.

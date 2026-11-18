@@ -132,11 +132,10 @@ move between checkouts by local fetch and stay off origin until tech-lead pushes
 - Only acceptance-test runs `commands.acceptance` across the suite, or browser and end-to-end tests.
   Two exceptions. A task that builds or changes the acceptance harness: the implementer runs it once
   and records the result, and review checks that record. An acceptance spec file the implementer added
-  or edited: the implementer runs `commands.acceptanceSetup` when set, then
-  that file alone under `timeout` with a single-file invocation derived from `commands.acceptance` and
-  an existing spec, mutation-checks it, and on a Bug ticket runs it at the base; review checks that
-  record. Review's UI inspection (review.md) loads pages; it runs no
-  test files.
+  or edited: the implementer runs `commands.acceptanceSetup` when set, then that file alone under
+  `timeout` with a single-file invocation derived from `commands.acceptance` and an existing spec,
+  mutation-checks it, and on a Bug ticket runs it at the base; review checks that record. Review's UI
+  inspection (review.md) loads pages; it runs no test files.
 - Before reporting, confirm nothing you started still runs or listens on a port.
 
 ## Shipped-artifact hygiene
