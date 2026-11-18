@@ -11,6 +11,9 @@
   A spec it cannot run is a blocker. acceptance-test reads the specs the diff already adds, writes only
   what they leave uncovered, and runs them with its own. common.md Processes, review.md, and the
   manage.md never-skip reason are updated to match.
+- tech-lead blocks on a correctness bug only when the report entry names a production producer of the
+  claimed bad input (file and symbol; a test counts only through a production entry point). An
+  uncited claim is a non-blocking note that neither blocks the merge nor becomes a Review focus entry.
 - `PROJECT.md` `maxOpenQuestions` (default 5; none or 0: no cap) caps the owner questions open on
   the board at once. `bot/board.py` enforces it: `add` stores a decision or confirmation past the cap
   as `queued` (not posted by the bot), and every write promotes queued items by `priority` (new
