@@ -59,7 +59,7 @@ class SimplifyProofTest(ScratchCase):
         cases = [
             ("the branch tip", "a", self.tips["a"], EXIT["pass"]),
             ("below the branch tip", "b", self.tips["a"], EXIT["pass"]),
-            ("malformed", "a", "not-a-sha", EXIT["relaunch"]),
+            ("a ref name that is not a SHA", "a", "main", EXIT["relaunch"]),
             ("unknown", "a", "0123456789abcdef0123456789abcdef01234567", EXIT["relaunch"]),
         ]
         for name, branch, sha, want in cases:
