@@ -207,7 +207,9 @@ The manager may also pass owner answers or a design change; treat them like find
 
 Last, in both modes, run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py <ticket file>` and fix
 every error it prints before you report. It checks the template's header fields, section order,
-history headings and numbering, tags, On merge, and Open questions.
+history headings and numbering, tags, On merge, and Open questions. It also errors on `Invariants: none`
+when a backticked path in Scope (before `**Out of scope:**`) matches the `Paths:` globs of an
+INVARIANTS.md entry.
 
 ## Report back
 
