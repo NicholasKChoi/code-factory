@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Auto-merge passes the body file path and the co-author trailer to the shell single-quoted, as it
+  already does the subject, so a path with a space or a trailer with `$`, backticks, or `"` is not
+  split or expanded.
 - The acceptance fixture no longer inherits `CODE_FACTORY_FETCH_TIMEOUT` or `CODE_FACTORY_PUSH_TIMEOUT`
   from the developer's shell, so tests that expect the default limits pass when either is set.
 - The Batch gate states that a batch stopped by a failed simplify rebase or fetch runs no proof
