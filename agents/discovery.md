@@ -62,16 +62,20 @@ with the file and the evidence; later runs only look at what is new.
   after the `ci` watermark. A check that fails on the base and was not fixed by a later run:
   `standalone bug` when the log names the cause, `debug` when it does not. One that fails and passes on
   the same SHA more than once: a flake, `standalone chore`, unless REPO.md CI behavior already lists it.
-- **Issues**: `gh issue list --state open --json number,title,labels,body` above the `issue` watermark.
-  An issue is skipped only by the identifier case of the Backlog intake match rule: a BACKLOG.md
-  bullet, ticket, or open board item naming the same issue number. Every other issue is an item,
-  owner-authored proposals included: an open issue is not itself a cover, so it is never "already
-  filed". Recommend a pipeline per
-  the triage rules (manage.md Backlog intake); `milestone` for one that adds behavior or needs a
-  design. The `issue` watermark you report is the highest number with every open issue at or below it
-  reported, matched under that rule, or not work (a question or a duplicate, named with its reason in your report).
-  When `maxItems` cuts issues, it is one below the lowest cut issue, never the highest issue seen, so
-  the cut ones come back next run.
+- **Issues**: the issues to consider are exactly the numbers
+  `bash ${CLAUDE_PLUGIN_ROOT}/scripts/discovery.sh uncovered "$FACTORY_DIR" <issue watermark>` prints:
+  open issues above the watermark that no BACKLOG.md line, ticket, or board item names as `#<n>`.
+  Read each with `gh issue view <n> --json number,title,labels,body`. Do not drop one because an
+  earlier discovery report named it, because it reads as an owner proposal, or because you judge a
+  ticket covers it under other words: the script decides coverage. Each is an item, except one that
+  is not work (a question, a duplicate of another open issue, or work a merged ticket already did;
+  name it and the reason in your report, and for done work say the issue can be closed). Title each
+  item with `GitHub issue #<n>` so the backlog line names it. Recommend a pipeline per the triage
+  rules (manage.md Backlog intake); `milestone` for one that adds behavior or needs a design. When
+  the script exits non-zero, skip this check, say so with its message, and report the `issue`
+  watermark unchanged. Otherwise the watermark you report is the highest open issue number when
+  every listed issue was reported or named as not work; when `maxItems` cuts listed issues, it is one
+  below the lowest cut one, never the highest issue seen, so the cut ones come back next run.
 - **Dependencies**: `gh api repos/<repo>/dependabot/alerts?state=open` (skip on 403/404), then the
   stack's outdated check (`npm outdated --json`, `pip list --outdated`, `go list -u -m all`) only
   for direct dependencies a major version or more behind. Security alerts at high or critical

@@ -152,6 +152,50 @@ class DiscoveryTest(ScratchCase):
                 self.s.stub_gh(**stub)
                 self.assertEqual(self.due(), (1, []))
 
+    def uncovered(self, *args):
+        return self.s.run("scripts/discovery.sh", "uncovered", self.s.factory, *args)
+
+    def write_state_file(self, rel, text):
+        path = os.path.join(self.s.factory, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            f.write(text)
+
+    def test_uncovered_lists_open_issues_no_state_file_names(self):
+        self.s.stub_gh(stdout="12\n3\n7\n40\n41\n5")
+        self.write_state_file("BACKLOG.md", "# Backlog\n\n- (standalone chore) fix it (GitHub issue #3)\n")
+        self.write_state_file("projects/p/tickets/P-001-x.md", "Source: GitHub issue #7\n")
+        self.write_state_file("projects/p/QUESTIONS.md", "Q1 asks about #40.\n")
+        done = self.uncovered()
+        self.assertEqual((done.returncode, done.stdout.split()), (0, ["5", "12", "41"]))
+
+    def test_uncovered_does_not_match_longer_numbers_or_ids(self):
+        self.s.stub_gh(stdout="4\n41\n9")
+        self.write_state_file("BACKLOG.md", "- see #410 and ENG#41, Q#9, issue4\n")
+        done = self.uncovered()
+        self.assertEqual(done.stdout.split(), ["4", "9", "41"])
+
+    def test_uncovered_respects_the_above_argument(self):
+        self.s.stub_gh(stdout="2\n5\n9")
+        done = self.uncovered("5")
+        self.assertEqual((done.returncode, done.stdout.split()), (0, ["9"]))
+
+    def test_uncovered_ignores_reports_and_other_files(self):
+        self.s.stub_gh(stdout="6")
+        self.write_state_file("discovery/standalone-2026-01-01-1.md", "Issue #6 reported\n")
+        self.write_state_file("projects/p/reports/run-1.md", "#6\n")
+        self.assertEqual(self.uncovered().stdout.split(), ["6"])
+
+    def test_uncovered_fails_when_gh_fails(self):
+        self.s.stub_gh(stdout="6", code=1)
+        done = self.uncovered()
+        self.assertEqual((done.returncode, done.stdout), (1, ""))
+        self.assertIn("gh failed", done.stderr)
+
+    def test_uncovered_rejects_a_bad_above(self):
+        self.s.stub_gh(stdout="6")
+        self.assertNotEqual(self.uncovered("x").returncode, 0)
+
     def test_record_stamps_at_and_sha_and_merges_marks(self):
         self.assertEqual(self.record("standalone", "issue=5", "note=a=b").returncode, 0)
         entry = self.read_state()["standalone"]

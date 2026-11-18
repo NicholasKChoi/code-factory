@@ -5,13 +5,18 @@
 #        discovery.sh record <state dir> <scanner> [key=value ...]
 #                                          stamps the scanner's run time and base SHA, and merges
 #                                          the watermarks given
+#        discovery.sh uncovered <state dir> [<above>]
+#                                          prints each open GitHub issue number (above <above>,
+#                                          default 0), ascending, one per line, that no BACKLOG.md
+#                                          line, projects/*/tickets/*.md, or projects/*/QUESTIONS.md
+#                                          names as `#<n>`; exit 1 when gh fails
 # A scanner is due when its interval (e.g. 24h, 7d; "" or a missing block: off) has passed since its
 # last run. `docs` is due only when the base branch moved since its last run too. `standalone` is
 # also due before its interval when an open issue is numbered above its `issue` watermark.
 set -euo pipefail
 
-cmd=${1:?usage: discovery.sh due|record <state dir> ...}
-dir=${2:?usage: discovery.sh due|record <state dir> ...}
+cmd=${1:?usage: discovery.sh due|record|uncovered <state dir> ...}
+dir=${2:?usage: discovery.sh due|record|uncovered <state dir> ...}
 repo=$(bash "$(dirname "${BASH_SOURCE[0]}")/code-repo.sh" "$dir")
 base=$(sed -n 's/^baseBranch:[[:space:]]*\([^[:space:]#]*\).*/\1/p' "$dir/REPO.md" | head -1)
 base=${base:-main}
@@ -20,7 +25,7 @@ sha=$(git -C "$repo" rev-parse -q --verify "origin/$base" 2>/dev/null ||
       git -C "$repo" rev-parse -q --verify "$base" 2>/dev/null || echo "")
 shift 2
 python3 - "$cmd" "$dir" "$sha" "$repo" "$@" <<'PY'
-import json, os, re, subprocess, sys, time
+import glob, json, os, re, subprocess, sys, time
 cmd, d, sha, repo, args = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5:]
 path = os.path.join(d, "discovery.json")
 try:
@@ -85,6 +90,38 @@ elif cmd == "record":
         json.dump(state, f, indent=2, sort_keys=True)
         f.write("\n")
     os.replace(path + ".tmp", path)
+elif cmd == "uncovered":
+    try:
+        above = int(args[0]) if args else 0
+    except ValueError:
+        sys.exit("usage: discovery.sh uncovered <state dir> [<above>]")
+    try:
+        out = subprocess.run(["gh", "issue", "list", "--state", "open", "--limit", "1000",
+                              "--json", "number", "--jq", ".[].number"],
+                             cwd=repo, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError) as e:
+        sys.stderr.write("discovery.sh uncovered: gh failed: %s\n" % e)
+        sys.exit(1)
+    if out.returncode != 0:
+        sys.stderr.write("discovery.sh uncovered: gh failed: %s\n" % out.stderr.strip())
+        sys.exit(1)
+    try:
+        open_issues = sorted({int(n) for n in out.stdout.split()})
+    except ValueError:
+        sys.stderr.write("discovery.sh uncovered: unexpected gh output\n")
+        sys.exit(1)
+    files = [os.path.join(d, "BACKLOG.md")]
+    files += glob.glob(os.path.join(d, "projects", "*", "tickets", "*.md"))
+    files += glob.glob(os.path.join(d, "projects", "*", "QUESTIONS.md"))
+    named = set()
+    for f in files:
+        try:
+            named.update(int(n) for n in re.findall(r"(?<![\w#])#(\d+)(?!\d)", open(f).read()))
+        except (FileNotFoundError, IsADirectoryError):
+            pass
+    for n in open_issues:
+        if n > above and n not in named:
+            print(n)
 else:
     sys.exit("unknown command: " + cmd)
 PY

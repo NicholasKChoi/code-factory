@@ -21,6 +21,7 @@ whichever project runs them, recorded in `$FACTORY_DIR/discovery.json`:
 D="bash ${CLAUDE_PLUGIN_ROOT}/scripts/discovery.sh"
 $D due $FACTORY_DIR                         # prints each due scanner; exit 0 when any is due, 1 when none
 $D record $FACTORY_DIR <scanner> [key=value ...]   # stamps the run time and base SHA, plus watermarks
+$D uncovered $FACTORY_DIR [<above>]           # open issues above <above> no backlog line, ticket, or board item names
 ```
 
 ## Mode: `discover [<scanner>]`
@@ -38,7 +39,9 @@ $D record $FACTORY_DIR <scanner> [key=value ...]   # stamps the run time and bas
    open board item under the match rule in manage.md Backlog intake, or when its confidence is `low`
    (it stays in the report).
    Otherwise append it to BACKLOG.md with its source (`discovery <scanner> <date>, <confidence>`)
-   and evidence. An item whose confidence `REPO.md` `discovery.autoFile.<scanner>` lists goes in
+   and evidence. An item from a GitHub issue keeps `GitHub issue #<n>` in its bullet:
+   `discovery.sh uncovered` reads that to know the issue is filed, and the ticket's Source carries it
+   on (ticket template). An item whose confidence `REPO.md` `discovery.autoFile.<scanner>` lists goes in
    with its recommended tag (`Priority: <p>` after a standalone tag), so its pipeline pulls it
    without a question; log `discovery-auto: <title> -> <tag> (<confidence>)`. Absent `autoFile`
    means `docs: [high, standard]`, `standalone: [high]`, `milestone: []`. An item any scanner

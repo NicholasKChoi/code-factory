@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `scripts/discovery.sh uncovered <state dir> [<above>]` lists the open GitHub issues above a number
+  that no BACKLOG.md line, ticket, or board item names as `#<n>`. The standalone scanner now takes its
+  issues from it instead of judging coverage itself, so an issue named only in an earlier discovery
+  report, or read as an owner proposal, is filed rather than skipped. A backlog item from an issue
+  keeps `GitHub issue #<n>` in its bullet so the script sees it as filed.
 - Backlog intake and the discovery scanners decide that a finding is already covered by file and symbol,
   not by wording. A finding matches a BACKLOG.md bullet, open ticket (title and Scope), or open board item
   (only with `questionBoard` true) when both name the same file and share a symbol, or both name only that
