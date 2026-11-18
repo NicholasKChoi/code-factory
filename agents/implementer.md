@@ -66,11 +66,12 @@ owns those. Do not write tests that only restate schema markers or generated cod
 
 If a test can only pass by violating an invariant, the code is wrong.
 
-For each test you write, break the production code it covers (flip a condition, drop a call, return
-early), run the test, confirm it fails on the assertion that names the behavior (not a setup error,
-a timeout, or another assertion), then undo the break. Break the line the test exercises: a break in
-code the test never reaches proves nothing. A test that still passes is rewritten or deleted. Never
-commit a break.
+For each test you write, and within it each row of a table test, each case its name claims, and each
+assertion, break the production code that unit covers (flip a condition, drop a call, return early),
+run the test, confirm it fails on that row's, case's, or assertion's own check (not a setup error, a
+timeout, another row, or another assertion), then undo the break. Break the line the unit exercises: a
+break in code it never reaches proves nothing. A test, row, or claimed case that still passes is
+rewritten or deleted; an assertion no break can fail is deleted. Never commit a break.
 
 On a Bug ticket, also run the regression test the ticket names against the base, in a scratch
 checkout: `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" regress-<id> <base>`,
@@ -128,8 +129,8 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
   For a prose-only Bug: the scenario, the base prose quoted with its file and the base SHA, and the
   changed prose quoted; review files a `test` finding for a missing record or base prose that already
   gives the right behavior.
-- Mutation checks: per test, the break you made (`file:line`), the assertion that failed, and
-  confirmation it was undone.
+- Mutation checks: per test, and per table row, claimed case, and assertion within it, the break you
+  made (`file:line`), the assertion that failed, and confirmation it was undone.
 - Codegen, build, lint results; any stage you could not reproduce.
 - Invariant check: each adjacent invariant upheld, or the deviation.
 - Unverified assumptions you added to the ticket, each with the fake that stands in for it.
