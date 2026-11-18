@@ -38,6 +38,14 @@ class EnvTest(ScratchCase):
         out = s.run("scripts/run.sh", s.code, probe, check=True).stdout.strip()
         self.assertEqual(out, "[][][]")
 
+    def test_parent_timeout_vars_do_not_leak(self):
+        timeouts = {"CODE_FACTORY_FETCH_TIMEOUT": "7", "CODE_FACTORY_PUSH_TIMEOUT": "9"}
+        for var, value in timeouts.items():
+            with self.subTest(var=var), mock.patch.dict(os.environ, {var: value}):
+                s = Scratch(with_state=False)
+                self.addCleanup(s.cleanup)
+                self.assertNotIn(var, s.env)
+
     def test_per_call_env_is_merged_over_scratch_env(self):
         out = self.sh('echo "$ADDED"; echo "$PATH"', env={"ADDED": "seen"}, check=True)
         added, path = out.stdout.splitlines()

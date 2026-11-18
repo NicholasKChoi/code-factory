@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The acceptance fixture no longer inherits `CODE_FACTORY_FETCH_TIMEOUT` or `CODE_FACTORY_PUSH_TIMEOUT`
+  from the developer's shell, so tests that expect the default limits pass when either is set.
 - The Batch gate simplify brief requires invoking the `/simplify` skill with the Skill tool in each
   trimmed checkout (a hand review of the diff is not a substitute) and one
   `simplify-proof: <branch> <kind> <value>` line per trimmed member (`skill` output, a `commit` SHA,
