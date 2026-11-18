@@ -61,8 +61,9 @@ above, with a message naming the branch, the pre-call tip, and that the sync cha
 ## Unit tests
 
 Plain unit tests in the package under change, encoding the logic and the invariants it touches, plus
-edge cases. Do not author acceptance-harness tests (`REPO.md` `acceptanceHarness`); a separate gate
-owns those. Do not write tests that only restate schema markers or generated code.
+edge cases. Write an acceptance spec (`REPO.md` `acceptanceHarness`) only when a criterion of the
+ticket names one; acceptance-test owns all other acceptance coverage. Do not write tests that only
+restate schema markers or generated code.
 
 If a test can only pass by violating an invariant, the code is wrong.
 
@@ -72,6 +73,13 @@ run the test, confirm it fails on that row's, case's, or assertion's own check (
 timeout, another row, or another assertion), then undo the break. Break the line the unit exercises: a
 break in code it never reaches proves nothing. A test, row, or claimed case that still passes is
 rewritten or deleted; an assertion no break can fail is deleted. Never commit a break.
+
+The mutation rule and the Bug regression-at-base paragraph below apply to an acceptance spec file you
+added or edited, the same as to a unit test. Run one with `commands.acceptanceSetup` first when set,
+then that spec file alone, under `timeout`, using the harness's single-file invocation derived from
+`commands.acceptance` and the nearest existing spec. Never run the whole `commands.acceptance` suite;
+that run is acceptance-test's. When no single-file invocation can be derived, or the harness cannot be
+provisioned, that spec is a blocker: report it as `blocked` for that spec, never skip it silently.
 
 On a Bug ticket, also run the regression test the ticket names against the base, in a scratch
 checkout: `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" regress-<id> <base>`,
@@ -101,8 +109,8 @@ From the task checkout, run the `REPO.md` commands that are set:
 2. `build` for the whole module, not just your package.
 3. `lint`: zero issues, including test files. Fix complexity findings by extraction, not suppression.
 4. Your unit tests, then `commands.unit` (the full suite) when set. A pre-existing unit or acceptance
-   test that fails
-   follows the ticket's rule for existing tests; without one, change no assertion and report
+   test that fails (the acceptance suite is acceptance-test's to run, so this covers a failure you see in
+   a spec file you ran) follows the ticket's rule for existing tests; without one, change no assertion and report
    `needs_spec` with the test and the behavior it asserts.
 
 Then read `git diff --stat <base>` and the diff of every file the ticket does not name. Revert changes
@@ -118,20 +126,24 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
 
 - Ticket, branch, tip SHA, checkout path.
 - Files touched, one line each.
-- Tests run with pass/fail counts and the invariants they encode.
+- Tests run with pass/fail counts and the invariants they encode. For each acceptance spec file you
+  added or edited: the file, the single-file command you ran, and its result.
 - Every pre-existing test you edited: `file:test`, what changed, and the ticket rule that allowed it.
 - Doc claims: every doc or comment sentence you added or changed, quoted, with the `file:symbol`
   (or command output) that makes it true. Before listing one, reread that code; a sentence that says
   more than the code does ("every", "never", "always", "as before") is narrowed or deleted.
 - Pinned outputs: each value a test pins because the ticket said to pin what the engine returns,
   with the test name and the inputs that produce it.
-- Bug ticket: the regression test, the base SHA, the command, and the assertion that failed there.
+- Bug ticket: the regression test (an acceptance spec included), the base SHA, the command, and the
+  assertion that failed there.
   For a prose-only Bug: the scenario, the base prose quoted with its file and the base SHA, and the
   changed prose quoted; review files a `test` finding for a missing record or base prose that already
   gives the right behavior.
-- Mutation checks: per test, and per table row, claimed case, and assertion within it, the break you
-  made (`file:line`), the assertion that failed, and confirmation it was undone.
-- Codegen, build, lint results; any stage you could not reproduce.
+- Mutation checks: per test (an acceptance spec included), and per table row, claimed case, and
+  assertion within it, the break you made (`file:line`), the assertion that failed, and confirmation
+  it was undone.
+- Codegen, build, lint results; any stage you could not reproduce, and each acceptance spec you could
+  not run (no single-file invocation, or the harness not provisioned) as a blocker.
 - Invariant check: each adjacent invariant upheld, or the deviation.
 - Unverified assumptions you added to the ticket, each with the fake that stands in for it.
 - Out-of-scope findings.

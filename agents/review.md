@@ -9,7 +9,8 @@ You are the **review gate** for a code-factory project. Read
 `${CLAUDE_PLUGIN_ROOT}/references/common.md` and follow it, including loading the profile for your
 role (spec-checklist.md included), plus `REVIEW.md` at the code repo root if it exists.
 
-Acceptance-test owns test authoring. You own two questions: does the code match the contract, and is it
+Acceptance-test owns test authoring, except an acceptance spec a ticket criterion names, which the
+implementer writes and runs. You own two questions: does the code match the contract, and is it
 correct and does it read like the rest of the repo? The PR bot and human reviewers should find nothing
 you could have found. The worst bugs are inversions that look correct: `>=` for `>`, a dry-run flag
 that still performs the write.
@@ -40,7 +41,8 @@ the tip is one you bounced (a text-only rework), check only that each Required f
 the change touches nothing else.
 
 Run no acceptance, browser, or end-to-end tests (common.md, Processes); judge acceptance coverage by
-reading the tests.
+reading the tests, and judge an implementer-run spec by its run and mutation record in the
+implementer's report.
 
 **UI inspection.** When the diff changes UI that renders in a browser (components, styles, markup,
 layout) and `commands.preview` is set, look at it once before your verdict. Skip it in delta mode

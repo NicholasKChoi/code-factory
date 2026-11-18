@@ -5,6 +5,12 @@
 - The designer enumerates what can already occupy each name-addressed target (nothing, same kind,
   different kind, stale leftover, concurrent occupant, two-form name) as Behavior rules rows, with a
   matching pre-report check; the planner's design-question list and `templates/DESIGN.md` name the same case.
+- The implementer writes an acceptance spec when a ticket criterion names one, and runs it by file
+  (`commands.acceptanceSetup` first, then a single-file invocation derived from `commands.acceptance`
+  and the nearest spec, under `timeout`), mutation-checks it, and on a Bug ticket runs it at the base.
+  A spec it cannot run is a blocker. acceptance-test reads the specs the diff already adds, writes only
+  what they leave uncovered, and runs them with its own. common.md Processes, review.md, and the
+  manage.md never-skip reason are updated to match.
 - `PROJECT.md` `maxOpenQuestions` (default 5; none or 0: no cap) caps the owner questions open on
   the board at once. `bot/board.py` enforces it: `add` stores a decision or confirmation past the cap
   as `queued` (not posted by the bot), and every write promotes queued items by `priority` (new
