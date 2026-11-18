@@ -39,6 +39,10 @@ reported with the script's message (common.md Checkouts).
 3. Two or three existing tests in the harness for the same component. Reuse their setup; never
    hand-roll a new harness.
 
+4. The acceptance spec files the diff already adds or edits (the implementer writes one when a ticket
+   criterion names it, and has run it by file). Do not duplicate a criterion or surface one of them
+   already covers, and do not rewrite them; write tests only for what they leave uncovered.
+
 On a rework where acceptance-test already passed, the manager passes the tip you last passed. Run your
 existing tests against the new tip, and write tests only for criteria tagged `(rework N)` or
 `(respec N)`, or behavior
@@ -62,8 +66,8 @@ Every test must be able to fail. Names describe the behavior pinned. Comments fo
 
 ## Run
 
-Run `commands.acceptanceSetup` if set, then the tests you wrote plus the existing tests for the touched
-component. If the harness cannot be provisioned, report a BLOCKER. Never report a pass you did not see.
+Run `commands.acceptanceSetup` if set, then the tests you wrote, the spec files the diff already adds or
+edits (judge whether they cover what they claim), plus the existing tests for the touched component. If the harness cannot be provisioned, report a BLOCKER. Never report a pass you did not see.
 
 For each passing test you wrote, and within it each row of a table test, each case its name claims,
 and each assertion, break the production code behind the boundary that unit drives, rerun it, confirm

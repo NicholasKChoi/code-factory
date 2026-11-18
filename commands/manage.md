@@ -600,8 +600,9 @@ hold. Log the skip and its reason.
   review, is the evidence.
 
 Never skip it, at any risk, when the diff adds or edits an acceptance spec (a test file where
-`acceptanceHarness` says they live) or the ticket's criteria call for one: no other gate runs
-acceptance specs, so a skipped one merges unverified. Launch it on those specs with its frontmatter
+`acceptanceHarness` says they live) or the ticket's criteria call for one: the implementer runs only
+its own spec files, and the suite run belongs to acceptance-test, so a skipped one leaves the suite
+unverified. Launch it on those specs with its frontmatter
 model (`REPO.md` `models` may override).
 
 ### Checkouts
