@@ -1008,11 +1008,12 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
    `integrated`, its `openPRs` entry is removed, and its `On merge` items are applied. No Rebases
    step follows, since no PR stacks on a standalone or docs PR.
 5. **Not qualified**: a candidate that does not qualify, or whose commit message preparation,
-   `gh pr ready`, or merge fails, is logged and listed per Auto-merge (Decline line); with `questionBoard` true it becomes a
-   handoff item only where Handoffs says so. A candidate that does not qualify, whose preparation
-   failed, or whose `gh pr ready` failed keeps its current state (a draft stays a draft, a ready PR
-   stays ready). A candidate whose `gh pr merge` failed (Auto-merge, Failed merge) already ran
-   `gh pr ready`, so it is ready for review and open; the pass does not re-draft it. The drive still ends on **milestone close**.
+   `gh pr ready`, or merge fails, is logged and listed per Auto-merge (Decline line); with
+   `questionBoard` true it becomes a handoff item only where Handoffs says so. A candidate that does
+   not qualify, whose preparation failed, or whose `gh pr ready` failed keeps its current state (a
+   draft stays a draft, a ready PR stays ready). A candidate whose `gh pr merge` failed (Auto-merge,
+   Failed merge) already ran `gh pr ready`, so it is ready for review and open; the pass does not
+   re-draft it. The drive still ends on **milestone close**.
 6. **Intake**: Backlog intake, once, after the reconcile.
 7. **End**: the pick is not re-evaluated after the reconcile, even when 0.1 added a row. The pass
    ends on **milestone close** through the same Final summary order (its handoff filing, `ended` line,
