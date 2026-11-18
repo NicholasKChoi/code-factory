@@ -15,6 +15,10 @@
   Scope, before `**Out of scope:**`, matches the `Paths:` globs of an INVARIANTS.md entry. It reads
   `--invariants <file>`, else the state dir's INVARIANTS.md found from the ticket path, and skips the
   check when neither exists. Older tickets are not edited.
+- `scripts/graph.sh set <id> status=rework` refuses (non-zero, id on stderr, graph unchanged) unless the
+  row's ticket file ends in a `## Rework N` section with an unticked `- [ ]` item or in a `## Re-spec N`
+  section, so a rework can no longer be set before its Rework section is appended. Headings and boxes in
+  code fences are ignored.
 - The mutation check in the implementer and acceptance-test agents, and `references/common.md` Tests,
   takes each table-test row, each case a test name claims, and each assertion as its own unit, not the
   whole test. A break must fail on that unit's own check, an assertion no break can fail is deleted,

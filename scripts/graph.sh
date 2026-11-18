@@ -7,6 +7,9 @@
 #   graph.sh <TASK-GRAPH.md> list [col ...]            print id and the named columns, tab-separated
 #   graph.sh <TASK-GRAPH.md> archive <id>              move the row to ARCHIVE.md beside the graph;
 #                                                      refused while a live row depends on it
+# set refuses status=rework unless the row's ticket (relative to the graph's directory) ends in a
+# "## Rework N" section with an unticked "- [ ]" item, or in a "## Re-spec N" section; headings and
+# boxes inside code fences do not count. Append the Rework section before setting rework.
 # Values may not contain "|" or newlines.
 set -euo pipefail
 
@@ -26,6 +29,40 @@ case $cmd in
   list) ;;
   *) echo "unknown command: $cmd" >&2; exit 1 ;;
 esac
+
+history_state() {
+  awk '
+    /^[ \t]*(```|~~~)/ {
+      f = substr($0, match($0, /[`~]/), 1)
+      if (!fence) fence = f; else if (f == fence) fence = ""
+      next
+    }
+    fence { next }
+    /^## / {
+      if ($0 ~ /^## Rework [0-9]+/) { kind = "rework"; inside = 1 }
+      else if ($0 ~ /^## Re-spec [0-9]+/) { kind = "respec"; inside = 1 }
+      else inside = 0
+      next
+    }
+    inside && kind == "rework" && /^[ \t]*- \[ \]/ { kind = "open" }
+    END { print kind == "" ? "none" : kind }
+  ' "$1"
+}
+
+if [[ $cmd == set ]]; then
+  want=
+  for a in "$@"; do [[ $a == status=* ]] && want=${a#status=}; done
+  if [[ $want == rework ]]; then
+    ticket=$(bash "$0" "$file" get "$id" | sed -n 's/^ticket=//p')
+    [[ -n $ticket ]] || { echo "$id: refusing status=rework: the row has no ticket cell" >&2; exit 1; }
+    path=$(dirname "$file")/$ticket
+    [[ -f $path ]] || { echo "$id: refusing status=rework: no ticket file $ticket" >&2; exit 1; }
+    case $(history_state "$path") in
+      open|respec) ;;
+      *) echo "$id: refusing status=rework: append a new '## Rework N' section with an unticked '- [ ]' Required fix to $ticket first" >&2; exit 1 ;;
+    esac
+  fi
+fi
 
 args=
 (( $# == 0 )) || args=$(printf '%s\037' "$@")

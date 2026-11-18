@@ -696,7 +696,8 @@ For a defect in the same unit of work:
    `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py <ticket>` and fix what it reports.
    Record the gate that bounced it and the branch tip each earlier gate passed. Required fixes hold
    only the gate's blocking findings; its non-blocking notes are routed as in Owner answers, never into the rework.
-2. Set `rework`, bump `reworkCount` (not for the two kinds below), relaunch the implementer on the
+2. Set `rework` (`graph.sh` refuses it until step 1's Rework section, with an unticked Required-fixes item,
+   is appended), bump `reworkCount` (not for the two kinds below), relaunch the implementer on the
    same branch.
 3. After the implementer, the rework re-enters at review. The gate that bounced the task runs in full,
    except after a text-only rework.
@@ -732,7 +733,8 @@ spec-gate. After re-spec, run
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py <ticket>`; on errors, send them back to the same
 ticket agent (SendMessage, or a relaunch with only the lint output) as a format fix, which is not a
 new re-spec round and does not count toward any threshold. Then run spec-gate again; on READY, set
-`rework` (existing branch) or `spec_ready` (no branch yet).
+`rework` (existing branch; the ticket's `## Re-spec N` section satisfies `graph.sh`) or `spec_ready`
+(no branch yet).
 
 ### Cap
 
@@ -1373,7 +1375,7 @@ Match the interval to CI duration (default 60s). When it exits:
   - GREEN: as above (the failure had already been retried, or there were no checks).
   - PENDING, RERAN, FIXED: persist the tally or log the fix and new SHA (FIXED: record it as
     `openPRs.<PR>.headSha`), then start `ci-wait.sh` again.
-  - ESCALATE with a scoped defect tied to the diff: append a `## Rework` with the failing check, set the
+  - ESCALATE with a scoped defect tied to the diff: append a `## Rework N` with the failing check, set the
     task `in_review → rework`, relaunch the implementer. The fix reaches the PR only through a
     tech-lead update push (Batch gate); restart babysitting from that push, on the pushed head.
   - ESCALATE otherwise: stop and surface it to the user.
