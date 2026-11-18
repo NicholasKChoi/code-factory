@@ -111,7 +111,7 @@ discovery:                        # scheduled scanners that file backlog items (
   autoFile:                       # item confidences tagged into their pipeline without asking, per
                                   #   scanner; the rest get the triage question; low is never filed
     docs: [high, standard]
-    standalone: [high]
+    standalone: [high, standard]
     milestone: [high]             # [high]: a clear idea, or an issue proposing new behavior, starts
                                   #   the next milestone once the last one closed (criteria still
                                   #   go to the owner)
