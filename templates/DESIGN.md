@@ -36,8 +36,9 @@
 
 <!-- For each operation of an engine, state machine, or pipeline: ordering, conflicts, repeats, no
      valid target, pause/cancel/failure, and for each name-addressed target what can already be there
-     (nothing, same kind, different kind, stale leftover, concurrent occupant, two-form name). For a UI: what each state visibly changes, invalid input per
-     control, keyboard behavior. One row per case. Tickets copy these; they never invent one. -->
+     (nothing, same kind, different kind, stale leftover, concurrent occupant, two-form name). For a
+     UI: what each state visibly changes, invalid input per control, keyboard behavior. One row per
+     case. Tickets copy these; they never invent one. -->
 
 | operation | case | rule |
 |-----------|------|------|
