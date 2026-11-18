@@ -1172,8 +1172,9 @@ help either.
    branches below it and lists each with its SHA, and each pushed update with its body rewritten or
    its rewrite failed: record each pushed update's SHA as its PR's
    `headSha`, set those tasks `in_review`, start babysitting at the lowest of them if `babysit` is
-   true, and rebase the open PRs above it (Rebases); each update whose rewrite failed is handled by
-   Stale PR body (below), first retry now; a pushed new branch has no PR yet and stays
+   true, and rebase the open PRs above it (Rebases); each update whose rewrite failed with a saved
+   file is handled by Stale PR body (below), first retry now, and each one tech-lead reports as not
+   saved gets the unsaved line (Stale PR body), logged when tech-lead returns; a pushed new branch has no PR yet and stays
    `tested`. Both stops cover batch members only: a task skipped in step 1 is already `in_review`
    and stays so.
    **Record origin's tip**: after recording the pushed heads on either path (no blockers, or a
@@ -1206,8 +1207,11 @@ it: simplify's new tips are recorded there before any push. Babysit's expected h
 
 **Stale PR body**: a file `$PROJECT_DIR/reports/pr-<n>-stale-body-<k>.md` whose PR `<n>` is still
 open is an open stale-body item: that PR's body does not match its head. Tech-lead saves one when a
-body rewrite fails on a non-fast-forward stop (step 4). The file, not a run-log line, is the record,
-so the item holds across run logs and sessions; a file whose PR is merged or closed is no item.
+body rewrite fails on a non-fast-forward stop (step 4) and its `next.sh report` call prints a path;
+`<k>` is the report counter shared with the PR's other reports, so it need not start at 1 or be
+consecutive. For a saved rewrite the file, not a run-log line, is the record, so the item holds
+across run logs and sessions; a file whose PR is merged or closed is no item. A failed rewrite
+tech-lead reports as not saved has no file; its record is the unsaved line (below).
 Check the item at each of these points: when tech-lead returns with a failed rewrite; each time you
 enter the Batch gate, before step 1, whether or not any such file is present (the checks below run
 for every file present, and the run-log sweep below runs either way); and whenever Auto-merge considers
@@ -1242,16 +1246,31 @@ there) and appending to the current run log, for each such file, one line in thi
 At each check point, and once more in the Final summary after the closing board check and before
 Needs you is built, also read every run log of the project for stale-body `needs-you:` lines that
 are still open: each one whose file no longer exists gets its `resolved:` line then (`deleted by
-owner` when no other closure applies). The Final summary runs only this sweep: it retries no PATCH,
-deletes no file, and logs no `needs-you:` line.
+owner` when no other closure applies). An `unsaved` line (below) never has a file, so the sweep
+skips `unsaved` lines and never closes one as `deleted by owner`. The Final summary runs only this
+sweep: it reads no PR, retries no PATCH, deletes no file, and logs no `needs-you:` line.
 
-Open rule: a stale-body `needs-you:` line (retry failed or head moved) is open until a later
-`resolved: PR #<n> <file>` line for the same PR and file exists in any of
+**Unsaved rewrite**: for each update tech-lead reports with a failed rewrite that was not saved,
+log, under the once-per-file rule with the literal record key `unsaved` as the file,
+`needs-you: PR #<n> body rewrite unsaved (next.sh exit <code>): replace the PR body by hand with one written for the current head, then tell the manager`.
+While open (open rule, below) it goes under Needs you and blocks Auto-merge, decline class `gate`.
+Its closing line is `resolved: PR #<n> unsaved (<rewritten | superseded | merged | closed | replaced by owner>)`,
+logged when: a later tech-lead report states the PR's body was rewritten (`rewritten`); a later
+tech-lead run saves a stale-body file for the PR (`superseded`; the file then is the item); the PR
+read below finds it merged or closed (`merged`, `closed`); or the owner says, in a message or a board
+answer, that the body was replaced (`replaced by owner`). At each check point above, the Batch gate
+entry included and with or without any stale-body file present, read
+`gh pr view <n> --json state` for each PR with an open `unsaved` line, and close it `merged` or
+`closed` when the PR is, with no PATCH. The Final summary does not run this read, so a merge or close
+shows at the next check point or Auto-merge consideration.
+
+Open rule: a stale-body `needs-you:` line (retry failed, head moved, or unsaved) is open until a
+later `resolved: PR #<n> <file>` line for the same PR and file (`unsaved` for an unsaved line) exists in any of
 `$PROJECT_DIR/reports/run-*.md`, all of them, not only the current one. Later means further down the
 same log, or in a log created after it. An open line goes under Needs you and blocks Auto-merge; a
 resolved one does neither.
 
-Once-per-file rule: log a retry-failed or head-moved line for a PR and file only when no run log of the
+Once-per-file rule: log a retry-failed, head-moved, or unsaved line for a PR and file only when no run log of the
 project holds an open line of that kind for that PR and file; otherwise log nothing, so later check
 points, passes, and sessions add no duplicate while the file stays. A failure after a `resolved:` line
 (a new file, or a new failure of a file after a closure) logs a new line.

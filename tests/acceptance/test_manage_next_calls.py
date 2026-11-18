@@ -26,6 +26,15 @@ REQUIRED = [
      "each research launch gets its own path"),
     ("## Batch gate", CALL + " report batch-<first id>-<last id> simplify",
      "report call for the simplify brief's path"),
+    ("## Batch gate", "`needs-you: PR #<n> body rewrite unsaved (next.sh exit <code>):",
+     "an unsaved failed rewrite logs an open needs-you line"),
+    ("## Batch gate",
+     "`resolved: PR #<n> unsaved (<rewritten | superseded | merged | closed | replaced by owner>)`",
+     "the unsaved line's closing line form"),
+    ("## Batch gate", "the sweep skips `unsaved` lines",
+     "the deleted-file sweep does not close an unsaved line"),
+    ("## Batch gate", "read `gh pr view <n> --json state` for each PR with an open `unsaved` line",
+     "each check point reads the PR state for an open unsaved line"),
 ]
 
 TECH_LEAD_STEP = "## No blockers or untested hotspots: open the stacked drafts"
@@ -34,6 +43,10 @@ TECH_LEAD_REQUIRED = [
      "stale-body path comes from the report counter call"),
     (TECH_LEAD_STEP, "write no file and report the failed PATCH with the call's exit",
      "a failed counter call writes no file and reports the failed PATCH"),
+    (TECH_LEAD_STEP, "The saved file's first line is `<!-- stale-body head: <SHA> -->`",
+     "the stale-body head line belongs to the saved file"),
+    (TECH_LEAD_STEP, "when no file was saved, that it was not saved and the `next.sh` exit",
+     "the report covers a failed rewrite with no saved file"),
 ]
 HEADING = re.compile(r"#{1,6} ")
 
@@ -91,6 +104,7 @@ class ManageNextCallsTest(unittest.TestCase):
         found = tech_lead_sections()
         self.assertEqual(missing(found, TECH_LEAD_REQUIRED), [])
         self.assertNotIn("next free number", found[TECH_LEAD_STEP])
+        self.assertNotIn("Its first line is", found[TECH_LEAD_STEP])
 
     def test_a_tech_lead_item_moved_to_another_section_is_missing(self):
         for heading, text, why in TECH_LEAD_REQUIRED:
