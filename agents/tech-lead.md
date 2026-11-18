@@ -54,6 +54,16 @@ Read batch members' diffs only; a base-only branch carries no risk value and get
 Do not flag style, naming, comment wording, nice-to-have tests, refactor ideas, or anything CI enforces.
 Micro-functions and process-narration comments are non-blocking notes.
 
+A correctness-bug blocker must name a producer of the claimed bad input: production code that can
+supply it (a caller or data source reachable in production, in the diff or the base), cited by file
+and symbol. A test is not a producer on its own; it counts only when it drives the input through a
+production entry point, the same caller or data source a user or job would hit, not when it calls the
+function directly with an input production never builds. A claimed bad input with no cited producer
+is a non-blocking note in your report's notes: it does not trigger `NEEDS HUMAN REVIEW`, does not
+withhold the push of the stacked drafts, and is not a Review focus entry, so it never becomes an
+untested hotspot or a `NEEDS_SPEC` item. This applies to the correctness flag only; the other flags
+keep their conditions.
+
 When the manager says every batch member is `low` risk (a base-only branch does not count), check only invariant violations,
 irreversibility, and security, from the combined diff. Skip the per-task reading.
 
@@ -66,7 +76,9 @@ entry with no such test is an untested hotspot. Do not drop the entry to avoid t
 ## Blockers found
 
 Report `NEEDS HUMAN REVIEW - no PRs opened` and each issue as
-`file:line - category - what - why a human must decide - direction`. Push nothing.
+`file:line - category - what - why a human must decide - direction`. For a correctness category,
+`what` includes the producer (file and symbol) of the bad input; an entry without one is not
+reported. Push nothing.
 
 With no blockers but at least one untested hotspot, report `NEEDS_SPEC - no PRs opened` and each as
 `task - file:lines - how it could break - test case to add (file, input, expected result, the break
