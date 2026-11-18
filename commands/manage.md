@@ -549,7 +549,7 @@ Every answer lives in exactly one place, so files stay small and agents never re
   key, PR number, contract field, or record of what happened. `run` step 0 (Retire) prunes the section.
 
 When the answers touch several tickets, collect them all first, then launch the re-specs together,
-then spec-gate.
+then the spec check (Gate order).
 
 Hold re-specs while a designer pass is running or another is queued. Once the last one returns,
 re-spec each affected ticket once with every change since its last re-spec, so no ticket is
@@ -594,13 +594,19 @@ Rules:
 
 | status in | gate (agent) | pass → | other outcomes |
 |-----------|--------------|--------|----------------|
-| `draft`, `needs_spec` after re-spec | spec-gate | `spec_ready` | NEEDS_SPEC → re-spec or owner |
+| `draft`, `needs_spec` after re-spec | spec check: spec-gate (`high`), lint (`low`, `standard`) | `spec_ready` | NEEDS_SPEC → re-spec or owner; lint errors → the ticket agent |
 | `ready`, `rework` | implementer (docs for a Docs ticket) | `needs_review` | `bounced`, `needs_spec`, `blocked` (missing prerequisite) |
 | `needs_review` | review | `reviewed` | REQUEST CHANGES → rework; NEEDS_SPEC; BLOCKER → `blocked` |
 | `reviewed` | acceptance-test | `tested` | impl-defect → rework; spec-gap → needs_spec; BLOCKER → `blocked` |
 | batch of `tested` | simplify, suite, tech-lead | `in_review` (draft PRs opened, or open PRs updated) | see Batch gate |
 | `in_review` | babysit (when `REPO.md` `babysit` is true) | stays | defect → rework |
 | PR un-drafted / merged | plan reconcile | `awaiting_merge` / `integrated` | |
+
+**Spec check**: spec-gate runs only on `high` tickets. A `low` or `standard` ticket was checked
+against spec-gate's list by its own ticket agent, so it passes when
+`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py --graph "$PROJECT_DIR/TASK-GRAPH.md" --spec "$(bash ${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.sh "$PROJECT_DIR")" origin/<baseBranch> <ticket file>`
+exits 0: log `spec check <id>: lint clean (<risk>)`. Lint errors go back to the same ticket agent as a
+format fix (Re-spec route), which is not a re-spec round.
 
 `bounced` means the task could not start as given. A missing dependency sends it back to `spec_ready`
 until the dependency allows it; a task too large for one chunk, or with ambiguous scope, goes the
@@ -744,14 +750,20 @@ Send a task to `needs_spec` instead of rework when any of these hold:
   different gates;
 - the owner changes the design.
 
-Then: launch `code-factory:ticket` in re-spec mode with the findings (a re-spec that follows an owner
-answer carries what Owner answers, Affects one ticket, says). Gaps marked `owner` go to the user
+Then re-spec it with the findings (a re-spec that follows an owner answer carries what Owner answers,
+Affects one ticket, says). Log every ticket launch as `ticket <id>: agent <agent id> (<model>)`. When
+this session launched the ticket agent that last wrote or re-specced this ticket, and the re-spec's
+model (Risk and model choice) is that agent's model, continue it with SendMessage, saying it is a
+re-spec and giving the findings: it already holds the code and docs it read. Otherwise (another
+model, or no such agent in this session, as in each new drive-loop pass) launch `code-factory:ticket`
+in re-spec mode. Gaps marked `owner` go to the user
 as specific questions, and the task waits. Open questions marked `designer` go to one designer pass
 (holding re-specs as in Owner answers), and the ticket is re-specced again with its answers before
-spec-gate. After re-spec, run
+the spec check. After re-spec, run
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py <ticket>`; on errors, send them back to the same
 ticket agent (SendMessage, or a relaunch with only the lint output) as a format fix, which is not a
-new re-spec round and does not count toward any threshold. Then run spec-gate again; on READY, set
+new re-spec round and does not count toward any threshold. Then run the spec check again (Gate
+order); on a pass, set
 `rework` (existing branch; the ticket's `## Re-spec N` section satisfies `graph.sh`) or `spec_ready`
 (no branch yet).
 
@@ -762,7 +774,7 @@ third `(rebase)` rework. When a task hits a cap, recommend a retro (in a drive p
 
 ### Risk and model choice
 
-Every ticket carries `Risk: low | standard | high` (set by the ticket agent, checked by spec-gate). Before
+Every ticket carries `Risk: low | standard | high` (set by the ticket agent; `ticket-lint.py --spec` checks it against `criticalPaths`, and spec-gate checks `high` ones). Before
 each launch, confirm it: any `strongModelTriggers` item or applying `criticalPaths` entry (a listed symbol's behavior or
 signature changes) makes it `high`
 regardless of what the ticket says. Copy the risk into the graph's `risk` column. Unsure means the
@@ -804,7 +816,7 @@ and its work waits, unchanged, for a pass without `lean`.
   over every row and PR, since it launches no agent.
 - **Tickets**: backlog intake and the ticket stage run (a new ticket is `sonnet`). A ticket that
   comes out `standard` or `high` stays `draft` for a full pass. A re-spec on `opus` is deferred.
-- **Gates on a low row**: spec-gate, implementer, review, suite, babysitter, and rebase run on
+- **Gates on a low row**: the lint spec check, implementer, review, suite, babysitter, and rebase run on
   their usual models; acceptance-test and simplify already skip `low` risk; tech-lead runs on
   `sonnet`, since a lean batch holds only `low` rows (Batch gate step 4). A rework that would
   relaunch on `opus` (a correctness or invariant bounce) is deferred and the row stays `rework`. A
@@ -916,10 +928,10 @@ One pass over every gate, in this order, launching each gate's eligible tasks in
    Then run backlog intake (Backlog intake), then the standalone
    pipeline's ticket stage (`${CLAUDE_PLUGIN_ROOT}/pipelines/standalone.md`) for every
    `(standalone bug)` and `(standalone chore)` item, and the docs pipeline's
-   (`${CLAUDE_PLUGIN_ROOT}/pipelines/docs.md`) for every `(docs)` item, so their rows reach spec-gate
+   (`${CLAUDE_PLUGIN_ROOT}/pipelines/docs.md`) for every `(docs)` item, so their rows reach the spec check
    this pass. Standalone items run before docs items, and ticket agents for items that name the same
    file run one after another; those two pipeline files own the launch order.
-1. spec-gate on `draft` and re-specced `needs_spec` tasks.
+1. the spec check (Gate order) on `draft` and re-specced `needs_spec` tasks.
 2. implementer on the ready set (one per task, each in its own task checkout).
 3. review on `needs_review`.
 4. acceptance-test on `reviewed`.

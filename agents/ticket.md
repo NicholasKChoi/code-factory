@@ -205,11 +205,19 @@ The manager may also pass owner answers or a design change; treat them like find
 
 ## Lint
 
-Last, in both modes, run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py <ticket file>` and fix
-every error it prints before you report. It checks the template's header fields, section order,
-history headings and numbering, tags, On merge, and Open questions. It also errors on `Invariants: none`
-when a backticked path in Scope (before `**Out of scope:**`) matches the `Paths:` globs of an
-INVARIANTS.md entry.
+A `low` or `standard` ticket gets no spec-gate run; you are its spec check. Before the lint, in both
+modes, go through items 1 to 15 of spec-gate's Check (`${CLAUDE_PLUGIN_ROOT}/agents/spec-gate.md`) on
+the ticket as written, fix what fails, and list each item number in your report with `ok`, `n/a`, or
+what you changed. A `high` ticket skips this; spec-gate runs on it.
+
+Last, in both modes, run
+`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py --graph "$PROJECT_DIR/TASK-GRAPH.md" --spec "$(bash ${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.sh "$PROJECT_DIR")" origin/<baseBranch> <ticket file>`
+(`<baseBranch>` from REPO.md) and fix every error it prints before you report. It checks the
+template's header fields, section order, history headings and numbering, tags, On merge, Open
+questions, and `Invariants: none` against INVARIANTS.md, and with `--spec` the mechanical items of
+spec-gate's checklist: Scope files that are not at the base, a LOC estimate over 400, unknown
+dependencies, a `criticalPaths` file on a ticket below `high`, and criteria that pin a `file:line` or
+search code. Its header defines each rule. Fix each warning or say in your report why it stands.
 
 ## Report back
 

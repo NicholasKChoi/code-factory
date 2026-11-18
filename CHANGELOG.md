@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- `ticket-lint.py --spec <code repo> <ref>` checks the mechanical items of spec-gate's checklist:
+  Scope files missing at the base, a LOC estimate over 400, unknown dependencies, a `criticalPaths`
+  file on a ticket below `high`, and criteria that pin a `file:line`, search code, or leave open
+  questions. Every ticket agent runs it.
+- Spec-gate runs only on `high` tickets. A `low` or `standard` ticket's own ticket agent checks it
+  against spec-gate's items 1 to 15 and reports each, and the ticket passes the spec check when
+  `ticket-lint.py --spec` is clean.
+- A re-spec continues the ticket agent that last wrote the ticket (SendMessage) when this session
+  launched it on the same model, instead of starting a fresh agent that must re-read the code.
+
 - Tech-lead opens PRs and sets their bodies through `pr.sh`: `pr.sh title` computes the badge and
   title from the tickets, `pr.sh create` opens the draft, and `pr.sh body` PATCHes the body (and an
   update's title), saving a stale-body file itself when the PATCH fails. The manager's stale-body

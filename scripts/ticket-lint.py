@@ -2,7 +2,7 @@
 """Checks code-factory tickets against templates/ticket.md. Read-only.
 
 Usage: ticket-lint.py [--graph <TASK-GRAPH.md>] [--invariants <INVARIANTS.md>]
-                      <ticket.md | tickets-dir>...
+                      [--spec <code repo> <ref> [--repo-md <REPO.md>]] <ticket.md | tickets-dir>...
 
 Prints `file:line: rule: message` per problem and exits 1 when any error is found (warnings alone
 exit 0). With --graph, Risk must match the ticket's graph row, and when a directory is given,
@@ -13,9 +13,28 @@ projects/<slug>/tickets/, else none and the check is skipped), `Invariants: none
 backticked path in Scope, before `**Out of scope:**`, matches the `Paths:` globs of an entry.
 templates/ticket.md itself (title `# <ID>:`) gets the structure checks only, not the value checks,
 so it lints clean.
+
+--spec adds the mechanical items of spec-gate's checklist (agents/spec-gate.md, Check), reading the
+code at <ref> (e.g. origin/main) in the git repo <code repo>:
+  path           error: a backticked file in Scope (before `**Out of scope:**`) is not at <ref> (a
+                 path with `/` as written; a bare file name as any file's name), and its line does
+                 not say the file is new (the word new, create, or add). State files and the state
+                 dir are skipped.
+  loc            error: LOC estimate above 400.
+  depends        error (with --graph): a Depends on id has neither a graph row nor a ticket file.
+  critical-path  a Scope path is a REPO.md criticalPaths entry's path and Risk is not high: an error
+                 when the entry lists no symbols (any change to the file counts), else a warning to
+                 confirm the change leaves those symbols' behavior and signature alone.
+  stale-number   warning: an acceptance criterion pins a `file:line` location.
+  code-search    warning: an acceptance criterion proves something by searching a code file
+                 (grep, rg, search); searches are only for doc and comment wording.
+  open-question  warning: Open questions is not `none`; confirm none decides main-path behavior.
+REPO.md (--repo-md, else the one in the state dir above the ticket's projects/<slug>/tickets/) gives
+criticalPaths; without one, critical-path is skipped.
 """
 import os
 import re
+import subprocess
 import sys
 
 FIELDS = ["Type", "Component", "Milestone", "Priority", "Risk", "Invariants",
@@ -116,7 +135,130 @@ def find_invariants(path, explicit):
     return found if os.path.isfile(found) else None
 
 
-def lint(path, rep, graph, invariants=None):
+def find_state_file(path, name, explicit):
+    if explicit:
+        return explicit
+    state = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(path)))))
+    found = os.path.join(state, name)
+    return found if os.path.isfile(found) else None
+
+
+def read_critical_paths(path):
+    """[(path, [symbols])] from REPO.md criticalPaths (a list of `- path:` entries or bare strings)."""
+    entries, inside = [], False
+    for line in open(path):
+        if re.match(r"^criticalPaths:", line):
+            inside = True
+            if re.search(r"\[\s*\]", line):
+                return []
+            continue
+        if inside and re.match(r"^\S", line):
+            break
+        if not inside:
+            continue
+        code = line.split("#", 1)[0].rstrip()
+        m = re.match(r"^\s*-\s+(?:path:\s*)?[\"']?([^\"'\s]+)[\"']?\s*$", code)
+        if m:
+            entries.append([m.group(1), []])
+            continue
+        m = re.match(r"^\s+symbols:\s*\[(.*)\]", code)
+        if m and entries:
+            entries[-1][1] = [x.strip().strip("\"'") for x in m.group(1).split(",") if x.strip()]
+    return [tuple(e) for e in entries]
+
+
+STATE_FILES = {"REPO.md", "CONTEXT.md", "INVARIANTS.md", "LESSONS.md", "BACKLOG.md", "spec-checklist.md",
+               "PROJECT.md", "MILESTONES.md", "TASK-GRAPH.md", "QUESTIONS.md", "checkpoint.json",
+               "discovery.json"}
+FILE_EXT = re.compile(r"\.(md|sh|py|ts|tsx|js|jsx|mjs|json|ya?ml|toml|txt|css|html|go|rs|java|rb)$")
+_trees = {}
+
+
+def missing_at(repo, ref, tok):
+    """True when tok names a repo file that is not at ref. A path with a `/` must exist as written;
+    a bare file name must be some file's name. State files, the state dir, routes, slash commands,
+    relative imports, and tokens without a file extension (identifiers such as `Scratch.run`) are
+    never reported."""
+    if not re.fullmatch(r"[\w.@-]+(/[\w.@-]+)*/?", tok) or tok.startswith((".", "-")):
+        return False  # a route, slash command, home path, relative import, MIME type, or call
+    if tok in STATE_FILES or not (FILE_EXT.search(tok) or tok.endswith("/")):
+        return False
+    tok = tok.rstrip("/")
+    if "/" in tok:
+        return subprocess.run(["git", "-C", repo, "cat-file", "-e", f"{ref}:{tok}"],
+                              capture_output=True).returncode != 0
+    if not FILE_EXT.search(tok):
+        return False
+    if (repo, ref) not in _trees:
+        out = subprocess.run(["git", "-C", repo, "ls-tree", "-r", "--name-only", ref],
+                             capture_output=True, text=True).stdout
+        _trees[(repo, ref)] = {os.path.basename(f) for f in out.split()}
+    return tok not in _trees[(repo, ref)]
+
+
+def section(lines, name):
+    """(first line number, [lines]) of a ## section, or (None, [])."""
+    start = next((i for i, l in enumerate(lines) if l.strip() == f"## {name}"), None)
+    if start is None:
+        return None, []
+    body = []
+    for l in lines[start + 1:]:
+        if l.startswith("## "):
+            break
+        body.append(l)
+    return start + 2, body
+
+
+def spec_checks(path, lines, fields, rep, graph, spec):
+    repo, ref, repo_md = spec
+    first, scope = section(lines, "Scope")
+    if first is not None:
+        for n, l in enumerate(scope, first):
+            if "**Out of scope:**" in l:
+                break
+            for tok in re.findall(r"`([^`\n]+)`", l):
+                tok = re.sub(r":[\w.-]+$", "", tok)
+                if " " in tok or "$" in tok or "<" in tok or "*" in tok:
+                    continue
+                if missing_at(repo, ref, tok) and not re.search(r"(?i)\b(new|create|add)", l):
+                    rep(path, n, "path", f"`{tok}` does not exist at {ref}; fix the path or say it is new")
+    if "LOC estimate" in fields:
+        i, v = fields["LOC estimate"]
+        m = re.search(r"\d+", v.replace(",", ""))
+        if m and int(m.group(0)) > 400:
+            rep(path, i, "loc", f"LOC estimate {m.group(0)} is above ~400; split the ticket")
+    if graph is not None and "Depends on" in fields:
+        i, v = fields["Depends on"]
+        prefix = ticket_id(path).split("-")[0]
+        tickets = os.path.dirname(os.path.abspath(path))
+        for dep in re.findall(r"\b%s-\d+\b" % re.escape(prefix), v):
+            archived = any(f.startswith(dep + "-") or f == dep + ".md" for f in os.listdir(tickets))
+            if dep not in graph and not archived:
+                rep(path, i, "depends", f"Depends on {dep}, which has no graph row")
+    if repo_md and "Risk" in fields and fields["Risk"][1] != "high":
+        paths = set(scope_paths(lines))
+        for cp, symbols in read_critical_paths(repo_md):
+            if cp in paths:
+                if symbols:
+                    rep(path, fields["Risk"][0], "critical-path", f"Scope touches criticalPaths file `{cp}`; "
+                        f"Risk must be high if the change alters {', '.join(symbols)}", warn=True)
+                else:
+                    rep(path, fields["Risk"][0], "critical-path",
+                        f"Scope touches criticalPaths file `{cp}`; Risk must be high")
+    first, crit = section(lines, "Acceptance criteria")
+    for n, l in enumerate(crit, first or 0):
+        if re.search(r"`[^`\s]+\.\w+:\d+", l):
+            rep(path, n, "stale-number", "criterion pins a file:line; state the behavior instead", warn=True)
+        if re.search(r"(?i)\b(grep|rg|search)\b", l) and re.search(r"`[^`\s]+\.(?!md\b)\w+`", l):
+            rep(path, n, "code-search", "criterion searches a code file; prove it with a test or the "
+                "typecheck (searches are for doc wording)", warn=True)
+    first, oq = section(lines, "Open questions")
+    if first is not None and "\n".join(oq).strip().lower() not in ("none", "none."):
+        rep(path, first - 1, "open-question", "Open questions is not none; confirm none decides "
+            "main-path behavior", warn=True)
+
+
+def lint(path, rep, graph, invariants=None, spec=None):
     # Blank out HTML comments (template guidance), keeping line numbers.
     raw = blank_comments(open(path).read())
     lines = raw.split("\n")
@@ -270,15 +412,24 @@ def lint(path, rep, graph, invariants=None):
                 rep(path, oq_line, "open-questions", "an answer is recorded in Open questions; "
                     "fold it into Scope and Acceptance criteria and delete the question")
 
+    if spec and not template:
+        repo, ref, repo_md = spec
+        spec_checks(path, lines, fields, rep, graph,
+                    (repo, ref, find_state_file(path, "REPO.md", repo_md)))
+
 
 def main(argv):
-    graph, invariants, paths = None, None, []
+    graph, invariants, paths, spec, repo_md = None, None, [], None, None
     it = iter(argv)
     for a in it:
         if a == "--graph":
             graph = read_graph(next(it))
         elif a == "--invariants":
             invariants = next(it)
+        elif a == "--spec":
+            spec = (next(it), next(it))
+        elif a == "--repo-md":
+            repo_md = next(it)
         elif a in ("-h", "--help"):
             print(__doc__.strip())
             return 0
@@ -287,6 +438,7 @@ def main(argv):
     if not paths:
         print(__doc__.strip(), file=sys.stderr)
         return 2
+    spec = spec + (repo_md,) if spec else None
     rep = Report()
     for p in paths:
         if os.path.isdir(p):
@@ -297,9 +449,9 @@ def main(argv):
                     row = graph.get(ticket_id(f))
                     if row is None or row.get("status") in DONE:
                         continue
-                lint(os.path.join(p, f), rep, graph, invariants)
+                lint(os.path.join(p, f), rep, graph, invariants, spec)
         else:
-            lint(p, rep, graph, invariants)
+            lint(p, rep, graph, invariants, spec)
     return 1 if rep.errors else 0
 
 

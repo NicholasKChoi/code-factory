@@ -1,0 +1,105 @@
+import os
+import subprocess
+import sys
+
+from fixture import PLUGIN_ROOT, ScratchCase
+from test_ticket_lint_invariants import TICKET
+
+SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "ticket-lint.py")
+REPO_MD = """---
+criticalPaths:
+  - path: src/core.py
+    why: decides results
+  - path: "src/loop.py"
+    symbols: [tick, schedule]
+    why: ordering
+exemplars: []
+---
+"""
+
+
+class SpecLintTest(ScratchCase):
+    def setUp(self):
+        super().setUp()
+        for rel in ("src/core.py", "src/loop.py", "src/util.py", "docs/guide.md"):
+            self.s.commit(self.s.code, rel, "x\n", f"add {rel}")
+        self.s.git("push", "-q", "origin", "main", cwd=self.s.code)
+        self.tickets = os.path.join(self.s.project, "tickets")
+        os.makedirs(self.tickets, exist_ok=True)
+        with open(os.path.join(self.s.factory, "REPO.md"), "w") as f:
+            f.write(REPO_MD)
+
+    def lint(self, scope="- `src/util.py`: edit", risk="standard", loc="1", deps="none",
+             criteria="- [ ] one", questions="none", graph=None):
+        text = TICKET.format(inv="none", scope=scope)
+        text = (text.replace("**Risk**: standard", f"**Risk**: {risk}")
+                .replace("**LOC estimate**: 1", f"**LOC estimate**: {loc}")
+                .replace("**Depends on**: none", f"**Depends on**: {deps}")
+                .replace("- [ ] one", criteria)
+                .replace("## Open questions\n\nnone", f"## Open questions\n\n{questions}"))
+        path = os.path.join(self.tickets, "T-001-title.md")
+        with open(path, "w") as f:
+            f.write(text)
+        args = ["--graph", graph] if graph else []
+        done = subprocess.run([sys.executable, SCRIPT, *args, "--spec", self.s.code, "origin/main", path],
+                              capture_output=True, text=True, timeout=60)
+        return done.returncode, done.stdout
+
+    def test_clean_ticket_passes(self):
+        self.assertEqual(self.lint(), (0, ""))
+
+    def test_missing_path_errors_unless_marked_new(self):
+        code, out = self.lint("- `src/gone.py`: edit\n- `gone.py`: edit")
+        self.assertEqual(code, 1)
+        self.assertEqual(out.count(" path: "), 2, out)
+        self.assertEqual(self.lint("- `src/fresh.py`: new module")[0], 0)
+
+    def test_non_files_are_skipped(self):
+        scope = "- `/api/fight`, `/simplify`, `./army`, `Scratch.run`, `REPO.md`, `.claude/x/y.md`, `a/b`"
+        self.assertEqual(self.lint(scope), (0, ""))
+
+    def test_out_of_scope_paths_are_not_checked(self):
+        self.assertEqual(self.lint("- `src/util.py`\n\n**Out of scope:** `src/gone.py`")[0], 0)
+
+    def test_loc_over_400(self):
+        code, out = self.lint(loc="450")
+        self.assertEqual(code, 1)
+        self.assertIn(" loc: ", out)
+
+    def test_critical_path_without_symbols_requires_high(self):
+        code, out = self.lint("- `src/core.py`: edit")
+        self.assertEqual(code, 1)
+        self.assertIn(" critical-path: ", out)
+        self.assertEqual(self.lint("- `src/core.py`: edit", risk="high")[0], 0)
+
+    def test_critical_path_with_symbols_warns(self):
+        code, out = self.lint("- `src/loop.py`: edit")
+        self.assertEqual(code, 0)
+        self.assertIn("warning: critical-path", out)
+        self.assertIn("tick, schedule", out)
+
+    def test_depends_needs_a_row_or_ticket_file(self):
+        graph = os.path.join(self.s.project, "TASK-GRAPH.md")
+        code, out = self.lint(deps="T-009", graph=graph)
+        self.assertIn(" depends: ", out)
+        with open(os.path.join(self.tickets, "T-009-old.md"), "w") as f:
+            f.write("# T-009: old\n")
+        self.assertNotIn(" depends: ", self.lint(deps="T-009", graph=graph)[1])
+
+    def test_criteria_warnings(self):
+        code, out = self.lint(criteria="- [ ] `src/util.py:12` returns 1\n- [ ] grep `src/util.py` finds no foo\n"
+                                       "- [ ] search `docs/guide.md` for the word")
+        self.assertEqual(code, 0)
+        self.assertIn("warning: stale-number", out)
+        self.assertEqual(out.count("warning: code-search"), 1, out)
+
+    def test_open_question_warns(self):
+        code, out = self.lint(questions="- owner: which default?")
+        self.assertEqual(code, 0)
+        self.assertIn("warning: open-question", out)
+
+    def test_without_spec_no_spec_rules_run(self):
+        path = os.path.join(self.tickets, "T-001-title.md")
+        self.lint("- `src/gone.py`: edit")
+        done = subprocess.run([sys.executable, SCRIPT, path], capture_output=True, text=True, timeout=60)
+        self.assertNotIn(" path: ", done.stdout)
