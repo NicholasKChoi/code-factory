@@ -117,9 +117,8 @@ def find_invariants(path, explicit):
 
 
 def lint(path, rep, graph, invariants=None):
-    raw = open(path).read()
     # Blank out HTML comments (template guidance), keeping line numbers.
-    raw = re.sub(r"<!--.*?-->", lambda m: re.sub(r"[^\n]", "", m.group(0)), raw, flags=re.S)
+    raw = blank_comments(open(path).read())
     lines = raw.split("\n")
     template = lines[0].startswith("# <ID>")
     h2 =[(i, l) for i, l in enumerate(lines, 1) if l.startswith("## ")]

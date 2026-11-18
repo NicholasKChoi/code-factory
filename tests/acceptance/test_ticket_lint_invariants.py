@@ -18,7 +18,11 @@ Paths: src/billing/**
 
 ## Guarded dir
 Rule text.
-Paths: dir/**, scripts/*.sh, scripts/*state*.sh, q/?.py, x/a.sh, **/run.sh
+Paths: dir/**, scripts/*.sh, q/?.py, x/a.sh, **/run.sh
+
+## State scripts
+Rule text.
+Paths: s/*state*.sh
 
 ## Everywhere
 Holds on every path, no Paths line.
@@ -62,8 +66,9 @@ none
 GLOB_CASES = [
     ("dir/a.py", True), ("dir/a/b/c.py", True), ("other/a.py", False),
     ("scripts/x.sh", True), ("scripts/sub/x.sh", False),
-    ("scripts/foo-state.sh", True), ("scripts/state.sh", True),
-    ("scripts/foo.py", False), ("scripts/sub/state.sh", False),
+    ("scripts/foo.py", False),
+    ("s/foo-state.sh", True), ("s/state.sh", True),
+    ("s/foo.sh", False), ("s/sub/state.sh", False),
     ("q/a.py", True), ("q/ab.py", False), ("q//.py", False),
     ("x/a.sh", True), ("x/absh", False), ("x/a.sh.bak", False),
 ]
