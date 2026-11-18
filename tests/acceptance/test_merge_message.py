@@ -246,7 +246,7 @@ class PrepareStdinTest(MergeMessageCase):
         return found - {self.calls}
 
     def prepare_utf8(self, env=None):
-        """Runs prepare with stdout read as UTF-8 whatever the test's locale."""
+        """Runs prepare and returns its stdout and stderr as bytes, so no locale decodes them."""
         return subprocess.run(
             ["bash", os.path.join(PLUGIN_ROOT, self.script), "prepare", REPO, "12", self.s.project,
              "squash"], cwd=self.s.code, env={**self.s.env, **(env or {})}, capture_output=True,
@@ -255,8 +255,9 @@ class PrepareStdinTest(MergeMessageCase):
     def test_body_over_128_kib_gives_the_same_message_as_a_small_one(self):
         _, small = self.prepared()
         padding = "".join("filler line %05d %s\n" % (i, "x" * 60) for i in range(2000))
-        body = pr_body().replace("No hotspots: prose", "No hotspots: prose\n" + padding)
+        body = pr_body([*SUMMARY, padding.rstrip("\n")])
         self.stub_gh(body=body)
+        self.assertGreater(body.index("## Merge risk"), 128 * 1024)
         self.assertGreater(os.path.getsize(self.view), 128 * 1024)
         _, large = self.prepared()
         self.assertEqual(large, small)
