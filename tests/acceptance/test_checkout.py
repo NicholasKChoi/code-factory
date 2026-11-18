@@ -4,6 +4,7 @@ import os
 import re
 import shutil
 import subprocess
+import time
 import unittest
 
 from fixture import PLUGIN_ROOT, ScratchCase
@@ -2092,6 +2093,212 @@ class InstallDocsTest(CheckoutCase):
         text = open(os.path.join(PLUGIN_ROOT, "CHANGELOG.md")).read()
         unreleased = text.split("## Unreleased")[1].split("\n## ")[0]
         self.assertIn("scripts/checkout.sh", unreleased)
+
+
+SSH_ORIGIN = "git@example.test:owner/repo.git"
+STALE_WARNING = "using the last-fetched refs"
+FETCH_SHIM = """#!/usr/bin/env bash
+dir=$(dirname "$0")
+args=("$@")
+case " $* " in *" fetch -q --prune origin "*)
+  echo "PROMPT=${GIT_TERMINAL_PROMPT-unset} $*" >> "$dir/../fetch.log"
+  retry=0
+  for i in "${!args[@]}"; do
+    case ${args[$i]} in url.*.insteadOf=*)
+      retry=1
+      if [ -e "$dir/retry-hangs" ]; then exec sleep 60; fi
+      args[$i]="url.$(cat "$dir/land-target").insteadOf=${args[$i]#*.insteadOf=}";;
+    esac
+  done
+  if [ $retry = 0 ] && [ -e "$dir/first-status" ]; then exit "$(cat "$dir/first-status")"; fi;;
+esac
+exec %s "${args[@]}"
+"""
+TIMEOUT_SHIM = """#!/usr/bin/env bash
+printf '%%s\\n' "$*" >> "$(dirname "$0")/timeout.log"
+exec %s "$@"
+"""
+
+
+class FetchBoundTest(CheckoutCase):
+    def setUp(self):
+        super().setUp()
+        self.bin = os.path.join(self.s.root, "bin")
+        self.fetch_log = os.path.join(self.s.root, "fetch.log")
+        self.timeout_log = os.path.join(self.bin, "timeout.log")
+        self.ssh_log = os.path.join(self.s.root, "ssh.log")
+        self.write_exec("git", FETCH_SHIM % shutil.which("git", path=os.environ["PATH"]))
+        self.write_exec("timeout", TIMEOUT_SHIM % shutil.which("timeout"))
+        self.write_exec("ssh-unreachable", "#!/bin/sh\nexit 255\n")
+        self.write_exec("ssh-hang", "#!/bin/sh\nexec sleep 60\n")
+        self.write_exec("ssh-log", f'#!/bin/sh\necho "$@" >> {self.ssh_log}\nexit 255\n')
+        self.write_flag("land-target", self.s.origin)
+        self.s.env.pop("GIT_TERMINAL_PROMPT", None)
+        self.topic = self.push_branch("topic")
+
+    def write_exec(self, name, text):
+        path = os.path.join(self.bin, name)
+        with open(path, "w") as f:
+            f.write(text.replace("\\\\n", "\\n"))
+        os.chmod(path, 0o755)
+
+    def write_flag(self, name, text=""):
+        with open(os.path.join(self.bin, name), "w") as f:
+            f.write(text)
+
+    def remove_flag(self, name):
+        os.remove(os.path.join(self.bin, name))
+
+    def use_origin(self, url, ssh=None):
+        self.s.git("remote", "set-url", "origin", url)
+        if ssh:
+            self.s.env["GIT_SSH_COMMAND"] = os.path.join(self.bin, ssh)
+
+    def fetch_calls(self):
+        return open(self.fetch_log).read().splitlines() if os.path.exists(self.fetch_log) else []
+
+    def retries(self):
+        return [c for c in self.fetch_calls() if "insteadOf" in c]
+
+    def reset_log(self):
+        if os.path.exists(self.fetch_log):
+            os.remove(self.fetch_log)
+
+    def new_target(self, name):
+        self.ok(self.task(name, "origin/main"))
+        self.reset_log()
+        return self.p(name)
+
+    def call(self, kind, name, env=None):
+        """Runs task, scratch, or fetch against a checkout named `name` (made first for fetch)."""
+        if kind == "task":
+            return self.task(name, "origin/main", env=env)
+        if kind == "scratch":
+            return self.co("scratch", self.s.project, name, "origin/main", env=env)
+        target = self.new_target(name)
+        return self.co("fetch", self.s.project, target, "topic", env=env)
+
+    def test_hanging_transport_is_killed_and_retried_then_falls_back_to_stale_refs(self):
+        limit = 2
+        self.use_origin(SSH_ORIGIN, "ssh-unreachable")
+        target = self.new_target("made-for-fetch")
+        self.use_origin(SSH_ORIGIN, "ssh-hang")
+        self.write_flag("retry-hangs")
+        for kind in ("task", "scratch", "fetch"):
+            with self.subTest(kind):
+                self.reset_log()
+                if kind == "task":
+                    args = ("task", self.s.project, "hung-task", "origin/main")
+                elif kind == "scratch":
+                    args = ("scratch", self.s.project, "hung-scratch", "origin/main")
+                else:
+                    args = ("fetch", self.s.project, target, "topic")
+                started = time.monotonic()
+                done = self.co(*args, env={"CODE_FACTORY_FETCH_TIMEOUT": str(limit)})
+                elapsed = time.monotonic() - started
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(len(self.fetch_calls()), 2)
+                self.assertEqual(len(self.retries()), 1)
+                self.assertGreaterEqual(elapsed, 2 * limit - 0.5)
+                self.assertLess(elapsed, 2 * (limit + 5) + 5)
+                self.assertIn(STALE_WARNING, done.stderr)
+
+    def test_failed_ssh_attempt_retries_over_https_and_gets_fresh_refs(self):
+        fresh = self.advance_origin("main")
+        rows = (("timeout", "ssh-hang"), ("exit 255", "ssh-unreachable"))
+        for label, ssh in rows:
+            with self.subTest(label):
+                self.reset_log()
+                self.use_origin(SSH_ORIGIN, ssh)
+                name = "fresh-" + ssh
+                done = self.task(name, "origin/main", env={"CODE_FACTORY_FETCH_TIMEOUT": "2"})
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertNotIn(STALE_WARNING, done.stderr)
+                self.assertEqual(self.head(self.p(name), "refs/remotes/origin/main"), fresh)
+                self.assertEqual(len(self.fetch_calls()), 2)
+                retry = self.retries()
+                self.assertEqual(len(retry), 1)
+                self.assertIn(f"url.https://example.test/owner/repo.git.insteadOf={SSH_ORIGIN}",
+                              retry[0])
+                self.assertIn("credential.helper=!gh auth git-credential", retry[0])
+                self.assertEqual(self.cfg(self.p(name), "remote.origin.url"), SSH_ORIGIN)
+                self.assertEqual(self.s.git("remote", "get-url", "origin"), SSH_ORIGIN)
+
+    def test_origin_without_https_form_is_fetched_once_and_falls_back(self):
+        missing = os.path.join(self.s.root, "missing.git")
+        for origin in ("https://127.0.0.1:1/owner/repo.git", f"file://{missing}", missing):
+            with self.subTest(origin=origin):
+                self.reset_log()
+                self.use_origin(origin)
+                name = "plain-" + str(abs(hash(origin)))
+                done = self.task(name, "origin/main")
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(len(self.fetch_calls()), 1)
+                self.assertEqual(self.retries(), [])
+                self.assertIn(STALE_WARNING, done.stderr)
+
+    def test_other_failure_statuses_are_not_retried(self):
+        self.use_origin(SSH_ORIGIN, "ssh-unreachable")
+        for status in (1, 2):
+            with self.subTest(status=status):
+                self.reset_log()
+                self.write_flag("first-status", str(status))
+                done = self.task(f"status-{status}", "origin/main")
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(len(self.fetch_calls()), 1)
+                self.assertEqual(self.retries(), [])
+                self.assertIn(STALE_WARNING, done.stderr)
+
+    def test_both_attempts_run_with_prompts_disabled_by_the_script(self):
+        self.assertNotIn("GIT_TERMINAL_PROMPT", self.s.env)
+        self.use_origin(SSH_ORIGIN, "ssh-unreachable")
+        self.ok(self.task("prompts", "origin/main"))
+        calls = self.fetch_calls()
+        self.assertEqual(len(calls), 2)
+        for call in calls:
+            self.assertTrue(call.startswith("PROMPT=0 "), call)
+
+    def test_users_ssh_command_reaches_the_fetch(self):
+        self.use_origin(SSH_ORIGIN, "ssh-log")
+        self.ok(self.task("user-ssh", "origin/main"))
+        self.assertTrue(os.path.exists(self.ssh_log))
+        self.assertIn("example.test", open(self.ssh_log).read())
+
+    def test_timeout_defaults_to_30_seconds_and_follows_the_variable(self):
+        for env, want in (({}, "--kill-after=5 30 git "), ({"CODE_FACTORY_FETCH_TIMEOUT": "7"},
+                                                           "--kill-after=5 7 git ")):
+            with self.subTest(env=env):
+                if os.path.exists(self.timeout_log):
+                    os.remove(self.timeout_log)
+                self.ok(self.task(f"limit-{len(env)}", "origin/main", env=env))
+                first = open(self.timeout_log).read().splitlines()[0]
+                self.assertIn(want, first + " ")
+
+    def test_bad_timeout_exits_2_before_any_fetch_for_task_scratch_and_fetch(self):
+        target = self.new_target("existing")
+        before = self.tmp_left()
+        for kind in ("task", "scratch", "fetch"):
+            for bad in ("abc", "0", "-1"):
+                with self.subTest(kind=kind, bad=bad):
+                    env = {"CODE_FACTORY_FETCH_TIMEOUT": bad}
+                    if kind == "task":
+                        done = self.task("bad-task", "origin/main", env=env)
+                    elif kind == "scratch":
+                        done = self.co("scratch", self.s.project, "bad-scratch", "origin/main", env=env)
+                    else:
+                        done = self.co("fetch", self.s.project, target, "topic", env=env)
+                    self.assert_exit(done, 2, "checkout.sh: CODE_FACTORY_FETCH_TIMEOUT must be")
+                    self.assertIn(f"got '{bad}'", done.stderr)
+                    self.assertEqual(self.fetch_calls(), [])
+                    self.assertFalse(os.path.exists(self.p("bad-task")))
+                    self.assertFalse(os.path.exists(self.p("bad-scratch")))
+                    self.assertEqual(self.tmp_left(), before)
+
+    def test_remove_ignores_a_bad_timeout(self):
+        self.new_target("doomed")
+        done = self.co("remove", self.s.project, "doomed", env={"CODE_FACTORY_FETCH_TIMEOUT": "abc"})
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertFalse(os.path.exists(self.p("doomed")))
 
 
 if __name__ == "__main__":
