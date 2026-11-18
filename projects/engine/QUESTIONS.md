@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q106
+next: Q107
 
 ## Q102: Drive discovery fix (#132): plan it as a milestone with a design first?
 kind: decision
@@ -112,5 +112,21 @@ recommendation: A: no rule change needed
 thread: 1572474200944545924
 
 ENG-091 would suffix the squash subject with (#<n>), but references/common.md says never put a PR number in a commit message.
+
+### Answer
+
+## Q106: Triage backlog item: let terminal sessions file work and start a drive. How should it be handled?
+kind: decision
+blocks: backlog
+options: A) Standalone bug: fix as one small ticket|B) Standalone chore: one small ticket|C) Debug first: cause unknown|D) Milestone: design it together with the status and re-run-drive commands|E) Docs only: document the manual workaround|F) Drop: leave terminal sessions as they are
+recommendation: D: it adds new behavior and should be designed with the two related command requests
+research: reports/triage-133-research-1.md
+priority: low
+thread: 1572474767435497512
+
+Only you can decide how much effort this deserves; nothing else waits on it.
+- Today /bug, /chore and /docs work only in Discord. A terminal session had to hand-write four backlog lines, and no drive started until the bot was restarted.
+- Needs a new plugin command plus a safe way for a sandboxed session to ask for a drive. That is new behavior, not a fix.
+- Related: the Discord command to re-run a drive after a blocker is fixed, and the /status command. Both are already milestones; designing together avoids two competing request channels.
 
 ### Answer
