@@ -47,9 +47,9 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/DESIGN.md`.
   launch site. Per caller, state which of the contract's inputs it has at the point of the call and
   where it gets each. A caller that lacks an input gets a stated rule: the input becomes optional
   with the behavior when it is absent, or the caller changes and the doc names that change. Find
-  callers by reading the code: grep the name and the launch sites in `commands/`, `agents/`,
-  `pipelines/`, and `scripts/`, and include first-run and error paths that run before state exists,
-  not memory of how it is usually called.
+  callers by reading the code, not from memory of how the contract is usually called: grep the name
+  across the repo, including every launch site (a command, agent, pipeline, or script that invokes
+  it), and include first-run and error paths that run before state exists.
 - For each UI the milestone adds or changes, add the same rules per screen or component: what each
   state visibly changes, what each control does with invalid input (rejected, disabled, or an error
   shown, and where), and keyboard behavior (focus order, Enter, Escape, shortcuts). Message text
