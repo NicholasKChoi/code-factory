@@ -34,3 +34,26 @@ Each criterion gets an id so tickets and evidence can point at it. Mark the kind
 - Existing state dirs with task worktrees must keep working or be migrated (migration + `stateVersion`).
 - Every agent's statement of how task checkouts work must change together (invariant: rules agree
   across agents).
+
+## M2: Drive and inspect a project from the question bot and from a session
+
+**Outcome:** the owner can start a drive pass, check a project's state, and file backlog work from
+Discord or from an interactive session, without opening the repo (GitHub issues #29, #39, #133).
+
+### Exit criteria
+
+| id | criterion | kind | covered by | status |
+|----|-----------|------|------------|--------|
+| M2.1 | A `/drive [project]` slash command in the question bot starts a drive pass for a project and refuses, with the lock holder named, when a manager already holds the lock | code | | open |
+| M2.2 | A `/status [project]` slash command in the question bot replies with the project's graph counts, open board items, and the lock holder | code | | open |
+| M2.3 | An interactive session can file a `(bug)`, `(chore)`, or `(docs)` backlog item and start a drive without Discord, through one script the slash commands share | code | | open |
+
+### Delivery sequence
+
+1. The shared intake and drive-start script, so the bot and the session call the same code.
+2. The `/drive` and `/status` slash commands on top of it.
+
+### Safety and contracts
+
+- `/drive` must go through `scripts/lock.sh`; two managers on one project is a defect.
+- The bot answers only the configured owner, as the other slash commands do.

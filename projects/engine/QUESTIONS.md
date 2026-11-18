@@ -64,4 +64,20 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q109
+next: Q110
+
+## Q109: Confirm what M2 must deliver: /drive and /status in the bot, plus filing and driving from a session?
+kind: confirmation
+blocks: M2 (Drive and inspect a project from the question bot and from…)
+options: A) Confirm as written: design starts on these three outcomes | B) Change them: reply in the thread with what to add or drop
+recommendation: A: the three outcomes map one to one to the three open requests
+research: reports/M2-research-1.md
+thread: 1572523675289124984
+
+You own what "done" means for this milestone; the design of the Discord and session commands waits on it.
+- /drive [project] in the question bot starts a drive pass, and refuses (naming who holds the lock) when a manager is already running.
+- /status [project] in the question bot replies with task counts, open questions, and who holds the lock.
+- From an interactive session, with no Discord, you can file a bug, chore, or docs backlog item and start a drive, using the same script the slash commands use.
+Only you, as the configured owner, can use the bot commands.
+
+### Answer
