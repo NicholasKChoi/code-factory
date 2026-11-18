@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q100
+next: Q101
 
 ## Q87: #75 graph.sh rework guard: how to track it?
 kind: decision
@@ -208,6 +208,7 @@ kind: decision
 blocks: backlog
 options: A) standalone bug | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
 recommendation: B: Priority medium
+thread: 1572460077376471091
 
 GitHub issue #68: tech-lead should check reachability before a blocker; false blocker burned rework cap.
 
@@ -218,7 +219,21 @@ kind: decision
 blocks: backlog
 options: A) standalone bug | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
 recommendation: B: Priority low
+thread: 1572460080815673387
 
 GitHub issue #86: squash commits for chore/docs PRs lack a type badge and body context.
+
+### Answer
+
+## Q100: #87 model escalation ladder: how to track it?
+kind: decision
+blocks: backlog
+options: A) standalone bug | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
+recommendation: D: adds behavior and a config field, needs a design
+thread: 1572460362215850145
+
+GitHub issue #87: when a sonnet implementation bounces on correctness, escalate one model rung per bounce (sonnet -> opus -> fable), capped by an opt-in models.escalationCeiling so cost stays under the owner's control.
+- Adds a REPO.md field, so it needs a design, a migration, and readers in agents/ and commands/.
+- Open decision: how pinned model overrides interact with the ladder.
 
 ### Answer
