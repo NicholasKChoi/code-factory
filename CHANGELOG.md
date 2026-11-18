@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Auto-merge runs through one script, `merge.sh`: `merge.sh run` prepares the commit message, runs
+  `gh pr ready` and `gh pr merge --match-head-commit <pin>` with every value passed as one argument,
+  always removes the body file, and prints `merged` (exit 0) or `declined ... merge-failed: <detail>`
+  (exit 3); `merge.sh decline` applies the decline-line repeat rule. The Batch gate, babysit, and the
+  open-PR pass call it instead of running the steps from prose. `allow.sh --with-merge` now grants
+  `merge.sh` in place of `gh pr ready` and `gh pr merge`; rerun it, as `/code-factory:upgrade`'s
+  permissions check will say.
+- Backlog intake groups follow-up findings: a finding a gate or agent reports on a ticket is filed
+  with a `[follow-up <id>]` marker, and the untagged items of one ticket get a single triage
+  question, `A) Keep defects only | B) Triage each | C) Drop all`, recommending A. Wording, logging,
+  naming, and consistency nits no longer become a ticket each.
+
 - Lean mode: a trailing `lean` on `next`, `run`, or `drive` (and `drive-loop.sh --lean`) runs a
   low-cost pass that works only on `low` risk tickets and runs only steps whose model resolves to
   `sonnet` or `haiku`. Opus steps (designer, planner, debugger, retro, an `opus` re-spec or rework)

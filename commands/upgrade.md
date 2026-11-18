@@ -31,19 +31,19 @@ across `<code repo>/.claude/settings.local.json` and `~/.claude/settings.json`; 
 `next.sh`, `pull-main.sh`, `fold-knowledge.sh`, `discovery.sh`, `simplify-proof.sh`, `question-bot.sh start` (the entry must contain
 `question-bot.sh start`; an entry for `question-bot.sh stop` or any other form does not count, since
 only `start` is allowed), and `push.sh`. When `REPO.md` `autoMerge.maxMergeRisk` is set, also look up a
-`gh pr merge` rule and rules for `checks-evidence.sh` and `merge-message.sh`; with `maxMergeRisk` empty those three lookups are
+rules for `merge.sh`, `checks-evidence.sh`, and `merge-message.sh`; with `maxMergeRisk` empty those three lookups are
 skipped, the other lookups still run. Name every rule listed in neither file, by script, then print one
 command for all of them, for the owner to run in a normal shell or with `! `:
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh" [--with-prs] [--with-merge] [--user] "$(git rev-parse --show-toplevel)"`
 The flags are the union of what the missing rules need, each at most once: none for `next.sh`,
 `pull-main.sh`, `fold-knowledge.sh`, `discovery.sh`, `simplify-proof.sh`, `question-bot.sh start`, `checks-evidence.sh`, or `merge-message.sh` (`allow.sh`
 grants these without a flag); `--with-prs` when `push.sh` is missing; `--with-prs --with-merge` when
-the `gh pr merge` rule is missing. So a gap of only `checks-evidence.sh` or `merge-message.sh` prints plain `allow.sh`.
+the `merge.sh` rule is missing. So a gap of only `checks-evidence.sh` or `merge-message.sh` prints plain `allow.sh`.
 `[--user]` stays as shown (init.md Permissions explains the scope and flags and recommends
 `--with-prs`). `push.sh` is the broad rule: it passes any argument to `git push`, so it can force-push
 or delete a branch; the owner can decline it by omitting `--with-prs`. The `checks-evidence.sh` lookup
 fires whatever `requireChecks` is, since `allow.sh` is idempotent and re-running it is harmless.
-What each missing rule costs: without the merge rule every auto-merge in a drive pass is denied;
+What each missing rule costs: without the `merge.sh` rule every auto-merge in a drive pass is denied;
 without the `checks-evidence.sh` rule the auto-merge's checks-evidence call is denied; without the
 `merge-message.sh` rule the auto-merge's preparation call is denied; without the
 `next.sh`, `fold-knowledge.sh`, `discovery.sh`, or `question-bot.sh start` rule the drive pass's call

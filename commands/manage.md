@@ -215,7 +215,9 @@ changes per pipeline.
 `$FACTORY_DIR/BACKLOG.md` holds work no ticket has taken up, one bullet per item. When an agent reports
 out-of-scope findings (a bug, missing test, or follow-up outside its ticket), append each one there
 as a bullet with the file, the evidence, and the reporting ticket, unless the finding matches an
-existing item.
+existing item. Such a bullet starts with the marker `[follow-up <id>]`, `<id>` being the reporting
+ticket, so triage can group it (Follow-ups, below); a tag written later goes before the marker.
+Items from discovery, a retro, the owner, or the question bot carry no marker.
 
 A finding matches an item by file and symbol, never by wording or title similarity alone. The items
 compared are BACKLOG.md bullets, open tickets (a row in a project's `TASK-GRAPH.md` that is not
@@ -256,6 +258,19 @@ Priority (ticket template). Intake (below) asks them. An answer A to E writes it
 the bullet (A or B adds `Priority: <p>` after it); F deletes the item. The item's pipeline then pulls
 it: standalone and docs at the next `run`, debug at the next `next`, milestone at its stages 0 and 2.
 
+**Follow-ups**: untagged items with the same `[follow-up <id>]` marker get one triage question
+together, never one each: `<id> follow-ups: <k> items`, its body listing each item with its
+recommendation, and options `A) Keep defects only | B) Triage each | C) Drop all`, recommending A
+(C when no item is a defect). An item is a `defect` when it shows behavior that is wrong now: an
+action that fails, is unsafe, or gives a wrong result, a crash, a race, or lost data; its
+recommendation is then the tag the Triage rule gives (A, B, or C there). Every other item is a
+`nit`: wording, logging, naming, two statements that disagree without changing behavior, pinning
+output in a test, or a leftover that harms nothing. Answer A tags each defect with its
+recommendation and deletes each nit; B removes the marker from each item, so each gets its own
+triage question at the next intake; C deletes them all. One grouped question counts as one against
+`$B free`. With `triage.auto: true`, a group with no nit is tagged without asking, and a group with a
+nit is still asked.
+
 With `REPO.md` `triage.auto: true`, tag each untagged item with the recommendation instead of
 asking, and log `triage: <item> -> <tag> (auto)`. A drop recommendation is still asked, and so is
 every item the milestone discovery scanner filed untagged (it adds scope; `discovery.autoFile`
@@ -289,7 +304,8 @@ pass whose pick changes mid-pass (`milestone M1 -> run`) still does intake once,
 files no second question for an item that intake already filed or tagged in this pass.
 
 A pass that does intake and keeps a run log appends one line per pass, even when no item was
-untagged: `triage: found <n> untagged, tagged <t>, filed <f>, asked <a>, left <l>, queued <q>`,
+untagged: `triage: found <n> untagged, tagged <t>, filed <f>, asked <a>, left <l>, queued <q>` (items, except
+that a follow-up group's question counts once in `filed` and `asked`),
 where `left` counts items whose question is already on the board and items a drive pass leaves
 because neither `triage.auto` nor `questionBoard` applies, and `queued` counts items held back for
 lack of free slots; and one `triage:` line per item, `triage: <item> -> <tag>
@@ -1036,13 +1052,10 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
 4. **Merged**: a candidate that merges is reconciled per `run` step 0 (Merges): its row turns
    `integrated`, its `openPRs` entry is removed, and its `On merge` items are applied. No Rebases
    step follows, since no PR stacks on a standalone or docs PR.
-5. **Not qualified**: a candidate that does not qualify, or whose commit message preparation,
-   `gh pr ready`, or merge fails, is logged and listed per Auto-merge (Decline line); with
-   `questionBoard` true it becomes a handoff item only where Handoffs says so. A candidate that does
-   not qualify, whose preparation failed, or whose `gh pr ready` failed keeps its current state (a
-   draft stays a draft, a ready PR stays ready). A candidate whose `gh pr merge` failed (Auto-merge,
-   Failed merge) already ran `gh pr ready`, so it is ready for review and open; the pass does not
-   re-draft it. The drive still ends on **milestone close**.
+5. **Not qualified**: a candidate that does not qualify, or whose `merge.sh run` declines it, is
+   logged and listed per Auto-merge (Decline line), and keeps the state Auto-merge gives it; with
+   `questionBoard` true it becomes a handoff item only where Handoffs says so. The drive still ends
+   on **milestone close**.
 6. **Intake**: Backlog intake, once, after the reconcile.
 7. **End**: the pick is not re-evaluated after the reconcile, even when 0.1 added a row. The pass
    ends on **milestone close** through the same Final summary order (its handoff filing, `ended` line,
@@ -1260,8 +1273,8 @@ help either.
    answers: rework, re-spec, or approval to rerun the batch. NEEDS_SPEC (untested hotspots) → `needs_spec` for each named task, re-spec
    with its test cases, and the batch reruns once they are `tested` again. Not a linear stack → have the branches linearized, then rerun.
 5. **Auto-merge**: when `REPO.md` `autoMerge.maxMergeRisk` is set, merge the opened PRs that qualify,
-   each pinned per Auto-merge (Head pin), and log each one that does not, or whose commit message
-   preparation, `gh pr ready`, or merge fails, per Auto-merge (Decline line).
+   each pinned per Auto-merge (Head pin), and log each one that does not, or that `merge.sh run`
+   declines, per Auto-merge (Decline line).
 
 One tech-lead run per batch. Tech-lead is the only agent that pushes a task's rework commits; the
 implementer commits locally, and the rework reaches its open PR only through an update run.
@@ -1362,46 +1375,33 @@ when all of these hold:
 - every PR below it in the stack is merged;
 - with `requireChecks` true, `ci-wait.sh` exited 0 on its current head.
 
-Merge bottom-up. For each qualified PR, first prepare its commit message with
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.sh" prepare <host>/<repo> <n> "$PROJECT_DIR" <method> '<trailer>'`,
-`<method>` being `autoMerge.method` and `<trailer>` the co-author trailer your own commit attribution
-gives, passed to the shell single-quoted, writing each `'` in it as `'\''` (an empty single-quoted
-argument, `''`, when it gives none). The script's header defines what it reads and the body file it
-writes. Then, by its exit:
+Merge bottom-up. For each qualified PR, run
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge.sh" run <host>/<repo> <n> "$PROJECT_DIR" <method> <pin> <admin> '<trailer>'`,
+`<method>` and `<admin>` being `autoMerge.method` and `autoMerge.admin`, `<pin>` the Head pin (below),
+and `<trailer>` the co-author trailer your own commit attribution gives, single-quoted with each `'`
+written as `'\''` (`''` when it gives none). The script's header defines every step: it prepares the
+commit message (`merge-message.sh prepare`), runs `gh pr ready`, then `gh pr merge` pinned to `<pin>`,
+and always removes the body file; it retries nothing. Never run those steps yourself. By its exit:
 
-- exit 0: `gh pr ready <n>`, then `gh pr merge <n> --<method> --match-head-commit <pin>`, adding
-  `--admin` when `admin` is true (the pin stays with `--admin` too), and adding
-  `--subject '<subject>' --body-file '<path>'` exactly when the script printed the `subject: <subject>`
-  and `body-file: <path>` lines, taken from those lines. Pass the subject and the body file path to
-  the shell single-quoted, writing each `'` in either as `'\''`, so backticks, `$`, and `"` in a
-  title reach gh as text and a path with a space or a shell metacharacter reaches gh as one
-  argument. With `squash` or `merge` it prints both, and
-  no merge with those methods runs without them; with `rebase` it prints neither, so each commit
-  keeps its own message. After the merge call, whether it succeeded or failed, and also when the
-  script printed a body file but no merge call ran (a failed or denied `gh pr ready`), run
-  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.sh" clean "$PROJECT_DIR" <n>`. A non-zero
-  `clean` exit logs an `issue:` line naming the path it printed and changes no merge outcome. A
-  non-zero `gh pr ready` exit other than a permission denial runs no `gh pr merge`, is not retried
-  this call, keeps the PR's current state (a draft stays a draft, a ready PR stays ready), and is
-  logged under Decline line with the `merge-failed` class, the first line of the `gh pr ready` stderr
-  as the detail. PRs above it in the stack then fail the `stack` condition, as for a Failed merge.
-- any other exit except a permission denial: a preparation failure. The PR runs neither
-  `gh pr ready` nor `gh pr merge` this call, keeps its current state (a draft stays a draft), is not
-  retried this call, and is logged under Decline line with the `merge-failed` class, the script's
-  output line as the detail. PRs above it in the stack then fail the `stack` condition, as for a
-  Failed merge.
+- 0 (`merged #<n> at <pin>`): log the merge, reconcile the row per `run` step 0 (Merges), then rebase
+  the next PR up (Rebases) and wait on its checks before merging it; its pin is the
+  `openPRs.<PR>.headSha` Rebases recorded for its rewritten branch, not the head recorded before the
+  rebase.
+- 3 (`declined #<n> merge-failed: <detail>`): a Failed merge (below). PRs above it in the stack then
+  fail the `stack` condition.
+- any other exit: log an `issue:` line with its output, and handle it as exit 3 with the output's
+  first line as the detail.
 - a permission denial of the call: the permission paragraph at the end of this section.
+
+Log an `issue:` line the script prints as is; it changes no outcome.
 
 A PR whose title lacks the `feat:`/`fix:`/`chore:`/`docs:` badge still merges: the badge is a style
 rule, not a condition, and the subject is then the title as it is.
 
-Log each merge, reconcile the row per `run` step 0 (Merges), then rebase the next PR up (Rebases)
-and wait on its checks before merging it; its pin is the `openPRs.<PR>.headSha` Rebases recorded for its rewritten branch, not the
-head recorded before the rebase. A PR that does not qualify keeps its current state (a draft stays a
-draft, a PR already ready for review stays ready); list it under Needs you with the reason. A PR whose
-`gh pr merge` failed (Failed merge) already ran `gh pr ready`, so it is ready for review and open; the
-manager does not re-draft it. A PR whose preparation failed, or whose `gh pr ready` failed, ran no
-`gh pr merge` and keeps its state.
+A PR that does not qualify keeps its current state (a draft stays a draft, a PR already ready for
+review stays ready); list it under Needs you with the reason. A failed `gh pr merge` comes after
+`gh pr ready`, so that PR is ready for review and open; the manager does not re-draft it. A failed
+preparation or `gh pr ready` ran no merge, and the PR keeps its state.
 
 **Head pin**: `<pin>` is the head the qualifying evidence judged:
 
@@ -1417,16 +1417,18 @@ manager does not re-draft it. A PR whose preparation failed, or whose `gh pr rea
 
 The pin is never empty, and never a head read after the qualifying evidence was taken.
 
-**Failed merge**: a non-zero exit of `gh pr merge` other than a permission denial (below) means the
-PR is not auto-merged this call. Do not retry it, with or without `--admin`; move on as for a PR that
-does not qualify. After the failure you may read `gh pr view <n> --json headRefOid` once, as a
-diagnostic only: that head is never a pin and is never written to `openPRs.<PR>.headSha`, so a later
-merge of the PR needs fresh qualifying evidence, from a later pass or the next gate. The failure is
-logged under Decline line with the `merge-failed` class; the never-open and repeat rules apply to it as
-to any decline line.
+**Failed merge**: `merge.sh run` exit 3 means the PR is not auto-merged this call. Do not run it
+again for the PR this call, with or without `--admin`; move on as for a PR that does not qualify. A
+head the detail names after `head moved from` is a diagnostic only: it is never a pin and is never
+written to `openPRs.<PR>.headSha`, so a later merge of the PR needs fresh qualifying evidence, from a
+later pass or the next gate. The failure is logged under Decline line with the `merge-failed` class
+and the script's detail; the never-open and repeat rules apply to it as to any decline line.
 
 **Decline line**: with `maxMergeRisk` set, every caller logs a PR that does not qualify as
-`needs-you: #<n> not auto-merged: <reason>`. With it empty, no PR qualifies, and no caller logs a
+`needs-you: #<n> not auto-merged: <reason>`, through
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge.sh" decline "$PROJECT_DIR" <n> <class> '<detail>'` (detail
+single-quoted as above): log the line it prints, with your time prefix, and nothing when it prints
+nothing, since it applies the repeat rule below. With it empty, no PR qualifies, and no caller logs a
 decline line or files a handoff item for one. Such a line is never open: it records the decision at
 that moment, no caller reads it as a human-stop or an open `needs-you:` line, and every later
 Auto-merge consideration of the PR re-checks the conditions. Any other `needs-you:` line on the PR (a
@@ -1448,12 +1450,8 @@ apply, the class is the first in this order, which follows the conditions above:
 - `checks-pending`: checks still pending at the bound (`ci-wait.sh` or `checks-evidence.sh` exit 124);
 - `checks-failed`: a check failed or is missing, or the check call errored (any other non-zero
   `ci-wait.sh` exit, whatever the code);
-- `merge-failed`: `gh pr merge` exited non-zero for a reason other than a permission denial (Failed
-  merge), `gh pr ready` did (so no `gh pr merge` ran), or `merge-message.sh prepare` did (a
-  preparation failure, so neither `gh pr ready` nor `gh pr merge` ran). For a failed merge the detail
-  is the first line of its stderr, then, when the diagnostic head differs from the pin,
-  `head moved from <pin> to <head>`; for a `gh pr ready` failure it is the first line of that call's
-  stderr; for a preparation failure it is the script's output line.
+- `merge-failed`: `merge.sh run` exited 3 (its preparation, `gh pr ready`, or `gh pr merge` failed);
+  the detail is what the script printed after `merge-failed: `.
 
 Repeat rule: two reasons are the same when their class is the same; the head SHA, a duration or
 bound, an exit code, and the detail's wording are ignored, so a push alone is not a new reason. Log a
@@ -1465,8 +1463,8 @@ counts as none existing, so a PR closed and reopened logs a line on its first de
 reopen even with the class unchanged. Whether a decline becomes a handoff item is decided by Handoffs
 (Mode: `drive`).
 
-When the permission check denies `merge-message.sh`, `gh pr ready`, `gh pr merge`, or `checks-evidence.sh`, stop merging, log an `issue:`, and
-put under Needs you (a handoff item in a drive pass) the command that allows them (plain `allow.sh` grants the `merge-message.sh` and `checks-evidence.sh` rules; `--with-merge` adds `gh pr ready` and `gh pr merge`), to run in a normal
+When the permission check denies `merge.sh` or `checks-evidence.sh`, stop merging, log an `issue:`, and
+put under Needs you (a handoff item in a drive pass) the command that allows them (plain `allow.sh` grants the `checks-evidence.sh` rule; `--with-merge` adds `merge.sh`), to run in a normal
 shell: `bash ${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh --with-merge [--user] <code repo>`. Name the PRs
 that qualified. When the tech-lead, rebase, babysitter, or debugger agent reports `gh pr create` or `push.sh` denied, or the debug pipeline's own `push.sh` call is denied, do the same with `--with-prs`, which allows both.
 
@@ -1506,8 +1504,8 @@ Match the interval to CI duration (default 60s). When it exits:
   - ESCALATE otherwise: stop and surface it to the user.
 
 On GREEN, with `autoMerge.maxMergeRisk` set, merge the PR, pinned per Auto-merge (Head pin), if it
-qualifies under Auto-merge, or log its decline per Auto-merge (Decline line) if it does not or its
-commit message preparation, `gh pr ready`, or merge fails. Never merge or un-draft outside Auto-merge.
+qualifies under Auto-merge, or log its decline per Auto-merge (Decline line) if it does not or
+`merge.sh run` declines it. Never merge or un-draft outside Auto-merge.
 
 ## Mode: `retro`
 

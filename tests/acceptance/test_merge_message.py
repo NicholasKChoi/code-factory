@@ -413,33 +413,19 @@ class HeaderTest(unittest.TestCase):
 AUTO_MERGE = "### Auto-merge"
 PREPARE = 'bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.sh" prepare <host>/<repo> <n> "$PROJECT_DIR" <method> \'<trailer>\''
 CLEAN = 'bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.sh" clean "$PROJECT_DIR" <n>'
-READY = "`gh pr ready <n>`"
-MERGE = "`gh pr merge <n> --<method> --match-head-commit <pin>`"
+MERGE_RUN = ('bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge.sh" run <host>/<repo> <n> "$PROJECT_DIR" '
+             "<method> <pin> <admin> '<trailer>'")
+DECLINE = ('bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge.sh" decline "$PROJECT_DIR" <n> <class> '
+           "'<detail>'")
 # (phrase the Auto-merge section must hold, what breaks without it)
 PROSE = [
-    (PREPARE, "the prepare call"),
-    (CLEAN, "the clean call"),
-    ("`--subject '<subject>' --body-file '<path>'` exactly when the script printed",
-     "the merge line passes --subject and --body-file exactly when printed"),
-    ("After the merge call, whether it succeeded or failed, and also when the script printed a body "
-     "file but no merge call ran (a failed or denied `gh pr ready`), run `" + CLEAN,
-     "clean runs after a merge, a failed merge, and a failed or denied ready"),
-    ("any other exit except a permission denial: a preparation failure",
-     "a non-zero prepare exit is a preparation failure"),
-    ("The PR runs neither `gh pr ready` nor `gh pr merge` this call",
-     "a preparation failure runs neither call"),
-    ("is logged under Decline line with the `merge-failed` class, the script's output line as the "
-     "detail", "a preparation failure logs merge-failed"),
-    ("When the permission check denies `merge-message.sh`, `gh pr ready`, `gh pr merge`",
-     "the permission paragraph names merge-message.sh"),
-    ("taken from those lines. Pass the subject and the body file path to the shell single-quoted, "
-     "writing each `'` in either as `'\\''`, so backticks, `$`, and `\"` in a title reach gh as text",
-     "the merge subject and body file path are passed single-quoted"),
-    ("and a path with a space or a shell metacharacter reaches gh as one argument",
-     "a body file path with a space reaches gh as one argument"),
-    ("passed to the shell single-quoted, writing each `'` in it as `'\\''` (an empty single-quoted "
-     "argument, `''`, when it gives none)",
-     "the co-author trailer is passed single-quoted, empty as ''"),
+    (MERGE_RUN, "the merge.sh run call"),
+    (DECLINE, "the merge.sh decline call"),
+    ("Never run those steps yourself", "the manager runs no merge step by hand"),
+    ("written as `'\\''` (`''` when it gives none)", "the co-author trailer is passed single-quoted"),
+    ("3 (`declined #<n> merge-failed: <detail>`): a Failed merge", "exit 3 is a failed merge"),
+    ("When the permission check denies `merge.sh` or `checks-evidence.sh`",
+     "the permission paragraph names merge.sh"),
 ]
 RUN = "## Mode: `run`"
 STEP_ONE = "1. spec-gate on"
@@ -490,18 +476,13 @@ TECH_LEAD_PROSE = [
 
 def prose_problems(section):
     found = [why for text, why in PROSE if norm(text) not in section]
-    at = {name: section.find(norm(text)) for name, text in
-          (("prepare", PREPARE), ("ready", READY), ("merge", MERGE), ("clean", CLEAN))}
-    if min(at.values()) >= 0:
-        if not at["prepare"] < at["ready"]:
-            found.append("prepare comes before gh pr ready")
-        if not at["merge"] < at["clean"]:
-            found.append("clean follows gh pr merge")
+    if norm(PREPARE) in section or "`gh pr merge <n>" in section:
+        found.append("the section runs a merge step by hand")
     return found
 
 
 class AutoMergeProseTest(unittest.TestCase):
-    def test_auto_merge_states_the_merge_message_calls(self):
+    def test_auto_merge_states_the_merge_sh_calls(self):
         self.assertEqual(prose_problems(manage_sections()[AUTO_MERGE]), [])
 
     def test_each_dropped_phrase_is_missing(self):
@@ -511,13 +492,9 @@ class AutoMergeProseTest(unittest.TestCase):
                 self.assertIn(norm(text), section)
                 self.assertIn(why, prose_problems(section.replace(norm(text), "")))
 
-    def test_order_breaks_are_caught(self):
-        section = manage_sections()[AUTO_MERGE]
-        ready_first = section.replace(norm(PREPARE), "@@").replace(READY, norm(PREPARE), 1) \
-            .replace("@@", READY, 1)
-        self.assertIn("prepare comes before gh pr ready", prose_problems(ready_first))
-        clean_first = norm(CLEAN) + " " + section.replace(norm(CLEAN), "")
-        self.assertIn("clean follows gh pr merge", prose_problems(clean_first))
+    def test_a_hand_run_step_is_caught(self):
+        section = manage_sections()[AUTO_MERGE] + " " + norm(PREPARE)
+        self.assertIn("the section runs a merge step by hand", prose_problems(section))
 
 
 class TechLeadTitleQuotingTest(unittest.TestCase):

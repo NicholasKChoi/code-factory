@@ -171,7 +171,7 @@ The owner installs the allow rules; init asks two things, then prints the comman
      prompts (toolchain and dev-server calls) but is broad; ask, never recommend it unasked.
    - `--with-prs`: `gh pr create`, which the tech-lead gate needs to open draft PRs, and `push.sh`,
      which pushes branches (it passes any argument to `git push`, force-push included). Recommend it.
-   - `--with-merge`: `gh pr ready` and `gh pr merge`, which Auto-merge needs. Offer it only when
+   - `--with-merge`: `merge.sh`, which readies and merges PRs for Auto-merge. Offer it only when
      `autoMerge.maxMergeRisk` is set, and recommend it then; without it every green PR waits on
      the owner.
 

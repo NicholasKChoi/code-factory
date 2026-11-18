@@ -12,7 +12,7 @@
 #   that is broad, so it is opt-in.
 #   --with-prs allows `gh pr create`, which the tech-lead gate uses to open draft PRs, and push.sh,
 #   which pushes branches and passes any argument to `git push` (so it can force-push or delete).
-#   --with-merge allows `gh pr ready` and `gh pr merge`, which Auto-merge (REPO.md autoMerge) needs;
+#   --with-merge allows merge.sh, which readies and merges PRs for Auto-merge (REPO.md autoMerge);
 #   without it a headless pass is denied and every green PR waits on the owner.
 #   --user writes the user-level settings, which apply in every repo, instead of the repo's own
 #   untracked settings.local.json. The state-dir rules still name this repo's state dir.
@@ -65,7 +65,7 @@ if $with_run; then
   rules+=("Bash(bash $scripts/run.sh *)" "Bash(bash $scripts/serve.sh start *)")
 fi
 if $with_prs; then rules+=("Bash(gh pr create *)" "Bash(bash $scripts/push.sh *)"); fi
-if $with_merge; then rules+=("Bash(gh pr ready *)" "Bash(gh pr merge *)"); fi
+if $with_merge; then rules+=("Bash(bash $scripts/merge.sh *)"); fi
 
 if $user; then settings=$HOME/.claude/settings.json; else settings=$root/.claude/settings.local.json; fi
 mkdir -p "$(dirname "$settings")"
