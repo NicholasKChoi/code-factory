@@ -5,6 +5,8 @@ import unittest
 from fixture import PLUGIN_ROOT
 
 CALL = 'bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR"'
+PROOF = 'bash "${CLAUDE_PLUGIN_ROOT}/scripts/simplify-proof.sh"'
+EXIT_LINE = re.compile(r"- Exit (\d+)[^,:]*, (pass|relaunch|stop|error):")
 
 # (section heading, text the section must hold, what breaks without it)
 REQUIRED = [
@@ -35,6 +37,24 @@ REQUIRED = [
      "the deleted-file sweep does not close an unsaved line"),
     ("## Batch gate", "read `gh pr view <n> --json state` for each PR with an open `unsaved` line",
      "each check point reads the PR state for an open unsaved line"),
+    ("## Batch gate", "invoke the `/simplify` skill with the Skill tool in each task checkout it trims",
+     "the simplify brief requires the skill"),
+    ("## Batch gate", "reviewing the diff by hand is not a substitute",
+     "the simplify brief forbids a hand review in the skill's place"),
+    ("## Batch gate", "`simplify-proof: <branch> <kind> <value>`", "the brief gives the proof line form"),
+    ("## Batch gate", "- First-run call: `" + PROOF + " first <report> <branch> <checkout> <trim|skip> ...` "
+     "with every batch member.", "the first-run proof check call"),
+    ("## Batch gate", "- Relaunch call: `" + PROOF + " relaunch <report> <branch> <checkout> <trim|skip> ...` "
+     "with only the printed range's members, `trim` for each `rerun` line and `skip` for each `rebase` line.",
+     "the relaunch proof check call"),
+    ("## Batch gate", "- Exit 0, pass: continue to step 3 suite.", "the pass exit line"),
+    ("## Batch gate", "- Exit 3, relaunch: run no suite, record the tips, log an `issue:`, and relaunch "
+     "simplify once over the printed range with the relaunch call.", "the relaunch exit line"),
+    ("## Batch gate", "- Exit 4, stop: record the tips and run no suite; every batch task stays `tested`, "
+     "nothing is pushed, and the cause goes under Needs you naming each `missing` member.",
+     "the stop exit line"),
+    ("## Batch gate", "- Exit 2 or any other non-zero exit, error: do what stop does, with the script's "
+     "message as the cause.", "the error exit line"),
 ]
 
 TECH_LEAD_STEP = "## No blockers or untested hotspots: open the stacked drafts"
@@ -81,6 +101,17 @@ def manage_sections():
         return sections(f.read())
 
 
+def manage_exit_codes(batch_gate):
+    return {verdict: int(code) for code, verdict in EXIT_LINE.findall(batch_gate)}
+
+
+def proof_header_exit_codes():
+    with open(os.path.join(PLUGIN_ROOT, "scripts", "simplify-proof.sh")) as f:
+        header = f.read().split("set -euo")[0]
+    exits = re.search(r"# Exits: (.*)", header).group(1)
+    return {verdict: int(code) for code, verdict in re.findall(r"(\d+) (pass|relaunch|stop|error)\b", exits)}
+
+
 def tech_lead_sections():
     with open(os.path.join(PLUGIN_ROOT, "agents", "tech-lead.md")) as f:
         return sections(f.read())
@@ -99,6 +130,11 @@ class ManageNextCallsTest(unittest.TestCase):
                 other = next(h for h in ("## Graph", "### Files") if h != heading)
                 found[other] += " " + norm(text)
                 self.assertEqual(missing(found), [why])
+
+    def test_proof_check_exit_lines_cite_the_script_header_codes(self):
+        header = proof_header_exit_codes()
+        self.assertEqual(sorted(header), ["error", "pass", "relaunch", "stop"])
+        self.assertEqual(manage_exit_codes(manage_sections()["## Batch gate"]), header)
 
     def test_tech_lead_takes_the_stale_body_path_from_the_counter(self):
         found = tech_lead_sections()

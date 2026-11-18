@@ -1105,8 +1105,8 @@ help either.
 2. **Simplify**: one general-purpose agent (model `sonnet`) for the whole batch, with the task
    checkouts (`$FACTORY_DIR/<worktreeRoot>/<branch>`) bottom-up. Brief: first read
    `${CLAUDE_PLUGIN_ROOT}/references/common.md` and load what its table lists for simplify (style
-   sources and LESSONS.md), then run `/simplify` in each task checkout
-   in order (quality only, never undoing a style-source or LESSONS rule, plus the comment bar from
+   sources and LESSONS.md), then invoke the `/simplify` skill with the Skill tool in each task
+   checkout it trims, in order (reviewing the diff by hand is not a substitute; quality only, never undoing a style-source or LESSONS rule, plus the comment bar from
    common.md), run only unit tests, never browser or end-to-end tests, commit the trim to that task branch, then
    rebase the next branch up onto the new tip before moving on, in this order: record the upper
    branch's fork point, the SHA that `git -C <upper checkout> merge-base <lower branch> <upper branch>`
@@ -1136,8 +1136,33 @@ help either.
    Record the new tips. The brief names the report, the path
    `bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" report batch-<first id>-<last id> simplify`
    prints (a failed call stops the simplify launch, as in Files), with the verbatim report line
-   above, since a general-purpose agent does not follow common.md's report rules unprompted.
-3. **Suite**: `code-factory:suite` on the top-of-stack SHA, which contains any base-only branch. stale-test or
+   above, since a general-purpose agent does not follow common.md's report rules unprompted. The
+   brief also requires one proof line per trimmed member in that report,
+   `simplify-proof: <branch> <kind> <value>`, where `<kind>` is `skill` (the value quotes a line of
+   the skill's output), `commit` (the value is the trim commit's SHA on that branch), or `no-change`
+   (the value is a sentence naming `/simplify` and saying it changed nothing).
+   **Proof check**: after each simplify run, the first and the relaunch, record each member's tip as
+   it stands as the row's branch tip, on every path below, so each row's branch tip matches its
+   checkout; the trim commits stay on the branches and nothing resets them. Then run the check on
+   that run's report, each member bottom-up as `<branch> <task checkout> trim|skip` (`skip` for a
+   skipped trim or a `low` risk member):
+   - First-run call: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/simplify-proof.sh" first <report> <branch> <checkout> <trim|skip> ...` with every batch member.
+   - Relaunch call: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/simplify-proof.sh" relaunch <report> <branch> <checkout> <trim|skip> ...` with only the printed range's members, `trim` for each `rerun` line and `skip` for each `rebase` line.
+   - Exit 0, pass: continue to step 3 suite.
+   - Exit 3, relaunch: run no suite, record the tips, log an `issue:`, and relaunch simplify once over the printed range with the relaunch call.
+   - Exit 4, stop: record the tips and run no suite; every batch task stays `tested`, nothing is pushed, and the cause goes under Needs you naming each `missing` member.
+   - Exit 2 or any other non-zero exit, error: do what stop does, with the script's message as the cause.
+
+   The relaunch is one simplify agent as above, with its own report at a new path from the same
+   `next.sh report` call. Its brief names the members that run `/simplify` again (the `rerun` lines)
+   and says earlier trim commits stay on their branches: it runs on top of them and reverts nothing.
+   Every other member in the range (the `rebase` lines) is only rebased onto the new tip below it,
+   bottom-up, with the fork point and rebase steps above; members below the range are not touched.
+   Skipped trims, `low` risk members, and base-only branches keep the rules above, and a failed
+   `checkout.sh fetch` or rebase in the relaunch stops the batch as above. A cause under Needs you
+   is filed on the board when `questionBoard` is true. The script returns pass or stop on the
+   relaunch run, never a second relaunch.
+3. **Suite** (after the proof check passes): `code-factory:suite` on the top-of-stack SHA, which contains any base-only branch. stale-test or
    impl-defect → rework that task; spec-gap → `needs_spec`; BLOCKER → `blocked`; environmental →
    rerun the suite once, then log an `issue:` and put it under Needs you. No PRs on a red suite.
    A runtime mismatch under Environment goes under Needs you with the install command; it does not
