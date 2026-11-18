@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Removed the acceptance tests that pinned sentences in `manage.md` and `tech-lead.md` (and two that
+  pinned CHANGELOG text). A step that needs a test belongs in a script with a tested header; the
+  scans that check every prompt command (allow-rule coverage, `git fetch` flags) stay.
+
 - Auto-merge runs through one script, `merge.sh`: `merge.sh run` prepares the commit message, runs
   `gh pr ready` and `gh pr merge --match-head-commit <pin>` with every value passed as one argument,
   always removes the body file, and prints `merged` (exit 0) or `declined ... merge-failed: <detail>`

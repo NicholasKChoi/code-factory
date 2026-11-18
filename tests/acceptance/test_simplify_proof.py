@@ -147,13 +147,6 @@ class SimplifyProofTest(ScratchCase):
                 self.assertEqual(self.s.run(SCRIPT, *args).returncode, EXIT["error"])
 
 
-def doc(path):
-    with open(os.path.join(PLUGIN_ROOT, path)) as f:
-        return " ".join(f.read().split())
-
-
-def between(text, start, end):
-    return text.split(start, 1)[1].split(end, 1)[0]
 
 
 class SimplifyProofAllowTest(ScratchCase):
@@ -164,21 +157,6 @@ class SimplifyProofAllowTest(ScratchCase):
         self.assertIn(rule, out)
         with open(settings) as f:
             self.assertIn(rule, json.load(f)["permissions"]["allow"])
-
-    def test_each_always_allowed_list_names_simplify_proof(self):
-        upgrade = between(doc("commands/upgrade.md"), "**Permissions check**", "- A live manager lock")
-        parts = {
-            "allow.sh header": between(doc("scripts/allow.sh"), "Always allowed:", "--with-run"),
-            "init.md base, always": between(doc("commands/init.md"), "base, always:", "`--with-run`"),
-            "upgrade.md always look up": between(upgrade, "Always look up", "When `REPO.md`"),
-            "upgrade.md no-flag list": between(upgrade, "each at most once: none for", "`--with-prs` when"),
-            "upgrade.md missing-rule cost": between(upgrade, "What each missing rule costs:", "- A live"),
-        }
-        for name, part in parts.items():
-            with self.subTest(name):
-                self.assertIn("simplify-proof", part)
-        self.assertIn("without the `simplify-proof.sh` rule the batch gate's proof-check call is denied",
-                      parts["upgrade.md missing-rule cost"])
 
 
 if __name__ == "__main__":

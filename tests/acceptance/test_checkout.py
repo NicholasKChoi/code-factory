@@ -2028,11 +2028,6 @@ class ScratchDocsTest(CheckoutCase):
                        "no checkout tag", "remove failed"):
             self.assertIn(f"`{reason}`", header)
 
-    def test_changelog_unreleased_mentions_scratch_and_clean(self):
-        text = open(os.path.join(PLUGIN_ROOT, "CHANGELOG.md")).read()
-        unreleased = text.split("## Unreleased")[1].split("\n## ")[0]
-        self.assertRegex(unreleased, r"(?s)scratch.*clean|clean.*scratch")
-
 
 class InstallDocsTest(CheckoutCase):
     def test_allow_adds_a_checkout_rule_once(self):
@@ -2090,11 +2085,6 @@ class InstallDocsTest(CheckoutCase):
         self.ok(self.task("eng-1", "origin/main"))
         done = self.s.run("scripts/code-repo.sh", self.p("eng-1"), check=True)
         self.assertEqual(done.stdout.strip(), self.s.code)
-
-    def test_changelog_unreleased_mentions_checkout_sh(self):
-        text = open(os.path.join(PLUGIN_ROOT, "CHANGELOG.md")).read()
-        unreleased = text.split("## Unreleased")[1].split("\n## ")[0]
-        self.assertIn("scripts/checkout.sh", unreleased)
 
 
 SSH_ORIGIN = "git@example.test:owner/repo.git"

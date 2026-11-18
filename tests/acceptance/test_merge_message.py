@@ -9,7 +9,6 @@ import subprocess
 import unittest
 
 from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase
-from test_manage_next_calls import manage_sections, norm, tech_lead_sections
 
 REPO = "github.com/owner/repo"
 TITLE = "chore: squash commits carry a context body"
@@ -408,100 +407,6 @@ class HeaderTest(unittest.TestCase):
                      "`#<pr>: <step> failed: <detail>`", "whole word, case-insensitively",
                      "Exit 0:", "Exit 1:", "Exit 2:"):
             self.assertIn(text, header)
-
-
-AUTO_MERGE = "### Auto-merge"
-PREPARE = 'bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.sh" prepare <host>/<repo> <n> "$PROJECT_DIR" <method> \'<trailer>\''
-CLEAN = 'bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.sh" clean "$PROJECT_DIR" <n>'
-MERGE_RUN = ('bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge.sh" run <host>/<repo> <n> "$PROJECT_DIR" '
-             "<method> <pin> <admin> '<trailer>'")
-DECLINE = ('bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge.sh" decline "$PROJECT_DIR" <n> <class> '
-           "'<detail>'")
-# (phrase the Auto-merge section must hold, what breaks without it)
-PROSE = [
-    (MERGE_RUN, "the merge.sh run call"),
-    (DECLINE, "the merge.sh decline call"),
-    ("Never run those steps yourself", "the manager runs no merge step by hand"),
-    ("written as `'\\''` (`''` when it gives none)", "the co-author trailer is passed single-quoted"),
-    ("3 (`declined #<n> merge-failed: <detail>`): a Failed merge", "exit 3 is a failed merge"),
-    ("When the permission check denies `merge.sh` or `checks-evidence.sh`",
-     "the permission paragraph names merge.sh"),
-]
-RUN = "## Mode: `run`"
-STEP_ONE = "1. spec-gate on"
-# (phrase step 0 of Mode: run must hold, what breaks without it)
-RECONCILE_CLEAN = [
-    ("For each PR the read reports merged, also run `" + CLEAN + "`",
-     "reconcile runs clean for each merged PR"),
-    ("A non-zero `clean` exit logs an `issue:` line naming the path it printed and changes no "
-     "reconcile outcome", "a failed clean logs an issue and changes no outcome"),
-]
-
-
-def reconcile_problems(section):
-    step_one = section.find(STEP_ONE)
-    step_zero = section[:step_one] if step_one >= 0 else ""
-    return [why for text, why in RECONCILE_CLEAN if norm(text) not in step_zero]
-
-
-class ReconcileCleanProseTest(unittest.TestCase):
-    def test_run_step_zero_cleans_each_merged_pr(self):
-        self.assertEqual(reconcile_problems(manage_sections()[RUN]), [])
-
-    def test_each_dropped_phrase_is_missing(self):
-        section = manage_sections()[RUN]
-        for text, why in RECONCILE_CLEAN:
-            with self.subTest(why):
-                self.assertIn(norm(text), section)
-                self.assertEqual(reconcile_problems(section.replace(norm(text), "")), [why])
-
-    def test_an_instruction_after_step_one_is_not_in_step_zero(self):
-        section = manage_sections()[RUN]
-        for text, why in RECONCILE_CLEAN:
-            with self.subTest(why):
-                moved = section.replace(norm(text), "") + " " + norm(text)
-                self.assertEqual(reconcile_problems(moved), [why])
-
-
-TECH_LEAD = "## No blockers or untested hotspots: open the stacked drafts"
-TECH_LEAD_PROSE = [
-    ("--title \"<PR title>\" --body \"\"` bottom up. Pass the title to the shell single-quoted, "
-     "writing each `'` in it as `'\\''`, so backticks, `$`, and `\"` in a title reach gh as text.",
-     "the gh pr create title is passed single-quoted"),
-    ("Pass the title to the shell single-quoted (`-f title='<PR title>'`), writing each `'` in it as "
-     "`'\\''`, so backticks, `$`, and `\"` in a title reach gh as text.",
-     "the PATCH title is passed single-quoted"),
-]
-
-
-def prose_problems(section):
-    found = [why for text, why in PROSE if norm(text) not in section]
-    if norm(PREPARE) in section or "`gh pr merge <n>" in section:
-        found.append("the section runs a merge step by hand")
-    return found
-
-
-class AutoMergeProseTest(unittest.TestCase):
-    def test_auto_merge_states_the_merge_sh_calls(self):
-        self.assertEqual(prose_problems(manage_sections()[AUTO_MERGE]), [])
-
-    def test_each_dropped_phrase_is_missing(self):
-        section = manage_sections()[AUTO_MERGE]
-        for text, why in PROSE:
-            with self.subTest(why):
-                self.assertIn(norm(text), section)
-                self.assertIn(why, prose_problems(section.replace(norm(text), "")))
-
-    def test_a_hand_run_step_is_caught(self):
-        section = manage_sections()[AUTO_MERGE] + " " + norm(PREPARE)
-        self.assertIn("the section runs a merge step by hand", prose_problems(section))
-
-
-class TechLeadTitleQuotingTest(unittest.TestCase):
-    def test_each_title_call_states_single_quoting(self):
-        section = tech_lead_sections()[TECH_LEAD]
-        missing = [why for text, why in TECH_LEAD_PROSE if norm(text) not in section]
-        self.assertEqual(missing, [])
 
 
 class MergeMessageAllowTest(ScratchCase):
