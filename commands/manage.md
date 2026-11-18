@@ -1154,6 +1154,11 @@ help either.
    - Exit 4, stop: record the tips and run no suite; every batch task stays `tested`, nothing is pushed, and the cause goes under Needs you naming each `missing` member.
    - Exit 2 or any other non-zero exit, error: do what stop does, with the script's message as the cause.
 
+   A batch already stopped by a failed simplify `git rebase --onto` or `checkout.sh fetch` (above, in
+   the first run or the relaunch) runs no proof check and no relaunch: stop wins over the `relaunch`
+   the script would return on that run's report. Record the tips as above; every batch task stays
+   `tested`, nothing is pushed, and the cause goes under Needs you.
+
    The relaunch is one simplify agent as above, with its own report at a new path from the same
    `next.sh report` call. Its brief names the members that run `/simplify` again (the `rerun` lines)
    and says earlier trim commits stay on their branches: it runs on top of them and reverts nothing.
