@@ -130,6 +130,66 @@ class GraphTest(ScratchCase):
         self.assertIn("no row: T-9", done.stderr)
         self.assertEqual(done.stdout, "")
 
+    def ticket(self, body, name="T-1.md"):
+        path = os.path.join(self.s.project, "tickets", name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            f.write("# T-1\n\n## Acceptance criteria\n\n- [ ] top-level criterion\n\n" + body)
+        return "tickets/" + name
+
+    def test_set_rework_checks_the_last_history_section(self):
+        ticked = "## Rework 1 - d\n\n### Required fixes\n\n- [x] done\n\n"
+        open_ = "## Rework 2 - d\n\n### Required fixes\n\n- [ ] todo\n\n"
+        fence = "```\n## Rework 9 - d\n- [ ] fenced\n```\n\n"
+        cases = [
+            ("unticked item", open_, True),
+            ("indented unticked item", "## Rework 1 - d\n\n  - [ ] todo\n", True),
+            ("ticked earlier then unticked later", ticked + open_, True),
+            ("re-spec after ticked rework", ticked + "## Re-spec 1 - d\n\nChanged.\n", True),
+            ("trailing non-history section", open_ + "## Notes\n\n- [x] x\n", True),
+            ("no history section", "text\n", False),
+            ("every box ticked", ticked, False),
+            ("unticked earlier then ticked later", open_.replace("2", "1") + ticked.replace("1", "2"), False),
+            ("only a fenced Rework", fence, False),
+            ("fenced Rework after a ticked one", ticked + fence, False),
+            ("fenced Re-spec after a ticked rework", ticked + "~~~\n## Re-spec 1 - d\n~~~\n", False),
+            ("unticked box only in a fence", ticked.replace("[x]", "[x]\n```\n- [ ] x\n```"), False),
+            ("other fence marker inside a fence", "```\n~~~\n## Rework 1 - d\n- [ ] x\n```\n", False),
+            ("bare Rework heading", "## Rework\n\n- [ ] todo\n", False),
+            ("unticked box under a later non-history section", ticked + "## Notes\n\n- [ ] x\n", False),
+        ]
+        for name, body, passes in cases:
+            with self.subTest(name):
+                self.s.add_row(id=f"T-{name}", status="in_review", ticket=self.ticket(body))
+                before = self.text(self.graph)
+                done = self.run_graph("set", f"T-{name}", "status=rework")
+                if passes:
+                    self.assertEqual(done.returncode, 0, done.stderr)
+                    self.assertIn("status=rework", self.ok("get", f"T-{name}").splitlines())
+                else:
+                    self.assertNotEqual(done.returncode, 0)
+                    self.assertIn(f"T-{name}", done.stderr)
+                    self.assertEqual(self.text(self.graph), before)
+
+    def test_set_rework_refused_without_a_ticket_file(self):
+        self.s.add_row(id="T-1", status="in_review")
+        self.s.add_row(id="T-2", status="in_review", ticket="tickets/missing.md")
+        for id, missing in (("T-1", "no ticket cell"), ("T-2", "no ticket file")):
+            with self.subTest(id):
+                before = self.text(self.graph)
+                done = self.run_graph("set", id, "status=rework")
+                self.assertNotEqual(done.returncode, 0)
+                self.assertIn(id, done.stderr)
+                self.assertIn(missing, done.stderr)
+                self.assertEqual(self.text(self.graph), before)
+
+    def test_rework_guard_leaves_other_sets_alone(self):
+        self.s.add_row(id="T-1", status="rework")
+        self.ok("set", "T-1", "branch=t-1")
+        self.ok("set", "T-1", "status=in_progress")
+        self.assertIn("branch=t-1", self.ok("get", "T-1").splitlines())
+        self.assertIn("status=in_progress", self.ok("get", "T-1").splitlines())
+
 
 if __name__ == "__main__":
     unittest.main()
