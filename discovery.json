@@ -1,11 +1,11 @@
 {
   "docs": {
-    "at": 1794886261,
-    "date": "2026-11-16T19:31:01-0800",
+    "at": 1794973876,
+    "date": "2026-11-17T19:51:16-0800",
     "marks": {
-      "docs_base_sha": "b61eace"
+      "docs_base_sha": "7f40dca"
     },
-    "sha": "b61eacecbdb20a857e67f05dfe03c2d5bd4363f7"
+    "sha": "7f40dcaf5c2bb5cc2ad3783285de50a435a789ac"
   },
   "milestone": {
     "at": 1794693395,
@@ -13,13 +13,13 @@
     "sha": "725e270f4551c5df96c750f78573e605b9e627c6"
   },
   "standalone": {
-    "at": 1794959388,
-    "date": "2026-11-17T15:49:48-0800",
+    "at": 1794973877,
+    "date": "2026-11-17T19:51:17-0800",
     "marks": {
       "alerts": "none",
       "ci": "44152374384",
-      "issue": "0"
+      "issue": "39"
     },
-    "sha": "032f91051673544ab701bd91cffd94449fe71cb6"
+    "sha": "7f40dcaf5c2bb5cc2ad3783285de50a435a789ac"
   }
 }

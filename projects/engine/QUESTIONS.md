@@ -64,4 +64,56 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q87
+next: Q91
+
+## Q87: #75 graph.sh rework guard: how to track it?
+kind: decision
+options: A) Standalone bug: a defect ticket, one PR | B) Standalone chore: small upkeep ticket, one PR | C) Debug, cause unknown: investigate first | D) Milestone: plan with a design, several PRs | E) Docs only: write it down, no code | F) Drop: close it, no work
+recommendation: B: small guard on a working script; Priority medium
+research: reports/triage-board-research-3.md
+thread: 1572459255175581777
+
+You decide how this issue is tracked; the scanner's pick is chore. Nothing else waits on it.
+- GitHub issue #75: scripts/graph.sh lets the manager mark a ticket "rework" without a new Rework section in the ticket. It happened six times in two manager sessions, so rework history is lost. Fix: make the script refuse that status change.
+- Recommended: B (chore), Priority medium. It is a guard on a working script, small to do, not a user-facing defect.
+
+### Answer
+
+## Q88: #74 ticket-lint Invariants: none check: how to track it?
+kind: decision
+options: A) Standalone bug: a defect ticket, one PR | B) Standalone chore: small upkeep ticket, one PR | C) Debug, cause unknown: investigate first | D) Milestone: plan with a design, several PRs | E) Docs only: write it down, no code | F) Drop: close it, no work
+recommendation: B: small lint improvement; Priority medium
+research: reports/triage-board-research-3.md
+thread: 1572459257973186641
+
+You decide how this issue is tracked; the scanner's pick is chore. Nothing else waits on it.
+- GitHub issue #74: scripts/ticket-lint.py accepts "Invariants: none" on a ticket even when a file in its Scope matches a rule's path pattern in the invariants file. Fix: make the lint flag that mismatch so tickets stop skipping rules that apply.
+- Recommended: B (chore), Priority medium. It is a lint improvement, small, and no one is blocked.
+
+### Answer
+
+## Q89: #29 bot /drive command: how to track it?
+kind: decision
+options: A) Standalone bug: a defect ticket, one PR | B) Standalone chore: small upkeep ticket, one PR | C) Debug, cause unknown: investigate first | D) Milestone: plan with a design, several PRs | E) Docs only: write it down, no code | F) Drop: close it, no work
+recommendation: D: new command with design choices; pairs with #39
+research: reports/triage-board-research-3.md
+thread: 1572459260372328528
+
+You decide how this issue is tracked; the scanner's pick is milestone, bundled with the /status issue (#39) in one design. Nothing else waits on it.
+- GitHub issue #29: after you fix an outside blocker, the question bot has no command to re-run a drive pass; bot/slash.py has no /drive. Today you must start it from the repo.
+- Recommended: D (milestone). It adds a new bot command that runs work, with design choices (who may run it, what it reports back), and it pairs naturally with #39.
+
+### Answer
+
+## Q90: #39 bot /status command: how to track it?
+kind: decision
+options: A) Standalone bug: a defect ticket, one PR | B) Standalone chore: small upkeep ticket, one PR | C) Debug, cause unknown: investigate first | D) Milestone: plan with a design, several PRs | E) Docs only: write it down, no code | F) Drop: close it, no work
+recommendation: D: design together with #29
+research: reports/triage-board-research-3.md
+thread: 1572459263274782852
+
+You decide how this issue is tracked; the scanner's pick is milestone, designed together with the /drive issue (#29). Nothing else waits on it.
+- GitHub issue #39: add a /status [project] command to the question bot (bot/slash.py), so you can see a project's progress from Discord on your phone.
+- Recommended: D (milestone), designed with #29. Both add commands in the same file and share choices about output format and permissions.
+
+### Answer
