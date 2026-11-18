@@ -3,6 +3,7 @@ import re
 import unittest
 
 from fixture import PLUGIN_ROOT
+from test_simplify_proof import header_exits
 
 CALL = 'bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR"'
 PROOF = 'bash "${CLAUDE_PLUGIN_ROOT}/scripts/simplify-proof.sh"'
@@ -105,13 +106,6 @@ def manage_exit_codes(batch_gate):
     return {verdict: int(code) for code, verdict in EXIT_LINE.findall(batch_gate)}
 
 
-def proof_header_exit_codes():
-    with open(os.path.join(PLUGIN_ROOT, "scripts", "simplify-proof.sh")) as f:
-        header = f.read().split("set -euo")[0]
-    exits = re.search(r"# Exits: (.*)", header).group(1)
-    return {verdict: int(code) for code, verdict in re.findall(r"(\d+) (pass|relaunch|stop|error)\b", exits)}
-
-
 def tech_lead_sections():
     with open(os.path.join(PLUGIN_ROOT, "agents", "tech-lead.md")) as f:
         return sections(f.read())
@@ -132,7 +126,7 @@ class ManageNextCallsTest(unittest.TestCase):
                 self.assertEqual(missing(found), [why])
 
     def test_proof_check_exit_lines_cite_the_script_header_codes(self):
-        header = proof_header_exit_codes()
+        header = header_exits()
         self.assertEqual(sorted(header), ["error", "pass", "relaunch", "stop"])
         self.assertEqual(manage_exit_codes(manage_sections()["## Batch gate"]), header)
 
