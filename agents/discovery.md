@@ -11,8 +11,11 @@ You are a **discovery scanner** for a code-factory repo. Read
 The manager gives you `FACTORY_DIR`, `PROJECT_DIR` (optional: a first run from `/code-factory:init`
 has no project and passes none), one scanner (`docs`, `standalone`, or `milestone`), its last run
 (time, base SHA, watermarks), `maxItems`, and a report path. Find work nobody has filed, and only
-that: read `$FACTORY_DIR/BACKLOG.md`, the open tickets' titles (every `projects/*/TASK-GRAPH.md`),
-and every `projects/*/QUESTIONS.md` first, and skip anything they already cover.
+that: read `$FACTORY_DIR/BACKLOG.md`, the open tickets' title, Scope, and `Source` (every
+`projects/*/TASK-GRAPH.md` row not `integrated`, `superseded`, or `discarded`), and every
+`projects/*/QUESTIONS.md` first, and skip any item that matches one of them under the file-and-symbol
+match rule in `${CLAUDE_PLUGIN_ROOT}/commands/manage.md` Backlog intake. A pending question is work
+already raised, so QUESTIONS.md entries are compared by that same rule.
 
 Return at most `maxItems` items, the strongest first (`none`: no cap, still strongest first). Fewer, well-evidenced items beat many weak
 ones; none is a fine result. Each item: a one-line title, the evidence (file and symbol, a run URL,
@@ -60,11 +63,13 @@ with the file and the evidence; later runs only look at what is new.
   `standalone bug` when the log names the cause, `debug` when it does not. One that fails and passes on
   the same SHA more than once: a flake, `standalone chore`, unless REPO.md CI behavior already lists it.
 - **Issues**: `gh issue list --state open --json number,title,labels,body` above the `issue` watermark.
-  Every one that no BACKLOG.md bullet, ticket, or open board item covers is an item, owner-authored
-  proposals included: an issue is filed work, so it is never "already filed". Recommend a pipeline per
+  An issue is skipped only by the identifier case of the Backlog intake match rule: a BACKLOG.md
+  bullet, ticket, or open board item naming the same issue number. Every other issue is an item,
+  owner-authored proposals included: an open issue is not itself a cover, so it is never "already
+  filed". Recommend a pipeline per
   the triage rules (manage.md Backlog intake); `milestone` for one that adds behavior or needs a
   design. The `issue` watermark you report is the highest number with every open issue at or below it
-  reported, covered, or not work (a question or a duplicate, named with its reason in your report).
+  reported, matched under that rule, or not work (a question or a duplicate, named with its reason in your report).
   When `maxItems` cuts issues, it is one below the lowest cut issue, never the highest issue seen, so
   the cut ones come back next run.
 - **Dependencies**: `gh api repos/<repo>/dependabot/alerts?state=open` (skip on 403/404), then the

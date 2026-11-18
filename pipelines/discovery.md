@@ -34,8 +34,9 @@ $D record $FACTORY_DIR <scanner> [key=value ...]   # stamps the run time and bas
    `$FACTORY_DIR/discovery/<scanner>-<date>-<n>.md` (repo-level, like the backlog). The milestone scanner takes the
    `questionResearch` model (`opus` at `high`, else `sonnet`); the others use the agent's frontmatter
    model.
-2. For each item a scanner returns, skip it when a BACKLOG.md bullet, an open ticket, or an open
-   board item already covers it, or when its confidence is `low` (it stays in the report).
+2. For each item a scanner returns, skip it when it matches a BACKLOG.md bullet, an open ticket, or an
+   open board item under the match rule in manage.md Backlog intake, or when its confidence is `low`
+   (it stays in the report).
    Otherwise append it to BACKLOG.md with its source (`discovery <scanner> <date>, <confidence>`)
    and evidence. An item whose confidence `REPO.md` `discovery.autoFile.<scanner>` lists goes in
    with its recommended tag (`Priority: <p>` after a standalone tag), so its pipeline pulls it
