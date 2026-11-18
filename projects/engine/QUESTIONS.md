@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q95
+next: Q100
 
 ## Q87: #75 graph.sh rework guard: how to track it?
 kind: decision
@@ -167,5 +167,58 @@ thread: 1572459772773404783
 You decide how this issue is tracked; the scanner's pick is milestone. Nothing else waits on it.
 - GitHub issue #50: 18 triage questions were filed at once after the M1 retro, too many to clear from a phone. Proposal: triage.maxOpen with a digest, and auto-triage per class and confidence.
 - Adds REPO.md fields, a migration with a stateVersion bump, and manage.md intake changes. Recommended: D (milestone), Priority medium.
+
+### Answer
+
+## Q95: #76 report paths by script: how to track it?
+kind: decision
+blocks: backlog
+options: A) standalone bug | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
+recommendation: A: proven bug, Priority high
+thread: 1572460069801435246
+
+GitHub issue #76 asks for a script that allocates report paths; repeats #11, five reports overwritten.
+
+### Answer
+
+## Q96: #73 implementer runs acceptance specs: how to track it?
+kind: decision
+blocks: backlog
+options: A) standalone bug | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
+recommendation: B: rule edit across agents, Priority medium
+thread: 1572460071974207558
+
+GitHub issue #73: implementer should run and mutation-check acceptance specs it writes; review is the first to run them today.
+
+### Answer
+
+## Q97: #67 simplify must run /simplify: how to track it?
+kind: decision
+blocks: backlog
+options: A) standalone bug | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
+recommendation: B: Priority medium
+thread: 1572460075065278546
+
+GitHub issue #67: batch gate simplify agent did not run /simplify.
+
+### Answer
+
+## Q98: #68 tech-lead reachability check: how to track it?
+kind: decision
+blocks: backlog
+options: A) standalone bug | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
+recommendation: B: Priority medium
+
+GitHub issue #68: tech-lead should check reachability before a blocker; false blocker burned rework cap.
+
+### Answer
+
+## Q99: #86 squash commit badge and body: how to track it?
+kind: decision
+blocks: backlog
+options: A) standalone bug | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
+recommendation: B: Priority low
+
+GitHub issue #86: squash commits for chore/docs PRs lack a type badge and body context.
 
 ### Answer
