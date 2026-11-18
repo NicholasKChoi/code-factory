@@ -193,7 +193,8 @@ must satisfy; spot-check a specific value only when that value is what the ticke
 table and helper style of the nearest existing tests.
 
 A mutation check covers each table row, each case a test's name claims, and each assertion, not the
-whole test: a row or assertion that no break can fail is dead and is deleted.
+whole test: a row or claimed case that no break can fail is dead and is rewritten or deleted, and an
+assertion no break can fail is deleted.
 
 ## Input validation
 
