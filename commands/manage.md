@@ -1476,7 +1476,7 @@ Match the interval to CI duration (default 60s). When it exits:
 
 On GREEN, with `autoMerge.maxMergeRisk` set, merge the PR, pinned per Auto-merge (Head pin), if it
 qualifies under Auto-merge, or log its decline per Auto-merge (Decline line) if it does not or its
-commit message preparation or merge fails. Never merge or un-draft outside Auto-merge.
+commit message preparation, `gh pr ready`, or merge fails. Never merge or un-draft outside Auto-merge.
 
 ## Mode: `retro`
 
