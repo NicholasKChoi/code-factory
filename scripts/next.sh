@@ -2,16 +2,23 @@
 # Computes the early, file-decidable picks of manage.md Mode `next` step 2, so a drive pass cannot
 # skip work it can see (tagged backlog items, a due scanner) by reasoning from an old run log.
 # Usage: next.sh <PROJECT_DIR>
+#        next.sh <PROJECT_DIR> lean
 #        next.sh <PROJECT_DIR> report <id> <agent> [count]
 #        next.sh <PROJECT_DIR> gaps <id>
 # The pick form prints three lines:
 #   pick: <mode>     milestone <id> | debug <id> | debug item | discover | run | continue
+#                    | drained (lean only)
 #   why: <reason>
 #   forced: yes|no   yes: a pass on this pick always changes state (it files, tags, records, or
 #                    starts the work), so a pass that changes nothing has skipped it
 # `continue` means none of these rules matched: the pass goes on with step 2 from "No active
 # milestone". A `milestone` record whose step is not a stage 0-4 name is stale and ignored; the
 # reason says so.
+# `lean` (manage.md, Lean) picks only work a lean pass can do: a milestone record, an RCA, and a
+# (debug) item are deferred (named in the reason) instead of picked; discovery and tagged backlog
+# items pick as above; then rows of any milestone with risk `low` count (a re-specced one forces
+# `run`, one in a gate status picks `run` unforced), and every other row is ignored. With none of
+# these it prints `pick: drained` (forced: no) in place of `continue`.
 # Reports of one id share one counter: reports/<id>-<kind>-<n>.md, any kind, and a higher n is a
 # newer report. Names without a -<n>.md tail do not count, and <kind> is a lowercase letter, then
 # lowercase letters and `-`, so a longer id's report such as <id>-2-x-9.md does not count for <id>.
@@ -27,13 +34,13 @@
 # positive integer (each with a stderr message and empty stdout).
 set -euo pipefail
 
-project=${1:?usage: next.sh <PROJECT_DIR> [report <id> <agent> [count] | gaps <id>]}
+project=${1:?usage: next.sh <PROJECT_DIR> [lean | report <id> <agent> [count] | gaps <id>]}
 [[ -d $project ]] || { echo "next.sh: no project dir: $project" >&2; exit 2; }
 sub=${2-}
 case $sub:$# in
-  :1 | report:4 | report:5 | gaps:3) ;;
-  report:* | gaps:*)
-    echo "usage: next.sh <PROJECT_DIR> report <id> <agent> [count] | gaps <id>" >&2; exit 2 ;;
+  :1 | lean:2 | report:4 | report:5 | gaps:3) ;;
+  lean:* | report:* | gaps:*)
+    echo "usage: next.sh <PROJECT_DIR> [lean | report <id> <agent> [count] | gaps <id>]" >&2; exit 2 ;;
   *) echo "next.sh: unknown subcommand: $sub" >&2; exit 2 ;;
 esac
 for arg in "${@:3:2}"; do
@@ -46,7 +53,7 @@ done
 here=$(dirname "${BASH_SOURCE[0]}")
 factory=$(dirname "$(dirname "$project")")
 due="" due_rc=1 board=""
-if [[ -z $sub ]]; then
+if [[ -z $sub || $sub == lean ]]; then
   due=$(bash "$here/discovery.sh" due "$factory" 2>/dev/null) && due_rc=0 || due_rc=$?
   board=$(python3 "$here/../bot/board.py" "$project/QUESTIONS.md" list 2>/dev/null || true)
 fi
@@ -56,6 +63,9 @@ import glob, json, os, re, sys
 
 project, factory, due_rc, due, board = sys.argv[1:6]
 sub = sys.argv[6:]
+lean = sub == ["lean"]
+if lean:
+    sub = []
 reports_dir = os.path.join(os.path.abspath(project), "reports")
 STAGES = {"0 criteria", "1 design", "1b design approval", "2 plan", "2b design questions",
           "3 tickets", "4 questions"}
@@ -117,10 +127,13 @@ try:
 except (FileNotFoundError, ValueError):
     ms = None
 if isinstance(ms, dict) and ms.get("id"):
-    if ms.get("step") in STAGES:
+    if ms.get("step") in STAGES and lean:
+        notes.append("lean defers milestone %s at step %s" % (ms["id"], ms["step"]))
+    elif ms.get("step") in STAGES:
         out("milestone %s" % ms["id"], "checkpoint milestone at step %s" % ms["step"], False)
-    notes.append("stale checkpoint milestone record: %s step %r is not a stage 0-4; delete it"
-                 % (ms["id"], ms.get("step")))
+    else:
+        notes.append("stale checkpoint milestone record: %s step %r is not a stage 0-4; delete it"
+                     % (ms["id"], ms.get("step")))
 
 # 2. An RCA under investigation, or waiting on board items now answered.
 answered = {line.split("\t")[0] for line in board.splitlines()
@@ -130,16 +143,23 @@ for path in sorted(glob.glob(os.path.join(project, "reports", "*-rca.md"))):
     if not m:
         continue
     rid = os.path.basename(path)[:-len("-rca.md")]
+    why = None
     if m.group(1) == "investigating":
-        out("debug %s" % rid, "RCA %s is investigating" % rid, True)
+        why = "RCA %s is investigating" % rid
     if m.group(1) == "waiting" and set(re.findall(r"Q\d+", m.group(2))) & answered:
-        out("debug %s" % rid, "RCA %s waits on an answered board item" % rid, True)
+        why = "RCA %s waits on an answered board item" % rid
+    if why and lean:
+        notes.append("lean defers debug %s" % rid)
+    elif why:
+        out("debug %s" % rid, why, True)
 
 # Backlog items are lines that start with "- "; the tag is the item's leading "(...)".
 items = re.findall(r"(?m)^- \(([^)]*)\)", read(os.path.join(factory, "BACKLOG.md")))
 
 # 3. A (debug) item.
-if "debug" in items:
+if "debug" in items and lean:
+    notes.append("lean defers the (debug) item")
+elif "debug" in items:
     out("debug item", "a (debug) item in BACKLOG.md", True)
 
 # 4. A due discovery scanner.
@@ -161,7 +181,13 @@ header = next((l for l in read(os.path.join(project, "TASK-GRAPH.md")).splitline
 cols = [c.strip() for c in header.strip().strip("|").split("|")]
 if "status" in cols and "milestone" in cols:
     st, mi = cols.index("status"), cols.index("milestone")
-    standalone = [r for r in rows if len(r) > max(st, mi) and r[mi] == "none"]
+    if lean:
+        # Lean takes low-risk rows of any milestone, and no other row.
+        rk = cols.index("risk") if "risk" in cols else None
+        standalone = [r for r in rows if rk is not None and len(r) > max(st, rk)
+                      and r[rk] == "low"]
+    else:
+        standalone = [r for r in rows if len(r) > max(st, mi) and r[mi] == "none"]
     # A needs_spec row re-specced since its last spec-gate (its latest ticket report has a higher
     # shared-counter n than its latest spec-gate report) waits on spec-gate, not on the owner.
     regate = [r[0] for r in standalone if r[st] == "needs_spec" and awaits_gate(r[0])]
@@ -169,7 +195,11 @@ if "status" in cols and "milestone" in cols:
         out("run", "re-specced row(s) awaiting spec-gate: %s" % ", ".join(regate), True)
     ready = [r[0] for r in standalone if r[st] in ELIGIBLE]
     if ready:
-        out("run", "standalone row(s) in a gate status: %s" % ", ".join(ready), False)
+        out("run", "%s row(s) in a gate status: %s"
+            % ("low-risk" if lean else "standalone", ", ".join(ready)), False)
+
+if lean:
+    out("drained", "lean: no low-risk work", False)
 
 out("continue", "no early pick; go on from 'No active milestone'", False)
 PY

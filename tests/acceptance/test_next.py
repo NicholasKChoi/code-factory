@@ -115,6 +115,40 @@ class NextTest(ScratchCase):
         self.assertEqual((got["pick"], got["forced"]), ("run", "yes"))
         self.assertIn("ENG-001", got["why"])
 
+    def lean(self):
+        done = self.s.run("scripts/next.sh", self.s.project, "lean")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return dict(line.split(": ", 1) for line in done.stdout.splitlines())
+
+    def test_lean_with_nothing_drains(self):
+        got = self.lean()
+        self.assertEqual((got["pick"], got["forced"]), ("drained", "no"))
+
+    def test_lean_defers_milestone_record_and_debug(self):
+        self.checkpoint({"milestone": {"id": "M2", "step": "2 plan", "waiting": []}})
+        self.backlog("- (debug) page blank\n")
+        got = self.lean()
+        self.assertEqual(got["pick"], "drained")
+        self.assertIn("lean defers milestone M2", got["why"])
+        self.assertIn("lean defers the (debug) item", got["why"])
+
+    def test_lean_runs_tagged_backlog_items(self):
+        self.backlog("- (standalone chore) tidy\n")
+        self.assertEqual((self.lean()["pick"], self.lean()["forced"]), ("run", "yes"))
+
+    def test_lean_takes_low_rows_of_any_milestone_only(self):
+        self.s.add_row(id="ENG-001", title="t", milestone="none", risk="standard", status="ready")
+        self.assertEqual(self.lean()["pick"], "drained")
+        self.s.add_row(id="ENG-002", title="t", milestone="M1", risk="low", status="ready")
+        got = self.lean()
+        self.assertEqual((got["pick"], got["forced"]), ("run", "no"))
+        self.assertIn("ENG-002", got["why"])
+        self.assertNotIn("ENG-001", got["why"])
+
+    def test_lean_rejects_extra_args(self):
+        done = self.s.run("scripts/next.sh", self.s.project, "lean", "x")
+        self.assertEqual(done.returncode, 2)
+
     def sub(self, *args):
         return self.s.run("scripts/next.sh", self.s.project, *args)
 

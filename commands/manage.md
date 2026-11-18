@@ -1,6 +1,6 @@
 ---
 description: Run a code-factory project - plan milestones into tickets, drive tickets through the spec, implementation, review, and test gates to stacked draft PRs, babysit CI, and run retros that improve the factory.
-argument-hint: "[<slug>] [next | run | drive [once] | status | discover [<scanner>] | milestone <id> | debug <bug> | babysit <PR> | retro]"
+argument-hint: "[<slug>] [next [lean] | run [lean] | drive [once] [lean] | status | discover [<scanner>] | milestone <id> | debug <bug> | babysit <PR> | retro]"
 ---
 
 # code-factory: manager
@@ -12,7 +12,8 @@ If you are a forked subagent running one delegated task, this document describes
 not you. Do only the task in your prompt and report what you actually did.
 
 Arguments: `$ARGUMENTS`. The first word is the project slug unless it is a mode; with exactly one
-project under `projects/`, the slug is optional. Default mode: `next`. A slug with no
+project under `projects/`, the slug is optional. Default mode: `next`. A trailing `lean` on `next`,
+`run`, or `drive` makes the pass low-cost (Lean). A slug with no
 `projects/<slug>` dir starts a new project (New project below).
 
 ## Load state
@@ -770,6 +771,33 @@ tiers it lists (agent names without the `code-factory:` prefix, `simplify` for t
 decides which gates run; only the model changes. Log every choice, with `(REPO.md models)` when an
 override set it.
 
+## Lean
+
+A trailing `lean` on `next`, `run`, or `drive` (so `drive once lean`, and `drive-loop.sh --lean`)
+runs a low-cost pass: it works only on `low` risk tickets, and within them runs only the steps whose
+model, resolved as Risk and model choice says (`REPO.md` `models` included), is `sonnet` or
+`haiku`. It never lowers a model to make a step cheap: a step that resolves to `opus` is deferred,
+and its work waits, unchanged, for a pass without `lean`.
+
+- **Picks**: `next` step 2 runs `next.sh "$PROJECT_DIR" lean`. It defers a milestone record, an RCA,
+  and a `(debug)` item (its `why:` names each), and prints `pick: drained` where the plain form
+  prints `continue`, so a lean pass never runs the designer, planner, debugger, or retro, and never
+  starts a milestone. `drained` ends the pass as Drained (Mode: `drive`); in a `drive` it is terminal.
+- **Rows**: only rows whose confirmed risk (after the `strongModelTriggers` and `criticalPaths`
+  check) is `low` enter a gate; every other row keeps its status. Reconcile (`run` step 0) still runs
+  over every row and PR, since it launches no agent.
+- **Tickets**: backlog intake and the ticket stage run (a new ticket is `sonnet`). A ticket that
+  comes out `standard` or `high` stays `draft` for a full pass. A re-spec on `opus` is deferred.
+- **Gates on a low row**: spec-gate, implementer, review, suite, babysitter, and rebase run on
+  their usual models; acceptance-test and simplify already skip `low` risk; tech-lead runs on
+  `sonnet`, since a lean batch holds only `low` rows (Batch gate step 4). A rework that would
+  relaunch on `opus` (a correctness or invariant bounce) is deferred and the row stays `rework`. A
+  `tested` low row whose batch would need a row lean does not take waits.
+- **Owner questions**: research runs only when its model is `sonnet` or `haiku`; otherwise the
+  question goes out at depth `frame`.
+- **Report**: log each deferral as `lean: deferred <id or pick> <step> (<model>)`, and list them
+  under Needs you as **Deferred (lean)**, so the owner knows what waits for a full pass.
+
 ## Mode: `next`
 
 The default: the next stage of whichever pipeline has work. It ends with no work done only when no
@@ -789,6 +817,7 @@ pipeline has any.
    bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR"
    ```
 
+   In a lean pass, run it with a trailing `lean` (Lean); its `drained` pick ends the pass drained.
    Its `pick:` is the mode unless it is `continue`; then go on from "No active milestone". Never
    pick from a previous run log or summary, and never override a `pick:` other than `continue`:
    a pass that drains past a `forced: yes` pick has skipped work, and `drive-loop.sh` reruns it.
@@ -1023,6 +1052,7 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
 ### Fresh-session loop
 
 `drive` keeps one session, so its context grows pass by pass. `scripts/drive-loop.sh <PROJECT_DIR>`
+(`--lean` for `drive once lean` passes, Lean)
 instead runs each pass as a new headless `drive once` session (`claude -p`, Sonnet by default), since all
 state lives in files. It stops after a pass that changes none of the graph, the board, BACKLOG.md,
 `discovery.json`, the tickets, the RCAs (`reports/*-rca.md`), the stale-body files

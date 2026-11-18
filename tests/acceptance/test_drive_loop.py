@@ -111,7 +111,7 @@ def discovery_off(s):
 
 
 class DriveLoopTest(unittest.TestCase):
-    def drive(self, s, steps, **env):
+    def drive(self, s, steps, flags=(), **env):
         discovery_off(s)
         stub = os.path.join(s.root, "bin", "claude-stub")
         with open(stub, "w") as f:
@@ -131,7 +131,7 @@ class DriveLoopTest(unittest.TestCase):
             **env,
         }
         done = subprocess.run(
-            ["bash", os.path.join(PLUGIN_ROOT, "scripts/drive-loop.sh"), s.project],
+            ["bash", os.path.join(PLUGIN_ROOT, "scripts/drive-loop.sh"), *flags, s.project],
             cwd=s.code, env=env, capture_output=True, text=True, timeout=CAPTURE_TIMEOUT)
         out = done.stdout.strip().splitlines()
         with open(out[-1]) as f:
@@ -219,3 +219,24 @@ class ForcedPickTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(re.findall(r" pass \d+: .* changed=(\w+) ", "\n".join(lines)),
                          ["no", "yes", "no", "no"])
+
+
+class LeanLoopTest(unittest.TestCase):
+    """--lean takes forced picks from `next.sh lean`, which defers a (debug) item."""
+
+    def run_loop(self, flags):
+        s = Scratch()
+        self.addCleanup(s.cleanup)
+        with open(os.path.join(s.factory, "BACKLOG.md"), "w") as f:
+            f.write("# Backlog\n\n- (debug) page blank\n")
+        return DriveLoopTest.drive(self, s, [UNCHANGED, UNCHANGED, UNCHANGED], flags)
+
+    def test_plain_loop_reruns_the_forced_debug_pick(self):
+        code, lines, _ = self.run_loop(())
+        self.assertEqual(code, 1)
+        self.assertTrue(any("skipped next.sh pick debug item" in line for line in lines), lines)
+
+    def test_lean_loop_stops_after_one_unchanged_pass(self):
+        code, lines, _ = self.run_loop(("--lean",))
+        self.assertEqual(code, 0, lines)
+        self.assertEqual(re.findall(r" pass \d+: .* changed=(\w+) ", "\n".join(lines)), ["no"])

@@ -2,10 +2,12 @@
 # Runs manager passes (`drive once`: the next stage of whichever pipeline has work, stopping at its
 # terminal stages) as fresh headless sessions until a pass changes nothing, one loop per project at a time.
 # Each pass reads its state from the files, so no conversation carries over.
-# Usage: drive-loop.sh [--from-answer] <PROJECT_DIR>
+# Usage: drive-loop.sh [--from-answer] [--lean] <PROJECT_DIR>
 #   --from-answer  started by the question bot: wait CODE_FACTORY_DRIVE_DEBOUNCE seconds (default
 #                  60) so answers sent together share a pass; if a loop is already running, ask it
 #                  for one more pass instead.
+#   --lean         run each pass as `drive once lean` (manage.md, Lean: only low-risk tickets, only
+#                  steps on sonnet or haiku), and take its forced picks from `next.sh lean`.
 # Env: CODE_FACTORY_DRIVE_MODEL (default sonnet), CODE_FACTORY_DRIVE_MAX (default 20 passes),
 #      CODE_FACTORY_DRIVE_RETRY_WAIT (default 60 seconds before retrying a failed pass),
 #      CODE_FACTORY_DRIVE_LIMIT_WAIT (default 21600: longest wait for a usage-limit reset),
@@ -23,11 +25,16 @@
 set -euo pipefail
 
 from_answer=false
-if [[ ${1:-} == --from-answer ]]; then
-  from_answer=true
+lean=""
+while [[ ${1:-} == --* ]]; do
+  case $1 in
+    --from-answer) from_answer=true ;;
+    --lean) lean=lean ;;
+    *) echo "drive-loop.sh: unknown option: $1" >&2; exit 2 ;;
+  esac
   shift
-fi
-project=$(realpath "${1:?usage: drive-loop.sh [--from-answer] <PROJECT_DIR>}")
+done
+project=$(realpath "${1:?usage: drive-loop.sh [--from-answer] [--lean] <PROJECT_DIR>}")
 [[ -f $project/TASK-GRAPH.md ]] || { echo "not a project dir: $project" >&2; exit 1; }
 slug=$(basename "$project")
 repo=$(bash "$(dirname "${BASH_SOURCE[0]}")/code-repo.sh" "$project")
@@ -176,13 +183,13 @@ skipped=0
 for ((n = 1; n <= max; n++)); do
   rm -f "$rerun"   # this pass sees every answer recorded so far
   before=$(fingerprint)
-  pick=$(bash "$plugin_root/scripts/next.sh" "$project" 2>/dev/null) || pick=""
+  pick=$(bash "$plugin_root/scripts/next.sh" "$project" ${lean:+"$lean"} 2>/dev/null) || pick=""
   forced=no
   [[ $pick == *"forced: yes"* ]] && forced=yes
   pick_line=$(sed -n 's/^pick: //p' <<< "$pick")
   phase "drive-loop pass $n of $max starting"
   rc=0
-  CODE_FACTORY_DRIVE_PASS=1 "$claude" -p "/code-factory:manage $slug drive once" --model "$model" "${plugin_args[@]}" \
+  CODE_FACTORY_DRIVE_PASS=1 "$claude" -p "/code-factory:manage $slug drive once${lean:+ $lean}" --model "$model" "${plugin_args[@]}" \
     --output-format stream-json --verbose > "$stream" 2>&1 || rc=$?
   read -r result cost line < <(summarize "$stream" "$rc")
   read -r total shown < <(add_cost "$total" "$cost")

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Lean mode: a trailing `lean` on `next`, `run`, or `drive` (and `drive-loop.sh --lean`) runs a
+  low-cost pass that works only on `low` risk tickets and runs only steps whose model resolves to
+  `sonnet` or `haiku`. Opus steps (designer, planner, debugger, retro, an `opus` re-spec or rework)
+  are deferred, never downgraded, and listed under Needs you as Deferred (lean). `next.sh <dir> lean`
+  defers milestone, RCA, and `(debug)` picks, counts only low-risk rows of any milestone, and prints
+  `pick: drained` in place of `continue`.
+
 - Auto-merge names the decline class and PR state when `gh pr ready` fails: a non-zero exit other than
   a permission denial runs no `gh pr merge`, is not retried, leaves the PR in its current state (a draft
   stays a draft), and is logged as a `merge-failed` decline with the first stderr line as the detail.
