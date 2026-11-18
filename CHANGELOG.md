@@ -22,6 +22,12 @@
   file, the PR merged or closed, or the owner replacing the body); each Stale PR body check point reads
   the PR state for open unsaved lines, and the deleted-file sweep skips them. Acceptance test rows pin
   the tech-lead and manager text.
+- `scripts/checkout.sh` bounds the origin fetch that `task`, `scratch`, and `fetch` make: each attempt
+  runs under `timeout --kill-after=5 $CODE_FACTORY_FETCH_TIMEOUT` (whole seconds, at least 1, default
+  30; a bad value exits 2 before any fetch or clone) with `GIT_TERMINAL_PROMPT=0`. After a timeout or
+  git exit 128 on an SSH origin URL it retries once over HTTPS with `gh auth git-credential`, as
+  `push.sh` does, without changing origin's URL; when no attempt succeeds, the existing warning and
+  fallback to the code repo's last-fetched origin refs run. Other failure statuses are not retried.
 - `PROJECT.md` `maxOpenQuestions` (default 5; none or 0: no cap) caps the owner questions open on
   the board at once. `bot/board.py` enforces it: `add` stores a decision or confirmation past the cap
   as `queued` (not posted by the bot), and every write promotes queued items by `priority` (new

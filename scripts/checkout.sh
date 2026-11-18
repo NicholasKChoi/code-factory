@@ -52,6 +52,14 @@
 #          place on that branch, keeping commits and uncommitted files. Skips change nothing and do
 #          not change the exit code; a rerun prints them again. CODE_FACTORY_MOUNTINFO overrides the
 #          mount table path (/proc/self/mountinfo) for tests only.
+# The origin fetch that task, scratch, and fetch make runs under `timeout`: CODE_FACTORY_FETCH_TIMEOUT
+# seconds (a whole number of at least 1, default 30), then a hard kill 5 seconds later, with
+# GIT_TERMINAL_PROMPT=0. When that attempt times out (124, or 137 after the hard kill) or git exits
+# 128, and origin's URL is scp-style `git@<host>:<owner>/<repo>` or
+# `ssh://git@<host>[:<port>]/<owner>/<repo>`, it retries once, bounded the same way, over
+# `https://<host>/<owner>/<repo>.git` with credentials from `gh auth git-credential`; origin's
+# configured URL is not changed. Any other status, and any URL with no HTTPS form, is not retried.
+# When no attempt succeeds, checkout.sh warns and uses the code repo's last-fetched origin refs.
 # Stdout, one line per action: task prints `created|reused|updated <path> <sha>`; scratch prints
 # `created <path> <sha>`; fetch prints `fetched <branch> <sha>` per branch; remove prints
 # `removed <path>` or `absent <path>`; clean prints `removed <path>` or `kept <path> (<reason>)`,
@@ -76,7 +84,9 @@
 #     path that is a plain dir, an untagged clone, or a scratch checkout; clean when a graph or
 #     archive cannot be read (nothing is removed); convert stops at the first worktree it fails to
 #     convert or remove, and those before it stay done
-#   2 usage or refused target: wrong arg count, bad name, bad project slug, no REPO.md; task path
+#   2 usage or refused target: wrong arg count, bad name, bad project slug, no REPO.md; a bad
+#     CODE_FACTORY_FETCH_TIMEOUT given to task, scratch, or fetch (checked before any fetch or clone);
+#     task path
 #     inside another checkout or with the path or an ancestor below <root> a file or symlink, or
 #     <base> equal to <branch>; fetch into a dir that is not a factory checkout or whose HEAD is a
 #     listed branch; remove of an untagged clone, a plain dir holding a checkout, a non-directory,
@@ -270,10 +280,51 @@ move_into_place() {
   tmp=""
 }
 
-# Origin refs: fetch origin; when that fails, take the code repo's own refs/remotes/origin/*.
+fetch_limit=30 # default; check_fetch_limit replaces it with CODE_FACTORY_FETCH_TIMEOUT
+
+check_fetch_limit() {
+  local v=${CODE_FACTORY_FETCH_TIMEOUT:-$fetch_limit}
+  [[ $v =~ ^[1-9][0-9]*$ ]] ||
+    die 2 "CODE_FACTORY_FETCH_TIMEOUT must be a whole number of seconds of at least 1, got '$v'"
+  fetch_limit=$v
+}
+
+# The https:// form of an scp-style or ssh:// GitHub-style URL (same rule as push.sh).
+https_form() {
+  local url=$1 host path
+  if [[ $url =~ ^git@([^:/]+):([^/][^:]*)$ ]] || [[ $url =~ ^ssh://git@([^:/]+)(:[0-9]+)?/(.+)$ ]]; then
+    host=${BASH_REMATCH[1]}
+    path=${BASH_REMATCH[${#BASH_REMATCH[@]}-1]}
+    path=${path%/}
+    path=${path%.git}
+    [[ $path =~ ^[^/]+/[^/]+$ ]] || return 1
+    printf 'https://%s/%s.git\n' "$host" "$path"
+  else
+    return 1
+  fi
+}
+
+# One bounded fetch of origin; extra arguments are git options placed before `fetch`.
+fetch_attempt() {
+  local ck=$1
+  shift
+  GIT_TERMINAL_PROMPT=0 timeout --kill-after=5 "$fetch_limit" git -C "$ck" "$@" fetch -q --prune origin 2>/dev/null
+}
+
+# Origin refs: fetch origin, retrying once over HTTPS after a timeout or exit 128 on an SSH URL;
+# when that fails, take the code repo's own refs/remotes/origin/*.
 fetch_origin() {
-  local ck=$1 fallback=$2
-  git -C "$ck" fetch -q --prune origin 2>/dev/null && return 0
+  local ck=$1 fallback=$2 rc=0 url https_url
+  fetch_attempt "$ck" || rc=$?
+  (( rc != 0 )) || return 0
+  url=$(git -C "$ck" config --get remote.origin.url 2>/dev/null || true)
+  if (( rc == 124 || rc == 137 || rc == 128 )) && https_url=$(https_form "$url"); then
+    warn "fetch from origin failed in $ck (status $rc); retrying over HTTPS"
+    rc=0
+    fetch_attempt "$ck" -c "url.$https_url.insteadOf=$url" \
+      -c "credential.helper=!gh auth git-credential" || rc=$?
+    (( rc != 0 )) || return 0
+  fi
   warn "fetch from origin failed in $ck; using the last-fetched refs"
   if [[ $fallback == yes ]]; then
     git_q -C "$ck" fetch -q "$code" '+refs/remotes/origin/*:refs/remotes/origin/*'
@@ -527,6 +578,7 @@ check_task_target() {
 cmd_task() {
   (( $# == 2 || $# == 3 )) || usage
   load_context "$1"
+  check_fetch_limit
   local branch=$2 base=${3:-} path=$root/$2 src local_sha prev
   valid_branch "$branch" || die 2 "bad branch name $branch"
   if [[ -n $base && $base != origin/* ]]; then
@@ -594,6 +646,7 @@ reconcile_and_fetch() {
 cmd_fetch() {
   (( $# >= 3 )) || usage
   load_context "$1"
+  check_fetch_limit
   local target=$2 b head sha real_root real_target
   shift 2
   for b in "$@"; do valid_branch "$b" || die 2 "bad branch name $b"; done
@@ -688,6 +741,7 @@ resolve_ref() {
 cmd_scratch() {
   (( $# >= 3 )) || usage
   load_context "$1"
+  check_fetch_limit
   local name=$2 ref=$3 path=$root/$2 b sha
   shift 3
   valid_scratch_name "$name" || die 2 "bad scratch name $name"
