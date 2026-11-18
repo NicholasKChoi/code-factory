@@ -39,12 +39,12 @@ history_state() {
     }
     fence { next }
     /^## / {
-      if ($0 ~ /^## Rework [0-9]+/) { kind = "ticked"; inside = 1 }
+      if ($0 ~ /^## Rework [0-9]+/) { kind = "rework"; inside = 1 }
       else if ($0 ~ /^## Re-spec [0-9]+/) { kind = "respec"; inside = 1 }
       else inside = 0
       next
     }
-    inside && kind == "ticked" && /^[ \t]*- \[ \]/ { kind = "open" }
+    inside && kind == "rework" && /^[ \t]*- \[ \]/ { kind = "open" }
     END { print kind == "" ? "none" : kind }
   ' "$1"
 }

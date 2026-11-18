@@ -733,7 +733,8 @@ spec-gate. After re-spec, run
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py <ticket>`; on errors, send them back to the same
 ticket agent (SendMessage, or a relaunch with only the lint output) as a format fix, which is not a
 new re-spec round and does not count toward any threshold. Then run spec-gate again; on READY, set
-`rework` (existing branch; `graph.sh` accepts it because the ticket ends in a `## Re-spec N` section) or `spec_ready` (no branch yet).
+`rework` (existing branch; the ticket's `## Re-spec N` section satisfies `graph.sh`) or `spec_ready`
+(no branch yet).
 
 ### Cap
 
