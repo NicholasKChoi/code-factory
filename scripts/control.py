@@ -23,7 +23,9 @@ Exit codes:
   1  unexpected failure (drive: lock.sh status failed; file or drive: a write raised OSError; file: reading PROJECT.md raised OSError)
   2  usage or input error, or PROJECT_DIR has no TASK-GRAPH.md
   3  drive refused: an interactive manager holds the project; stdout is its holder summary
-  4  the request was written but no running bot serves the project (for file, the item was filed)
+  4  the request was written but no running bot serves the project (for file, the item was filed);
+     the reply tells how to start the drive, and when the project path is too long for the reply to
+     fit with it, a shorter form without the path says so
   5  file duplicate: the same tag and text is already in BACKLOG.md; nothing written
 """
 import argparse
@@ -58,7 +60,7 @@ class Failed(Exception):
 def fit(head, text, tail=""):
     """The reply head + text + tail, with text cut to end in … so the reply fits CAP."""
     over = len(head) + len(text) + len(tail) + len("\n") - CAP  # print adds the newline
-    if over > 0:
+    if over > 0 and text:
         text = text[:max(len(text) - over - 1, 0)] + "…"
     return head + text + tail
 
@@ -108,16 +110,26 @@ def served(project):
         return False
 
 
-def waiting(project):
-    """The exit-4 reply's fixed tail: how to get the waiting request started."""
+def waiting(project, head, text):
+    """The exit-4 reply's tail: how to get the waiting request started.
+
+    The commands stay whole while the reply fits CAP with text cut to its minimum; past that the tail
+    drops the project path, which fit cannot cut."""
     loop = f"bash {shlex.quote(os.path.join(PLUGIN, 'scripts', 'drive-loop.sh'))} {shlex.quote(project)}"
     board = os.path.join(project, "QUESTIONS.md")
-    if not os.path.exists(board):
-        return ("\nThe drive request waits: no question bot serves this project, and it has no "
+    has_board = os.path.exists(board)
+    if not has_board:
+        tail = ("\nThe drive request waits: no question bot serves this project, and it has no "
                 f"QUESTIONS.md for one. Run the drive from a normal shell:\n{loop}")
-    bot = f"bash {shlex.quote(os.path.join(PLUGIN, 'scripts', 'question-bot.sh'))} start {shlex.quote(board)}"
-    return ("\nThe drive request waits for the question bot, which is not serving this project. "
-            f"Start it:\n{bot}\nor run the drive from a normal shell:\n{loop}")
+    else:
+        bot = f"bash {shlex.quote(os.path.join(PLUGIN, 'scripts', 'question-bot.sh'))} start {shlex.quote(board)}"
+        tail = ("\nThe drive request waits for the question bot, which is not serving this project. "
+                f"Start it:\n{bot}\nor run the drive from a normal shell:\n{loop}")
+    if len(head) + len("…" if text else "") + len(tail) + len("\n") <= CAP:
+        return tail
+    start = "Start the question bot with question-bot.sh start on the project's QUESTIONS.md, or run" if has_board else "Run"
+    return f"\nThe drive request waits. {start} the drive with drive-loop.sh from a normal shell on the project dir. " \
+           "The project path is too long to print."
 
 
 def file_item(project, kind, summary, source):
@@ -139,7 +151,7 @@ def file_item(project, kind, summary, source):
     write_request(project, source)
     if served(project):
         return 0, fit(head, text, "\nA drive starts in about a minute.")
-    return 4, fit(head, text, waiting(project))
+    return 4, fit(head, text, waiting(project, head, text))
 
 
 def drive(project, source):
@@ -149,7 +161,8 @@ def drive(project, source):
         return 3, fit("", holder_summary(holder))
     write_request(project, source)
     if not served(project):
-        return 4, fit(f"Drive requested for {slug}.", "", waiting(project))
+        head = f"Drive requested for {slug}."
+        return 4, fit(head, "", waiting(project, head, ""))
     if holder is not None and holder.get("kind") == "drive":
         return 0, fit(f"A drive loop already runs for {slug}; it takes one more pass. Holder: ",
                       holder_summary(holder))
