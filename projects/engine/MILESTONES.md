@@ -44,9 +44,9 @@ Discord or from an interactive session, without opening the repo (GitHub issues 
 
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
-| M2.1 | A `/drive [project]` slash command in the question bot starts a drive pass for a project and refuses, with the lock holder named, when a manager already holds the lock | code | ENG-100, ENG-102 | open |
-| M2.2 | A `/status [project]` slash command in the question bot replies with the project's graph counts, open board items, and the lock holder | code | ENG-101, ENG-102 | open |
-| M2.3 | An interactive session can file a `(bug)`, `(chore)`, or `(docs)` backlog item and start a drive without Discord, through one script the slash commands share | code | ENG-100, ENG-102, ENG-103 | open |
+| M2.1 | A `/drive [project]` slash command in the question bot starts a drive pass for a project and refuses, with the lock holder named, when a manager already holds the lock | code | ENG-100, ENG-102 | done |
+| M2.2 | A `/status [project]` slash command in the question bot replies with the project's graph counts, open board items, and the lock holder | code | ENG-101, ENG-102 | done |
+| M2.3 | An interactive session can file a `(bug)`, `(chore)`, or `(docs)` backlog item and start a drive without Discord, through one script the slash commands share | code | ENG-100, ENG-102, ENG-103 | done |
 
 ### Delivery sequence
 

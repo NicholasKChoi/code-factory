@@ -64,4 +64,16 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q120
+next: Q121
+
+## Q120: Run the M2 retro
+kind: handoff
+blocks: retro
+options: A) Done | B) Not now
+recommendation: A: retro gates the next milestone
+
+M2 is closed: all three criteria done, #154 (ENG-105) merged. Retro is interactive, so no drive pass runs it.
+- run in an interactive session: /code-factory:manage engine retro
+- until then the next milestone does not start; untagged follow-ups from ENG-102 and ENG-108 wait for triage
+
+### Answer
