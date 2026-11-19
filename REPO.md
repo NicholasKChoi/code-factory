@@ -74,13 +74,14 @@ criticalPaths:
 babysit: true                     # watch CI on opened PRs, rerun flakes, push mechanical fixes;
                                   #   false leaves CI on open PRs entirely to humans
 
-models:                           # per-repo model overrides (manage.md "Risk and model choice"):
+models: {}                        # per-repo model overrides (manage.md "Risk and model choice"):
                                   #   agent -> model for every risk, or agent -> {low, standard,
                                   #   high} for some tiers. Unlisted agents and tiers keep the defaults.
                                   # review: sonnet
                                   # implementer: {high: sonnet}
-  designer: fable                 # trial 2026-11-15: compare next milestone's spec bounces and rework
-  retro: fable
+                                  # Fable trial (designer, retro) paused 2026-11-18 while low on
+                                  #   credits; both run on their default, opus. To resume, replace {}
+                                  #   above with: designer: fable / retro: fable
 questionResearch: high            # none | low | medium | high: how much research the manager runs on
                                   #   each owner decision question before asking it (manage.md
                                   #   "Owner questions")

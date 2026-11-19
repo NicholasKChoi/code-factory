@@ -73,6 +73,7 @@ options: A) Confirm as written: design starts on these three outcomes | B) Chang
 recommendation: A: the three outcomes map one to one to the three open requests
 research: reports/M2-research-1.md
 thread: 1572523675289124984
+answered: 2026-11-18T19:10Z session
 
 You own what "done" means for this milestone; the design of the Discord and session commands waits on it.
 - /drive [project] in the question bot starts a drive pass, and refuses (naming who holds the lock) when a manager is already running.
@@ -81,3 +82,4 @@ You own what "done" means for this milestone; the design of the Discord and sess
 Only you, as the configured owner, can use the bot commands.
 
 ### Answer
+A) Confirm as written
