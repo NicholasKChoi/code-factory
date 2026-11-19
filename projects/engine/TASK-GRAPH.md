@@ -107,3 +107,5 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-101 | control.py status | M2 | M2.2 | | standard | ENG-100 | | | | draft | | | tickets/ENG-101-control-py-status.md |
 | ENG-103 | Session commands /code-factory:file and /code-factory:drive | M2 | M2.3 | | standard | ENG-100 | | | | draft | | | tickets/ENG-103-session-file-and-drive-commands.md |
 | ENG-102 | Question bot /drive and /status; slash commands run control.py; request consumer and heartbeat | M2 | M2.1,M2.2,M2.3 | | high | ENG-100,ENG-101 | | | | draft | | | tickets/ENG-102-bot-drive-status-slash-commands.md |
+| ENG-106 | Spec-gate runs on standard tickets again | none | none | | low | | | eng-106-spec-gate-standard | 082564a6fcc16a633c2e668c985e32312dfb7848 | integrated | | 155 | tickets/ENG-106-spec-gate-for-standard-tickets.md |
+| ENG-105 | next.sh reads a tag anywhere in a bullet's first line | none | none | | standard | | | eng-105-next-sh-unbulleted-items | 18967e52155aaabb84ef7178ac6d63667cbb29dd | in_review | | 154 | tickets/ENG-105-next-sh-unbulleted-backlog-items.md |

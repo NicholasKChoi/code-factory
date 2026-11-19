@@ -64,4 +64,29 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q115
+next: Q117
+
+## Q115: #151: which side is wrong, the contract or the issue?
+kind: decision
+blocks: ENG-104
+options: A) Keep contract: document it or reject the combo at init/upgrade (Docs/Chore) | B) Change contract: checks-evidence always runs ci-wait.sh under the 5 min bound (Bug, <100 lines; a pass may block 5 min per candidate)
+recommendation: B: the issue's WOTR cases are blocked PRs the owner expects merged
+research: reports/ENG-104-ticket-1.md
+thread: 1572809329646768218
+
+Issue #151 says checks-evidence.sh exits 3 when babysit is false. The script, its acceptance test and manage.md all say that is deliberate: with babysit false the pass watches no CI, so a PR with no logged GREEN never auto-merges.
+- Today: babysit:false + requireChecks:true means earlier-pass PRs never auto-merge without a hand-logged GREEN.
+
+### Answer
+
+## Q116: #154 not auto-merged: rebase conflict in CHANGELOG.md
+kind: handoff
+blocks: ENG-105 (next.sh reads a tag anywhere in a bullet's first line)
+options: A) Done | B) Not now
+recommendation: B: the next drive pass picks up the rebase rework
+thread: 1572812545343885372
+
+PR #154 (ENG-105, next.sh tag fix) hit a CHANGELOG.md merge conflict after #155 merged first. All gates passed and CI is green.
+- Needs a rebase of eng-105-next-sh-unbulleted-items onto main (resolve CHANGELOG.md), then re-run CI and merge. A rebase rework runs in the next pass.
+
+### Answer
