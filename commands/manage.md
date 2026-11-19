@@ -1050,19 +1050,18 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
      no PR below it;
    - checks, with `requireChecks` true: decided only by this call, once per candidate, in the
      foreground with the Bash tool timeout above its 5-minute bound (6 minutes):
-     `bash "${CLAUDE_PLUGIN_ROOT}/scripts/checks-evidence.sh" <host>/<repo> <PR> <recorded head> "$PROJECT_DIR" <babysit>`,
-     with the recorded head from `openPRs.<PR>.headSha` (`""` when none) and `<babysit>` the
-     `REPO.md` `babysit` value. The script judges the PR's current head on GitHub, accepts a logged
-     babysit GREEN only at that head, and runs `ci-wait.sh` only when `babysit` is true. Exit 0
-     meets the condition. Every other exit (1 no current head or a failed or missing check, 3 not
-     qualified with `babysit` false, 124 checks still pending at the bound, any other a failed or
-     missing check) means the PR does not qualify this pass, and a later pass checks it again. Its
-     one output line is the detail of the step 5 decline reason; on exit 0, the SHA after
-     `qualified at` in that line is the merge pin (Auto-merge, Head pin).
+     `bash "${CLAUDE_PLUGIN_ROOT}/scripts/checks-evidence.sh" <host>/<repo> <PR> <recorded head> "$PROJECT_DIR"`,
+     with the recorded head from `openPRs.<PR>.headSha` (`""` when none). The script judges the PR's
+     current head on GitHub, accepts a logged babysit GREEN only at that head when it equals the
+     recorded head, and otherwise runs `ci-wait.sh` under the bound, whatever `babysit` is. Exit 0
+     meets the condition. Every other exit (1 no current head or a failed or missing check, 124
+     checks still pending at the bound, any other a failed or missing check) means the PR does not
+     qualify this pass, and a later pass checks it again. Its one output line is the detail of the
+     step 5 decline reason; on exit 0, the SHA after `qualified at` in that line is the merge pin
+     (Auto-merge, Head pin).
 
-     With `babysit` false the pass watches no CI, so a candidate with no logged GREEN at its current
-     head does not qualify (step 5). With `requireChecks` false the pass does not call the script,
-     and the pin is the recorded head (Auto-merge, Head pin).
+     With `requireChecks` false the pass does not call the script, and the pin is the recorded head
+     (Auto-merge, Head pin).
 
    Launch no babysitter and run no gate from this pass.
 4. **Merged**: a candidate that merges is reconciled per `run` step 0 (Merges): its row turns
@@ -1416,7 +1415,6 @@ apply, the class is the first in this order, which follows the conditions above:
 - `stack`: a PR below it in the stack is unmerged;
 - `no-head`: no current head (the PR view failed; `checks-evidence.sh` exit 1 with a `no current
   head` line);
-- `no-green`: no logged babysit GREEN at the current head with `babysit` false (exit 3);
 - `checks-pending`: checks still pending at the bound (`ci-wait.sh` or `checks-evidence.sh` exit 124);
 - `checks-failed`: a check failed or is missing, or the check call errored (any other non-zero
   `ci-wait.sh` exit, whatever the code);
@@ -1447,9 +1445,10 @@ branches go to rework or the human.
 
 ## Mode: `babysit <PR>`
 
-When `REPO.md` `babysit` is false, the factory never watches CI on its own: PRs stay `in_review` until a
-human acts, and CI failures reach the owner through GitHub. This mode still runs when the user asks for
-it by name.
+When `REPO.md` `babysit` is false, the factory starts no babysitting on its own after a push, so
+CI failures reach the owner through GitHub. Auto-merge's checks step still waits on CI
+(open-PR pass step 3, with `requireChecks` true). This mode still runs when the user asks for it by
+name.
 
 No model runs while CI is in flight. Wait with a background shell command, which notifies you when it
 exits:

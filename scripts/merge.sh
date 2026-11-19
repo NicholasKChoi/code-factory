@@ -24,15 +24,14 @@
 #   <project-dir>/reports/run-*.md (logs in name order, lines in file order) has the same class and no
 #   later `resolved: PR #<pr> <file> (merged)` or `(closed)` line exists. A decline line whose class
 #   cannot be read counts as a different class. Exit 0 either way.
-#   <class>  risk | gate | stale-body | stack | no-head | no-green | checks-pending | checks-failed |
-#            merge-failed
+#   <class>  risk | gate | stale-body | stack | no-head | checks-pending | checks-failed | merge-failed
 #
 # Exit 2: usage error (argument count, a non-numeric pr, a bad method, pin, admin, or class, a missing
 #   project dir, a trailer or detail holding a line break), with a stderr message; no gh call.
 set -uo pipefail
 
 here=$(dirname "${BASH_SOURCE[0]}")
-CLASSES="risk gate stale-body stack no-head no-green checks-pending checks-failed merge-failed"
+CLASSES="risk gate stale-body stack no-head checks-pending checks-failed merge-failed"
 
 usage() {
   [[ -n ${1-} ]] && echo "merge.sh: $1" >&2

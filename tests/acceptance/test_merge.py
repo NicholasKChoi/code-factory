@@ -144,5 +144,9 @@ class MergeDeclineTest(MergeMessageCase):
         self.assertNotEqual(self.decline("gate"), "")
 
     def test_unknown_class_is_a_usage_error(self):
-        done = self.s.run(self.script, "decline", self.s.project, "12", "flaky")
-        self.assertEqual(done.returncode, 2)
+        for cls in ("flaky", "no-green"):
+            with self.subTest(cls):
+                done = self.s.run(self.script, "decline", self.s.project, "12", cls)
+                self.assertEqual(done.returncode, 2)
+                self.assertIn(f"unknown class: {cls}", done.stderr)
+                self.assertEqual(done.stdout, "")

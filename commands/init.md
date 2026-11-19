@@ -74,8 +74,9 @@ each came from:
 - CI behavior: required checks, typical CI duration, and flake notes if the repo documents any.
 - CI detection: the repo has CI when `.github/workflows/` holds at least one workflow file (GitHub
   Actions). Other CI systems do not count. `babysit` and `autoMerge` below both use this check.
-- `babysit`: ask the user whether the factory should watch CI on the PRs it opens. Default true when
-  the repo has CI, false when it has none.
+- `babysit`: ask the user whether the factory should watch CI on the PRs it opens after each push and
+  fix red runs (the babysitter). Default true when the repo has CI, false when it has none. With
+  `autoMerge.requireChecks` true, Auto-merge's checks step still waits on CI whatever `babysit` is.
 - `autoMerge`: ask the user whether the factory may merge its own PRs, up to which merge risk, and
   whether branch protection needs `--admin`. Default: `maxMergeRisk` empty (never merge). When the
   owner enables merging (non-empty `maxMergeRisk`) and `requireChecks` is true, and CI detection finds
