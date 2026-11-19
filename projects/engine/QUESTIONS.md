@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q117
+next: Q120
 
 ## Q115: #151: which side is wrong, the contract or the issue?
 kind: decision
@@ -88,5 +88,46 @@ thread: 1572812545343885372
 
 PR #154 (ENG-105, next.sh tag fix) hit a CHANGELOG.md merge conflict after #155 merged first. All gates passed and CI is green.
 - Needs a rebase of eng-105-next-sh-unbulleted-items onto main (resolve CHANGELOG.md), then re-run CI and merge. A rebase rework runs in the next pass.
+
+### Answer
+
+## Q117: #153 drive-loop without MCP + context cap: how to triage?
+kind: decision
+blocks: BACKLOG
+options: A) standalone bug | B) standalone chore | C) debug | D) milestone | E) docs | F) drop
+recommendation: D: adds behavior, needs a design
+priority: low
+thread: 1572827355263795210
+
+Backlog triage for GitHub issue #153.
+- Drive-loop should run with only the code-factory plugin and no MCP, plus a pass context cap (scripts/drive-loop.sh).
+- Adds behavior and likely needs a design.
+
+### Answer
+
+## Q118: ENG-100 follow-ups: 2 items
+kind: decision
+blocks: BACKLOG
+options: A) Keep defects only | B) Triage each | C) Drop all
+recommendation: A: both are defects
+priority: low
+thread: 1572827367574085642
+
+Backlog triage: ENG-100 follow-ups, 2 items.
+- control.py fit: exit-4 reply can exceed the 1900-char cap with a long project path (defect, recommend A: standalone bug, low).
+- control.py:71: request path computed outside the try, so a traceback instead of a named step on an uncreatable state dir (defect, recommend A: standalone bug, low).
+
+### Answer
+
+## Q119: M2 design follow-up: board.py lock under differing TMPDIR
+kind: decision
+blocks: BACKLOG
+options: A) Keep defects only | B) Triage each | C) Drop all
+recommendation: B: unconfirmed, triage it alone (likely debug)
+priority: low
+thread: 1572827371088781343
+
+Backlog triage: M2 design follow-up, 1 item.
+- bot/board.py locked() keeps its lock file in tempfile.gettempdir(); a sandbox TMPDIR differing from the bot's could make board and BACKLOG writes use different locks and lose an owner answer. Unconfirmed (nit-to-defect: needs a TMPDIR check).
 
 ### Answer
