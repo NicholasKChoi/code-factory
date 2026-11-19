@@ -6,6 +6,8 @@
   with the full `drive-loop.sh` (and `question-bot.sh start`) commands cannot fit, it prints a shorter
   form without the path that says the request waits and the path is too long to print.
 
+- `control.py file` with `driveOnAnswer: true` now exits 1 naming the step (`create state dir for drive
+  request`) when the per-user state dir cannot be created, instead of printing a traceback.
 - The question bot's `/bug`, `/chore`, and `/docs` now run `scripts/control.py file`, and two new
   commands, `/drive` and `/status`, run `control.py drive` and `control.py status`. Each command
   defers, then posts `control.py`'s reply in the channel, so a duplicate filing or a `/drive` refused
