@@ -1,8 +1,11 @@
-"""Files owner-reported work from chat into a repo's BACKLOG.md, where its pipeline picks it up.
+"""Files owner-reported work into a repo's BACKLOG.md, where its pipeline picks it up, and names the
+per-user state paths a drive request and the bot heartbeat use.
 
-Used by the Discord slash commands (/bug, /chore, /docs). Each item is one tagged bullet
-(manage.md Backlog intake); the manager commits it with its next state commit.
+Used by the Discord slash commands (/bug, /chore, /docs) and scripts/control.py. Each item is one
+tagged bullet (manage.md Backlog intake) labeled with where the owner filed it; the manager commits
+it with its next state commit.
 """
+import hashlib
 import os
 import re
 import tempfile
@@ -16,6 +19,9 @@ KINDS = {
     "docs": ("docs", "A doc that is missing or no longer matches the code"),
 }
 HEADING = "# Backlog\n"
+SOURCES = ("Discord", "session")
+OWNER_VIA = " (owner via "
+ALIVE_STALE = 30
 
 
 def factory_of(project):
@@ -46,18 +52,20 @@ def resolve(projects, name):
     raise LookupError(f"no project {name!r}; choose from " + ", ".join(sorted(projects)))
 
 
-def bullet(kind, text, now=None):
+def bullet(kind, text, now=None, source="Discord"):
     tag = KINDS[kind][0]
     one_line = re.sub(r"\s+", " ", text).strip()
     if not one_line:
         raise ValueError("say what it is")
     stamp = time.strftime("%Y-%m-%d", time.localtime(now))
-    return f"- ({tag}) {one_line} (owner via Discord, {stamp})\n"
+    return f"- ({tag}) {one_line}{OWNER_VIA}{source}, {stamp})\n"
 
 
-def add(project, kind, text, now=None):
-    """Appends the item to the project's repo BACKLOG.md; returns the line written."""
-    line = bullet(kind, text, now)
+def add(project, kind, text, now=None, source="Discord"):
+    """Appends the item to the project's repo BACKLOG.md; returns the line written, or None when a
+    bullet with the same tag and text, from any source, is already there."""
+    line = bullet(kind, text, now, source)
+    item = line.partition(OWNER_VIA)[0]
     path = os.path.join(factory_of(project), "BACKLOG.md")
     with board.locked(path):
         try:
@@ -65,8 +73,8 @@ def add(project, kind, text, now=None):
                 current = f.read()
         except FileNotFoundError:
             current = HEADING
-        if line.split(" (owner via Discord")[0] in current:
-            return None  # already filed
+        if any(old.partition(OWNER_VIA)[0] == item for old in current.splitlines()):
+            return None
         new = current + ("" if current.endswith("\n") else "\n") + line
         fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".backlog-")
         try:
@@ -79,3 +87,29 @@ def add(project, kind, text, now=None):
             os.unlink(tmp)
             raise
     return line
+
+
+def drive_on_answer(project):
+    try:
+        with open(os.path.join(project, "PROJECT.md")) as f:
+            return re.search(r"^driveOnAnswer:\s*true\b", f.read(), re.M) is not None
+    except FileNotFoundError:
+        return False
+
+
+def state_dir():
+    """The per-user state dir lock.sh and drive-loop.sh use; created when missing."""
+    path = os.path.expanduser(os.path.join(os.environ.get("XDG_STATE_HOME") or "~/.local/state",
+                                           "code-factory"))
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def drive_request_path(project):
+    """Keyed like drive-loop.sh's own files, so both name one project the same way."""
+    key = hashlib.sha1(os.path.realpath(project).encode()).hexdigest()[:16]
+    return os.path.join(state_dir(), f"drive-{key}.request")
+
+
+def alive_path():
+    return os.path.join(state_dir(), "bot.alive")
