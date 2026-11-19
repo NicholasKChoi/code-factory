@@ -78,29 +78,3 @@ M2 is closed: all three criteria done, #154 (ENG-105) merged. Retro is interacti
 - until then the next milestone does not start; untagged follow-ups from ENG-102 and ENG-108 wait for triage
 
 ### Answer
-
-## Q121: ENG-102 / ENG-108 follow-ups: 2 items
-kind: decision
-blocks: none
-options: A) Keep defects only: both are nits, so both are deleted | B) Triage each: one question per item | C) Drop all: same result as A
-recommendation: C: neither shows wrong behavior that matters
-priority: low
-thread: 1572862914476380180
-
-ENG-102 and ENG-108 each left a follow-up in the backlog; asked together.
-- ENG-102 (defect? no): scripts/control.py /bug: a one-word summary starting with '-' exits 2. Multi-word is fine. Nit-level, rare.
-- ENG-108 (nit): scripts/merge.sh CLASSES test covers 4 of 8 decline classes; one table row per class closes it. Test gap, no wrong behavior.
-
-### Answer
-
-## Q122: Triage: board/intake lock file in TMPDIR (unconfirmed lost-answer race)
-kind: decision
-blocks: none
-options: A) standalone bug | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
-recommendation: C: it is unconfirmed; check what TMPDIR the sandbox sets first
-priority: low
-thread: 1572862917097816077
-
-Unconfirmed backlog item: bot/board.py locked() and bot/intake.py add keep lock files in tempfile.gettempdir(). If a sandboxed session's TMPDIR differs from the bot's, writes use different locks and an owner answer could be lost.
-
-### Answer
