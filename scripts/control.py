@@ -27,6 +27,7 @@ Exit codes:
   5  file duplicate: the same tag and text is already in BACKLOG.md; nothing written
 """
 import argparse
+import collections
 import json
 import os
 import re
@@ -181,9 +182,7 @@ def graph_rows(project):
 
 
 def tasks_line(rows):
-    counts = {}
-    for _, status in rows:
-        counts[status] = counts.get(status, 0) + 1
+    counts = collections.Counter(status for _, status in rows)
     known = [s for s in TASK_ORDER if s in counts]
     order = known + sorted(s for s in counts if s not in TASK_ORDER)
     return "Tasks: " + (", ".join(f"{s} {counts[s]}" for s in order) or "none")
