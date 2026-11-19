@@ -84,7 +84,10 @@ def lock_holder(project):
 
 
 def write_request(project, source):
-    path = intake.drive_request_path(project)
+    try:
+        path = intake.drive_request_path(project)
+    except OSError as e:
+        raise Failed("create state dir for drive request", e)
     try:
         fd, tmp = tempfile.mkstemp(dir=intake.state_dir(), prefix=".drive-request-")
         try:

@@ -353,6 +353,18 @@ class FileTest(ControlCase):
                 self.assertIn(f"- (standalone chore) {name} (owner via Discord, ", self.read_backlog().decode())
                 self.assertTrue(self.request().endswith("source=Discord\n"))
 
+    def test_unwritable_state_dir_exits_1_naming_the_step_after_filing(self):
+        self.opt_in()
+        blocker = os.path.join(self.s.root, "blocker")
+        with open(blocker, "w") as f:
+            f.write("")
+        done = self.control("file", "bug", "Totals", "wrong", env={"XDG_STATE_HOME": os.path.join(blocker, "state")})
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn("create state dir for drive request", done.stderr)
+        self.assertNotIn("Traceback", done.stderr)
+        self.assertEqual(done.stdout, "")
+        self.assertIn("- (standalone bug) Totals wrong (owner via session, ", self.read_backlog().decode())
+
     def test_same_tag_and_text_from_either_source_is_a_duplicate(self):
         self.opt_in()
         for first, second in (("Discord", "session"), ("session", "Discord")):
