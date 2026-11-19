@@ -66,19 +66,6 @@ An example, one of three items split from a backlog triage:
 
 next: Q115
 
-## Q110: M2 design: /drive while a drive loop already runs?
-kind: decision
-blocks: M2 (Drive and inspect a project from the question bot and from…)
-options: A) Queue one more pass; refuse only when an interactive session holds the lock | B) Refuse for any holder
-recommendation: A: issue #29 asks for the queue, and answers already work this way
-research: design/M2.md
-thread: 1572779691302191195
-
-Design decision 1 of 4 for M2 (design/M2.md).
-- A drive loop already running can take one queued extra pass.
-
-### Answer
-
 ## Q111: M2 design: how does a session file work and start a drive?
 kind: decision
 blocks: M2 (Drive and inspect a project from the question bot and from…)
