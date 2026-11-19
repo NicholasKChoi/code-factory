@@ -4,6 +4,7 @@
 Usage:
   control.py <PROJECT_DIR> file <bug|chore|docs> <summary words...> [--source Discord|session]
   control.py <PROJECT_DIR> drive [--source Discord|session]
+  control.py <PROJECT_DIR> status
 
 file appends a tagged bullet to the repo's BACKLOG.md and, when PROJECT.md sets
 `driveOnAnswer: true`, also leaves a drive request. drive checks the manager lock, then leaves a
@@ -11,10 +12,15 @@ drive request. A request is a file in the per-user state dir, left for the quest
 drive-loop.sh --from-answer from. A bot serves a project when its bot.alive heartbeat there is
 fresh and lists the resolved project dir. Neither action commits.
 
+status prints where the project stands: manager lock, task counts, ready ids, question board, and
+the newest drive log. It only reads: no file is written and no manager lock is taken. A source that
+fails prints `<Section>: unavailable (<error>)` on its own line and the exit stays 0.
+
 stdout is one reply of at most 1900 characters; stderr carries the reason for exits 1 and 2.
 Exit codes:
-  0  done: the item was filed, or the request was written and a running bot serves the project
-  1  unexpected failure (lock.sh status failed, or a write raised OSError)
+  0  done: the item was filed, or the request was written and a running bot serves the project;
+     status printed its summary
+  1  unexpected failure (drive: lock.sh status failed; file or drive: a write raised OSError)
   2  usage or input error, or PROJECT_DIR has no TASK-GRAPH.md
   3  drive refused: an interactive manager holds the project; stdout is its holder summary
   4  the request was written but no running bot serves the project (for file, the item was filed)
@@ -23,6 +29,7 @@ Exit codes:
 import argparse
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -31,9 +38,15 @@ import time
 
 PLUGIN = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, os.path.join(PLUGIN, "bot"))
+import board  # noqa: E402
 import intake  # noqa: E402
 
 CAP = 1900
+TASK_ORDER = ("draft spec_ready ready in_progress needs_review reviewed tested in_review awaiting_merge "
+              "integrated needs_spec rework bounced blocked superseded discarded").split()
+QUESTION_MAX = 100
+OPEN_LINES_MAX = 10
+DRIVE_LOG = re.compile(r"^drive-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)\.md$")
 
 
 class Failed(Exception):
@@ -142,6 +155,130 @@ def drive(project, source):
     return 0, fit(f"A drive for {slug} starts in about a minute.", "")
 
 
+def first_line(error):
+    return (str(error).splitlines() or [""])[0]
+
+
+def unavailable(section, error):
+    return f"{section}: unavailable ({first_line(error)})"
+
+
+def manager_lines(project):
+    try:
+        holder = lock_holder(project)
+    except Failed as e:
+        return [unavailable("Manager", e)]
+    return ["Manager: none running" if holder is None else f"Manager: {holder_summary(holder)}"]
+
+
+def graph_rows(project):
+    done = subprocess.run(["bash", os.path.join(PLUGIN, "scripts", "graph.sh"),
+                           os.path.join(project, "TASK-GRAPH.md"), "list", "status"],
+                          capture_output=True, text=True)
+    if done.returncode != 0:
+        raise Failed("graph.sh", done.stderr.strip() or f"exit {done.returncode}")
+    return [line.split("\t") for line in done.stdout.splitlines() if line.strip()]
+
+
+def tasks_line(rows):
+    counts = {}
+    for _, status in rows:
+        counts[status] = counts.get(status, 0) + 1
+    known = [s for s in TASK_ORDER if s in counts]
+    order = known + sorted(s for s in counts if s not in TASK_ORDER)
+    return "Tasks: " + (", ".join(f"{s} {counts[s]}" for s in order) or "none")
+
+
+def ready_ids(rows):
+    return [task for task, status in rows if status == "ready"]
+
+
+def ready_line(ids, shown):
+    if shown >= len(ids):
+        return "Ready: " + (", ".join(ids) or "none")
+    return "Ready: " + "".join(i + ", " for i in ids[:shown]) + f"…, and {len(ids) - shown} more"
+
+
+def board_section(project):
+    """The Board summary line and one line per open item, or (an unavailable line, [])."""
+    path = os.path.join(project, "QUESTIONS.md")
+    try:
+        with open(path) as f:
+            items = board.parse(f.read()).items
+    except FileNotFoundError:
+        return "Board: none", []
+    except (OSError, ValueError) as e:
+        return unavailable("Board", e), []
+    count = {"open": 0, "queued": 0, "answered": 0}
+    lines = []
+    for i in items:
+        state = "answered" if i.answer else "queued" if i.fields.get("queued") else "open"
+        count[state] += 1
+        if state == "open":
+            question = i.question
+            if len(question) > QUESTION_MAX:
+                question = question[:QUESTION_MAX - 1] + "…"
+            blocks = i.fields.get("blocks", "")
+            kind = i.fields.get("kind", "") + (f"; blocks {blocks}" if blocks else "")
+            lines.append(f"{i.id} ({kind}): {question}")
+    return f"Board: {count['open']} open, {count['queued']} queued, {count['answered']} answered", lines
+
+
+def last_drive_lines(project):
+    reports = os.path.join(project, "reports")
+    try:
+        names = sorted(n for n in os.listdir(reports) if DRIVE_LOG.match(n))
+    except FileNotFoundError:
+        names = []
+    except OSError as e:
+        return [unavailable("Last drive", e)]
+    if not names:
+        return ["Last drive: none"]
+    y, mo, d, h, mi = DRIVE_LOG.match(names[-1]).groups()
+    try:
+        with open(os.path.join(reports, names[-1])) as f:
+            log = f.read().splitlines()
+    except (OSError, ValueError) as e:
+        return [unavailable("Last drive", e)]
+    passes = sum(1 for line in log if re.match(r"\d\d:\d\d pass \d+: ", line))
+    when = f"{y}-{mo}-{d} {h}:{mi}"
+    if not any(re.fullmatch(r"\d\d:\d\d ended", line) for line in log):
+        return [f"Last drive: {when}, running or interrupted ({passes} passes so far)"]
+    stops = [line for line in log if re.match(r"\d\d:\d\d stopped", line)]
+    outcome = stops[-1][len("HH:MM stopped"):].removeprefix(":").strip() if stops else "drained"
+    costs = [line for line in log if re.match(r"\d\d:\d\d total cost: ", line)]
+    cost = costs[-1][len("HH:MM total cost: "):].strip() if costs else "-"
+    return [f"Last drive: {when}, {passes} passes, {outcome}, cost ${cost}"]
+
+
+def trimmed(head, tasks, ids, ready_error, board_head, open_lines, tail):
+    """The status text within CAP: open item lines drop first, then Ready ids, then a last-resort cut."""
+    def text(items_shown, ids_shown):
+        more = [f"… and {len(open_lines) - items_shown} more"] if items_shown < len(open_lines) else []
+        ready = [ready_error] if ids is None else [ready_line(ids, ids_shown)]
+        return "\n".join(head + tasks + ready + [board_head] + open_lines[:items_shown] + more + tail)
+
+    items_shown = min(len(open_lines), OPEN_LINES_MAX)
+    ids_shown = len(ids or [])
+    while len(text(items_shown, ids_shown)) > CAP - 1 and items_shown > 0:
+        items_shown -= 1
+    while len(text(items_shown, ids_shown)) > CAP - 1 and ids_shown > 0:
+        ids_shown -= 1
+    out = text(items_shown, ids_shown)
+    return out if len(out) <= CAP - 1 else out[:CAP - 2] + "…"
+
+
+def status(project):
+    head = [os.path.basename(project)] + manager_lines(project)
+    try:
+        rows = graph_rows(project)
+        tasks, ids, ready_error = [tasks_line(rows)], ready_ids(rows), None
+    except Failed as e:
+        tasks, ids, ready_error = [unavailable("Tasks", e)], None, unavailable("Ready", e)
+    board_head, open_lines = board_section(project)
+    return trimmed(head, tasks, ids, ready_error, board_head, open_lines, last_drive_lines(project))
+
+
 def parser():
     p = argparse.ArgumentParser(prog="control.py")
     p.add_argument("project", metavar="PROJECT_DIR")
@@ -150,6 +287,7 @@ def parser():
     f.add_argument("kind", choices=sorted(intake.KINDS))
     f.add_argument("summary", nargs="*")
     d = sub.add_parser("drive")
+    sub.add_parser("status")
     for s in (f, d):
         s.add_argument("--source", choices=intake.SOURCES, default="session")
     return p
@@ -164,6 +302,9 @@ def main(argv):
     project = os.path.realpath(args.project)
     if not os.path.isfile(os.path.join(project, "TASK-GRAPH.md")):
         p.error(f"not a project dir: {args.project}")
+    if args.action == "status":
+        print(status(project))
+        return 0
     try:
         if args.action == "file":
             code, reply = file_item(project, args.kind, summary, args.source)
