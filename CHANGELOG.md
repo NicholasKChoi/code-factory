@@ -2,12 +2,17 @@
 
 ## Unreleased
 
+- `bot/board.py` keeps its QUESTIONS.md and BACKLOG.md lock files in the per-user state dir
+  (`${XDG_STATE_HOME:-~/.local/state}/code-factory`) instead of the system temp dir, so the bot and a
+  sandboxed session with a different TMPDIR take the same lock and a concurrent edit can no longer
+  drop an owner answer. When that dir cannot be created or the lock file cannot be opened, the write
+  raises and the file is left unchanged; it never falls back to another dir or writes unlocked. So
+  `control.py file` with an unusable state dir now exits 1 at `append to BACKLOG.md` without filing.
+
 - `control.py` keeps its exit-4 reply within 1900 characters for a long project path: when the reply
   with the full `drive-loop.sh` (and `question-bot.sh start`) commands cannot fit, it prints a shorter
   form without the path that says the request waits and the path is too long to print.
 
-- `control.py file` with `driveOnAnswer: true` now exits 1 naming the step (`create state dir for drive
-  request`) when the per-user state dir cannot be created, instead of printing a traceback.
 - `scripts/checks-evidence.sh` no longer takes the `babysit` argument and never exits 3: its usage
   is `<host/owner/repo> <pr> <recorded-head> <project-dir> [bound-seconds]`, and with no logged
   GREEN at a current head equal to the recorded head it always runs `ci-wait.sh` under the bound.

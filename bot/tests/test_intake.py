@@ -10,6 +10,10 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import board  # noqa: E402
 import intake  # noqa: E402
+from state_home import isolate  # noqa: E402
+
+
+setUpModule = isolate
 
 
 class IntakeTest(unittest.TestCase):

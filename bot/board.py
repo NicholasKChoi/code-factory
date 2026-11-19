@@ -24,8 +24,10 @@ item, which blocks work only the owner can unblock, is always open. After every 
 are promoted while there is room, by `priority` (high, standard, low; default standard), then
 oldest id first.
 
-Every write holds a lock beside the system temp dir and replaces the file atomically, so the bot and
-the manager's scripts never interleave. Field values may not contain newlines.
+Every write holds a lock in the per-user state dir (${XDG_STATE_HOME:-~/.local/state}/code-factory,
+whatever TMPDIR is) and replaces the file atomically, so the bot and the manager's scripts never
+interleave. When the lock cannot be taken the write fails; it never runs unlocked. Field values may
+not contain newlines.
 """
 import hashlib
 import os
@@ -271,11 +273,21 @@ def delete(board, qid):
     board.items.remove(item)
 
 
+def state_dir():
+    """The per-user state dir lock.sh and drive-loop.sh use; created when missing."""
+    path = os.path.expanduser(os.path.join(os.environ.get("XDG_STATE_HOME") or "~/.local/state",
+                                           "code-factory"))
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
 @contextmanager
 def locked(path):
+    """Holds an exclusive lock on path, keyed in state_dir() so every process of the user takes the
+    same lock whatever its TMPDIR. Raises OSError when the lock cannot be taken."""
     import fcntl
     key = hashlib.sha1(os.path.realpath(path).encode()).hexdigest()[:16]
-    with open(os.path.join(tempfile.gettempdir(), f"code-factory-board-{key}.lock"), "w") as lock:
+    with open(os.path.join(state_dir(), f"board-{key}.lock"), "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         yield
 
