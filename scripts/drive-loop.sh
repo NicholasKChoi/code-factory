@@ -21,7 +21,8 @@
 # so its own lock release leaves the loop's lock in place. Before each pass the loop runs
 # next.sh; a pass that changes nothing while next.sh reported a `forced: yes` pick skipped visible
 # work, so it is rerun once, and a second such pass stops the loop with exit 1. An answer queued after the last pass
-# (while the loop was ending) starts the loop again.
+# (while the loop was ending) starts the loop again. A `pick: wait` from next.sh (nothing can move
+# until the owner answers) ends the loop before the pass, with no claude session started.
 set -euo pipefail
 
 from_answer=false
@@ -187,6 +188,11 @@ for ((n = 1; n <= max; n++)); do
   forced=no
   [[ $pick == *"forced: yes"* ]] && forced=yes
   pick_line=$(sed -n 's/^pick: //p' <<< "$pick")
+  if [[ $pick_line == wait ]]; then
+    printf '%s pass %d not run: next.sh pick wait (%s)\n' "$(date +%H:%M)" "$n" \
+      "$(sed -n 's/^why: //p' <<< "$pick")" >> "$log"
+    break
+  fi
   phase "drive-loop pass $n of $max starting"
   rc=0
   CODE_FACTORY_DRIVE_PASS=1 "$claude" -p "/code-factory:manage $slug drive once${lean:+ $lean}" --model "$model" "${plugin_args[@]}" \
@@ -254,7 +260,7 @@ if (( status == 0 && n <= max )); then
   exec 9>&-
   if [[ -f $rerun ]]; then
     echo "an answer arrived as the loop ended; starting again"
-    exec bash "${BASH_SOURCE[0]}" "$project"
+    exec bash "${BASH_SOURCE[0]}" ${lean:+--lean} "$project"
   fi
 fi
 exit "$status"

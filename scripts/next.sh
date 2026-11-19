@@ -7,13 +7,18 @@
 #        next.sh <PROJECT_DIR> gaps <id>
 # The pick form prints three lines:
 #   pick: <mode>     milestone <id> | debug <id> | debug item | discover | run | continue
-#                    | drained (lean only)
+#                    | drained (lean only) | wait
 #   why: <reason>
 #   forced: yes|no   yes: a pass on this pick always changes state (it files, tags, records, or
 #                    starts the work), so a pass that changes nothing has skipped it
 # `continue` means none of these rules matched: the pass goes on with step 2 from "No active
 # milestone". A `milestone` record whose step is not a stage 0-4 name is stale and ignored; the
 # reason says so.
+# `wait` means a pass would change nothing, so drive-loop.sh skips it: the milestone record's step
+# waits on board items that are all still open, and nothing else can move: no other early pick, no
+# answered board item, no `checkpoint.json` `openPRs` (a merge needs a gh read), no graph row in a
+# gate-eligible status, and no untagged BACKLOG.md item while the board has a free slot. When any of
+# those holds, the milestone pick stands (another early pick, such as a tagged item, comes first).
 # `lean` (manage.md, Lean) picks only work a lean pass can do: a milestone record, an RCA, and a
 # (debug) item are deferred (named in the reason) instead of picked; discovery and tagged backlog
 # items pick as above; then rows of any milestone with risk `low` count (a re-specced one forces
@@ -52,17 +57,18 @@ done
   { echo "next.sh: count is not a positive integer: '${5-}'" >&2; exit 2; }
 here=$(dirname "${BASH_SOURCE[0]}")
 factory=$(dirname "$(dirname "$project")")
-due="" due_rc=1 board=""
+due="" due_rc=1 board="" free=""
 if [[ -z $sub || $sub == lean ]]; then
   due=$(bash "$here/discovery.sh" due "$factory" 2>/dev/null) && due_rc=0 || due_rc=$?
   board=$(python3 "$here/../bot/board.py" "$project/QUESTIONS.md" list 2>/dev/null || true)
+  free=$(python3 "$here/../bot/board.py" "$project/QUESTIONS.md" free 2>/dev/null || true)
 fi
 
-python3 - "$project" "$factory" "$due_rc" "$due" "$board" "${@:2}" <<'PY'
+python3 - "$project" "$factory" "$due_rc" "$due" "$board" "$free" "${@:2}" <<'PY'
 import glob, json, os, re, sys
 
-project, factory, due_rc, due, board = sys.argv[1:6]
-sub = sys.argv[6:]
+project, factory, due_rc, due, board, free = sys.argv[1:7]
+sub = sys.argv[7:]
 lean = sub == ["lean"]
 if lean:
     sub = []
@@ -121,14 +127,26 @@ if sub and sub[0] == "gaps":
         print(gate)
     sys.exit(0)
 
-# 1. A live milestone step record resumes that milestone.
+# 1. A live milestone step record resumes that milestone, unless every board item it waits on is
+# still open (then it can only move when nothing else can either; see the end).
 try:
-    ms = json.load(open(os.path.join(project, "checkpoint.json"))).get("milestone")
+    checkpoint = json.load(open(os.path.join(project, "checkpoint.json")))
 except (FileNotFoundError, ValueError):
-    ms = None
+    checkpoint = {}
+ms = checkpoint.get("milestone")
+states = {}
+for line in board.splitlines():
+    cells = line.split("\t")
+    if len(cells) > 2:
+        states[cells[0]] = cells[2]
+blocked = None
 if isinstance(ms, dict) and ms.get("id"):
+    waiting = ms.get("waiting") or []
     if ms.get("step") in STAGES and lean:
         notes.append("lean defers milestone %s at step %s" % (ms["id"], ms["step"]))
+    elif ms.get("step") in STAGES and waiting and all(states.get(q) in ("open", "queued") for q in waiting):
+        blocked = ("milestone %s" % ms["id"], "checkpoint milestone at step %s" % ms["step"],
+                   "milestone %s waits on open %s" % (ms["id"], ", ".join(waiting)))
     elif ms.get("step") in STAGES:
         out("milestone %s" % ms["id"], "checkpoint milestone at step %s" % ms["step"], False)
     else:
@@ -136,8 +154,7 @@ if isinstance(ms, dict) and ms.get("id"):
                      % (ms["id"], ms.get("step")))
 
 # 2. An RCA under investigation, or waiting on board items now answered.
-answered = {line.split("\t")[0] for line in board.splitlines()
-            if len(line.split("\t")) > 2 and line.split("\t")[2] == "answered"}
+answered = {q for q, state in states.items() if state == "answered"}
 for path in sorted(glob.glob(os.path.join(project, "reports", "*-rca.md"))):
     m = re.search(r"(?mi)^\**Status\**:?\**\s*`?(\w+)([^\n]*)", read(path))
     if not m:
@@ -200,6 +217,15 @@ if "status" in cols and "milestone" in cols:
 
 if lean:
     out("drained", "lean: no low-risk work", False)
+
+if blocked:
+    rows_live = "status" in cols and any(len(r) > cols.index("status") and r[cols.index("status")] in ELIGIBLE
+                                         for r in rows)
+    untagged = re.findall(r"(?m)^- (?!\()", read(os.path.join(factory, "BACKLOG.md")))
+    slots = free.strip() == "none" or (free.strip().isdigit() and int(free) > 0)
+    if answered or checkpoint.get("openPRs") or rows_live or (untagged and slots):
+        out(blocked[0], blocked[1], False)
+    out("wait", blocked[2] + "; nothing else can move", False)
 
 out("continue", "no early pick; go on from 'No active milestone'", False)
 PY

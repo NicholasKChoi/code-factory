@@ -852,7 +852,11 @@ pipeline has any.
    Log `pick: <mode> (next.sh: <why>)`. When `why:` names a stale checkpoint milestone record,
    delete `checkpoint.json` `milestone` and commit the state. The rules:
    - `checkpoint.json` `milestone` is set with a stage `0 criteria` to `4 questions` step:
-     `milestone <id>`, resuming at its stage.
+     `milestone <id>`, resuming at its stage. When every board item in its `waiting` list is still
+     open, the step cannot move: the rules below pick first, and with none of them matching and
+     nothing else able to move, the script prints `pick: wait`. Take no lock, say the project waits
+     on the owner's answers (naming them), and stop; in a drive this is the Drained end. A `next`
+     that took its `next` lock for an auto-upgrade runs `$L release $PROJECT_DIR` first.
    - A `reports/*-rca.md` has Status `investigating`, or `waiting` on board items now answered:
      `debug <id>`.
    - A `(debug)` item in `BACKLOG.md`: `debug <item>`, for the first one.

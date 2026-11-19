@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `next.sh` prints `pick: wait` when the milestone step waits on board items that are all still open
+  and nothing else can move (no answered item, open PR, gate-eligible row, or untagged item with a
+  free board slot), and `drive-loop.sh` then ends without starting a claude session, so an idle
+  start (bot boot, a discovery trigger) costs nothing instead of about $0.38 for a pass that
+  changes nothing. While a milestone waits that way, tagged standalone and docs work and other
+  early picks run instead of being held behind it.
+- `drive-loop.sh --lean` keeps `--lean` when it restarts itself for an answer that arrived as it ended.
+
 - `ticket-lint.py --spec <code repo> <ref>` checks the mechanical items of spec-gate's checklist:
   Scope files missing at the base, a LOC estimate over 400, unknown dependencies, a `criticalPaths`
   file on a ticket below `high`, and criteria that pin a `file:line`, search code, or leave open

@@ -115,6 +115,57 @@ class NextTest(ScratchCase):
         self.assertEqual((got["pick"], got["forced"]), ("run", "yes"))
         self.assertIn("ENG-001", got["why"])
 
+    def board(self, *items):
+        """items: (id, answered?) board entries, numbered Q1.. in order."""
+        text = "\n\nnext: Q%d\n" % (len(items) + 1)
+        for qid, answered in items:
+            text += f"\n## {qid}: q\nkind: decision\n"
+            text += f"answered: 2026-11-18T00:00Z test\n\n### Answer\nyes\n" if answered else "\n### Answer\n"
+        self.write(os.path.join(self.s.project, "QUESTIONS.md"), text)
+
+    def blocked_m2(self):
+        self.checkpoint({"milestone": {"id": "M2", "step": "1b design approval", "waiting": ["Q1", "Q2"]}})
+
+    def test_milestone_waiting_on_open_items_waits(self):
+        self.blocked_m2()
+        self.s_board_open()
+        got = self.pick()
+        self.assertEqual((got["pick"], got["forced"]), ("wait", "no"), got)
+        self.assertIn("Q1, Q2", got["why"])
+
+    def test_answered_item_resumes_the_milestone(self):
+        self.blocked_m2()
+        self.board(("Q1", True), ("Q2", False))
+        self.assertEqual(self.pick()["pick"], "milestone M2")
+
+    def test_blocked_milestone_lets_tagged_work_run(self):
+        self.blocked_m2()
+        self.s_board_open()
+        self.backlog("- (standalone chore) tidy\n")
+        self.assertEqual(self.pick()["pick"], "run")
+
+    def test_blocked_milestone_with_open_prs_or_live_rows_keeps_the_pick(self):
+        self.checkpoint({"milestone": {"id": "M2", "step": "2 plan", "waiting": ["Q1"]}, "openPRs": {"12": {}}})
+        self.s_board_open()
+        self.assertEqual(self.pick()["pick"], "milestone M2")
+        self.blocked_m2()
+        self.s.add_row(id="ENG-001", title="t", milestone="M1", status="reviewed")
+        self.assertEqual(self.pick()["pick"], "milestone M2")
+
+    def test_blocked_milestone_with_untagged_item_and_free_slots_keeps_the_pick(self):
+        self.blocked_m2()
+        self.s_board_open()
+        self.backlog("- untagged idea\n")
+        self.assertEqual(self.pick()["pick"], "milestone M2")
+
+    def test_waiting_item_gone_from_board_resumes(self):
+        self.blocked_m2()
+        self.board(("Q1", False))
+        self.assertEqual(self.pick()["pick"], "milestone M2")
+
+    def s_board_open(self):
+        self.board(("Q1", False), ("Q2", False))
+
     def lean(self):
         done = self.s.run("scripts/next.sh", self.s.project, "lean")
         self.assertEqual(done.returncode, 0, done.stderr)

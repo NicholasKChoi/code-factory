@@ -240,3 +240,20 @@ class LeanLoopTest(unittest.TestCase):
         code, lines, _ = self.run_loop(("--lean",))
         self.assertEqual(code, 0, lines)
         self.assertEqual(re.findall(r" pass \d+: .* changed=(\w+) ", "\n".join(lines)), ["no"])
+
+
+class WaitPickTest(unittest.TestCase):
+    """A `pick: wait` from next.sh ends the loop before any claude session starts."""
+
+    def test_wait_pick_runs_no_pass(self):
+        s = Scratch()
+        self.addCleanup(s.cleanup)
+        with open(os.path.join(s.project, "checkpoint.json"), "w") as f:
+            json.dump({"milestone": {"id": "M2", "step": "1b design approval", "waiting": ["Q1"]}}, f)
+        with open(os.path.join(s.project, "QUESTIONS.md"), "w") as f:
+            f.write("\n\nnext: Q2\n\n## Q1: q\nkind: decision\n\n### Answer\n")
+        code, lines, _ = DriveLoopTest.drive(self, s, [CHANGED])
+        self.assertEqual(code, 0, lines)
+        self.assertTrue(any("pass 1 not run: next.sh pick wait (milestone M2 waits on open Q1" in line
+                            for line in lines), lines)
+        self.assertFalse(os.path.exists(os.path.join(s.root, "counter")), "no claude session ran")
