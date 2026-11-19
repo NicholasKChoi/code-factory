@@ -458,6 +458,10 @@ class StatusTest(ControlCase):
         self.write_log("20261117-2300", "23:00 pass 1: ok", "23:01 ended")
         self.write_log("20261118-1000", "10:00 pass 1: ok", "10:05 pass 2: ok", "10:06 pass 3 skipped next.sh pick x",
                        "10:07 pass 3 hit the usage limit; paused")
+        logs = os.path.join(self.s.project, "reports")
+        os.utime(os.path.join(logs, "drive-20261118-1000.md"), (1000, 1000))
+        by_mtime = max(os.listdir(logs), key=lambda n: os.path.getmtime(os.path.join(logs, n)))
+        self.assertNotEqual(by_mtime, "drive-20261118-1000.md")
         self.assertEqual(self.line("Last drive:"), "Last drive: 2026-11-18 10:00, running or interrupted (2 passes so far)")
 
     def test_last_drive_finished_outcome_and_cost(self):

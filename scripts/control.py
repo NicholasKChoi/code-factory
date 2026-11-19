@@ -20,7 +20,7 @@ stdout is one reply of at most 1900 characters; stderr carries the reason for ex
 Exit codes:
   0  done: the item was filed, or the request was written and a running bot serves the project;
      status printed its summary
-  1  unexpected failure (drive: lock.sh status failed; file or drive: a write raised OSError)
+  1  unexpected failure (drive: lock.sh status failed; file or drive: a write raised OSError; file: reading PROJECT.md raised OSError)
   2  usage or input error, or PROJECT_DIR has no TASK-GRAPH.md
   3  drive refused: an interactive manager holds the project; stdout is its holder summary
   4  the request was written but no running bot serves the project (for file, the item was filed)
