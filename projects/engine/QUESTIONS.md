@@ -111,6 +111,7 @@ blocks: M2 (Drive and inspect a project from the question bot and from…)
 options: A) Request waits; command tries question-bot.sh start once | B) Session also starts drive-loop.sh itself when not sandboxed
 recommendation: A: the bot stays the only launcher
 research: design/M2.md
+thread: 1572779700567412808
 
 Design decision 4 of 4 for M2 (design/M2.md).
 - The request is a file in the per-user state dir that the bot polls every 5s.
@@ -123,6 +124,7 @@ blocks: M2 (Drive and inspect a project from the question bot and from…)
 options: A) Approve | B) Change: reply with what to change
 recommendation: A: defaults are in design/M2.md
 research: design/M2.md
+thread: 1572779711015157860
 
 Approves design/M2.md and its defaults: one scripts/control.py shared by bot and session; bot runs it as a subprocess; drive requests in the per-user state dir; heartbeat file for bot liveness; no migration needed.
 Answer the four decision items too.
