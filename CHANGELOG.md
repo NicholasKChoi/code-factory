@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- New `scripts/control.py <PROJECT_DIR> file|drive`, the one code path for filing a backlog item
+  and asking for a drive. `file` appends a tagged BACKLOG.md bullet labeled `(owner via session, …)`
+  or `(owner via Discord, …)` and, when `driveOnAnswer` is on, leaves a drive request. `drive`
+  refuses (exit 3) while an interactive manager holds the project; otherwise it leaves a drive request
+  in the per-user state dir (`drive-<key>.request`). Exit 4 says no running question bot serves the
+  project yet (no `bot.alive` heartbeat lists it); nothing reads requests or writes the heartbeat
+  until the bot is updated. Replies are capped at 1900 characters. `allow.sh` always allows it;
+  rerun it.
+- The BACKLOG.md duplicate check, used by the Discord `/bug`, `/chore`, and `/docs` commands too,
+  now compares each bullet's tag and text whatever its source, so a summary that is only the start
+  of an existing item's text is filed instead of being dropped as a repeat.
+
 - `next.sh` prints `pick: wait` when the milestone step waits on board items that are all still open
   and nothing else can move (no answered item, open PR, gate-eligible row, or untagged item with a
   free board slot), and `drive-loop.sh` then ends without starting a claude session, so an idle

@@ -156,6 +156,7 @@ class AllowCoverageTest(ScratchCase):
         self.assertIn(Rule("bash", "start", True), rules["serve.sh"])
         self.assertIn(Rule("bash", None, False), rules["locate.sh"])
         self.assertIn(Rule("python3", None, True), rules["ticket-lint.py"])
+        self.assertIn(Rule("python3", None, True), rules["control.py"])
 
     def test_unlisted_script_is_a_problem(self):
         calls = collect_calls("bash ${CLAUDE_PLUGIN_ROOT}/scripts/brand-new.sh x")
