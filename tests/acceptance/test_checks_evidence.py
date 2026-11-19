@@ -123,6 +123,31 @@ class ChecksEvidenceDecisionTest(ChecksEvidenceCase):
         self.assert_pin("12", A, done.stdout, False)
         self.assertLess(elapsed, 15)
 
+    def test_bound_leaves_no_gh_process_running(self):
+        pidfile = os.path.join(self.s.root, "gh-checks-pid")
+        self.write_run_log("#12 babysit: started")
+        self.stub_gh(head=A, checks=HANG)
+        path = os.path.join(self.s.root, "bin", "gh")
+        body = open(path).read().replace("exec sleep 30", f"echo $$ > {shlex.quote(pidfile)}; exec sleep 120")
+        with open(path, "w") as f:
+            f.write(body)
+        done = self.evidence("12", A, "2")
+        self.assertEqual(done.returncode, 124, done.stdout + done.stderr)
+        self.assertTrue(os.path.isfile(pidfile), "the hanging pr checks never started")
+        with open(pidfile) as f:
+            pid = int(f.read())
+        self.addCleanup(self._kill_quietly, pid)
+        time.sleep(0.5)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(pid, 0)
+
+    @staticmethod
+    def _kill_quietly(pid):
+        try:
+            os.kill(pid, 9)
+        except ProcessLookupError:
+            pass
+
     def test_8_failed_or_empty_gh_pr_view_fails_closed(self):
         self.write_run_log(f"#12 babysit: GREEN at {A}")
         for name, head, view_code in [("view fails", A, 1), ("empty head", "", 0)]:
