@@ -1,4 +1,5 @@
 import glob
+import hashlib
 import json
 import os
 import re
@@ -251,7 +252,7 @@ class InputTest(ControlCase):
             ("whitespace summary", ("file", "bug", "  ", "\t")),
             ("bad source", ("file", "bug", "x", "--source", "email")),
             ("bad drive source", ("drive", "--source", "email")),
-            ("status", ("status",)),
+            ("status with an argument", ("status", "now")),
         ]
         for name, args in cases:
             with self.subTest(name):
@@ -372,6 +373,228 @@ class FileTest(ControlCase):
         self.assertEqual(done.returncode, 1, done.stdout)
         self.assertIn("BACKLOG.md", done.stderr)
         self.assertIsNone(self.request())
+
+
+class StatusTest(ControlCase):
+    def status(self, **kw):
+        done = self.control("status", **kw)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertLessEqual(len(done.stdout), 1900)
+        return done.stdout.splitlines()
+
+    def line(self, prefix, **kw):
+        (found,) = [x for x in self.status(**kw) if x.startswith(prefix)]
+        return found
+
+    def rows(self, *statuses):
+        for n, status in enumerate(statuses, 1):
+            self.s.add_row(id=f"T-{n:03d}", status=status)
+
+    def write_board(self, *items):
+        self.add_board()
+        with open(os.path.join(self.s.project, "QUESTIONS.md"), "a") as f:
+            for n, (kind, question, fields, answer) in enumerate(items, 1):
+                head = f"\n## Q{n}: {question}\nkind: {kind}\n"
+                f.write(head + "".join(f"{k}: {v}\n" for k, v in fields.items()) + f"\nWhy.\n\n### Answer\n{answer}\n")
+
+    def write_log(self, stamp, *lines):
+        os.makedirs(os.path.join(self.s.project, "reports"), exist_ok=True)
+        with open(os.path.join(self.s.project, "reports", f"drive-{stamp}.md"), "w") as f:
+            f.write("".join(line + "\n" for line in lines))
+
+    def hashes(self):
+        out = {}
+        for root in (self.s.factory, self.s.env["XDG_STATE_HOME"]):
+            for dirpath, _, names in os.walk(root):
+                for name in names:
+                    path = os.path.join(dirpath, name)
+                    with open(path, "rb") as f:
+                        out[path] = hashlib.sha1(f.read()).hexdigest()
+        return out
+
+    def test_tasks_follow_the_fixed_order_and_ready_follows_the_graph(self):
+        self.assertEqual(self.line("Tasks:"), "Tasks: none")
+        self.assertEqual(self.line("Ready:"), "Ready: none")
+        self.rows("integrated", "ready", "zeta", "blocked", "alpha", "draft", "ready", "integrated", "in_progress")
+        self.assertEqual(self.line("Tasks:"),
+                         "Tasks: draft 1, ready 2, in_progress 1, integrated 2, blocked 1, alpha 1, zeta 1")
+        self.assertEqual(self.line("Ready:"), "Ready: T-002, T-007")
+
+    def test_manager_line_is_none_or_the_holder_summary(self):
+        self.assertEqual(self.line("Manager:"), "Manager: none running")
+        for name, owner in (("interactive", ALICE), ("drive", LOOP)):
+            with self.subTest(name):
+                self.clear_state()
+                self.acquire(owner)
+                self.assertEqual(self.line("Manager:"), f"Manager: {self.held_summary()}")
+        self.assertIn("drive manager (owner drive-x)", self.line("Manager:"))
+
+    def test_board_counts_and_open_items(self):
+        self.assertEqual(self.line("Board:"), "Board: none")
+        self.write_board(
+            ("decision", "First?", {"blocks": "T-001"}, ""),
+            ("confirmation", "Second?", {}, ""),
+            ("decision", "Parked?", {"queued": "yes"}, ""),
+            ("decision", "Done?", {}, "yes"),
+            ("decision", "Both?", {"queued": "yes"}, "no"),
+            ("decision", "q" * 150, {}, ""))
+        lines = self.status()
+        at = lines.index("Board: 3 open, 1 queued, 2 answered")
+        self.assertEqual(lines[at + 1:at + 4], ["Q1 (decision; blocks T-001): First?", "Q2 (confirmation): Second?",
+                                                "Q6 (decision): " + "q" * 99 + "…"])
+
+    def test_board_shows_ten_open_items_then_the_rest_counted(self):
+        self.write_board(*[("decision", f"Open {n}?", {}, "") for n in range(12)])
+        lines = self.status()
+        at = lines.index("Board: 12 open, 0 queued, 0 answered")
+        self.assertEqual(len([x for x in lines if x.startswith("Q")]), 10)
+        self.assertEqual(lines[at + 11], "… and 2 more")
+
+    def test_last_drive_uses_the_newest_log_by_name(self):
+        self.assertEqual(self.line("Last drive:"), "Last drive: none")
+        os.mkdir(os.path.join(self.s.project, "reports"))
+        self.assertEqual(self.line("Last drive:"), "Last drive: none")
+        self.write_log("20261118-0900", "09:00 pass 1: ok", "09:01 ended")
+        self.write_log("20261117-2300", "23:00 pass 1: ok", "23:01 ended")
+        self.write_log("20261118-1000", "10:00 pass 1: ok", "10:05 pass 2: ok", "10:06 pass 3 skipped next.sh pick x",
+                       "10:07 pass 3 hit the usage limit; paused")
+        logs = os.path.join(self.s.project, "reports")
+        os.utime(os.path.join(logs, "drive-20261118-1000.md"), (1000, 1000))
+        by_mtime = max(os.listdir(logs), key=lambda n: os.path.getmtime(os.path.join(logs, n)))
+        self.assertNotEqual(by_mtime, "drive-20261118-1000.md")
+        self.assertEqual(self.line("Last drive:"), "Last drive: 2026-11-18 10:00, running or interrupted (2 passes so far)")
+
+    def test_last_drive_finished_outcome_and_cost(self):
+        cases = [
+            ("stopped reason", ["09:01 stopped: pass failed (x); answers wait", "09:02 total cost: 1.42"],
+             "2 passes, pass failed (x); answers wait, cost $1.42"),
+            ("cap", ["09:01 stopped at the 20-pass cap", "09:02 total cost: 0.5"], "2 passes, at the 20-pass cap, cost $0.5"),
+            ("last stopped line wins", ["09:01 stopped: first", "09:02 stopped: second"], "2 passes, second, cost $-"),
+            ("drained and no cost", [], "2 passes, drained, cost $-"),
+        ]
+        for name, tail, want in cases:
+            with self.subTest(name):
+                self.write_log("20261118-0900", "09:00 pass 1: ok", "09:00 pass 2: ok", *tail, "09:09 ended")
+                self.assertEqual(self.line("Last drive:"), f"Last drive: 2026-11-18 09:00, {want}")
+
+    def test_over_cap_drops_open_items_then_ready_ids_and_counts_them(self):
+        self.write_board(*[("decision", f"{n:02d} " + "x" * 95, {"blocks": "T-001"}, "") for n in range(12)])
+        full = self.status()
+        self.assertEqual(len([x for x in full if x.startswith("Q")]), 10)
+        for n in range(400):
+            self.s.add_row(id=f"R-{n:03d}", status="ready")
+        lines = self.status()
+        self.assertFalse([x for x in lines if x.startswith("Q")])
+        self.assertIn("… and 12 more", lines)
+        (ready,) = [x for x in lines if x.startswith("Ready:")]
+        kept = len(ready.split("…")[0].split(",")) - 1
+        self.assertLess(kept, 400)
+        self.assertEqual(ready.split("…, and ")[1], f"{400 - kept} more")
+        self.assertTrue(ready.startswith("Ready: R-000, R-001, "))
+
+    def test_open_items_drop_one_by_one_before_ready_ids(self):
+        self.write_board(*[("decision", f"{n:02d} " + "x" * 95, {"blocks": "T-001"}, "") for n in range(10)])
+        total = 0
+        for add in (10, 90, 20, 20, 20):
+            for n in range(total, total + add):
+                self.s.add_row(id=f"R-{n:03d}", status="ready")
+            total += add
+            with self.subTest(ready=total):
+                done = self.control("status")
+                lines = done.stdout.splitlines()
+                shown = len([x for x in lines if x.startswith("Q")])
+                if total == 10:
+                    self.assertEqual(shown, 10)
+                    self.assertLessEqual(len(done.stdout), 1900)
+                    continue
+                self.assertLess(shown, 10)
+                item = next(x for x in lines if x.startswith("Q1 "))
+                self.assertLess(1900 - len(done.stdout), len(item) + 1)
+                self.assertIn(f"… and {10 - shown} more", lines)
+                self.assertTrue(next(x for x in lines if x.startswith("Ready:")).endswith(f"R-{total - 1:03d}"))
+
+    def test_manager_phase_that_fills_the_cap_is_cut(self):
+        self.acquire(ALICE)
+        self.assertEqual(self.lock(ALICE, "phase", self.s.project, "p" * 3000).returncode, 0)
+        done = self.control("status")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(len(done.stdout), 1900)
+        self.assertTrue(done.stdout.startswith(f"{os.path.basename(self.s.project)}\nManager: interactive manager (owner alice)"))
+        self.assertTrue(done.stdout.endswith("p…\n"), done.stdout[-20:])
+
+    @unittest.skipIf(os.getuid() == 0, "root reads any file")
+    def test_unreadable_sources_say_unavailable_and_the_rest_prints(self):
+        self.write_board(("decision", "Open?", {}, ""))
+        self.write_log("20261118-0900", "09:00 ended")
+        graph = os.path.join(self.s.project, "TASK-GRAPH.md")
+        board_path = os.path.join(self.s.project, "QUESTIONS.md")
+        os.chmod(graph, 0)
+        os.chmod(board_path, 0)
+        self.addCleanup(os.chmod, graph, 0o644)
+        self.addCleanup(os.chmod, board_path, 0o644)
+        lines = self.status()
+        for section in ("Tasks", "Ready", "Board"):
+            (found,) = [x for x in lines if x.startswith(f"{section}:")]
+            self.assertRegex(found, rf"^{section}: unavailable \(.+\)$")
+        self.assertFalse([x for x in lines if x.startswith("Q")])
+        self.assertEqual(self.line("Manager:"), "Manager: none running")
+        self.assertEqual(self.line("Last drive:"), "Last drive: 2026-11-18 09:00, 0 passes, drained, cost $-")
+
+    def test_lock_status_failure_is_unavailable_for_status_and_exit_1_for_drive(self):
+        blocker = os.path.join(self.s.root, "blocker")
+        with open(blocker, "w") as f:
+            f.write("")
+        env = {"XDG_STATE_HOME": os.path.join(blocker, "state")}
+        self.assertRegex(self.line("Manager:", env=env), r"^Manager: unavailable \(lock\.sh status: .+\)$")
+        self.assertEqual(self.line("Tasks:", env=env), "Tasks: none")
+        self.assertEqual(self.control("drive", env=env).returncode, 1)
+
+    def test_status_reads_only_and_leaves_a_held_lock_alone(self):
+        self.write_board(("decision", "Open?", {}, ""))
+        self.write_log("20261118-0900", "09:00 ended")
+        self.rows("ready")
+        for name, held in (("no lock", False), ("held lock", True)):
+            with self.subTest(name):
+                self.clear_state()
+                if held:
+                    self.acquire(ALICE)
+                before_lock = self.lock(ALICE, "status", self.s.project)
+                before = self.hashes()
+                self.assertEqual(held, bool(before_lock.stdout.strip()))
+                self.status()
+                self.assertEqual(self.hashes(), before)
+                self.assertEqual(self.lock(ALICE, "status", self.s.project).stdout, before_lock.stdout)
+
+    def test_project_dir_resolves_through_a_symlink_and_repeats_identically(self):
+        link = os.path.join(self.s.root, "linked")
+        os.symlink(self.s.project, link)
+        self.rows("ready", "draft")
+        first = self.control("status", project=link)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertEqual(first.stdout.splitlines()[0], os.path.basename(self.s.project))
+        self.assertNotEqual(os.path.basename(self.s.project), "linked")
+        self.assertEqual(self.control("status").stdout, first.stdout)
+
+    def test_not_a_project_dir_exits_2(self):
+        missing = os.path.join(self.s.root, "nope")
+        done = self.control("status", project=missing)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn(f"not a project dir: {missing}", done.stderr)
+        self.assertEqual(done.stdout, "")
+
+    def test_status_rejects_a_file_and_a_dir_without_a_task_graph(self):
+        projects = os.path.dirname(self.s.project)
+        afile = os.path.join(projects, "afile")
+        with open(afile, "w") as f:
+            f.write("x")
+        empty = os.path.join(projects, "empty")
+        os.mkdir(empty)
+        for name, path in (("a file", afile), ("no TASK-GRAPH.md", empty)):
+            with self.subTest(name):
+                done = self.control("status", project=path)
+                self.assertEqual(done.returncode, 2)
+                self.assertIn(f"not a project dir: {path}", done.stderr)
+                self.assertEqual(done.stdout, "")
 
 
 if __name__ == "__main__":
