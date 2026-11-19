@@ -1,7 +1,7 @@
 """Files owner-reported work into a repo's BACKLOG.md, where its pipeline picks it up, and names the
 per-user state paths a drive request and the bot heartbeat use.
 
-Used by the Discord slash commands (/bug, /chore, /docs) and scripts/control.py. Each item is one
+scripts/control.py files the items; the bot uses the picker names and the state paths. Each item is one
 tagged bullet (manage.md Backlog intake) labeled with where the owner filed it; the manager commits
 it with its next state commit.
 """

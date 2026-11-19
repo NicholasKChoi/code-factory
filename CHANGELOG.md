@@ -2,19 +2,26 @@
 
 ## Unreleased
 
+- The question bot's `/bug`, `/chore`, and `/docs` now run `scripts/control.py file`, and two new
+  commands, `/drive` and `/status`, run `control.py drive` and `control.py status`. Each command
+  defers, then posts `control.py`'s reply in the channel, so a duplicate filing or a `/drive` refused
+  under an interactive manager shows there too; owner and project-picker errors stay private. The
+  bot no longer files items or starts a drive for a filing itself: every few seconds it rewrites
+  its `bot.alive` heartbeat (the projects it serves) and starts `drive-loop.sh --from-answer` for
+  each drive request it finds, removing the request first. A request a boot drive already covers is
+  dropped on the first sweep. Restart the bot after updating.
 - New `scripts/control.py <PROJECT_DIR> status` prints one read-only message of at most 1900
   characters: the manager lock holder, task counts by status, the ready ids, the open question board
   items, and the newest drive log's passes, outcome, and cost. It writes nothing and takes no lock. A
   source that fails prints `<Section>: unavailable (<error>)` for its line and the exit stays 0; a
-  long message drops open items, then ready ids. Nothing runs it yet except by hand.
+  long message drops open items, then ready ids.
 - New `scripts/control.py <PROJECT_DIR> file|drive`, the one code path for filing a backlog item
   and asking for a drive. `file` appends a tagged BACKLOG.md bullet labeled `(owner via session, …)`
   or `(owner via Discord, …)` and, when `driveOnAnswer` is on, leaves a drive request. `drive`
   refuses (exit 3) while an interactive manager holds the project; otherwise it leaves a drive request
   in the per-user state dir (`drive-<key>.request`). Exit 4 says no running question bot serves the
-  project yet (no `bot.alive` heartbeat lists it); nothing reads requests or writes the heartbeat
-  until the bot is updated. Replies are capped at 1900 characters. `allow.sh` always allows it;
-  rerun it.
+  project (no fresh `bot.alive` heartbeat lists it). Replies are capped at 1900 characters.
+  `allow.sh` always allows it; rerun it.
 - The BACKLOG.md duplicate check, used by the Discord `/bug`, `/chore`, and `/docs` commands too,
   now compares each bullet's tag and text whatever its source, so a summary that is only the start
   of an existing item's text is filed instead of being dropped as a repeat.
