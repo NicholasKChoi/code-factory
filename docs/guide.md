@@ -52,6 +52,8 @@ Claude Code.
 /code-factory:manage payments     # new slug: interview, scaffold, then start milestone 1
 /code-factory:manage payments drive
 /code-factory:managers             # which managers run now, on any repo
+/code-factory:file payments bug "login 500s"   # file a tagged backlog item from this session
+/code-factory:drive payments       # ask for a drive; the question bot starts it
 ```
 
 After a plugin update, with `REPO.md` `upgrade.auto: true` (the template default; migration 007
@@ -336,6 +338,12 @@ shows the manager holding the project, task counts, ready tickets, open board it
 drive. Every command runs `scripts/control.py` and posts its reply in the channel. Only
 `DISCORD_OWNER_ID` can use them. A bot installed before these commands existed needs reinstalling
 with `applications.commands`.
+
+From a terminal session, `/code-factory:file [<slug>] <bug|chore|docs> <summary>` adds the same tagged
+`BACKLOG.md` item, and `/code-factory:drive [<slug>]` asks for a drive. Both run `scripts/control.py`
+and commit nothing. `drive` is refused while an interactive manager holds the project. A drive request
+needs the question bot, which reads it and starts the drive; when no bot serves the project yet, the
+command starts it once. A request does not start a drive at once.
 
 Each thread name starts with the project's slug. When the manager deletes an answered item from the
 board, the bot posts "Qn is closed" in its thread, archives it, and deletes the thread

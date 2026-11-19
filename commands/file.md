@@ -1,0 +1,52 @@
+---
+description: File a bug, chore, or docs item into a project's BACKLOG.md from this session, tagged and uncommitted, the same as the Discord /bug, /chore, and /docs commands.
+argument-hint: "[<slug>] <bug|chore|docs> <summary>"
+---
+
+# code-factory: file
+
+Arguments: `$ARGUMENTS`. The first word is the project slug unless it is `bug`, `chore`, or `docs`; with
+exactly one project under `projects/`, the slug is optional. The next word is the kind (`bug`, `chore`,
+or `docs`); the rest is the summary. With no kind or no summary, show the argument hint and stop.
+
+All decisions (the duplicate check, the tag, the drive request) belong to `control.py`. This command
+takes no manager lock, starts no manager, commits nothing, and runs neither `drive-loop.sh` nor `gh`.
+
+## Resolve the project
+
+```bash
+FACTORY_DIR=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/locate.sh")
+```
+
+When that fails, show its message, point at `/code-factory:init`, and stop. List `$FACTORY_DIR/projects/`:
+
+- no directory or no project: point at `/code-factory:init` and stop;
+- several projects and no slug: list them and stop;
+- a slug with no `projects/<slug>` directory: say so and stop;
+- otherwise `PROJECT_DIR="$FACTORY_DIR/projects/<slug>"`, the only project when no slug was given.
+
+## File it
+
+```bash
+python3 ${CLAUDE_PLUGIN_ROOT}/scripts/control.py "$PROJECT_DIR" file <kind> <summary words>
+```
+
+Pass no `--source`; it defaults to `session`. Pass the summary as separate words. Put a word in single
+quotes when it holds a shell metacharacter (space, quote, `;`, `&`, `|`, `$`, a backtick, `(`, `)`, `<`,
+`>`, `*`, `?`, `!`, `#`, `\`), and write a single quote inside a word as `'\''`. For `can't parse "a b"; rm`
+the words are `'can'\''t'`, `parse`, `'"a`, `b";'`, `rm`. Never build the line with `eval` or an
+unquoted expansion of the summary.
+
+Show `control.py` stdout as the reply, and act on its exit:
+
+- 0: show stdout.
+- 1 or 2: show stderr.
+- 5: the same tag and text is already in `BACKLOG.md`; show stdout (the duplicate) and stop.
+- 4: the item is filed and only the drive waits for a running question bot. When
+  `$PROJECT_DIR/QUESTIONS.md` exists, run once
+  `bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start "$PROJECT_DIR/QUESTIONS.md"`. On success say
+  the item is filed and the bot starts the drive. On failure show its message, then stdout, which carries
+  the fallback for a normal shell. When `QUESTIONS.md` does not exist, do not run `question-bot.sh`
+  (it fails with `no such board`); say the item is filed and show stdout, which carries only the fallback.
+
+The item arrives tagged and uncommitted; the next manager state commit commits it.
