@@ -78,7 +78,7 @@ flowchart TD
     RETRO["retro<br/>mine, discuss, apply"]
   end
   subgraph phone["You, on Discord"]
-    SLASH["/bug /chore /docs"]
+    SLASH["/bug /chore /docs<br/>/drive /status"]
     BOARD["board question<br/>tap an option or reply"]
     HAND["handoff item<br/>run a command at a terminal"]
   end
@@ -325,11 +325,17 @@ the rest as stated defaults or proposing a smaller milestone.
    The log is `~/.local/state/code-factory/bot.log`. The bot stops when the machine does; the next
    `run` starts it again, and it catches up on replies sent meanwhile.
 
-To file work from your phone, use the slash commands in the server: `/bug`, `/chore`, or `/docs`
-with a one-line summary, and a `project` when the bot serves more than one. Each adds a tagged
-`BACKLOG.md` item (`(standalone bug)`, `(standalone chore)`, `(docs)`), and with `driveOnAnswer`
-starts a drive that tickets it and runs it through the gates. Only `DISCORD_OWNER_ID` can use them.
-A bot installed before these commands existed needs reinstalling with `applications.commands`.
+To file work or start a drive from your phone, use the slash commands in the server, with a
+`project` when the bot serves more than one. `/bug`, `/chore`, or `/docs` with a one-line summary
+adds a tagged `BACKLOG.md` item (`(standalone bug)`, `(standalone chore)`, `(docs)`), and with
+`driveOnAnswer` also leaves a drive request. `/drive` leaves a drive request whatever
+`driveOnAnswer` says; it is refused while an interactive manager holds the project, and when a
+drive loop already runs, that loop takes one more pass. The bot picks up a drive request within
+seconds and starts `drive-loop.sh`, which tickets the work and runs it through the gates. `/status`
+shows the manager holding the project, task counts, ready tickets, open board items, and the last
+drive. Every command runs `scripts/control.py` and posts its reply in the channel. Only
+`DISCORD_OWNER_ID` can use them. A bot installed before these commands existed needs reinstalling
+with `applications.commands`.
 
 Each thread name starts with the project's slug. When the manager deletes an answered item from the
 board, the bot posts "Qn is closed" in its thread, archives it, and deletes the thread

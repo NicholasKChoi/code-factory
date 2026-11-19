@@ -1,8 +1,13 @@
 import asyncio
+import contextlib
+import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from unittest import mock
 from types import SimpleNamespace as NS
@@ -11,13 +16,17 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 try:
     import discord  # noqa: F401
     import run  # noqa: E402
+    import slash  # noqa: E402
     from discord_transport import BUTTON, FILE_MAX, DiscordTransport, Router  # noqa: E402
 except ImportError:
     discord = None
 import board  # noqa: E402
+import intake  # noqa: E402
 from sync import Sync  # noqa: E402
 
 TEMPLATE = os.path.join(os.path.dirname(__file__), "..", "..", "templates", "QUESTIONS.md")
+GRAPH_TEMPLATE = os.path.join(os.path.dirname(__file__), "..", "..", "templates", "TASK-GRAPH.md")
+CONTROL = os.path.join(os.path.dirname(__file__), "..", "..", "scripts", "control.py")
 CHANNEL, OWNER, ME = 500, "42", 7
 
 
@@ -319,51 +328,443 @@ class BootDriveTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn(" bot boot: drive-loop --from-answer " + os.path.dirname(a), line)
 
 
+
+    async def test_returns_the_dirs_it_started(self):
+        a, off, bad = self.board("a"), self.board("off", opted_in=False), self.board("bad")
+
+        async def start(project, why, *flags):
+            if project == os.path.dirname(bad):
+                raise OSError("boom")
+        with mock.patch.object(run, "start_drive", start), self.assertLogs("code-factory-bot", "ERROR"):
+            started = await run.start_boot_drives([a, off, bad])
+        self.assertEqual(started, {os.path.dirname(a)})
+
+
+@unittest.skipIf(discord is None, "discord.py not installed")
+class DiscoveryProjectsTest(unittest.TestCase):
+    def test_first_opted_in_project_per_state_dir(self):
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root)
+
+        def board_in(state, name, opted_in):
+            project = os.path.join(root, state, "projects", name)
+            os.makedirs(project)
+            with open(os.path.join(project, "PROJECT.md"), "w") as f:
+                f.write(f"driveOnAnswer: {'true' if opted_in else 'false'}\n")
+            return os.path.join(project, "QUESTIONS.md")
+        boards = [board_in("s1", "off", False), board_in("s1", "a", True), board_in("s1", "b", True),
+                  board_in("s2", "c", True)]
+        self.assertEqual(run.discovery_projects(boards),
+                         [(os.path.join(root, "s1"), os.path.dirname(boards[1])),
+                          (os.path.join(root, "s2"), os.path.dirname(boards[3]))])
+
+
+STUB_CONTROL = """import json, os, sys, time
+cfg = json.load(open({cfg!r}))
+with open({calls!r}, "a") as f:
+    f.write(json.dumps(sys.argv[1:]) + "\\n")
+with open({pid!r}, "w") as f:
+    f.write(str(os.getpid()))
+time.sleep(cfg["sleep"])
+sys.stdout.write(cfg["out"])
+sys.stderr.write(cfg["err"])
+sys.exit(cfg["code"])
+"""
+
+
 @unittest.skipIf(discord is None, "discord.py not installed")
 class SlashTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        import slash
         self.dir = tempfile.mkdtemp()
         self.project = os.path.join(self.dir, "state", "projects", "pay")
         os.makedirs(self.project)
-        self.filed = []
-
-        async def on_filed(project, kind, line):
-            self.filed.append((project, kind))
-            return "drive started"
-        self.tree = slash.install(discord.Client(intents=discord.Intents.none()), OWNER,
-                                  {"pay": self.project}, on_filed)
+        self.cfg, self.calls, self.pid = (os.path.join(self.dir, n) for n in ("cfg.json", "calls", "pid"))
+        stub = os.path.join(self.dir, "control.py")
+        with open(stub, "w") as f:
+            f.write(STUB_CONTROL.format(cfg=self.cfg, calls=self.calls, pid=self.pid))
+        self.reply("done")
+        self.saved = slash.CONTROL, slash.CONTROL_TIMEOUT
+        slash.CONTROL = stub
+        self.tree = self.install({"pay": self.project})
 
     def tearDown(self):
+        slash.CONTROL, slash.CONTROL_TIMEOUT = self.saved
         shutil.rmtree(self.dir)
 
-    async def call(self, name, user, summary, project=""):
-        sent = []
+    def install(self, projects):
+        return slash.install(discord.Client(intents=discord.Intents.none()), OWNER, projects)
+
+    def reply(self, out="", err="", code=0, sleep=0):
+        """Sets what the stub control.py prints and exits with."""
+        with open(self.cfg, "w") as f:
+            json.dump({"out": out, "err": err, "code": code, "sleep": sleep}, f)
+
+    def ran(self):
+        """The argv of each stub control.py run so far."""
+        if not os.path.exists(self.calls):
+            return []
+        with open(self.calls) as f:
+            return [json.loads(line) for line in f]
+
+    async def call(self, name, user=OWNER, tree=None, **options):
+        """Runs a command; returns its interaction events in order: (ephemeral|public, text) per
+        send_message, (defer, thinking, whether control.py had run yet), (followup, text)."""
+        events = []
 
         async def send_message(text, ephemeral=False):
-            sent.append((text, ephemeral))
-        it = NS(user=NS(id=int(user)), response=NS(send_message=send_message))
-        await self.tree.get_command(name).callback(it, summary=summary, project=project)
-        return sent
+            events.append(("ephemeral" if ephemeral else "public", text))
 
-    async def test_owner_files_each_kind_and_the_drive_hook_runs(self):
-        self.assertEqual(sorted(c.name for c in self.tree.get_commands()), ["bug", "chore", "docs"])
-        [(text, private)] = await self.call("bug", OWNER, "totals wrong")
-        self.assertIn("(standalone bug) totals wrong", text)
-        self.assertIn("drive started", text)
-        self.assertFalse(private)
-        self.assertEqual(self.filed, [(self.project, "bug")])
-        with open(os.path.join(self.dir, "state", "BACKLOG.md")) as f:
-            self.assertIn("- (standalone bug) totals wrong", f.read())
+        async def defer(thinking=False):
+            events.append(("defer", thinking, bool(self.ran())))
 
-    async def test_others_and_unknown_projects_are_refused_privately(self):
-        [(text, private)] = await self.call("docs", "99", "x")
-        self.assertTrue(private)
-        self.assertIn("Only the owner", text)
-        [(text, private)] = await self.call("chore", OWNER, "x", project="nope")
-        self.assertTrue(private)
-        self.assertIn("no project", text)
-        self.assertEqual(self.filed, [])
+        async def send(text):
+            events.append(("followup", text))
+        it = NS(user=NS(id=int(user)), response=NS(send_message=send_message, defer=defer),
+                followup=NS(send=send))
+        await (tree or self.tree).get_command(name).callback(it, **options)
+        return events
+
+    def test_the_five_commands_and_their_options(self):
+        params = {c.name: [p.name for p in c.parameters] for c in self.tree.get_commands()}
+        filing = ["summary", "project"]
+        self.assertEqual(params, {"bug": filing, "chore": filing, "docs": filing,
+                                  "drive": ["project"], "status": ["project"]})
+
+    async def test_each_command_defers_runs_control_and_follows_up_publicly(self):
+        rows = [
+            ("bug", {"summary": "totals wrong"}, ["file", "bug", "totals wrong", "--source", "Discord"]),
+            ("chore", {"summary": "tidy logs", "project": "pay"},
+             ["file", "chore", "tidy logs", "--source", "Discord"]),
+            ("docs", {"summary": "guide stale"}, ["file", "docs", "guide stale", "--source", "Discord"]),
+            ("drive", {}, ["drive", "--source", "Discord"]),
+            ("status", {"project": "pay"}, ["status"]),
+        ]
+        for name, options, args in rows:
+            with self.subTest(name):
+                if os.path.exists(self.calls):
+                    os.remove(self.calls)
+                self.reply(f"{name} reply\n")
+                events = await self.call(name, **options)
+                self.assertEqual(self.ran(), [[self.project, *args]])
+                self.assertEqual(events, [("defer", True, False), ("followup", f"{name} reply")])
+
+    async def test_refusals_are_ephemeral_before_any_defer_and_run_nothing(self):
+        two = self.install({"pay": self.project, "ops": self.project + "-ops"})
+        rows = [
+            ("non-owner", "bug", "99", self.tree, {"summary": "x"}, "Only the owner"),
+            ("unknown project", "drive", OWNER, self.tree, {"project": "nope"}, "no project 'nope'"),
+            ("empty with several projects", "status", OWNER, two, {}, "more than one project"),
+        ]
+        for case, name, user, tree, options, text in rows:
+            with self.subTest(case):
+                if os.path.exists(self.calls):
+                    os.remove(self.calls)
+                events = await self.call(name, user, tree, **options)
+                self.assertEqual([e[0] for e in events], ["ephemeral"])
+                self.assertIn(text, events[0][1])
+                self.assertEqual(self.ran(), [])
+
+    async def test_reply_is_stdout_else_stderr_cut_to_the_limit(self):
+        slash.CONTROL_TIMEOUT = 2
+        rows = [
+            ("non-zero exit shows stdout", dict(out="held by a manager\n", err="noise", code=3),
+             "held by a manager"),
+            ("stderr when stdout is empty", dict(err="usage: control.py\n", code=2), "usage: control.py"),
+            ("no output at all", dict(code=1), "control.py exited 1 with no output"),
+            ("timeout kills control.py", dict(out="late", sleep=30), "control.py timed out"),
+            ("over 2000 characters", dict(out="x" * 2500), "x" * 2000),
+        ]
+        for case, stub, expected in rows:
+            with self.subTest(case):
+                self.reply(**stub)
+                began = time.monotonic()
+                events = await self.call("drive")
+                self.assertEqual(events[-1], ("followup", expected))
+                if stub.get("sleep"):
+                    self.assertLess(time.monotonic() - began, 10)
+                    with open(self.pid) as f:
+                        with self.assertRaises(ProcessLookupError):  # killed and reaped
+                            os.kill(int(f.read()), 0)
+
+    async def test_a_filing_writes_no_backlog_and_starts_no_drive_itself(self):
+        with open(os.path.join(self.project, "PROJECT.md"), "w") as f:
+            f.write("driveOnAnswer: true\n")
+        with mock.patch.object(intake, "add") as add, mock.patch.object(run, "start_drive") as start:
+            events = await self.call("bug", summary="totals wrong")
+        self.assertEqual(events[-1], ("followup", "done"))
+        add.assert_not_called()
+        start.assert_not_called()
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "state", "BACKLOG.md")))
+
+    async def test_real_control_files_refuses_a_repeat_and_reports_status(self):
+        slash.CONTROL = self.saved[0]
+        shutil.copy(GRAPH_TEMPLATE, os.path.join(self.project, "TASK-GRAPH.md"))
+        backlog = os.path.join(self.dir, "state", "BACKLOG.md")
+        with mock.patch.dict(os.environ, XDG_STATE_HOME=os.path.join(self.dir, "xdg")):
+            [deferred, (kind, first)] = await self.call("bug", summary="totals wrong")
+            with open(backlog) as f:
+                filed = f.read()
+            [_, (again_kind, again)] = await self.call("bug", summary="totals  wrong")
+            [_, (_, status)] = await self.call("status")
+        [line] = [x for x in filed.splitlines() if x.startswith("- ")]
+        self.assertTrue(line.startswith("- (standalone bug) totals wrong (owner via Discord, "), line)
+        self.assertEqual((deferred, kind), (("defer", True, False), "followup"))
+        self.assertTrue(first.startswith("Filed for pay: " + line), first)
+        self.assertEqual(again_kind, "followup")
+        self.assertTrue(again.startswith("Already filed for pay: - (standalone bug) totals wrong"), again)
+        with open(backlog) as f:
+            self.assertEqual(f.read(), filed)
+        self.assertEqual(status.splitlines()[0], "pay")
+
+
+@unittest.skipIf(discord is None, "discord.py not installed")
+class StartupTest(unittest.IsolatedAsyncioTestCase):
+    async def test_heartbeat_first_boot_drives_before_the_request_loop(self):
+        boards = ["/p/a/QUESTIONS.md", "/p/b/QUESTIONS.md"]
+        booted = {"/p/a"}
+        for failing in (None, "write_alive", "slash"):
+            with self.subTest(failing=failing):
+                calls, tasks = [], []
+
+                def write_alive(b):
+                    calls.append(("write_alive", b))
+                    if failing == "write_alive":
+                        raise OSError("state dir full")
+
+                async def sync_slash():
+                    calls.append("slash")
+                    if failing == "slash":
+                        raise RuntimeError("missing applications.commands")
+
+                async def start_board(b):
+                    calls.append(("board", b))
+
+                async def boot(b):
+                    calls.append("boot")
+                    return booted
+
+                def discovery(b):
+                    calls.append("discovery")
+                    return asyncio.sleep(0)
+
+                def requests(b, got):
+                    calls.append(("requests", got))
+                    return asyncio.sleep(0)
+                with mock.patch.multiple(run, write_alive=write_alive, start_boot_drives=boot,
+                                         discovery_loop=discovery, request_loop=requests):
+                    with self.assertNoLogs("code-factory-bot", "ERROR") if failing is None \
+                            else self.assertLogs("code-factory-bot", "ERROR"):
+                        try:
+                            await run.start_up(boards, sync_slash, start_board, tasks)
+                        except Exception as e:
+                            self.fail(f"startup stopped at {calls[-1]}: {e!r}")
+                await asyncio.gather(*tasks)
+                self.assertEqual(calls, [("write_alive", boards), "slash", ("board", boards[0]),
+                                         ("board", boards[1]), "boot", "discovery", ("requests", booted)])
+                self.assertIs(calls[-1][1], booted)
+                self.assertEqual(len(tasks), 2)
+
+
+@unittest.skipIf(discord is None, "discord.py not installed")
+class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        env = mock.patch.dict(os.environ, XDG_STATE_HOME=os.path.join(self.dir, "xdg"))
+        env.start()
+        self.addCleanup(env.stop)
+        stub = os.path.join(self.dir, "drive.sh")
+        with open(stub, "w") as f:
+            f.write(f'echo "$@" >> {os.path.join(self.dir, "called")}\n')
+        self.saved = run.DRIVE, run.STATE_DIR
+        run.DRIVE, run.STATE_DIR = stub, self.dir
+        self.starts, self.sweeps, self.alive_fails, self.fail_start = [], 0, False, set()
+        self.real_start, self.real_alive = run.start_drive, run.write_alive
+        patch = mock.patch.multiple(run, start_drive=self.start_drive, write_alive=self.write_alive)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.loop = None
+
+    async def asyncTearDown(self):
+        await self.stop_loop()
+
+    def tearDown(self):
+        run.DRIVE, run.STATE_DIR = self.saved
+        shutil.rmtree(self.dir)
+
+    def write_alive(self, boards):
+        self.sweeps += 1
+        if self.alive_fails:
+            raise OSError("state dir full")
+        self.real_alive(boards)
+
+    async def start_drive(self, project, why, *flags):
+        still_there = os.path.lexists(intake.drive_request_path(project))
+        self.starts.append((project, why, flags, still_there))
+        if project in self.fail_start:
+            raise OSError("no bash")
+        await self.real_start(project, why, *flags)
+
+    def board(self, name, opted_in=True):
+        project = os.path.join(self.dir, "state", "projects", name)
+        os.makedirs(project)
+        with open(os.path.join(project, "PROJECT.md"), "w") as f:
+            f.write(f"driveOnAnswer: {'true' if opted_in else 'false'}\n")
+        return os.path.join(project, "QUESTIONS.md")
+
+    def request(self, board, content="at=2026-11-18T17:02:11-0800\nsource=Discord\n"):
+        path = intake.drive_request_path(os.path.dirname(board))
+        with open(path, "w" if isinstance(content, str) else "wb") as f:
+            f.write(content)
+        return path
+
+    def started(self):
+        return [s[0] for s in self.starts]
+
+    async def run_loop(self, boards, booted=(), sweeps=1):
+        await self.stop_loop()
+        self.sweeps = 0
+        self.loop = asyncio.create_task(run.request_loop(boards, set(booted), interval=0.01))
+        await self.after(sweeps)
+
+    async def after(self, sweeps):
+        """Waits until the loop has finished that many sweeps: the next one has begun."""
+        for _ in range(500):
+            if self.sweeps > sweeps:
+                return
+            await asyncio.sleep(0.01)
+        self.fail(f"request_loop began {self.sweeps} sweeps; waited for {sweeps + 1}")
+
+    async def stop_loop(self):
+        if self.loop:
+            self.loop.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):  # after() reports a dead loop
+                await self.loop
+            self.loop = None
+
+    async def test_a_request_is_removed_then_started_once(self):
+        for opted_in in (True, False):
+            with self.subTest(driveOnAnswer=opted_in):
+                b = self.board(f"p-{opted_in}", opted_in)
+                path = self.request(b)
+                self.starts.clear()
+                with self.assertNoLogs("code-factory-bot", "ERROR"):
+                    await self.run_loop([b], sweeps=3)
+                self.assertFalse(os.path.lexists(path))
+                self.assertEqual(self.starts, [(os.path.dirname(b), "drive request via Discord",
+                                                ("--from-answer",), False)])
+
+    async def test_booted_covers_a_request_on_the_first_sweep_only(self):
+        a = self.board("a")
+        self.request(a)
+        await self.run_loop([a], booted={os.path.dirname(a)})
+        self.assertEqual(self.starts, [])
+        self.request(a)
+        await self.after(self.sweeps + 1)
+        self.assertEqual(self.started(), [os.path.dirname(a)])
+
+    async def test_an_unserved_request_is_left_alone(self):
+        a, other = self.board("a"), self.board("other")
+        path = self.request(other)
+        await self.run_loop([a], sweeps=2)
+        self.assertEqual(self.starts, [])
+        self.assertTrue(os.path.isfile(path))
+
+    def unblock_after(self, fifo, seconds):
+        """Opens and closes the fifo's write end later, so a reader blocked on it gets EOF instead of
+        hanging the test; with no reader the open fails and nothing happens."""
+        def unblock():
+            with contextlib.suppress(OSError):
+                os.close(os.open(fifo, os.O_WRONLY | os.O_NONBLOCK))
+        timer = threading.Timer(seconds, unblock)
+        timer.start()
+        self.addCleanup(timer.cancel)
+
+    async def test_one_failing_project_does_not_stop_the_next(self):
+        for case in ("request path is a directory", "request path is a fifo", "start_drive raises"):
+            with self.subTest(case):
+                n = len(case)
+                bad, good = self.board(f"bad-{n}"), self.board(f"good-{n}")
+                bad_path = intake.drive_request_path(os.path.dirname(bad))
+                if case == "request path is a directory":
+                    os.mkdir(bad_path)
+                elif case == "request path is a fifo":
+                    os.mkfifo(bad_path)
+                    self.unblock_after(bad_path, 2)
+                else:
+                    self.request(bad)
+                    self.fail_start.add(os.path.dirname(bad))
+                self.request(good)
+                self.starts.clear()
+                with self.assertLogs("code-factory-bot", "ERROR"):
+                    await self.run_loop([bad, good], sweeps=3)
+                bad_starts = 1 if case == "start_drive raises" else 0
+                if bad_starts:
+                    self.assertFalse(os.path.lexists(bad_path))
+                self.assertEqual(self.started(), [os.path.dirname(bad)] * bad_starts + [os.path.dirname(good)])
+
+    async def test_a_write_alive_failure_still_takes_every_request(self):
+        a, b = self.board("a"), self.board("b")
+        self.request(a)
+        self.request(b)
+        self.alive_fails = True
+        with self.assertLogs("code-factory-bot", "ERROR"):
+            await self.run_loop([a, b], sweeps=2)
+        self.assertEqual(self.started(), [os.path.dirname(a), os.path.dirname(b)])
+
+    async def test_unparseable_content_starts_with_source_unknown(self):
+        for i, content in enumerate([b"\xff\xfe\x00", "garbage without fields\n", "source=\n"]):
+            with self.subTest(content=content):
+                b = self.board(f"u{i}")
+                self.request(b, content)
+                self.starts.clear()
+                await self.run_loop([b])
+                self.assertEqual([s[:2] for s in self.starts],
+                                 [(os.path.dirname(b), "drive request via unknown")])
+
+    async def test_a_request_that_vanishes_before_the_remove_starts_nothing(self):
+        a = self.board("a")
+        self.request(a)
+        with mock.patch.object(run.os, "remove", side_effect=FileNotFoundError), \
+                self.assertNoLogs("code-factory-bot", "ERROR"):
+            await self.run_loop([a], sweeps=2)
+        self.assertEqual(self.starts, [])
+
+    async def test_duplicate_and_symlinked_boards_are_served_once(self):
+        a = self.board("a")
+        link = os.path.join(self.dir, "link")
+        os.symlink(os.path.dirname(a), link)
+        via_link = os.path.join(link, "QUESTIONS.md")
+        rows = [("duplicate and symlinked boards", [a, a, via_link], os.path.dirname(a)),
+                ("symlinked board only", [via_link], link)]
+        for case, boards, project in rows:
+            with self.subTest(case):
+                self.request(a)
+                self.starts.clear()
+                await self.run_loop(boards, sweeps=2)
+                self.assertEqual(self.started(), [project])
+                with open(intake.alive_path()) as f:
+                    self.assertEqual(f.read(), os.path.realpath(os.path.dirname(a)) + "\n")
+
+    def test_write_alive_lists_resolved_dirs_atomically_and_control_sees_them(self):
+        a, b = self.board("a"), self.board("b")
+        shutil.copy(GRAPH_TEMPLATE, os.path.join(os.path.dirname(a), "TASK-GRAPH.md"))
+        link = os.path.join(self.dir, "link")
+        os.symlink(os.path.dirname(a), link)
+        state = os.path.join(self.dir, "xdg", "code-factory")
+        self.assertEqual(intake.alive_path(), os.path.join(state, "bot.alive"))
+        with open(intake.alive_path(), "w") as f:
+            f.write("/stale/project\n")
+        self.real_alive([os.path.join(link, "QUESTIONS.md"), b, b])
+        self.assertEqual(os.listdir(state), ["bot.alive"])
+        with open(intake.alive_path()) as f:
+            self.assertEqual(f.read().splitlines(),
+                             [os.path.realpath(os.path.dirname(a)), os.path.realpath(os.path.dirname(b))])
+        done = subprocess.run([sys.executable, CONTROL, link, "drive"], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.real_alive([os.path.join(link, "QUESTIONS.md"), a, b])
+        with open(intake.alive_path()) as f:
+            self.assertEqual(f.read().splitlines(),
+                             [os.path.realpath(os.path.dirname(a)), os.path.realpath(os.path.dirname(b))])
 
 
 if __name__ == "__main__":
