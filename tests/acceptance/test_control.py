@@ -6,7 +6,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 import unittest
 from unittest import mock
@@ -399,7 +398,7 @@ class FileTest(ControlCase):
         contend for it at the release; returns the sorted exit codes."""
         with open(self.backlog, "w") as f:
             f.write("# Backlog\n")
-        with mock.patch.object(tempfile, "tempdir", self.s.env["TMPDIR"]), board.locked(self.backlog):
+        with mock.patch.dict(os.environ, {"XDG_STATE_HOME": self.s.env["XDG_STATE_HOME"]}), board.locked(self.backlog):
             procs = [subprocess.Popen(self.argv(self.s.project, "file", "bug", s), env=self.s.env,
                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
                      for s in summaries]

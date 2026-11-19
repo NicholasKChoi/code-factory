@@ -24,6 +24,14 @@ import board  # noqa: E402
 import intake  # noqa: E402
 from sync import Sync  # noqa: E402
 
+
+def setUpModule():
+    state = tempfile.mkdtemp()
+    unittest.addModuleCleanup(shutil.rmtree, state)
+    env = mock.patch.dict(os.environ, {"XDG_STATE_HOME": state})
+    env.start()
+    unittest.addModuleCleanup(env.stop)
+
 TEMPLATE = os.path.join(os.path.dirname(__file__), "..", "..", "templates", "QUESTIONS.md")
 GRAPH_TEMPLATE = os.path.join(os.path.dirname(__file__), "..", "..", "templates", "TASK-GRAPH.md")
 CONTROL = os.path.join(os.path.dirname(__file__), "..", "..", "scripts", "control.py")

@@ -6,9 +6,19 @@ import tempfile
 import threading
 import unittest
 from datetime import datetime, timezone
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import board  # noqa: E402
+
+
+def setUpModule():
+    state = tempfile.mkdtemp()
+    unittest.addModuleCleanup(shutil.rmtree, state)
+    env = mock.patch.dict(os.environ, {"XDG_STATE_HOME": state})
+    env.start()
+    unittest.addModuleCleanup(env.stop)
+
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 TEMPLATE = os.path.join(ROOT, "templates", "QUESTIONS.md")

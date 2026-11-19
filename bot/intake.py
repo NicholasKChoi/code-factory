@@ -99,10 +99,7 @@ def drive_on_answer(project):
 
 def state_dir():
     """The per-user state dir lock.sh and drive-loop.sh use; created when missing."""
-    path = os.path.expanduser(os.path.join(os.environ.get("XDG_STATE_HOME") or "~/.local/state",
-                                           "code-factory"))
-    os.makedirs(path, exist_ok=True)
-    return path
+    return board.state_dir()
 
 
 def drive_request_path(project):

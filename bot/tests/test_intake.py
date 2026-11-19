@@ -12,6 +12,14 @@ import board  # noqa: E402
 import intake  # noqa: E402
 
 
+def setUpModule():
+    state = tempfile.mkdtemp()
+    unittest.addModuleCleanup(shutil.rmtree, state)
+    env = mock.patch.dict(os.environ, {"XDG_STATE_HOME": state})
+    env.start()
+    unittest.addModuleCleanup(env.stop)
+
+
 class IntakeTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
