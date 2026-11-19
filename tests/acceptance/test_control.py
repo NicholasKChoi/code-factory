@@ -582,6 +582,20 @@ class StatusTest(ControlCase):
         self.assertIn(f"not a project dir: {missing}", done.stderr)
         self.assertEqual(done.stdout, "")
 
+    def test_status_rejects_a_file_and_a_dir_without_a_task_graph(self):
+        projects = os.path.dirname(self.s.project)
+        afile = os.path.join(projects, "afile")
+        with open(afile, "w") as f:
+            f.write("x")
+        empty = os.path.join(projects, "empty")
+        os.mkdir(empty)
+        for name, path in (("a file", afile), ("no TASK-GRAPH.md", empty)):
+            with self.subTest(name):
+                done = self.control("status", project=path)
+                self.assertEqual(done.returncode, 2)
+                self.assertIn(f"not a project dir: {path}", done.stderr)
+                self.assertEqual(done.stdout, "")
+
 
 if __name__ == "__main__":
     unittest.main()
