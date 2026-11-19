@@ -34,8 +34,7 @@ python3 ${CLAUDE_PLUGIN_ROOT}/scripts/control.py "$PROJECT_DIR" file <kind> -- <
 Pass no `--source`; it defaults to `session`. Pass the summary as separate words, after `--` so a first
 word that starts with `-` stays part of the summary. Put every word in single quotes, and write a single
 quote inside a word as `'\''`. For `can't parse "a b"; rm` the words are `'can'\''t'`, `'parse'`, `'"a'`,
-`'b";'`, `'rm'`. Never build the line with `eval` or an
-unquoted expansion of the summary.
+`'b";'`, `'rm'`. Never build the line with `eval` or an unquoted expansion of the summary.
 
 Show `control.py` stdout as the reply, and act on its exit:
 

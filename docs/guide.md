@@ -344,7 +344,7 @@ From a terminal session, `/code-factory:file [<slug>] <bug|chore|docs> <summary>
 and commit nothing. `drive` is refused while an interactive manager holds the project. A drive request
 needs the question bot, which reads it and starts the drive. When no bot serves the project yet, the
 command starts the bot once if the project has a `QUESTIONS.md`, and otherwise shows how to run the
-drive from a normal shell. A request does not start a drive at once.
+drive from a normal shell.
 
 Each thread name starts with the project's slug. When the manager deletes an answered item from the
 board, the bot posts "Qn is closed" in its thread, archives it, and deletes the thread
