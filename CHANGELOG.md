@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `control.py` keeps its exit-4 reply within 1900 characters for a long project path: when the reply
+  with the full `drive-loop.sh` (and `question-bot.sh start`) commands cannot fit, it prints a shorter
+  form without the path that says the request waits and the path is too long to print.
+
 - The question bot's `/bug`, `/chore`, and `/docs` now run `scripts/control.py file`, and two new
   commands, `/drive` and `/status`, run `control.py drive` and `control.py status`. Each command
   defers, then posts `control.py`'s reply in the channel, so a duplicate filing or a `/drive` refused

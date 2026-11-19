@@ -14,7 +14,9 @@ from unittest import mock
 from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase
 
 sys.path.insert(0, os.path.join(PLUGIN_ROOT, "bot"))
+sys.path.insert(0, os.path.join(PLUGIN_ROOT, "scripts"))
 import board  # noqa: E402
+import control  # noqa: E402
 import intake  # noqa: E402
 
 CONTROL = os.path.join(PLUGIN_ROOT, "scripts", "control.py")
@@ -223,6 +225,69 @@ class DriveTest(ControlCase):
         self.assertLessEqual(len(done.stdout), 1900)
         self.assertTrue(done.stdout.startswith("interactive manager (owner alice), mode build, phase 'ppp"))
         self.assertTrue(done.stdout.rstrip("\n").endswith("p…"), done.stdout[-20:])
+
+
+class LongPathTest(ControlCase):
+    FALLBACK = "The project path is too long to print."
+
+    def long_project(self, extra, board_file):
+        """A project whose resolved path is `extra` characters longer than a bare one, in nested dirs."""
+        self.made = getattr(self, "made", 0) + 1
+        chain = [f"{self.made:04d}"] + ["d" * 200] * (extra // 200) + (["e" * (extra % 200)] if extra % 200 else [])
+        project = os.path.join(self.s.root, "long", *chain, "factory", "projects", "test")
+        os.makedirs(project)
+        shutil.copy(os.path.join(self.s.project, "TASK-GRAPH.md"), project)
+        with open(os.path.join(project, "PROJECT.md"), "w") as f:
+            f.write("---\nslug: test\ndriveOnAnswer: true\n---\n")
+        if board_file:
+            shutil.copy(os.path.join(PLUGIN_ROOT, "templates", "QUESTIONS.md"), project)
+        return project
+
+    def probe(self, action, board_file, extra):
+        self.clear_state()
+        project = self.long_project(extra, board_file)
+        args = ("file", "chore", "long path") if action == "file" else ("drive",)
+        done = self.control(*args, project=project)
+        self.assertEqual(done.returncode, 4, done.stdout + done.stderr)
+        self.assertLessEqual(len(done.stdout), 1900, extra)
+        with mock.patch.dict(os.environ, {"XDG_STATE_HOME": self.s.env["XDG_STATE_HOME"]}):
+            with open(intake.drive_request_path(project)) as f:
+                self.assertRegex(f.read(), "^" + REQUEST.pattern + "$")
+        if action == "file":
+            backlog = os.path.join(project, "..", "..", "BACKLOG.md")
+            with open(backlog) as f:
+                self.assertIn("- (standalone chore) long path (owner via session, ", f.read())
+        return project, done.stdout
+
+    def test_exit_4_reply_fits_the_cap_and_switches_form_at_the_boundary(self):
+        for action in ("drive", "file"):
+            for board_file in (False, True):
+                with self.subTest(action=action, board=board_file):
+                    low, high = 0, 2000
+                    self.assertNotIn(self.FALLBACK, self.probe(action, board_file, low)[1])
+                    self.assertIn(self.FALLBACK, self.probe(action, board_file, high)[1])
+                    while high - low > 1:
+                        mid = (low + high) // 2
+                        if self.FALLBACK in self.probe(action, board_file, mid)[1]:
+                            high = mid
+                        else:
+                            low = mid
+                    before_project, _ = self.probe(action, board_file, low - 1)
+                    short_project, short = self.probe(action, board_file, low)
+                    _, past = self.probe(action, board_file, high)
+                    growth = short.count(short_project)
+                    self.assertIn(f"drive-loop.sh {short_project}", short)
+                    self.assertEqual(f"question-bot.sh start {short_project}/QUESTIONS.md" in short, board_file)
+                    self.assertGreater(len(short) + growth, 1900, "the full commands would fit one char further")
+                    self.assertGreater(growth, 0)
+                    self.assertNotIn(before_project, past)
+                    self.assertIn("The drive request waits", past)
+                    self.assertIn("drive-loop.sh", past)
+                    self.assertEqual("question-bot.sh start" in past, board_file)
+
+    def test_fit_adds_no_ellipsis_to_an_empty_text(self):
+        self.assertEqual(control.fit("h" * 1000, "", "t" * 1000), "h" * 1000 + "t" * 1000)
+        self.assertEqual(control.fit("h", "x" * 3000, "t"), "h" + "x" * 1896 + "…" + "t")
 
 
 class InputTest(ControlCase):
