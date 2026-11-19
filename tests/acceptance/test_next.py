@@ -70,6 +70,18 @@ class NextTest(ScratchCase):
         self.assertEqual(got["pick"], "drained")
         self.assertIn("lean defers the (debug) item", got["why"])
 
+    def test_each_tagged_bullet_counts_once_and_skips_unknown_parentheses(self):
+        self.backlog(
+            "- [follow-up ENG-12] (docs) update (standalone bug) wording\n"
+            "- note (maybe) later (standalone chore)\n"
+            "- trailing (standalone chore)\n"
+            "- see page (docs) update\n"
+            "- note (maybe) only\n"
+        )
+        got = self.pick()
+        self.assertEqual((got["pick"], got["forced"]), ("run", "yes"))
+        self.assertIn("4 tagged", got["why"])
+
     def test_untagged_item_alone_continues(self):
         self.backlog("- untagged idea\n")
         self.assertEqual(self.pick()["pick"], "continue")
