@@ -97,9 +97,7 @@ def drive_on_answer(project):
         return False
 
 
-def state_dir():
-    """The per-user state dir lock.sh and drive-loop.sh use; created when missing."""
-    return board.state_dir()
+state_dir = board.state_dir
 
 
 def drive_request_path(project):
