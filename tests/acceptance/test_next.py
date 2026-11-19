@@ -41,6 +41,35 @@ class NextTest(ScratchCase):
         got = self.pick()
         self.assertEqual((got["pick"], got["forced"]), ("run", "yes"))
 
+    def test_tag_after_other_text_in_first_line_counts(self):
+        for text, want in (
+            ("- [follow-up ENG-12] (standalone bug) broken\n", "run"),
+            ("- see page (debug) blank\n", "debug item"),
+        ):
+            with self.subTest(text=text):
+                self.backlog(text)
+                got = self.pick()
+                self.assertEqual((got["pick"], got["forced"]), (want, "yes"))
+
+    def test_tag_off_the_first_line_or_bullet_is_not_an_item(self):
+        for text in (
+            "- idea\n  (standalone bug) continued\n",
+            "- idea\n  (debug) continued\n",
+            "(standalone bug) no bullet\n",
+            "(debug) no bullet\n",
+        ):
+            with self.subTest(text=text):
+                self.backlog(text)
+                self.assertEqual(self.pick()["pick"], "continue")
+
+    def test_lean_reads_a_non_leading_tag(self):
+        self.backlog("- [follow-up ENG-12] (standalone bug) broken\n")
+        self.assertEqual(self.lean()["pick"], "run")
+        self.backlog("- see page (debug) blank\n")
+        got = self.lean()
+        self.assertEqual(got["pick"], "drained")
+        self.assertIn("lean defers the (debug) item", got["why"])
+
     def test_untagged_item_alone_continues(self):
         self.backlog("- untagged idea\n")
         self.assertEqual(self.pick()["pick"], "continue")

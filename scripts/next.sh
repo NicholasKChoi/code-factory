@@ -170,8 +170,11 @@ for path in sorted(glob.glob(os.path.join(project, "reports", "*-rca.md"))):
     elif why:
         out("debug %s" % rid, why, True)
 
-# Backlog items are lines that start with "- "; the tag is the item's leading "(...)".
-items = re.findall(r"(?m)^- \(([^)]*)\)", read(os.path.join(factory, "BACKLOG.md")))
+# Backlog items are lines that start with "- "; the tag is the first known "(...)" anywhere on
+# that line. Continuation lines and lines without a bullet are not items.
+TAG = re.compile(r"\((milestone|standalone bug|standalone chore|debug|docs)\)")
+items = [m.group(1) for m in (TAG.search(l) for l in read(os.path.join(factory, "BACKLOG.md")).splitlines()
+                              if l.startswith("- ")) if m]
 
 # 3. A (debug) item.
 if "debug" in items and lean:
