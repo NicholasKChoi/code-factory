@@ -56,6 +56,8 @@
   early picks run instead of being held behind it.
 - `drive-loop.sh --lean` keeps `--lean` when it restarts itself for an answer that arrived as it ended.
 
+- `next.sh` reads a backlog tag anywhere in a bullet's first line, as Backlog intake states, so
+  `- [follow-up X] (standalone bug) ...` is no longer skipped.
 - `ticket-lint.py --spec <code repo> <ref>` checks the mechanical items of spec-gate's checklist:
   Scope files missing at the base, a LOC estimate over 400, unknown dependencies, a `criticalPaths`
   file on a ticket below `high`, and criteria that pin a `file:line`, search code, or leave open
