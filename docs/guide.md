@@ -180,7 +180,9 @@ flowchart LR
   paths, contracts, concurrency) gets the strongest model and every gate; low-risk work runs on cheaper
   models and skips acceptance tests and simplify when no public surface changes. After a rework, only
   the gate that bounced it re-runs in full; the others check the delta. CI is watched by a shell
-  script, and a model is called only when a check fails.
+  script, and a model is called only when a check fails. A `lean` pass (see Answering questions from
+  Discord, below) works only on `low` risk tickets and only on steps whose resolved model is sonnet or
+  haiku; it never lowers a model, and the rest waits for a full pass.
 - **Learning.** `/code-factory:manage retro` mines rework, PR comments, and escalations, finds the gate
   each failure slipped past, and proposes edits to the right layer. Engine-level proposals become
   issues on this repo.
@@ -346,7 +348,9 @@ question. Once the cause is confirmed it writes the fix ticket from the RCA.
 To keep a project moving without a terminal, add `driveOnAnswer: true`. Each answer, and each bot start, then starts
 `scripts/drive-loop.sh` (a boot start waits the same one-minute debounce before its first pass), which
 runs fresh headless Sonnet `drive once` passes until one changes
-nothing (manage.md, Fresh-session loop). A pass does the active milestone's next step, so a drive
+nothing (manage.md, Fresh-session loop). When `scripts/next.sh` prints `pick: wait` (only your answers
+can move the project), the loop ends before the pass and starts no claude session, so an idle start
+costs nothing. A pass does the active milestone's next step, so a drive
 carries a milestone through design, planning, tickets, and the gates, filing its questions on the
 board. When the last milestone has closed and its retro has run, a `(milestone)` backlog item starts
 the next one: the pass writes its `MILESTONES.md` section and files its exit criteria for your
@@ -355,7 +359,16 @@ a milestone closes (retro), after merging the open standalone and docs PRs that 
 auto-merge. It loads the plugin it ships in with `--plugin-dir` when code-factory
 is not installed, so no wrapper is needed. A failed pass stops the loop and is logged in
 `reports/drive-<time>.md`, which records each pass's cost and the loop total. You can also start it by
-hand: `scripts/drive-loop.sh <state dir>/projects/<slug>`. `bot/fake.py` runs the same sync loop in a terminal,
+hand: `scripts/drive-loop.sh <state dir>/projects/<slug>`.
+
+For a cheap unattended drive, add `--lean` (`scripts/drive-loop.sh --lean <state dir>/projects/<slug>`),
+so each pass runs as `drive once lean`. A trailing `lean` also works on `manage next`, `run`, and
+`drive`. A lean pass defers milestone records, RCAs, and `(debug)` items (so no designer, planner,
+debugger, or retro runs), and `standard` and `high` rows and tickets. It lists each deferral under
+Needs you as Deferred (lean). A lean drive ends as drained when nothing a lean pass can do remains
+(manage.md, Lean).
+
+`bot/fake.py` runs the same sync loop in a terminal,
 with no Discord.
 
 ## Developing
