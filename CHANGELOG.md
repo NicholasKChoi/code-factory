@@ -15,6 +15,13 @@
   items, and the newest drive log's passes, outcome, and cost. It writes nothing and takes no lock. A
   source that fails prints `<Section>: unavailable (<error>)` for its line and the exit stays 0; a
   long message drops open items, then ready ids.
+- New session commands `/code-factory:file [<slug>] <bug|chore|docs> <summary>` and
+  `/code-factory:drive [<slug>]`, thin wrappers over `scripts/control.py`. `file` adds a tagged,
+  uncommitted BACKLOG.md item; `drive` leaves a drive request and is refused while an interactive
+  manager holds the project. On exit 4 (no running bot serves the project) each starts the question bot
+  once when the project has a `QUESTIONS.md`, and otherwise shows the normal-shell fallback. A request
+  does not start a drive at once. `commands/manage.md` Backlog intake now names a session as a
+  second source of filed items.
 - New `scripts/control.py <PROJECT_DIR> file|drive`, the one code path for filing a backlog item
   and asking for a drive. `file` appends a tagged BACKLOG.md bullet labeled `(owner via session, …)`
   or `(owner via Discord, …)` and, when `driveOnAnswer` is on, leaves a drive request. `drive`
