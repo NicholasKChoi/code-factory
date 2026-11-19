@@ -6,3 +6,4 @@
 - (milestone) GitHub issue #153: drive-loop with only the code-factory plugin and no MCP, plus a pass context cap (`scripts/drive-loop.sh`). Recommend: milestone, Priority medium. Source: discovery standalone 2026-11-18, standard. Report: discovery/standalone-2026-11-18-9.md
 - `scripts/serve.sh` keeps server state under `${TMPDIR:-/tmp}/code-factory-serve`; a sandboxed session (TMPDIR=/tmp/claude-1000) cannot see or stop a server an unsandboxed one started. Same TMPDIR split as ENG-111. Source: debugger ENG-111.
 - `bot/run.py` `STATE_DIR` treats an empty `XDG_STATE_HOME` differently from `bot/intake.py` `state_dir` (one honors it as set, the other as unset). Source: spec-gate ENG-111.
+- `bot/board.py` CLI commands print a Python traceback (exit 1) when the state dir cannot be used, after the ENG-111 lock move; catch OSError in the CLI entry and print one line. Source: review ENG-111.

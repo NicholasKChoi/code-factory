@@ -113,4 +113,4 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-108 | checks-evidence.sh always waits on CI | none | none | | high | | | eng-108-checks-evidence-always-waits | 2bd1ed511e1b30df67c280c2ed3ca4ad7f82886c | integrated | | 163 | tickets/ENG-108-checks-evidence-always-waits.md |
 | ENG-109 | control.py fit: exit-4 reply stays under the cap | none | none | | low | | | eng-109-control-fit-exit4-cap | 5ed18166f38bbff3f787c840c6b8dc136b048984 | integrated | | 161 | tickets/ENG-109-control-fit-exit4-cap.md |
 | ENG-110 | control.py request path errors name the step | none | none | | low | | | eng-110-control-request-path-try | 1eea6e7517848bc7d49b0ac26ca1a6a6c5b448de | integrated | | 162 | tickets/ENG-110-control-request-path-try.md |
-| ENG-111 | Board lock file moves out of TMPDIR | none | none | | high | | | | | needs_spec | | | tickets/ENG-111-board-lock-state-dir.md |
+| ENG-111 | Board lock file moves out of TMPDIR | none | none | | high | | | eng-111-board-lock-state-dir | 19e70ccd888fc81438bd9cf1023b9de2207cd3b2 | integrated | 1 | 164 | tickets/ENG-111-board-lock-state-dir.md |

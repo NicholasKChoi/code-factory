@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q123
+next: Q127
 
 ## Q120: Run the M2 retro
 kind: handoff
@@ -76,5 +76,53 @@ thread: 1572862718975938590
 M2 is closed: all three criteria done, #154 (ENG-105) merged. Retro is interactive, so no drive pass runs it.
 - run in an interactive session: /code-factory:manage engine retro
 - until then the next milestone does not start; untagged follow-ups from ENG-102 and ENG-108 wait for triage
+
+### Answer
+
+## Q123: Triage: serve.sh state under TMPDIR hides servers across sandboxed and unsandboxed sessions. How to handle?
+kind: confirmation
+options: A) standalone bug, Priority low | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
+recommendation: A) standalone bug, Priority low: visible wrong behavior, plain cause, small fix
+priority: low
+thread: 1572885650821222440
+
+A backlog note has no tag yet; pick how to handle it. Note: scripts/serve.sh keeps dev-server state under TMPDIR (default /tmp), so a sandboxed session (TMPDIR=/tmp/claude-1000) cannot see or stop a server an unsandboxed one started.
+- Cause is plain (state path follows TMPDIR); a stuck server is visible behavior. Same TMPDIR split just fixed for the board lock. Fix: key it in the per-user state dir.
+
+### Answer
+
+## Q124: Triage: bot/run.py and bot/intake.py disagree on an empty XDG_STATE_HOME. How to handle?
+kind: confirmation
+options: A) standalone bug, Priority low | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
+recommendation: B) standalone chore, Priority low: no visible change in normal setups, plain consistency fix
+priority: low
+thread: 1572885654290038844
+
+A backlog note has no tag yet; pick how to handle it. Note: bot/run.py STATE_DIR treats an empty XDG_STATE_HOME differently from bot/intake.py state_dir (one honors it as set, the other as unset). Found after the board lock moved into the state dir.
+- Cause is plain; a mismatch could put the bot and intake in different dirs, but only when XDG_STATE_HOME is set to empty, which is rare. Fix: share one helper.
+
+### Answer
+
+## Q125: Triage: board.py CLI prints a traceback when the state dir is unusable. How to handle?
+kind: confirmation
+options: A) standalone bug, Priority low | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
+recommendation: A) standalone bug, Priority low: visible bad output, plain cause, one-line catch
+priority: low
+thread: 1572885658853441567
+
+A backlog note has no tag yet; pick how to handle it. Note: bot/board.py CLI commands print a Python traceback (exit 1) when the state dir cannot be used, after the board lock moved there. Wanted: catch OSError in the CLI entry and print one line.
+- Cause is plain; the owner sees an ugly traceback instead of a one-line error.
+
+### Answer
+
+## Q126: Restart the question bot after ENG-111 merged
+kind: handoff
+blocks: none
+options: A) Done | B) Not now
+thread: 1572885695540756521
+
+ENG-111 (PR #164, merged) moved the board lock from TMPDIR to the state dir. The running bot still locks under /tmp until restarted, so it and fresh scripts no longer exclude each other.
+- Run from a terminal outside Claude Code: bash /home/choin/git/code-factory/scripts/question-bot.sh start /home/choin/git/code-factory/.claude/code-factory/projects/engine/QUESTIONS.md
+- Work proceeds without it; the risk is a lost owner answer in a race until restart.
 
 ### Answer
