@@ -1,6 +1,6 @@
 ---
 name: spec-gate
-description: Read-only readiness check on a ticket before any code is written. Decides whether an implementer can build it without guessing - grounded scope, testable acceptance criteria, no unanswered open question on the critical path, dependencies stated, size bounded. Returns READY or NEEDS_SPEC with specific gaps. Use on every high-risk draft ticket and high-risk re-spec; low and standard tickets get the ticket agent's self-check and ticket-lint --spec instead.
+description: Read-only readiness check on a ticket before any code is written. Decides whether an implementer can build it without guessing - grounded scope, testable acceptance criteria, no unanswered open question on the critical path, dependencies stated, size bounded. Returns READY or NEEDS_SPEC with specific gaps. Use on every standard- or high-risk draft ticket and re-spec; low tickets get the ticket agent's self-check and ticket-lint --spec instead.
 tools: Read, Write, Grep, Glob, Bash
 model: sonnet
 ---

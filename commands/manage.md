@@ -594,7 +594,7 @@ Rules:
 
 | status in | gate (agent) | pass → | other outcomes |
 |-----------|--------------|--------|----------------|
-| `draft`, `needs_spec` after re-spec | spec check: spec-gate (`high`), lint (`low`, `standard`) | `spec_ready` | NEEDS_SPEC → re-spec or owner; lint errors → the ticket agent |
+| `draft`, `needs_spec` after re-spec | spec check: spec-gate (`standard`, `high`), lint (`low`) | `spec_ready` | NEEDS_SPEC → re-spec or owner; lint errors → the ticket agent |
 | `ready`, `rework` | implementer (docs for a Docs ticket) | `needs_review` | `bounced`, `needs_spec`, `blocked` (missing prerequisite) |
 | `needs_review` | review | `reviewed` | REQUEST CHANGES → rework; NEEDS_SPEC; BLOCKER → `blocked` |
 | `reviewed` | acceptance-test | `tested` | impl-defect → rework; spec-gap → needs_spec; BLOCKER → `blocked` |
@@ -602,7 +602,7 @@ Rules:
 | `in_review` | babysit (when `REPO.md` `babysit` is true) | stays | defect → rework |
 | PR un-drafted / merged | plan reconcile | `awaiting_merge` / `integrated` | |
 
-**Spec check**: spec-gate runs only on `high` tickets. A `low` or `standard` ticket was checked
+**Spec check**: spec-gate runs on `standard` and `high` tickets. A `low` ticket was checked
 against spec-gate's list by its own ticket agent, so it passes when
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py --graph "$PROJECT_DIR/TASK-GRAPH.md" --spec "$(bash ${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.sh "$PROJECT_DIR")" origin/<baseBranch> <ticket file>`
 exits 0: log `spec check <id>: lint clean (<risk>)`. Lint errors go back to the same ticket agent as a
@@ -774,7 +774,7 @@ third `(rebase)` rework. When a task hits a cap, recommend a retro (in a drive p
 
 ### Risk and model choice
 
-Every ticket carries `Risk: low | standard | high` (set by the ticket agent; `ticket-lint.py --spec` checks it against `criticalPaths`, and spec-gate checks `high` ones). Before
+Every ticket carries `Risk: low | standard | high` (set by the ticket agent; `ticket-lint.py --spec` checks it against `criticalPaths`, and spec-gate checks `standard` and `high` ones). Before
 each launch, confirm it: any `strongModelTriggers` item or applying `criticalPaths` entry (a listed symbol's behavior or
 signature changes) makes it `high`
 regardless of what the ticket says. Copy the risk into the graph's `risk` column. Unsure means the

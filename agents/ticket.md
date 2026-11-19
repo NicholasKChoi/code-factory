@@ -205,10 +205,10 @@ The manager may also pass owner answers or a design change; treat them like find
 
 ## Lint
 
-A `low` or `standard` ticket gets no spec-gate run; you are its spec check. Before the lint, in both
+A `low` ticket gets no spec-gate run; you are its spec check. Before the lint, in both
 modes, go through items 1 to 15 of spec-gate's Check (`${CLAUDE_PLUGIN_ROOT}/agents/spec-gate.md`) on
 the ticket as written, fix what fails, and list each item number in your report with `ok`, `n/a`, or
-what you changed. A `high` ticket skips this; spec-gate runs on it.
+what you changed. A `standard` or `high` ticket skips this; spec-gate runs on it.
 
 Last, in both modes, run
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py --graph "$PROJECT_DIR/TASK-GRAPH.md" --spec "$(bash ${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.sh "$PROJECT_DIR")" origin/<baseBranch> <ticket file>`
