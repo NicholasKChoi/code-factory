@@ -64,22 +64,67 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q110
+next: Q115
 
-## Q109: Confirm what M2 must deliver: /drive and /status in the bot, plus filing and driving from a session?
-kind: confirmation
+## Q110: M2 design: /drive while a drive loop already runs?
+kind: decision
 blocks: M2 (Drive and inspect a project from the question bot and from…)
-options: A) Confirm as written: design starts on these three outcomes | B) Change them: reply in the thread with what to add or drop
-recommendation: A: the three outcomes map one to one to the three open requests
-research: reports/M2-research-1.md
-thread: 1572523675289124984
-answered: 2026-11-18T19:10Z session
+options: A) Queue one more pass; refuse only when an interactive session holds the lock | B) Refuse for any holder
+recommendation: A: issue #29 asks for the queue, and answers already work this way
+research: design/M2.md
+thread: 1572779691302191195
 
-You own what "done" means for this milestone; the design of the Discord and session commands waits on it.
-- /drive [project] in the question bot starts a drive pass, and refuses (naming who holds the lock) when a manager is already running.
-- /status [project] in the question bot replies with task counts, open questions, and who holds the lock.
-- From an interactive session, with no Discord, you can file a bug, chore, or docs backlog item and start a drive, using the same script the slash commands use.
-Only you, as the configured owner, can use the bot commands.
+Design decision 1 of 4 for M2 (design/M2.md).
+- A drive loop already running can take one queued extra pass.
 
 ### Answer
-A) Confirm as written
+
+## Q111: M2 design: how does a session file work and start a drive?
+kind: decision
+blocks: M2 (Drive and inspect a project from the question bot and from…)
+options: A) New commands /code-factory:file and /code-factory:drive | B) New manage modes
+recommendation: A: B is easy to confuse with the in-session drive mode
+research: design/M2.md
+thread: 1572779694103855294
+
+Design decision 2 of 4 for M2 (design/M2.md).
+- Both call the same scripts/control.py the Discord slash commands use.
+
+### Answer
+
+## Q112: M2 design: what does /status show?
+kind: decision
+blocks: M2 (Drive and inspect a project from the question bot and from…)
+options: A) Criterion's items plus ready tickets and last drive outcome and cost | B) A plus the rest of #39 (needs gh calls) | C) Only graph counts, open items, lock holder
+recommendation: A: small, no gh calls
+research: design/M2.md
+thread: 1572779696796606580
+
+Design decision 3 of 4 for M2 (design/M2.md).
+- M2.2 requires only graph counts, open board items, and lock holder.
+
+### Answer
+
+## Q113: M2 design: a session asks for a drive but no bot serves the project?
+kind: decision
+blocks: M2 (Drive and inspect a project from the question bot and from…)
+options: A) Request waits; command tries question-bot.sh start once | B) Session also starts drive-loop.sh itself when not sandboxed
+recommendation: A: the bot stays the only launcher
+research: design/M2.md
+
+Design decision 4 of 4 for M2 (design/M2.md).
+- The request is a file in the per-user state dir that the bot polls every 5s.
+
+### Answer
+
+## Q114: Approve the M2 design and its stated defaults?
+kind: confirmation
+blocks: M2 (Drive and inspect a project from the question bot and from…)
+options: A) Approve | B) Change: reply with what to change
+recommendation: A: defaults are in design/M2.md
+research: design/M2.md
+
+Approves design/M2.md and its defaults: one scripts/control.py shared by bot and session; bot runs it as a subprocess; drive requests in the per-user state dir; heartbeat file for bot liveness; no migration needed.
+Answer the four decision items too.
+
+### Answer
