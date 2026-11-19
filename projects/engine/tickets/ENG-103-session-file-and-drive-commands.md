@@ -66,3 +66,19 @@ flowchart LR
 ## Open questions
 
 none
+
+## Rework 1 - 2026-11-18 (review, text)
+
+Findings (reports/ENG-103-review-3.md; the replacement texts are in that report, finding 1 and 2):
+1. `commands/file.md:34-38` - correctness (text) - The quoting rule only single-quotes a word that holds one of the listed characters. The list leaves out `{` `}` `[` `]` `~` (and tab or newline), so bash still expands those words before `control.py` sees them, and the filed summary changes without any warning. Checked in bash: `retry {1..3}` becomes `retry 1 2 3`, `~/x` becomes `/home/<user>/x` (which also writes the owner's home path into BACKLOG.md), and `a{b,c}` becomes `ab ac`. Summaries in this repo often name paths like `~/.claude/...`. Ticket Scope (design question 8) asks for the summary to reach `control.py` as words, unchanged. Quoting every word meets that rule and does not depend on a list being complete. Direction: replace the text from "Put a word in single quotes when it holds a shell metacharacter" through "...`b";'`, `rm`." with exactly:
+   "Put every word in single quotes, and write a single quote inside a word as `'\''`. For `can't parse "a b"; rm` the words are `'can'\''t'`, `'parse'`, `'"a'`, `'b";'`, `'rm'`."
+   Keep the sentence that follows ("Never build the line with `eval` or an unquoted expansion of the summary.") unchanged. Facts that must survive: the summary is passed as separate words; single quotes; `'\''` for an embedded quote; the `can't parse "a b"; rm` example; no `eval` or unquoted expansion. The only fact removed is the metacharacter list, which is the defect.
+
+2. `docs/guide.md:336-338` - contract (text) - "when no bot serves the project yet, the command starts it once" says more than the code does. Both commands (`commands/file.md` exit 4, `commands/drive.md` exit 4) run `question-bot.sh start` only when `$PROJECT_DIR/QUESTIONS.md` exists. Otherwise they only show the normal-shell fallback (`control.py` `waiting()`, the "no QUESTIONS.md" branch). Direction: replace "A drive request needs the question bot, which reads it and starts the drive; when no bot serves the project yet, the command starts it once. A request does not start a drive at once." with exactly:
+   "A drive request needs the question bot, which reads it and starts the drive. When no bot serves the project yet, the command starts the bot once if the project has a `QUESTIONS.md`, and otherwise shows how to run the drive from a normal shell. A request does not start a drive at once."
+   Facts that must survive: a request needs the question bot; the bot reads it and starts the drive; the command starts the bot once; a request does not start a drive at once.
+
+Required fixes:
+- [x] (text) `commands/file.md`: apply finding 1 exactly (quote every word).
+- [x] (text) `docs/guide.md`: apply finding 2 exactly.
+- [x] (text) `commands/file.md`: pass `--` before the summary words to `control.py`; drop the double quotes from the `bug "login 500s"` examples in `README.md` and `docs/guide.md`.

@@ -69,3 +69,13 @@ flowchart LR
 ## Open questions
 
 none
+
+## Rework 1 - 2026-11-18 (review)
+
+Findings (reports/ENG-101-review-3.md):
+- `tests/acceptance/test_control.py:455-462`: test_last_drive_uses_the_newest_log_by_name cannot fail if the newest log is chosen by mtime.
+- `scripts/control.py:23`: header exit-1 line omits that `file` exits 1 when reading PROJECT.md raises OSError (`control.py:135`).
+
+Required fixes:
+- [x] In that test, after writing the logs, `os.utime` the `drive-20261118-1000.md` log to an old time and assert the file with the largest mtime is not that log, so sorting by `os.path.getmtime` at `control.py:228` makes it fail.
+- [x] Replace the header line verbatim with: `  1  unexpected failure (drive: lock.sh status failed; file or drive: a write raised OSError; file: reading PROJECT.md raised OSError)`
