@@ -65,36 +65,37 @@ class ChecksEvidenceCase(ScratchCase):
             self.assertIsNone(found, out)
             self.assertIn(f"not qualified at {head}", out)
 
-    def evidence(self, pr, recorded, babysit, *bound):
-        return self.s.run("scripts/checks-evidence.sh", REPO, pr, recorded, self.s.project, babysit,
-                          *bound)
+    def evidence(self, pr, recorded, *bound):
+        return self.s.run("scripts/checks-evidence.sh", REPO, pr, recorded, self.s.project, *bound)
 
 
 class ChecksEvidenceDecisionTest(ChecksEvidenceCase):
     def test_decisions(self):
+        # A GREEN that must not count is paired with failing checks, so loosening the GREEN check
+        # turns exit 1 into exit 0 without a `pr checks` call.
         cases = [
-            # name, current head, recorded, run-log lines, babysit, checks exit, expected exit,
+            # name, current head, recorded, run-log lines, checks exit, expected exit,
             #   pr checks called
             ("1 stale recorded head and GREEN at the old head", B, A,
-             [f"#12 babysit: GREEN at {A}"], "false", 0, 3, False),
+             [f"#12 babysit: GREEN at {A}"], 1, 1, True),
             ("2 GREEN at the current head equal to the recorded head", A, A,
-             [f"#12 babysit: GREEN at {A}"], "false", 1, 0, False),
-            ("3 GREEN at another SHA, babysit true, checks fail", A, A,
-             [f"#12 babysit: GREEN at {C}"], "true", 1, 1, True),
-            ("4 GREEN at another SHA, babysit false", A, A,
-             [f"#12 babysit: GREEN at {C}"], "false", 0, 3, False),
-            ("5 GREEN for PR 13 and PR 123 only", A, A,
-             [f"#13 babysit: GREEN at {A}", f"#123 babysit: GREEN at {A}"], "false", 0, 3, False),
+             [f"#12 babysit: GREEN at {A}"], 1, 0, False),
+            ("3 GREEN at another SHA", A, A,
+             [f"#12 babysit: GREEN at {C}"], 1, 1, True),
+            ("4 GREEN for PR 13 and PR 123 only", A, A,
+             [f"#13 babysit: GREEN at {A}", f"#123 babysit: GREEN at {A}"], 1, 1, True),
             ("5 GREEN at a prefix of the current head", A, A,
-             [f"#12 babysit: GREEN at {A[:-1]}"], "false", 0, 3, False),
+             [f"#12 babysit: GREEN at {A[:-1]}"], 1, 1, True),
             ("5 GREEN at an extension of the current head", A, A,
-             [f"#12 babysit: GREEN at {A}a"], "false", 0, 3, False),
-            ("6 no logged GREEN, babysit true, checks pass", A, A,
-             ["#12 babysit: started"], "true", 0, 0, True),
-            ("GREEN at current head but nothing recorded, babysit false", A, "",
-             [f"#12 babysit: GREEN at {A}"], "false", 0, 3, False),
+             [f"#12 babysit: GREEN at {A}a"], 1, 1, True),
+            ("6 no logged GREEN, checks pass", A, A,
+             ["#12 babysit: started"], 0, 0, True),
+            ("6 no logged GREEN, checks fail with their own code", A, A,
+             ["#12 babysit: started"], 8, 8, True),
+            ("GREEN at current head but nothing recorded", A, "",
+             [f"#12 babysit: GREEN at {A}"], 1, 1, True),
         ]
-        for name, head, recorded, lines, babysit, checks, code, checked in cases:
+        for name, head, recorded, lines, checks, code, checked in cases:
             with self.subTest(name):
                 if os.path.exists(self.calls):
                     os.remove(self.calls)
@@ -102,7 +103,7 @@ class ChecksEvidenceDecisionTest(ChecksEvidenceCase):
                 if name.startswith("6"):
                     self.assertNotIn("GREEN", text)
                 self.stub_gh(head=head, checks=checks)
-                done = self.evidence("12", recorded, babysit)
+                done = self.evidence("12", recorded)
                 self.assertEqual(done.returncode, code, done.stdout + done.stderr)
                 self.assertEqual("pr checks" in self.gh_calls(), checked, self.gh_calls())
                 self.assertIn("pr view", self.gh_calls())
@@ -114,7 +115,7 @@ class ChecksEvidenceDecisionTest(ChecksEvidenceCase):
         self.write_run_log("#12 babysit: started")
         self.stub_gh(head=A, checks=HANG)
         start = time.monotonic()
-        done = self.evidence("12", A, "true", "2")
+        done = self.evidence("12", A, "2")
         elapsed = time.monotonic() - start
         self.assertEqual(done.returncode, 124, done.stdout + done.stderr)
         self.assertIn("pr checks", self.gh_calls())
@@ -129,7 +130,7 @@ class ChecksEvidenceDecisionTest(ChecksEvidenceCase):
                 if os.path.exists(self.calls):
                     os.remove(self.calls)
                 self.stub_gh(head=head, view_code=view_code, checks=0)
-                done = self.evidence("12", A, "true")
+                done = self.evidence("12", A)
                 self.assertNotEqual(done.returncode, 0, done.stdout)
                 self.assertEqual(self.gh_calls(), ["pr view"])
 
@@ -139,10 +140,12 @@ class ChecksEvidenceUsageTest(ChecksEvidenceCase):
         self.stub_gh(head=A, checks=0)
         project = self.s.project
         cases = [
-            ("missing babysit", (REPO, "12", A, project)),
-            ("babysit yes", (REPO, "12", A, project, "yes")),
-            ("non-numeric pr", (REPO, "x12", A, project, "true")),
-            ("zero bound", (REPO, "12", A, project, "true", "0")),
+            ("missing project dir", (REPO, "12", A)),
+            ("old shape, babysit true", (REPO, "12", A, project, "true")),
+            ("old shape, babysit false", (REPO, "12", A, project, "false")),
+            ("old shape with a bound", (REPO, "12", A, project, "true", "2")),
+            ("non-numeric pr", (REPO, "x12", A, project)),
+            ("zero bound", (REPO, "12", A, project, "0")),
         ]
         for name, args in cases:
             with self.subTest(name):
@@ -157,9 +160,11 @@ class ChecksEvidenceUsageTest(ChecksEvidenceCase):
         header = open(os.path.join(PLUGIN_ROOT, "scripts", "checks-evidence.sh")).read()
         header = header.split("set -uo")[0]
         for text in ("<host/owner/repo>", "<pr>", "<recorded-head>", "<project-dir>",
-                     "<true|false>", "[bound-seconds]", "Exit 0:", "Exit 1:", "Exit 2:",
-                     "Exit 3:", "Exit 124:"):
+                     "[bound-seconds]", "Exit 0:", "Exit 1:", "Exit 2:", "Exit 124:",
+                     "`#<pr> babysit: GREEN at <current head>`"):
             self.assertIn(text, header)
+        for text in ("<true|false>", "Exit 3:"):
+            self.assertNotIn(text, header)
 
 
 class ChecksEvidenceAllowTest(ScratchCase):

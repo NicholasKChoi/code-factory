@@ -58,7 +58,8 @@ criticalPaths: []                 # code whose change makes a ticket high risk (
                                   #   why: event loop; ordering decides every result
 
 babysit: true                     # watch CI on opened PRs, rerun flakes, push mechanical fixes;
-                                  #   false leaves CI on open PRs entirely to humans
+                                  #   false turns off the babysitter and the post-push watch;
+                                  #   Auto-merge's checks step still waits on CI
 
 models: {}                        # per-repo model overrides (manage.md "Risk and model choice"):
                                   #   agent -> model for every risk, or agent -> {low, standard,
