@@ -70,7 +70,7 @@ Requires Claude Code, git 2.42+, and `gh` authenticated to a GitHub repo.
 /code-factory:manage payments      # new slug: interview, then milestone 1
 /code-factory:manage payments drive
 /code-factory:managers             # which managers run now, on any repo
-/code-factory:file payments bug "login 500s"   # file a tagged backlog item from this session
+/code-factory:file payments bug login 500s   # file a tagged backlog item from this session
 /code-factory:drive payments       # ask for a drive; the question bot starts it
 ```
 

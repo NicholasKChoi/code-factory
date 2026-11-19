@@ -52,7 +52,7 @@ Claude Code.
 /code-factory:manage payments     # new slug: interview, scaffold, then start milestone 1
 /code-factory:manage payments drive
 /code-factory:managers             # which managers run now, on any repo
-/code-factory:file payments bug "login 500s"   # file a tagged backlog item from this session
+/code-factory:file payments bug login 500s   # file a tagged backlog item from this session
 /code-factory:drive payments       # ask for a drive; the question bot starts it
 ```
 
@@ -342,8 +342,9 @@ with `applications.commands`.
 From a terminal session, `/code-factory:file [<slug>] <bug|chore|docs> <summary>` adds the same tagged
 `BACKLOG.md` item, and `/code-factory:drive [<slug>]` asks for a drive. Both run `scripts/control.py`
 and commit nothing. `drive` is refused while an interactive manager holds the project. A drive request
-needs the question bot, which reads it and starts the drive; when no bot serves the project yet, the
-command starts it once. A request does not start a drive at once.
+needs the question bot, which reads it and starts the drive. When no bot serves the project yet, the
+command starts the bot once if the project has a `QUESTIONS.md`, and otherwise shows how to run the
+drive from a normal shell. A request does not start a drive at once.
 
 Each thread name starts with the project's slug. When the manager deletes an answered item from the
 board, the bot posts "Qn is closed" in its thread, archives it, and deletes the thread
