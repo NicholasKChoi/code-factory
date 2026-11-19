@@ -13,8 +13,6 @@
   with the full `drive-loop.sh` (and `question-bot.sh start`) commands cannot fit, it prints a shorter
   form without the path that says the request waits and the path is too long to print.
 
-- `control.py file` with `driveOnAnswer: true` now exits 1 naming the step (`create state dir for drive
-  request`) when the per-user state dir cannot be created, instead of printing a traceback.
 - `scripts/checks-evidence.sh` no longer takes the `babysit` argument and never exits 3: its usage
   is `<host/owner/repo> <pr> <recorded-head> <project-dir> [bound-seconds]`, and with no logged
   GREEN at a current head equal to the recorded head it always runs `ci-wait.sh` under the bound.
