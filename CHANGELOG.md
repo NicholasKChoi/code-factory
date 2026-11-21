@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `bot/run.py` treats an empty `XDG_STATE_HOME` as unset, like `board.state_dir` and the shell scripts.
+  Before, an empty value made the bot write its thread files and `drive-loop.log` into a relative
+  `code-factory` dir in its working directory while the heartbeat, drive requests, and locks used the
+  per-user dir.
+
 - `scripts/serve.sh` keeps its pid and log files in the per-user state dir
   (`${XDG_STATE_HOME:-~/.local/state}/code-factory/serve`) instead of under `TMPDIR`, so `status` and
   `stop` see a server that a session with a different TMPDIR (sandboxed or not) started.

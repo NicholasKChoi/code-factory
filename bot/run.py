@@ -33,7 +33,7 @@ from discord_transport import DiscordTransport, Router
 from sync import Sync
 
 ENV_DEFAULT = "~/.config/code-factory/discord.env"
-STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME", "~/.local/state"), "code-factory")
+STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME") or "~/.local/state", "code-factory")
 log = logging.getLogger("code-factory-bot")
 DRIVE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "drive-loop.sh")
 DISCOVERY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "discovery.sh")
