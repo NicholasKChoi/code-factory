@@ -57,3 +57,27 @@ Discord or from an interactive session, without opening the repo (GitHub issues 
 
 - `/drive` must go through `scripts/lock.sh`; two managers on one project is a defect.
 - The bot answers only the configured owner, as the other slash commands do.
+
+## M3: A drive loop that runs lean and schedules discovery itself
+
+**Outcome:** a drive loop can run headless with only the code-factory plugin loaded and a bounded pass
+context, and runs discovery once per loop start without it preempting ticket work (GitHub issues #132,
+#153).
+
+### Exit criteria
+
+| id | criterion | kind | covered by | status |
+|----|-----------|------|------------|--------|
+| M3.1 | `scripts/drive-loop.sh` runs each pass with only the code-factory plugin (no MCP servers) and ends a pass that passes a configured context cap, logging the cap hit | code | | |
+| M3.2 | A drive loop runs discovery once at loop start (under the manager lock, per `REPO.md` `discovery` intervals) and `scripts/next.sh` no longer picks `discover` ahead of ticket work in a drive | code | | |
+| M3.3 | `bot/run.py` `discovery_loop` and `drive-loop.sh` agree on one owner of discovery scheduling, with no double run on a bot-started loop | code | | |
+
+### Delivery sequence
+
+1. Plugin-only, capped pass in `drive-loop.sh`.
+2. Discovery scheduling moved to loop start, then the bot's `discovery_loop` aligned.
+
+### Safety and contracts
+
+- Discovery must take the manager lock; two managers on one project is a defect.
+- A pass that hits the context cap ends cleanly: state stays in files, the next pass resumes.

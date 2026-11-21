@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q132
+next: Q133
 
 ## Q120: Run the M2 retro
 kind: handoff
@@ -95,6 +95,7 @@ kind: handoff
 blocks: ENG-117 (lock.sh wait blocks until the manager lock is free)
 options: A) Restore it (rework): the next pass does a text-only rework | B) Accept as is: merge #170 by hand
 recommendation: A: the ticket criterion says all three statements agree
+thread: 1573812388480819280
 
 PR #170 (ENG-117, lock.sh wait) passed every gate and CI is green, but the simplify trim removed the Load state sentence in commands/manage.md that names the wait offer as a Question board exception, which the ticket requires. Not auto-merged. Restoring it needs a text-only rework and a tech-lead update push.
 
@@ -105,7 +106,22 @@ kind: handoff
 blocks: ENG-119 (Point Re-spec route at the docs item step)
 options: A) Rebase rework next pass | B) Resolve the conflict by hand
 recommendation: A: a rebase rework resolves the CHANGELOG conflict
+thread: 1573812393505726684
 
 PR #172 (ENG-119) is green but conflicts with main after #171 merged (likely CHANGELOG.md). Not auto-merged.
+
+### Answer
+
+## Q132: Confirm M3 exit criteria (drive loop plugin-only, capped, discovery at start)?
+kind: confirmation
+blocks: M3 (A drive loop that runs lean and schedules discovery itself)
+options: A) Confirm | B) Change: reply with edits
+recommendation: A: criteria drawn from #153 and #132, sized to the question budget
+priority: high
+thread: 1573812548569141463
+
+Confirm M3 exit criteria (drive loop: plugin-only passes with a context cap, discovery once per loop start).
+- M3.1 plugin-only capped pass; M3.2 discovery at loop start, not a next.sh pick; M3.3 one owner of discovery scheduling (bot vs loop)
+- Took backlog #153 and #132; left #50 and #87 for M4.
 
 ### Answer

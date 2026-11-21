@@ -11,5 +11,12 @@
     "lastRun": "2026-11-16",
     "sha": "5c8d7d4"
   },
-  "lastBaseSha": "80aabff84c5ac9fce1c36c15cb582207a166f075"
+  "lastBaseSha": "80aabff84c5ac9fce1c36c15cb582207a166f075",
+  "milestone": {
+    "id": "M3",
+    "step": "0 criteria",
+    "waiting": [
+      "Q132"
+    ]
+  }
 }
