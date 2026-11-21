@@ -1,5 +1,7 @@
 import asyncio
 import contextlib
+import functools
+import inspect
 import json
 import os
 import shutil
@@ -571,6 +573,12 @@ class StartupTest(unittest.IsolatedAsyncioTestCase):
 
 @unittest.skipIf(discord is None, "discord.py not installed")
 class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
+    def __init__(self, methodName="runTest"):
+        super().__init__(methodName)
+        body = getattr(self, methodName)
+        if inspect.iscoroutinefunction(body):
+            setattr(self, methodName, self.quiescent(body))
+
     def setUp(self):
         self.dir = tempfile.mkdtemp()
         env = mock.patch.dict(os.environ, XDG_STATE_HOME=os.path.join(self.dir, "xdg"))
@@ -578,7 +586,7 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(env.stop)
         stub = os.path.join(self.dir, "drive.sh")
         with open(stub, "w") as f:
-            f.write(f'echo "$@" >> {os.path.join(self.dir, "called")}\n')
+            f.write(f'sleep 0.3\necho "$@" >> {os.path.join(self.dir, "called")}\n')
         self.saved = run.DRIVE, run.STATE_DIR
         run.DRIVE, run.STATE_DIR = stub, self.dir
         self.starts, self.sweeps, self.alive_fails, self.fail_start = [], 0, False, set()
@@ -586,10 +594,36 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
         patch = mock.patch.multiple(run, start_drive=self.start_drive, write_alive=self.write_alive)
         patch.start()
         self.addCleanup(patch.stop)
-        self.loop = None
+        self.loop, self.procs = None, []
+        real_exec = asyncio.create_subprocess_exec
+
+        async def spawn(*args, **kwargs):
+            proc = await real_exec(*args, **kwargs)
+            self.procs.append(proc)
+            return proc
+        spawn_patch = mock.patch.object(asyncio, "create_subprocess_exec", spawn)
+        spawn_patch.start()
+        self.addCleanup(spawn_patch.stop)
+
+    def quiescent(self, body):
+        """Wraps an async test body so the loop is stopped and every spawned drive has exited in the
+        body's own event-loop run; a later turn would sweep again and spawn more."""
+        @functools.wraps(body)
+        async def wrapped(*args, **kwargs):
+            try:
+                return await body(*args, **kwargs)
+            finally:
+                await self.stop_loop()
+                await asyncio.wait_for(asyncio.gather(*(p.wait() for p in self.procs)), 10)
+        return wrapped
 
     async def asyncTearDown(self):
-        await self.stop_loop()
+        running = [p.pid for p in self.procs if p.returncode is None]
+        self.assertEqual(running, [], "a spawned drive is still running")
+        self.assertIsNone(self.loop, "the request loop outlived the test body")
+        sweeps = self.sweeps
+        await asyncio.sleep(0.05)
+        self.assertEqual(self.sweeps, sweeps, "the loop swept after the body")
 
     def tearDown(self):
         run.DRIVE, run.STATE_DIR = self.saved
