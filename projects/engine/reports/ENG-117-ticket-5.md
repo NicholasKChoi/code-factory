@@ -1,0 +1,3 @@
+# ENG-117 ticket 5 (re-spec 2)
+
+File: tickets/ENG-117-lock-sh-wait.md. Folded in spec-gate-4: manage.md wait offer follows Question board (board post when questionBoard is true, except retro asks in session; no lock held); sleep before final attempt is min(poll interval, time remaining); status/phase criterion is "finish while the waiter is still blocked"; child stderr passes through on a successful wait; child-error test uses manager.mutex as a directory. Appended Re-spec 2, tagged changed criteria (respec 2). ticket-lint: no errors or warnings. No open questions, no diagram changes, no overlap.
