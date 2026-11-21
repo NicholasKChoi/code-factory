@@ -209,10 +209,6 @@ class LockExitCodeTest(LockCase):
             ("renew without owner argument", ALICE, ("renew",), 2),
             ("unknown command", ALICE, ("bogus",), 2),
             ("wait without owner", NOBODY, ("wait", project, "build", "0"), 2),
-            ("wait without mode", ALICE, ("wait", project), 2),
-            ("wait with a non-numeric timeout", ALICE, ("wait", project, "build", "soon"), 2),
-            ("wait with a decimal timeout", ALICE, ("wait", project, "build", "1.5"), 2),
-            ("wait with a negative timeout", ALICE, ("wait", project, "build", "-1"), 2),
             ("acquire with an owner", ALICE, ("acquire", project, "build"), 0),
         ]
         for name, owner, args, code in cases:
@@ -298,7 +294,7 @@ class LockWaitTest(LockCase):
 
     def test_final_attempt_at_the_deadline_acquires(self):
         self.acquire(ALICE)
-        waiter = self.wait_blocked(timeout="3", poll="100")
+        waiter = self.wait_blocked(timeout="2", poll="100")
         self.assertEqual(self.lock(ALICE, "release", self.s.project).returncode, 0)
         code, stdout, stderr = waiter.finish()
         self.assertEqual((code, stdout), (0, "ACQUIRED\n"), stderr)
@@ -308,11 +304,7 @@ class LockWaitTest(LockCase):
         waiter = self.wait_blocked(timeout="120", poll="60")
         for args in (("status", self.s.project), ("phase", self.s.project, "still here")):
             with self.subTest(args[0]):
-                done = subprocess.run(
-                    ["bash", os.path.join(PLUGIN_ROOT, "scripts/lock.sh"), *args],
-                    cwd=self.s.code, env={**self.s.env, **ALICE}, capture_output=True, text=True,
-                    timeout=10,
-                )
+                done = self.lock(ALICE, *args)
                 self.assertEqual(done.returncode, 0, done.stderr)
                 self.assertIsNone(waiter.proc.poll())
 

@@ -152,8 +152,7 @@ follow-ups it prints that need no owner (show the owner the rest), and commit
 Read `REPO.md`, `CONTEXT.md`, `INVARIANTS.md` (both in `$FACTORY_DIR`), `PROJECT.md`, `MILESTONES.md`,
 `TASK-GRAPH.md`, and `checkpoint.json`. When `PROJECT.md` `questionBoard` is true, every owner question in every mode
 but `retro` goes on the Discord board, never in an `AskUserQuestion` poll, even when the owner is in this
-session (Question board). The one other exception is the offer to wait on a held lock (Manager
-lock), asked in the session. Re-read `TASK-GRAPH.md` before every decision. Only you write it; agents report a
+session (Question board). Re-read `TASK-GRAPH.md` before every decision. Only you write it; agents report a
 status and you set it. Read the active
 milestone's `design/<milestone>.md` only when routing a design question.
 
