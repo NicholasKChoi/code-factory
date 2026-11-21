@@ -8,6 +8,9 @@
   `CODE_FACTORY_SERVE_DIR` still overrides it. When the dir cannot be created, `serve.sh` exits 1
   with a message and does not fall back to another dir. Servers an older `serve.sh` started under
   `${TMPDIR:-/tmp}/code-factory-serve` are not found; stop them by hand.
+- `docs/guide.md` Flow now has a "Files behind the boxes" table naming the command, pipeline, agent,
+  and script files each box runs, a note on `run.sh` and `serve.sh`, and a table of every `bot/`
+  module with its role. Docs only.
 
 - `bot/board.py` keeps its QUESTIONS.md and BACKLOG.md lock files in the per-user state dir
   (`${XDG_STATE_HOME:-~/.local/state}/code-factory`) instead of the system temp dir, so the bot and a
