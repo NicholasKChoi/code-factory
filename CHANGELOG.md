@@ -4,6 +4,11 @@
 
 - `RequestLoopTest` stops its request loop and waits for every drive it spawned before the test body ends, so
   `tearDown` no longer races a sweep or a detached drive over the temp dir (a rare `Directory not empty` in CI).
+- `commands/manage.md` Re-spec route now tells the manager to file a Bug re-spec report's
+  `## Proposed docs item` as `pipelines/standalone.md` `## ticket` says, for a SendMessage continuation
+  and a relaunch alike. Before, only the standalone `ticket` stage said so, so a manager that followed
+  just the Re-spec route after a gate bounce could skip the filing.
+
 - `bot/run.py` treats an empty `XDG_STATE_HOME` as unset, like `board.state_dir` and the shell scripts.
   Before, an empty value made the bot write its thread files and `drive-loop.log` into a relative
   `code-factory` dir in its working directory while the heartbeat, drive requests, and locks used the
