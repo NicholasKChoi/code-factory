@@ -30,8 +30,12 @@ class SpecLintTest(ScratchCase):
             f.write(REPO_MD)
 
     def lint(self, scope="- `src/util.py`: edit", risk="standard", loc="1", deps="none",
-             criteria="- [ ] one", questions="none", graph=None):
+             criteria="- [ ] one", questions="none", graph=None, typ=None, context=None, spec=True):
         text = TICKET.format(inv="none", scope=scope)
+        if typ:
+            text = text.replace("**Type**: Chore", f"**Type**: {typ}")
+        if context is not None:
+            text = text.replace("## Context\n\nc\n", f"## Context\n\n{context}\n")
         text = (text.replace("**Risk**: standard", f"**Risk**: {risk}")
                 .replace("**LOC estimate**: 1", f"**LOC estimate**: {loc}")
                 .replace("**Depends on**: none", f"**Depends on**: {deps}")
@@ -41,9 +45,41 @@ class SpecLintTest(ScratchCase):
         with open(path, "w") as f:
             f.write(text)
         args = ["--graph", graph] if graph else []
-        done = subprocess.run([sys.executable, SCRIPT, *args, "--spec", self.s.code, "origin/main", path],
+        if spec:
+            args += ["--spec", self.s.code, "origin/main"]
+        done = subprocess.run([sys.executable, SCRIPT, *args, path],
                               capture_output=True, text=True, timeout=60)
         return done.returncode, done.stdout
+
+    def test_bug_without_docs_line_warns_and_other_types_do_not(self):
+        code, out = self.lint(typ="Bug", context="c")
+        self.assertEqual(code, 0)
+        self.assertIn("warning: docs:", out)
+        for typ in ("Feature", "Chore", "Docs"):
+            with self.subTest(typ=typ):
+                self.assertNotIn(" docs:", self.lint(typ=typ, context="c")[1])
+
+    def test_bug_docs_line_with_present_doc_is_clean(self):
+        self.assertEqual(self.lint(typ="Bug", context="c\n\nDocs: `docs/guide.md` Flow"), (0, ""))
+
+    def test_docs_none_needs_text_after_none(self):
+        for text, warns in (("Docs: none", True), ("Docs:   none   ", True),
+                            ("Docs: none, file a docs item", False), ("Docs: none `Document the lock`", False)):
+            with self.subTest(text=text):
+                code, out = self.lint(typ="Bug", context=f"c\n\n{text}")
+                self.assertEqual(code, 0)
+                self.assertEqual("warning: docs:" in out, warns, out)
+
+    def test_docs_line_path_missing_at_ref_errors_only_with_spec(self):
+        context = "c\n\nDocs: `docs/gone.md` Flow"
+        code, out = self.lint(typ="Bug", context=context)
+        self.assertEqual(code, 1)
+        self.assertIn("docs: `docs/gone.md`", out)
+        self.assertEqual(self.lint(typ="Bug", context=context, spec=False), (0, ""))
+
+    def test_docs_line_skips_headings_phrases_and_item_titles(self):
+        context = "c\n\nDocs: `docs/guide.md` `## Flow`, `Lock lease section`, `Document the lock`, `Flow`"
+        self.assertEqual(self.lint(typ="Bug", context=context), (0, ""))
 
     def test_clean_ticket_passes(self):
         self.assertEqual(self.lint(), (0, ""))

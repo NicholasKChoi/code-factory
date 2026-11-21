@@ -10,6 +10,11 @@
 - `bot/board.py` now prints one line on stderr (`<command> failed: <error naming the path>`) and exits 1
   when a command hits an `OSError`, such as an unusable state dir for the lock or an unreadable board
   file, instead of a Python traceback. The write is still refused: no fallback dir, no unlocked write.
+- A Bug ticket now ends its Context with a `Docs:` line linking the docs section(s) that cover the
+  broken feature, or `Docs: none` plus a docs item to file. The ticket agent reports that item under
+  `## Proposed docs item`, and the standalone ticket stage (also for the debug CONFIRMED launch) files
+  it as a `(docs)` BACKLOG.md bullet. `scripts/ticket-lint.py` warns on a Bug with no `Docs:` line or a
+  bare `Docs: none`, and with `--spec` errors on a `Docs:` doc path that is not at the ref.
 - `scripts/serve.sh` keeps its pid and log files in the per-user state dir
   (`${XDG_STATE_HOME:-~/.local/state}/code-factory/serve`) instead of under `TMPDIR`, so `status` and
   `stop` see a server that a session with a different TMPDIR (sandboxed or not) started.

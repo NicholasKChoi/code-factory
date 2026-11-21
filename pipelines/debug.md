@@ -26,7 +26,8 @@ answered, and otherwise `debug <item>` for the first `(debug)` item.
    for a new bug, and every `repro` answer since the last pass with its `Attached:` paths. Delete
    each answered item once passed (manage.md Question board). Route the verdict:
    - **CONFIRMED**: launch `code-factory:ticket` (Type Bug, Milestone `none`, Source the RCA path),
-     then add the standalone row (`$G add ... milestone=none criteria=none status=draft`) and
+     then file its report's `## Proposed docs item` as `pipelines/standalone.md` `## ticket` says,
+     add the standalone row (`$G add ... milestone=none criteria=none status=draft`) and
      spec-gate as usual. Delete the diagnostic branch (`bash ${CLAUDE_PLUGIN_ROOT}/scripts/push.sh <debug/<id> task checkout path> --delete debug/<id>`, then
      `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" debug/<id>`, which removes
      its task checkout and with it the local branch; its preview goes with it) and write the ticket
