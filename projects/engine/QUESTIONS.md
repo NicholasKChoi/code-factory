@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q133
+next: Q134
 
 ## Q120: Run the M2 retro
 kind: handoff
@@ -123,5 +123,17 @@ thread: 1573812548569141463
 Confirm M3 exit criteria (drive loop: plugin-only passes with a context cap, discovery once per loop start).
 - M3.1 plugin-only capped pass; M3.2 discovery at loop start, not a next.sh pick; M3.3 one owner of discovery scheduling (bot vs loop)
 - Took backlog #153 and #132; left #50 and #87 for M4.
+
+### Answer
+
+## Q133: Restart code-factory-bot.service from a normal shell?
+kind: handoff
+blocks: none
+options: A) Done | B) Not now
+priority: low
+
+The question bot runs as a systemd service this session cannot restart, so it may run stale bot/ code.
+- Run in a normal shell: systemctl --user restart code-factory-bot.service
+- Nothing else waits on it; the board keeps working meanwhile.
 
 ### Answer
