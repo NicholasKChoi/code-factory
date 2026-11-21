@@ -230,9 +230,15 @@ class File(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.dir)
 
-    def run_cli(self, *args, stdin=""):
+    def run_cli(self, *args, stdin="", env=None):
         return subprocess.run([sys.executable, SCRIPT, self.path, *args], input=stdin,
-                              capture_output=True, text=True)
+                              capture_output=True, text=True, env=env)
+
+    def assert_one_line_error(self, r, path):
+        lines = r.stderr.splitlines()
+        self.assertEqual((r.returncode, r.stdout, len(lines)), (1, "", 1), r.stderr)
+        self.assertIn(path, lines[0])
+        self.assertNotIn("Traceback", r.stderr)
 
     def test_noop_update_leaves_file_alone(self):
         before = os.stat(self.path).st_mtime_ns
@@ -273,6 +279,28 @@ class File(unittest.TestCase):
         self.assertEqual(self.run_cli("set", "Q6", "nokey").returncode, 1)
         self.assertEqual(self.run_cli("answer", "Q6", "discord", stdin="  ").returncode, 1)
         self.assertEqual(self.run_cli("bogus").returncode, 1)
+
+    def test_cli_write_with_unusable_state_dir_prints_one_line(self):
+        blocker = os.path.join(self.dir, "not-a-dir")
+        with open(blocker, "w") as f:
+            f.write("x")
+        env = {**os.environ, "XDG_STATE_HOME": blocker}
+        before = read(self.path)
+        for args in (["add", "question=Q?"], ["set", "Q6", "thread=1"],
+                     ["answer", "Q6", "discord"], ["delete", "Q6"]):
+            with self.subTest(cmd=args[0]):
+                r = self.run_cli(*args, stdin="text\n", env=env)
+                self.assert_one_line_error(r, blocker)
+                self.assertEqual(read(self.path), before)
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root reads any file")
+    def test_cli_read_of_unreadable_board_prints_one_line(self):
+        os.chmod(self.path, 0)
+        for cmd in ("list", "free"):
+            with self.subTest(cmd=cmd):
+                self.assert_one_line_error(self.run_cli(cmd), self.path)
+        r = self.run_cli("get", "Q6")
+        self.assert_one_line_error(r, self.path)
 
 
 if __name__ == "__main__":

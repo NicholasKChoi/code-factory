@@ -390,6 +390,9 @@ def main(argv):
     except ValueError as e:
         print(e, file=sys.stderr)
         return 1
+    except OSError as e:
+        print(f"{cmd} failed: {e}", file=sys.stderr)
+        return 1
     return 0
 
 
