@@ -9,11 +9,12 @@
 #   serve.sh stop <port>     Kills the process group started for <port>; confirms the port is free.
 #   serve.sh status <port>   Prints running or stopped.
 #
-# $STATE is ${CODE_FACTORY_SERVE_DIR:-${TMPDIR:-/tmp}/code-factory-serve}.
+# $STATE is ${CODE_FACTORY_SERVE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/code-factory/serve}, the
+# per-user dir, so sessions with different TMPDIRs see the same servers.
 set -euo pipefail
 
-state=${CODE_FACTORY_SERVE_DIR:-${TMPDIR:-/tmp}/code-factory-serve}
-mkdir -p "$state"
+state=${CODE_FACTORY_SERVE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/code-factory/serve}
+mkdir -p "$state" || { echo "serve.sh: cannot create state dir $state" >&2; exit 1; }
 here=$(cd "$(dirname "$0")" && pwd)
 
 listening() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
