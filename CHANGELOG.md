@@ -7,6 +7,9 @@
   `code-factory` dir in its working directory while the heartbeat, drive requests, and locks used the
   per-user dir.
 
+- `bot/board.py` now prints one line on stderr (`<command> failed: <error naming the path>`) and exits 1
+  when a command hits an `OSError`, such as an unusable state dir for the lock or an unreadable board
+  file, instead of a Python traceback. The write is still refused: no fallback dir, no unlocked write.
 - `scripts/serve.sh` keeps its pid and log files in the per-user state dir
   (`${XDG_STATE_HOME:-~/.local/state}/code-factory/serve`) instead of under `TMPDIR`, so `status` and
   `stop` see a server that a session with a different TMPDIR (sandboxed or not) started.
