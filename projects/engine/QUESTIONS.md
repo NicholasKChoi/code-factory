@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q130
+next: Q132
 
 ## Q120: Run the M2 retro
 kind: handoff
@@ -87,5 +87,25 @@ recommendation: A: harmless but holds port 56017
 thread: 1573792621338304552
 
 A stray python3 http.server (PID 9255, port 56017, cwd a deleted /tmp/cf-acceptance dir) leaked from an ENG-112 implementer test run. Agents' kill was denied. Run `kill 9255` from a normal shell after checking it is that process. Nothing waits on it.
+
+### Answer
+
+## Q130: Restore the Load state sentence on #170 (ENG-117), or accept it as is?
+kind: handoff
+blocks: ENG-117 (lock.sh wait blocks until the manager lock is free)
+options: A) Restore it (rework): the next pass does a text-only rework | B) Accept as is: merge #170 by hand
+recommendation: A: the ticket criterion says all three statements agree
+
+PR #170 (ENG-117, lock.sh wait) passed every gate and CI is green, but the simplify trim removed the Load state sentence in commands/manage.md that names the wait offer as a Question board exception, which the ticket requires. Not auto-merged. Restoring it needs a text-only rework and a tech-lead update push.
+
+### Answer
+
+## Q131: Rebase #172 (ENG-119) onto main?
+kind: handoff
+blocks: ENG-119 (Point Re-spec route at the docs item step)
+options: A) Rebase rework next pass | B) Resolve the conflict by hand
+recommendation: A: a rebase rework resolves the CHANGELOG conflict
+
+PR #172 (ENG-119) is green but conflicts with main after #171 merged (likely CHANGELOG.md). Not auto-merged.
 
 ### Answer
