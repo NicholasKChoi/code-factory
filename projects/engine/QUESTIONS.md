@@ -131,6 +131,7 @@ kind: handoff
 blocks: none
 options: A) Done | B) Not now
 priority: low
+thread: 1573834804116590662
 
 The question bot runs as a systemd service this session cannot restart, so it may run stale bot/ code.
 - Run in a normal shell: systemctl --user restart code-factory-bot.service
