@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q128
+next: Q129
 
 ## Q120: Run the M2 retro
 kind: handoff
@@ -84,7 +84,21 @@ kind: handoff
 blocks: none
 options: A) Done | B) Not now
 recommendation: A: harmless but holds port 56017
+thread: 1573792621338304552
 
 A stray python3 http.server (PID 9255, port 56017, cwd a deleted /tmp/cf-acceptance dir) leaked from an ENG-112 implementer test run. Agents' kill was denied. Run `kill 9255` from a normal shell after checking it is that process. Nothing waits on it.
+
+### Answer
+
+## Q128: Triage: flaky test_discord request-vanishes tearDown rmtree
+kind: decision
+blocks: backlog
+options: A) standalone bug: fix the flake (low priority) | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
+recommendation: A: a flaky test is wrong behavior with a plain cause (thread outlives test); Priority low
+priority: low
+thread: 1573792876670885939
+
+Triage a BACKLOG item: bot/tests/test_discord.py RequestLoopTest.test_a_request_that_vanishes_before_the_remove_starts_nothing flaked in tearDown (shutil.rmtree: Directory not empty) on PR #166 CI, passed on rerun. Source: babysitter pr-166.
+- Test-only flake; no product behavior wrong, cause is likely a background thread still writing into the temp dir at teardown.
 
 ### Answer
