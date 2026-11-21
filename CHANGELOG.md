@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `scripts/serve.sh` keeps its pid and log files in the per-user state dir
+  (`${XDG_STATE_HOME:-~/.local/state}/code-factory/serve`) instead of under `TMPDIR`, so `status` and
+  `stop` see a server that a session with a different TMPDIR (sandboxed or not) started.
+  `CODE_FACTORY_SERVE_DIR` still overrides it. When the dir cannot be created, `serve.sh` exits 1
+  with a message and does not fall back to another dir. Servers an older `serve.sh` started under
+  `${TMPDIR:-/tmp}/code-factory-serve` are not found; stop them by hand.
+
 - `bot/board.py` keeps its QUESTIONS.md and BACKLOG.md lock files in the per-user state dir
   (`${XDG_STATE_HOME:-~/.local/state}/code-factory`) instead of the system temp dir, so the bot and a
   sandboxed session with a different TMPDIR take the same lock and a concurrent edit can no longer
