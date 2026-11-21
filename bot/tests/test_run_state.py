@@ -37,9 +37,7 @@ class RunStateDirTest(unittest.TestCase):
         for name, env, want in cases:
             with self.subTest(name):
                 self.assertEqual(self.run_state_dir({"HOME": home, **env}), want)
-                with mock.patch.dict(os.environ, {"HOME": home, **env}):
-                    if not env:
-                        os.environ.pop("XDG_STATE_HOME", None)
+                with mock.patch.dict(os.environ, {"HOME": home, **env}, clear=True):
                     self.assertEqual(intake.state_dir(), want)
 
 
