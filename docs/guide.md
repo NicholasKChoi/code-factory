@@ -292,8 +292,10 @@ so discovery keeps running with no terminal open. The bot also starts a drive at
 ### Manager locks and the footer label
 
 One manager runs per project. `scripts/lock.sh` holds a lease lock for it, with the subcommands
-`acquire`, `phase`, `release`, `status`, `renew`, and `end`. `/code-factory:manage` takes the lock in
-every mode but `status`, and `drive-loop.sh` holds it across its passes.
+`acquire`, `wait`, `phase`, `release`, `status`, `renew`, and `end`. `/code-factory:manage` takes the
+lock in every mode but `status`, and `drive-loop.sh` holds it across its passes. `wait` lets an
+interactive run that finds the lock held wait for it to free up, instead of stopping, when the owner
+chooses to.
 
 `/code-factory:managers` (`commands/managers.md`) prints one row per live lock: slug, repo, kind
 (`interactive` or `drive`), mode, phase, when it started, and how long since its last update. Locks

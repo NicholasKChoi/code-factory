@@ -8,6 +8,14 @@
   `## Proposed docs item` as `pipelines/standalone.md` `## ticket` says, for a SendMessage continuation
   and a relaunch alike. Before, only the standalone `ticket` stage said so, so a manager that followed
   just the Re-spec route after a gate bounce could skip the filing.
+- `scripts/lock.sh wait <PROJECT_DIR> <mode> [timeout-seconds]` acquires the manager lock like
+  `acquire`, but on a live holder retries until the holder releases or its lease lapses (default
+  timeout 300 seconds, attempts every `CODE_FACTORY_LOCK_POLL` seconds, default 5). It prints
+  `ACQUIRED` (exit 0), or the last `HELD <holder>` line (exit 3) on timeout; any other `acquire` exit
+  stops it with that code. Each attempt is a separate `lock.sh acquire` run, so no lock is held
+  between attempts. `commands/manage.md` Manager lock now offers the owner of an interactive session
+  that gets `HELD` a choice to wait, asked in the session in every mode, as a stated exception to
+  Question board; a `claude -p` pass still ends with `blocked: manager lock held`.
 
 - `bot/run.py` treats an empty `XDG_STATE_HOME` as unset, like `board.state_dir` and the shell scripts.
   Before, an empty value made the bot write its thread files and `drive-loop.log` into a relative

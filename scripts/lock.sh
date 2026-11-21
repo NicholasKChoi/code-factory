@@ -6,6 +6,15 @@
 #       Prints "ACQUIRED" (exit 0), or "HELD <holder summary>" (exit 3) when another live manager
 #       holds it. --force takes it over from a live holder (only when the owner says so).
 #       Re-acquiring a lock you already hold just updates the mode.
+#   lock.sh wait <PROJECT_DIR> <mode> [timeout-seconds]
+#       acquire that retries while another live manager holds the lock, until it is released or
+#       its lease lapses, then prints "ACQUIRED" (exit 0). Each attempt is a separate
+#       `lock.sh acquire` run, and the sleeps between attempts hold no lock. The timeout is whole
+#       seconds (default 300); at the deadline it makes one last attempt, then prints that
+#       attempt's "HELD <holder summary>" line (exit 3). The first refusal prints one stderr line
+#       naming the holder. Any other acquire exit stops the wait at once with that exit code.
+#       Bad arguments exit 2. $CODE_FACTORY_LOCK_POLL sets the seconds between attempts
+#       (positive integer, default 5).
 #   lock.sh phase <PROJECT_DIR> <text>   Records the current phase. Exit 3 if you do not hold it.
 #   lock.sh release <PROJECT_DIR>        Drops the lock if you hold it (or its lease ran out).
 #   lock.sh status [<PROJECT_DIR>]       Prints one JSON line per live lock (all projects, or one).
@@ -33,6 +42,47 @@ kind=interactive
 
 cmd=${1:-}
 shift || true
+
+if [[ $cmd == wait ]]; then
+  wait_usage() {
+    echo "usage: lock.sh wait <PROJECT_DIR> <mode> [timeout-seconds]" >&2
+    exit 2
+  }
+  [[ $# -ge 2 && $# -le 3 && -n $1 && -n $2 ]] || wait_usage
+  timeout=${3:-300}
+  [[ $timeout =~ ^[0-9]+$ ]] || wait_usage
+  poll=${CODE_FACTORY_LOCK_POLL:-5}
+  if ! [[ $poll =~ ^[0-9]+$ ]] || (( 10#$poll < 1 )); then
+    echo "lock.sh: CODE_FACTORY_LOCK_POLL must be a positive integer, got '$poll'" >&2
+    exit 2
+  fi
+  timeout=$((10#$timeout)) poll=$((10#$poll))
+  # Microseconds (bash 5): a whole-second clock like $SECONDS ticks at wall-second boundaries,
+  # which can end the wait almost a second early.
+  usec() { echo "${EPOCHREALTIME//[!0-9]/}"; }
+  deadline=$(( $(usec) + timeout * 1000000 ))
+  first=1
+  while :; do
+    if out=$(bash "${BASH_SOURCE[0]}" acquire "$1" "$2"); then
+      printf '%s\n' "$out"
+      exit 0
+    else
+      rc=$?
+    fi
+    (( rc == 3 )) || exit "$rc"
+    if (( first )); then
+      echo "lock.sh: waiting up to ${timeout}s for the manager lock: ${out#HELD }" >&2
+      first=0
+    fi
+    left=$(( deadline - $(usec) ))
+    if (( left <= 0 )); then
+      printf '%s\n' "$out"
+      exit 3
+    fi
+    nap=$(( poll * 1000000 < left ? poll * 1000000 : left ))
+    sleep "$(( nap / 1000000 )).$(printf '%06d' $(( nap % 1000000 )))"
+  done
+fi
 
 repo=""
 if [[ $cmd == acquire && -n ${1:-} ]]; then
@@ -155,6 +205,6 @@ elif cmd == "status":
         if live(lock):
             print(json.dumps(lock))
 else:
-    print("usage: lock.sh acquire|phase|release|status|renew|end ...", file=sys.stderr)
+    print("usage: lock.sh acquire|wait|phase|release|status|renew|end ...", file=sys.stderr)
     sys.exit(2)
 PY

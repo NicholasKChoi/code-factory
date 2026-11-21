@@ -110,14 +110,26 @@ whole loop:
 ```bash
 L="bash ${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh"
 $L acquire $PROJECT_DIR <mode>
+$L wait $PROJECT_DIR <mode>      # only after HELD, when the owner chose to wait (below)
 ```
 
 - `ACQUIRED`: go on. Re-acquiring a lock this session holds is fine.
 - `HELD <holder>`: another manager is working on this project. Do nothing else: tell the user who
-  holds it (the printed holder, mode, phase, and time) and stop. Under `claude -p`, end with
-  `blocked: manager lock held`. Pass `--force` only when the owner says the other manager is gone.
+  holds it (the printed holder, mode, phase, and time). Under `claude -p`, stop and end with
+  `blocked: manager lock held`. In an interactive session, offer the owner a choice: wait for the
+  lock, take it over with `--force`, or stop. Pass `--force` only when the owner says the other
+  manager is gone.
   The lock is a lease the plugin's hooks renew while the holding session is open; it frees itself
   within a minute of that session ending.
+- The wait offer is asked in this session (`AskUserQuestion`, or chat) in every mode, whatever
+  `questionBoard` says, and is never a board item. This is a deliberate exception to Question board:
+  no lock is held, nothing has been read or written yet (so `questionBoard` is still unread), and a
+  board answer would arrive after the session that could act on it is gone.
+- To wait, run `$L wait $PROJECT_DIR <mode>` with no timeout argument, so the script's default of
+  300 seconds applies, and set the Bash call's own timeout above it (360000 ms). It retries until the
+  holder releases or its lease lapses. `ACQUIRED`: go on as for `acquire`. `HELD <holder>` (exit 3,
+  the wait timed out): stop as for `HELD`. Any other non-zero exit: tell the user the script's error
+  output and stop.
 - `phase` printing `NOT HELD` with no holder means this session's lease lapsed (the machine slept);
   acquire again. With a holder, another manager took over: stop as for `HELD`.
 
@@ -140,7 +152,8 @@ follow-ups it prints that need no owner (show the owner the rest), and commit
 Read `REPO.md`, `CONTEXT.md`, `INVARIANTS.md` (both in `$FACTORY_DIR`), `PROJECT.md`, `MILESTONES.md`,
 `TASK-GRAPH.md`, and `checkpoint.json`. When `PROJECT.md` `questionBoard` is true, every owner question in every mode
 but `retro` goes on the Discord board, never in an `AskUserQuestion` poll, even when the owner is in this
-session (Question board). Re-read `TASK-GRAPH.md` before every decision. Only you write it; agents report a
+session (Question board). The one other exception is the offer to wait on a held lock (Manager
+lock), asked in the session. Re-read `TASK-GRAPH.md` before every decision. Only you write it; agents report a
 status and you set it. Read the active
 milestone's `design/<milestone>.md` only when routing a design question.
 
@@ -448,8 +461,9 @@ researched. `frame` gathers nothing; it writes the item so the owner can answer 
 Pass the source the owner would otherwise have to open: the design's options, the triage table, the
 retro proposal, the criteria. File each drafted item as written, splits included.
 
-The board is the default channel for owner questions (Question board). Only when `questionBoard` is
-false and the owner is present (an interactive session, not a `claude -p` pass), ask with
+The board is the default channel for owner questions (Question board, which names the exceptions).
+Apart from those, only when `questionBoard` is false and the owner is present (an interactive
+session, not a `claude -p` pass), ask with
 `AskUserQuestion`, as a series of polls: up to 4 questions per call, one per question, in urgency
 order. Each question stands alone: the task or milestone it blocks, why it is asked, and the research
 report path. Each option is a short label with its tradeoff as the description; the recommended
@@ -460,6 +474,8 @@ a number, free text) goes in chat instead. Route answers per Owner answers.
 
 When `PROJECT.md` `questionBoard` is true, every owner question, decision or confirmation, in every
 mode but `retro`, goes through `$PROJECT_DIR/QUESTIONS.md`, which the Discord bot mirrors to the owner's phone.
+The offer to wait on a held lock (Manager lock) is the other exception: it is asked in the session,
+since no lock is held yet and a board answer would outlive the session that could act on it.
 A poll stalls the session until answered, vanishes with it, and needs the owner at the terminal; a
 board item survives `/clear`, reaches the owner anywhere, and keeps its research beside it. Edit it only through the board script; if it is
 missing, copy `${CLAUDE_PLUGIN_ROOT}/templates/QUESTIONS.md` there and put the project title in its
