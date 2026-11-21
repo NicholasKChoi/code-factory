@@ -124,6 +124,51 @@ flowchart TD
 |-----------------------|---------------------|------------------|
 | discover, triage when confident, tickets, every gate, PRs, CI babysit, auto-merge, debug passes, milestone design and planning, state migrations that run unattended | triage, milestone criteria and design decisions, spec questions, debug repro steps, human-review stops, handoffs | init, a new project's interview, retro, upgrade when a migration cannot run unattended or `upgrade.auto` is false (and its one normal-shell step in a sandbox) |
 
+#### Files behind the boxes
+
+Paths are from the plugin root. A command or pipeline file is followed by the agents it launches
+(`agents/<name>.md`) and the scripts it calls.
+
+| Box | Runs from | Scripts it calls |
+|-----|-----------|------------------|
+| `INIT` | `commands/init.md`, then the `docs` and `standalone` scanners (`pipelines/discovery.md`) | `init-state.sh`, `locate.sh`, `state-version.sh`, `allow.sh` |
+| `NEW` | `commands/manage.md` (New project), then `pipelines/milestone.md`; `commands/new-project.md` is a deprecated alias for it | `locate.sh`, `lock.sh` |
+| `UP` | `commands/upgrade.md`, running each `migrations/NNN-*` file | `state-version.sh`, `upgrade-plan.sh`, `lock.sh`, `allow.sh`; `migrations/001-state-clone.sh` runs `migrate-state.sh` |
+| `RETRO` | `pipelines/retro.md`, `agents/retro.md` | `pr-comments.sh` |
+| `SLASH` | `bot/slash.py` | `control.py` (`file`, `drive`, `status`); `/code-factory:file` and `/code-factory:drive` (`commands/file.md`, `commands/drive.md`) call it from a session |
+| `BOARD`, `CRON`, `HAND` | the bot, `bot/run.py` (modules below); a handoff is a board item the manager files (`commands/manage.md`, Mode `drive`, Handoffs) | `question-bot.sh` starts the bot |
+| `LOOP` | `drive-loop.sh`, which starts each `claude -p` pass of `commands/manage.md` | `lock.sh`, `next.sh` |
+| `NEXT` | `commands/manage.md` (Mode `next`) | `next.sh`, which runs `discovery.sh due` |
+| `DISC` | `pipelines/discovery.md`, `agents/discovery.md` | `discovery.sh` (`due`, `record`, `uncovered`) |
+| `TRI` | `commands/manage.md` (Backlog intake, Triage) | none |
+| `SA` | `pipelines/standalone.md` and `pipelines/docs.md`: `agents/ticket.md` writes the ticket | `ticket-lint.py`, `checkout.sh` |
+| `DBG` | `pipelines/debug.md`, `agents/debugger.md` | `checkout.sh`, `push.sh` |
+| `MS` | `pipelines/milestone.md`: `agents/designer.md`, `agents/planner.md`, `agents/ticket.md` | `ticket-lint.py`, `checkout.sh` |
+| `GATES` | `agents/spec-gate.md`, `agents/implementer.md` (`agents/docs.md` for a Docs ticket), `agents/review.md`, `agents/acceptance-test.md` | `checkout.sh`, `ticket-lint.py` and `code-repo.sh` (spec-gate), `run.sh` and `serve.sh` (below) |
+| `BATCH` | the `/simplify` skill, `agents/suite.md`, `agents/tech-lead.md` (`commands/manage.md`, Batch gate) | `simplify-proof.sh`, `checkout.sh`, `graph.sh` |
+| `PR` | `agents/tech-lead.md` opens the PRs; `agents/babysitter.md`, `agents/rebase.md`, and `commands/manage.md` (Auto-merge) keep them green and merged | `pr.sh`, `push.sh`, `ci-wait.sh`, `checks-evidence.sh`, `merge.sh` (which runs `merge-message.sh`), `stale-body.sh`, `pull-main.sh` |
+
+Every script is `scripts/<name>` (`.sh` unless named `.py`). The manager also calls `fold-knowledge.sh`
+for a state dir that still holds per-project knowledge files, and `lock.sh` runs under every manager
+mode but `status`.
+
+Two scripts serve every agent rather than one box. `run.sh <dir> "<command>"` runs a `REPO.md`
+`commands.*` entry in a checkout with `commands.shellSetup` loaded, so the implementer, review, and
+suite gates call it instead of chaining setup themselves. `serve.sh` starts, checks, and stops a dev
+server for review's UI inspection (`agents/review.md`).
+
+The bot's modules, all under `bot/`:
+
+| Module | Role |
+|--------|------|
+| `run.py` | the entry point `question-bot.sh` runs: serves every registered board, starts drive loops, and keeps the `bot.alive` heartbeat |
+| `board.py` | reads and edits a project's `QUESTIONS.md`; the manager uses it as a command too |
+| `sync.py` | keeps a board and a chat transport in step: posts items, closes threads, turns replies into answers |
+| `discord_transport.py` | the Discord side: one thread per board item in one channel, and the router from a message to its board |
+| `slash.py` | the owner-only slash commands, each a call to `scripts/control.py` |
+| `intake.py` | files owner-reported work into `BACKLOG.md`, and names the per-user state paths of a drive request and the heartbeat |
+| `fake.py` | a terminal stand-in for Discord, to try the bot without a server |
+
 ### Layers
 
 | Layer | Lives in | Owns |
