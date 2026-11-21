@@ -29,6 +29,10 @@ code at <ref> (e.g. origin/main) in the git repo <code repo>:
   code-search    warning: an acceptance criterion proves something by searching a code file
                  (grep, rg, search); searches are only for doc and comment wording.
   open-question  warning: Open questions is not `none`; confirm none decides main-path behavior.
+  docs           error (Type: Bug): a backticked token on the Context's `Docs:` line that names a file
+                 is not at <ref>; headings, tokens with spaces, and extension-less tokens are skipped.
+Whether or not --spec is given, a Bug's Context needs a line starting `Docs:` (rule `docs`, warning when missing), and
+`Docs: none` needs text after `none` naming the docs item to file (a warning when it has none).
 REPO.md (--repo-md, else the one in the state dir above the ticket's projects/<slug>/tickets/) gives
 criticalPaths; without one, critical-path is skipped.
 """
@@ -209,6 +213,24 @@ def section(lines, name):
     return start + 2, body
 
 
+def spec_tokens(line):
+    """Backticked tokens of a line that may name a file, as spec_checks checks them."""
+    for tok in re.findall(r"`([^`\n]+)`", line):
+        tok = re.sub(r":[\w.-]+$", "", tok)
+        if not (" " in tok or "$" in tok or "<" in tok or "*" in tok):
+            yield tok
+
+
+def docs_line(lines):
+    """(line number, text after `Docs:`) of the Context's Docs line, or None."""
+    first, ctx = section(lines, "Context")
+    for n, l in enumerate(ctx, first or 0):
+        m = re.match(r"Docs:\s*(.*)$", l)
+        if m:
+            return n, m.group(1)
+    return None
+
+
 def spec_checks(path, lines, fields, rep, graph, spec):
     repo, ref, repo_md = spec
     first, scope = section(lines, "Scope")
@@ -216,12 +238,14 @@ def spec_checks(path, lines, fields, rep, graph, spec):
         for n, l in enumerate(scope, first):
             if "**Out of scope:**" in l:
                 break
-            for tok in re.findall(r"`([^`\n]+)`", l):
-                tok = re.sub(r":[\w.-]+$", "", tok)
-                if " " in tok or "$" in tok or "<" in tok or "*" in tok:
-                    continue
+            for tok in spec_tokens(l):
                 if missing_at(repo, ref, tok) and not re.search(r"(?i)\b(new|create|add)", l):
                     rep(path, n, "path", f"`{tok}` does not exist at {ref}; fix the path or say it is new")
+    docs = docs_line(lines) if fields.get("Type", (0, ""))[1] == "Bug" else None
+    if docs:
+        for tok in spec_tokens(docs[1]):
+            if missing_at(repo, ref, tok):
+                rep(path, docs[0], "docs", f"`{tok}` on the Docs line does not exist at {ref}")
     if "LOC estimate" in fields:
         i, v = fields["LOC estimate"]
         m = re.search(r"\d+", v.replace(",", ""))
@@ -324,6 +348,13 @@ def lint(path, rep, graph, invariants=None, spec=None):
         elif row and v != "none" and row.get("criteria", "none") in ("", "none"):
             rep(path, i, "milestone", f"the graph row covers no criterion of {v}; a ticket in a "
                 "milestone covers one, otherwise it is a standalone ticket (`none`)")
+    if typ == "Bug" and not template:
+        docs = docs_line(lines)
+        if docs is None:
+            rep(path, 1, "docs", "a Bug's Context ends with a `Docs:` line linking the docs that cover "
+                "the feature, or `Docs: none` and the docs item to file", warn=True)
+        elif re.match(r"none\b", docs[1], re.I) and not docs[1][4:].strip():
+            rep(path, docs[0], "docs", "`Docs: none` needs the docs item to file after `none`", warn=True)
     if fields.get("Invariants", (0, ""))[1] == "none" and not template:
         source = find_invariants(path, invariants)
         entries = read_invariants(source) if source else []

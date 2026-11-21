@@ -55,13 +55,25 @@ Never read the main checkout's working tree, which may be stale or hold owner ed
   (file and base SHA) and the changed prose, and review treats a missing or non-discriminating record
   as a `test` finding. A bug with any runnable code in the fix still gets the regression test. A `high` risk
   ticket is not exempt from spec-gate's "Untested hotspots" item: a prose-only fix there moves the
-  decision into code the prose calls.
+  decision into code the prose calls. Also find the docs section(s) covering the broken feature (grep
+  `docs/`, `README.md`, and the milestone design for the feature's names) and read them while
+  root-causing, so Context can say whether the docs match the intended behavior. Record them on the
+  `Docs:` line, the last line of Context (see Docs line, below).
 - When the Source is an RCA (`reports/<id>-rca.md` with Status `confirmed`), the root cause is
   done: copy its Cause, Evidence, and Ruled out into Context under `### Cause (from the RCA)`,
   `### Evidence`, and `### Ruled out`, and scope the fix from its Fix direction. Verify the cited
   `file:symbol` still exists at the base; do not re-derive the cause. A criterion names the test the
   RCA says must fail before the fix; a prose-only bug from an RCA takes the prose-only alternative in
-  the bullet above instead.
+  the bullet above instead. The RCA settles the cause, not the docs: run the same docs search as the
+  bullet above and write the `Docs:` line after the copied subsections, as the last line of Context.
+- Docs line (a Bug only; Feature, Chore, and Docs tickets omit it): `Docs:` followed by each doc path
+  that covers the broken feature, each its own backticked token, optionally followed by the section
+  heading. When no doc covers the feature, write `Docs: none` followed by the title of the proposed
+  `(docs)` BACKLOG.md item (or an existing Docs ticket id), and put the proposal in your report under
+  the heading `## Proposed docs item` (exact heading; the standalone pipeline reads it): the title,
+  the code it would describe by `file:symbol`, and the claim the doc must add. You write only the
+  ticket file and the report; never edit BACKLOG.md. The line does not count toward Context's 1-3
+  sentences.
 - When the item, bug report, or RCA the ticket comes from names a GitHub issue of the code repo, the
   ticket's `Source` carries it as `GitHub issue #<n>`, also when `Source` otherwise holds an RCA path
   or a design section. Tech-lead reads only that exact form to link the issue from the PR body.
@@ -198,6 +210,8 @@ The manager may also pass owner answers or a design change; treat them like find
    test file and the case it lists. Fold each finding in as the rule or case it shows was missing,
    not as the reviewer's replacement wording or test rows; the Write rules on dictated values and
    text apply here too.
+   A re-spec of a Bug keeps the `Docs:` line current, and reports `## Proposed docs item` when it
+   newly writes `Docs: none`.
 4. Append `## Re-spec N - <date>` (N is the count of existing Re-spec sections + 1, the same N as the
    step 3 tags) with at most three bullets: what was underspecified, what changed, and which existing
    branch work still stands. Rename any history heading in an older format to the template's format,
@@ -216,11 +230,11 @@ Last, in both modes, run
 template's header fields, section order, history headings and numbering, tags, On merge, Open
 questions, and `Invariants: none` against INVARIANTS.md, and with `--spec` the mechanical items of
 spec-gate's checklist: Scope files that are not at the base, a LOC estimate over 400, unknown
-dependencies, a `criticalPaths` file on a ticket below `high`, and criteria that pin a `file:line` or
-search code. Its header defines each rule. Fix each warning or say in your report why it stands.
+dependencies, a `criticalPaths` file on a ticket below `high`, criteria that pin a `file:line` or
+search code, and a Bug's `Docs:` line (missing, or naming a doc not at the base). Its header defines each rule. Fix each warning or say in your report why it stands.
 
 ## Report back
 
 The file path, a one-paragraph summary (title, component, size, dependencies, criteria covered), which
 diagrams you included, open questions (marked `owner` or `designer`), and any overlap with existing
-tickets.
+tickets. For a Bug with `Docs: none`, include the `## Proposed docs item` section.

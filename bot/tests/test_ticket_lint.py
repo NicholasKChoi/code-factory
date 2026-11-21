@@ -54,7 +54,10 @@ class TicketLintTypeTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "ENG-001-example.md")
             with open(path, "w") as f:
-                f.write(TICKET.format(type=typ))
+                text = TICKET.format(type=typ)
+                if typ == "Bug":
+                    text = text.replace("Why.\n", "Why.\n\nDocs: none, file a docs item.\n")
+                f.write(text)
             return lint(path)
 
     def test_valid_types_pass(self):

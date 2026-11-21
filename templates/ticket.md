@@ -38,6 +38,15 @@
 
 <1-3 sentences: why this exists and the behavior or invariant at stake.>
 
+<!-- A Bug ends Context with a `Docs:` line, the last line of Context (after any `### Cause (from the
+     RCA)`, `### Evidence`, or `### Ruled out` subsection; it does not count toward the 1-3
+     sentences). Its value is either each doc path that covers the broken feature as its own
+     backticked token, optionally followed by the section heading, or `none` followed by the docs item
+     for the missing doc (the title of the proposed `(docs)` BACKLOG.md item, or an existing Docs
+     ticket id). Feature, Chore, and Docs tickets omit it.
+     Docs: `docs/guide.md` Flow
+     Docs: none, `Document how the lock lease renews` -->
+
 ## Scope
 
 <What changes: specific files, packages, functions found during exploration.>

@@ -24,6 +24,11 @@ the triage recommended, when it gave one), add the row with the graph script
 (`milestone=none criteria=none status=draft`, plus `dependsOn=<sibling id>` per Depends on below), and
 remove the item from BACKLOG.md. Route the ticket's open questions per Owner answers.
 
+After a ticket agent returns for a Bug ticket (including the debug CONFIRMED launch and a re-spec),
+file each `## Proposed docs item` in its report as a `(docs)`-tagged BACKLOG.md bullet per
+`manage.md` Backlog intake, carrying the proposal's title, `file:symbol`, and claim. Its match rule
+applies, so a proposal matching an open item files nothing.
+
 Launch order: the ticket stage launches ticket agents in this order, not all together. This is the
 exception to `manage.md`'s rule to launch parallel agents together in one message.
 
