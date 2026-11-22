@@ -70,11 +70,34 @@ If a test can only pass by violating an invariant, the code is wrong.
 For each test you write, and within it each row of a table test, each case its name claims, and each
 assertion, break the production code that unit covers (flip a condition, drop a call, return early),
 run the test, confirm it fails on that row's, case's, or assertion's own check (not a setup error, a
-timeout, another row, or another assertion), then undo the break. Break the line the unit exercises: a
+timeout, another row, or another assertion), then reset the break. Break the line the unit exercises: a
 break in code it never reaches proves nothing. A test, row, or claimed case that still passes is
 rewritten or deleted; an assertion no break can fail is deleted. When a criterion or a test's name
 states a choice, one break is the rejected alternative as a working implementation (common.md,
-Tests). Never commit a break.
+Tests). A mutation check never edits the task checkout; run the breaks in a scratch checkout named
+`mutate-<id>`, in these steps:
+
+1. Before creating the scratch, record the task checkout's state: `git status --porcelain
+   --untracked-files=all` and `git diff --binary HEAD | git hash-object --stdin`. Status alone misses a
+   further edit to a file already listed as modified, so take both.
+2. Create the scratch as `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" mutate-<id> <branch> <branch>`
+   (add the dependency branch when stacked). For every path the step 1 listing names, make the scratch
+   hold the task checkout's version: copy in modified, added, and untracked files, delete deleted files,
+   and for a rename delete the old path and copy the new one. Commit that state in the scratch with
+   explicit paths (never `-A`). The commit stays in the scratch and is never fetched back.
+3. Provision the scratch with the repo's own dependency install (the package manager's lockfile install,
+   plus anything `REPO.md` `## Tooling gaps` names), `commands.codegen` when set so gitignored generated
+   files the tests need exist, and `commands.acceptanceSetup` when set and an acceptance spec is under
+   check. Run every command in the scratch through `run.sh <scratch>`. Never link to, point at, or write
+   into the task checkout's installed dependencies. A non-zero `scratch` exit, or dependencies or a
+   harness that cannot be provisioned there, is `blocked` with the script's message or the failing
+   command and its output; never fall back to the task checkout.
+4. For each break: make it in the scratch, run the test, confirm it fails on its own check, then reset
+   the file (`git checkout -- <file>`, then `git diff --exit-code`) before the next break, so breaks
+   never stack.
+5. Remove the scratch with `checkout.sh remove "$PROJECT_DIR" mutate-<id>` (a failed remove is deferred
+   cleanup), then take the step 1 record again in the task checkout and confirm both parts are
+   identical.
 
 The mutation rule and the Bug regression-at-base paragraph below apply to an acceptance spec file you
 added or edited, the same as to a unit test. Run one with `commands.acceptanceSetup` first when set,
@@ -143,7 +166,9 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
   gives the right behavior.
 - Mutation checks: per test (an acceptance spec included), and per table row, claimed case, and
   assertion within it, the break you made (`file:line`), the assertion that failed, and confirmation
-  it was undone. For each stated choice, name the alternative you substituted.
+  the scratch file was reset. For each stated choice, name the alternative you substituted. Say the
+  checks ran in the `mutate-<id>` scratch, give the status listing and tracked-diff hash taken before
+  and after and that they match, and name the provisioning commands run in the scratch.
 - Codegen, build, lint results; any stage you could not reproduce, and each acceptance spec you could
   not run (no single-file invocation, or the harness not provisioned) as a blocker.
 - Invariant check: each adjacent invariant upheld, or the deviation.

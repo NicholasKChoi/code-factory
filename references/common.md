@@ -199,6 +199,12 @@ A mutation check covers each table row, each case a test's name claims, and each
 whole test: a row or claimed case that no break can fail is dead and is rewritten or deleted, and an
 assertion no break can fail is deleted.
 
+A mutation check runs in a scratch checkout of the task branch, never in the task checkout
+(`checkout.sh scratch`, `<ref>` the branch, the branch and any dependency branch listed, as
+`agents/review.md` Setup does), and the scratch is removed afterward (a failed remove is deferred
+cleanup, Checkouts). A non-zero exit from `scratch` stops the checks and is reported in the role's own
+blocked verdict with the script's message: `blocked` for the implementer, BLOCKER for acceptance-test.
+
 When a criterion or a test's name states a choice (by name, not time; whole text, not substring; the
 parsed field, not the raw input; one segment, not any), at least one mutation for that test is the
 rejected alternative, written as a working implementation of it, not a corrupted input or a crash. A
