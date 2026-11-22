@@ -13,7 +13,7 @@
   exits 3. It accepts only a fixed set of checkpoint units and has none for a point inside a Batch gate
   or a Rebases step. In a drive-loop session the manager runs it before each new unit of work and,
   over the cap, launches nothing more and ends the pass with the new terminal condition `context cap`.
-  Until `drive-loop.sh` exports the stream path and cap, every check prints `off`. `allow.sh` adds base
+  `allow.sh` adds base
   rules for `pass-context.sh` and `drive-cost.py`.
 - In a drive pass, babysitting a PR no longer starts its CI wait as a background shell command, which `claude -p` kills when the pass ends its turn. Every start of the wait (first and restarts) runs `checks-evidence.sh` in the foreground at its default bound with a 6-minute Bash timeout: exit 0 records GREEN, 124 ends babysitting of that PR for the pass (a later open-PR pass re-checks it only when `autoMerge.maxMergeRisk` is set and `requireChecks` is true), and any other non-zero exit launches the babysitter. A denied `checks-evidence.sh` call logs an `issue:`, adds a handoff item with the plain `allow.sh` command, and ends babysitting for the pass. `/code-factory:upgrade` now looks up the `checks-evidence.sh` rule when `babysit` is true even with `maxMergeRisk` empty. The interactive path is unchanged.
 - When a branch under an open PR stack moves, the manager now runs `scripts/rebase.sh` instead of launching
@@ -22,7 +22,15 @@
   failure with a distinct exit code for a conflict, a base mismatch, or any other failure. The rebase agent
   now runs only on a conflict or base mismatch, when the old head is unknown, and for PR bookkeeping after an
   auto-merge. `allow.sh --with-prs` adds the `rebase.sh` rule.
-- `drive-loop.sh` runs each pass with `--strict-mcp-config` and every other enabled plugin disabled, cutting a headless session's starting context from about 42k to 27k tokens per model call.
+- `drive-loop.sh` runs each pass with `--strict-mcp-config`, an empty `--mcp-config`,
+  `ENABLE_CLAUDEAI_MCP_SERVERS=false`, and every other enabled plugin disabled, cutting a headless
+  session's starting context from about 42k to 27k tokens per model call, and logs an `issue:` line when
+  the session's `init` event still lists another plugin (builtins aside) or an MCP server. It exports a
+  context cap, `CODE_FACTORY_DRIVE_CONTEXT_CAP` (default `120000`, `0` off; a non-integer or another value
+  below `100000` exits 2), and the stream path to each pass for `pass-context.sh`. A pass that ended at the cap gets a
+  `cap:` line and counts as changed; two such passes in a row with no state change stop the loop with exit
+  1, and a pass whose context passed the cap without stopping gets an `issue:` line. Each pass line gains
+  `context=<peak>`, the largest top-level context in the pass.
 - A change that needs an exception to a rule stated in other files now has to design the exception out or
   move its decision into a tested script before writing a prose exception (ticket agent Write); spec-gate
   has a new all-risk item that flags an added exception clause that does neither nor edits every statement

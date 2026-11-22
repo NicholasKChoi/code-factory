@@ -412,7 +412,12 @@ question. Once the cause is confirmed it writes the fix ticket from the RCA.
 To keep a project moving without a terminal, add `driveOnAnswer: true`. Each answer, and each bot start, then starts
 `scripts/drive-loop.sh` (a boot start waits the same one-minute debounce before its first pass), which
 runs fresh headless Sonnet `drive once` passes until one changes
-nothing (manage.md, Fresh-session loop). When `scripts/next.sh` prints `pick: wait` (only your answers
+nothing (manage.md, Fresh-session loop). Each pass loads only code-factory: no MCP servers or
+claude.ai connectors, and every other plugin disabled for that session. A pass also stops at a context
+cap, `120000` tokens by default (`CODE_FACTORY_DRIVE_CONTEXT_CAP`, `0` turns it off): before each
+new unit of work it checks its context, and once over the cap it ends cleanly at that checkpoint and
+the next pass resumes from the files. Such a pass counts as changed, and two in a row that change
+nothing stop the loop. When `scripts/next.sh` prints `pick: wait` (only your answers
 can move the project), the loop ends before the pass and starts no claude session, so an idle start
 costs nothing. The loop also ends before its next pass when an interactive session is waiting for
 the manager lock (`lock.sh acquire --wait`), without restarting for an answer queued meanwhile; that
@@ -424,7 +429,8 @@ confirmation. It stops when
 a milestone closes (retro), after merging the open standalone and docs PRs that qualify for
 auto-merge. It loads the plugin it ships in with `--plugin-dir` when code-factory
 is not installed, so no wrapper is needed. A failed pass stops the loop and is logged in
-`reports/drive-<time>.md`, which records each pass's cost and the loop total. A pass runs its agents
+`reports/drive-<time>.md`, which records each pass's cost, its context peak, and a `cap:` line for a
+pass that ended at the cap, then the loop total. A pass runs its agents
 in the foreground; a pass that still ends with an agent running in the background (which `claude -p`
 kills about 10 minutes after the pass ends) gets an `issue:` line with the unfinished count and the
 agents' descriptions, and when the pass otherwise succeeded the loop runs the next pass at once,

@@ -11,12 +11,24 @@
 # Env: CODE_FACTORY_DRIVE_MODEL (default sonnet), CODE_FACTORY_DRIVE_MAX (default 20 passes),
 #      CODE_FACTORY_DRIVE_RETRY_WAIT (default 60 seconds before retrying a failed pass),
 #      CODE_FACTORY_DRIVE_LIMIT_WAIT (default 21600: longest wait for a usage-limit reset),
+#      CODE_FACTORY_DRIVE_CONTEXT_CAP (default 120000 tokens; 0 turns the cap off; any other value
+#      below 100000, or a value that is not a decimal integer of at most 18 significant digits,
+#      exits 2 before any lock is taken),
 #      CLAUDE_BIN (default claude). Each pass is logged to <PROJECT_DIR>/reports/drive-<time>.md
-#      with its cost and the running total of pass costs (USD, 4 decimal places at most); the log
-#      ends with the loop total.
-# When code-factory is not an installed plugin, each pass loads this script's own plugin with
-# --plugin-dir. Each pass runs with --strict-mcp-config (no MCP servers) and with every other enabled
-# plugin disabled through --settings, so their tool lists are not re-read on every call. A failed pass (CLI error, error result, or manage command not loaded) never counts as
+#      with its cost, the running total of pass costs (USD, 4 decimal places at most), and
+#      `context=<peak|->`, the largest top-level context (input plus cache tokens) in its stream; the
+#      log ends with the loop total.
+# Every session starts in run_claude: with --plugin-dir when code-factory is not an installed plugin,
+# --strict-mcp-config with an empty --mcp-config, every other enabled plugin disabled through
+# --settings, and env CODE_FACTORY_DRIVE_PASS=1, CODE_FACTORY_DRIVE_STREAM (the stream file),
+# CODE_FACTORY_DRIVE_CONTEXT_CAP (the cap, 0 when off), and ENABLE_CLAUDEAI_MCP_SERVERS=false. A
+# session whose init event still lists a plugin other than code-factory and builtins, or an MCP
+# server, gets an `issue:` line. Before each session the loop removes the cap marker <stream>.cap
+# (a path there that is not a regular file is left alone, logged as an `issue:`, and not read).
+# When the session leaves the marker (pass-context.sh check over the cap), the loop logs a `cap:`
+# line; after an ok pass the pass counts as changed, and two such passes in a row that leave the
+# state unchanged stop the loop with exit 1. A pass with no marker whose peak reached the cap gets an
+# `issue:` line. A failed pass (CLI error, error result, or manage command not loaded) never counts as
 # a pass that changed nothing: it is retried once, and the loop stops with exit 1 on a second failure
 # in a row, or at once when the plugin did not load. Each pass runs with CODE_FACTORY_DRIVE_PASS=1,
 # so its own lock release leaves the loop's lock in place. Before each pass the loop runs
@@ -53,6 +65,16 @@ max=${CODE_FACTORY_DRIVE_MAX:-20}
 retry_wait=${CODE_FACTORY_DRIVE_RETRY_WAIT:-60}
 limit_cap=${CODE_FACTORY_DRIVE_LIMIT_WAIT:-21600}
 claude=${CLAUDE_BIN:-claude}
+cap=${CODE_FACTORY_DRIVE_CONTEXT_CAP:-120000}
+# At most 18 significant digits, so bash's 64-bit arithmetic cannot overflow.
+if [[ $cap =~ ^0*([0-9]{1,18})$ ]] && (( 10#${BASH_REMATCH[1]} == 0 || 10#${BASH_REMATCH[1]} >= 100000 )); then
+  cap=$((10#${BASH_REMATCH[1]}))
+else
+  echo "drive-loop.sh: CODE_FACTORY_DRIVE_CONTEXT_CAP must be 0 or at least 100000: $cap" >&2
+  exit 2
+fi
+cap_shown=$cap
+(( cap == 0 )) && cap_shown=off
 
 state=${XDG_STATE_HOME:-$HOME/.local/state}/code-factory
 mkdir -p "$state"
@@ -60,6 +82,7 @@ key=$(printf '%s' "$project" | sha1sum | cut -c1-16)
 lock=$state/drive-$key.lock
 rerun=$state/drive-$key.rerun   # set by a --from-answer start that found the loop running
 stream=$state/drive-$key.out    # the current pass's stream-json output
+marker=$stream.cap              # written by pass-context.sh check when the session reached the cap
 
 exec 9> "$lock"
 if ! flock -n 9; then
@@ -109,9 +132,8 @@ fingerprint() {
 
 cd "$repo"
 # An installed, enabled code-factory (any scope visible from the repo) serves the command itself.
-# A pass needs no MCP server and no other plugin. Their tool lists and injected skills would be
-# re-read on every model call, so each pass runs with --strict-mcp-config and every other enabled
-# plugin disabled through --settings.
+# A session needs no MCP server and no other plugin. Their tool lists and injected skills would be
+# re-read on every model call, so run_claude disables every other enabled plugin through --settings.
 plugins=$("$claude" plugin list --json 2>/dev/null | python3 -c '
 import json, sys
 ps = [p for p in json.load(sys.stdin) if p.get("enabled") and p.get("id")]
@@ -121,21 +143,65 @@ print(json.dumps({"enabledPlugins": {p["id"]: False for p in ps
 ' 2>/dev/null) || plugins=""
 plugin_args=(--plugin-dir "$plugin_root")
 [[ $(sed -n 1p <<< "$plugins") == installed ]] && plugin_args=()
-printf '# drive loop: %s (model %s, plugin %s)\n\n' "$slug" "$model" \
-  "${plugin_args[1]:-installed}" >> "$log"
-plugin_args+=(--strict-mcp-config)
+settings_args=()
 other_plugins=$(sed -n 2p <<< "$plugins")
 if [[ -n $other_plugins && $other_plugins != '{"enabledPlugins": {}}' ]]; then
-  plugin_args+=(--settings "$other_plugins")
+  settings_args=(--settings "$other_plugins")
 fi
+printf '# drive loop: %s (model %s, plugin %s, context cap %s)\n\n' "$slug" "$model" \
+  "${plugin_args[1]:-installed}" "$cap_shown" >> "$log"
 
-# Prints "<status> <cost> <summary>" for one pass's stream: status is ok, error, or noplugin; cost is
-# the result's total_cost_usd when that is a finite number, else "-".
+# Starts one claude session on <prompt>, its output in $stream, and sets rc. Sets marker_unread when
+# the marker path held something other than a regular file, which is never removed or followed.
+run_claude() {
+  marker_unread=""
+  if [[ -L $marker || ( -e $marker && ! -f $marker ) ]]; then
+    printf '%s issue: cap marker %s is not a regular file; cap not read\n' "$(date +%H:%M)" "$marker" >> "$log"
+    marker_unread=1
+  else
+    rm -f "$marker"
+  fi
+  rc=0
+  CODE_FACTORY_DRIVE_PASS=1 CODE_FACTORY_DRIVE_STREAM="$stream" CODE_FACTORY_DRIVE_CONTEXT_CAP="$cap" \
+    ENABLE_CLAUDEAI_MCP_SERVERS=false \
+    "$claude" -p "$1" --model "$model" "${plugin_args[@]}" \
+    --strict-mcp-config --mcp-config '{"mcpServers":{}}' "${settings_args[@]}" \
+    --output-format stream-json --verbose > "$stream" 2>&1 || rc=$?
+}
+
+# Prints "<tokens> <cap>" when the last session left a regular-file marker; content that is not two
+# integers prints the given peak and the loop's cap instead. Fails when the session hit no cap.
+cap_hit() {
+  local content
+  [[ -z $marker_unread && -f $marker && ! -L $marker ]] || return 1
+  content=$(< "$marker") || content=""
+  if [[ $content =~ ^[0-9]+\ [0-9]+$ ]]; then
+    echo "$content"
+  else
+    echo "$1 $cap_shown"
+  fi
+}
+
+# Prints two lines for one pass's stream. First "<status> <cost> <peak> <summary>": status is ok,
+# error, or noplugin; cost is the result's total_cost_usd when that is a finite number, else "-";
+# peak is the largest top-level context, "-" when no top-level assistant event carries usage. Second,
+# empty when the init event lists nothing beyond code-factory and builtin plugins:
+# "plugins <names|none>; mcp <names|none>".
 summarize() {
   python3 - "$1" "$2" <<'EOF'
 import json, math, sys
 path, rc = sys.argv[1], int(sys.argv[2])
-init = result = None
+init = result = peak = None
+
+def count(v):
+    return v if isinstance(v, int) and not isinstance(v, bool) else 0
+
+def names(entries, keep):
+    if not isinstance(entries, list):
+        return []
+    return [" ".join(e["name"].split()) for e in entries
+            if isinstance(e, dict) and isinstance(e.get("name"), str) and keep(e)]
+
 for line in open(path, errors="replace"):
     try:
         r = json.loads(line)
@@ -147,6 +213,13 @@ for line in open(path, errors="replace"):
         init = r
     elif r.get("type") == "result":
         result = r
+    elif r.get("type") == "assistant" and r.get("parent_tool_use_id") is None:
+        message = r.get("message")
+        usage = message.get("usage") if isinstance(message, dict) else None
+        if isinstance(usage, dict):
+            tokens = sum(count(usage.get(k)) for k in
+                         ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+            peak = tokens if peak is None else max(peak, tokens)
 if init is not None and "code-factory:manage" not in init.get("slash_commands", []):
     status, why = "noplugin", "code-factory:manage not loaded"
 elif result is None:
@@ -160,9 +233,16 @@ cost = r.get("total_cost_usd")
 if isinstance(cost, bool) or not isinstance(cost, (int, float)) or not math.isfinite(cost):
     cost = "-"
 head = (r.get("result") or "").strip().splitlines()
-print("%s %s session=%s cost=%s turns=%s%s | %s" % (
-    status, cost, r.get("session_id"), cost, r.get("num_turns"),
+peak = "-" if peak is None else peak
+print("%s %s %s session=%s cost=%s turns=%s context=%s%s | %s" % (
+    status, cost, peak, r.get("session_id"), cost, r.get("num_turns"), peak,
     " error=" + why if why else "", head[0][:120] if head else ""))
+init = init or {}
+plugins = names(init.get("plugins"), lambda e: e["name"] != "code-factory"
+                and not (isinstance(e.get("source"), str) and e["source"].endswith("@builtin")))
+mcp = names(init.get("mcp_servers"), lambda e: True)
+print("plugins %s; mcp %s" % (", ".join(plugins) or "none", ", ".join(mcp) or "none")
+      if plugins or mcp else "")
 EOF
 }
 
@@ -251,6 +331,7 @@ shown=0
 failed=0
 limit_waits=0
 skipped=0
+capped=0
 yielded=0
 for ((n = 1; n <= max; n++)); do
   # Before the rerun marker is cleared, so a queued answer survives a yield.
@@ -272,17 +353,33 @@ for ((n = 1; n <= max; n++)); do
     break
   fi
   phase "drive-loop pass $n of $max starting"
-  rc=0
-  CODE_FACTORY_DRIVE_PASS=1 "$claude" -p "/code-factory:manage $slug drive once${lean:+ $lean}" --model "$model" "${plugin_args[@]}" \
-    --output-format stream-json --verbose > "$stream" 2>&1 || rc=$?
-  read -r result cost line < <(summarize "$stream" "$rc")
+  run_claude "/code-factory:manage $slug drive once${lean:+ $lean}"
+  { read -r result cost peak line; IFS= read -r extras || extras=""; } < <(summarize "$stream" "$rc")
   read -r total shown < <(add_cost "$total" "$cost")
-  changed=yes
-  [[ $(fingerprint) == "$before" ]] && changed=no
+  # Kept apart from changed, which the unfinished-agent and cap rules override.
+  moved=yes
+  [[ $(fingerprint) == "$before" ]] && moved=no
+  changed=$moved
   read -r unfinished agents < <(unfinished_agents "$stream") || unfinished=0
-  # Before the skip branch below, so a killed agent's pass is rerun rather than counted as skipped.
+  # Both before the skip branch below, so a killed agent's or a capped pass is rerun rather than
+  # counted as skipped.
   [[ $unfinished != 0 && $result == ok ]] && changed=yes
+  hit=""
+  if capped_at=$(cap_hit "$peak"); then
+    hit=yes
+    [[ $result == ok ]] && changed=yes
+  fi
   printf '%s pass %d: %s changed=%s total=%s %s\n' "$(date +%H:%M)" "$n" "$result" "$changed" "$shown" "$line" >> "$log"
+  if [[ -n $hit ]]; then
+    printf '%s cap: pass %d ended at context %s (cap %s)\n' "$(date +%H:%M)" "$n" "${capped_at% *}" \
+      "${capped_at#* }" >> "$log"
+  elif (( cap > 0 )) && [[ $peak != - ]] && (( peak >= cap )); then
+    printf '%s issue: pass %d passed the context cap (%s >= %s) without stopping at a checkpoint\n' \
+      "$(date +%H:%M)" "$n" "$peak" "$cap" >> "$log"
+  fi
+  if [[ -n $extras ]]; then
+    printf '%s issue: pass %d loaded more than code-factory: %s\n' "$(date +%H:%M)" "$n" "$extras" >> "$log"
+  fi
   if [[ $unfinished != 0 ]]; then
     printf '%s issue: %s background agent(s) still running when pass %d ended: %s\n' \
       "$(date +%H:%M)" "$unfinished" "$n" "$agents" >> "$log"
@@ -315,6 +412,17 @@ for ((n = 1; n <= max; n++)); do
   fi
   failed=0
   limit_waits=0
+  if [[ -n $hit && $moved == no ]]; then
+    capped=$((capped + 1))
+    if (( capped >= 2 )); then
+      printf '%s stopped: two passes in a row hit the context cap without changing state\n' \
+        "$(date +%H:%M)" >> "$log"
+      status=1
+      break
+    fi
+  else
+    capped=0
+  fi
   if [[ $changed == no && $forced == yes ]]; then
     skipped=$((skipped + 1))
     if (( skipped >= 2 )); then
