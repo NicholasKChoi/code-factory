@@ -541,11 +541,11 @@ class StartupTest(unittest.IsolatedAsyncioTestCase):
                             await run.start_up(boards, sync_slash, start_board, tasks)
                         except Exception as e:
                             self.fail(f"startup stopped at {calls[-1]}: {e!r}")
+                self.assertEqual(len(tasks), 1)
                 await asyncio.gather(*tasks)
                 self.assertEqual(calls, [("write_alive", boards), "slash", ("board", boards[0]),
                                          ("board", boards[1]), "boot", ("requests", booted)])
                 self.assertIs(calls[-1][1], booted)
-                self.assertEqual(len(tasks), 1)
 
 
 @unittest.skipIf(discord is None, "discord.py not installed")

@@ -12,8 +12,9 @@ lives under ~/.local/state/code-factory/ ($XDG_STATE_HOME), outside the repos.
 
 Slash commands /bug, /chore, /docs, /drive, and /status run scripts/control.py on a served project
 (bot/slash.py). The bot starts drive loops: at startup for each project with driveOnAnswer, on an
-answer for such a project, and for each drive request control.py leaves. Every REQUEST_CHECK seconds it rewrites its bot.alive heartbeat, which control.py reads to
-tell whether a bot serves a project, and takes the served projects' drive requests.
+answer for such a project, and for each drive request control.py leaves. Every REQUEST_CHECK
+seconds it rewrites its bot.alive heartbeat, which control.py reads to tell whether a bot serves a
+project, and takes the served projects' drive requests.
 scripts/question-bot.sh runs it in the background.
 """
 import asyncio

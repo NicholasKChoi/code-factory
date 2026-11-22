@@ -266,8 +266,7 @@ triage question, and low ones stay in the report. Each files at most `maxItems` 
 open issues the cap holds back come back on the next run, which is due at once. With
 `autoFile.milestone: [high]`, a high-confidence milestone idea, or an issue proposing new behavior,
 is tagged `(milestone)` and starts the next milestone once the last one has closed and its retro has run. `next` runs the due ones
-first, except in a drive loop, which runs them once at its start and whose passes never pick them; with `driveOnAnswer: true`, the question bot's boot drive is one such loop start, so discovery
-keeps running with no terminal open (see `driveOnAnswer` below). `manage discover [<scanner>]` runs them by hand.
+first, except in a drive loop, which runs them once at its start and whose passes never pick them; with `driveOnAnswer: true`, every drive the question bot starts (at its boot, on an answer, or for a drive request) is one such loop start, so discovery runs with no terminal open whenever the bot starts a loop (see `driveOnAnswer` below). `manage discover [<scanner>]` runs them by hand.
 
 ### Agents
 
