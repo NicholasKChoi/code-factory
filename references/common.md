@@ -199,6 +199,12 @@ A mutation check covers each table row, each case a test's name claims, and each
 whole test: a row or claimed case that no break can fail is dead and is rewritten or deleted, and an
 assertion no break can fail is deleted.
 
+When a criterion or a test's name states a choice (by name, not time; whole text, not substring; the
+parsed field, not the raw input; one segment, not any), at least one mutation for that test is the
+rejected alternative, written as a working implementation of it, not a corrupted input or a crash. A
+test that only catches broken input still passes under the realistic wrong implementation. On a Bug
+ticket, one mutation reproduces the base's behavior.
+
 ## Input validation
 
 Input that crosses a trust boundary (API request body or query, uploaded or pasted file, config file,
