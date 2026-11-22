@@ -20,8 +20,10 @@
 #       The sleep between attempts is the smallest of $CODE_FACTORY_LOCK_POLL (positive integer
 #       seconds, default 5), the time left, and half of $CODE_FACTORY_LOCK_LEASE.
 #   lock.sh yield-requested <PROJECT_DIR>
-#       Exit 0 when a live yield request exists for the project, 3 when none does, 2 on bad
-#       arguments; prints nothing. The request is drive-<hash>.yield beside the lock files; it is
+#       Exit 0 when a live yield request exists for the project, 3 when none does; neither prints
+#       anything. Exit 2, with a usage line or error on stderr, on bad arguments or a
+#       $CODE_FACTORY_LOCK_LEASE that is not a positive integer. The request is
+#       drive-<hash>.yield beside the lock files; it is
 #       live while its mtime is less than $CODE_FACTORY_LOCK_LEASE seconds old, so a waiter killed
 #       without cleanup stops counting within a lease. A waiter removes it when it exits. Two
 #       waiters on one project share the file: the first to exit removes it until the other's
