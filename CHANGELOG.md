@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Implementer and acceptance-test now run mutation checks in a `mutate-<id>` scratch checkout of the task
+  branch instead of breaking and undoing code in the task checkout. The scratch gets the task checkout's
+  uncommitted state (deletions and renames included), its own dependency install, `codegen`, and
+  `acceptanceSetup`, and each break is reset before the next. Reports give the task checkout's status
+  listing and tracked-diff hash before and after. A failed `scratch` call or an unprovisionable scratch is
+  `blocked` for the implementer and a BLOCKER for acceptance-test.
 - Mutation checks now include the rejected alternative: when a criterion or test name states a choice (by
   name not time, whole text not substring), one break is a working implementation of the alternative, and the
   implementer and acceptance-test reports name it. On a Bug ticket one break reproduces the base's behavior.

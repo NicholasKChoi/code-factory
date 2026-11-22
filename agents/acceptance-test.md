@@ -72,10 +72,10 @@ If the harness cannot be provisioned, report a BLOCKER. Never report a pass you 
 For each passing test you wrote, and within it each row of a table test, each case its name claims,
 and each assertion, break the production code behind the boundary that unit drives, rerun it, confirm
 it fails on that row's, case's, or assertion's own check (not a setup error, a timeout, another row,
-or another assertion), then undo the break (`git checkout -- <file>`, and `git diff --exit-code` on
-non-test files). Break code the unit's path reaches: a break it never exercises proves nothing. A
-test, row, or claimed case that still passes is rewritten or deleted; an assertion no break can fail
-is deleted. Never commit a break.
+or another assertion), then reset the break. Break code the unit's path reaches: a break it never
+exercises proves nothing. A test, row, or claimed case that still passes is rewritten or deleted; an
+assertion no break can fail is deleted. Run the breaks in the `mutate-<id>` scratch, never in the task
+checkout (common.md, Tests).
 
 ## Commit
 
@@ -88,8 +88,10 @@ to go green. Never edit non-test files.
 - Tests written, one line each: the criterion or contract each pins.
 - Pass/fail per test, commit SHA, confirmation the harness ran.
 - Mutation checks: per passing test, and per table row, claimed case, and assertion within it, the
-  break you made (`file:line`), the assertion that failed, and confirmation it was undone. For each
-  stated choice, name the alternative you substituted.
+  break you made (`file:line`), the assertion that failed, and confirmation the scratch file was reset.
+  For each stated choice, name the alternative you substituted. Say the checks ran in the
+  `mutate-<id>` scratch, give the status listing and tracked-diff hash taken before and after and that
+  they match, and name the provisioning commands run in the scratch.
 - Per failure: `file:line`, test name, expected versus observed, and a classification:
   **impl-defect** (code does not do what the ticket says; name the gap) or **spec-gap** (unclear
   whether code or expectation is right; say why). Unsure means spec-gap. A pre-existing test that
