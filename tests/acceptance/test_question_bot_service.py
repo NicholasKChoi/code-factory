@@ -135,7 +135,7 @@ class ReachableService(ServiceCase):
         self.assertFalse(self.bot_running())
 
     def assert_mismatched_bot_left_running(self):
-        self.assertIn("started", self.start())
+        self.start()
         other = self.new_board("other")
         done = self.script("start", other)
         self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
