@@ -6,7 +6,7 @@
 - **Priority**: medium
 - **Risk**: high
 - **Invariants**: Merging stays gated (`scripts/**` matches the new `scripts/rebase.sh`; it force-pushes PR branches only and adds no PR open, un-draft, or merge step); Rules agree across agents (`commands/manage.md`, `agents/rebase.md`, `agents/tech-lead.md`, `commands/init.md`, `commands/upgrade.md` state what the rebase step does, who force-pushes, and which allow rules exist; they must read the same); Plugin paths stay portable (`commands/manage.md`, `agents/rebase.md`, `commands/init.md`, `commands/upgrade.md` name the new script only as `${CLAUDE_PLUGIN_ROOT}/scripts/rebase.sh`)
-- **Unverified assumptions**: `gh pr list --search "is:open is:pr author:<prAuthor>" --json number,headRefName,baseRefName --limit 100` returns every open PR of the stack with its head and base branch names (the tests fake `gh` with a stub); after a squash merge that does not delete the head branch (`scripts/merge.sh` passes no `--delete-branch`), GitHub leaves the next PR's base naming the merged branch, and when the repo auto-deletes head branches it re-points that base to the merged PR's base branch (the script accepts both; the tests stub each); the force push and its lease are exercised for real against the fixture's bare origin
+- **Unverified assumptions**: `gh pr list --search "is:open is:pr author:<prAuthor>" --json number,headRefName,baseRefName --limit 100` returns every open PR of the stack with its head and base branch names (the tests fake `gh` with a stub); after a squash merge that does not delete the head branch (`scripts/merge.sh` passes no `--delete-branch`), GitHub leaves the next PR's base naming the merged branch, and when the repo auto-deletes head branches it re-points that base to the merged PR's base branch (the script accepts both; the tests stub each); the force push and its lease are exercised for real against the fixture's bare origin; `gh pr list --repo <host>/<owner>/<repo>` accepts the host-qualified repo form, as `scripts/merge.sh` already relies on (the stub ignores `--repo`)
 - **LOC estimate**: 250 (`scripts/rebase.sh` about 200 for REPO.md reads, the PR base and fork-point checks, the per-child replay, verify, push, and exit codes; `scripts/allow.sh` rule about 3; `commands/manage.md` Rebases rewrite about 30; prose in `agents/rebase.md`, `agents/tech-lead.md`, `commands/init.md`, `commands/upgrade.md`, `docs/guide.md`, `README.md`)
 - **Depends on**: none
 - **On merge**: none
@@ -116,3 +116,17 @@ none
 - Underspecified: nothing checked the manager-supplied old tip, so a stale recorded head below the child's fork point replayed the parent's commits as the child's and passed verify; what the manager does when `headSha` is absent or there are no children; an unlisted open PR above a listed child was left on old commits behind an exit 0.
 - Changed: off the Auto-merge path the old tip must equal the merge base of the new parent tip and the lowest child (else base mismatch); the stack check rejects an unlisted PR based on a listed child (siblings of the lowest child excluded, now out of scope); the manager skips the script for a whole-stack agent launch when the old head is unknown, skips it with no children, and launches any agent only after the script returns; new hotspot criterion on `tests/acceptance/test_rebase.py` and new mismatch rows.
 - No branch work exists yet; nothing to keep.
+
+## Rework 1 - 2026-11-21 (review, text)
+
+Findings (reports/ENG-123-review-8.md), each a text fix:
+
+### Required fixes
+- [x] (text) `agents/rebase.md:52-53`: replace "On a base mismatch whose cause is the old tip, take the commit below the PR's own commits (`gh pr view <n> --json commits`) instead." with "On a base mismatch whose cause is the old tip, and on a whole-stack launch (no old tip given), take as the lowest child's old parent tip the commit below its PR's own commits (`gh pr view <n> --json commits`) instead."
+- [x] (text) `scripts/rebase.sh:46-48`: replace those header lines with:
+  #   <outcome> <child>: <cause>; unprocessed above: <child>... | none
+  #                                   on exit 1, 3, or 4 (not when a signal ends the run), after the
+  #                                   pushed lines and before any cleanup line; <child> is where it
+  #                                   stopped and <outcome> is `failed`, `conflict`, or `base-mismatch`
+- [x] (text) `agents/rebase.md:17`: replace "and its last line," with "and its outcome line (a `cleanup:` line may follow it),".
+- [x] (text) `commands/manage.md:1454`: replace "(it pushes each child, each push bounded at 30 s)" with "(it pushes each child through `push.sh`, whose timeout is 30 s per attempt)".

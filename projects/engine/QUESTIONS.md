@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q141
+next: Q143
 
 ## Q140: ENG-118 follow-ups: 1 item (bot/run.py cancellation race)
 kind: decision
@@ -75,5 +75,27 @@ priority: low
 thread: 1573960745711042640
 
 ENG-118 left one follow-up in BACKLOG.md: bot/run.py request loop could leave a spawned drive process unrecorded if a cancellation lands inside asyncio.create_subprocess_exec. Never observed; no failure seen, so it reads as a nit.
+
+### Answer
+
+## Q141: PR #190 (ENG-128) has merge conflicts; rebase it onto main
+kind: handoff
+blocks: ENG-128 (question-bot.sh start reports unreachable service and honor…)
+options: A) Done: rebased and pushed | B) Not now
+recommendation: A: rebase the branch onto origin/main, resolve CHANGELOG, push, then the next pass merges it
+
+PR #190 (ENG-128) passed every gate and CI but could not auto-merge: it conflicts with main after #189 merged (CHANGELOG.md, commands/manage.md).
+- Needs a rebase onto main and a push; the next drive pass does not do this itself.
+
+### Answer
+
+## Q142: PR #191 (ENG-129) has merge conflicts; rebase it onto main
+kind: handoff
+blocks: ENG-129 (Mutation record keyed by break)
+options: A) Done: rebased and pushed | B) Not now
+recommendation: A: rebase the branch onto origin/main, resolve CHANGELOG, push, then the next pass merges it
+
+PR #191 (ENG-129) passed every gate and CI but could not auto-merge: it conflicts with main after #189 merged (CHANGELOG.md, commands/manage.md).
+- Needs a rebase onto main and a push; the next drive pass does not do this itself.
 
 ### Answer

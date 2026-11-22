@@ -60,3 +60,17 @@ none
 - Underspecified: review's check did not say which implementer report is the record, so after a rework (whose report covers only what it re-ran) a test from the first run had no entry in the latest report.
 - Changed: the record is every implementer report of the ticket; any failing break matches unless the item's test or the broken code changed after it; in delta mode the newest report holds the delta's breaks. Scope's review bullet and criterion 3 updated. Invariants now also names Merging stays gated and Plugin paths stay portable (their Paths match `agents/**`).
 - No branch work exists yet; nothing to keep or discard.
+
+## Rework 1 - 2026-11-21 (review, text)
+
+Review tip passed by no earlier gate. Findings (reports/ENG-129-review-8.md):
+
+1. `CHANGELOG.md:5-7` (text): the entry claims every test they *change* needs a break; the agents only check added tests plus added or changed rows, cases, assertions.
+
+### Required fixes
+- [x] Replace the whole CHANGELOG entry with this text, verbatim:
+  "- The implementer's and acceptance-test's mutation record is now keyed by break (file and symbol broken,
+    the test, row, case, or assertion it was run against, the assertion that failed), and every test they
+    add, and every row, case, or assertion they add or change, must match a failing break before they
+    report. Review checks each such item in the implementer's tests against the implementer's reports and
+    files a blocking `test` finding for one with no failing break."
