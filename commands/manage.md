@@ -759,7 +759,9 @@ model, or no such agent in this session, as in each new drive-loop pass) launch 
 in re-spec mode. Gaps marked `owner` go to the user
 as specific questions, and the task waits. Open questions marked `designer` go to one designer pass
 (holding re-specs as in Owner answers), and the ticket is re-specced again with its answers before
-the spec check. After re-spec, run
+the spec check. For a Bug ticket, each time the ticket agent returns a re-spec report, whether it
+was continued with SendMessage or relaunched, file each `## Proposed docs item` in it as
+`pipelines/standalone.md` `## ticket` says. After re-spec, run
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py <ticket>`; on errors, send them back to the same
 ticket agent (SendMessage, or a relaunch with only the lint output) as a format fix, which is not a
 new re-spec round and does not count toward any threshold. Then run the spec check again (Gate

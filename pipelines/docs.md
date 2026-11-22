@@ -8,7 +8,7 @@ work. Its ticket says `Milestone: none`, and its graph row `milestone=none crite
 Intake: `(docs)` items in `$FACTORY_DIR/BACKLOG.md`, filed by the owner, by init (an area with no
 design doc), by retro's repo layer (a doc a proposal says is wrong), by discovery
 (`pipelines/discovery.md`, scanner `docs`), or from the ticket agent's proposed docs item on a Bug
-ticket (filed by the standalone ticket stage).
+ticket (filed per `pipelines/standalone.md` `## ticket`, which also covers a re-spec).
 
 | stage | agents | owner questions | drive |
 |-------|--------|-----------------|-------|
