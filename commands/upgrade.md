@@ -31,8 +31,9 @@ across `<code repo>/.claude/settings.local.json` and `~/.claude/settings.json`; 
 `next.sh`, `pull-main.sh`, `fold-knowledge.sh`, `discovery.sh`, `simplify-proof.sh`, `batch-risk.sh`, `pass-context.sh`, `drive-cost.py`, `question-bot.sh start` (the entry must contain
 `question-bot.sh start`; an entry for `question-bot.sh stop` or any other form does not count, since
 only `start` is allowed), `stale-body.sh`, `pr.sh`, `push.sh`, and `rebase.sh`. When `REPO.md` `autoMerge.maxMergeRisk` is set, also look up
-rules for `merge.sh`, `checks-evidence.sh`, and `merge-message.sh`; with `maxMergeRisk` empty those three lookups are
-skipped, the other lookups still run. Name every rule listed in neither file, by script, then print one
+rules for `merge.sh`, `checks-evidence.sh`, and `merge-message.sh`; when `maxMergeRisk` is empty but `babysit` is
+true, look up `checks-evidence.sh` alone (babysit's drive-pass CI wait calls it); with `maxMergeRisk` empty and
+`babysit` false those three lookups are skipped. The other lookups always run. Name every rule listed in neither file, by script, then print one
 command for all of them, for the owner to run in a normal shell or with `! `:
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh" [--with-prs] [--with-merge] [--user] "$(git rev-parse --show-toplevel)"`
 The flags are the union of what the missing rules need, each at most once: none for `next.sh`,
@@ -44,7 +45,7 @@ the `merge.sh` rule is missing. So a gap of only `checks-evidence.sh` or `merge-
 or delete a branch; `rebase.sh` force-pushes the open PRs of a stack; the owner can decline both by omitting `--with-prs`. The `checks-evidence.sh` lookup
 fires whatever `requireChecks` is, since `allow.sh` is idempotent and re-running it is harmless.
 What each missing rule costs: without the `merge.sh` rule every auto-merge in a drive pass is denied;
-without the `checks-evidence.sh` rule the auto-merge's checks-evidence call is denied; without the
+without the `checks-evidence.sh` rule the auto-merge's checks-evidence call and babysit's drive-pass CI wait are denied; without the
 `merge-message.sh` rule the auto-merge's preparation call is denied; without the
 `next.sh`, `fold-knowledge.sh`, `discovery.sh`, or `question-bot.sh start` rule the drive pass's call
 to that script is denied; without the `simplify-proof.sh` rule the batch gate's proof-check call

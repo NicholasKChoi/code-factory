@@ -993,7 +993,7 @@ Route every return per the gate table. Then report and return to the user.
 
 ## Mode: `drive`
 
-Repeat drive passes without returning until a terminal condition. If `babysit` is true, start babysitting (below) for each batch that opens or updates PRs, without blocking on it in an interactive or single-session `drive` (in a `drive once` or `drive-loop.sh` pass the CI wait runs in the foreground, Mode `babysit`). `drive once` runs a single pass and returns;
+Repeat drive passes without returning until a terminal condition. If `babysit` is true, start babysitting (below) for each batch that opens or updates PRs, without blocking on it, except in a pass run with `CODE_FACTORY_DRIVE_PASS=1` (each `drive-loop.sh` pass), where the CI wait runs in the foreground (Mode `babysit`); an interactive or single-session `drive`, and a `drive once` typed in an interactive session, do not set it and wait in the background. `drive once` runs a single pass and returns;
 `drive-loop.sh` runs each pass that way.
 
 A **drive pass** is `next` step 2's pick, run as that mode with backlog intake once per pass (Backlog
@@ -1085,7 +1085,7 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
 2. **Skip in-flight babysitting**: within a single-session `drive`, a candidate whose babysitting
    started earlier in this session and has not returned its verdict is skipped, with
    `open-pr: #<n> skipped (babysit in flight)` logged; babysit's own GREEN merges it under
-   Auto-merge. A `drive once` or `drive-loop.sh` pass is a new session, so it skips none.
+   Auto-merge. A pass run with `CODE_FACTORY_DRIVE_PASS=1` (each `drive-loop.sh` pass) is a new session, so it skips none.
 3. **Auto-merge** (`maxMergeRisk` set) each other candidate still open, under the unchanged Auto-merge
    conditions, reading the evidence for a PR opened in an earlier pass from:
    - merge risk: the tech-lead merge risk in the PR body;
@@ -1406,8 +1406,9 @@ when all of these hold:
   `stale-body.sh open` prints it; a `not auto-merged:` decline line, below, is never open);
 - no stale-body file exists for it after its `stale-body.sh check` (Stale PR body, Batch gate);
 - every PR below it in the stack is merged;
-- with `requireChecks` true, `ci-wait.sh` exited 0 on its current head (in a drive pass, the foreground
-  `checks-evidence.sh` call of babysit exited 0, which judges the current head).
+- with `requireChecks` true, one of these judged its current head and passed: `ci-wait.sh` exited 0; in a
+  drive pass (`CODE_FACTORY_DRIVE_PASS=1`), babysit's foreground `checks-evidence.sh` call exited 0; or,
+  for the open-PR pass, its own step 3 `checks-evidence.sh` call exited 0 (step 3 decides it alone).
 
 Merge bottom-up. For each qualified PR, run
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge.sh" run <host>/<repo> <n> "$PROJECT_DIR" <method> <pin> <admin> '<trailer>'`,
@@ -1496,7 +1497,8 @@ counts as none existing, so a PR closed and reopened logs a line on its first de
 reopen even with the class unchanged. Whether a decline becomes a handoff item is decided by Handoffs
 (Mode: `drive`).
 
-When the permission check denies `merge.sh` or `checks-evidence.sh`, stop merging, log an `issue:`, and
+When the permission check denies `merge.sh` or `checks-evidence.sh`, stop merging (for babysit's call, end
+babysitting for the pass, Mode `babysit`), log an `issue:`, and
 put under Needs you (a handoff item in a drive pass) the command that allows them (plain `allow.sh` grants the `checks-evidence.sh` rule; `--with-merge` adds `merge.sh`), to run in a normal
 shell: `bash ${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh --with-merge [--user] <code repo>`. Name the PRs
 that qualified. When the tech-lead, rebase, babysitter, or debugger agent reports `pr.sh` or `push.sh` denied, the debug pipeline's own `push.sh` call is denied, or your own `rebase.sh` call (Rebases) is denied, do the same with `--with-prs`, which allows all three.
@@ -1575,8 +1577,15 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/checks-evidence.sh" <host>/<repo> <PR> <reco
 
 with the recorded head from `openPRs.<PR>.headSha`. The script polls every 30 s, so the interval above
 does not apply. Exit 124 (still pending at the bound) ends babysitting of that PR for this pass, on the
-first wait or any restart: record no GREEN and launch no babysitter; a later open-PR pass checks the PR
-again. Exit 0 is GREEN, and any other non-zero exit is the failure case below.
+first wait or any restart: record no GREEN and launch no babysitter. Nothing new re-checks the PR, which is
+accepted: a later open-PR pass checks it again only when `autoMerge.maxMergeRisk` is set and `requireChecks`
+is true; otherwise no later pass waits on its CI, and a failure after the bound reaches the owner through
+GitHub, as with `babysit` false. Exit 0 is GREEN, and any other non-zero exit is the failure case below.
+
+If the permission check denies the `checks-evidence.sh` call (no exit code), handle it as the end of
+Auto-merge does: log an `issue:` and add a handoff item with the plain `allow.sh` command that grants the
+rule. Then end babysitting for this pass: record no GREEN, launch no babysitter, and make no further
+`checks-evidence.sh` call for that PR or any PR above it in the stack.
 
 When the wait exits:
 
