@@ -55,6 +55,13 @@
   `cap:` line and counts as changed; two such passes in a row with no state change stop the loop with exit
   1, and a pass whose context passed the cap without stopping gets an `issue:` line. Each pass line gains
   `context=<peak>`, the largest top-level context in the pass.
+- The implementer's and acceptance-test's mutation record is now keyed by break (file and symbol broken,
+  the test, row, case, or assertion it was run against, the assertion that failed), and every test,
+  row, case, or assertion they add or change must match a failing break before they report. Review
+  checks each such item in the implementer's tests against the implementer's reports and files a
+  blocking `test` finding for one with no failing break.
+
+- `drive-loop.sh` runs each pass with `--strict-mcp-config` and every other enabled plugin disabled, cutting a headless session's starting context from about 42k to 27k tokens per model call.
 - A change that needs an exception to a rule stated in other files now has to design the exception out or
   move its decision into a tested script before writing a prose exception (ticket agent Write); spec-gate
   has a new all-risk item that flags an added exception clause that does neither nor edits every statement

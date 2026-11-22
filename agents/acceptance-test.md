@@ -69,10 +69,11 @@ Run `commands.acceptanceSetup` if set, then the tests you wrote, the spec files 
 edits (judge whether they cover what they claim), plus the existing tests for the touched component.
 If the harness cannot be provisioned, report a BLOCKER. Never report a pass you did not see.
 
-For each passing test you wrote, and within it each row of a table test, each case its name claims,
-and each assertion, break the production code behind the boundary that unit drives, rerun it, confirm
-it fails on that row's, case's, or assertion's own check (not a setup error, a timeout, another row,
-or another assertion), then reset the break. Break code the unit's path reaches: a break it never
+Check each passing test you add, and each table row, claimed case, or assertion you add or change in
+an added or pre-existing test; a pre-existing test's rows, cases, and assertions you leave untouched
+are not in it. For each item, break the production code behind the boundary that item drives, rerun
+it, confirm it fails on that item's own check (not a setup error, a timeout, another row, or another
+assertion), then reset the break. Break code the unit's path reaches: a break it never
 exercises proves nothing. A test, row, or claimed case that still passes is rewritten or deleted; an
 assertion no break can fail is deleted. Run the breaks in the `mutate-<id>` scratch, never in the task
 checkout (common.md, Tests).
@@ -87,9 +88,12 @@ to go green. Never edit non-test files.
 
 - Tests written, one line each: the criterion or contract each pins.
 - Pass/fail per test, commit SHA, confirmation the harness ran.
-- Mutation checks: per passing test, and per table row, claimed case, and assertion within it, the
-  break you made (`file:line`), the assertion that failed, and confirmation the scratch file was reset.
-  For each stated choice, name the alternative you substituted. Say the checks ran in the
+- Mutation checks: one entry per break, for your passing tests: the file and symbol broken
+  (`file:line`), the test, row, claimed case, or assertion it was run against, the assertion that
+  failed, and confirmation the scratch file was reset. Every item of the checked unit (each passing
+  test you add, and each row, claimed case, or assertion you add or change) matches a break that
+  failed it on its own check; an item no break failed is rewritten or deleted before you report, so
+  the record lists no unmatched item. For each stated choice, name the alternative you substituted. Say the checks ran in the
   `mutate-<id>` scratch, give the status listing and tracked-diff hash taken before and after and that
   they match, and name the provisioning commands run in the scratch.
 - Per failure: `file:line`, test name, expected versus observed, and a classification:

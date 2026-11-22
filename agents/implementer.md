@@ -67,10 +67,11 @@ restate schema markers or generated code.
 
 If a test can only pass by violating an invariant, the code is wrong.
 
-For each test you write, and within it each row of a table test, each case its name claims, and each
-assertion, break the production code that unit covers (flip a condition, drop a call, return early),
-run the test, confirm it fails on that row's, case's, or assertion's own check (not a setup error, a
-timeout, another row, or another assertion), then reset the break. Break the line the unit exercises: a
+Check each test you add, and each table row, claimed case, or assertion you add or change in an added
+or pre-existing test; a pre-existing test's rows, cases, and assertions you leave untouched are not in
+it. For each item, break the production code it covers (flip a condition, drop a call, return early),
+run the test, confirm it fails on that item's own check (not a setup error, a timeout, another row, or
+another assertion), then reset the break. Break the line the unit exercises: a
 break in code it never reaches proves nothing. A test, row, or claimed case that still passes is
 rewritten or deleted; an assertion no break can fail is deleted. When a criterion or a test's name
 states a choice, one break is the rejected alternative as a working implementation (common.md,
@@ -141,9 +142,13 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
   For a prose-only Bug: the scenario, the base prose quoted with its file and the base SHA, and the
   changed prose quoted; review files a `test` finding for a missing record or base prose that already
   gives the right behavior.
-- Mutation checks: per test (an acceptance spec included), and per table row, claimed case, and
-  assertion within it, the break you made (`file:line`), the assertion that failed, and confirmation
-  the scratch file was reset. For each stated choice, name the alternative you substituted. Say the
+- Mutation checks: one entry per break, for the tests you added or changed (an acceptance spec
+  included): the file and symbol broken (`file:line`), the test, row, claimed case, or assertion it was
+  run against, the assertion that failed, and confirmation the scratch file was reset. Every item of
+  the checked unit (each test you add, and each row, claimed case, or assertion you add or change)
+  matches a break that failed it on its own check; an item no break failed is rewritten or deleted
+  before you report, so the record lists no unmatched item. For each stated choice, name the
+  alternative you substituted. Say the
   checks ran in the `mutate-<id>` scratch, give the status listing and tracked-diff hash taken before
   and after and that they match, and name the provisioning commands run in the scratch.
 - Codegen, build, lint results; any stage you could not reproduce, and each acceptance spec you could
