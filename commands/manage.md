@@ -1326,7 +1326,7 @@ help either.
    blockers → record each pushed head (never a base-only branch, which is not pushed) as its PR's `headSha` (below), first keeping the value it replaces as the old tip Rebases passes, record a PR on the row only for
    new tasks, set `in_review`, and if `babysit` is true start babysitting once per stack, at the
    lowest PR the run pushed (new or update), on its pushed head; Mode `babysit` walks up from there,
-   so CI is awaited on each pushed head above it (in a drive pass, in the foreground, as Mode `babysit` states). When an update push moved a branch that has open
+   so CI is awaited on each pushed head above it (in a pass run with `CODE_FACTORY_DRIVE_PASS=1`, in the foreground, as Mode `babysit` states). When an update push moved a branch that has open
    PRs above it outside the batch, rebase them (Rebases). Blockers or hotspots found before pushing →
    human-stop: the tasks stay `tested` and nothing is pushed, so an update PR stays at its old
    head. A non-fast-forward rejection is a human-stop too, but tech-lead has already pushed the
@@ -1558,7 +1558,7 @@ name.
 No model runs while CI is in flight. Every start of the CI wait in this mode (the first, each restart
 after a babysitter verdict, and the restart from an update push) is the same call, chosen by where it runs.
 
-Outside a drive pass, wait with a background shell command, which notifies you when it exits:
+Outside a pass run with `CODE_FACTORY_DRIVE_PASS=1` (an interactive or single-session `drive`, or a `drive once` typed in an interactive session), wait with a background shell command, which notifies you when it exits:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/ci-wait.sh" <host>/<repo> <PR> <interval>   # run_in_background
@@ -1591,7 +1591,7 @@ When the wait exits:
 
 - Exit 0: GREEN. Record it in the run log as `#<PR> babysit: GREEN at <SHA>`, with the PR's
   recorded head (`openPRs.<PR>.headSha`), and move to the next PR up the stack.
-- Anything else (in a drive pass, any exit but 0 and 124): launch one `code-factory:babysitter` with `FACTORY_DIR`,
+- Anything else (in a pass run with `CODE_FACTORY_DRIVE_PASS=1`, any exit but 0 and 124): launch one `code-factory:babysitter` with `FACTORY_DIR`,
   `PROJECT_DIR`, the PR, the expected head SHA (`checkpoint.json` `openPRs.<PR>.headSha`, Batch
   gate), and `checkpoint.json` `openPRs.<PR>.rerunTally`. On its verdict:
   - GREEN: as above (the failure had already been retried, or there were no checks).
