@@ -292,8 +292,11 @@ so discovery keeps running with no terminal open. The bot also starts a drive at
 ### Manager locks and the footer label
 
 One manager runs per project. `scripts/lock.sh` holds a lease lock for it, with the subcommands
-`acquire`, `phase`, `release`, `status`, `renew`, and `end`. `/code-factory:manage` takes the lock in
-every mode but `status`, and `drive-loop.sh` holds it across its passes.
+`acquire`, `phase`, `release`, `status`, `renew`, `end`, and `yield-requested`.
+`/code-factory:manage` takes the lock in every mode but `status`, and `drive-loop.sh` holds it across
+its passes. From an interactive run, `acquire --wait` waits for a running drive to hand the lock
+over: it asks the drive to stop after its current pass, then takes the lock. Against an interactive
+holder, or from a drive pass, it stops on `HELD` at once like `acquire`.
 
 `/code-factory:managers` (`commands/managers.md`) prints one row per live lock: slug, repo, kind
 (`interactive` or `drive`), mode, phase, when it started, and how long since its last update. Locks
@@ -410,7 +413,9 @@ To keep a project moving without a terminal, add `driveOnAnswer: true`. Each ans
 runs fresh headless Sonnet `drive once` passes until one changes
 nothing (manage.md, Fresh-session loop). When `scripts/next.sh` prints `pick: wait` (only your answers
 can move the project), the loop ends before the pass and starts no claude session, so an idle start
-costs nothing. A pass does the active milestone's next step, so a drive
+costs nothing. The loop also ends before its next pass when an interactive session is waiting for
+the manager lock (`lock.sh acquire --wait`), without restarting for an answer queued meanwhile; that
+answer waits for the next start. A pass does the active milestone's next step, so a drive
 carries a milestone through design, planning, tickets, and the gates, filing its questions on the
 board. When the last milestone has closed and its retro has run, a `(milestone)` backlog item starts
 the next one: the pass writes its `MILESTONES.md` section and files its exit criteria for your

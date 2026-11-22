@@ -109,15 +109,18 @@ whole loop:
 
 ```bash
 L="bash ${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh"
-$L acquire $PROJECT_DIR <mode>
+$L acquire $PROJECT_DIR <mode> --wait
 ```
+
+Run it with `--wait` in the background and continue on `ACQUIRED`.
 
 - `ACQUIRED`: go on. Re-acquiring a lock this session holds is fine.
 - `HELD <holder>`: another manager is working on this project. Do nothing else: tell the user who
   holds it (the printed holder, mode, phase, and time) and stop. Under `claude -p`, end with
   `blocked: manager lock held`. Pass `--force` only when the owner says the other manager is gone.
   The lock is a lease the plugin's hooks renew while the holding session is open; it frees itself
-  within a minute of that session ending.
+  within a minute of that session ending. Any other non-zero exit (for example 2): report the
+  script's error output and stop.
 - `phase` printing `NOT HELD` with no holder means this session's lease lapsed (the machine slept);
   acquire again. With a holder, another manager took over: stop as for `HELD`.
 
@@ -1098,6 +1101,7 @@ the loop's lock in place. Use it with `questionBoard: true`, so a question waits
 ending the loop. With `driveOnAnswer: true` too, the question bot starts the loop when the owner
 answers, and for each such project when the bot starts. It waits a minute so answers sent together
 share a pass. An answer that arrives while a loop runs queues one more pass, including one that arrives as the loop ends.
+A loop ends before its next pass when an interactive session is waiting for the lock (`acquire --wait`).
 
 Keep every stage a pipeline marks `interactive` (a new project, retro), and, without the
 board, starting a milestone in an interactive session; they need judgment the routing table does

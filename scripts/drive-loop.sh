@@ -23,6 +23,10 @@
 # work, so it is rerun once, and a second such pass stops the loop with exit 1. An answer queued after the last pass
 # (while the loop was ending) starts the loop again. A `pick: wait` from next.sh (nothing can move
 # until the owner answers) ends the loop before the pass, with no claude session started.
+# A live yield request (`lock.sh yield-requested`: an interactive `lock.sh acquire --wait` is waiting
+# for this loop's lock) ends the loop before its next pass, or before its first, with exit 0; the
+# running pass and any retry or usage-limit sleep finish first, and the loop does not restart for a
+# queued answer, which stays queued for the next start.
 set -euo pipefail
 
 from_answer=false
@@ -181,7 +185,15 @@ shown=0
 failed=0
 limit_waits=0
 skipped=0
+yielded=0
 for ((n = 1; n <= max; n++)); do
+  # Before the rerun marker is cleared, so a queued answer survives a yield.
+  if bash "$lock_sh" yield-requested "$project"; then
+    printf '%s stopped before pass %d: an interactive session is waiting for the manager lock\n' \
+      "$(date +%H:%M)" "$n" >> "$log"
+    yielded=1
+    break
+  fi
   rm -f "$rerun"   # this pass sees every answer recorded so far
   before=$(fingerprint)
   pick=$(bash "$plugin_root/scripts/next.sh" "$project" ${lean:+"$lean"} 2>/dev/null) || pick=""
@@ -251,7 +263,7 @@ done
 printf '%s total cost: %s\n' "$(date +%H:%M)" "$shown" >> "$log"
 printf '%s ended\n' "$(date +%H:%M)" >> "$log"
 echo "$log"
-if (( status == 0 && n <= max )); then
+if (( status == 0 && n <= max && !yielded )); then
   # An answer that arrived after the last pass looked found the loop still running and only queued
   # a pass. Drop both locks first, then check, so a later answer starts its own loop instead.
   kill "$renewer" 2>/dev/null || true
