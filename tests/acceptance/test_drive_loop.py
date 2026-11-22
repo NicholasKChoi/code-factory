@@ -1,3 +1,4 @@
+import fcntl
 import hashlib
 import json
 import os
@@ -10,16 +11,36 @@ import unittest
 from fixture import PLUGIN_ROOT, Scratch
 
 STUB = """#!/usr/bin/env python3
-import json, os, sys, time
+import json, os, subprocess, sys, time
 
 if sys.argv[1:3] == ["plugin", "list"]:
-    print("[]")
-    sys.exit(0)
+    print(os.environ.get("STUB_PLUGINS", "[]"))
+    sys.exit(int(os.environ.get("STUB_PLUGINS_RC", "0")))
+with open(os.environ["STUB_CALLS"], "a") as f:
+    f.write(json.dumps({"argv": sys.argv[1:], "env": {k: os.environ.get(k) for k in (
+        "CODE_FACTORY_DRIVE_PASS", "CODE_FACTORY_DRIVE_STREAM", "CODE_FACTORY_DRIVE_CONTEXT_CAP",
+        "ENABLE_CLAUDEAI_MCP_SERVERS")}}) + "\\n")
 counter = os.environ["STUB_COUNTER"]
 n = int(open(counter).read()) if os.path.exists(counter) else 0
 open(counter, "w").write(str(n + 1))
 step = json.load(open(os.environ["STUB_STEPS"]))[n]
-print(json.dumps({"type": "system", "subtype": "init", "slash_commands": ["code-factory:manage"]}))
+if not step.get("no_init"):
+    init = {"type": "system", "subtype": "init", "slash_commands": ["code-factory:manage"]}
+    for field in ("plugins", "mcp_servers"):
+        if field in step:
+            init[field] = step[field]
+    print(json.dumps(init))
+for parent, usage in step.get("usage", []):
+    message = {"role": "assistant", "content": []}
+    if usage is not None:
+        message["usage"] = usage
+    print(json.dumps({"type": "assistant", "parent_tool_use_id": parent, "message": message}), flush=True)
+if step.get("check"):
+    subprocess.run(["bash", os.path.join(os.environ["STUB_PLUGIN_ROOT"], "scripts", "pass-context.sh"),
+                    "check", "gate"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+if "marker" in step:
+    with open(os.environ["STUB_MARKER"], "w") as f:
+        f.write(step["marker"])
 if "changed" in step:
     with open(os.path.join(os.environ["STUB_PROJECT"], "TASK-GRAPH.md"), "a") as f:
         f.write("pass %d\\n" % n)
@@ -148,6 +169,14 @@ def discovery_off(s):
 
 class DriveLoopTest(unittest.TestCase):
     def drive(self, s, steps, flags=(), **env):
+        done = DriveLoopTest.start(s, steps, flags, **env)
+        out = done.stdout.strip().splitlines()
+        with open(out[-1]) as f:
+            return done.returncode, f.read().splitlines(), out
+
+    @staticmethod
+    def start(s, steps, flags=(), **env):
+        """Runs the loop on a stubbed claude and returns the finished process."""
         discovery_off(s)
         stub = os.path.join(s.root, "bin", "claude-stub")
         with open(stub, "w") as f:
@@ -164,16 +193,17 @@ class DriveLoopTest(unittest.TestCase):
             "STUB_PROJECT": s.project,
             "STUB_YIELD": state_file(s, "yield"),
             "STUB_RERUN": state_file(s, "rerun"),
+            "STUB_CALLS": os.path.join(s.root, "calls.jsonl"),
+            "STUB_PLUGIN_ROOT": PLUGIN_ROOT,
+            "STUB_MARKER": state_file(s, "out.cap"),
             "CODE_FACTORY_DRIVE_RETRY_WAIT": "0",
             "CODE_FACTORY_DRIVE_DEBOUNCE": "0",
             **env,
         }
-        done = subprocess.run(
+        env = {k: v for k, v in env.items() if v is not None}
+        return subprocess.run(
             ["bash", os.path.join(PLUGIN_ROOT, "scripts/drive-loop.sh"), *flags, s.project],
             cwd=s.code, env=env, capture_output=True, text=True, timeout=CAPTURE_TIMEOUT)
-        out = done.stdout.strip().splitlines()
-        with open(out[-1]) as f:
-            return done.returncode, f.read().splitlines(), out
 
     @staticmethod
     def pass_totals(lines):
@@ -463,4 +493,305 @@ class UnfinishedAgentTest(unittest.TestCase):
                     if launch:
                         self.assertEqual(issue_counts(lines),
                                          [] if "no_result" in steps[0] else [1] * steps.count(FAILED))
+                self.assertEqual(outcomes[0], outcomes[1])
+
+
+def calls(s):
+    """Each claude session's recorded argv and env, in order."""
+    path = os.path.join(s.root, "calls.jsonl")
+    if not os.path.exists(path):
+        return []
+    with open(path) as f:
+        return [json.loads(line) for line in f]
+
+
+def flag_value(argv, flag):
+    return argv[argv.index(flag) + 1] if flag in argv else None
+
+
+def top(tokens=None, **usage):
+    """A top-level assistant usage event; tokens alone is input_tokens."""
+    return [None, {"input_tokens": tokens, **usage} if tokens is not None else usage]
+
+
+def over(tokens=125000):
+    """A step that reaches the cap and runs the real pass-context.sh check."""
+    return {"usage": [top(tokens)], "check": True}
+
+
+def cap_lines(lines):
+    return [line[6:] for line in lines if " cap: " in line]
+
+
+def header(lines):
+    return next(line for line in lines if line.startswith("# drive loop: "))
+
+
+FOREIGN = {"id": "foreign@market", "enabled": True}
+FOREIGN_OFF = {"id": "idle@market", "enabled": False}
+OURS = {"id": "code-factory@x", "enabled": True}
+
+# name, plugin list stdout, its exit code, --settings enabledPlugins map (None: no --settings),
+# whether the code-factory install serves the command (no --plugin-dir)
+PLUGIN_LIST_CASES = [
+    ("enabled foreign plugin is disabled", json.dumps([FOREIGN, FOREIGN_OFF, OURS]), 0,
+     {"foreign@market": False}, True),
+    ("no enabled foreign plugin", json.dumps([FOREIGN_OFF, OURS]), 0, None, True),
+    ("no code-factory install", json.dumps([FOREIGN]), 0, {"foreign@market": False}, False),
+    ("plugin list fails", json.dumps([FOREIGN, OURS]), 1, None, False),
+    ("plugin list prints non-JSON", "not json", 0, None, False),
+]
+
+
+class SessionLaunchTest(unittest.TestCase):
+    """Every session loads only code-factory and gets the loop's stream path and cap."""
+
+    def test_session_flags_and_env(self):
+        for name, plugins, rc, disabled, installed in PLUGIN_LIST_CASES:
+            with self.subTest(name):
+                s = Scratch()
+                self.addCleanup(s.cleanup)
+                _, lines, _ = DriveLoopTest.drive(
+                    self, s, [UNCHANGED], STUB_PLUGINS=plugins, STUB_PLUGINS_RC=str(rc))
+                sessions = calls(s)
+                self.assertEqual(len(sessions), 1, lines)
+                argv, env = sessions[0]["argv"], sessions[0]["env"]
+                self.assertIn("--strict-mcp-config", argv)
+                self.assertEqual(json.loads(flag_value(argv, "--mcp-config")), {"mcpServers": {}})
+                settings = flag_value(argv, "--settings")
+                self.assertEqual(json.loads(settings)["enabledPlugins"] if settings else None, disabled)
+                self.assertEqual(flag_value(argv, "--plugin-dir"), None if installed else PLUGIN_ROOT)
+                self.assertIn("plugin %s," % ("installed" if installed else PLUGIN_ROOT), header(lines))
+                self.assertEqual(env, {
+                    "CODE_FACTORY_DRIVE_PASS": "1",
+                    "CODE_FACTORY_DRIVE_STREAM": state_file(s, "out"),
+                    "CODE_FACTORY_DRIVE_CONTEXT_CAP": "120000",
+                    "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
+                })
+
+
+class CapValidationTest(unittest.TestCase):
+    """CODE_FACTORY_DRIVE_CONTEXT_CAP is checked before the loop takes any lock."""
+
+    def test_accepted_values(self):
+        # name, env value (None: unset), header cap, session env cap
+        for name, value, shown, session in [
+            ("unset", None, "120000", "120000"),
+            ("empty", "", "120000", "120000"),
+            ("zero turns it off", "0", "off", "0"),
+            ("the floor itself", "100000", "100000", "100000"),
+        ]:
+            with self.subTest(name):
+                s = Scratch()
+                self.addCleanup(s.cleanup)
+                done = DriveLoopTest.start(s, [UNCHANGED], CODE_FACTORY_DRIVE_CONTEXT_CAP=value)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                with open(done.stdout.strip().splitlines()[-1]) as f:
+                    lines = f.read().splitlines()
+                self.assertTrue(header(lines).endswith(", context cap %s)" % shown), lines)
+                self.assertEqual(calls(s)[0]["env"]["CODE_FACTORY_DRIVE_CONTEXT_CAP"], session)
+
+    def test_rejected_values(self):
+        for value in ("99999", "-120000", "120000x"):
+            for held in (False, True):
+                with self.subTest(value=value, loop_lock_held=held):
+                    s = Scratch()
+                    self.addCleanup(s.cleanup)
+                    if held:
+                        # A loop that takes its flock first would exit 1 here, not 2.
+                        os.makedirs(os.path.dirname(state_file(s, "lock")), exist_ok=True)
+                        holder = open(state_file(s, "lock"), "w")
+                        self.addCleanup(holder.close)
+                        fcntl.flock(holder, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    done = DriveLoopTest.start(s, [UNCHANGED], CODE_FACTORY_DRIVE_CONTEXT_CAP=value)
+                    self.assertEqual(done.returncode, 2, done.stderr)
+                    self.assertIn("CODE_FACTORY_DRIVE_CONTEXT_CAP must be 0 or at least 100000: %s"
+                                  % value, done.stderr)
+                    self.assertEqual(calls(s), [])
+                    reports = os.path.join(s.project, "reports")
+                    logs = os.listdir(reports) if os.path.isdir(reports) else []
+                    self.assertEqual([f for f in logs if f.startswith("drive-")], [])
+                    if not held:
+                        YieldTest.assert_lock_free(self, s)
+
+
+class ContextCapTest(unittest.TestCase):
+    """A pass that stops at the cap is logged, counts as changed, and two unchanged ones stop the loop."""
+
+    def test_cap_hit_through_pass_context(self):
+        s = Scratch()
+        self.addCleanup(s.cleanup)
+        code, lines, _ = DriveLoopTest.drive(self, s, [over(125000), UNCHANGED])
+        self.assertEqual(code, 0, lines)
+        self.assertEqual(cap_lines(lines), ["cap: pass 1 ended at context 125000 (cap 120000)"])
+        self.assertEqual(passes_run(s), 2)
+        self.assertEqual(changed_values(lines), ["yes", "no"])
+
+    def test_capped_count(self):
+        # name, steps, exit code, passes run, whether the two-cap stop line is logged
+        for name, steps, code, passes, stopped in [
+            ("two unchanged cap passes", [over(), over(), UNCHANGED], 1, 2, True),
+            ("a cap pass that changes state between", [over(), {**over(), **CHANGED}, over(), UNCHANGED],
+             0, 4, False),
+            ("an ok pass without a cap hit between", [over(), unfinished("a1"), over(), UNCHANGED],
+             0, 4, False),
+            ("unfinished agents on both cap passes", [{**over(), **unfinished("a1")},
+                                                     {**over(), **unfinished("a2")}, UNCHANGED], 1, 2, True),
+            ("a failed cap pass between", [over(), {**over(), **FAILED}, over(), UNCHANGED], 1, 3, True),
+        ]:
+            with self.subTest(name):
+                s = Scratch()
+                self.addCleanup(s.cleanup)
+                got, lines, _ = DriveLoopTest.drive(self, s, steps)
+                stop = any("stopped: two passes in a row hit the context cap without changing state" in line
+                           for line in lines)
+                self.assertEqual((got, passes_run(s), stop), (code, passes, stopped), lines)
+
+    def test_cap_pass_under_a_forced_pick_is_not_a_skip(self):
+        # The same unchanged pass without the cap is a skip, so the pick is forced.
+        for capped in (False, True):
+            with self.subTest(capped=capped):
+                s = Scratch()
+                self.addCleanup(s.cleanup)
+                with open(os.path.join(s.factory, "BACKLOG.md"), "w") as f:
+                    f.write("# Backlog\n\n- (standalone bug) Priority: low. x breaks.\n")
+                code, lines, _ = DriveLoopTest.drive(
+                    self, s, [over() if capped else UNCHANGED], CODE_FACTORY_DRIVE_MAX="1")
+                self.assertEqual(len(cap_lines(lines)), int(capped), lines)
+                self.assertEqual(any("pass 1 skipped next.sh pick" in line for line in lines), not capped, lines)
+
+    def test_failed_cap_pass_keeps_its_path(self):
+        for name, steps in [
+            ("two error results in a row", [FAILED, FAILED, UNCHANGED]),
+            ("error result then an ok pass", [FAILED, UNCHANGED]),
+            ("no result then an ok pass", [{"no_result": True}, UNCHANGED]),
+        ]:
+            with self.subTest(name):
+                outcomes = []
+                for capped in (False, True):
+                    s = Scratch()
+                    self.addCleanup(s.cleanup)
+                    run = [{**step, **over()} if capped and step else step for step in steps]
+                    code, lines, _ = DriveLoopTest.drive(self, s, run)
+                    outcomes.append((code, passes_run(s), changed_values(lines),
+                                     [line[6:] for line in lines if "stopped" in line]))
+                    if capped:
+                        failures = len([step for step in steps if step])
+                        self.assertEqual(len(cap_lines(lines)), failures, lines)
+                self.assertEqual(outcomes[0], outcomes[1])
+
+    def test_marker_paths(self):
+        # name, how the marker path is prepared before the loop, whether it is logged as not regular
+        for name, kind, irregular in [
+            ("regular file left by an earlier run", "file", False),
+            ("directory", "dir", True),
+            ("symlink to a marker-shaped file", "symlink", True),
+            ("fifo", "fifo", True),
+        ]:
+            with self.subTest(name):
+                s = Scratch()
+                self.addCleanup(s.cleanup)
+                marker = state_file(s, "out.cap")
+                target = os.path.join(s.root, "target")
+                os.makedirs(os.path.dirname(marker), exist_ok=True)
+                with open(target, "w") as f:
+                    f.write("130000 120000\n")
+                if kind == "file":
+                    shutil.copy(target, marker)
+                elif kind == "dir":
+                    os.mkdir(marker)
+                elif kind == "symlink":
+                    os.symlink(target, marker)
+                else:
+                    os.mkfifo(marker)
+                self.assertTrue(os.path.lexists(marker))
+                _, lines, _ = DriveLoopTest.drive(self, s, [UNCHANGED])
+                self.assertEqual(cap_lines(lines), [], lines)
+                issue = "issue: cap marker %s is not a regular file; cap not read" % marker
+                self.assertEqual([line[6:] for line in lines if " issue: " in line],
+                                 [issue] if irregular else [], lines)
+                self.assertEqual(os.path.lexists(marker), irregular)
+                with open(target) as f:
+                    self.assertEqual(f.read(), "130000 120000\n")
+
+    def test_malformed_marker_is_a_hit(self):
+        for content in ("garbage", "130000", "1 2 3", "", "1 2\n3 4\n"):
+            with self.subTest(content=content):
+                s = Scratch()
+                self.addCleanup(s.cleanup)
+                _, lines, _ = DriveLoopTest.drive(
+                    self, s, [{"usage": [top(50000)], "marker": content}, UNCHANGED])
+                self.assertEqual(cap_lines(lines), ["cap: pass 1 ended at context 50000 (cap 120000)"])
+                self.assertEqual(changed_values(lines), ["yes", "no"])
+
+    def test_peak_over_the_cap_without_a_marker(self):
+        # name, cap env, peak tokens, whether the check runs, expected issue line
+        for name, cap, tokens, check, issue in [
+            ("at the cap", "120000", 120000, False,
+             "issue: pass 1 passed the context cap (120000 >= 120000) without stopping at a checkpoint"),
+            ("below the cap", "120000", 119999, False, None),
+            ("cap off", "0", 130000, True, None),
+        ]:
+            with self.subTest(name):
+                s = Scratch()
+                self.addCleanup(s.cleanup)
+                _, lines, _ = DriveLoopTest.drive(
+                    self, s, [{"usage": [top(tokens)], "check": check}], CODE_FACTORY_DRIVE_CONTEXT_CAP=cap)
+                self.assertEqual(cap_lines(lines), [])
+                self.assertEqual([line[6:] for line in lines if " issue: " in line],
+                                 [issue] if issue else [], lines)
+                self.assertEqual(changed_values(lines), ["no"])
+
+
+class PassLineTest(unittest.TestCase):
+    """The pass line's context= field and the init check for anything beyond code-factory."""
+
+    def test_context_peak(self):
+        # name, usage events, context= value
+        for name, usage, peak in [
+            ("sums the three input fields",
+             [top(1000, cache_creation_input_tokens=1000, cache_read_input_tokens=3000)], "5000"),
+            ("an absent field counts as 0", [top(cache_read_input_tokens=6000)], "6000"),
+            ("largest, not last", [top(7000), top(2000)], "7000"),
+            ("sub-agent event ignored", [top(3000), ["toolu_1", {"input_tokens": 900000}]], "3000"),
+            ("output tokens not added", [top(3000, output_tokens=999999)], "3000"),
+            ("no usage object", [[None, None]], "-"),
+            ("no assistant event", [], "-"),
+        ]:
+            with self.subTest(name):
+                s = Scratch()
+                self.addCleanup(s.cleanup)
+                _, lines, _ = DriveLoopTest.drive(self, s, [{"usage": usage}])
+                [line] = [line for line in lines if " pass 1: " in line]
+                self.assertRegex(line, r" turns=1 context=%s \| headline 0$" % re.escape(peak))
+
+    def test_loaded_extras(self):
+        plugins = [{"name": "code-factory", "source": "code-factory@x"},
+                   {"name": "cc-plugin-docs", "source": "cc-plugin-docs@builtin"},
+                   {"name": "acme", "source": "acme@market"}]
+        # name, init fields (None: no init event), expected issue line
+        for name, init, issue in [
+            ("foreign plugin and an MCP server", {"plugins": plugins, "mcp_servers": [{"name": "srv"}]},
+             "issue: pass 1 loaded more than code-factory: plugins acme; mcp srv"),
+            ("only code-factory and builtins", {"plugins": plugins[:2], "mcp_servers": []}, None),
+            ("MCP server only, malformed entries skipped",
+             {"plugins": "x", "mcp_servers": [5, {"name": 3}, {"name": "srv"}]},
+             "issue: pass 1 loaded more than code-factory: plugins none; mcp srv"),
+            ("no init event", None, None),
+        ]:
+            with self.subTest(name):
+                outcomes = []
+                for extras in (False, True):
+                    s = Scratch()
+                    self.addCleanup(s.cleanup)
+                    first = {**CHANGED, **(init or {})} if extras else dict(CHANGED)
+                    if extras and init is None:
+                        first["no_init"] = True
+                    code, lines, _ = DriveLoopTest.drive(self, s, [first, UNCHANGED])
+                    outcomes.append((code, passes_run(s), [re.sub(r"^\d\d:\d\d ", "", line)
+                                                           for line in lines if " pass " in line
+                                                           and " issue: " not in line]))
+                    if extras:
+                        self.assertEqual([line[6:] for line in lines if " issue: " in line],
+                                         [issue] if issue else [], lines)
                 self.assertEqual(outcomes[0], outcomes[1])

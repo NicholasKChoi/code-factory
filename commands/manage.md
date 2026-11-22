@@ -1132,10 +1132,17 @@ instead runs each pass as a new headless `drive once` session (`claude -p`, Sonn
 state lives in files. It stops after a pass that changes none of the graph, the board, BACKLOG.md,
 `discovery.json`, the tickets, the RCAs (`reports/*-rca.md`), the stale-body files
 (`reports/pr-*-stale-body-*.md`), and `checkpoint.json` `milestone`, at a cap of
-20 passes, and logs each pass's session, cost, running cost total, and headline, then the loop total, to
-`reports/drive-<time>.md`. A pass that changes nothing while `scripts/next.sh`, run before it,
+20 passes, and logs each pass's session, cost, running cost total, context peak, and headline, then the
+loop total, to `reports/drive-<time>.md`. A pass that changes nothing while `scripts/next.sh`, run before it,
 printed `forced: yes` does not end the loop: it skipped work it could see, so the loop runs it again,
-and stops with exit 1 after a second such pass. When code-factory is not installed, it loads its own plugin with `--plugin-dir`. A failed pass (CLI error,
+and stops with exit 1 after a second such pass. When code-factory is not installed, it loads its own plugin with `--plugin-dir`.
+A pass loads only code-factory and Claude Code's builtin plugins: no MCP servers (claude.ai
+connectors included) and every other enabled plugin disabled; the loop logs an `issue:` line when the
+session's `init` event still lists another plugin (builtins aside) or an MCP server. The loop exports
+its context cap (`CODE_FACTORY_DRIVE_CONTEXT_CAP`, default `120000`, `0` off) and the stream path to
+the pass, which checks them at its Context cap checkpoints. A pass that ended
+there (terminal condition **context cap**) gets a `cap:` line and counts as changed, so the next pass
+resumes it; two such passes in a row that change no state stop the loop with exit 1. A failed pass (CLI error,
 error result, or `/code-factory:manage` not loaded) never counts as unchanged: it is retried once, and
 a second failure, or a missing plugin, stops the loop with exit 1. Only one loop
 runs per project. Each pass runs with `CODE_FACTORY_DRIVE_PASS=1`, so the pass's `$L release` leaves
