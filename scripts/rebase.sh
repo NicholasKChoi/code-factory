@@ -60,9 +60,9 @@
 #   cleanup: <text>                 the scratch could not be removed; the exit code is unchanged
 # Exit codes:
 #   0  every child was rebased, verified, and pushed
-#   1  other failure: the checkout call, the fetch, gh, reading the graph (fork form), a rebase that stopped without a conflict,
-#      verify, or a push rejected for any reason (lease included); that child and those above it are
-#      not pushed, those below it were
+#   1  other failure: the checkout call, the fetch, gh, reading the graph (fork form), a rebase that
+#      stopped without a conflict, verify, or a push rejected for any reason (lease included); that
+#      child and those above it are not pushed, those below it were
 #   2  usage error (argument count or form, a bad branch name, old tip, or --expect tip, a child
 #      repeated or equal to <parent>, <merged>, or baseBranch, a missing project dir or REPO.md, an
 #      empty host, repo, or prAuthor; `fork` without --expect, with --merged anywhere, or with other
