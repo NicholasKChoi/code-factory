@@ -7,6 +7,14 @@
   member is `high`, and simplify trims only `high` members (no simplify agent or proof check when there is
   none). An unknown risk word counts as `high`, and a failed or denied call treats every member as
   `high`. `allow.sh` adds the `batch-risk.sh` rule to the base group.
+- New `scripts/pass-context.sh check <unit>` reads a drive-loop pass's live context (the last top-level
+  assistant event's input and cache tokens in the pass stream) against the cap in
+  `CODE_FACTORY_DRIVE_CONTEXT_CAP`, and on reaching it prints `over`, writes a `<stream>.cap` marker, and
+  exits 3. It accepts only a fixed set of checkpoint units, so a check can never end a pass inside a Batch
+  gate or at a Rebases step. In a drive-loop session the manager runs it before each new unit of work and,
+  over the cap, launches nothing more and ends the pass with the new terminal condition `context cap`.
+  Until `drive-loop.sh` exports the stream path and cap, every check prints `off`. `allow.sh` adds base
+  rules for `pass-context.sh` and `drive-cost.py`.
 - When a branch under an open PR stack moves, the manager now runs `scripts/rebase.sh` instead of launching
   the rebase agent: it checks the whole stack (PR bases, unlisted PRs, the old tip as the fork point) before
   any push, then replays, verifies, and force-pushes with lease each child bottom-up, stopping at the first
