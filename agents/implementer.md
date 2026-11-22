@@ -72,7 +72,9 @@ assertion, break the production code that unit covers (flip a condition, drop a 
 run the test, confirm it fails on that row's, case's, or assertion's own check (not a setup error, a
 timeout, another row, or another assertion), then undo the break. Break the line the unit exercises: a
 break in code it never reaches proves nothing. A test, row, or claimed case that still passes is
-rewritten or deleted; an assertion no break can fail is deleted. Never commit a break.
+rewritten or deleted; an assertion no break can fail is deleted. When a criterion or a test's name
+states a choice, one break is the rejected alternative as a working implementation (common.md,
+Tests). Never commit a break.
 
 The mutation rule and the Bug regression-at-base paragraph below apply to an acceptance spec file you
 added or edited, the same as to a unit test. Run one with `commands.acceptanceSetup` first when set,
@@ -141,7 +143,7 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
   gives the right behavior.
 - Mutation checks: per test (an acceptance spec included), and per table row, claimed case, and
   assertion within it, the break you made (`file:line`), the assertion that failed, and confirmation
-  it was undone.
+  it was undone. For each stated choice, name the alternative you substituted.
 - Codegen, build, lint results; any stage you could not reproduce, and each acceptance spec you could
   not run (no single-file invocation, or the harness not provisioned) as a blocker.
 - Invariant check: each adjacent invariant upheld, or the deviation.

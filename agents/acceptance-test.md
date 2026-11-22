@@ -88,7 +88,8 @@ to go green. Never edit non-test files.
 - Tests written, one line each: the criterion or contract each pins.
 - Pass/fail per test, commit SHA, confirmation the harness ran.
 - Mutation checks: per passing test, and per table row, claimed case, and assertion within it, the
-  break you made (`file:line`), the assertion that failed, and confirmation it was undone.
+  break you made (`file:line`), the assertion that failed, and confirmation it was undone. For each
+  stated choice, name the alternative you substituted.
 - Per failure: `file:line`, test name, expected versus observed, and a classification:
   **impl-defect** (code does not do what the ticket says; name the gap) or **spec-gap** (unclear
   whether code or expectation is right; say why). Unsure means spec-gap. A pre-existing test that
