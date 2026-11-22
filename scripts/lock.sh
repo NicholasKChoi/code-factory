@@ -59,17 +59,16 @@ cmd=${1:-}
 shift || true
 
 positive_int() {
-  if ! [[ ${!1:-$2} =~ ^[0-9]+$ ]] || (( 10#${!1:-$2} < 1 )); then
+  local v=${!1:-$2}
+  if ! [[ $v =~ ^[0-9]+$ ]] || (( 10#$v < 1 )); then
     echo "lock.sh: $1 must be a positive integer, got '${!1:-}'" >&2
     exit 2
   fi
-  echo $(( 10#${!1:-$2} ))
+  echo $(( 10#$v ))
 }
 
 yield_file() {
-  python3 -c 'import hashlib, os, sys
-print("%s/drive-%s.yield" % (sys.argv[1], hashlib.sha1(os.path.realpath(sys.argv[2]).encode()).hexdigest()[:16]))' \
-    "$state" "$1"
+  echo "$state/drive-$(printf '%s' "$(realpath "$1")" | sha1sum | cut -c1-16).yield"
 }
 
 if [[ $cmd == yield-requested ]]; then
