@@ -9,8 +9,9 @@ exit 0). With --graph, Risk must match the ticket's graph row, and when a direct
 tickets whose row is integrated, superseded, or discarded (or has no row) are skipped, and
 Milestone must match the row (a Feature, or a Chore in a milestone, must cover a criterion there).
 With INVARIANTS.md (--invariants, else the one in the state dir above the ticket's
-projects/<slug>/tickets/, else none and the check is skipped), `Invariants: none` is an error when a
-backticked path in Scope, before `**Out of scope:**`, matches the `Paths:` globs of an entry.
+projects/<slug>/tickets/, else none and the check is skipped), the Invariants field (`none` included)
+must name, as a case-insensitive substring, every entry whose `Paths:` globs match a backticked path in
+Scope before `**Out of scope:**`; each unnamed entry is one `invariants` error.
 templates/ticket.md itself (title `# <ID>:`) gets the structure checks only, not the value checks,
 so it lints clean.
 
@@ -355,15 +356,16 @@ def lint(path, rep, graph, invariants=None, spec=None):
                 "the feature, or `Docs: none` and the docs item to file", warn=True)
         elif re.match(r"none\b", docs[1], re.I) and not docs[1][4:].strip():
             rep(path, docs[0], "docs", "`Docs: none` needs the docs item to file after `none`", warn=True)
-    if fields.get("Invariants", (0, ""))[1] == "none" and not template:
+    if "Invariants" in fields and not template:
+        line, value = fields["Invariants"]
         source = find_invariants(path, invariants)
         entries = read_invariants(source) if source else []
-        for sp in scope_paths(lines):
-            hit = next((t for t, gs in entries if any(g.fullmatch(sp) for g in gs)), None)
-            if hit:
-                rep(path, fields["Invariants"][0], "invariants",
-                    f"Invariants is `none` but Scope names `{sp}`, guarded by {hit!r}; list it")
-                break
+        sps = scope_paths(lines)
+        for title, gs in entries:
+            hit = next((sp for sp in sps if any(g.fullmatch(sp) for g in gs)), None)
+            if hit and title.lower() not in value.lower():
+                rep(path, line, "invariants",
+                    f"Invariants does not name {title!r}, which guards Scope path `{hit}`; list it")
     if "On merge" in fields:
         i, v = fields["On merge"]
         if not v:
