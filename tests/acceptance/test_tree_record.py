@@ -45,12 +45,14 @@ class TreeRecordTest(ScratchCase):
 
     def test_ignored_file_does_not_change_the_hash(self):
         self.write(".gitignore", "ignored.txt\n")
-        before = self.hash_of()
-        self.write("ignored.txt", "one\n")
-        one = self.hash_of()
-        self.write("ignored.txt", "two\n")
-        self.assertEqual(before, one)
-        self.assertEqual(before, self.hash_of())
+        with self.subTest(case="ignored file appears"):
+            before = self.hash_of()
+            self.write("ignored.txt", "one\n")
+            self.assertEqual(before, self.hash_of())
+        with self.subTest(case="ignored file content changes"):
+            before = self.hash_of()
+            self.write("ignored.txt", "two\n")
+            self.assertEqual(before, self.hash_of())
 
     def test_status_listing_names_untracked_files(self):
         self.write("new.txt", "x\n")
@@ -79,6 +81,11 @@ class TreeRecordTest(ScratchCase):
 
     def test_usage_error(self):
         self.assertEqual(self.s.run(SCRIPT).returncode, 2)
+
+    def test_empty_dir_is_a_usage_error_not_the_cwd(self):
+        done = self.s.run(SCRIPT, "")
+        self.assertEqual(done.returncode, 2)
+        self.assertNotIn("hash ", done.stdout)
 
 
 if __name__ == "__main__":

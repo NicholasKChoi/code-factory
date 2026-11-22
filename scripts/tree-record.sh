@@ -9,10 +9,10 @@
 #                  or the content of an untracked file changes, and when an untracked file is added,
 #                  removed, or renamed. Ignored files do not count.
 # Exits: 0 success; 1 <dir> is missing or not a git work tree, or any git command failed (no `hash`
-# line is printed, so two failed records can never compare equal); 2 usage.
+# line is printed, so two failed records can never compare equal); 2 usage, including an empty <dir>.
 set -euo pipefail
 
-[[ $# -eq 1 ]] || { echo "usage: tree-record.sh <dir>" >&2; exit 2; }
+[[ $# -eq 1 && -n $1 ]] || { echo "usage: tree-record.sh <dir>" >&2; exit 2; }
 dir=$1
 
 status=$(git -C "$dir" status --porcelain --untracked-files=all) || exit 1
