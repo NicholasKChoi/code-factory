@@ -176,11 +176,16 @@ and retro instead write their design, plan, or retro file, and that file is what
 agent returns, check the file with `test -s`; if it is missing, write the agent's returned text there
 and log an `issue:`.
 
-In a drive pass (`CODE_FACTORY_DRIVE_PASS=1`), `claude -p` kills a background agent about 10 minutes
-after the pass ends its turn. Launch an agent in the foreground when no other agent is running.
-Launch parallel agents together in one message, except the ticket stage, whose agents launch in the
-same-file order `pipelines/standalone.md` and `pipelines/docs.md` state. Never end the pass's turn while one is still
-running: wait for each background agent's result first.
+In a drive pass (`CODE_FACTORY_DRIVE_PASS=1`), `claude -p` ends the session when the pass ends its
+turn, and kills an agent still running in the background about 10 minutes later, losing its work. So
+in a drive pass no agent is launched in the background: launch every agent in the foreground, and
+launch agents that may run in parallel together in one message, which returns when all of them have
+returned. A gate or task that becomes ready while such a group runs waits for the next group. The
+ticket stage is the exception to launching parallel agents together: its agents launch in the
+same-file order `pipelines/standalone.md` and `pipelines/docs.md` state, each group holding the items
+that order lets start at that point. Never end the pass's turn while an agent is still running.
+`drive-loop.sh` logs an `issue:` line for a pass that ends with a background agent unfinished and,
+when that pass succeeded, runs the next pass at once.
 
 LSP diagnostics that arrive after an agent's edit in a checkout are not yours to act on or relay;
 ignore them. The agent's `lint` run catches those errors.
@@ -947,8 +952,8 @@ One pass over every gate, in this order, launching each gate's eligible tasks in
 5. Batch gate on any batch of `tested` tasks whose dependencies are each in the batch, `integrated`,
    or, for an update task, a base-only branch (Batch gate step 1), or on any `tested` task step 1
    would skip. Launch it as soon as such a batch
-   exists, without waiting for other gates of the pass to return; tasks that reach `tested` later
-   form the next batch.
+   exists, without waiting for other gates of the pass to return (in a drive pass, with the next
+   foreground group, per the drive pass launch rule in Files); tasks that reach `tested` later form the next batch.
 
 Route every return per the gate table. Then report and return to the user.
 
