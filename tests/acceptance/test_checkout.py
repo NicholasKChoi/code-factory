@@ -931,6 +931,24 @@ class RepeatTest(CheckoutCase):
         self.assertEqual(self.ok(self.task("eng-1")), f"updated {self.path} {new}")
         self.assertEqual(open(os.path.join(self.path, "f.txt")).read(), "w\nx\n")
 
+    def test_origin_rewritten_with_a_dirty_tree_exits_4_touching_nothing(self):
+        self.rebase_origin_with_new_context()
+        open(os.path.join(self.path, "f.txt"), "w").write("dirty\n")
+        before = self.snap(self.path)
+        self.assert_exit(self.task("eng-1"), 4, "uncommitted changes")
+        self.assertEqual(self.snap(self.path), before)
+        self.assertEqual(self.head(self.path), self.created)
+
+    def test_origin_rewritten_twice_resets_to_the_latest_tip(self):
+        self.rebase_origin_with_new_context()
+        self.ok(self.task("eng-1"))
+        other = self.origin_clone("eng-1")
+        self.s.git("reset", "-q", "--hard", "HEAD~1", cwd=other)
+        self.s.commit(other, "g.txt", "g\n", "newer base")
+        newest = self.s.commit(other, "g.txt", "g\nh\n", "eng-1")
+        self.push_from(other, "eng-1", force=True)
+        self.assertEqual(self.ok(self.task("eng-1")), f"updated {self.path} {newest}")
+
     def test_origin_rewritten_under_a_local_commit_still_stops_at_the_guard(self):
         self.rebase_origin_with_new_context()
         self.s.commit(self.path, "l.txt", "l\n", "local")

@@ -501,6 +501,43 @@ class ForkTest(RebaseCase):
         self.assertEqual(self.refs(), before)
         self.assertRegex(self.last(done), r"^failed B: graph\.sh list: ")
 
+    def test_two_graph_rows_for_the_branch_are_a_mismatch(self):
+        old = self.standalone()
+        self.s.add_row(id="T-2", title="t2", milestone="none", status="in_review", branch="B")
+        before = self.refs()
+        done = self.fork("--expect", old, "B")
+        self.assertEqual(done.returncode, MISMATCH, done.stdout + done.stderr)
+        self.assertEqual(self.refs(), before)
+        self.assertRegex(done.stdout, r"\Abase-mismatch B: 2 graph rows have branch B")
+
+    def test_a_pr_stacked_above_the_child_is_a_mismatch(self):
+        old = self.standalone()
+        self.on("C", "B")
+        self.put("c.txt", "1\n", "c1")
+        self.push("C")
+        with open(self.prs_file, "w") as f:
+            json.dump([{"number": 7, "headRefName": "B", "baseRefName": "main", "mergeStateStatus": "DIRTY"},
+                       {"number": 8, "headRefName": "C", "baseRefName": "B", "mergeStateStatus": "CLEAN"}], f)
+        before = self.refs()
+        done = self.fork("--expect", old, "B")
+        self.assertEqual(done.returncode, MISMATCH, done.stdout + done.stderr)
+        self.assertEqual(self.refs(), before)
+        self.assertRegex(done.stdout, r"\Abase-mismatch B: unlisted PR #8 \(C\) is based on B")
+
+    def test_expected_tip_may_be_an_abbreviated_commit_name(self):
+        old = self.standalone()
+        done = self.fork("--expect", old[:10], "B")
+        self.assertEqual(done.returncode, OK, done.stdout + done.stderr)
+        self.assertEqual(self.subjects("main~1..B"), ["m2", "b1", "b2"])
+
+    def test_expected_tip_that_names_no_commit_pushes_nothing(self):
+        self.standalone()
+        before = self.refs()
+        done = self.fork("--expect", "0123456789abcdef", "B")
+        self.assertEqual(done.returncode, MISMATCH, done.stdout + done.stderr)
+        self.assertEqual(self.refs(), before)
+        self.assertRegex(done.stdout, r"\Abase-mismatch B: origin/B is \w+, not the expected tip ")
+
     def test_usage_errors_make_no_gh_call_and_no_checkout(self):
         old = self.standalone()
         cases = {
