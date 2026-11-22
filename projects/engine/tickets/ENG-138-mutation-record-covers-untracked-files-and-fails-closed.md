@@ -46,3 +46,18 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-11-22 (review)
+
+Findings (reports/ENG-138-review-4.md; reviewed tip 8cd2248):
+- scripts/tree-record.sh:15: an empty <dir> records the cwd and exits 0 with a hash line.
+- tests/acceptance/test_tree_record.py:71,78: no break fails the "no hash line" assertions on their own.
+- tests/acceptance/test_tree_record.py:53: no break reaches the ignored-file content-edit assertion.
+- references/common.md:213,232: "a failed call is `blocked`" disagrees with acceptance-test's BLOCKER (text).
+
+Required fixes:
+- [x] Require a non-empty <dir> (`-n $1`), exit 2; add a test calling the script with "" expecting exit 2 and no hash line.
+- [x] Record a break that prints the hash and still exits 1 (`|| rc=1` then `exit "${rc:-0}"`) so the no-hash-line assertions fail on their own.
+- [x] Split the ignored-file assertion into two subTests (appears / content changes), each with its own break.
+- [x] Apply the common.md:213 and :232 replacement text from review-4 verbatim.
+- [x] chmod 755 scripts/tree-record.sh to match the other scripts.

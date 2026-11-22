@@ -52,3 +52,13 @@ none
 - Underspecified: how the agent tells a skip from a start (both exit 0), whether a skip shows the `control.py` stdout, and Scope's search dirs differed from criterion 3's.
 - Changed: Scope states exit 0 with a stdout line starting `skipped:` is a skip and any other exit 0 a start, and a skip reply omits the `control.py` stdout; criteria 1-3 tagged; criterion 3 and the Scope search cover the same paths.
 - No branch work exists yet; nothing to carry over.
+
+## Rework 1 - 2026-11-22 (review, text)
+
+Findings (reports/ENG-140-review-6.md; reviewed tip cc858c7), both (text):
+- commands/file.md:48-49: the skipped-start reply never says `questionBot: manual` leaves starting the bot to the owner.
+- docs/guide.md:402-405: "and otherwise shows how to run the drive from a normal shell" reads as covering a manual project.
+
+Required fixes:
+- [x] Apply the commands/file.md:48-49 replacement text from review-4's report (review-6) verbatim.
+- [x] Apply the docs/guide.md:402-405 replacement text from review-6 verbatim.

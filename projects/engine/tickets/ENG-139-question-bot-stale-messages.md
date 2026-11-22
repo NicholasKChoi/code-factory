@@ -43,3 +43,11 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-11-22 (review)
+
+Finding (reports/ENG-139-review-3.md; reviewed tip 3c52ba0): tests/acceptance/test_question_bot_service.py:138, the added `assertIn("started", self.start())` has no failing break on record, and the breaks were not re-run after two assertions were deleted.
+
+Required fixes:
+- [ ] Either record a break that fails only that assertion (drop the success "started" echo in `start`) or delete the assertion.
+- [ ] Re-record the breaks against the final test and confirm the task checkout record matches before and after.

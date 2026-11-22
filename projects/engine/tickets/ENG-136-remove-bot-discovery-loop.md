@@ -53,3 +53,17 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-11-22 (review)
+
+Findings (full text and replacement lines in reports/ENG-136-review-4.md; reviewed tip 4544bf9):
+- bot/tests/test_discord.py:546-548: the changed startup-order assertions have no recorded failing break.
+- bot/tests/test_discord.py:545,548: restoring the discovery task hangs `await asyncio.gather(*tasks)` before `len(tasks)` is asserted, so criterion 1 cannot fail.
+- docs/guide.md:269-270: "so discovery keeps running with no terminal open" overstates (text).
+- bot/run.py:15: docstring line is 163 chars (text).
+
+Required fixes:
+- [x] Move `assertEqual(len(tasks), 1)` before the gather in the startup-order test.
+- [x] Record a failing break for each changed assertion (mutation record). If discord.py is not installed and cannot be provided, report `blocked`, not `needs_review`.
+- [x] Apply the docs/guide.md:269-270 replacement text from review-4 verbatim.
+- [x] Rewrap bot/run.py:15 with the replacement lines from review-4 verbatim.
