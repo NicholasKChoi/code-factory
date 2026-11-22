@@ -12,9 +12,9 @@ lives under ~/.local/state/code-factory/ ($XDG_STATE_HOME), outside the repos.
 
 Slash commands /bug, /chore, /docs, /drive, and /status run scripts/control.py on a served project
 (bot/slash.py). The bot starts drive loops: at startup for each project with driveOnAnswer, on an
-answer for such a project, when a discovery scanner is due, and for each drive request control.py
-leaves. Every REQUEST_CHECK seconds it rewrites its bot.alive heartbeat, which control.py reads to
-tell whether a bot serves a project, and takes the served projects' drive requests.
+answer for such a project, and for each drive request control.py leaves. Every REQUEST_CHECK
+seconds it rewrites its bot.alive heartbeat, which control.py reads to tell whether a bot serves a
+project, and takes the served projects' drive requests.
 scripts/question-bot.sh runs it in the background.
 """
 import asyncio
@@ -36,8 +36,6 @@ ENV_DEFAULT = "~/.config/code-factory/discord.env"
 STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME") or "~/.local/state", "code-factory")
 log = logging.getLogger("code-factory-bot")
 DRIVE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "drive-loop.sh")
-DISCOVERY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "discovery.sh")
-DISCOVERY_CHECK = 3600  # seconds between checks for due discovery scanners
 REQUEST_CHECK = 5  # seconds between sweeps for drive requests
 
 
@@ -100,36 +98,6 @@ def answered_in(board):
         if intake.drive_on_answer(project):
             await start_drive(project, f"answer {qid}", "--from-answer")
     return answered
-
-
-def discovery_projects(boards):
-    """One opted-in project per state dir: the boards whose project has driveOnAnswer, first per repo."""
-    seen, out = set(), []
-    for b in boards:
-        project = os.path.dirname(b)
-        factory = os.path.dirname(os.path.dirname(project))
-        if factory not in seen and intake.drive_on_answer(project):
-            seen.add(factory)
-            out.append((factory, project))
-    return out
-
-
-async def discovery_loop(boards, interval=DISCOVERY_CHECK):
-    """Starts a drive loop for a repo whose discovery scanners are due, so discovery runs on its
-    schedule with no answer to trigger it. The pass's own `next` pick runs the scanners."""
-    while True:
-        for factory, project in discovery_projects(boards):
-            try:
-                proc = await asyncio.create_subprocess_exec(
-                    "bash", DISCOVERY, "due", factory,
-                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
-                due = (await proc.communicate())[0].decode().split()
-                if proc.returncode != 0 or not due:
-                    continue
-                await start_drive(project, "discovery due (%s)" % " ".join(due))
-            except Exception:
-                log.exception("discovery check failed for %s", factory)
-        await asyncio.sleep(interval)
 
 
 async def start_boot_drives(boards):
@@ -216,9 +184,9 @@ async def request_loop(boards, booted, interval=REQUEST_CHECK):
 
 async def start_up(boards, sync_slash, start_board, tasks):
     """The bot's startup, once per process, in this order: the heartbeat, so control.py sees the bot
-    while the rest starts; the slash commands; each board's sync; the boot drives; then the discovery
-    and request loops, appended to tasks. The boot drives come before the first request sweep, so a
-    request they cover starts no second drive."""
+    while the rest starts; the slash commands; each board's sync; the boot drives; then the request
+    loop, appended to tasks. The boot drives come before the first request sweep, so a request they
+    cover starts no second drive."""
     try:
         write_alive(boards)
     except Exception:
@@ -230,7 +198,6 @@ async def start_up(boards, sync_slash, start_board, tasks):
     for b in boards:
         await start_board(b)
     booted = await start_boot_drives(boards)
-    tasks.append(asyncio.create_task(discovery_loop(boards)))
     tasks.append(asyncio.create_task(request_loop(boards, booted)))
 
 

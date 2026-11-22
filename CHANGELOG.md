@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The question bot no longer checks hourly for due discovery scanners and starts no drive for one. Discovery runs at each drive-loop start, so a new issue is picked up at the next loop start; the bot still starts loops at boot, on an answer, and for a drive request.
 - The allow-coverage test now checks every plugin-script call on a line, not only the first, so the `code-repo.sh`
   call nested in the `ticket-lint.py --spec "$(...)"` lines is covered. `allow.sh` adds a base rule for `code-repo.sh`;
   owners re-run `allow.sh` to get it (`/code-factory:upgrade` reports the missing rule).

@@ -346,25 +346,6 @@ class BootDriveTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(started, {os.path.dirname(a)})
 
 
-@unittest.skipIf(discord is None, "discord.py not installed")
-class DiscoveryProjectsTest(unittest.TestCase):
-    def test_first_opted_in_project_per_state_dir(self):
-        root = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, root)
-
-        def board_in(state, name, opted_in):
-            project = os.path.join(root, state, "projects", name)
-            os.makedirs(project)
-            with open(os.path.join(project, "PROJECT.md"), "w") as f:
-                f.write(f"driveOnAnswer: {'true' if opted_in else 'false'}\n")
-            return os.path.join(project, "QUESTIONS.md")
-        boards = [board_in("s1", "off", False), board_in("s1", "a", True), board_in("s1", "b", True),
-                  board_in("s2", "c", True)]
-        self.assertEqual(run.discovery_projects(boards),
-                         [(os.path.join(root, "s1"), os.path.dirname(boards[1])),
-                          (os.path.join(root, "s2"), os.path.dirname(boards[3]))])
-
-
 STUB_CONTROL = """import json, os, sys, time
 cfg = json.load(open({cfg!r}))
 with open({calls!r}, "a") as f:
@@ -549,26 +530,22 @@ class StartupTest(unittest.IsolatedAsyncioTestCase):
                     calls.append("boot")
                     return booted
 
-                def discovery(b):
-                    calls.append("discovery")
-                    return asyncio.sleep(0)
-
                 def requests(b, got):
                     calls.append(("requests", got))
                     return asyncio.sleep(0)
                 with mock.patch.multiple(run, write_alive=write_alive, start_boot_drives=boot,
-                                         discovery_loop=discovery, request_loop=requests):
+                                         request_loop=requests):
                     with self.assertNoLogs("code-factory-bot", "ERROR") if failing is None \
                             else self.assertLogs("code-factory-bot", "ERROR"):
                         try:
                             await run.start_up(boards, sync_slash, start_board, tasks)
                         except Exception as e:
                             self.fail(f"startup stopped at {calls[-1]}: {e!r}")
+                self.assertEqual(len(tasks), 1)
                 await asyncio.gather(*tasks)
                 self.assertEqual(calls, [("write_alive", boards), "slash", ("board", boards[0]),
-                                         ("board", boards[1]), "boot", "discovery", ("requests", booted)])
+                                         ("board", boards[1]), "boot", ("requests", booted)])
                 self.assertIs(calls[-1][1], booted)
-                self.assertEqual(len(tasks), 2)
 
 
 @unittest.skipIf(discord is None, "discord.py not installed")
