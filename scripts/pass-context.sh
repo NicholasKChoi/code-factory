@@ -8,7 +8,6 @@
 #     batch-gate       a Batch gate's first launch, when it launches on its own
 #     milestone-stage  a milestone stage's agent launch (designer, planner)
 #     ticket-stage     a ticket-stage launch group (standalone, docs, a milestone's tickets stage)
-#     discovery        a discovery scanner group
 #     debug            a debug pipeline's debugger launch
 #     babysit          a babysitter launch in Mode `babysit`, after `ci-wait.sh` returned
 #   No unit exists, by design, for a point where ending the pass is unsafe: between the agents of one
@@ -35,12 +34,12 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: pass-context.sh check gate|batch-gate|milestone-stage|ticket-stage|discovery|debug|babysit" >&2
+  echo "usage: pass-context.sh check gate|batch-gate|milestone-stage|ticket-stage|debug|babysit" >&2
   exit 2
 }
 if [[ $# -ne 2 || $1 != check ]]; then usage; fi
 case $2 in
-  gate | batch-gate | milestone-stage | ticket-stage | discovery | debug | babysit) ;;
+  gate | batch-gate | milestone-stage | ticket-stage | debug | babysit) ;;
   *) usage ;;
 esac
 

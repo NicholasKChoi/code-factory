@@ -238,8 +238,6 @@ call for that unit:
   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.sh" check milestone-stage`
 - a ticket-stage launch group (the standalone and docs ticket stage, a milestone's tickets stage):
   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.sh" check ticket-stage`
-- a discovery scanner group:
-  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.sh" check discovery`
 - a debug pipeline's debugger launch (the ticket launch after its CONFIRMED is that return's routing):
   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.sh" check debug`
 - a babysitter launch in Mode `babysit`, after `ci-wait.sh` returned:
@@ -893,9 +891,13 @@ model, resolved as Risk and model choice says (`REPO.md` `models` included), is 
 and its work waits, unchanged, for a pass without `lean`.
 
 - **Picks**: `next` step 2 runs `next.sh "$PROJECT_DIR" lean`. It defers a milestone record, an RCA,
-  and a `(debug)` item (its `why:` names each), and prints `pick: drained` where the plain form
-  prints `continue`, so a lean pass never runs the designer, planner, debugger, or retro, and never
-  starts a milestone. `drained` ends the pass as Drained (Mode: `drive`); in a `drive` it is terminal.
+  and a `(debug)` item (its `why:` names each), so a lean pass never runs the designer, planner,
+  debugger, or retro, and never starts a milestone. Where the plain form prints `continue`, it
+  prints `pick: drained` only when no answered board item, no open PR (`checkpoint.json`
+  `openPRs`), and no untagged backlog item while the board has a free slot remains; otherwise it
+  prints `pick: run` (`why:` names what remains), so reconcile, answer routing, and triage still
+  run. `drained` ends the pass as Drained (Mode: `drive`); in a `drive` it is terminal, and
+  `drive-loop.sh --lean` starts no session on it.
 - **Rows**: only rows whose confirmed risk (after the `strongModelTriggers` and `criticalPaths`
   check) is `low` enter a gate; every other row keeps its status. Reconcile (`run` step 0) still runs
   over every row and PR, since it launches no agent.
@@ -945,7 +947,10 @@ pipeline has any.
    - A `reports/*-rca.md` has Status `investigating`, or `waiting` on board items now answered:
      `debug <id>`.
    - A `(debug)` item in `BACKLOG.md`: `debug <item>`, for the first one.
-   - `discovery.sh due $FACTORY_DIR` exits 0: `discover` (pipelines/discovery.md).
+   - `discovery.sh due $FACTORY_DIR` exits 0: `discover` (pipelines/discovery.md). In a
+     drive-loop session (`CODE_FACTORY_DRIVE_PASS=1`) `next.sh` skips this rule, since
+     `drive-loop.sh` runs due scanners at its start; an interactive `next` and a single-session
+     `drive` keep it.
    - A `(standalone bug)`, `(standalone chore)`, or `(docs)` item in `BACKLOG.md`, a standalone row
      (`milestone=none`) in a gate-eligible status, or a pending `tested` standalone batch: `run`.
    - No active milestone: take no lock, say so, point the owner at `/code-factory:manage <new slug>` or
@@ -1046,7 +1051,7 @@ would run ends the drive: its `drive` column (Pipelines) says `interactive`, or 
 |------|-------|-------|
 | `run` | standalone ticket, delivery | runs |
 | `debug <id>` or `debug <item>` | debug open, pass | runs |
-| `discover` | discover | runs |
+| `discover` | discover | runs; a `drive-loop.sh` pass never picks it (the loop runs due scanners at its start), while a single-session `drive` and a `drive once` outside the loop still do |
 | `milestone <id>` resuming `checkpoint.json` `milestone` | its recorded stage | runs |
 | `milestone <id>` covering a `code` criterion of a milestone that already has graph rows | `1 design` or `2 plan` | runs |
 | `milestone <id>` for a milestone with no graph rows and no `checkpoint.json` record (starting it) | `0 criteria` (`board`) | `questionBoard` true: runs; false: terminal: **new milestone** |
@@ -1176,7 +1181,14 @@ state lives in files. It stops after a pass that changes none of the graph, the 
 20 passes, and logs each pass's session, cost, running cost total, context peak, and headline, then the
 loop total, to `reports/drive-<time>.md`. A pass that changes nothing while `scripts/next.sh`, run before it,
 printed `forced: yes` does not end the loop: it skipped work it could see, so the loop runs it again,
-and stops with exit 1 after a second such pass. When code-factory is not installed, it loads its own plugin with `--plugin-dir`.
+and stops with exit 1 after a second such pass. When `scripts/next.sh` prints `pick: wait`, or
+`pick: drained` in a `--lean` loop, the loop ends before that pass and starts no session. Before its
+first pass the loop runs the due discovery scanners once, in one `/code-factory:manage <slug>
+discover` session under the manager lock and the repo's discovery lock (a flock in the per-user
+state dir shared by every project of the repo); it skips them when another loop of the repo holds
+that lock, and its passes never pick `discover`. That session is not a pass: it logs a
+`discovery:` line, adds its cost to the loop total, and counts toward no pass cap or retry; when it
+does not load the plugin the loop stops with exit 1 and runs no pass. When code-factory is not installed, it loads its own plugin with `--plugin-dir`.
 A pass loads only code-factory and Claude Code's builtin plugins: no MCP servers (claude.ai
 connectors included) and every other enabled plugin disabled; the loop logs an `issue:` line when the
 session's `init` event still lists another plugin (builtins aside) or an MCP server. The loop exports
@@ -1186,7 +1198,7 @@ there (terminal condition **context cap**) gets a `cap:` line and counts as chan
 resumes it; two such passes in a row that change no state stop the loop with exit 1. A failed pass (CLI error,
 error result, or `/code-factory:manage` not loaded) never counts as unchanged: it is retried once, and
 a second failure, or a missing plugin, stops the loop with exit 1. Only one loop
-runs per project. Each pass runs with `CODE_FACTORY_DRIVE_PASS=1`, so the pass's `lock.sh release` leaves
+runs per project. Each pass, and the discovery session, runs with `CODE_FACTORY_DRIVE_PASS=1`, so the session's `lock.sh release` leaves
 the loop's lock in place. Use it with `questionBoard: true`, so a question waits on the board instead of
 ending the loop. With `driveOnAnswer: true` too, the question bot starts the loop when the owner
 answers, and for each such project when the bot starts. It waits a minute so answers sent together

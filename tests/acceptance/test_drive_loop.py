@@ -6,26 +6,40 @@ import re
 import shutil
 import stat
 import subprocess
+import time
 import unittest
 
 from fixture import PLUGIN_ROOT, Scratch
 
 STUB = """#!/usr/bin/env python3
-import json, os, subprocess, sys, time
+import fcntl, json, os, subprocess, sys, time
 
 if sys.argv[1:3] == ["plugin", "list"]:
     print(os.environ.get("STUB_PLUGINS", "[]"))
     sys.exit(int(os.environ.get("STUB_PLUGINS_RC", "0")))
+# Whether this session holds a descriptor on the discovery lock file, and whether a fresh open of it
+# can take the flock (None: no lock file).
+dlock, dlock_fds, dlock_free = os.environ["STUB_DLOCK"], None, None
+if os.path.isfile(dlock):
+    dlock_fds = sum(os.path.realpath("/proc/self/fd/" + fd) == dlock for fd in os.listdir("/proc/self/fd"))
+    with open(dlock) as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            dlock_free = True
+        except OSError:
+            dlock_free = False
 with open(os.environ["STUB_CALLS"], "a") as f:
     f.write(json.dumps({"argv": sys.argv[1:], "env": {k: os.environ.get(k) for k in (
         "CODE_FACTORY_DRIVE_PASS", "CODE_FACTORY_DRIVE_STREAM", "CODE_FACTORY_DRIVE_CONTEXT_CAP",
-        "ENABLE_CLAUDEAI_MCP_SERVERS")}}) + "\\n")
+        "ENABLE_CLAUDEAI_MCP_SERVERS")}, "lock_owner": os.environ.get("CODE_FACTORY_LOCK_OWNER"),
+        "dlock_fds": dlock_fds, "dlock_free": dlock_free}) + "\\n")
 counter = os.environ["STUB_COUNTER"]
 n = int(open(counter).read()) if os.path.exists(counter) else 0
 open(counter, "w").write(str(n + 1))
 step = json.load(open(os.environ["STUB_STEPS"]))[n]
 if not step.get("no_init"):
-    init = {"type": "system", "subtype": "init", "slash_commands": ["code-factory:manage"]}
+    init = {"type": "system", "subtype": "init",
+            "slash_commands": [] if step.get("noplugin") else ["code-factory:manage"]}
     for field in ("plugins", "mcp_servers"):
         if field in step:
             init[field] = step[field]
@@ -56,6 +70,10 @@ if "yield_age" in step:
     os.utime(os.environ["STUB_YIELD"], (t, t))
 if step.get("rerun"):
     open(os.environ["STUB_RERUN"], "w").close()
+if step.get("linger"):
+    # A process the session leaves running, holding every descriptor the session inherited.
+    subprocess.Popen(["sleep", "3"], close_fds=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
 
 def agent_event(kind, ident):
     if kind in ("bg", "fg", "sub_bg"):
@@ -156,28 +174,38 @@ def state_file(s, suffix):
     return os.path.join(s.root, "state", "code-factory", "drive-%s.%s" % (key, suffix))
 
 
-def discovery_off(s):
-    """Turns every discovery scanner off, so next.sh forces no pick unless a test adds one."""
+def discovery_lock(s):
+    key = hashlib.sha1(s.factory.encode()).hexdigest()[:16]
+    return os.path.join(s.root, "state", "code-factory", "discovery-%s.lock" % key)
+
+
+def discovery_off(s, due=()):
+    """Turns every discovery scanner but those in due off, so next.sh forces no pick unless a test
+    adds one. A factory without REPO.md is left as it is."""
     path = os.path.join(s.factory, "REPO.md")
+    if not os.path.exists(path):
+        return
     with open(path) as f:
         text = f.read()
     for scanner in ("docs", "standalone", "milestone"):
-        text = re.sub(rf'(?m)^(  {scanner}:)\s*\S+', r'\1 ""', text, count=1)
+        interval = "24h" if scanner in due else '""'
+        text = re.sub(rf'(?m)^(  {scanner}:)\s*\S+', rf'\1 {interval}', text, count=1)
     with open(path, "w") as f:
         f.write(text)
 
 
 class DriveLoopTest(unittest.TestCase):
-    def drive(self, s, steps, flags=(), **env):
-        done = DriveLoopTest.start(s, steps, flags, **env)
+    def drive(self, s, steps, flags=(), due=(), **env):
+        done = DriveLoopTest.start(s, steps, flags, due, **env)
         out = done.stdout.strip().splitlines()
         with open(out[-1]) as f:
             return done.returncode, f.read().splitlines(), out
 
     @staticmethod
-    def start(s, steps, flags=(), **env):
-        """Runs the loop on a stubbed claude and returns the finished process."""
-        discovery_off(s)
+    def start(s, steps, flags=(), due=(), **env):
+        """Runs the loop on a stubbed claude, with the scanners in due due, and returns the finished
+        process."""
+        discovery_off(s, due)
         stub = os.path.join(s.root, "bin", "claude-stub")
         with open(stub, "w") as f:
             f.write(STUB)
@@ -196,6 +224,7 @@ class DriveLoopTest(unittest.TestCase):
             "STUB_CALLS": os.path.join(s.root, "calls.jsonl"),
             "STUB_PLUGIN_ROOT": PLUGIN_ROOT,
             "STUB_MARKER": state_file(s, "out.cap"),
+            "STUB_DLOCK": discovery_lock(s),
             "CODE_FACTORY_DRIVE_RETRY_WAIT": "0",
             "CODE_FACTORY_DRIVE_DEBOUNCE": "0",
             **env,
@@ -292,11 +321,17 @@ class ForcedPickTest(unittest.TestCase):
 class LeanLoopTest(unittest.TestCase):
     """--lean takes forced picks from `next.sh lean`, which defers a (debug) item."""
 
+    answered = False
+
     def run_loop(self, flags):
-        s = Scratch()
+        s = self.s = Scratch()
         self.addCleanup(s.cleanup)
         with open(os.path.join(s.factory, "BACKLOG.md"), "w") as f:
             f.write("# Backlog\n\n- (debug) page blank\n")
+        if self.answered:
+            with open(os.path.join(s.project, "QUESTIONS.md"), "w") as f:
+                f.write("\n\nnext: Q2\n\n## Q1: q\nkind: decision\nanswered: 2026-11-18T00:00Z test\n\n"
+                        "### Answer\nyes\n")
         return DriveLoopTest.drive(self, s, [UNCHANGED, UNCHANGED, UNCHANGED], flags)
 
     def test_plain_loop_reruns_the_forced_debug_pick(self):
@@ -304,9 +339,19 @@ class LeanLoopTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertTrue(any("skipped next.sh pick debug item" in line for line in lines), lines)
 
-    def test_lean_loop_stops_after_one_unchanged_pass(self):
+    def test_lean_loop_on_a_drained_pick_runs_no_pass(self):
         code, lines, _ = self.run_loop(("--lean",))
         self.assertEqual(code, 0, lines)
+        self.assertTrue(any("pass 1 not run: next.sh pick drained (lean: no low-risk work" in line
+                            for line in lines), lines)
+        self.assertEqual(re.findall(r" pass \d+: .* changed=(\w+) ", "\n".join(lines)), [])
+        self.assertFalse(os.path.exists(os.path.join(self.s.root, "counter")), "no claude session ran")
+
+    def test_lean_loop_with_an_answered_item_runs_a_pass(self):
+        self.answered = True
+        code, lines, _ = self.run_loop(("--lean",))
+        self.assertEqual(code, 0, lines)
+        self.assertFalse(any(" not run: " in line for line in lines), lines)
         self.assertEqual(re.findall(r" pass \d+: .* changed=(\w+) ", "\n".join(lines)), ["no"])
 
 
@@ -795,3 +840,191 @@ class PassLineTest(unittest.TestCase):
                         self.assertEqual([line[6:] for line in lines if " issue: " in line],
                                          [issue] if issue else [], lines)
                 self.assertEqual(outcomes[0], outcomes[1])
+
+
+def prompts(s):
+    return [flag_value(c["argv"], "-p") for c in calls(s)]
+
+
+DISCOVER = "/code-factory:manage test discover"
+PASS = "/code-factory:manage test drive once"
+
+
+def lines_with(lines, text):
+    """Timed log lines holding text, without their time; the header names the plugin path."""
+    return [line[6:] for line in lines if text in line and not line.startswith("# ")]
+
+
+class DiscoveryTest(unittest.TestCase):
+    """Due scanners run once at loop start, in one discover session that is not a pass."""
+
+    def scratch(self, row=False):
+        s = Scratch()
+        self.addCleanup(s.cleanup)
+        if row:
+            # A low-risk standalone row, so both a plain and a lean pass pick `run`.
+            s.add_row(id="ENG-001", title="t", milestone="none", risk="low", status="ready")
+        return s
+
+    def assert_discovery_lock_free(self, s):
+        with open(discovery_lock(s)) as f:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def test_due_scanners_run_in_one_discover_session_before_pass_1(self):
+        for flags, pass_prompt in (((), PASS), (("--lean",), PASS + " lean")):
+            with self.subTest(flags=flags):
+                s = self.scratch(row=True)
+                code, lines, _ = DriveLoopTest.drive(
+                    self, s, [{"cost": 0.25}, {"cost": 0.5}], flags, due=("docs", "standalone"))
+                self.assertEqual(code, 0, lines)
+                self.assertEqual(prompts(s), [DISCOVER, pass_prompt])
+                [found] = [i for i, line in enumerate(lines) if " discovery: " in line]
+                [first] = [i for i, line in enumerate(lines) if " pass 1: " in line]
+                self.assertLess(found, first)
+                self.assertRegex(lines[found], r" discovery: ok due=docs,standalone total=0\.25 session=s0 "
+                                               r"cost=0\.25 turns=1 context=- \| headline 0$")
+                self.assertEqual(DriveLoopTest.pass_totals(lines), ["0.75"])
+                self.assertEqual(DriveLoopTest.final_total(lines), "0.75")
+
+    def test_not_due_runs_no_discover_session(self):
+        s = self.scratch()
+        code, lines, _ = DriveLoopTest.drive(self, s, [UNCHANGED])
+        self.assertEqual(code, 0, lines)
+        self.assertEqual(lines_with(lines, " discovery"), ["discovery: not due"])
+        self.assertEqual(prompts(s), [PASS])
+
+    def test_discover_session_env_lock_owner_and_flock_window(self):
+        s = self.scratch()
+        code, lines, _ = DriveLoopTest.drive(
+            self, s, [{**CHANGED, "linger": True}, UNCHANGED], due=("standalone",))
+        self.assertEqual(code, 0, lines)
+        discover, first = calls(s)
+        self.assertEqual(prompts(s), [DISCOVER, PASS])
+        self.assertEqual(discover["env"]["CODE_FACTORY_DRIVE_PASS"], "1")
+        self.assertTrue(discover["lock_owner"])
+        self.assertEqual(discover["lock_owner"], first["lock_owner"])
+        self.assertEqual(discover["dlock_fds"], 0)
+        self.assertEqual((discover["dlock_free"], first["dlock_free"]), (False, True))
+        self.assert_discovery_lock_free(s)
+        YieldTest.assert_lock_free(self, s)
+
+    def test_lock_and_due_failures_skip_discovery_and_run_the_passes(self):
+        # name, how the factory is prepared, expected discovery log line
+        for name, prepare, want in [
+            ("lock held by another loop", "hold",
+             "discovery: skipped (another loop of this repo holds the discovery lock)"),
+            ("lock path is a directory", "dir", "issue: discovery lock unusable (%s); discovery skipped"),
+            ("due exits 2", "no-repo-md", "issue: discovery.sh due exited 2; discovery skipped"),
+        ]:
+            with self.subTest(name):
+                s = self.scratch()
+                path = discovery_lock(s)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                discovery_off(s, ("standalone",))
+                if prepare == "hold":
+                    holder = open(path, "w")
+                    self.addCleanup(holder.close)
+                    fcntl.flock(holder, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                elif prepare == "dir":
+                    os.mkdir(path)
+                else:
+                    os.remove(os.path.join(s.factory, "REPO.md"))
+                code, lines, _ = DriveLoopTest.drive(self, s, [UNCHANGED], due=("standalone",))
+                self.assertEqual(code, 0, lines)
+                self.assertEqual(lines_with(lines, "discovery"), [want.replace("%s", path)])
+                self.assertEqual(prompts(s), [PASS])
+                self.assertEqual(changed_values(lines), ["no"])
+                if prepare == "dir":
+                    self.assertTrue(os.path.isdir(path))
+                YieldTest.assert_lock_free(self, s)
+
+    def test_discover_session_is_not_a_pass(self):
+        # name, steps (the discover session first), env, exit code, sessions run, changed= values
+        for name, steps, env, code, sessions, changed in [
+            ("a one-pass cap still runs pass 1", [CHANGED, CHANGED], {"CODE_FACTORY_DRIVE_MAX": "1"},
+             0, 2, ["yes"]),
+            ("a changed discovery is not in pass 1's fingerprint", [CHANGED, UNCHANGED, UNCHANGED], {},
+             0, 2, ["no"]),
+            ("a failed discovery is not counted in failed", [FAILED, FAILED, UNCHANGED], {}, 0, 3,
+             ["no", "no"]),
+        ]:
+            with self.subTest(name):
+                s = self.scratch()
+                got, lines, _ = DriveLoopTest.drive(self, s, steps, due=("standalone",), **env)
+                self.assertEqual((got, passes_run(s), changed_values(lines)), (code, sessions, changed), lines)
+                self.assertEqual(prompts(s)[0], DISCOVER)
+
+    def test_discover_session_cap_and_extras(self):
+        plugins = [{"name": "code-factory", "source": "code-factory@x"}, {"name": "acme", "source": "acme@m"}]
+        # name, discover step, expected issue lines
+        for name, step, issues in [
+            ("a cap marker is not read", {"usage": [top(50000)], "marker": "130000 120000\n"}, []),
+            ("a peak at the cap", {"usage": [top(120000)]},
+             ["issue: discovery passed the context cap (120000 >= 120000) without stopping at a checkpoint"]),
+            ("a foreign plugin", {"plugins": plugins},
+             ["issue: discovery loaded more than code-factory: plugins acme; mcp none"]),
+        ]:
+            with self.subTest(name):
+                s = self.scratch()
+                code, lines, _ = DriveLoopTest.drive(self, s, [step, UNCHANGED], due=("standalone",))
+                self.assertEqual(code, 0, lines)
+                self.assertEqual(cap_lines(lines), [])
+                self.assertEqual(lines_with(lines, " issue: "), issues)
+                self.assertEqual(changed_values(lines), ["no"])
+                self.assertEqual(prompts(s), [DISCOVER, PASS])
+
+    def test_noplugin_discover_session_stops_the_loop(self):
+        s = self.scratch()
+        code, lines, out = DriveLoopTest.drive(self, s, [{"noplugin": True}, UNCHANGED], due=("standalone",))
+        self.assertEqual(code, 1, lines)
+        self.assertEqual(prompts(s), [DISCOVER])
+        self.assertTrue(lines_with(lines, " discovery: noplugin "), lines)
+        self.assertEqual(lines_with(lines, " stopped"),
+                         ["stopped: discovery session failed (noplugin); answers are still waiting"])
+        self.assertRegex(lines[-2], r" total cost: ")
+        self.assertRegex(lines[-1], r" ended$")
+        self.assertEqual(len(out), 1, out)
+        self.assertTrue(os.path.exists(state_file(s, "rerun")))
+        YieldTest.assert_lock_free(self, s)
+
+    def test_error_discover_session_goes_on_to_pass_1_without_a_wait(self):
+        s = self.scratch()
+        began = time.monotonic()
+        code, lines, _ = DriveLoopTest.drive(
+            self, s, [FAILED, UNCHANGED], due=("standalone",), CODE_FACTORY_DRIVE_RETRY_WAIT="6")
+        self.assertLess(time.monotonic() - began, 6)
+        self.assertEqual(code, 0, lines)
+        [line] = lines_with(lines, " discovery: ")
+        self.assertRegex(line, r"^discovery: error due=standalone .* error=success \(exit 1\) ")
+        self.assertEqual(prompts(s), [DISCOVER, PASS])
+
+    def test_live_yield_request_at_start_runs_nothing(self):
+        s = self.scratch()
+        os.makedirs(os.path.dirname(state_file(s, "yield")), exist_ok=True)
+        open(state_file(s, "yield"), "w").close()
+        code, lines, _ = DriveLoopTest.drive(self, s, [CHANGED], due=("standalone",))
+        self.assertEqual(code, 0, lines)
+        self.assertEqual(calls(s), [])
+        self.assertEqual(lines_with(lines, "discovery"), [])
+        self.assertTrue(lines_with(lines, "stopped before pass 1: an interactive session is waiting"), lines)
+
+    def test_bot_start_runs_discovery_once(self):
+        s = self.scratch()
+        code, lines, _ = DriveLoopTest.drive(
+            self, s, [UNCHANGED, UNCHANGED, UNCHANGED, UNCHANGED], ("--from-answer",), due=("standalone",))
+        self.assertEqual(code, 0, lines)
+        self.assertEqual(prompts(s), [DISCOVER, PASS])
+        self.assertEqual(lines_with(lines, "skipped next.sh pick"), [])
+
+    def test_second_start_while_a_loop_runs_makes_no_discover_call(self):
+        for flags, code in ((("--from-answer",), 0), ((), 1)):
+            with self.subTest(flags=flags):
+                s = self.scratch()
+                os.makedirs(os.path.dirname(state_file(s, "lock")), exist_ok=True)
+                holder = open(state_file(s, "lock"), "w")
+                self.addCleanup(holder.close)
+                fcntl.flock(holder, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                done = DriveLoopTest.start(s, [UNCHANGED], flags, ("standalone",))
+                self.assertEqual(done.returncode, code, done.stderr)
+                self.assertEqual(calls(s), [])
+                self.assertEqual(os.path.exists(state_file(s, "rerun")), bool(code == 0))
