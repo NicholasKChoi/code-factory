@@ -28,7 +28,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" status
 **Permissions check** (every run, also when the state is current): look up each rule independently
 across `<code repo>/.claude/settings.local.json` and `~/.claude/settings.json`; a rule counts when any
 `permissions.allow` entry contains the script name (the path is not matched). Always look up
-`next.sh`, `pull-main.sh`, `fold-knowledge.sh`, `discovery.sh`, `simplify-proof.sh`, `batch-risk.sh`, `pass-context.sh`, `drive-cost.py`, `question-bot.sh start` (the entry must contain
+`next.sh`, `pull-main.sh`, `fold-knowledge.sh`, `discovery.sh`, `simplify-proof.sh`, `batch-risk.sh`, `pass-context.sh`, `code-repo.sh`, `drive-cost.py`, `question-bot.sh start` (the entry must contain
 `question-bot.sh start`; an entry for `question-bot.sh stop` or any other form does not count, since
 only `start` is allowed), `stale-body.sh`, `pr.sh`, `push.sh`, and `rebase.sh`. When `REPO.md` `autoMerge.maxMergeRisk` is set, also look up
 rules for `merge.sh`, `checks-evidence.sh`, and `merge-message.sh`; when `maxMergeRisk` is empty but `babysit` is
@@ -37,7 +37,7 @@ true, look up `checks-evidence.sh` alone (babysit's drive-pass CI wait calls it)
 command for all of them, for the owner to run in a normal shell or with `! `:
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh" [--with-prs] [--with-merge] [--user] "$(git rev-parse --show-toplevel)"`
 The flags are the union of what the missing rules need, each at most once: none for `next.sh`,
-`pull-main.sh`, `fold-knowledge.sh`, `discovery.sh`, `simplify-proof.sh`, `batch-risk.sh`, `pass-context.sh`, `drive-cost.py`, `question-bot.sh start`, `stale-body.sh`, `checks-evidence.sh`, or `merge-message.sh` (`allow.sh`
+`pull-main.sh`, `fold-knowledge.sh`, `discovery.sh`, `simplify-proof.sh`, `batch-risk.sh`, `pass-context.sh`, `code-repo.sh`, `drive-cost.py`, `question-bot.sh start`, `stale-body.sh`, `checks-evidence.sh`, or `merge-message.sh` (`allow.sh`
 grants these without a flag); `--with-prs` when `push.sh`, `pr.sh`, or `rebase.sh` is missing; `--with-prs --with-merge` when
 the `merge.sh` rule is missing. So a gap of only `checks-evidence.sh` or `merge-message.sh` prints plain `allow.sh`.
 `[--user]` stays as shown (init.md Permissions explains the scope and flags and recommends
@@ -53,7 +53,9 @@ is denied; without the `batch-risk.sh` rule the batch gate's risk call is denied
 every member as `high` (manage.md Batch gate); without the `push.sh` rule the push of a task branch is denied; without the `pr.sh` rule
 tech-lead cannot open a PR or set its body; without the `rebase.sh` rule the manager's stack rebase is denied; without the `stale-body.sh` rule every stale-body check is denied; without the `pull-main.sh` rule the reconcile's
 pull call is denied; without the `pass-context.sh` rule every context-cap check in a drive pass is denied,
-so the pass logs an `issue:` and runs past the cap; without the `drive-cost.py` rule an interactive retro's
+so the pass logs an `issue:` and runs past the cap; without the `code-repo.sh` rule the nested call in the
+`ticket-lint.py --spec` lint of spec-gate, the ticket agent, and manage.md's low-risk spec check is denied in a
+drive pass; without the `drive-cost.py` rule an interactive retro's
 cost call stops for the owner's approval.
 - A live manager lock whose `repo` is this repo: name its project, mode, and phase, and stop; a
   migration under a running manager can lose its writes. Go on only when the owner says it is gone.

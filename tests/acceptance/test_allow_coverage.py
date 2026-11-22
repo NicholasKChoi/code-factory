@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import unittest
@@ -8,9 +9,11 @@ from fixture import PLUGIN_ROOT, ScratchCase
 PROMPT_DIRS = ("commands", "agents", "pipelines", "references")
 ALL_FLAGS = ("--with-run", "--with-prs", "--with-merge")
 
+MENTION = r"(?:\b(?:bash|python3)\s+)?[\"']?\$\{CLAUDE_PLUGIN_ROOT\}/scripts/"
+# `rest` stops where the next mention on the line starts, so each call reads its own text only.
 CALL = re.compile(
     r"(?:\b(?P<interp>bash|python3)\s+)?[\"']?\$\{CLAUDE_PLUGIN_ROOT\}/scripts/(?P<name>[\w.-]+)"
-    r"[\"']?(?P<rest>[^\n]*)")
+    r"[\"']?(?P<rest>(?:(?!" + MENTION + r")[^\n])*)")
 # Recognizes only `timeout <one token>`, `env`, and a plain `VAR=token` assignment before the
 # interpreter. It misses `timeout` with options or anything other than a single duration token
 # (`timeout -k 5 60 bash`) and an assignment whose value contains whitespace (`FOO="a b" bash`).
@@ -103,6 +106,22 @@ class CollectorTest(unittest.TestCase):
         self.assertEqual((serve.sub, serve.noargs), ("stop", False))
         self.assertEqual((locate.sub, locate.noargs), (None, True))
 
+    def test_collects_every_mention_on_a_line_with_its_own_fields(self):
+        lint, repo = collect_calls('python3 ${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py --spec '
+                                   '"$(bash ${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.sh "$P")" t')
+        self.assertEqual((lint.name, lint.interp, lint.sub, lint.noargs),
+                         ("ticket-lint.py", "python3", None, False))
+        self.assertEqual((repo.name, repo.interp, repo.sub, repo.noargs, repo.prefixed),
+                         ("code-repo.sh", "bash", None, False, False))
+
+    def test_each_call_reads_only_its_own_text(self):
+        first, second = collect_calls("bash ${CLAUDE_PLUGIN_ROOT}/scripts/a.sh "
+                                      "bash ${CLAUDE_PLUGIN_ROOT}/scripts/b.sh stop")
+        self.assertEqual((first.sub, second.sub), (None, "stop"))
+        bare, args = collect_calls("$(bash ${CLAUDE_PLUGIN_ROOT}/scripts/a.sh) "
+                                   "bash ${CLAUDE_PLUGIN_ROOT}/scripts/b.sh x")
+        self.assertEqual((bare.noargs, args.noargs), (True, False))
+
     def test_flags_a_prefix_in_front_of_the_interpreter(self):
         for text in ("timeout 60 bash ${CLAUDE_PLUGIN_ROOT}/scripts/x.sh",
                      "FOO=1 bash ${CLAUDE_PLUGIN_ROOT}/scripts/x.sh",
@@ -144,6 +163,23 @@ class AllowCoverageTest(ScratchCase):
         rebase = collect_calls('bash "${CLAUDE_PLUGIN_ROOT}/scripts/rebase.sh" "$PROJECT_DIR" a 1234567 b')
         self.assertEqual(len(problems(rebase, base, {})), 1)
         self.assertEqual(problems(rebase, prs, {}), [])
+
+    def test_a_nested_script_is_checked_against_the_rules(self):
+        lint = collect_calls('python3 ${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py --spec '
+                             '"$(bash ${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.sh "$P")" t')
+        self.assertEqual(len(lint), 2)
+        covering = {"ticket-lint.py": [Rule("python3", None, True)]}
+        self.assertEqual(len(problems(lint, covering, {})), 1)
+        self.assertIn("code-repo.sh", problems(lint, covering, {})[0])
+        self.assertEqual(problems(lint, self.rules(), {}), [])
+
+    def test_code_repo_rule_is_in_the_base_group_and_written_to_settings(self):
+        out = self.s.run("scripts/allow.sh", self.s.code, check=True).stdout
+        with open(os.path.join(self.s.code, ".claude", "settings.local.json")) as f:
+            allow = json.load(f)["permissions"]["allow"]
+        rule = f"Bash(bash {os.path.join(PLUGIN_ROOT, 'scripts')}/code-repo.sh *)"
+        self.assertIn("  " + rule + "\n", out)
+        self.assertIn(rule, allow)
 
     def test_question_bot_is_allowed_for_start_only(self):
         rules = self.rules()
