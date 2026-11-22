@@ -58,22 +58,26 @@ class PassContextCase(ScratchCase):
         self.marker(path)
         return path
 
+    def assert_usage_under_every_env(self, *args):
+        over = self.over_stream()
+        setups = {
+            "over-cap stream": (over, CAP),
+            "env unset": (None, None),
+            "cap 0, over-cap stream": (over, "0"),
+            "missing stream": (os.path.join(self.s.root, "missing.out"), CAP),
+        }
+        for env, (stream, cap) in setups.items():
+            with self.subTest(args=args, env=env):
+                done = self.check(*args, stream=stream, cap=cap)
+                self.assertEqual((done.returncode, done.stdout), (2, ""))
+                self.assertIn("usage", done.stderr)
+        self.assertEqual(self.read_marker(over), OLD_MARKER)
+
 
 class UsageTest(PassContextCase):
     def test_argument_errors_exit_2_before_reading_env_or_stream(self):
-        rows = {
-            "no argument": (),
-            "another subcommand": ("status", "gate"),
-            "check with no unit": ("check",),
-            "extra argument": ("check", "gate", "gate"),
-        }
-        for name, args in rows.items():
-            with self.subTest(name):
-                path = self.over_stream()
-                done = self.check(*args, stream=path, cap=CAP)
-                self.assertEqual((done.returncode, done.stdout), (2, ""))
-                self.assertIn("usage", done.stderr)
-                self.assertEqual(self.read_marker(path), OLD_MARKER)
+        for args in ((), ("status", "gate"), ("check",), ("check", "gate", "gate")):
+            self.assert_usage_under_every_env(*args)
 
     def test_every_table_unit_reaches_the_cap_check(self):
         for unit in UNITS:
@@ -84,12 +88,7 @@ class UsageTest(PassContextCase):
 
     def test_a_name_not_in_the_table_exits_2_and_never_reaches_the_cap_check(self):
         for unit in REJECTED:
-            with self.subTest(unit):
-                path = self.over_stream()
-                done = self.check("check", unit, stream=path, cap=CAP)
-                self.assertEqual((done.returncode, done.stdout), (2, ""))
-                self.assertIn("usage", done.stderr)
-                self.assertEqual(self.read_marker(path), OLD_MARKER)
+            self.assert_usage_under_every_env("check", unit)
 
     def test_invalid_cap_exits_2_whatever_the_stream_variable_holds(self):
         for cap in ("abc", "-1", "1.5", "12k", " 5"):
