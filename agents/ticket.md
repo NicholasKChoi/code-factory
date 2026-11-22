@@ -235,7 +235,7 @@ modes, go through items 1 to 15 and 17 of spec-gate's Check (`${CLAUDE_PLUGIN_RO
 what you changed. A `standard` or `high` ticket skips this; spec-gate runs on it.
 
 Last, in both modes, run
-`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py --graph "$PROJECT_DIR/TASK-GRAPH.md" --spec "$(bash ${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.sh "$PROJECT_DIR")" origin/<baseBranch> <ticket file>`
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.sh" "$PROJECT_DIR"`, then, with the path it printed as `<code repo path>`, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py" --graph "$PROJECT_DIR/TASK-GRAPH.md" --spec <code repo path> origin/<baseBranch> <ticket file>`, each as its own call
 (`<baseBranch>` from REPO.md) and fix every error it prints before you report. It checks the
 template's header fields, section order, history headings and numbering, tags, On merge, Open
 questions, and the `Invariants` field against INVARIANTS.md (it must name every entry whose `Paths:`

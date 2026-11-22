@@ -17,7 +17,12 @@ files a handoff item for it (manage.md Mode: `drive`, Handoffs).
 ## 1. Check
 
 ```bash
-FACTORY_DIR=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/locate.sh")
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/locate.sh"
+```
+
+`FACTORY_DIR` is the path it prints. Then, each as its own call with the path written in:
+
+```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/state-version.sh" "$FACTORY_DIR"
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" status
 ```
@@ -26,10 +31,12 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" status
 - Exit 0: say the state is current (`stateVersion` n), do the permissions check below, and stop.
 
 **Permissions check** (every run, also when the state is current): look up each rule independently
-across `<code repo>/.claude/settings.local.json` and `~/.claude/settings.json`; a rule counts when any
-`permissions.allow` entry contains the script name (the path is not matched). Always look up
-`next.sh`, `pull-main.sh`, `fold-knowledge.sh`, `discovery.sh`, `simplify-proof.sh`, `batch-risk.sh`, `pass-context.sh`, `code-repo.sh`, `drive-cost.py`, `question-bot.sh start` (the entry must contain
-`question-bot.sh start`; an entry for `question-bot.sh stop` or any other form does not count, since
+across `<code repo>/.claude/settings.local.json` and `~/.claude/settings.json`; a rule counts only when it is the
+current rule: the exact `permissions.allow` entry `allow.sh` would write for the script now, with the
+current `${CLAUDE_PLUGIN_ROOT}` resolved. An entry for the same script name under another path (an older
+install or plugin location) is reported missing. Always look up
+`next.sh`, `pull-main.sh`, `fold-knowledge.sh`, `discovery.sh`, `simplify-proof.sh`, `batch-risk.sh`, `pass-context.sh`, `code-repo.sh`, `drive-cost.py`, `question-bot.sh start` (the current rule is
+the `start` entry; an entry for `question-bot.sh stop` or any other form does not count, since
 only `start` is allowed), `stale-body.sh`, `pr.sh`, `push.sh`, and `rebase.sh`. When `REPO.md` `autoMerge.maxMergeRisk` is set, also look up
 rules for `merge.sh`, `checks-evidence.sh`, and `merge-message.sh`; when `maxMergeRisk` is empty but `babysit` is
 true, look up `checks-evidence.sh` alone (babysit's drive-pass CI wait calls it); with `maxMergeRisk` empty and

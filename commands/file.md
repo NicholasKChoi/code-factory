@@ -15,10 +15,10 @@ takes no manager lock, starts no manager, commits nothing, and runs neither `dri
 ## Resolve the project
 
 ```bash
-FACTORY_DIR=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/locate.sh")
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/locate.sh"
 ```
 
-When that fails, show its message, point at `/code-factory:init`, and stop. List `$FACTORY_DIR/projects/`:
+`FACTORY_DIR` is the path it prints. When that fails, show its message, point at `/code-factory:init`, and stop. List `$FACTORY_DIR/projects/`:
 
 - no directory or no project: point at `/code-factory:init` and stop;
 - several projects and no slug: list them and stop;

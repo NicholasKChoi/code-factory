@@ -17,16 +17,17 @@ issue within the hour. The scanner keeps the watermark below the first issue it 
 issues `maxItems` held back make it due again and the backlog of issues drains a few per run. Scanners share one schedule per repo,
 whichever project runs them, recorded in `$FACTORY_DIR/discovery.json`:
 
-```bash
-D="bash ${CLAUDE_PLUGIN_ROOT}/scripts/discovery.sh"
-$D due $FACTORY_DIR                         # prints each due scanner; exit 0 when any is due, 1 when none
-$D record $FACTORY_DIR <scanner> [key=value ...]   # stamps the run time and base SHA, plus watermarks
-$D uncovered $FACTORY_DIR [<above>]           # open issues above <above> no backlog line, ticket, or board item names
+Each is its own call, `bash "${CLAUDE_PLUGIN_ROOT}/scripts/discovery.sh" <subcommand> ...`:
+
+```
+due $FACTORY_DIR                         # prints each due scanner; exit 0 when any is due, 1 when none
+record $FACTORY_DIR <scanner> [key=value ...]   # stamps the run time and base SHA, plus watermarks
+uncovered $FACTORY_DIR [<above>]           # open issues above <above> no backlog line, ticket, or board item names
 ```
 
 ## Mode: `discover [<scanner>]`
 
-`next` picks it when `$D due` exits 0. With a scanner named, run only that one, due or not.
+`next` picks it when `discovery.sh due` exits 0. With a scanner named, run only that one, due or not.
 
 1. Launch one `code-factory:discovery` per due scanner, in parallel, each with `FACTORY_DIR`, your
    `PROJECT_DIR` (the lint-drift check makes its scratch under it), its scanner, its `discovery.json`
@@ -50,7 +51,7 @@ $D uncovered $FACTORY_DIR [<above>]           # open issues above <above> no bac
    recommends for the `milestone` pipeline (an issue proposing new behavior, say) is checked against
    `autoFile.milestone`, not its own scanner's list. The rest go in untagged, with the scanner's
    recommendation, so the triage question carries it.
-3. `$D record $FACTORY_DIR <scanner> <watermarks the scanner reported>`, for each scanner that
+3. `discovery.sh record $FACTORY_DIR <scanner> <watermarks the scanner reported>`, for each scanner that
    returned a report, including one that found nothing. A scanner that failed is not recorded, so
    the next pass retries it.
 4. Run backlog intake now, in this pass (manage.md Backlog intake): it covers the new untagged items

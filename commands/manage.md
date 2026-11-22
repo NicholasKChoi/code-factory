@@ -16,11 +16,50 @@ project under `projects/`, the slug is optional. Default mode: `next`. A trailin
 `run`, or `drive` makes the pass low-cost (Lean). A slug with no
 `projects/<slug>` dir starts a new project (New project below).
 
+## Plugin script calls
+
+**Call shape.** A call of an allow-listed script (one `scripts/allow.sh` writes a rule for under any
+flag) is one command in its own Bash call: `bash` (`python3` for the `.py` scripts), then
+`"${CLAUDE_PLUGIN_ROOT}/scripts/<script>"` and its arguments. The exit code comes from the tool
+result. The allow rules match only that shape, so a compound call is denied even with the rule present.
+
+- Banned: a shell variable that holds the script command and serves as the command word; the call
+  inside an assignment or a command substitution (`FACTORY_DIR=$(bash ... locate.sh)`); a command
+  substitution anywhere in the call, an argument included (call the inner script on its own first and
+  pass the value it printed as a literal argument); anything before `bash`/`python3` in the same
+  command (`cd`, an env assignment, `timeout`); joining it to another command with `;`, `&&`, `||`, or
+  a pipe; a trailing `echo` of the exit code; `dangerouslyDisableSandbox`.
+- Allowed: `${CLAUDE_PLUGIN_ROOT}` in the script path; `$PROJECT_DIR`, `$FACTORY_DIR`, and
+  `<placeholder>` arguments, which you write as their values (shell variables do not carry between
+  Bash calls).
+- Commands the owner runs in a normal shell (the `allow.sh` commands in `init.md`, `upgrade.md`, and
+  the handoffs) are not plugin calls a pass makes and keep their `$(git rev-parse --show-toplevel)`.
+
+**Denied call.** When the permission check denies a call of an allow-listed script, before choosing the
+handoff read `permissions.allow` in `<code repo>/.claude/settings.local.json` and in
+`~/.claude/settings.json` (the two files `allow.sh` writes; a committed `.claude/settings.json` is not
+read) for the denied script's current rule: the exact entry `allow.sh` would write for it now, with
+the current `${CLAUDE_PLUGIN_ROOT}` resolved (`Bash(bash <plugin root>/scripts/merge.sh *)`). A rule for
+the same script under another path counts as absent.
+
+- Current rule absent from both: the handoff gives the `allow.sh` command with the flag that adds that
+  script (none for the base group, `--with-prs` for `pr.sh`, `push.sh`, and `rebase.sh`,
+  `--with-merge` for `merge.sh`): `bash "${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh" [flag]
+  "$(git rev-parse --show-toplevel)"` (`init.md` Permissions).
+- Current rule present: the handoff contains no `allow.sh` command. It says the rule exists and the
+  call was denied anyway (the call's shape or the classifier), names the denied call as written, and
+  asks the owner to approve that call or report it.
+
 ## Load state
 
 ```bash
-FACTORY_DIR=$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/locate.sh")
-PROJECT_DIR="$FACTORY_DIR/projects/<slug>"
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/locate.sh"
+```
+
+`FACTORY_DIR` is the path it prints and `PROJECT_DIR` is `$FACTORY_DIR/projects/<slug>`, both written as
+values in every later call. Then call, on its own:
+
+```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/state-version.sh" "$FACTORY_DIR"
 ```
 
@@ -29,7 +68,7 @@ fails closed; a denied call or an empty result never reads as current. `status` 
 below in place of a version and goes on with the rest of its read-only report. Every other mode runs
 no auto-upgrade, no mode work, and no New project pipeline, and takes no lock. The outcome:
 
-- a denied call: the item is plain `allow.sh`, the command the Fallback's denied-call bullet gives;
+- a denied call: the item follows Plugin script calls, Denied call;
 - exit 2 (`no REPO.md in <dir>`): New project's missing-`REPO.md` rule decides, whether or not
   `$PROJECT_DIR` exists;
 - any other nonzero exit: the item names the script's printed message.
@@ -45,7 +84,7 @@ auto-upgrade below first; otherwise, or when it leaves migrations pending, follo
 
 **Auto-upgrade**:
 
-1. Take the manager lock now (`$L acquire`, Manager lock), under the mode's own name (`run`, `drive`,
+1. Take the manager lock now (`lock.sh acquire`, Manager lock), under the mode's own name (`run`, `drive`,
    `babysit`, `milestone <id>`, `debug`, `retro`, `discover`; `next` under `next`), instead of later
    in the mode. `HELD` stops the pass as Manager lock says, with no migration run.
 2. Plan: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/upgrade-plan.sh" "$FACTORY_DIR" "$PROJECT_DIR"`. The
@@ -76,7 +115,7 @@ auto-upgrade below first; otherwise, or when it leaves migrations pending, follo
 `state-version.sh` last reported pending. With a `required` migration left, do nothing else: tell the
 user to run `/code-factory:upgrade` and stop (under `claude -p`, file it as a handoff item when
 `questionBoard` is true (Mode: `drive`, Handoffs), then end with `blocked: state upgrade required`). A
-pass that holds the lock runs `$L release $PROJECT_DIR` before it ends, since `upgrade.md` step 1
+pass that holds the lock runs `lock.sh release` before it ends, since `upgrade.md` step 1
 refuses under a live lock on this repo (a drive-loop pass's release leaves the lock to the loop). With
 only `optional` ones left, go on, and put "run `/code-factory:upgrade`" under Needs you in the final
 summary. The item names what stopped the auto-upgrade:
@@ -85,9 +124,7 @@ summary. The item names what stopped the auto-upgrade:
 - a denied `.sh` migration: that file, to run with `/code-factory:upgrade` from a normal shell (no
   allow rule covers migrations);
 - a denied `upgrade-plan.sh` or `state-version.sh` call, Load state's first `state-version.sh` call
-  included: plain `allow.sh`, which adds their rules,
-  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh" "$(git rev-parse --show-toplevel)"` (init.md
-  Permissions);
+  included: the item follows Plugin script calls, Denied call;
 - the repo guard: each other holder's project, mode, and phase;
 - a plan error: the script's message.
 
@@ -108,8 +145,7 @@ writes anything else (at Load state when an auto-upgrade runs), and `drive-loop.
 whole loop:
 
 ```bash
-L="bash ${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh"
-$L acquire $PROJECT_DIR <mode> --wait
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" acquire $PROJECT_DIR <mode> --wait
 ```
 
 Run it with `--wait` in the background and continue on `ACQUIRED`.
@@ -124,14 +160,14 @@ Run it with `--wait` in the background and continue on `ACQUIRED`.
 - `phase` printing `NOT HELD` with no holder means this session's lease lapsed (the machine slept);
   acquire again. With a holder, another manager took over: stop as for `HELD`.
 
-Record what you are doing with `$L phase $PROJECT_DIR "<phase>"` whenever it changes; the prompt-footer
+Record what you are doing with `bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" phase $PROJECT_DIR "<phase>"` whenever it changes; the prompt-footer
 label from the plugin's hook and `/code-factory:managers` show it. Phases are short: `reconcile`, `spec-gate SGS-012,SGS-013`,
 `implement SGS-012`, `review SGS-012`, `acceptance SGS-012`, `batch gate SGS-012,SGS-013`,
 `babysit #41`, `rebase #41-#43`, `waiting on board Q3,Q4`, `plan M2`, `summary`. With several gates
 in flight, name what you are waiting on. A `run`, `drive`, or `babysit` ends in the order Final summary
-gives, and `$L release $PROJECT_DIR` is its last command before the message returns. Every other mode
+gives, and `bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" release $PROJECT_DIR` is its last command before the message returns. Every other mode
 that takes the lock does the closing board check (Question board) before its final summary, then
-`$L release $PROJECT_DIR` as the mode's last command.
+the same `lock.sh release` call as the mode's last command.
 
 ### Files
 
@@ -360,7 +396,7 @@ say in a line or two what launched and what came back. The run log, not the chat
 start of the mode, resume the most recently modified run log (`ls -t reports/run-*.md | head -1`) if
 it has no `ended` line (a `/clear` mid-drive); otherwise
 create one whose first lines are the mode, `questionBoard: <true|false>` from `PROJECT.md`, and the
-starting status of every live row (`$G list status`). Before any owner question, check that line:
+starting status of every live row (`graph.sh list status`). Before any owner question, check that line:
 it survives `/clear` and context compaction. Append with `printf '%s ...\n' "$(date +%H:%M)" >> "$LOG"`, one line per event, as it happens. Every
 time in the log, and in its name, comes from `date` (local time) in the command that writes it, never
 from memory:
@@ -397,7 +433,7 @@ step writes is in the commit:
    below, and the item stays under Needs you without a `Q<n>`.
 5. Append `ended <HH:MM> <terminal condition>`, the last line of the log.
 6. Commit the state dir (Commits) and push the state branch when `pushState` is true.
-7. `$L release $PROJECT_DIR`.
+7. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" release $PROJECT_DIR`.
 8. Return the message to the user.
 
 If the commit at step 6 fails, add the failure to the message already built: a Needs you item and a
@@ -603,14 +639,16 @@ does on this ticket goes in through a re-spec; one outside the ticket's scope go
 Row schema and statuses are in the TASK-GRAPH.md header. Edit rows only with the graph script, never
 with sed or ad hoc scripts:
 
-```bash
-G="bash ${CLAUDE_PLUGIN_ROOT}/scripts/graph.sh $PROJECT_DIR/TASK-GRAPH.md"
-$G list status dependsOn                       # ready-set scan
-$G get <id>                                    # one row as col=value lines
-$G set <id> status=in_progress branch=<branch> # change cells
-$G add id=<id> title="<title>" milestone=M1 criteria=M1.2 risk=standard dependsOn=<ids> status=draft ticket=tickets/<file>
-                                               # a standalone ticket: milestone=none criteria=none
-$G archive <id>                                # move a retired row to ARCHIVE.md
+Each is its own call, `bash "${CLAUDE_PLUGIN_ROOT}/scripts/graph.sh" "$PROJECT_DIR/TASK-GRAPH.md" <subcommand> ...`
+with the path written as its value:
+
+```
+list status dependsOn                       # ready-set scan
+get <id>                                    # one row as col=value lines
+set <id> status=in_progress branch=<branch> # change cells
+add id=<id> title="<title>" milestone=M1 criteria=M1.2 risk=standard dependsOn=<ids> status=draft ticket=tickets/<file>
+                                            # a standalone ticket: milestone=none criteria=none
+archive <id>                                # move a retired row to ARCHIVE.md
 ```
 
 Rules:
@@ -642,7 +680,8 @@ Rules:
 
 **Spec check**: spec-gate runs on `standard` and `high` tickets. A `low` ticket was checked
 against spec-gate's list by its own ticket agent, so it passes when
-`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py --graph "$PROJECT_DIR/TASK-GRAPH.md" --spec "$(bash ${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.sh "$PROJECT_DIR")" origin/<baseBranch> <ticket file>`
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.sh" "$PROJECT_DIR"`, then
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py" --graph "$PROJECT_DIR/TASK-GRAPH.md" --spec <code repo path> origin/<baseBranch> <ticket file>`
 exits 0: log `spec check <id>: lint clean (<risk>)`. Lint errors go back to the same ticket agent as a
 format fix (Re-spec route), which is not a re-spec round.
 
@@ -900,7 +939,7 @@ pipeline has any.
      open, the step cannot move: the rules below pick first, and with none of them matching and
      nothing else able to move, the script prints `pick: wait`. Take no lock, say the project waits
      on the owner's answers (naming them), and stop; in a drive this is the Drained end. A `next`
-     that took its `next` lock for an auto-upgrade runs `$L release $PROJECT_DIR` first.
+     that took its `next` lock for an auto-upgrade runs `lock.sh release` first.
    - A `reports/*-rca.md` has Status `investigating`, or `waiting` on board items now answered:
      `debug <id>`.
    - A `(debug)` item in `BACKLOG.md`: `debug <item>`, for the first one.
@@ -909,7 +948,7 @@ pipeline has any.
      (`milestone=none`) in a gate-eligible status, or a pending `tested` standalone batch: `run`.
    - No active milestone: take no lock, say so, point the owner at `/code-factory:manage <new slug>` or
      adding a milestone to `MILESTONES.md`, and stop. A `next` that took its `next` lock for an
-     auto-upgrade (Load state) runs `$L release $PROJECT_DIR` before it stops.
+     auto-upgrade (Load state) runs `lock.sh release` before it stops.
    - No graph row has `milestone=<id>` and the milestone has a criterion not `done` (or an
      exit-criteria table with no filled row): `retro` when the previous milestone has every criterion
      `done` and `retro.lastRun` predates its last row reaching `integrated` (in a drive, after the
@@ -964,9 +1003,9 @@ One pass over every gate, in this order, launching each gate's eligible tasks in
       do and no handoff; `pulled` is no handoff; `skipped` files (or extends) the single open handoff,
       which quotes the skip reason and asks the owner to pull. A `bot/` change still files or extends
       that handoff to restart the bot, naming it.
-      A denied call or a nonzero exit is handled like `skipped`: the handoff names plain `allow.sh` for a
-      denied call (the rule is in its base group) or quotes the script's message.
-   3. **Retire**, only when the base tip moved: `$G archive <id>` each `superseded` or `discarded` row whose successor is closed, and
+      A denied call or a nonzero exit is handled like `skipped`: the handoff follows Plugin script calls,
+      Denied call, for a denied call, or quotes the script's message.
+   3. **Retire**, only when the base tip moved: `graph.sh archive <id>` each `superseded` or `discarded` row whose successor is closed, and
       each `integrated` row that no live row depends on; the script refuses a row a live row depends on.
       Prune PROJECT.md `## Decisions`: delete each line a merged design doc or the milestone design now
       states, and each line that names an integrated or closed ticket or PR. List the deleted lines in
@@ -1050,7 +1089,7 @@ does not already carry is filed as a `kind=handoff` item, at the step Final summ
 or, for a required upgrade left pending or a failed first `state-version.sh` call while loading
 state, at once before the pass stops (Load state): a terminal pick (the retro at milestone close, a
 new project), a required `/code-factory:upgrade` (naming what stopped the auto-upgrade, Load state
-Fallback), a failed first `state-version.sh` call (plain `allow.sh` or the script's message, Load
+Fallback), a failed first `state-version.sh` call (Plugin script calls, Denied call, or the script's message, Load
 state), a debug escalation, a cap's retro recommendation, a missing prerequisite, a `normal-shell:`
 or cleanup command. The item names the exact command and where to run it (a terminal in the code repo, or a
 shell outside Claude Code), what waits on it, and what proceeds without it; options
@@ -1145,7 +1184,7 @@ there (terminal condition **context cap**) gets a `cap:` line and counts as chan
 resumes it; two such passes in a row that change no state stop the loop with exit 1. A failed pass (CLI error,
 error result, or `/code-factory:manage` not loaded) never counts as unchanged: it is retried once, and
 a second failure, or a missing plugin, stops the loop with exit 1. Only one loop
-runs per project. Each pass runs with `CODE_FACTORY_DRIVE_PASS=1`, so the pass's `$L release` leaves
+runs per project. Each pass runs with `CODE_FACTORY_DRIVE_PASS=1`, so the pass's `lock.sh release` leaves
 the loop's lock in place. Use it with `questionBoard: true`, so a question waits on the board instead of
 ending the loop. With `driveOnAnswer: true` too, the question bot starts the loop when the owner
 answers, and for each such project when the bot starts. It waits a minute so answers sent together
@@ -1506,9 +1545,10 @@ reopen even with the class unchanged. Whether a decline becomes a handoff item i
 
 When the permission check denies `merge.sh` or `checks-evidence.sh`, stop merging (for babysit's call, end
 babysitting for the pass, Mode `babysit`), log an `issue:`, and
-put under Needs you (a handoff item in a drive pass) the command that allows them (plain `allow.sh` grants the `checks-evidence.sh` rule; `--with-merge` adds `merge.sh`), to run in a normal
-shell: `bash ${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh --with-merge [--user] <code repo>`. Name the PRs
-that qualified. When the tech-lead, rebase, babysitter, or debugger agent reports `pr.sh` or `push.sh` denied, the debug pipeline's own `push.sh` call is denied, or your own `rebase.sh` call (Rebases) is denied, do the same with `--with-prs`, which allows all three.
+put under Needs you (a handoff item in a drive pass) the handoff Plugin script calls, Denied call,
+gives for the denied script. Name the PRs that qualified. When the tech-lead, rebase, babysitter, or
+debugger agent reports `pr.sh` or `push.sh` denied, the debug pipeline's own `push.sh` call is denied,
+or your own `rebase.sh` call (Rebases) is denied, do the same for that script.
 
 ### Rebases
 
@@ -1590,8 +1630,7 @@ is true; otherwise no later pass waits on its CI, and a failure after the bound 
 GitHub, as with `babysit` false. Exit 0 is GREEN, and any other non-zero exit is the failure case below.
 
 If the permission check denies the `checks-evidence.sh` call (no exit code), handle it as the end of
-Auto-merge does: log an `issue:` and add a handoff item with the plain `allow.sh` command that grants the
-rule. Then end babysitting for this pass: record no GREEN, launch no babysitter, and make no further
+Auto-merge does: log an `issue:` and add the handoff item Plugin script calls, Denied call, gives for it. Then end babysitting for this pass: record no GREEN, launch no babysitter, and make no further
 `checks-evidence.sh` call for that PR or any PR above it in the stack.
 
 When the wait exits:
