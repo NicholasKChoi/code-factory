@@ -84,7 +84,7 @@ flowchart TD
     BOARD["board question<br/>tap an option or reply"]
     HAND["handoff item<br/>run a command at a terminal"]
   end
-  CRON["bot: at boot, and hourly when<br/>a discovery scanner is due"]
+  CRON["bot: at boot"]
   SLASH --> BL[(BACKLOG.md)]
   BOARD -- answer --> LOOP
   SLASH --> LOOP
@@ -266,9 +266,8 @@ triage question, and low ones stay in the report. Each files at most `maxItems` 
 open issues the cap holds back come back on the next run, which is due at once. With
 `autoFile.milestone: [high]`, a high-confidence milestone idea, or an issue proposing new behavior,
 is tagged `(milestone)` and starts the next milestone once the last one has closed and its retro has run. `next` runs the due ones
-first, except in a drive loop, which runs them once at its start and whose passes never pick them; with `driveOnAnswer: true`, the question bot checks hourly and starts a drive when one is due,
-so discovery keeps running with no terminal open. The bot also starts a drive at boot (see
-`driveOnAnswer` below). `manage discover [<scanner>]` runs them by hand.
+first, except in a drive loop, which runs them once at its start and whose passes never pick them; with `driveOnAnswer: true`, the question bot's boot drive is one such loop start, so discovery
+keeps running with no terminal open (see `driveOnAnswer` below). `manage discover [<scanner>]` runs them by hand.
 
 ### Agents
 
