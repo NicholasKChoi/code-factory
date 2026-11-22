@@ -228,7 +228,8 @@ Last, in both modes, run
 `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py --graph "$PROJECT_DIR/TASK-GRAPH.md" --spec "$(bash ${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.sh "$PROJECT_DIR")" origin/<baseBranch> <ticket file>`
 (`<baseBranch>` from REPO.md) and fix every error it prints before you report. It checks the
 template's header fields, section order, history headings and numbering, tags, On merge, Open
-questions, and `Invariants: none` against INVARIANTS.md, and with `--spec` the mechanical items of
+questions, and the `Invariants` field against INVARIANTS.md (it must name every entry whose `Paths:`
+match a Scope path), and with `--spec` the mechanical items of
 spec-gate's checklist: Scope files that are not at the base, a LOC estimate over 400, unknown
 dependencies, a `criticalPaths` file on a ticket below `high`, criteria that pin a `file:line` or
 search code, and a Bug's `Docs:` line (missing, or naming a doc not at the base). Its header defines each rule. Fix each warning or say in your report why it stands.
