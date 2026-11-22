@@ -11,11 +11,18 @@
 - `scripts/lock.sh wait <PROJECT_DIR> <mode> [timeout-seconds]` acquires the manager lock like
   `acquire`, but on a live holder retries until the holder releases or its lease lapses (default
   timeout 300 seconds, attempts every `CODE_FACTORY_LOCK_POLL` seconds, default 5). It prints
+- `scripts/lock.sh acquire <PROJECT_DIR> <mode> --wait [timeout-seconds]` lets an interactive session
+  wait for a running drive loop to hand over the manager lock. While the holder is a drive loop, it
+  retries until the lock is released or its lease lapses (default timeout 3600 seconds, attempts every
+  `CODE_FACTORY_LOCK_POLL` seconds, default 5, capped at half the lease), and keeps a yield request
+  (`drive-<hash>.yield` in the state dir, live for one lease after its last write) that
+  `drive-loop.sh` checks before each pass: the loop then ends with exit 0, releases the lock, and
+  leaves a queued answer queued for its next start instead of restarting. Against an interactive
+  holder, or from a drive pass, `--wait` prints `HELD` and exits 3 at once like `acquire`. It prints
   `ACQUIRED` (exit 0), or the last `HELD <holder>` line (exit 3) on timeout; any other `acquire` exit
-  stops it with that code. Each attempt is a separate `lock.sh acquire` run, so no lock is held
-  between attempts. `commands/manage.md` Manager lock now offers the owner of an interactive session
-  that gets `HELD` a choice to wait, asked in the session in every mode, as a stated exception to
-  Question board; a `claude -p` pass still ends with `blocked: manager lock held`.
+  stops it with that code. Each attempt is a separate `lock.sh acquire` run, so nothing is held
+  between attempts. `lock.sh yield-requested <PROJECT_DIR>` exits 0 when a live request exists, 3 when
+  none does. `commands/manage.md` Manager lock now acquires with `--wait` in the background.
 
 - `bot/run.py` treats an empty `XDG_STATE_HOME` as unset, like `board.state_dir` and the shell scripts.
   Before, an empty value made the bot write its thread files and `drive-loop.log` into a relative

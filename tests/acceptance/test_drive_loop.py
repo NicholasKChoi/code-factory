@@ -10,7 +10,7 @@ import unittest
 from fixture import PLUGIN_ROOT, Scratch
 
 STUB = """#!/usr/bin/env python3
-import json, os, sys
+import json, os, sys, time
 
 if sys.argv[1:3] == ["plugin", "list"]:
     print("[]")
@@ -29,6 +29,12 @@ if step.get("stale_body") == "create":
         f.write("<!-- head: %d -->\\nbody\\n" % n)
 elif step.get("stale_body") == "delete":
     os.remove(stale_body)
+if "yield_age" in step:
+    open(os.environ["STUB_YIELD"], "w").close()
+    t = time.time() - step["yield_age"]
+    os.utime(os.environ["STUB_YIELD"], (t, t))
+if step.get("rerun"):
+    open(os.environ["STUB_RERUN"], "w").close()
 if not step.get("no_result"):
     result = {"type": "result", "subtype": "success", "is_error": step.get("failed", False),
               "session_id": "s%d" % n, "num_turns": 1, "result": "headline %d" % n}
@@ -99,6 +105,11 @@ STALE_BODY_CASES = [
 ]
 
 
+def state_file(s, suffix):
+    key = hashlib.sha1(s.project.encode()).hexdigest()[:16]
+    return os.path.join(s.root, "state", "code-factory", "drive-%s.%s" % (key, suffix))
+
+
 def discovery_off(s):
     """Turns every discovery scanner off, so next.sh forces no pick unless a test adds one."""
     path = os.path.join(s.factory, "REPO.md")
@@ -126,6 +137,8 @@ class DriveLoopTest(unittest.TestCase):
             "STUB_STEPS": steps_file,
             "STUB_COUNTER": os.path.join(s.root, "counter"),
             "STUB_PROJECT": s.project,
+            "STUB_YIELD": state_file(s, "yield"),
+            "STUB_RERUN": state_file(s, "rerun"),
             "CODE_FACTORY_DRIVE_RETRY_WAIT": "0",
             "CODE_FACTORY_DRIVE_DEBOUNCE": "0",
             **env,
@@ -257,3 +270,58 @@ class WaitPickTest(unittest.TestCase):
         self.assertTrue(any("pass 1 not run: next.sh pick wait (milestone M2 waits on open Q1" in line
                             for line in lines), lines)
         self.assertFalse(os.path.exists(os.path.join(s.root, "counter")), "no claude session ran")
+
+
+class YieldTest(unittest.TestCase):
+    """A live yield request from a waiting `lock.sh acquire --wait` ends the loop between passes."""
+
+    def assert_lock_free(self, s):
+        done = s.run("scripts/lock.sh", "acquire", s.project, "build",
+                     env={"CLAUDE_CODE_SESSION_ID": "bob"})
+        self.assertEqual((done.returncode, done.stdout), (0, "ACQUIRED\n"), done.stderr)
+
+    @staticmethod
+    def passes_run(s):
+        counter = os.path.join(s.root, "counter")
+        if not os.path.exists(counter):
+            return 0
+        with open(counter) as f:
+            return int(f.read())
+
+    def test_request_raised_during_a_pass_ends_the_loop_after_it(self):
+        # name, yield request age written during pass 1 (None: none), answer queued during pass 1,
+        # passes run, whether the loop ends for the request
+        for name, age, rerun, passes, yielded in [
+            ("no request", None, False, 2, False),
+            ("live request", 0, False, 1, True),
+            ("request older than the lease", 3600, False, 2, False),
+            ("live request with an answer queued", 0, True, 1, True),
+        ]:
+            with self.subTest(name):
+                s = Scratch()
+                self.addCleanup(s.cleanup)
+                first = {**CHANGED, "rerun": rerun}
+                if age is not None:
+                    first["yield_age"] = age
+                code, lines, out = DriveLoopTest.drive(self, s, [first, UNCHANGED])
+                self.assertEqual(code, 0, lines)
+                self.assertEqual(self.passes_run(s), passes)
+                self.assertTrue(any(" pass 1: ok " in line for line in lines), lines)
+                self.assertEqual(any("waiting for the manager lock" in line for line in lines),
+                                 yielded, lines)
+                self.assertEqual(len(out), 1, out)
+                if yielded and rerun:
+                    self.assertTrue(os.path.exists(state_file(s, "rerun")))
+                self.assert_lock_free(s)
+
+    def test_live_request_at_start_runs_no_pass(self):
+        s = Scratch()
+        self.addCleanup(s.cleanup)
+        os.makedirs(os.path.dirname(state_file(s, "yield")), exist_ok=True)
+        open(state_file(s, "yield"), "w").close()
+        code, lines, out = DriveLoopTest.drive(self, s, [CHANGED])
+        self.assertEqual(code, 0, lines)
+        self.assertEqual(self.passes_run(s), 0)
+        self.assertTrue(any("stopped before pass 1: an interactive session is waiting" in line
+                            for line in lines), lines)
+        self.assert_lock_free(s)

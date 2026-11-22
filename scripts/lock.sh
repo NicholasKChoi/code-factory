@@ -6,15 +6,26 @@
 #       Prints "ACQUIRED" (exit 0), or "HELD <holder summary>" (exit 3) when another live manager
 #       holds it. --force takes it over from a live holder (only when the owner says so).
 #       Re-acquiring a lock you already hold just updates the mode.
-#   lock.sh wait <PROJECT_DIR> <mode> [timeout-seconds]
-#       acquire that retries while another live manager holds the lock, until it is released or
-#       its lease lapses, then prints "ACQUIRED" (exit 0). Each attempt is a separate
-#       `lock.sh acquire` run, and the sleeps between attempts hold no lock. The timeout is whole
-#       seconds (default 300); at the deadline it makes one last attempt, then prints that
-#       attempt's "HELD <holder summary>" line (exit 3). The first refusal prints one stderr line
-#       naming the holder. Any other acquire exit stops the wait at once with that exit code.
-#       Bad arguments exit 2. $CODE_FACTORY_LOCK_POLL sets the seconds between attempts
-#       (positive integer, default 5).
+#   lock.sh acquire <PROJECT_DIR> <mode> --wait [timeout-seconds]
+#       acquire that, from an interactive session (CODE_FACTORY_DRIVE_PASS not 1) refused by a live
+#       drive-loop holder (the "HELD drive ..." line), waits for the loop to hand the lock over.
+#       Against any other holder, or under a drive pass, it is plain acquire: "HELD ..." (exit 3)
+#       at once. Each attempt is a separate `lock.sh acquire` run; nothing is held between them.
+#       While waiting it keeps a yield request (below) fresh, so the loop ends before its next pass.
+#       Exits: "ACQUIRED" (exit 0); on timeout, the last "HELD <holder summary>" line (exit 3);
+#       any other acquire exit stops the wait at once with that code and acquire's error output;
+#       bad arguments, or --wait with --force, print a usage line (exit 2). Stderr: one line on
+#       the first refusal naming the holder, then one every 60 seconds with the time waited.
+#       The timeout is whole seconds (default 3600); at the deadline one last attempt is made.
+#       The sleep between attempts is the smallest of $CODE_FACTORY_LOCK_POLL (positive integer
+#       seconds, default 5), the time left, and half of $CODE_FACTORY_LOCK_LEASE.
+#   lock.sh yield-requested <PROJECT_DIR>
+#       Exit 0 when a live yield request exists for the project, 3 when none does, 2 on bad
+#       arguments; prints nothing. The request is drive-<hash>.yield beside the lock files; it is
+#       live while its mtime is less than $CODE_FACTORY_LOCK_LEASE seconds old, so a waiter killed
+#       without cleanup stops counting within a lease. A waiter removes it when it exits. Two
+#       waiters on one project share the file: the first to exit removes it until the other's
+#       next attempt writes it again.
 #   lock.sh phase <PROJECT_DIR> <text>   Records the current phase. Exit 3 if you do not hold it.
 #   lock.sh release <PROJECT_DIR>        Drops the lock if you hold it (or its lease ran out).
 #   lock.sh status [<PROJECT_DIR>]       Prints one JSON line per live lock (all projects, or one).
@@ -31,6 +42,8 @@
 # A drive-loop pass (CODE_FACTORY_DRIVE_PASS=1) works under the loop's lock; its release leaves it to
 # the loop.
 # Lock files: ${XDG_STATE_HOME:-~/.local/state}/code-factory/manager-<hash of PROJECT_DIR>.json
+# (hash: the first 16 hex digits of the SHA-1 of the project's real path, as drive-loop.sh keys its
+# drive-<hash>.* files).
 set -euo pipefail
 
 state=${XDG_STATE_HOME:-$HOME/.local/state}/code-factory
@@ -43,25 +56,58 @@ kind=interactive
 cmd=${1:-}
 shift || true
 
-if [[ $cmd == wait ]]; then
-  wait_usage() {
-    echo "usage: lock.sh wait <PROJECT_DIR> <mode> [timeout-seconds]" >&2
-    exit 2
-  }
-  [[ $# -ge 2 && $# -le 3 && -n $1 && -n $2 ]] || wait_usage
-  timeout=${3:-300}
-  [[ $timeout =~ ^[0-9]+$ ]] || wait_usage
-  poll=${CODE_FACTORY_LOCK_POLL:-5}
-  if ! [[ $poll =~ ^[0-9]+$ ]] || (( 10#$poll < 1 )); then
-    echo "lock.sh: CODE_FACTORY_LOCK_POLL must be a positive integer, got '$poll'" >&2
+positive_int() {
+  if ! [[ ${!1:-$2} =~ ^[0-9]+$ ]] || (( 10#${!1:-$2} < 1 )); then
+    echo "lock.sh: $1 must be a positive integer, got '${!1:-}'" >&2
     exit 2
   fi
-  timeout=$((10#$timeout)) poll=$((10#$poll))
-  # Microseconds (bash 5): a whole-second clock like $SECONDS ticks at wall-second boundaries,
-  # which can end the wait almost a second early.
-  usec() { echo "${EPOCHREALTIME//[!0-9]/}"; }
-  deadline=$(( $(usec) + timeout * 1000000 ))
-  first=1
+  echo $(( 10#${!1:-$2} ))
+}
+
+yield_file() {
+  python3 -c 'import hashlib, os, sys
+print("%s/drive-%s.yield" % (sys.argv[1], hashlib.sha1(os.path.realpath(sys.argv[2]).encode()).hexdigest()[:16]))' \
+    "$state" "$1"
+}
+
+if [[ $cmd == yield-requested ]]; then
+  if [[ $# -ne 1 || -z $1 ]]; then
+    echo "usage: lock.sh yield-requested <PROJECT_DIR>" >&2
+    exit 2
+  fi
+  lease=$(positive_int CODE_FACTORY_LOCK_LEASE 60)
+  file=$(yield_file "$1")
+  mtime=$(stat -c %Y "$file" 2>/dev/null) || exit 3
+  (( $(date +%s) - mtime < lease )) || exit 3
+  exit 0
+fi
+
+waiting=false
+if [[ $cmd == acquire ]]; then
+  for arg in "$@"; do
+    [[ $arg != --wait ]] || waiting=true
+  done
+fi
+
+if $waiting; then
+  wait_usage() {
+    echo "usage: lock.sh acquire <PROJECT_DIR> <mode> --wait [timeout-seconds]" >&2
+    exit 2
+  }
+  [[ $# -ge 3 && $# -le 4 && -n $1 && -n $2 && $2 != --* && $3 == --wait ]] || wait_usage
+  timeout=${4:-3600}
+  [[ $timeout =~ ^[0-9]+$ ]] || wait_usage
+  timeout=$((10#$timeout))
+  poll=$(positive_int CODE_FACTORY_LOCK_POLL 5)
+  lease=$(positive_int CODE_FACTORY_LOCK_LEASE 60)
+  # Milliseconds from GNU date: bash 4 has no EPOCHREALTIME, and a whole-second clock can end the
+  # wait almost a second early.
+  now_ms() { echo $(( $(date +%s%N) / 1000000 )); }
+  start=$(now_ms)
+  deadline=$(( start + timeout * 1000 ))
+  note_at=0
+  yield=""
+  sleeper=""
   while :; do
     if out=$(bash "${BASH_SOURCE[0]}" acquire "$1" "$2"); then
       printf '%s\n' "$out"
@@ -70,17 +116,41 @@ if [[ $cmd == wait ]]; then
       rc=$?
     fi
     (( rc == 3 )) || exit "$rc"
-    if (( first )); then
-      echo "lock.sh: waiting up to ${timeout}s for the manager lock: ${out#HELD }" >&2
-      first=0
+    if [[ ${CODE_FACTORY_DRIVE_PASS:-} == 1 || $out != "HELD drive "* ]]; then
+      printf '%s\n' "$out"
+      exit 3
     fi
-    left=$(( deadline - $(usec) ))
+    if [[ -z $yield ]]; then
+      yield=$(yield_file "$1")
+      trap 'rm -f "$yield"; [[ -z $sleeper ]] || kill "$sleeper" 2>/dev/null || true' EXIT
+      trap 'exit 129' HUP
+      trap 'exit 130' INT
+      trap 'exit 143' TERM
+    fi
+    touch "$yield"
+    now=$(now_ms)
+    if (( note_at == 0 )); then
+      echo "lock.sh: waiting up to ${timeout}s for the manager lock; asked the drive loop to stop" \
+        "after its current pass: ${out#HELD }" >&2
+      note_at=$(( now + 60000 ))
+    elif (( now >= note_at )); then
+      echo "lock.sh: still waiting for the manager lock after $(( (now - start) / 1000 ))s:" \
+        "${out#HELD }" >&2
+      note_at=$(( note_at + 60000 ))
+    fi
+    left=$(( deadline - now ))
     if (( left <= 0 )); then
       printf '%s\n' "$out"
       exit 3
     fi
-    nap=$(( poll * 1000000 < left ? poll * 1000000 : left ))
-    sleep "$(( nap / 1000000 )).$(printf '%06d' $(( nap % 1000000 )))"
+    nap=$(( poll * 1000 ))
+    (( left >= nap )) || nap=$left
+    (( lease * 500 >= nap )) || nap=$(( lease * 500 ))
+    # In the background so a TERM trap runs at once rather than after the sleep.
+    sleep "$(( nap / 1000 )).$(printf '%03d' $(( nap % 1000 )))" &
+    sleeper=$!
+    wait "$sleeper"
+    sleeper=""
   done
 fi
 
@@ -205,6 +275,6 @@ elif cmd == "status":
         if live(lock):
             print(json.dumps(lock))
 else:
-    print("usage: lock.sh acquire|wait|phase|release|status|renew|end ...", file=sys.stderr)
+    print("usage: lock.sh acquire|phase|release|status|renew|end|yield-requested ...", file=sys.stderr)
     sys.exit(2)
 PY
