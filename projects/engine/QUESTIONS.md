@@ -64,4 +64,16 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q140
+next: Q141
+
+## Q140: ENG-118 follow-ups: 1 item (bot/run.py cancellation race)
+kind: decision
+blocks: none
+options: A) Keep defects only: drops it as a nit | B) Triage it on its own | C) Drop all
+recommendation: A: never observed, no wrong behavior shown
+priority: low
+thread: 1573960745711042640
+
+ENG-118 left one follow-up in BACKLOG.md: bot/run.py request loop could leave a spawned drive process unrecorded if a cancellation lands inside asyncio.create_subprocess_exec. Never observed; no failure seen, so it reads as a nit.
+
+### Answer
