@@ -9,6 +9,19 @@
   site, a criterion for a case Scope states, or a wording correction; the ticket agent applies such a gap without
   re-exploring, and a re-spec launch of only decided answers, design changes, test cases, and `mechanical` gaps
   runs on `sonnet`, any other on `opus`.
+- An open standalone or docs PR that fell behind or conflicts with the base branch is now rebased by
+  `rebase.sh`, not sent to an implementer rework that has no pusher. `rebase.sh` gains a fork form,
+  `rebase.sh <project-dir> <parent> fork --expect <tip> <child>`: `fork` resolves to the merge base of
+  `origin/<parent>` and `origin/<child>` after the script's fetch, and before any push the script
+  refuses (exit 4) a child whose origin tip is not `<tip>`, whose PR does not read `mergeStateStatus`
+  `DIRTY` or `BEHIND`, or whose single `TASK-GRAPH.md` row is not `milestone` `none` and `in_review`.
+  The manager's reconcile reads `mergeStateStatus` in its batched PR read when the base moved, holds
+  `lastBaseSha` when such a PR reads `UNKNOWN` so the next pass reads it again, and runs a new Behind
+  PRs step that syncs the task checkout, takes its tip as `--expect`, and calls the fork form; a
+  non-zero exit goes to Needs you and launches no agent. A `(rebase)` rework on a branch with an open
+  PR is now only a commit on top of `origin/<branch>`. `checkout.sh task` resets a checkout with no
+  commit since its last fetch onto a rewritten `origin/<branch>` instead of stopping at the replay
+  guard, so a task checkout takes a tip `rebase.sh` or the rebase agent pushed.
 - The allow-coverage test now checks every plugin-script call on a line, not only the first, so the `code-repo.sh`
   call nested in the `ticket-lint.py --spec "$(...)"` lines is covered. `allow.sh` adds a base rule for `code-repo.sh`;
   owners re-run `allow.sh` to get it (`/code-factory:upgrade` reports the missing rule).

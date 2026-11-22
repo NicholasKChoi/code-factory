@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
-# Rebases a stack of open-PR branches onto their parent after the parent moved (manage.md, Rebases):
-# checks the whole stack, then replays, verifies, and force-pushes each child bottom-up, stopping at
-# the first failure. It never resolves a conflict, edits a PR, re-points a base, or merges.
+# Rebases a stack of open-PR branches onto their parent after the parent moved, or one standalone
+# open PR onto the base it fell behind (manage.md, Rebases): checks the whole stack, then replays,
+# verifies, and force-pushes each child bottom-up, stopping at the first failure. It never resolves a
+# conflict, edits a PR, re-points a base, or merges.
 # Usage: rebase.sh <project-dir> <parent> <old-tip> [--merged <merged>] <child>...
+#        rebase.sh <project-dir> <parent> fork --expect <tip> <child>
 #   <project-dir>  the project's state dir; REPO.md is read from realpath <project-dir>/../.. for
 #                  host, repo, prAuthor, and baseBranch
 #   <parent>       the branch the lowest child must now sit on; the new parent tip is origin/<parent>
 #                  as this script's own fetch sees it
-#   <old-tip>      the commit the lowest child was built on (7 to 40 hex digits)
+#   <old-tip>      the commit the lowest child was built on (7 to 40 hex digits), or `fork`: the
+#                  merge base of origin/<parent> and origin/<child> after step 1's fetch (the fork
+#                  form, one PR with no PR below or above it; no --merged)
+#   --expect <tip> required with `fork` and accepted only with it (7 to 40 hex digits): the commit
+#                  origin/<child> must be at step 1's fetch
 #   --merged <merged>  the Auto-merge path: <merged> is the branch that was just merged into <parent>
 #   <child>...     the open-PR branches above, bottom-up
 #
@@ -16,7 +22,7 @@
 #      outside [A-Za-z0-9._-] become `-`), which fetches origin; a fetch that falls back to old refs
 #      is a failure.
 #   2. `gh pr list --repo <host>/<repo> --search "is:open is:pr author:<prAuthor>"
-#      --json number,headRefName,baseRefName --limit 100`.
+#      --json number,headRefName,baseRefName --limit 100` (the fork form adds mergeStateStatus).
 #   3. Stack check, before any push; each rule failing is a base mismatch:
 #      - every child is the head of exactly one open PR;
 #      - each child's PR base is the child below it; the lowest child's is <parent>, or with --merged
@@ -26,7 +32,11 @@
 #      - each child's old parent tip (<old-tip> for the lowest, origin/<child below> for the rest) is
 #        an ancestor of origin/<child>, with at least one commit above it;
 #      - without --merged: <old-tip> is not origin/<parent> and equals the merge base of
-#        origin/<parent> and origin/<lowest child>.
+#        origin/<parent> and origin/<lowest child>;
+#      - fork form only: the child's PR reads mergeStateStatus DIRTY or BEHIND; `graph.sh
+#        <project-dir>/TASK-GRAPH.md list` has exactly one row whose branch is <child>, and it has
+#        milestone `none` and status `in_review` (a graph that cannot be read is exit 1); `fork`
+#        resolves to a merge base (none is a mismatch), and origin/<child> is the commit <tip> names.
 #   4. Per child, bottom-up, on a detached HEAD at origin/<child>:
 #      replay: `git rebase --onto <new parent tip> <old parent tip>`; a commit already on the new
 #        parent (patch-identical) is dropped by git;
@@ -50,15 +60,17 @@
 #   cleanup: <text>                 the scratch could not be removed; the exit code is unchanged
 # Exit codes:
 #   0  every child was rebased, verified, and pushed
-#   1  other failure: the checkout call, the fetch, gh, a rebase that stopped without a conflict,
+#   1  other failure: the checkout call, the fetch, gh, reading the graph (fork form), a rebase that stopped without a conflict,
 #      verify, or a push rejected for any reason (lease included); that child and those above it are
 #      not pushed, those below it were
-#   2  usage error (argument count or form, a bad branch name or old tip, a child repeated or equal to
-#      <parent>, <merged>, or baseBranch, a missing project dir or REPO.md, an empty host, repo, or
-#      prAuthor), with a stderr message, before any checkout or gh call
+#   2  usage error (argument count or form, a bad branch name, old tip, or --expect tip, a child
+#      repeated or equal to <parent>, <merged>, or baseBranch, a missing project dir or REPO.md, an
+#      empty host, repo, or prAuthor; `fork` without --expect, with --merged anywhere, or with other
+#      than one child after `--expect <tip>`; --expect with a hex <old-tip>), with a stderr message,
+#      before any checkout or gh call
 #   3  conflict: the rebase of <child> stopped on a conflict and was aborted; it and those above it are
 #      not pushed, those below it were
-#   4  base mismatch: the stack check failed; nothing was pushed
+#   4  base mismatch: the stack check (with the fork form's checks) failed; nothing was pushed
 set -uo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -66,18 +78,28 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 usage() {
   [[ -n ${1-} ]] && echo "rebase.sh: $1" >&2
   echo "usage: rebase.sh <project-dir> <parent> <old-tip> [--merged <merged>] <child>..." >&2
+  echo "       rebase.sh <project-dir> <parent> fork --expect <tip> <child>" >&2
   exit 2
 }
 
 first_line() { sed -n '/./{p;q}' <<< "$1"; }
 
 (($# >= 4)) || usage
-project=$1 parent=$2 old=$3 merged=""
+project=$1 parent=$2 old=$3 merged="" expect=""
 shift 3
-if [[ $1 == --merged ]]; then
-  (($# >= 3)) || usage
-  merged=$2
+if [[ $old == fork ]]; then
+  for a in "$@"; do [[ $a != --merged ]] || usage "fork does not take --merged"; done
+  [[ $1 == --expect ]] || usage "fork needs --expect <tip>"
+  (($# == 3)) || usage "fork takes exactly one child after --expect <tip>"
+  expect=$2
   shift 2
+else
+  for a in "$@"; do [[ $a != --expect ]] || usage "--expect is accepted only with fork"; done
+  if [[ $1 == --merged ]]; then
+    (($# >= 3)) || usage
+    merged=$2
+    shift 2
+  fi
 fi
 children=("$@")
 
@@ -85,7 +107,11 @@ valid_branch() { [[ $1 != -* ]] && git check-ref-format --branch "$1" >/dev/null
 for b in "$parent" ${merged:+"$merged"} "${children[@]}"; do
   valid_branch "$b" || usage "bad branch name: '$b'"
 done
-[[ $old =~ ^[0-9a-f]{7,40}$ ]] || usage "bad old tip: '$old'"
+if [[ -n $expect ]]; then
+  [[ $expect =~ ^[0-9a-f]{7,40}$ ]] || usage "bad --expect tip: '$expect'"
+else
+  [[ $old =~ ^[0-9a-f]{7,40}$ ]] || usage "bad old tip: '$old'"
+fi
 [[ -d $project ]] || usage "no project dir: $project"
 factory=$(realpath "$project/../..")
 [[ -f $factory/REPO.md ]] || usage "no REPO.md in $factory"
@@ -137,16 +163,20 @@ if grep -q 'using the last-fetched refs' <<< "$out"; then
 fi
 
 gh_err=$(mktemp "${TMPDIR:-/tmp}/rebase-gh.XXXXXX") || stop failed 1 0 "mktemp failed"
+fields=number,headRefName,baseRefName
+[[ -z $expect ]] || fields+=,mergeStateStatus
 prs=$(gh pr list --repo "$host/$repo" --search "is:open is:pr author:$author" \
-  --json number,headRefName,baseRefName --limit 100 2>"$gh_err") ||
+  --json "$fields" --limit 100 2>"$gh_err") ||
   stop failed 1 0 "gh pr list: $(first_line "$(cat "$gh_err")${prs:-exited non-zero}")"
 
-check=$(python3 - "$prs" "$parent" "$merged" "${children[@]}" <<'PY'
+check=$(python3 - "$prs" "${expect:+fork}" "$parent" "$merged" "${children[@]}" <<'PY'
 import json, sys
 
-raw, parent, merged, children = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]
+raw, form, parent, merged, children = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5:]
 try:
-    rows = [(str(p["number"]), p["headRefName"], p["baseRefName"]) for p in json.loads(raw)]
+    prs = json.loads(raw)
+    rows = [(str(p["number"]), p["headRefName"], p["baseRefName"]) for p in prs]
+    states = {p["headRefName"]: p["mergeStateStatus"] for p in prs} if form else {}
 except (ValueError, TypeError, KeyError) as e:
     print("0\tgh pr list output is not a PR list: %s" % e)
     sys.exit(3)
@@ -170,6 +200,8 @@ for number, head, base in rows:
     i = index.get(base)
     if i is not None and (i == len(children) - 1 or head != children[i + 1]):
         mismatch(i, "unlisted PR #%s (%s) is based on %s" % (number, head, base))
+if form and states[children[0]] not in ("DIRTY", "BEHIND"):
+    mismatch(0, "PR merge state is %s, not DIRTY or BEHIND" % states[children[0]])
 PY
 )
 case $? in
@@ -177,6 +209,19 @@ case $? in
   1) stop base-mismatch 4 "${check%%$'\t'*}" "${check#*$'\t'}" ;;
   *) stop failed 1 0 "${check#*$'\t'}" ;;
 esac
+
+# The graph row, not the caller's selection, is what keeps a force push off a PR a human reviews.
+if [[ -n $expect ]]; then
+  c=${children[0]}
+  graph=$(bash "$here/graph.sh" "$project/TASK-GRAPH.md" list branch milestone status 2>&1) ||
+    stop failed 1 0 "graph.sh list: $(first_line "$graph")"
+  rows=$(awk -F '\t' -v b="$c" '$2 == b' <<< "$graph")
+  [[ -n $rows && $rows != *$'\n'* ]] ||
+    stop base-mismatch 4 0 "$(grep -c . <<< "$rows") graph rows have branch $c, not one"
+  IFS=$'\t' read -r _ _ row_milestone row_status <<< "$rows"
+  [[ $row_milestone == none ]] || stop base-mismatch 4 0 "graph row milestone is '$row_milestone', not none"
+  [[ $row_status == in_review ]] || stop base-mismatch 4 0 "graph row status is '$row_status', not in_review"
+fi
 
 rev() { git -C "$dir" rev-parse -q --verify "$1^{commit}" 2>/dev/null; }
 # 0 yes, 1 no; any other merge-base status is a failure, so a broken repo never passes a check.
@@ -188,6 +233,14 @@ ancestor() {
 }
 
 new=$(rev "refs/remotes/origin/$parent") || stop failed 1 0 "no origin/$parent"
+if [[ -n $expect ]]; then
+  tip=$(rev "refs/remotes/origin/${children[0]}") || stop base-mismatch 4 0 "no origin/${children[0]}"
+  want=$(rev "$expect") || want="none"
+  [[ $tip == "$want" ]] ||
+    stop base-mismatch 4 0 "origin/${children[0]} is $tip, not the expected tip $expect"
+  old=$(git -C "$dir" merge-base "$new" "$tip" 2>/dev/null) ||
+    stop base-mismatch 4 0 "origin/$parent and origin/${children[0]} have no merge base"
+fi
 prev=$(rev "$old") || stop base-mismatch 4 0 "old tip $old is not a commit"
 olds=() tips=()
 for i in "${!children[@]}"; do

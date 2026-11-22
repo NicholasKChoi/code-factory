@@ -914,6 +914,29 @@ class RepeatTest(CheckoutCase):
         self.assertEqual([(l[0], l.split(" ", 2)[2]) for l in cherry],
                          [("+", "lower 1"), ("+", "lower 2"), ("-", "upper"), ("+", "rework")])
 
+    def rebase_origin_with_new_context(self):
+        """Rewrites origin/eng-1 onto a base that adds f.txt, so its commit is not patch-identical."""
+        other = self.origin_clone("eng-1")
+        self.s.git("reset", "-q", "--hard", self.created + "~1", cwd=other)
+        self.s.commit(other, "f.txt", "w\n", "new base")
+        new = self.s.commit(other, "f.txt", "w\nx\n", "eng-1")
+        self.push_from(other, "eng-1", force=True)
+        cherry = self.s.git("cherry", new, self.created, cwd=self.s.origin)
+        self.assertEqual(cherry, f"+ {self.created}")
+        return new
+
+    def test_origin_rewritten_with_no_commit_since_the_last_fetch_resets_to_it(self):
+        new = self.rebase_origin_with_new_context()
+        self.assertEqual(self.head(self.path, "refs/remotes/origin/eng-1"), self.created)
+        self.assertEqual(self.ok(self.task("eng-1")), f"updated {self.path} {new}")
+        self.assertEqual(open(os.path.join(self.path, "f.txt")).read(), "w\nx\n")
+
+    def test_origin_rewritten_under_a_local_commit_still_stops_at_the_guard(self):
+        self.rebase_origin_with_new_context()
+        self.s.commit(self.path, "l.txt", "l\n", "local")
+        before = self.snap(self.path)
+        self.assert_guard_stop(self.task("eng-1"), before)
+
     def test_no_previous_origin_tip_exits_4_unreplayed(self):
         self.advance_origin("eng-1")
         self.s.commit(self.path, "l.txt", "l\n", "local")
