@@ -44,8 +44,9 @@
 #   pushed <child> <sha> from <old>  right after each push, on every exit; <old> is origin/<child> from
 #                                   step 1, the next child's old parent tip
 #   <outcome> <child>: <cause>; unprocessed above: <child>... | none
-#                                   last line on exit 1, 3, or 4; <child> is where it stopped and
-#                                   <outcome> is `failed`, `conflict`, or `base-mismatch`
+#                                   on exit 1, 3, or 4 (not when a signal ends the run), after the
+#                                   pushed lines and before any cleanup line; <child> is where it
+#                                   stopped and <outcome> is `failed`, `conflict`, or `base-mismatch`
 #   cleanup: <text>                 the scratch could not be removed; the exit code is unchanged
 # Exit codes:
 #   0  every child was rebased, verified, and pushed

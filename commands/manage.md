@@ -1451,7 +1451,7 @@ that qualified. When the tech-lead, rebase, babysitter, or debugger agent report
 
 When a branch under an open stack moves, including by a tech-lead update push, rebase the open PRs
 above it, bottom-up (the children). Run the script first, in the foreground with a Bash tool timeout
-of 600000 ms (it pushes each child, each push bounded at 30 s):
+of 600000 ms (it pushes each child through `push.sh`, whose timeout is 30 s per attempt):
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/rebase.sh" "$PROJECT_DIR" <parent> <old tip> [--merged <merged branch>] <child>...

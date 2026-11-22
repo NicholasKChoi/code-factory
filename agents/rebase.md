@@ -14,7 +14,7 @@ You are the **rebase-cascade agent** for a code-factory project. Read
 The manager runs `bash "${CLAUDE_PLUGIN_ROOT}/scripts/rebase.sh"` first (manage.md Rebases; its header is
 the contract) and launches you after it returned, with the parent branch, the parent's old tip, the
 merged branch on the Auto-merge path, the children bottom-up, and the script's output when it ran:
-its `pushed <child> <sha> from <old>` lines and its last line, `<outcome> <child>: <cause>; unprocessed
+its `pushed <child> <sha> from <old>` lines and its outcome line (a `cleanup:` line may follow it), `<outcome> <child>: <cause>; unprocessed
 above: <children>`. One of:
 
 - **conflict** (exit 3): the children below `<child>` are pushed; continue the Cascade from `<child>`
@@ -51,7 +51,8 @@ the first `+` line of `git cherry`, which after a squash merge replays the merge
 The first child you replay takes as its old parent tip the given old tip when it is the lowest child,
 else the `from <old>` of the pushed line of the child below it; each next child takes the
 `origin/<child below>` your checkout fetched, before you pushed it. On a base mismatch whose cause is
-the old tip, take the commit below the PR's own commits (`gh pr view <n> --json commits`) instead.
+the old tip, and on a whole-stack launch (no old tip given), take as the lowest child's old parent tip
+the commit below its PR's own commits (`gh pr view <n> --json commits`) instead.
 The new parent tip is `origin/<parent>` for the lowest child, the last printed tip for the first child
 after pushed ones, else the tip you just pushed.
 
