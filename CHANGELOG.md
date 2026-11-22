@@ -22,6 +22,10 @@
   descriptions, and on a successful pass treats it as changed, so the next pass runs at once instead
   of the pass counting as one that skipped a forced pick. Failed passes keep their retry and stop
   path, and the pass cap still bounds the loop.
+- The ticket agent's existing-tests search and spec-gate's Check item 2 now also trigger when a change adds
+  a member to a set (an `Allow` method, an exported key, an enum value): both search for the set's name and
+  siblings, and a test that pins the whole set counts as depending on the change. Before, the search only
+  covered things the change names, so tests pinning a whole set were missed.
 - `RequestLoopTest` stops its request loop and waits for every drive it spawned before the test body ends, so
   `tearDown` no longer races a sweep or a detached drive over the temp dir (a rare `Directory not empty` in CI).
 - `commands/manage.md` Re-spec route now tells the manager to file a Bug re-spec report's
