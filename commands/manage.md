@@ -1184,7 +1184,7 @@ help either.
    checkouts (`$FACTORY_DIR/<worktreeRoot>/<branch>`) bottom-up. Brief: first read
    `${CLAUDE_PLUGIN_ROOT}/references/common.md` and load what its table lists for simplify (style
    sources and LESSONS.md), then invoke the `/simplify` skill with the Skill tool in each task
-   checkout it trims, in order (reviewing the diff by hand is not a substitute; quality only, never undoing a style-source or LESSONS rule, plus the comment bar from
+   checkout it trims, in order (reviewing the diff by hand is not a substitute; quality only, never undoing a style-source or LESSONS rule, and never deleting or merging a sentence in `agents/`, `commands/`, `pipelines/`, or `references/` that states a rule, an exception, or a pointer to one, since a copy in another reader's file is that reader's only statement of it, plus the comment bar from
    common.md), run only unit tests, never browser or end-to-end tests, commit the trim to that task branch, then
    rebase the next branch up onto the new tip before moving on, in this order: record the upper
    branch's fork point, the SHA that `git -C <upper checkout> merge-base <lower branch> <upper branch>`
