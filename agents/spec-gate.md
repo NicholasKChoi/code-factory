@@ -110,6 +110,11 @@ judge under the item it names.
    (a prompt, a config, a doc), the proposed fix is to move the decision into code the text calls,
    with the test on that code. Offer no waiver: tech-lead has none and returns `NEEDS_SPEC` for an
    untested hotspot. A `standard` or `low` ticket is not held to this item.
+17. **Rule exceptions (every risk).** For each exception clause (`except`, `but`, `unless`,
+   `exception`) the ticket adds against a rule stated elsewhere, the ticket designs the need out,
+   moves the decision into a tested script the prose calls, or lists and edits every statement of the
+   rule (search `agents/`, `commands/`, `pipelines/`, `references/`, `docs/`). Otherwise it is a gap:
+   each reader follows only the statement it loads.
 
 ## Report back
 

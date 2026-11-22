@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A change that needs an exception to a rule stated in other files now has to design the exception out or
+  move its decision into a tested script before writing a prose exception (ticket agent Write); spec-gate
+  has a new all-risk item that flags an added exception clause that does neither nor edits every statement
+  of the rule; and the Batch gate's simplify brief never deletes or merges a rule, exception, or pointer
+  sentence in `agents/`, `commands/`, `pipelines/`, or `references/`.
+
 - Implementer and acceptance-test now run mutation checks in a `mutate-<id>` scratch checkout of the task
   branch instead of breaking and undoing code in the task checkout. The scratch gets the task checkout's
   uncommitted state (deletions and renames included), its own dependency install, `codegen`, and

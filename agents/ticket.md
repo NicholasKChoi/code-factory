@@ -160,6 +160,12 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
   config, a doc), Scope puts the decision in code the text calls (a script, with its arguments,
   output lines, and exit codes stated) and the criterion names the test on that code that fails when
   the decision breaks.
+- When the change needs an exception to a rule stated in another section or file, first remove the
+  need (change the design so the rule holds), or move the decision into a script whose header states
+  the contract and whose tests cover both branches, so the prose only calls the script. Only when
+  neither is possible does Scope list every statement of the rule (search `agents/`, `commands/`,
+  `pipelines/`, `references/`, `docs/`) and edit each, since a reader follows only the statement it
+  loads. Never offer a waiver or exception a later gate cannot honor.
 - Every open question goes under Open questions. Never answer one with an invented constant.
 - `Unverified assumptions` lists each behavior of an external service, library, or platform the
   change relies on that unit tests can only fake: what a call returns, which header or etag form,
@@ -224,8 +230,8 @@ The manager may also pass owner answers or a design change; treat them like find
 ## Lint
 
 A `low` ticket gets no spec-gate run; you are its spec check. Before the lint, in both
-modes, go through items 1 to 15 of spec-gate's Check (`${CLAUDE_PLUGIN_ROOT}/agents/spec-gate.md`) on
-the ticket as written, fix what fails, and list each item number in your report with `ok`, `n/a`, or
+modes, go through items 1 to 15 and 17 of spec-gate's Check (`${CLAUDE_PLUGIN_ROOT}/agents/spec-gate.md`; item 16 is
+`high` only) on the ticket as written, fix what fails, and list each item number in your report with `ok`, `n/a`, or
 what you changed. A `standard` or `high` ticket skips this; spec-gate runs on it.
 
 Last, in both modes, run
