@@ -120,3 +120,14 @@ none
 - Underspecified: the checkpoint placement and the "never" points lived only in `commands/manage.md` prose with a review-only criterion (spec-gate report 2, untested hotspot).
 - Changed: `check` takes a unit argument checked against a fixed unit table in the script (any other name exits 2 before the env or stream is read, so a rejected point can never end the pass); a prompt-call test runs every manage.md call against the script; the Rebases checkpoint is dropped, since every Rebases call now routes a push, FIXED, or merge; ENG-123 left the overlap list (integrated) and ENG-133's stub call is named.
 - No branch work exists yet.
+
+## Rework 1 - 2026-11-22 (review)
+
+Gate bounced: review (report reports/ENG-131-review-6.md, tip 701014947d27406d61deb3c60c1f5c2044580996). No earlier gate had passed it.
+
+### Findings
+- `tests/acceptance/test_pass_context.py:63-92`: the tests that claim the script rejects a bad argument or unit before reading the env or the stream run every row with the env set and an over-cap stream present, so no assertion tells which happens first. Moving the `case $2` block (`scripts/pass-context.sh:42-45`) below the `off` block (lines 49-53) survives all current rows.
+
+### Required fixes
+- [x] Run the rejected unit names and the argument-error forms under three env setups: both variables unset; cap `0` with an over-cap stream; cap `120000` with a stream path that does not exist. Each expects exit 2 and no stdout.
+- [x] Confirm by mutation that moving the unit check below the `off` block, and moving the stream read before the unit check, each fail a row.

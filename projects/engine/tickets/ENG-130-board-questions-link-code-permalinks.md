@@ -40,7 +40,7 @@ Single-component change outside the core control loop; no diagram required.
 - [ ] The same section says the report's Sources keep plain `path:line`, and that a permalink is a pointer only: an item stays answerable without opening it.
 - [ ] (respec 1) The same section caps permalinks per item to the line or lines that decide the question, and says why (the board text's length cap).
 - [ ] (respec 1) A reviewer can follow the prose for two sample citations and records both traces: a repo line confirmed at the `origin/<baseBranch>` tip yields a correct permalink (right host, repo, full SHA of that tip, path, `#L` anchor); a line taken from the manager's source at `frame` depth, or read from a working tree, yields plain `path:line` and no URL.
-- [ ] `templates/QUESTIONS.md`, `bot/`, and `scripts/` are unchanged; no test asserts the new wording.
+- [ ] `templates/QUESTIONS.md` and `bot/` are unchanged; `scripts/` is unchanged except the one `scripts/allow.sh` rule for `code-repo.sh` and its row in `tests/acceptance/test_allow_coverage.py`; no test asserts the new wording.
 - [ ] `CHANGELOG.md` `## Unreleased` has one entry for the change.
 - [ ] No INVARIANTS.md regressions
 
@@ -53,3 +53,34 @@ none
 - Underspecified: the SHA source. Scope said "the commit the agent read the file at", but `agents/research.md` has no fetch or read ref, so the agent could link a stale working-tree line; the 100-character cost per link against the board length cap was not addressed.
 - Changed: the rule now fetches and takes the `origin/<baseBranch>` tip, links only lines seen at that SHA, and keeps every other citation plain; added a per-item citation cap and a plain-fallback case to the trace criterion.
 - No branch work exists yet; nothing to keep or discard.
+
+## Rework 1 - 2026-11-22 (review, text)
+
+Gate bounced: review (report reports/ENG-130-review-6.md, tip b079db77ceb7ee2d767911d01bae28c82ffadbb9). No earlier gate had passed it.
+
+### Findings
+- `agents/research.md:57` (text): the new step says "fetch origin"; every other fetch the factory runs in the code repo passes `--no-auto-maintenance`.
+
+### Required fixes
+- [x] (text) In `agents/research.md` line 57, replace `fetch origin,` with ``run `git fetch --no-auto-maintenance origin`,`` and leave the rest of the sentence as is.
+
+## Rework 2 - 2026-11-22 (babysit)
+
+Gate bounced: babysit on PR #192 (report reports/pr-192-babysitter-1.md). Earlier gates passed at tip fecb52ef115bed8923f3c1b6b27b2060b3c929e0: review (delta, APPROVE), suite, simplify; acceptance skipped.
+
+### Findings
+- CI `check` fails at `tests/acceptance/test_allow_coverage.py:199` (`test_every_prompt_call_is_allowed_or_exempt`): `bash code-repo.sh: no allow.sh rule matches and the script is not exempt`. The call is `agents/research.md:56` (`bash ${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.sh "$PROJECT_DIR"`). The same call form is in `agents/spec-gate.md:38`, `agents/ticket.md:238`, `commands/manage.md:615`.
+
+### Required fixes
+- [ ] Make `python3 -m unittest discover -s tests/acceptance` pass again. First find why the coverage test flags research.md's call but not the other three (the call's exact form, or a rule or exemption that covers only them), then make research.md's call match the form that passes. Add an `scripts/allow.sh` rule for `code-repo.sh` only when the test shows none covers any caller; a new rule needs its acceptance row.
+- [ ] Update the CHANGELOG entry only if the fix changes what it says.
+
+## Rework 3 - 2026-11-22 (review, text)
+
+Gate bounced: review (report reports/ENG-130-review-10.md, delta fecb52e..8514302). Criterion amended: `scripts/` is no longer unchanged; Rework 2 adds one `allow.sh` rule and its test row.
+
+### Findings
+- `commands/upgrade.md:31`, `:39`, `:51` (text): the Permissions check lists the base allow rules an existing install must hold and does not name `code-repo.sh`; commit 2e56153 set the precedent for `batch-risk.sh`.
+
+### Required fixes
+- [x] (text) Name `code-repo.sh` at the three places in `commands/upgrade.md`, using the replacement text in reports/ENG-130-review-10.md as written.
