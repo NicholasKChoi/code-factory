@@ -40,6 +40,9 @@
   `allow.sh` adds base
   rules for `pass-context.sh` and `drive-cost.py`.
 - In a drive pass, babysitting a PR no longer starts its CI wait as a background shell command, which `claude -p` kills when the pass ends its turn. Every start of the wait (first and restarts) runs `checks-evidence.sh` in the foreground at its default bound with a 6-minute Bash timeout: exit 0 records GREEN, 124 ends babysitting of that PR for the pass (a later open-PR pass re-checks it only when `autoMerge.maxMergeRisk` is set and `requireChecks` is true), and any other non-zero exit launches the babysitter. A denied `checks-evidence.sh` call logs an `issue:`, adds a handoff item with the plain `allow.sh` command, and ends babysitting for the pass. `/code-factory:upgrade` now looks up the `checks-evidence.sh` rule when `babysit` is true even with `maxMergeRisk` empty. The interactive path is unchanged.
+- Research's board items now cite a repo line the agent confirmed at the fetched `origin/<baseBranch>` tip as a
+  bare GitHub permalink (at most one or two per item, as a pointer the item does not depend on); every other
+  citation, and the report's Sources, stay plain `path:line`.
 - When a branch under an open PR stack moves, the manager now runs `scripts/rebase.sh` instead of launching
   the rebase agent: it checks the whole stack (PR bases, unlisted PRs, the old tip as the fork point) before
   any push, then replays, verifies, and force-pushes with lease each child bottom-up, stopping at the first

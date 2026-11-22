@@ -49,6 +49,20 @@ most about 6 like entries. Translate the source's ids and code names into what t
 pays. Then reread each draft as the owner would: on a phone, never having seen the repo. If they
 could not tap an answer without opening a file, rewrite it.
 
+When a drafted item (body, options, or recommendation) cites a line or range of a file in the code
+repo, write the citation as a bare URL the owner can tap, not Markdown link syntax (the board text
+does not promise to render it): `https://<REPO.md host>/<REPO.md repo>/blob/<full commit sha>/<path>#L<line>`
+(a range as `#L<a>-L<b>`). The URL carries the path and line, so write no `path:line` beside it. Build
+it this way: in the code repo (the path `bash ${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.sh "$PROJECT_DIR"`
+prints), fetch origin, take the SHA from `git rev-parse origin/<REPO.md baseBranch>`, and confirm the
+cited line at that SHA with `git show <sha>:<path>`. Link only a line you saw at that ref. Every other
+citation stays plain `path:line` with no link: a line read from a working tree (it can be stale), a
+line copied from the manager's source without that check (the `frame` depth), code on any branch other
+than `origin/<baseBranch>`, and a state-dir file. Each permalink costs about 100 characters of the
+board text's length cap, so link at most the one or two lines that decide the question. A permalink
+is a pointer only: the item must stay answerable without opening it. The report's Sources and Work
+step citations keep plain `path:line`, since the report is read later in the repo, not on a phone.
+
 ## Report back
 
 - **Question**: one line.
