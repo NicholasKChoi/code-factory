@@ -1,17 +1,14 @@
 {
   "openPRs": {
     "170": {
-      "headSha": "70da424e8046b892427b8605a3b2f30af6bcb77c"
-    },
-    "172": {
-      "headSha": "a4bebf14b1c9d3ac310c298a8398928d10c52f7d"
+      "headSha": "24f44186bb2e61aa04bb85554525b3a875a505cd"
     }
   },
   "retro": {
     "lastRun": "2026-11-21",
     "sha": "ea11c29"
   },
-  "lastBaseSha": "80aabff84c5ac9fce1c36c15cb582207a166f075",
+  "lastBaseSha": "3e1f61600cde8f5332366f966473d551cdf9fa01",
   "milestone": {
     "id": "M3",
     "step": "0 criteria",

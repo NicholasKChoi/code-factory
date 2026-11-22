@@ -77,17 +77,6 @@ A stray python3 http.server (PID 9255, port 56017, cwd a deleted /tmp/cf-accepta
 
 ### Answer
 
-## Q131: Rebase #172 (ENG-119) onto main?
-kind: handoff
-blocks: ENG-119 (Point Re-spec route at the docs item step)
-options: A) Rebase rework next pass | B) Resolve the conflict by hand
-recommendation: A: a rebase rework resolves the CHANGELOG conflict
-thread: 1573812393505726684
-
-PR #172 (ENG-119) is green but conflicts with main after #171 merged (likely CHANGELOG.md). Not auto-merged.
-
-### Answer
-
 ## Q132: Confirm M3 exit criteria (drive loop plugin-only, capped, discovery at start)?
 kind: confirmation
 blocks: M3 (A drive loop that runs lean and schedules discovery itself)
@@ -112,19 +101,5 @@ thread: 1573834804116590662
 The question bot runs as a systemd service this session cannot restart, so it may run stale bot/ code.
 - Run in a normal shell: systemctl --user restart code-factory-bot.service
 - Nothing else waits on it; the board keeps working meanwhile.
-
-### Answer
-
-## Q134: ENG-117 follow-ups: 2 items
-kind: decision
-blocks: none
-options: A) Keep defects only: tag the bash 4 item standalone bug, drop the doc nit | B) Triage each: one question per item later | C) Drop all
-recommendation: A: one real defect, one wording nit
-priority: low
-thread: 1573880608277397514
-
-ENG-117 left two follow-ups in BACKLOG.md.
-- lock.sh wait needs bash 5 (EPOCHREALTIME); on bash 4 it exits 1 and never acquires. Defect, recommend standalone bug.
-- docs/guide.md ~317 says every manager mode files owner questions on the board; untrue for retro and the lock.sh wait offer. Nit (wording), recommend drop.
 
 ### Answer

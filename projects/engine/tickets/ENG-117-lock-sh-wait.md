@@ -129,3 +129,19 @@ none
 - Underspecified: where the yield check sits against the pass loop's `rm -f "$rerun"` (a check after it deletes the queued answer and no criterion caught it); the yield request's file name and freshness source, so tests could not age or forge one; the sleep's tie to the lease (a large poll override let a live waiter's request lapse); how the shell reads the holder kind; manage.md's non-0/3 exit and Auto-upgrade lock step; the branch's bash 5 clock.
 - Changed: the yield check runs before `rm -f "$rerun"` and the no-restart criterion asserts the `rerun` file survives, no second pass runs, and the lock is free; the request is `drive-<hash>.yield` in the state dir with mtime freshness; the sleep is capped at half `CODE_FACTORY_LOCK_LEASE` with a new lease-shorter-than-poll criterion; kind is the first word after `HELD `; the HELD bullet gains an other-exit clause and the Auto-upgrade line stays; the clock must run under bash 4; criteria tagged `(respec 5)`.
 - Branch work: everything Re-spec 4 kept still stands; the branch's `EPOCHREALTIME` clock and its uncapped sleep change.
+
+## Rework 1 - 2026-11-21 (review, text)
+
+Review bounced at 797a0ef; every other criterion passed.
+
+Findings:
+- `scripts/lock.sh:23-24` (text): header says `yield-requested` exits "2 on bad arguments; prints nothing", but the exit-2 paths print a usage line or error on stderr.
+
+Required fixes:
+- [ ] Replace `scripts/lock.sh` lines 23-24 with exactly these lines (lines 25-28 stay as they are):
+  ```
+  #       Exit 0 when a live yield request exists for the project, 3 when none does; neither prints
+  #       anything. Exit 2, with a usage line or error on stderr, on bad arguments or a
+  #       $CODE_FACTORY_LOCK_LEASE that is not a positive integer. The request is
+  #       drive-<hash>.yield beside the lock files; it is
+  ```
