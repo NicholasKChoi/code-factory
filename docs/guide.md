@@ -137,7 +137,7 @@ Paths are from the plugin root. A command or pipeline file is followed by the ag
 | `RETRO` | `pipelines/retro.md`, `agents/retro.md` | `pr-comments.sh` |
 | `SLASH` | `bot/slash.py` | `control.py` (`file`, `drive`, `status`); `/code-factory:file` and `/code-factory:drive` (`commands/file.md`, `commands/drive.md`) call it from a session |
 | `BOARD`, `CRON`, `HAND` | the bot, `bot/run.py` (modules below); a handoff is a board item the manager files (`commands/manage.md`, Mode `drive`, Handoffs) | `question-bot.sh` starts the bot |
-| `LOOP` | `drive-loop.sh`, which starts each `claude -p` pass of `commands/manage.md` | `lock.sh`, `next.sh` |
+| `LOOP` | `drive-loop.sh`, which starts each `claude -p` pass of `commands/manage.md` | `lock.sh`, `next.sh`, `pass-context.sh` |
 | `NEXT` | `commands/manage.md` (Mode `next`) | `next.sh`, which runs `discovery.sh due` |
 | `DISC` | `pipelines/discovery.md`, `agents/discovery.md` | `discovery.sh` (`due`, `record`, `uncovered`) |
 | `TRI` | `commands/manage.md` (Backlog intake, Triage) | none |

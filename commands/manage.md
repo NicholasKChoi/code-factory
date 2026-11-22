@@ -187,6 +187,36 @@ that order lets start at that point. Never end the pass's turn while an agent is
 `drive-loop.sh` logs an `issue:` line for a pass that ends with a background agent unfinished and,
 when that pass succeeded, runs the next pass at once.
 
+**Context cap checkpoints**: in a drive-loop session (`CODE_FACTORY_DRIVE_PASS=1`) only, check the
+pass's context against the loop's cap right before starting each of these units of work, with the
+call for that unit:
+
+- each foreground launch group of `run` steps 1 to 4, once per group, also when the group carries a
+  Batch gate's first launch:
+  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.sh" check gate`
+- a Batch gate's first launch, when it launches on its own:
+  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.sh" check batch-gate`
+- a milestone stage's agent launch (designer, planner):
+  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.sh" check milestone-stage`
+- a ticket-stage launch group (the standalone and docs ticket stage, a milestone's tickets stage):
+  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.sh" check ticket-stage`
+- a discovery scanner group:
+  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.sh" check discovery`
+- a debug pipeline's debugger launch (the ticket launch after its CONFIRMED is that return's routing):
+  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.sh" check debug`
+- a babysitter launch in Mode `babysit`, after `ci-wait.sh` returned:
+  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.sh" check babysit`
+
+Never check between the agents of one Batch gate (simplify, suite, tech-lead, and the push,
+babysitting start, Auto-merge, and Rebases that follow), at a Rebases step (each routes a push, a
+babysitter FIXED, or a merge whose open PRs are not yet rebased), between an owner question's research
+and its filing, or between an agent's return and its routing; the script has no unit for those
+points. Outside a drive-loop session, make no call. On its exit: 0 (`off` or `ok`), continue; 3
+(`over <tokens> <cap>`), launch nothing more, log `cap: context <tokens> of <cap>`, and end through
+the Final summary order with the terminal condition **context cap**, every row keeping its current
+status for the next pass to resume; 1, 2, or a denied call, continue, logging one `issue:` line per
+pass that names the exit or the denial.
+
 LSP diagnostics that arrive after an agent's edit in a checkout are not yours to act on or relay;
 ignore them. The agent's `lint` run catches those errors.
 
@@ -344,7 +374,7 @@ from memory:
 ```
 
 Log every gate return and status change, every owner question or decision you need (`needs-you:`,
-with its `Q<n>` when it is on the board),
+with its `Q<n>` when it is on the board), a context cap stop (`cap:`, Files),
 and every problem with the factory itself (`issue:`): a blocked command, a workaround, an agent that
 could not do its job, leftovers on disk. Not issue lines: a failed `checkout.sh remove`
 (deferred cleanup, common.md Checkouts) and a `.git/config.lock` error that a retry clears; log
@@ -1008,6 +1038,9 @@ Terminal conditions:
   blocked tasks with reasons and milestone coverage. A drained graph with uncovered milestone
   criteria is not done: say under Needs you which criteria need tickets (`milestone <id>`) or human
   action.
+- **Context cap**: the pass ended at a context cap checkpoint over the cap (Files), with
+  `ended <HH:MM> context cap`. It is not a human-stop, unlike a rework cap hit (Cap), and files no
+  handoff of its own; other Needs you items of the pass still follow Handoffs.
 
 A pass with no state change and no eligible work is drained. Never loop on an unchanged graph.
 

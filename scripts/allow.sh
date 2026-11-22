@@ -5,9 +5,9 @@
 # Usage: allow.sh [--with-run] [--with-prs] [--with-merge] [--user] [repo-dir]
 #   Always allowed: the plugin's bookkeeping scripts (graph, locate, ci-wait, checks-evidence,
 #   merge-message, stale-body, pr-comments, lock, checkout, ticket-lint, control, serve stop and
-#   status, next, fold-knowledge, discovery, simplify-proof, batch-risk, question-bot start, pull-main, and the
-#   auto-upgrade's read-only state-version and upgrade-plan) and Read/Write/Edit inside the factory
-#   state dir.
+#   status, next, fold-knowledge, discovery, simplify-proof, batch-risk, question-bot start, pull-main,
+#   pass-context, drive-cost, and the auto-upgrade's read-only state-version and upgrade-plan) and
+#   Read/Write/Edit inside the factory state dir.
 #   --with-run also allows run.sh and serve.sh start, which run any command string they are given:
 #   that is broad, so it is opt-in.
 #   --with-prs allows pr.sh, which the tech-lead gate uses to open draft PRs and set their bodies, push.sh,
@@ -59,8 +59,10 @@ rules=(
   "Bash(bash $scripts/batch-risk.sh *)"
   "Bash(bash $scripts/question-bot.sh start *)"
   "Bash(bash $scripts/pull-main.sh *)"
+  "Bash(bash $scripts/pass-context.sh *)"
   "Bash(python3 $scripts/ticket-lint.py *)"
   "Bash(python3 $scripts/control.py *)"
+  "Bash(python3 $scripts/drive-cost.py *)"
   "Read(/$factory/**)"
   "Write(/$factory/**)"
   "Edit(/$factory/**)"
