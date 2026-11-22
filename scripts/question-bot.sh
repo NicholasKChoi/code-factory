@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Runs the Discord question bot (bot/run.py) in the background: one process serves every registered
 # board, and a wrapper restarts it if it exits.
-# Usage: question-bot.sh start [QUESTIONS.md]   register the board, then start or restart the bot
+# Usage: question-bot.sh start [[--respect-manual] QUESTIONS.md]
+#                                               register the board, then start or restart the bot;
+#                                               with --respect-manual, when the PROJECT.md beside the
+#                                               board sets questionBot: manual, register and start nothing
 #        question-bot.sh stop | status
 #        question-bot.sh forget <QUESTIONS.md>  stop serving a board
 #        question-bot.sh install-service | uninstall-service
@@ -9,6 +12,10 @@
 #                                               starts at login (or boot, with linger) and restarts it
 #        question-bot.sh run                    the bot in the foreground; what the service runs
 # With the service installed, start restarts it through systemctl instead of starting its own copy.
+# Exit codes of start, and of forget while boards remain: 0 started, already running, or skipped;
+# 1 failure; 4 the service is installed but this session cannot reach the systemd user manager, so
+# nothing was started or stopped: a normal-shell: line, then the command to run from a shell outside
+# Claude Code.
 # Settings come from ~/.config/code-factory/discord.env (see docs/guide.md). discord.py is installed into
 # ~/.local/share/code-factory/bot-venv on first start, with uv when present.
 set -euo pipefail
@@ -93,6 +100,14 @@ service() {
     systemctl --user is-enabled -q "$unit" 2>/dev/null
 }
 
+# True when the PROJECT.md at $1 sets questionBot: manual in its front matter.
+manual_project() {
+  awk 'NR == 1 && $0 != "---" { exit }
+       NR > 1 && $0 == "---" { exit }
+       /^questionBot:[[:space:]]*manual[[:space:]]*(#.*)?$/ { found = 1; exit }
+       END { exit !found }' "$1" 2>/dev/null
+}
+
 # Waits for "logged in as" in the log after byte offset $1; fails with the reason when it does not.
 await_login() {
   local from=$1 i new
@@ -117,11 +132,19 @@ start() {
   fi
   local from
   from=$(( $(stat -c %s "$log" 2>/dev/null || echo 0) + 1 ))
-  if service; then
-    systemctl --user restart "$unit"
-    await_login "$from" || exit 1
-    echo "started by systemd ($unit), ${#list[@]} board(s); log: $log"
-    return
+  if [[ -z ${INVOCATION_ID:-} && -f $unit_file ]]; then
+    # is-enabled fails the same way for a disabled unit and an unreachable manager, so probe first.
+    if ! { command -v systemctl >/dev/null && systemctl --user show-environment >/dev/null 2>&1; }; then
+      echo "normal-shell: the bot runs as the systemd service $unit, which this session cannot reach; run from a shell outside Claude Code:"
+      echo "  systemctl --user restart $unit"
+      exit 4
+    fi
+    if systemctl --user is-enabled -q "$unit" 2>/dev/null; then
+      systemctl --user restart "$unit"
+      await_login "$from" || exit 1
+      echo "started by systemd ($unit), ${#list[@]} board(s); log: $log"
+      return
+    fi
   fi
   if [[ -f $unit_file ]] && running; then
     echo "the bot runs as the systemd service $unit, which this session cannot reach; from a normal shell run: systemctl --user restart $unit" >&2
@@ -221,9 +244,19 @@ uninstall_service() {
 
 case ${1:-} in
   start)
+    respect_manual=
+    if [[ ${2:-} == --respect-manual ]]; then
+      respect_manual=1
+      shift
+      [[ -n ${2:-} ]] || { echo "usage: question-bot.sh start --respect-manual <QUESTIONS.md>" >&2; exit 1; }
+    fi
     if [[ -n ${2:-} ]]; then
       b=$(realpath "$2")
       [[ -f $b ]] || { echo "no such board: $b" >&2; exit 1; }
+      if [[ -n $respect_manual ]] && manual_project "$(dirname "$b")/PROJECT.md"; then
+        echo "skipped: $(dirname "$b")/PROJECT.md sets questionBot: manual, so the owner runs the bot"
+        exit 0
+      fi
       grep -qxF "$b" "$boards" || echo "$b" >> "$boards"
     fi
     start ;;
@@ -246,5 +279,5 @@ case ${1:-} in
     if [[ -s $boards ]]; then start
     elif service; then systemctl --user stop "$unit"; echo "stopped $unit (no boards left)"
     else stop; echo "stopped (no boards left)"; fi ;;
-  *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+  *) awk 'NR > 1 { if (!/^#/) exit; sub(/^# ?/, ""); print }' "$0" >&2; exit 1 ;;
 esac

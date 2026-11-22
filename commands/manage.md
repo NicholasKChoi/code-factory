@@ -548,10 +548,15 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
 ```
 
 - **Bot**: at the start of every mode but `status`, run
-  `bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start $PROJECT_DIR/QUESTIONS.md`. It starts the
+  `bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start --respect-manual $PROJECT_DIR/QUESTIONS.md`. It starts the
   bot, or leaves it running when it already serves this board with the current `bot/` code (a changed
-  board set or a committed `bot/` change restarts it), and waits for it to log in. If it
-  fails, log an `issue:` with its message and keep filing on the board; the bot posts the items once
+  board set or a committed `bot/` change restarts it), and waits for it to log in. When `PROJECT.md`
+  sets `questionBot: manual`, it prints a skip line and exits 0: the owner runs the bot, and the skip
+  is success (no `issue:`, nothing under Needs you). When its output holds a `normal-shell:` line (exit
+  4: the bot runs as a systemd service this session cannot reach), put the command after that line
+  under Needs you, to run from a shell outside Claude Code (Mode `drive`, Handoffs files it), and log
+  no `issue:`. On any other
+  failure, log an `issue:` with its message and keep filing on the board; the bot posts the items once
   it runs. Under Needs you put the setup (`${CLAUDE_PLUGIN_ROOT}/docs/guide.md`, Answering questions from Discord) when settings
   are missing, or, when the bot cannot log in (a sandboxed session without a proxy, or whose
   allowlist lacks the Discord hosts; `${CLAUDE_PLUGIN_ROOT}/docs/guide.md`, Answering questions from Discord), the start command
