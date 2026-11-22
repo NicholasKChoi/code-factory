@@ -408,6 +408,26 @@ class LockWaitTest(LockCase):
                     os.utime(path, (now - age, now - age))
                 self.assertEqual(self.yield_requested(), code)
 
+    def test_yield_check_rejects_bad_arguments_and_lease(self):
+        os.makedirs(os.path.dirname(self.yield_path()), exist_ok=True)
+        with open(self.yield_path(), "w"):
+            pass
+        # name, arguments, environment, stderr fragment
+        cases = [
+            ("no project", ("yield-requested",), {}, "usage: lock.sh yield-requested"),
+            ("extra argument", ("yield-requested", self.s.project, "x"), {},
+             "usage: lock.sh yield-requested"),
+            ("lease zero", ("yield-requested", self.s.project), {"CODE_FACTORY_LOCK_LEASE": "0"},
+             "CODE_FACTORY_LOCK_LEASE"),
+            ("lease not a number", ("yield-requested", self.s.project),
+             {"CODE_FACTORY_LOCK_LEASE": "soon"}, "CODE_FACTORY_LOCK_LEASE"),
+        ]
+        for name, args, env, fragment in cases:
+            with self.subTest(name):
+                done = self.lock(ALICE, *args, **env)
+                self.assertEqual((done.returncode, done.stdout), (2, ""))
+                self.assertIn(fragment, done.stderr)
+
     def test_sleep_is_capped_at_half_the_lease(self):
         self.acquire(DRIVE)
         lease = {"CODE_FACTORY_LOCK_LEASE": "2"}
