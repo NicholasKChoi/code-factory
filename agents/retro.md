@@ -43,6 +43,18 @@ PROJECT.md goes under Not acted on, addressed to that project.
 5. **Prior retros** in every project's `retros/` (and `reports/retro-*.md`) so you can tell a new
    pattern from a repeat, and whether a past proposal fixed what it targeted. Also every LESSONS.md
    entry whose `Retire when:` condition now holds on the base branch.
+6. **Cost** (this project only): run
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/drive-cost.py" "$PROJECT_DIR" --since <window start date>`,
+   the window start being the `retro.lastRun` date (no `--since` when `retro.lastRun` is absent). Write
+   the call with no env, `timeout`, or variable prefix in front of `python3`, so the base `allow.sh`
+   rule matches it. Its stdout is the markdown report the Metrics cost rows come from. The previous
+   column comes from the previous retro's Metrics cost rows. When that retro has none, run the script
+   with `--since <date of the newest retros/ file dated before retro.lastRun> --until <retro.lastRun date>`;
+   a file's date is the first `YYYY-MM-DD` or `YYYYMMDD` date in its name (this project's files are
+   `retro-YYYY-MM-DD.md` and `retro-YYYY-MM-DD-issue-*.md`; Write names `retros/<YYYYMMDD>.md`), and a
+   name with neither is ignored. With no `retro.lastRun` or no such file, the previous cell is `-`.
+   When the script fails (a non-zero exit or a denied call), the cost rows show `-` and the report
+   names the exit and the stderr line.
 
 ## Analyze
 
@@ -128,7 +140,9 @@ linter already enforces.
 | metric | this window | previous |
 <tickets done, reworks per ticket by source gate, needs_spec bounces, rework and re-spec sections
 by spec-or-build cause (spec-wrong, spec-missing, impl, rebase, owner-change), post-PR findings
-(bot/human), bug escapes by gate (RCAs and Bug tickets), human-stops, rebase aborts, CI reruns>
+(bot/human), bug escapes by gate (RCAs and Bug tickets), human-stops, rebase aborts, CI reruns,
+drive cost total, drive cost per ticket, manager share, top 3 agent types by cost (the last four
+from the Cost step's report)>
 
 ## Patterns
 ### <name>

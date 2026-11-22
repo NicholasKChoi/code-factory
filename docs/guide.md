@@ -134,7 +134,7 @@ Paths are from the plugin root. A command or pipeline file is followed by the ag
 | `INIT` | `commands/init.md`, then the `docs` and `standalone` scanners (`pipelines/discovery.md`) | `init-state.sh`, `locate.sh`, `state-version.sh`, `allow.sh` |
 | `NEW` | `commands/manage.md` (New project), then `pipelines/milestone.md`; `commands/new-project.md` is a deprecated alias for it | `locate.sh`, `lock.sh` |
 | `UP` | `commands/upgrade.md`, running each `migrations/NNN-*` file | `state-version.sh`, `upgrade-plan.sh`, `lock.sh`, `allow.sh`; `migrations/001-state-clone.sh` runs `migrate-state.sh` |
-| `RETRO` | `pipelines/retro.md`, `agents/retro.md` | `pr-comments.sh` |
+| `RETRO` | `pipelines/retro.md`, `agents/retro.md` | `pr-comments.sh`, `drive-cost.py` |
 | `SLASH` | `bot/slash.py` | `control.py` (`file`, `drive`, `status`); `/code-factory:file` and `/code-factory:drive` (`commands/file.md`, `commands/drive.md`) call it from a session |
 | `BOARD`, `CRON`, `HAND` | the bot, `bot/run.py` (modules below); a handoff is a board item the manager files (`commands/manage.md`, Mode `drive`, Handoffs) | `question-bot.sh` starts the bot |
 | `LOOP` | `drive-loop.sh`, which starts each `claude -p` pass of `commands/manage.md` | `lock.sh`, `next.sh`, `pass-context.sh` |
