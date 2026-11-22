@@ -1,14 +1,10 @@
 {
-  "openPRs": {
-    "185": {
-      "headSha": "d531982a7f4d2e5652ace9dacc0862e6955e652e"
-    }
-  },
+  "openPRs": {},
   "retro": {
     "lastRun": "2026-11-21",
     "sha": "ea11c29"
   },
-  "lastBaseSha": "1e7dd50aebe1e636c8268ee123d5744c09543ef3",
+  "lastBaseSha": "1e658cd07cfa699526bbb98d0036f5c40c9ef1d3",
   "milestone": {
     "id": "M3",
     "step": "0 criteria",
