@@ -146,7 +146,7 @@ Paths are from the plugin root. A command or pipeline file is followed by the ag
 | `MS` | `pipelines/milestone.md`: `agents/designer.md`, `agents/planner.md`, `agents/ticket.md` | `ticket-lint.py`, `checkout.sh` |
 | `GATES` | `agents/spec-gate.md`, `agents/implementer.md` (`agents/docs.md` for a Docs ticket), `agents/review.md`, `agents/acceptance-test.md` | `checkout.sh`, `ticket-lint.py` and `code-repo.sh` (spec-gate), `run.sh` and `serve.sh` (below) |
 | `BATCH` | the `/simplify` skill, `agents/suite.md`, `agents/tech-lead.md` (`commands/manage.md`, Batch gate) | `simplify-proof.sh`, `checkout.sh`, `graph.sh` |
-| `PR` | `agents/tech-lead.md` opens the PRs; `agents/babysitter.md`, `agents/rebase.md`, and `commands/manage.md` (Auto-merge) keep them green and merged | `pr.sh`, `push.sh`, `ci-wait.sh`, `checks-evidence.sh`, `merge.sh` (which runs `merge-message.sh`), `stale-body.sh`, `pull-main.sh` |
+| `PR` | `agents/tech-lead.md` opens the PRs; `agents/babysitter.md`, `commands/manage.md` (Rebases, Auto-merge), and `agents/rebase.md` (when `rebase.sh` stops on a conflict or a base mismatch, and for PR bookkeeping after an auto-merge) keep them green, rebased, and merged | `pr.sh`, `push.sh`, `rebase.sh`, `ci-wait.sh`, `checks-evidence.sh`, `merge.sh` (which runs `merge-message.sh`), `stale-body.sh`, `pull-main.sh` |
 
 Every script is `scripts/<name>` (`.sh` unless named `.py`). The manager also calls `fold-knowledge.sh`
 for a state dir that still holds per-project knowledge files, and `lock.sh` runs under every manager
@@ -283,7 +283,7 @@ so discovery keeps running with no terminal open. The bot also starts a drive at
 | suite | full CI-parity unit suite |
 | tech-lead | human-review decision; opens stacked draft PRs, or pushes a reworked branch to its open PR |
 | babysitter | classifies a red CI run: rerun a flake, push a mechanical fix, or escalate (off with `babysit: false`; Auto-merge with `requireChecks` still waits on CI) |
-| rebase | cascades a rebase up a stack and repairs PR bases, footers, or native stack links |
+| rebase | finishes a stack rebase that `scripts/rebase.sh` stopped (a conflict or a base mismatch) or could not run, and repairs PR bases, footers, or native stack links |
 | retro | history mining and improvement proposals |
 | discovery | one scheduled scanner (docs, standalone, or milestone) proposing backlog items with evidence |
 | research | options and a recommendation for one owner question, at the `REPO.md` `questionResearch` depth |

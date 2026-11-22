@@ -10,8 +10,9 @@
 #   state dir.
 #   --with-run also allows run.sh and serve.sh start, which run any command string they are given:
 #   that is broad, so it is opt-in.
-#   --with-prs allows pr.sh, which the tech-lead gate uses to open draft PRs and set their bodies, and push.sh,
-#   which pushes branches and passes any argument to `git push` (so it can force-push or delete).
+#   --with-prs allows pr.sh, which the tech-lead gate uses to open draft PRs and set their bodies, push.sh,
+#   which pushes branches and passes any argument to `git push` (so it can force-push or delete), and
+#   rebase.sh, which rebases and force-pushes the open PR branches of a stack.
 #   --with-merge allows merge.sh, which readies and merges PRs for Auto-merge (REPO.md autoMerge);
 #   without it a headless pass is denied and every green PR waits on the owner.
 #   --user writes the user-level settings, which apply in every repo, instead of the repo's own
@@ -66,7 +67,9 @@ rules=(
 if $with_run; then
   rules+=("Bash(bash $scripts/run.sh *)" "Bash(bash $scripts/serve.sh start *)")
 fi
-if $with_prs; then rules+=("Bash(bash $scripts/pr.sh *)" "Bash(bash $scripts/push.sh *)"); fi
+if $with_prs; then
+  rules+=("Bash(bash $scripts/pr.sh *)" "Bash(bash $scripts/push.sh *)" "Bash(bash $scripts/rebase.sh *)")
+fi
 if $with_merge; then rules+=("Bash(bash $scripts/merge.sh *)"); fi
 
 if $user; then settings=$HOME/.claude/settings.json; else settings=$root/.claude/settings.local.json; fi

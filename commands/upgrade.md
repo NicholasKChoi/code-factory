@@ -30,18 +30,18 @@ across `<code repo>/.claude/settings.local.json` and `~/.claude/settings.json`; 
 `permissions.allow` entry contains the script name (the path is not matched). Always look up
 `next.sh`, `pull-main.sh`, `fold-knowledge.sh`, `discovery.sh`, `simplify-proof.sh`, `question-bot.sh start` (the entry must contain
 `question-bot.sh start`; an entry for `question-bot.sh stop` or any other form does not count, since
-only `start` is allowed), `stale-body.sh`, `pr.sh`, and `push.sh`. When `REPO.md` `autoMerge.maxMergeRisk` is set, also look up
+only `start` is allowed), `stale-body.sh`, `pr.sh`, `push.sh`, and `rebase.sh`. When `REPO.md` `autoMerge.maxMergeRisk` is set, also look up
 rules for `merge.sh`, `checks-evidence.sh`, and `merge-message.sh`; with `maxMergeRisk` empty those three lookups are
 skipped, the other lookups still run. Name every rule listed in neither file, by script, then print one
 command for all of them, for the owner to run in a normal shell or with `! `:
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh" [--with-prs] [--with-merge] [--user] "$(git rev-parse --show-toplevel)"`
 The flags are the union of what the missing rules need, each at most once: none for `next.sh`,
 `pull-main.sh`, `fold-knowledge.sh`, `discovery.sh`, `simplify-proof.sh`, `question-bot.sh start`, `stale-body.sh`, `checks-evidence.sh`, or `merge-message.sh` (`allow.sh`
-grants these without a flag); `--with-prs` when `push.sh` or `pr.sh` is missing; `--with-prs --with-merge` when
+grants these without a flag); `--with-prs` when `push.sh`, `pr.sh`, or `rebase.sh` is missing; `--with-prs --with-merge` when
 the `merge.sh` rule is missing. So a gap of only `checks-evidence.sh` or `merge-message.sh` prints plain `allow.sh`.
 `[--user]` stays as shown (init.md Permissions explains the scope and flags and recommends
 `--with-prs`). `push.sh` is the broad rule: it passes any argument to `git push`, so it can force-push
-or delete a branch; the owner can decline it by omitting `--with-prs`. The `checks-evidence.sh` lookup
+or delete a branch; `rebase.sh` force-pushes the open PRs of a stack; the owner can decline both by omitting `--with-prs`. The `checks-evidence.sh` lookup
 fires whatever `requireChecks` is, since `allow.sh` is idempotent and re-running it is harmless.
 What each missing rule costs: without the `merge.sh` rule every auto-merge in a drive pass is denied;
 without the `checks-evidence.sh` rule the auto-merge's checks-evidence call is denied; without the
@@ -49,7 +49,7 @@ without the `checks-evidence.sh` rule the auto-merge's checks-evidence call is d
 `next.sh`, `fold-knowledge.sh`, `discovery.sh`, or `question-bot.sh start` rule the drive pass's call
 to that script is denied; without the `simplify-proof.sh` rule the batch gate's proof-check call
 is denied; without the `push.sh` rule the push of a task branch is denied; without the `pr.sh` rule
-tech-lead cannot open a PR or set its body; without the `stale-body.sh` rule every stale-body check is denied; without the `pull-main.sh` rule the reconcile's
+tech-lead cannot open a PR or set its body; without the `rebase.sh` rule the manager's stack rebase is denied; without the `stale-body.sh` rule every stale-body check is denied; without the `pull-main.sh` rule the reconcile's
 pull call is denied.
 - A live manager lock whose `repo` is this repo: name its project, mode, and phase, and stop; a
   migration under a running manager can lose its writes. Go on only when the owner says it is gone.
