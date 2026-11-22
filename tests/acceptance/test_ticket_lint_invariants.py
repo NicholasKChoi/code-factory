@@ -74,6 +74,18 @@ GLOB_CASES = [
 ]
 
 
+TWO = "- `dir/a.py`: edit\n- `s/x-state.sh`: edit"
+BOTH = {"Guarded dir", "State scripts"}
+MISSING_CASES = [
+    (TWO, "none", BOTH),
+    (TWO, "Everywhere", BOTH),
+    (TWO, "Guarded dir (reason)", {"State scripts"}),
+    (TWO, "gUARDED DIR", {"State scripts"}),
+    (TWO, "Guarded dir, State scripts", set()),
+    ("- `dir/a.py`: edit", "gUARDED DIR", set()),
+]
+
+
 class InvariantsLintCase(ScratchCase):
     def setUp(self):
         super().setUp()
@@ -101,35 +113,21 @@ class InvariantsLintCase(ScratchCase):
         ok = self.lint("- `dir/a.py`: edit", inv="Guarded dir")
         self.assertEqual(ok.returncode, 0, ok.stdout)
 
-    def test_non_none_field_still_checked_and_naming_the_entry_passes(self):
-        scope = "- `dir/a.py`: edit\n- `s/x-state.sh`: edit"
-        done = self.lint(scope, inv="Guarded dir (reason)")
-        self.assertEqual(done.returncode, 1, done.stdout)
-        self.assertIn("'State scripts'", done.stdout)
-        self.assertIn("`s/x-state.sh`", done.stdout)
-        self.assertNotIn("'Guarded dir'", done.stdout)
-        self.assertIn(":8: invariants", done.stdout)
-        ok = self.lint(scope, inv="Guarded dir, State scripts")
-        self.assertEqual(ok.returncode, 0, ok.stdout)
-
-    def test_every_missing_entry_is_reported_in_one_run(self):
-        scope = "- `dir/a.py`: edit\n- `s/x-state.sh`: edit"
-        for inv in ("none", "Everywhere"):
-            with self.subTest(inv):
+    def test_every_unnamed_matching_entry_is_reported(self):
+        for scope, inv, missing in MISSING_CASES:
+            with self.subTest(inv=inv, scope=scope):
                 done = self.lint(scope, inv=inv)
-                self.assertEqual(done.returncode, 1, done.stdout)
-                self.assertEqual(done.stdout.count(": invariants:"), 2, done.stdout)
-                self.assertIn("'Guarded dir'", done.stdout)
-                self.assertIn("'State scripts'", done.stdout)
-
-    def test_name_match_ignores_case_and_other_entry_is_still_reported(self):
-        scope = "- `dir/a.py`: edit\n- `s/x-state.sh`: edit"
-        done = self.lint(scope, inv="gUARDED DIR")
-        self.assertEqual(done.returncode, 1, done.stdout)
-        self.assertEqual(done.stdout.count(": invariants:"), 1, done.stdout)
-        self.assertIn("'State scripts'", done.stdout)
-        ok = self.lint("- `dir/a.py`: edit", inv="gUARDED DIR")
-        self.assertEqual(ok.returncode, 0, ok.stdout)
+                self.assertEqual(done.returncode, 1 if missing else 0, done.stdout)
+                self.assertEqual(done.stdout.count(": invariants:"), len(missing), done.stdout)
+                for title in ("Guarded dir", "State scripts"):
+                    if title in missing:
+                        self.assertIn(f"'{title}'", done.stdout)
+                    else:
+                        self.assertNotIn(f"'{title}'", done.stdout)
+                if "State scripts" in missing:
+                    self.assertIn("`s/x-state.sh`", done.stdout)
+                if missing:
+                    self.assertIn(":8: invariants", done.stdout)
 
     def test_listed_entry_without_matching_scope_passes(self):
         done = self.lint("- `elsewhere/x.py`", inv="Guarded dir, State scripts")
