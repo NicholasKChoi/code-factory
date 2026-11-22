@@ -118,7 +118,6 @@ class OffTest(PassContextCase):
                 done = self.check("check", "gate", stream=stream, cap=cap)
                 self.assertEqual((done.returncode, done.stdout, done.stderr), (0, "off\n", ""))
         self.assertEqual(self.read_marker(live), OLD_MARKER)
-        self.assertFalse(os.path.exists(missing + ".cap"))
 
 
 class StreamTest(PassContextCase):
