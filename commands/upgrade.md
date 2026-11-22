@@ -28,7 +28,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" status
 **Permissions check** (every run, also when the state is current): look up each rule independently
 across `<code repo>/.claude/settings.local.json` and `~/.claude/settings.json`; a rule counts when any
 `permissions.allow` entry contains the script name (the path is not matched). Always look up
-`next.sh`, `pull-main.sh`, `fold-knowledge.sh`, `discovery.sh`, `simplify-proof.sh`, `question-bot.sh start` (the entry must contain
+`next.sh`, `pull-main.sh`, `fold-knowledge.sh`, `discovery.sh`, `simplify-proof.sh`, `batch-risk.sh`, `question-bot.sh start` (the entry must contain
 `question-bot.sh start`; an entry for `question-bot.sh stop` or any other form does not count, since
 only `start` is allowed), `stale-body.sh`, `pr.sh`, `push.sh`, and `rebase.sh`. When `REPO.md` `autoMerge.maxMergeRisk` is set, also look up
 rules for `merge.sh`, `checks-evidence.sh`, and `merge-message.sh`; with `maxMergeRisk` empty those three lookups are
@@ -36,7 +36,7 @@ skipped, the other lookups still run. Name every rule listed in neither file, by
 command for all of them, for the owner to run in a normal shell or with `! `:
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh" [--with-prs] [--with-merge] [--user] "$(git rev-parse --show-toplevel)"`
 The flags are the union of what the missing rules need, each at most once: none for `next.sh`,
-`pull-main.sh`, `fold-knowledge.sh`, `discovery.sh`, `simplify-proof.sh`, `question-bot.sh start`, `stale-body.sh`, `checks-evidence.sh`, or `merge-message.sh` (`allow.sh`
+`pull-main.sh`, `fold-knowledge.sh`, `discovery.sh`, `simplify-proof.sh`, `batch-risk.sh`, `question-bot.sh start`, `stale-body.sh`, `checks-evidence.sh`, or `merge-message.sh` (`allow.sh`
 grants these without a flag); `--with-prs` when `push.sh`, `pr.sh`, or `rebase.sh` is missing; `--with-prs --with-merge` when
 the `merge.sh` rule is missing. So a gap of only `checks-evidence.sh` or `merge-message.sh` prints plain `allow.sh`.
 `[--user]` stays as shown (init.md Permissions explains the scope and flags and recommends
@@ -48,7 +48,8 @@ without the `checks-evidence.sh` rule the auto-merge's checks-evidence call is d
 `merge-message.sh` rule the auto-merge's preparation call is denied; without the
 `next.sh`, `fold-knowledge.sh`, `discovery.sh`, or `question-bot.sh start` rule the drive pass's call
 to that script is denied; without the `simplify-proof.sh` rule the batch gate's proof-check call
-is denied; without the `push.sh` rule the push of a task branch is denied; without the `pr.sh` rule
+is denied; without the `batch-risk.sh` rule the batch gate's risk call is denied and the gate treats
+every member as `high` (manage.md Batch gate); without the `push.sh` rule the push of a task branch is denied; without the `pr.sh` rule
 tech-lead cannot open a PR or set its body; without the `rebase.sh` rule the manager's stack rebase is denied; without the `stale-body.sh` rule every stale-body check is denied; without the `pull-main.sh` rule the reconcile's
 pull call is denied.
 - A live manager lock whose `repo` is this repo: name its project, mode, and phase, and stop; a

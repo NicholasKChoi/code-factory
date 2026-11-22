@@ -4,7 +4,8 @@
 # Usage: simplify-proof.sh first|relaunch <report> <branch> <checkout> trim|skip [<branch> <checkout> trim|skip ...]
 #   first:    the first simplify run of the batch; relaunch: the one relaunch over a printed range.
 #   Members are given bottom-up. `trim`: simplify ran `/simplify` on it in this run; `skip`: it did
-#   not (a skipped trim, a `low` risk member, or a rebase-only member of the relaunch range).
+#   not (a skipped trim, a `skip` member of `batch-risk.sh`, or a rebase-only member of the relaunch
+#   range).
 # Proof line, one per trimmed member, anywhere in the report (an optional leading `- ` is allowed):
 #   simplify-proof: <branch> skill <a line of the skill's output>
 #   simplify-proof: <branch> commit <trim commit SHA>

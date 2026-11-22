@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The Batch gate now decides its risk-keyed steps with `scripts/batch-risk.sh`: the batch risk is the
+  highest member risk, tech-lead runs on `sonnet` for a `low` or `standard` batch and on `opus` only when a
+  member is `high`, and simplify trims only `high` members (no simplify agent or proof check when there is
+  none). An unknown risk word counts as `high`, and a failed or denied call treats every member as
+  `high`. `allow.sh` adds the `batch-risk.sh` rule to the base group.
 - When a branch under an open PR stack moves, the manager now runs `scripts/rebase.sh` instead of launching
   the rebase agent: it checks the whole stack (PR bases, unlisted PRs, the old tip as the fork point) before
   any push, then replays, verifies, and force-pushes with lease each child bottom-up, stopping at the first

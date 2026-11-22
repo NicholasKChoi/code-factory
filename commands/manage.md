@@ -794,7 +794,11 @@ higher tier.
 |-------|-----|----------|------|
 | implementer | sonnet | sonnet | opus |
 | review | sonnet | opus | opus |
+| tech-lead | sonnet (reduced check) | sonnet | opus |
 | ticket | sonnet (new; re-spec that only folds in decided answers, design changes, a gate's own wording fixes, or tech-lead test cases), opus (re-spec that must resolve gate findings or rework evidence) | same | same |
+
+tech-lead's column is the batch risk: the highest confirmed risk among batch members, base-only
+branches not counted, as `scripts/batch-risk.sh` prints it (Batch gate step 1).
 
 Pass the model in the launch. research (Owner questions) and tech-lead (Batch gate) also take a
 model from you; every other agent uses the model in its own frontmatter. A rework
@@ -827,7 +831,7 @@ and its work waits, unchanged, for a pass without `lean`.
 - **Tickets**: backlog intake and the ticket stage run (a new ticket is `sonnet`). A ticket that
   comes out `standard` or `high` stays `draft` for a full pass. A re-spec on `opus` is deferred.
 - **Gates on a low row**: the lint spec check, implementer, review, suite, babysitter, and rebase run on
-  their usual models; acceptance-test and simplify already skip `low` risk; tech-lead runs on
+  their usual models; acceptance-test skips `low` risk and simplify runs only on `high`; tech-lead runs on
   `sonnet`, since a lean batch holds only `low` rows (Batch gate step 4). A rework that would
   relaunch on `opus` (a correctness or invariant bounce) is deferred and the row stays `rework`. A
   `tested` low row whose batch would need a row lean does not take waits.
@@ -1180,7 +1184,20 @@ help either.
    batch: it is not passed to simplify, suite, or tech-lead, and the status change starts no
    babysitter. When every `tested` task of the group is skipped, the Batch gate ends after the
    status changes: no simplify, suite, tech-lead, or auto-merge runs.
-2. **Simplify**: one general-purpose agent (model `sonnet`) for the whole batch, with the task
+   **Risk**: once the members are settled, run
+   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/batch-risk.sh" <branch> <risk> [<branch> <risk> ...]` with
+   every member bottom-up and its confirmed risk (the graph's `risk` column after the Risk and model
+   choice check), and record its output for steps 2 and 4. It prints `risk:`, `tech-lead:`,
+   `simplify:`, and one `member: <branch> <trim|skip>` line per member. Pass its `tech-lead:`,
+   `simplify:`, and `member:` lines through unchanged (step 2's skipped-trim rule still applies on
+   top of the `member:` lines); make no risk decision of your own beyond the
+   fallback below. A stderr warning (an unknown risk word, which the script counts as `high`) is
+   logged as one `issue:` line, and its stdout is still used. Fallback, only for a non-zero exit
+   (exit 2, a malformed call) or a denied call: log one `issue:` line and treat every member as
+   `high`: `simplify: run`, every member `trim` apart from skipped trims, and tech-lead on `opus`, so
+   a failure never weakens a gate.
+2. **Simplify**: on `simplify: none` (step 1 Risk), launch no simplify agent and run no proof
+   check; go to step 3. On `run`, one general-purpose agent (model `sonnet`) for the whole batch, with the task
    checkouts (`$FACTORY_DIR/<worktreeRoot>/<branch>`) bottom-up. Brief: first read
    `${CLAUDE_PLUGIN_ROOT}/references/common.md` and load what its table lists for simplify (style
    sources and LESSONS.md), then invoke the `/simplify` skill with the Skill tool in each task
@@ -1209,7 +1226,9 @@ help either.
    message (a step 1 sync that exits non-zero stops only its task and dependents). A non-zero
    `git rebase --onto` reported by simplify stops the batch the same way: its tasks stay `tested`,
    nothing is pushed, and the cause goes under Needs you (filed on the board when `questionBoard`
-   is true). Simplify pushes nothing, for new and update tasks alike. Skip `low` risk tasks. A base-only branch is not in the
+   is true). Simplify pushes nothing, for new and update tasks alike. It trims only `trim` members (step 1
+   Risk); the brief names each `skip` member as not trimmed, and it is still rebased onto a moved
+   member below it as above. A base-only branch is not in the
    brief: it is not simplified, and the member above it is simplified with nothing to rebase onto.
    Record the new tips. The brief names the report, the path
    `bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" report batch-<first id>-<last id> simplify`
@@ -1223,7 +1242,7 @@ help either.
    it stands as the row's branch tip, on every path below, so each row's branch tip matches its
    checkout; the trim commits stay on the branches and nothing resets them. Then run the check on
    that run's report, each member bottom-up as `<branch> <task checkout> trim|skip` (`skip` for a
-   skipped trim or a `low` risk member):
+   skipped trim or a `skip` member):
    - First-run call: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/simplify-proof.sh" first <report> <branch> <checkout> <trim|skip> ...` with every batch member.
    - Relaunch call: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/simplify-proof.sh" relaunch <report> <branch> <checkout> <trim|skip> ...` with only the printed range's members, `trim` for each `rerun` line and `skip` for each `rebase` line.
    - Exit 0, pass: continue to step 3 suite.
@@ -1241,7 +1260,7 @@ help either.
    and says earlier trim commits stay on their branches: it runs on top of them and reverts nothing.
    Every other member in the range (the `rebase` lines) is only rebased onto the new tip below it,
    bottom-up, with the fork point and rebase steps above; members below the range are not touched.
-   Skipped trims, `low` risk members, and base-only branches keep the rules above, and a failed
+   Skipped trims, `skip` members, and base-only branches keep the rules above, and a failed
    `checkout.sh fetch` or rebase in the relaunch stops the batch as above. A cause under Needs you
    is filed on the board when `questionBoard` is true. The script returns pass or stop on the
    relaunch run, never a second relaunch.
@@ -1268,8 +1287,9 @@ help either.
    Then exactly one `code-factory:tech-lead` with the batch as `<first id>-<last id>` (its
    scratch is `tech-lead-<first id>-<last id>`), the task-to-branch-to-base list with each task
    marked new or update (an update with its PR number) and each base-only branch below them marked
-   `**base** (open PR #<n>, not pushed)`, and each batch member's risk. When every batch member is
-   `low`, launch it on `sonnet` (it runs its reduced check). No
+   `**base** (open PR #<n>, not pushed)`, and each batch member's risk. Launch it on the step 1
+   `tech-lead:` model, after any `REPO.md` `models` override (it runs its reduced check when every
+   member is `low`). No
    blockers → record each pushed head (never a base-only branch, which is not pushed) as its PR's `headSha` (below), first keeping the value it replaces as the old tip Rebases passes, record a PR on the row only for
    new tasks, set `in_review`, and if `babysit` is true start babysitting once per stack, at the
    lowest PR the run pushed (new or update), on its pushed head; Mode `babysit` walks up from there,

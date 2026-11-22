@@ -145,7 +145,7 @@ Paths are from the plugin root. A command or pipeline file is followed by the ag
 | `DBG` | `pipelines/debug.md`, `agents/debugger.md` | `checkout.sh`, `push.sh` |
 | `MS` | `pipelines/milestone.md`: `agents/designer.md`, `agents/planner.md`, `agents/ticket.md` | `ticket-lint.py`, `checkout.sh` |
 | `GATES` | `agents/spec-gate.md`, `agents/implementer.md` (`agents/docs.md` for a Docs ticket), `agents/review.md`, `agents/acceptance-test.md` | `checkout.sh`, `ticket-lint.py` and `code-repo.sh` (spec-gate), `run.sh` and `serve.sh` (below) |
-| `BATCH` | the `/simplify` skill, `agents/suite.md`, `agents/tech-lead.md` (`commands/manage.md`, Batch gate) | `simplify-proof.sh`, `checkout.sh`, `graph.sh` |
+| `BATCH` | the `/simplify` skill, `agents/suite.md`, `agents/tech-lead.md` (`commands/manage.md`, Batch gate) | `batch-risk.sh`, `simplify-proof.sh`, `checkout.sh`, `graph.sh` |
 | `PR` | `agents/tech-lead.md` opens the PRs; `agents/babysitter.md`, `commands/manage.md` (Rebases, Auto-merge), and `agents/rebase.md` (when `rebase.sh` stops on a conflict or a base mismatch, and for PR bookkeeping after an auto-merge) keep them green, rebased, and merged | `pr.sh`, `push.sh`, `rebase.sh`, `ci-wait.sh`, `checks-evidence.sh`, `merge.sh` (which runs `merge-message.sh`), `stale-body.sh`, `pull-main.sh` |
 
 Every script is `scripts/<name>` (`.sh` unless named `.py`). The manager also calls `fold-knowledge.sh`
@@ -225,7 +225,8 @@ flowchart LR
   compares every changed file with its nearest existing siblings.
 - **Spend where the risk is.** Each ticket carries a risk tier. High-risk work (invariants, critical
   paths, contracts, concurrency) gets the strongest model and every gate; low-risk work runs on cheaper
-  models and skips acceptance tests and simplify when no public surface changes. After a rework, only
+  models and skips acceptance tests when no public surface changes. simplify trims only high-risk
+  tickets, and tech-lead runs on the strongest model only for a batch that holds one. After a rework, only
   the gate that bounced it re-runs in full; the others check the delta. CI is watched by a shell
   script, and a model is called only when a check fails. A `lean` pass (see Answering questions from
   Discord, below) works only on `low` risk tickets and only on steps whose resolved model is sonnet or
