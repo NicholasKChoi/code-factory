@@ -14,6 +14,14 @@
 - `scripts/ticket-lint.py` checks the `Invariants` field against INVARIANTS.md whatever its value, not only
   `none`: every entry whose `Paths:` match a Scope path must be named in the field (case-insensitive
   substring), and one run reports each missing entry. Older tickets are not edited.
+- `commands/manage.md` now tells a drive pass to launch no agent in the background, where `claude -p`
+  killed it after the pass ended its turn: every agent launches in the foreground, agents that may run
+  in parallel together in one message. `scripts/drive-loop.sh` checks each pass's
+  stream for an agent launched in the background with no completion notification (matched by
+  `tool_use_id`) by the pass's result event, logs an `issue:` line with the count and the agents'
+  descriptions, and on a successful pass treats it as changed, so the next pass runs at once instead
+  of the pass counting as one that skipped a forced pick. Failed passes keep their retry and stop
+  path, and the pass cap still bounds the loop.
 - `RequestLoopTest` stops its request loop and waits for every drive it spawned before the test body ends, so
   `tearDown` no longer races a sweep or a detached drive over the temp dir (a rare `Directory not empty` in CI).
 - `commands/manage.md` Re-spec route now tells the manager to file a Bug re-spec report's

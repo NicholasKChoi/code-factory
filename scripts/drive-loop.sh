@@ -20,7 +20,10 @@
 # in a row, or at once when the plugin did not load. Each pass runs with CODE_FACTORY_DRIVE_PASS=1,
 # so its own lock release leaves the loop's lock in place. Before each pass the loop runs
 # next.sh; a pass that changes nothing while next.sh reported a `forced: yes` pick skipped visible
-# work, so it is rerun once, and a second such pass stops the loop with exit 1. An answer queued after the last pass
+# work, so it is rerun once, and a second such pass stops the loop with exit 1. A pass whose stream
+# shows an agent launched in the background with no completion notification by its result event gets
+# an `issue:` line in the log; when the pass succeeded it also counts as a pass that changed something,
+# so the next pass runs at once (within the pass cap). An answer queued after the last pass
 # (while the loop was ending) starts the loop again. A `pick: wait` from next.sh (nothing can move
 # until the owner answers) ends the loop before the pass, with no claude session started.
 # A live yield request (`lock.sh yield-requested`: an interactive `lock.sh acquire --wait` is waiting
@@ -153,6 +156,59 @@ print("%s %s session=%s cost=%s turns=%s%s | %s" % (
 EOF
 }
 
+# Prints "<count> <descriptions>" for one pass's stream: count is how many agents the manager launched
+# in the background whose completion notification had not arrived by the last result event, matched
+# to the launch by tool_use_id; descriptions are their launch descriptions, comma-separated. A stream
+# without a result event prints 0.
+unfinished_agents() {
+  python3 - "$1" <<'EOF'
+import json, re, sys
+
+NOTE = re.compile(r"<task-notification>.*?</task-notification>", re.S)
+NOTE_ID = re.compile(r"<tool-use-id>\s*([^<\s]+)\s*</tool-use-id>")
+
+def texts(node):
+    if isinstance(node, str):
+        yield node
+    elif isinstance(node, list):
+        for item in node:
+            yield from texts(item)
+    elif isinstance(node, dict):
+        for value in node.values():
+            yield from texts(value)
+
+launched, done, at_result = {}, set(), None
+for line in open(sys.argv[1], errors="replace"):
+    try:
+        r = json.loads(line)
+    except ValueError:
+        continue
+    if not isinstance(r, dict):
+        continue
+    kind = r.get("type")
+    message = r.get("message")
+    top = r.get("parent_tool_use_id") is None and isinstance(message, dict)
+    if kind == "assistant" and top and isinstance(message.get("content"), list):
+        for block in message["content"]:
+            if (isinstance(block, dict) and block.get("type") == "tool_use"
+                    and block.get("name") in ("Agent", "Task") and isinstance(block.get("id"), str)
+                    and isinstance(block.get("input"), dict) and block["input"].get("run_in_background") is True):
+                launched[block["id"]] = str(block["input"].get("description") or "")
+    elif kind == "user" and top:
+        for text in texts(message.get("content")):
+            for note in NOTE.findall(text):
+                done.update(NOTE_ID.findall(note))
+    elif kind == "system" and r.get("subtype") == "task_notification" and isinstance(r.get("tool_use_id"), str):
+        done.add(r["tool_use_id"])
+    elif kind == "result":
+        at_result = [d for i, d in launched.items() if i not in done]
+if not at_result:
+    print(0)
+else:
+    print(len(at_result), ", ".join(" ".join(d.split())[:80] or "(no description)" for d in at_result))
+EOF
+}
+
 # Prints the exact sum of the running total and one pass's cost ("-" adds nothing), then the sum
 # rounded to 4 decimal places without trailing zeros.
 add_cost() {
@@ -213,7 +269,14 @@ for ((n = 1; n <= max; n++)); do
   read -r total shown < <(add_cost "$total" "$cost")
   changed=yes
   [[ $(fingerprint) == "$before" ]] && changed=no
+  read -r unfinished agents < <(unfinished_agents "$stream") || unfinished=0
+  # Before the skip branch below, so a killed agent's pass is rerun rather than counted as skipped.
+  [[ $unfinished != 0 && $result == ok ]] && changed=yes
   printf '%s pass %d: %s changed=%s total=%s %s\n' "$(date +%H:%M)" "$n" "$result" "$changed" "$shown" "$line" >> "$log"
+  if [[ $unfinished != 0 ]]; then
+    printf '%s issue: %s background agent(s) still running when pass %d ended: %s\n' \
+      "$(date +%H:%M)" "$unfinished" "$n" "$agents" >> "$log"
+  fi
   # A usage-limit pass is not a failure: wait for the reset (capped) and redo it, at most 3 times
   # in a row, without counting it toward the pass cap.
   if [[ $result != ok ]] && (( limit_waits < 3 )) && reset=$(limit_reset "$stream"); then

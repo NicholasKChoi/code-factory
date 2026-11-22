@@ -35,12 +35,37 @@ if "yield_age" in step:
     os.utime(os.environ["STUB_YIELD"], (t, t))
 if step.get("rerun"):
     open(os.environ["STUB_RERUN"], "w").close()
+
+def agent_event(kind, ident):
+    if kind in ("bg", "fg", "sub_bg"):
+        block = {"type": "tool_use", "id": ident, "name": "Agent",
+                 "input": {"description": "agent " + ident, "prompt": "p"}}
+        if kind != "fg":
+            block["input"]["run_in_background"] = True
+        parent = "toolu_parent" if kind == "sub_bg" else None
+        print(json.dumps({"type": "assistant", "parent_tool_use_id": parent,
+                          "message": {"role": "assistant", "content": [block]}}))
+    elif kind == "note":
+        text = ("<task-notification>\\n<task-id>t-%s</task-id>\\n<tool-use-id>%s</tool-use-id>\\n"
+                "<status>completed</status>\\n</task-notification>" % (ident, ident))
+        print(json.dumps({"type": "user", "parent_tool_use_id": None,
+                          "message": {"role": "user", "content": [{"type": "text", "text": text}]}}))
+    elif kind == "sys_note":
+        print(json.dumps({"type": "system", "subtype": "task_notification", "tool_use_id": ident,
+                          "status": "completed"}))
+    elif kind == "raw":
+        print(ident)
+
+for kind, ident in step.get("agents", []):
+    agent_event(kind, ident)
 if not step.get("no_result"):
     result = {"type": "result", "subtype": "success", "is_error": step.get("failed", False),
               "session_id": "s%d" % n, "num_turns": 1, "result": "headline %d" % n}
     if "cost" in step:
         result["total_cost_usd"] = step["cost"]
     print(json.dumps(result))
+for kind, ident in step.get("after_result", []):
+    agent_event(kind, ident)
 sys.exit(1 if step.get("failed") or step.get("no_result") else 0)
 """
 
@@ -325,3 +350,117 @@ class YieldTest(unittest.TestCase):
         self.assertTrue(any("stopped before pass 1: an interactive session is waiting" in line
                             for line in lines), lines)
         self.assert_lock_free(s)
+
+
+MALFORMED = [
+    ("raw", "not json"),
+    ("raw", "[1, 2]"),
+    ("raw", '"text"'),
+    ("raw", '{"type": "assistant", "message": "x"}'),
+    ("raw", '{"type": "assistant", "parent_tool_use_id": null, "message": {"content": [7, '
+            '{"type": "tool_use", "name": "Agent", "id": 3, "input": {"run_in_background": true}}]}}'),
+    ("raw", '{"type": "user", "parent_tool_use_id": null, "message": {"content": null}}'),
+    ("raw", '{"type": "system", "subtype": "task_notification", "tool_use_id": 5}'),
+]
+
+# name, agent events before the result, agent events after it, unfinished count in the issue line
+# (None: no line), launches the line names, launches it must not name
+UNFINISHED_CASES = [
+    ("background agent left running", [("bg", "a1")], [], 1, ["agent a1"], []),
+    ("foreground agents only", [("fg", "a1"), ("fg", "a2")], [], None, [], []),
+    ("background agent completed by a user-message notification",
+     [("bg", "a1"), ("note", "a1")], [], None, [], []),
+    ("background agent completed by a system task_notification",
+     [("bg", "a1"), ("sys_note", "a1")], [], None, [], []),
+    ("only the second of two launches completed",
+     [("bg", "a1"), ("bg", "a2"), ("note", "a2")], [], 1, ["agent a1"], ["agent a2"]),
+    ("repeated notification for one completed launch",
+     [("bg", "a1"), ("note", "a1"), ("note", "a1")], [], None, [], []),
+    ("repeated notification for the first of two launches",
+     [("bg", "a1"), ("bg", "a2"), ("note", "a1"), ("note", "a1")], [], 1, ["agent a2"], ["agent a1"]),
+    ("notification after the result event", [("bg", "a1")], [("note", "a1")], 1, ["agent a1"], []),
+    ("background launch by a subagent", [("sub_bg", "a1")], [], None, [], []),
+    ("malformed lines beside an unfinished launch", MALFORMED + [("bg", "a1")], [], 1, ["agent a1"], []),
+]
+
+
+def issue_counts(lines):
+    return [int(re.search(r" issue: \D*(\d+)", line).group(1)) for line in lines if " issue: " in line]
+
+
+def changed_values(lines):
+    return re.findall(r" pass \d+: .* changed=(\w+) ", "\n".join(lines))
+
+
+def unfinished(*names):
+    return {"agents": [("bg", name) for name in names]}
+
+
+def passes_run(s):
+    with open(os.path.join(s.root, "counter")) as f:
+        return int(f.read())
+
+
+class UnfinishedAgentTest(unittest.TestCase):
+    """A pass that ends with a background agent still running is logged and, when ok, rerun."""
+
+    def scratch(self, forced=False):
+        s = Scratch()
+        self.addCleanup(s.cleanup)
+        if forced:
+            with open(os.path.join(s.factory, "BACKLOG.md"), "w") as f:
+                f.write("# Backlog\n\n- (standalone bug) Priority: low. x breaks.\n")
+        return s
+
+    def test_unfinished_background_agents(self):
+        for name, before, after, count, named, unnamed in UNFINISHED_CASES:
+            with self.subTest(name):
+                s = self.scratch()
+                first = {"cost": 0.5, "agents": before, "after_result": after}
+                code, lines, _ = DriveLoopTest.drive(self, s, [first, UNCHANGED])
+                self.assertEqual(code, 0, lines)
+                self.assertTrue(any(" pass 1: ok " in line and " total=0.5 " in line for line in lines), lines)
+                self.assertEqual(issue_counts(lines), [] if count is None else [count], lines)
+                self.assertEqual(changed_values(lines), ["no"] if count is None else ["yes", "no"])
+                issue = "\n".join(line for line in lines if " issue: " in line)
+                for launch in named:
+                    self.assertIn(launch, issue)
+                for launch in unnamed:
+                    self.assertNotIn(launch, issue)
+
+    def test_unfinished_pass_with_forced_pick_is_not_a_skip(self):
+        s = self.scratch(forced=True)
+        code, lines, _ = DriveLoopTest.drive(
+            self, s, [unfinished("a1"), unfinished("a2"), UNCHANGED], CODE_FACTORY_DRIVE_MAX="2")
+        skipped = any("skipped next.sh pick" in line for line in lines)
+        self.assertEqual((code, passes_run(s), skipped), (0, 2, False), lines)
+
+    def test_every_pass_unfinished_stops_at_the_cap(self):
+        s = self.scratch()
+        code, lines, _ = DriveLoopTest.drive(
+            self, s, [unfinished("a%d" % i) for i in range(5)], CODE_FACTORY_DRIVE_MAX="3")
+        capped = any("stopped at the 3-pass cap" in line for line in lines)
+        self.assertEqual((code, passes_run(s), issue_counts(lines), capped), (0, 3, [1, 1, 1], True), lines)
+
+    def test_failed_pass_keeps_its_path(self):
+        # name, steps without a launch; each is run again with an unfinished launch added to its
+        # failed passes, and the two runs must end the same way
+        for name, steps in [
+            ("two error results in a row", [FAILED, FAILED, UNCHANGED]),
+            ("error result then an ok pass", [FAILED, UNCHANGED]),
+            ("no result then an ok pass", [{"no_result": True}, UNCHANGED]),
+            ("two passes without a result", [{"no_result": True}, {"no_result": True}, UNCHANGED]),
+        ]:
+            with self.subTest(name):
+                outcomes = []
+                for launch in (False, True):
+                    s = self.scratch()
+                    run = [{**step, **unfinished("a1")} if launch and step else step for step in steps]
+                    code, lines, _ = DriveLoopTest.drive(self, s, run)
+                    outcomes.append((code, passes_run(s), changed_values(lines),
+                                     os.path.exists(state_file(s, "rerun")),
+                                     [line[6:] for line in lines if "stopped" in line]))
+                    if launch:
+                        self.assertEqual(issue_counts(lines),
+                                         [] if "no_result" in steps[0] else [1] * steps.count(FAILED))
+                self.assertEqual(outcomes[0], outcomes[1])

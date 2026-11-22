@@ -423,7 +423,11 @@ confirmation. It stops when
 a milestone closes (retro), after merging the open standalone and docs PRs that qualify for
 auto-merge. It loads the plugin it ships in with `--plugin-dir` when code-factory
 is not installed, so no wrapper is needed. A failed pass stops the loop and is logged in
-`reports/drive-<time>.md`, which records each pass's cost and the loop total. You can also start it by
+`reports/drive-<time>.md`, which records each pass's cost and the loop total. A pass runs its agents
+in the foreground; a pass that still ends with an agent running in the background (which `claude -p`
+kills about 10 minutes after the pass ends) gets an `issue:` line with the unfinished count and the
+agents' descriptions, and when the pass otherwise succeeded the loop runs the next pass at once,
+within its pass cap. You can also start it by
 hand: `scripts/drive-loop.sh <state dir>/projects/<slug>`.
 
 For a cheap unattended drive, add `--lean` (`scripts/drive-loop.sh --lean <state dir>/projects/<slug>`),
