@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- New `scripts/drive-cost.py <PROJECT_DIR> [--since] [--until] [--transcripts]` turns a window of drive logs
+  and the session transcripts into a markdown cost report: cost per agent type and per ticket, split from
+  each session's last `cost-state` record by weighted tokens across the session and its sub-agents, with
+  logged cost for sessions without a transcript under `unattributed`. The retro runs it in a new Gather
+  step 6 and adds `drive cost total`, `drive cost per ticket`, `manager share`, and `top 3 agent types by
+  cost` rows to its Metrics, with a previous-window column; a failed call shows `-`.
+
 - The Batch gate now decides its risk-keyed steps with `scripts/batch-risk.sh`: the batch risk is the
   highest member risk, tech-lead runs on `sonnet` for a `low` or `standard` batch and on `opus` only when a
   member is `high`, and simplify trims only `high` members (no simplify agent or proof check when there is

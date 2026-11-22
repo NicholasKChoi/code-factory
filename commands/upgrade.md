@@ -53,7 +53,8 @@ is denied; without the `batch-risk.sh` rule the batch gate's risk call is denied
 every member as `high` (manage.md Batch gate); without the `push.sh` rule the push of a task branch is denied; without the `pr.sh` rule
 tech-lead cannot open a PR or set its body; without the `rebase.sh` rule the manager's stack rebase is denied; without the `stale-body.sh` rule every stale-body check is denied; without the `pull-main.sh` rule the reconcile's
 pull call is denied; without the `pass-context.sh` rule every context-cap check in a drive pass is denied,
-so the pass logs an `issue:` and runs past the cap.
+so the pass logs an `issue:` and runs past the cap; without the `drive-cost.py` rule an interactive retro's
+cost call stops for the owner's approval.
 - A live manager lock whose `repo` is this repo: name its project, mode, and phase, and stop; a
   migration under a running manager can lose its writes. Go on only when the owner says it is gone.
 
