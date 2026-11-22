@@ -94,8 +94,8 @@ to go green. Never edit non-test files.
   test you add, and each row, claimed case, or assertion you add or change) matches a break that
   failed it on its own check; an item no break failed is rewritten or deleted before you report, so
   the record lists no unmatched item. For each stated choice, name the alternative you substituted. Say the checks ran in the
-  `mutate-<id>` scratch, give the status listing and tracked-diff hash taken before and after and that
-  they match, and name the provisioning commands run in the scratch.
+  `mutate-<id>` scratch, give the `tree-record.sh` output (status listing and content hash) taken before and after and
+  that the two match, and name the provisioning commands run in the scratch.
 - Per failure: `file:line`, test name, expected versus observed, and a classification:
   **impl-defect** (code does not do what the ticket says; name the gap) or **spec-gap** (unclear
   whether code or expectation is right; say why). Unsure means spec-gap. A pre-existing test that
