@@ -27,7 +27,9 @@ uncovered $FACTORY_DIR [<above>]           # open issues above <above> no backlo
 
 ## Mode: `discover [<scanner>]`
 
-`next` picks it when `discovery.sh due` exits 0. With a scanner named, run only that one, due or not.
+`next` picks it when `discovery.sh due` exits 0, except in a `drive-loop.sh` session: the loop runs due
+scanners at its start, in one `discover` session, and its passes never pick it. With a scanner
+named, run only that one, due or not.
 
 1. Launch one `code-factory:discovery` per due scanner, in parallel, each with `FACTORY_DIR`, your
    `PROJECT_DIR` (the lint-drift check makes its scratch under it), its scanner, its `discovery.json`
@@ -53,7 +55,8 @@ uncovered $FACTORY_DIR [<above>]           # open issues above <above> no backlo
    recommendation, so the triage question carries it.
 3. `discovery.sh record $FACTORY_DIR <scanner> <watermarks the scanner reported>`, for each scanner that
    returned a report, including one that found nothing. A scanner that failed is not recorded, so
-   the next pass retries it.
+   it stays due: the next pass that picks `discover` retries it, or in a drive loop the next loop
+   start.
 4. Run backlog intake now, in this pass (manage.md Backlog intake): it covers the new untagged items
    and the backlog's older ones, so the new ones reach the board the same pass. Auto-filed items
    need no question.

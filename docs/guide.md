@@ -91,6 +91,7 @@ flowchart TD
   CRON --> LOOP["drive-loop.sh"]
   LOOP --> NEXT{"next: the next stage<br/>of any pipeline"}
   NEXT --> DISC["discover<br/>docs, standalone, milestone"]
+  LOOP -- "at loop start, when due" --> DISC
   INIT --> BL
   DISC --> BL
   BL --> TRI{"triage"}
@@ -137,8 +138,8 @@ Paths are from the plugin root. A command or pipeline file is followed by the ag
 | `RETRO` | `pipelines/retro.md`, `agents/retro.md` | `pr-comments.sh`, `drive-cost.py` |
 | `SLASH` | `bot/slash.py` | `control.py` (`file`, `drive`, `status`); `/code-factory:file` and `/code-factory:drive` (`commands/file.md`, `commands/drive.md`) call it from a session |
 | `BOARD`, `CRON`, `HAND` | the bot, `bot/run.py` (modules below); a handoff is a board item the manager files (`commands/manage.md`, Mode `drive`, Handoffs) | `question-bot.sh` starts the bot |
-| `LOOP` | `drive-loop.sh`, which starts each `claude -p` pass of `commands/manage.md` | `lock.sh`, `next.sh`, `pass-context.sh` |
-| `NEXT` | `commands/manage.md` (Mode `next`) | `next.sh`, which runs `discovery.sh due` |
+| `LOOP` | `drive-loop.sh`, which starts each `claude -p` pass of `commands/manage.md` | `lock.sh`, `next.sh`, `pass-context.sh`, `discovery.sh` (`due`, at loop start) |
+| `NEXT` | `commands/manage.md` (Mode `next`) | `next.sh`, which runs `discovery.sh due` outside a drive-loop session |
 | `DISC` | `pipelines/discovery.md`, `agents/discovery.md` | `discovery.sh` (`due`, `record`, `uncovered`) |
 | `TRI` | `commands/manage.md` (Backlog intake, Triage) | none |
 | `SA` | `pipelines/standalone.md` and `pipelines/docs.md`: `agents/ticket.md` writes the ticket | `ticket-lint.py`, `checkout.sh` |
@@ -265,7 +266,7 @@ triage question, and low ones stay in the report. Each files at most `maxItems` 
 open issues the cap holds back come back on the next run, which is due at once. With
 `autoFile.milestone: [high]`, a high-confidence milestone idea, or an issue proposing new behavior,
 is tagged `(milestone)` and starts the next milestone once the last one has closed and its retro has run. `next` runs the due ones
-first; with `driveOnAnswer: true`, the question bot checks hourly and starts a drive when one is due,
+first, except in a drive loop, which runs them once at its start and whose passes never pick them; with `driveOnAnswer: true`, the question bot checks hourly and starts a drive when one is due,
 so discovery keeps running with no terminal open. The bot also starts a drive at boot (see
 `driveOnAnswer` below). `manage discover [<scanner>]` runs them by hand.
 
@@ -419,8 +420,10 @@ cap, `120000` tokens by default (`CODE_FACTORY_DRIVE_CONTEXT_CAP`, `0` turns it 
 new unit of work it checks its context, and once over the cap it ends cleanly at that checkpoint and
 the next pass resumes from the files. Such a pass counts as changed, and two in a row that change
 nothing stop the loop. When `scripts/next.sh` prints `pick: wait` (only your answers
-can move the project), the loop ends before the pass and starts no claude session, so an idle start
-costs nothing. The loop also ends before its next pass when an interactive session is waiting for
+can move the project), or `pick: drained` in a `--lean` loop, the loop ends before the pass and
+starts no claude session, so an idle start costs nothing. Before its first pass the loop runs any
+due discovery scanners once, in one `manage discover` session; a loop of another project of the
+same repo that already holds the repo's discovery lock makes it skip them. The loop also ends before its next pass when an interactive session is waiting for
 the manager lock (`lock.sh acquire --wait`), without restarting for an answer queued meanwhile; that
 answer waits for the next start. A pass does the active milestone's next step, so a drive
 carries a milestone through design, planning, tickets, and the gates, filing its questions on the
@@ -442,8 +445,9 @@ For a cheap unattended drive, add `--lean` (`scripts/drive-loop.sh --lean <state
 so each pass runs as `drive once lean`. A trailing `lean` also works on `manage next`, `run`, and
 `drive`. A lean pass defers milestone records, RCAs, and `(debug)` items (so no designer, planner,
 debugger, or retro runs), and `standard` and `high` rows and tickets. It lists each deferral under
-Needs you as Deferred (lean). A lean drive ends as drained when nothing a lean pass can do remains
-(manage.md, Lean).
+Needs you as Deferred (lean). A lean drive ends as drained, starting no session, when nothing a lean pass can do remains: no
+low-risk work, no answered board item, no open PR, and no untagged backlog item while the board has
+a free slot (manage.md, Lean).
 
 `bot/fake.py` runs the same sync loop in a terminal,
 with no Discord.

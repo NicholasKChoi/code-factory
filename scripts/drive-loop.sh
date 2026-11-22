@@ -31,14 +31,31 @@
 # `issue:` line. A failed pass (CLI error, error result, or manage command not loaded) never counts as
 # a pass that changed nothing: it is retried once, and the loop stops with exit 1 on a second failure
 # in a row, or at once when the plugin did not load. Each pass runs with CODE_FACTORY_DRIVE_PASS=1,
-# so its own lock release leaves the loop's lock in place. Before each pass the loop runs
-# next.sh; a pass that changes nothing while next.sh reported a `forced: yes` pick skipped visible
+# so its own lock release leaves the loop's lock in place; the loop never exports it, so its own
+# release does release. Before each pass the loop runs CODE_FACTORY_DRIVE_PASS=1 next.sh, which
+# then never picks `discover`; a pass that changes nothing while next.sh reported a `forced: yes` pick skipped visible
 # work, so it is rerun once, and a second such pass stops the loop with exit 1. A pass whose stream
 # shows an agent launched in the background with no completion notification by its result event gets
 # an `issue:` line in the log; when the pass succeeded it also counts as a pass that changed something,
 # so the next pass runs at once (within the pass cap). An answer queued after the last pass
 # (while the loop was ending) starts the loop again. A `pick: wait` from next.sh (nothing can move
-# until the owner answers) ends the loop before the pass, with no claude session started.
+# until the owner answers), or `pick: drained` from next.sh lean, ends the loop before the pass with
+# exit 0 and no claude session started, logged as `pass <n> not run: next.sh pick <pick> (<why>)`.
+# Loop-start discovery: after the locks, the debounce, and a yield check, and before pass 1, the
+# loop takes a non-blocking flock on <state>/discovery-<fkey>.lock (fkey: the first 16 hex digits of
+# the SHA-1 of the factory dir's real path, the project dir's grandparent), created when absent, and
+# holds it through `discovery.sh due` and the session it starts; it is released before pass 1. Held
+# by another loop: `discovery: skipped (another loop of this repo holds the discovery lock)`. The
+# path cannot be opened or locked: `issue: discovery lock unusable (<path>); discovery skipped`.
+# `due` exit 1: `discovery: not due`; any exit but 0 or 1: `issue: discovery.sh due exited <rc>;
+# discovery skipped`. Exit 0: one `/code-factory:manage <slug> discover` session (also in a --lean
+# loop) through run_claude, which does not inherit the flock's descriptor, logged as
+# `discovery: <ok|error|noplugin> due=<scanner,...> total=<shown> session=... cost=... turns=...
+# context=...[ error=...] | <headline>`, then the pass's extras and cap-peak `issue:` lines with
+# `discovery` in place of `pass <n>`; its cap marker is not read. It is not a pass: it counts toward
+# no pass cap, retry, or fingerprint, and its cost is in the loop total. An error session goes on to
+# pass 1 with no retry; a noplugin one logs `stopped: discovery session failed (noplugin); answers
+# are still waiting`, queues a pass for the next start, runs no pass, and exits 1.
 # A live yield request (`lock.sh yield-requested`: an interactive `lock.sh acquire --wait` is waiting
 # for this loop's lock) ends the loop before its next pass, or before its first, with exit 0; the
 # running pass and any retry or usage-limit sleep finish first, and the loop does not restart for a
@@ -58,6 +75,7 @@ done
 project=$(realpath "${1:?usage: drive-loop.sh [--from-answer] [--lean] <PROJECT_DIR>}")
 [[ -f $project/TASK-GRAPH.md ]] || { echo "not a project dir: $project" >&2; exit 1; }
 slug=$(basename "$project")
+factory=$(dirname "$(dirname "$project")")
 repo=$(bash "$(dirname "${BASH_SOURCE[0]}")/code-repo.sh" "$project")
 plugin_root=$(realpath "$(dirname "${BASH_SOURCE[0]}")/..")
 model=${CODE_FACTORY_DRIVE_MODEL:-sonnet}
@@ -333,7 +351,68 @@ limit_waits=0
 skipped=0
 capped=0
 yielded=0
-for ((n = 1; n <= max; n++)); do
+passes=yes
+
+# Runs due discovery scanners once, in one discover session under the repo's discovery flock (fd 8).
+# Sets passes=no when the session did not load the plugin.
+discover_at_start() {
+  local dlock due due_rc scanners joined
+  dlock=$state/discovery-$(printf '%s' "$factory" | sha1sum | cut -c1-16).lock
+  # flock -E tells a held lock (75) from any other failure.
+  if ! { exec 8>> "$dlock"; } 2>/dev/null; then
+    printf '%s issue: discovery lock unusable (%s); discovery skipped\n' "$(date +%H:%M)" "$dlock" >> "$log"
+    return 0
+  fi
+  local lrc=0
+  flock -n -E 75 8 2>/dev/null || lrc=$?
+  if (( lrc == 75 )); then
+    printf '%s discovery: skipped (another loop of this repo holds the discovery lock)\n' "$(date +%H:%M)" >> "$log"
+  elif (( lrc != 0 )); then
+    printf '%s issue: discovery lock unusable (%s); discovery skipped\n' "$(date +%H:%M)" "$dlock" >> "$log"
+  else
+    due=$(bash "$plugin_root/scripts/discovery.sh" due "$factory" 2>/dev/null) && due_rc=0 || due_rc=$?
+    if (( due_rc == 1 )); then
+      printf '%s discovery: not due\n' "$(date +%H:%M)" >> "$log"
+    elif (( due_rc != 0 )); then
+      printf '%s issue: discovery.sh due exited %s; discovery skipped\n' "$(date +%H:%M)" "$due_rc" >> "$log"
+    else
+      mapfile -t scanners <<< "$due"
+      joined=$(IFS=,; echo "${scanners[*]}")
+      phase "drive-loop discovery ${scanners[*]}"
+      run_claude "/code-factory:manage $slug discover" 8>&-
+      { read -r result cost peak line; IFS= read -r extras || extras=""; } < <(summarize "$stream" "$rc")
+      read -r total shown < <(add_cost "$total" "$cost")
+      printf '%s discovery: %s due=%s total=%s %s\n' "$(date +%H:%M)" "$result" "$joined" "$shown" "$line" >> "$log"
+      if [[ -n $extras ]]; then
+        printf '%s issue: discovery loaded more than code-factory: %s\n' "$(date +%H:%M)" "$extras" >> "$log"
+      fi
+      if (( cap > 0 )) && [[ $peak != - ]] && (( peak >= cap )); then
+        printf '%s issue: discovery passed the context cap (%s >= %s) without stopping at a checkpoint\n' \
+          "$(date +%H:%M)" "$peak" "$cap" >> "$log"
+      fi
+      if [[ $result == noplugin ]]; then
+        printf '%s stopped: discovery session failed (noplugin); answers are still waiting\n' \
+          "$(date +%H:%M)" >> "$log"
+        touch "$rerun"
+        status=1
+        passes=no
+      fi
+    fi
+  fi
+  exec 8>&-
+}
+
+n=1
+# Before discovery, so a waiting interactive session does not also wait out a scan.
+if bash "$lock_sh" yield-requested "$project"; then
+  printf '%s stopped before pass 1: an interactive session is waiting for the manager lock\n' \
+    "$(date +%H:%M)" >> "$log"
+  yielded=1
+  passes=no
+else
+  discover_at_start
+fi
+[[ $passes == yes ]] && for ((n = 1; n <= max; n++)); do
   # Before the rerun marker is cleared, so a queued answer survives a yield.
   if bash "$lock_sh" yield-requested "$project"; then
     printf '%s stopped before pass %d: an interactive session is waiting for the manager lock\n' \
@@ -343,12 +422,13 @@ for ((n = 1; n <= max; n++)); do
   fi
   rm -f "$rerun"   # this pass sees every answer recorded so far
   before=$(fingerprint)
-  pick=$(bash "$plugin_root/scripts/next.sh" "$project" ${lean:+"$lean"} 2>/dev/null) || pick=""
+  pick=$(CODE_FACTORY_DRIVE_PASS=1 bash "$plugin_root/scripts/next.sh" "$project" ${lean:+"$lean"} 2>/dev/null) ||
+    pick=""
   forced=no
   [[ $pick == *"forced: yes"* ]] && forced=yes
   pick_line=$(sed -n 's/^pick: //p' <<< "$pick")
-  if [[ $pick_line == wait ]]; then
-    printf '%s pass %d not run: next.sh pick wait (%s)\n' "$(date +%H:%M)" "$n" \
+  if [[ $pick_line == wait || $pick_line == drained ]]; then
+    printf '%s pass %d not run: next.sh pick %s (%s)\n' "$(date +%H:%M)" "$n" "$pick_line" \
       "$(sed -n 's/^why: //p' <<< "$pick")" >> "$log"
     break
   fi
@@ -440,7 +520,7 @@ for ((n = 1; n <= max; n++)); do
     break
   fi
 done
-(( n > max )) && printf '%s stopped at the %d-pass cap\n' "$(date +%H:%M)" "$max" >> "$log"
+[[ $passes == yes ]] && (( n > max )) && printf '%s stopped at the %d-pass cap\n' "$(date +%H:%M)" "$max" >> "$log"
 printf '%s total cost: %s\n' "$(date +%H:%M)" "$shown" >> "$log"
 printf '%s ended\n' "$(date +%H:%M)" >> "$log"
 echo "$log"

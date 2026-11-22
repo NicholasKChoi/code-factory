@@ -7,8 +7,8 @@ from fixture import PLUGIN_ROOT, ScratchCase
 from test_allow_coverage import CALL, PROMPT_DIRS
 
 SCRIPT = "scripts/pass-context.sh"
-UNITS = ("gate", "batch-gate", "milestone-stage", "ticket-stage", "discovery", "debug", "babysit")
-REJECTED = ("simplify", "suite", "tech-lead", "push", "auto-merge", "rebase", "rebases", "routing",
+UNITS = ("gate", "batch-gate", "milestone-stage", "ticket-stage", "debug", "babysit")
+REJECTED = ("discovery", "simplify", "suite", "tech-lead", "push", "auto-merge", "rebase", "rebases", "routing",
             "question", "GATE", "gate-x", "", "gate batch-gate", "check")
 CAP = "120000"
 OLD_MARKER = "old marker\n"

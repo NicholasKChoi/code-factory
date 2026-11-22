@@ -1,7 +1,9 @@
 import json
 import os
 import re
+import shlex
 import shutil
+import time
 
 from fixture import ScratchCase
 
@@ -17,8 +19,8 @@ class NextTest(ScratchCase):
         with open(path, "w") as f:
             f.write(text)
 
-    def pick(self):
-        done = self.s.run("scripts/next.sh", self.s.project)
+    def pick(self, env=None):
+        done = self.s.run("scripts/next.sh", self.s.project, env=env)
         self.assertEqual(done.returncode, 0, done.stderr)
         return dict(line.split(": ", 1) for line in done.stdout.splitlines())
 
@@ -207,8 +209,8 @@ class NextTest(ScratchCase):
     def s_board_open(self):
         self.board(("Q1", False), ("Q2", False))
 
-    def lean(self):
-        done = self.s.run("scripts/next.sh", self.s.project, "lean")
+    def lean(self, env=None):
+        done = self.s.run("scripts/next.sh", self.s.project, "lean", env=env)
         self.assertEqual(done.returncode, 0, done.stderr)
         return dict(line.split(": ", 1) for line in done.stdout.splitlines())
 
@@ -240,6 +242,103 @@ class NextTest(ScratchCase):
     def test_lean_rejects_extra_args(self):
         done = self.s.run("scripts/next.sh", self.s.project, "lean", "x")
         self.assertEqual(done.returncode, 2)
+
+    def scanner_on(self, scanner, interval="24h"):
+        path = os.path.join(self.s.factory, "REPO.md")
+        with open(path) as f:
+            text = f.read()
+        self.write(path, re.sub(rf'(?m)^(  {scanner}:)\s*\S+', rf'\1 {interval}', text, count=1))
+
+    def test_drive_pass_env_skips_only_under_1(self):
+        self.scanner_on("standalone")
+        self.backlog("- (standalone bug) x\n")
+        # env value (None: unset), form, expected pick and forced
+        for value, form, want in [
+            (None, "plain", ("discover", "yes")),
+            (None, "lean", ("discover", "yes")),
+            ("1", "plain", ("run", "yes")),
+            ("1", "lean", ("run", "yes")),
+            ("0", "plain", ("discover", "yes")),
+            ("true", "lean", ("discover", "yes")),
+        ]:
+            with self.subTest(value=value, form=form):
+                env = {} if value is None else {"CODE_FACTORY_DRIVE_PASS": value}
+                got = (self.lean if form == "lean" else self.pick)(env=env)
+                self.assertEqual((got["pick"], got["forced"]), want, got)
+
+    def test_drive_pass_env_runs_no_due_check(self):
+        # standalone is not due by its interval, so due asks gh for a newer issue.
+        self.scanner_on("standalone")
+        self.write(os.path.join(self.s.factory, "discovery.json"),
+                   json.dumps({"standalone": {"at": int(time.time())}}))
+        log = os.path.join(self.s.root, "gh-calls")
+        gh = os.path.join(self.s.root, "bin", "gh")
+        self.write(gh, '#!/usr/bin/env bash\necho "$*" >> %s\necho 0\n' % shlex.quote(log))
+        os.chmod(gh, 0o755)
+        for value, calls in ((None, 1), ("1", 0)):
+            with self.subTest(value=value):
+                if os.path.exists(log):
+                    os.remove(log)
+                env = {} if value is None else {"CODE_FACTORY_DRIVE_PASS": value}
+                self.assertEqual(self.pick(env=env)["pick"], "continue")
+                made = []
+                if os.path.exists(log):
+                    with open(log) as f:
+                        made = f.read().splitlines()
+                self.assertEqual(len([c for c in made if c.startswith("issue list")]), calls, made)
+
+    def board_cap(self, cap):
+        self.write(os.path.join(self.s.project, "PROJECT.md"), "---\nmaxOpenQuestions: %s\n---\n" % cap)
+
+    def test_lean_drains_only_when_nothing_a_pass_can_act_on_remains(self):
+        # name, board items (None: no QUESTIONS.md), maxOpenQuestions (None: no PROJECT.md),
+        # checkpoint, backlog, expected pick, text the why must name
+        rows = [
+            ("nothing", None, None, {}, "", "drained", None),
+            ("answered board item", [("Q1", False), ("Q2", True)], None, {}, "", "run", "answered Q2"),
+            ("open PRs", None, None, {"openPRs": {"12": {}}}, "", "run", "open PRs"),
+            ("untagged item, free slot 1", [("Q1", False)], 2, {}, "- idea\n", "run", "untagged backlog items"),
+            ("untagged item, no cap", [("Q1", False)], None, {}, "- idea\n", "run", "untagged backlog items"),
+            ("untagged item, free slot 0", [("Q1", False)], 1, {}, "- idea\n", "drained", None),
+            ("untagged item, no QUESTIONS.md", None, None, {}, "- idea\n", "drained", None),
+            ("open PRs and an untagged item", [], None, {"openPRs": {"3": {}}}, "- idea\n", "run",
+             "open PRs; untagged backlog items"),
+        ]
+        for name, items, cap, checkpoint, backlog, want, why in rows:
+            with self.subTest(name):
+                for path in ("QUESTIONS.md", "PROJECT.md", "checkpoint.json"):
+                    if os.path.exists(os.path.join(self.s.project, path)):
+                        os.remove(os.path.join(self.s.project, path))
+                if items is not None:
+                    self.board(*items)
+                if cap is not None:
+                    self.board_cap(cap)
+                self.checkpoint(checkpoint)
+                self.backlog(backlog)
+                got = self.lean()
+                self.assertEqual((got["pick"], got["forced"]), (want, "no"), got)
+                if why:
+                    self.assertIn("lean: no low-risk work; pass for " + why, got["why"])
+
+    def test_untagged_means_no_known_tag_anywhere_on_the_bullet(self):
+        # form, backlog, expected pick: a non-leading known tag is tagged, an unknown leading
+        # parenthesis is not; each board has a free slot
+        for form, backlog, want in [
+            ("lean", "- see page (debug) blank\n", "drained"),
+            ("lean", "- (maybe) idea\n", "run"),
+            ("plain", "- later idea (milestone)\n", "wait"),
+            ("plain", "- (maybe) idea\n", "milestone M2"),
+        ]:
+            with self.subTest(form=form, backlog=backlog):
+                if form == "lean":
+                    self.checkpoint({})
+                    self.board()
+                else:
+                    self.blocked_m2()
+                    self.s_board_open()
+                self.backlog(backlog)
+                got = self.lean() if form == "lean" else self.pick()
+                self.assertEqual(got["pick"], want, got)
 
     def sub(self, *args):
         return self.s.run("scripts/next.sh", self.s.project, *args)

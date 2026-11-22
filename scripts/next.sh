@@ -17,13 +17,22 @@
 # `wait` means a pass would change nothing, so drive-loop.sh skips it: the milestone record's step
 # waits on board items that are all still open, and nothing else can move: no other early pick, no
 # answered board item, no `checkpoint.json` `openPRs` (a merge needs a gh read), no graph row in a
-# gate-eligible status, and no untagged BACKLOG.md item while the board has a free slot. When any of
+# gate-eligible status, and no untagged BACKLOG.md item while the board has a free slot (`board.py
+# free` prints `none` or a number above 0; a missing QUESTIONS.md is no free slot). When any of
 # those holds, the milestone pick stands (another early pick, such as a tagged item, comes first).
+# A BACKLOG.md item is a line starting `- `; it is untagged when no known tag `(milestone)`,
+# `(standalone bug)`, `(standalone chore)`, `(debug)`, or `(docs)` appears anywhere on it.
 # `lean` (manage.md, Lean) picks only work a lean pass can do: a milestone record, an RCA, and a
 # (debug) item are deferred (named in the reason) instead of picked; discovery and tagged backlog
 # items pick as above; then rows of any milestone with risk `low` count (a re-specced one forces
 # `run`, one in a gate status picks `run` unforced), and every other row is ignored. With none of
-# these it prints `pick: drained` (forced: no) in place of `continue`.
+# these it prints `pick: drained` (forced: no) in place of `continue`, but only when there is no
+# answered board item, no `openPRs`, and no untagged item while the board has a free slot; when one
+# of those holds it prints `pick: run`, `forced: no`, with `why: lean: no low-risk work; pass for
+# <answered Q<n>, ...; open PRs; untagged backlog items>` naming each that holds.
+# Env CODE_FACTORY_DRIVE_PASS=1 (a drive-loop.sh session, which runs due scanners at loop start):
+# the pick form, plain and lean, does not run `discovery.sh due`, so it never picks `discover`. Any
+# other value, or unset, keeps that rule.
 # Reports of one id share one counter: reports/<id>-<kind>-<n>.md, any kind, and a higher n is a
 # newer report. Names without a -<n>.md tail do not count, and <kind> is a lowercase letter, then
 # lowercase letters and `-`, so a longer id's report such as <id>-2-x-9.md does not count for <id>.
@@ -59,7 +68,9 @@ here=$(dirname "${BASH_SOURCE[0]}")
 factory=$(dirname "$(dirname "$project")")
 due="" due_rc=1 board="" free=""
 if [[ -z $sub || $sub == lean ]]; then
-  due=$(bash "$here/discovery.sh" due "$factory" 2>/dev/null) && due_rc=0 || due_rc=$?
+  if [[ ${CODE_FACTORY_DRIVE_PASS-} != 1 ]]; then
+    due=$(bash "$here/discovery.sh" due "$factory" 2>/dev/null) && due_rc=0 || due_rc=$?
+  fi
   board=$(python3 "$here/../bot/board.py" "$project/QUESTIONS.md" list 2>/dev/null || true)
   free=$(python3 "$here/../bot/board.py" "$project/QUESTIONS.md" free 2>/dev/null || true)
 fi
@@ -170,13 +181,31 @@ for path in sorted(glob.glob(os.path.join(project, "reports", "*-rca.md"))):
     elif why:
         out("debug %s" % rid, why, True)
 
-# Backlog items are lines that start with "- "; the tag is the first known "(...)" on that line.
+# Backlog items are lines that start with "- "; the tag is the first known "(...)" on that line,
+# and an item with no known tag anywhere on it is untagged.
 TAG = re.compile(r"\((milestone|standalone bug|standalone chore|debug|docs)\)")
 items = []
+untagged = 0
 for line in read(os.path.join(factory, "BACKLOG.md")).splitlines():
     m = TAG.search(line) if line.startswith("- ") else None
     if m:
         items.append(m.group(1))
+    elif line.startswith("- "):
+        untagged += 1
+slots = free.strip() == "none" or (free.strip().isdigit() and int(free) > 0)
+
+
+def movers():
+    """What a pass can act on while no other pick matched: answered board items, open PRs (a merge
+    needs a gh read), and untagged backlog items triage can ask about."""
+    found = []
+    if answered:
+        found.append("answered " + ", ".join(sorted(answered, key=lambda q: (len(q), q))))
+    if checkpoint.get("openPRs"):
+        found.append("open PRs")
+    if untagged and slots:
+        found.append("untagged backlog items")
+    return found
 
 # 3. A (debug) item.
 if "debug" in items and lean:
@@ -220,15 +249,15 @@ if "status" in cols and "milestone" in cols:
         out("run", "%s row(s) in a gate status: %s"
             % ("low-risk" if lean else "standalone", ", ".join(ready)), False)
 
+if lean and movers():
+    out("run", "lean: no low-risk work; pass for %s" % "; ".join(movers()), False)
 if lean:
     out("drained", "lean: no low-risk work", False)
 
 if blocked:
     rows_live = "status" in cols and any(len(r) > cols.index("status") and r[cols.index("status")] in ELIGIBLE
                                          for r in rows)
-    untagged = re.findall(r"(?m)^- (?!\()", read(os.path.join(factory, "BACKLOG.md")))
-    slots = free.strip() == "none" or (free.strip().isdigit() and int(free) > 0)
-    if answered or checkpoint.get("openPRs") or rows_live or (untagged and slots):
+    if movers() or rows_live:
         out(blocked[0], blocked[1], False)
     out("wait", blocked[2] + "; nothing else can move", False)
 
