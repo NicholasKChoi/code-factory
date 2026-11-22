@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `drive-loop.sh` runs each pass with `--strict-mcp-config` and every other enabled plugin disabled, cutting a headless session's starting context from about 42k to 27k tokens per model call.
 - A change that needs an exception to a rule stated in other files now has to design the exception out or
   move its decision into a tested script before writing a prose exception (ticket agent Write); spec-gate
   has a new all-risk item that flags an added exception clause that does neither nor edits every statement

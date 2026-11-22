@@ -15,7 +15,8 @@
 #      with its cost and the running total of pass costs (USD, 4 decimal places at most); the log
 #      ends with the loop total.
 # When code-factory is not an installed plugin, each pass loads this script's own plugin with
-# --plugin-dir. A failed pass (CLI error, error result, or manage command not loaded) never counts as
+# --plugin-dir. Each pass runs with --strict-mcp-config (no MCP servers) and with every other enabled
+# plugin disabled through --settings, so their tool lists are not re-read on every call. A failed pass (CLI error, error result, or manage command not loaded) never counts as
 # a pass that changed nothing: it is retried once, and the loop stops with exit 1 on a second failure
 # in a row, or at once when the plugin did not load. Each pass runs with CODE_FACTORY_DRIVE_PASS=1,
 # so its own lock release leaves the loop's lock in place. Before each pass the loop runs
@@ -108,16 +109,25 @@ fingerprint() {
 
 cd "$repo"
 # An installed, enabled code-factory (any scope visible from the repo) serves the command itself.
-plugin_args=(--plugin-dir "$plugin_root")
-if "$claude" plugin list --json 2>/dev/null | python3 -c '
+# A pass needs no MCP server and no other plugin. Their tool lists and injected skills would be
+# re-read on every model call, so each pass runs with --strict-mcp-config and every other enabled
+# plugin disabled through --settings.
+plugins=$("$claude" plugin list --json 2>/dev/null | python3 -c '
 import json, sys
-sys.exit(0 if any(p.get("id", "").startswith("code-factory@") and p.get("enabled")
-                  for p in json.load(sys.stdin)) else 1)
-' 2>/dev/null; then
-  plugin_args=()
-fi
+ps = [p for p in json.load(sys.stdin) if p.get("enabled") and p.get("id")]
+print("installed" if any(p["id"].startswith("code-factory@") for p in ps) else "dir")
+print(json.dumps({"enabledPlugins": {p["id"]: False for p in ps
+                                     if not p["id"].startswith("code-factory@")}}))
+' 2>/dev/null) || plugins=""
+plugin_args=(--plugin-dir "$plugin_root")
+[[ $(sed -n 1p <<< "$plugins") == installed ]] && plugin_args=()
 printf '# drive loop: %s (model %s, plugin %s)\n\n' "$slug" "$model" \
   "${plugin_args[1]:-installed}" >> "$log"
+plugin_args+=(--strict-mcp-config)
+other_plugins=$(sed -n 2p <<< "$plugins")
+if [[ -n $other_plugins && $other_plugins != '{"enabledPlugins": {}}' ]]; then
+  plugin_args+=(--settings "$other_plugins")
+fi
 
 # Prints "<status> <cost> <summary>" for one pass's stream: status is ok, error, or noplugin; cost is
 # the result's total_cost_usd when that is a finite number, else "-".
