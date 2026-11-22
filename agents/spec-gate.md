@@ -35,7 +35,7 @@ Never read the main checkout's working tree, which may be stale or hold owner ed
 
 ## Check
 
-First run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py --graph "$PROJECT_DIR/TASK-GRAPH.md" --spec "$(bash ${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.sh "$PROJECT_DIR")" origin/<baseBranch> <ticket file>` (`<baseBranch>` from REPO.md). Each error is a gap; each warning is one to
+First run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.sh" "$PROJECT_DIR"`, then, with the path it printed as `<code repo path>`, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py" --graph "$PROJECT_DIR/TASK-GRAPH.md" --spec <code repo path> origin/<baseBranch> <ticket file>`, each as its own call (`<baseBranch>` from REPO.md). Each error is a gap; each warning is one to
 judge under the item it names.
 
 1. **Grounded scope.** Every file or function the scope names exists, or the ticket says it is new.

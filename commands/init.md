@@ -9,8 +9,16 @@ Set up the factory for the git repo you are in. Run from the repo's main checkou
 
 ## 1. Locate and create state
 
+When the command has an argument, `FACTORY_DIR` is that argument and `locate.sh` is not called.
+Otherwise call it on its own, and `FACTORY_DIR` is the path it prints:
+
 ```bash
-FACTORY_DIR=${ARGUMENTS:-$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/locate.sh")}
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/locate.sh"
+```
+
+Then call, with that path written in:
+
+```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/init-state.sh" "$FACTORY_DIR"
 ```
 
