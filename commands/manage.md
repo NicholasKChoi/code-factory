@@ -658,7 +658,7 @@ report names):
 | review | `review-<branch>` | `<branch>` | `<branch>`, plus its dependency branch when stacked |
 | suite | `suite-<batch>` | the top-of-stack SHA | the top branch |
 | tech-lead | `tech-lead-<batch>` | the top branch | every branch in the batch, plus each base-only branch below it (Batch gate step 1) |
-| rebase | `rebase-<bottom branch>` | `origin/<bottom branch>` | none |
+| rebase (and `rebase.sh`, which makes and removes the same scratch before any agent launch, Rebases) | `rebase-<bottom branch>` | `origin/<bottom branch>` | none |
 | babysitter | `babysit-pr-<n>` | `origin/<head>` | none |
 | ticket | `ticket-<id>` | `origin/<baseBranch>`, or the dependency branch | each not-integrated dependency branch |
 | spec-gate | `spec-<id>`, only when a file read is not enough | as ticket | as ticket |
@@ -1270,7 +1270,7 @@ help either.
    marked new or update (an update with its PR number) and each base-only branch below them marked
    `**base** (open PR #<n>, not pushed)`, and each batch member's risk. When every batch member is
    `low`, launch it on `sonnet` (it runs its reduced check). No
-   blockers → record each pushed head (never a base-only branch, which is not pushed) as its PR's `headSha` (below), record a PR on the row only for
+   blockers → record each pushed head (never a base-only branch, which is not pushed) as its PR's `headSha` (below), first keeping the value it replaces as the old tip Rebases passes, record a PR on the row only for
    new tasks, set `in_review`, and if `babysit` is true start babysitting once per stack, at the
    lowest PR the run pushed (new or update), on its pushed head; Mode `babysit` walks up from there,
    so CI is awaited on each pushed head above it. When an update push moved a branch that has open
@@ -1279,7 +1279,7 @@ help either.
    head. A non-fast-forward rejection is a human-stop too, but tech-lead has already pushed the
    branches below it and lists each with its SHA, and each pushed update with its body rewritten or
    its rewrite failed: record each pushed update's SHA as its PR's
-   `headSha`, set those tasks `in_review`, start babysitting at the lowest of them if `babysit` is
+   `headSha` (keeping the value it replaces for Rebases, as above), set those tasks `in_review`, start babysitting at the lowest of them if `babysit` is
    true, and rebase the open PRs above it (Rebases); each update whose rewrite failed with a saved
    file or not saved goes through Stale PR body (below) when tech-lead returns; a pushed new branch has no PR yet and stays
    `tested`. Both stops cover batch members only: a task skipped in step 1 is already `in_review`
@@ -1306,8 +1306,8 @@ implementer commits locally, and the rework reaches its open PR only through an 
 
 **Recorded PR head**: `checkpoint.json` `openPRs.<PR>.headSha` is the PR's head commit SHA, a
 string; absent means unknown. Write it each time you learn the PR head moved: after tech-lead pushes
-(new or update), after a babysitter FIXED (the new SHA it reports), and after each rebase-agent
-rewrite of the PR's branch (Rebases). When it is absent for an open PR, fill it once from
+(new or update), after a babysitter FIXED (the new SHA it reports), and after each rebase of the
+PR's branch (Rebases: each tip `rebase.sh` prints, and each tip the rebase agent reports). When it is absent for an open PR, fill it once from
 `gh pr view <n> --json headRefOid` before step 1 decides, also for a dependency's PR whose task is
 not itself a batch candidate. Never fill it for a merged PR. The row's `branchTip` cannot stand in for
 it: simplify's new tips are recorded there before any push. Babysit's expected head SHA is this value.
@@ -1364,9 +1364,9 @@ commit message (`merge-message.sh prepare`), runs `gh pr ready`, then `gh pr mer
 and always removes the body file; it retries nothing. Never run those steps yourself. By its exit:
 
 - 0 (`merged #<n> at <pin>`): log the merge, reconcile the row per `run` step 0 (Merges), then rebase
-  the next PR up (Rebases) and wait on its checks before merging it; its pin is the
-  `openPRs.<PR>.headSha` Rebases recorded for its rewritten branch, not the head recorded before the
-  rebase.
+  the open PRs above it (Rebases, the Auto-merge caller) and wait on the next PR's checks before
+  merging it; its pin is the `openPRs.<PR>.headSha` Rebases recorded for its rewritten branch (a tip
+  `rebase.sh` printed or the rebase agent reported), not the head recorded before the rebase.
 - 3 (`declined #<n> merge-failed: <detail>`): a Failed merge (below). PRs above it in the stack then
   fail the `stack` condition.
 - any other exit: log an `issue:` line with its output, and handle it as exit 3 with the output's
@@ -1445,14 +1445,52 @@ reopen even with the class unchanged. Whether a decline becomes a handoff item i
 When the permission check denies `merge.sh` or `checks-evidence.sh`, stop merging, log an `issue:`, and
 put under Needs you (a handoff item in a drive pass) the command that allows them (plain `allow.sh` grants the `checks-evidence.sh` rule; `--with-merge` adds `merge.sh`), to run in a normal
 shell: `bash ${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh --with-merge [--user] <code repo>`. Name the PRs
-that qualified. When the tech-lead, rebase, babysitter, or debugger agent reports `pr.sh` or `push.sh` denied, or the debug pipeline's own `push.sh` call is denied, do the same with `--with-prs`, which allows both.
+that qualified. When the tech-lead, rebase, babysitter, or debugger agent reports `pr.sh` or `push.sh` denied, the debug pipeline's own `push.sh` call is denied, or your own `rebase.sh` call (Rebases) is denied, do the same with `--with-prs`, which allows all three.
 
 ### Rebases
 
-When a branch under an open stack moves, including by a tech-lead update push, launch
-`code-factory:rebase` with the moved branch, its new tip, and the stack above it. Record new tips,
-and each rewritten PR branch's new tip as its `openPRs.<PR>.headSha` (Batch gate). Aborted
-branches go to rework or the human.
+When a branch under an open stack moves, including by a tech-lead update push, rebase the open PRs
+above it, bottom-up (the children). Run the script first, in the foreground with a Bash tool timeout
+of 600000 ms (it pushes each child, each push bounded at 30 s):
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/rebase.sh" "$PROJECT_DIR" <parent> <old tip> [--merged <merged branch>] <child>...
+```
+
+Its header is the contract: the stack check before any push, the replay, verify, and lease push per
+child, the output lines, and the exit codes. Per caller:
+
+- tech-lead update push (Batch gate step 4, the no-blockers path and the non-fast-forward path):
+  `<parent>` is the pushed branch; `<old tip>` is that PR's `openPRs.<PR>.headSha` as it stood before
+  this push's head was recorded over it.
+- babysitter FIXED on a PR with open PRs above it: `<parent>` is that PR's branch; `<old tip>` is its
+  `headSha` as it stood before the FIXED SHA was recorded.
+- Auto-merge exit 0 (`merged #<n> at <pin>`): `<parent>` is `baseBranch`, `<old tip>` is `<pin>`, and
+  `--merged` names the merged PR's branch.
+
+Do not run the script when there are no children (an Auto-merge of a PR with nothing open above it).
+When the old tip is unknown (`headSha` absent for the moved PR on the update-push or babysitter path),
+do not run it either: launch `code-factory:rebase` for the whole stack with the moved branch, its new
+tip, and the children.
+
+Record each `pushed <child> <sha> from <old>` line's `<sha>` as that PR's `openPRs.<PR>.headSha` on
+every exit, before any launch. Then, by exit:
+
+- 0: every child is rebased and pushed; launch no agent, except on the Auto-merge path, where the
+  stack lost a rung: launch `code-factory:rebase` for Bookkeeping only, with the printed tips as the
+  stack's current heads.
+- 3 (conflict): launch `code-factory:rebase` with the script's output, for the branch it stopped at and
+  the unprocessed branches above it.
+- 4 (base mismatch, nothing pushed): launch `code-factory:rebase` with the script's output, for the
+  whole stack.
+- 1, 2, or any other exit: launch no agent; put the script's output under Needs you (a handoff item in
+  a drive pass).
+- a permission denial of the call: the permission paragraph at the end of Auto-merge.
+
+Every agent launch here comes after the script returned, so its scratch is gone before the agent makes
+its own. Pass the agent the parent branch, the old tip, the merged branch on the Auto-merge path, and
+the children, with the script's output when it ran. Record each tip the agent reports as its PR's
+`headSha`. Aborted branches go to rework or the human.
 
 ## Mode: `babysit <PR>`
 
@@ -1477,7 +1515,8 @@ Match the interval to CI duration (default 60s). When it exits:
   gate), and `checkpoint.json` `openPRs.<PR>.rerunTally`. On its verdict:
   - GREEN: as above (the failure had already been retried, or there were no checks).
   - PENDING, RERAN, FIXED: persist the tally or log the fix and new SHA (FIXED: record it as
-    `openPRs.<PR>.headSha`), then start `ci-wait.sh` again.
+    `openPRs.<PR>.headSha`, keeping the value it replaces as the old tip for Rebases when open PRs
+    are above it), then start `ci-wait.sh` again.
   - ESCALATE with a scoped defect tied to the diff: append a `## Rework N` with the failing check, set the
     task `in_review → rework`, relaunch the implementer. The fix reaches the PR only through a
     tech-lead update push (Batch gate); restart babysitting from that push, on the pushed head.

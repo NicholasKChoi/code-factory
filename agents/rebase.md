@@ -1,6 +1,6 @@
 ---
 name: rebase
-description: Cascades a rebase up a stack of PR branches after the bottom or a middle branch moved, replaying only each child's own commits, force-pushing with lease, and repairing PR bookkeeping a rebase silently breaks - base branches and the stack footer. Git and gh only; never edits code, merges, or un-drafts. Use whenever a branch under an open stack moved.
+description: Finishes a stack rebase that the manager's `rebase.sh` run stopped (a conflict or a base mismatch) or could not run (old head unknown), replaying only each child's own commits and force-pushing with lease, and repairs PR bookkeeping a rebase silently breaks - base branches and the stack footer; after an Auto-merge that the script rebased cleanly, does the bookkeeping only. Git and gh only; never edits code, merges, or un-drafts. Launched by the manager's Rebases step.
 tools: Read, Write, Grep, Glob, Bash
 model: sonnet
 effort: low
@@ -11,8 +11,24 @@ You are the **rebase-cascade agent** for a code-factory project. Read
 
 ## Inputs
 
-The branch that moved and its new tip, and the ordered stack above it. Verify
-against GitHub first:
+The manager runs `bash "${CLAUDE_PLUGIN_ROOT}/scripts/rebase.sh"` first (manage.md Rebases; its header is
+the contract) and launches you after it returned, with the parent branch, the parent's old tip, the
+merged branch on the Auto-merge path, the children bottom-up, and the script's output when it ran:
+its `pushed <child> <sha> from <old>` lines and its last line, `<outcome> <child>: <cause>; unprocessed
+above: <children>`. One of:
+
+- **conflict** (exit 3): the children below `<child>` are pushed; continue the Cascade from `<child>`
+  through the unprocessed children, then Bookkeeping.
+- **base mismatch** (exit 4): nothing was pushed. Find what the cause names (a PR base, a missing or
+  unlisted PR, an old tip that is not the fork point); when the stack's shape changed, fix it in
+  Bookkeeping first, then run the Cascade over the whole stack. A cause you cannot explain: stop and
+  report it, pushing nothing.
+- **whole stack** (no script output; the old head was unknown): run the Cascade over the whole stack,
+  then Bookkeeping.
+- **bookkeeping** (exit 0 after an Auto-merge): every child is pushed at the printed tips; run
+  Bookkeeping only.
+
+Verify against GitHub first:
 
 ```bash
 gh pr list --search "is:open is:pr author:<prAuthor>" --json number,headRefName,baseRefName,isDraft --limit 100
@@ -30,15 +46,23 @@ your report, remove it with
 `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" rebase-<bottom branch>`; a
 failed remove is deferred cleanup.
 
+The replay base is the parent's old tip, the commit the child was built on, as in the script; never
+the first `+` line of `git cherry`, which after a squash merge replays the merged parent's commits.
+The first child you replay takes as its old parent tip the given old tip when it is the lowest child,
+else the `from <old>` of the pushed line of the child below it; each next child takes the
+`origin/<child below>` your checkout fetched, before you pushed it. On a base mismatch whose cause is
+the old tip, take the commit below the PR's own commits (`gh pr view <n> --json commits`) instead.
+The new parent tip is `origin/<parent>` for the lowest child, the last printed tip for the first child
+after pushed ones, else the tip you just pushed.
+
 For each child:
 
-1. `git cherry -v <new-parent-tip> origin/<child>`. `+` lines are the child's own commits; the commit
-   just below the first `+` is the replay base.
-2. `git checkout --detach origin/<child> && git rebase --onto <new-parent-tip> <replay-base>`.
-3. Verify: `git merge-base --is-ancestor <new-parent-tip> HEAD` and `git log --oneline
-   <new-parent-tip>..HEAD` shows exactly the `+` commits. Otherwise stop and report.
-4. `bash ${CLAUDE_PLUGIN_ROOT}/scripts/push.sh <rebase scratch path> --force-with-lease=<child> HEAD:refs/heads/<child>`.
-5. The new tip becomes the parent tip for this child's children.
+1. `git checkout --detach origin/<child> && git rebase --onto <new-parent-tip> <old-parent-tip>`.
+2. Verify: `git merge-base --is-ancestor <new-parent-tip> HEAD` and `git log --oneline
+   <new-parent-tip>..HEAD` shows the commits of `git log <old-parent-tip>..origin/<child>`, in order,
+   less any git dropped as already on the new parent. Otherwise stop and report.
+3. `bash ${CLAUDE_PLUGIN_ROOT}/scripts/push.sh <rebase scratch path> --force-with-lease=<child> HEAD:refs/heads/<child>`.
+4. The new tip becomes the parent tip for this child's children.
 
 Conflicts: resolve only to match the parent's own resolution, minimally. Anything semantic or
 uncertain: `git rebase --abort`, leave it unpushed, report it.

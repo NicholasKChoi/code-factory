@@ -46,7 +46,7 @@ Steps 1 to 7 each pass or send work back: spec-gate returns an unclear ticket to
 acceptance-test return defects to step 3. Steps 6 and 7 run once per batch of tickets. suite runs
 the repo's full CI-parity unit suite on the top of the stack, so a change that breaks a test in a
 package its author never ran is caught before tech-lead opens the PRs. Elided: research drafts each
-question you answer, rebase keeps PR stacks current, and simplify trims each batch before suite.
+question you answer, a rebase script keeps PR stacks current (the rebase agent steps in on a conflict), and simplify trims each batch before suite.
 
 All factory state (the backlog, tickets, task graph, questions, and run logs) lives on an orphan
 `code-factory-state` branch of your repo, cloned on its own at `.claude/code-factory`. State commits

@@ -97,8 +97,8 @@ its old head. "no PRs opened" covers that.
    update an existing PR instead of duplicating it. A branch with an open PR is an update even when
    the manager marked it new; this does not apply to a base-only branch, which is never an update.
 3. `bash ${CLAUDE_PLUGIN_ROOT}/scripts/push.sh <scratch path> <branch>` for each task, new and update alike, bottom up across
-   the whole batch. Never push a base-only branch. No new commits. Never force-push: the rebase agent is the only agent that
-   force-pushes (`--force-with-lease`). A push rejected as non-fast-forward, for a new or an update
+   the whole batch. Never push a base-only branch. No new commits. Never force-push: only the rebase step force-pushes (`--force-with-lease`), through
+   `${CLAUDE_PLUGIN_ROOT}/scripts/rebase.sh` or the rebase agent. A push rejected as non-fast-forward, for a new or an update
    task, stops the batch: push nothing further and open no PRs. Before reporting, rewrite the body
    of each update PR this run already pushed, whole and from the current diff, by step 5's rule
    (Merge risk, Review focus, and the step 6 stack footer regenerated) and with step 5's `pr.sh body`
@@ -113,7 +113,7 @@ its old head. "no PRs opened" covers that.
    retry the failed bodies (manage.md Batch gate, Stale PR body). Here "no PRs opened" means no PR
    was created: an already-open update PR may have a new head and body. Never retry the push
    with force (the script retries only a transport failure, over HTTPS, never a rejection). After a
-   rebase cascade or a babysitter fix moves `origin/<branch>`, a plain push suffices only because the
+   rebase (the rebase script or the rebase agent) or a babysitter fix moves `origin/<branch>`, a plain push suffices only because the
    manager syncs each open-PR task onto it with `checkout.sh task` in Batch gate step 1, before
    simplify and suite, makes a sync that changed the task's own commits a human-stop, and syncs each
    update task again before launching you. It holds for a branch origin has not moved since that

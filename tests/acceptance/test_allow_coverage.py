@@ -126,7 +126,7 @@ class AllowCoverageTest(ScratchCase):
     def printed(self, *flags):
         return parse_rules(self.s.run("scripts/allow.sh", *flags, self.s.code, check=True).stdout)
 
-    def test_base_rules_cover_the_prompt_scripts_and_push_needs_with_prs(self):
+    def test_base_rules_cover_the_prompt_scripts_and_push_and_rebase_need_with_prs(self):
         base, prs = self.printed(), self.printed("--with-prs")
         calls = collect_calls(
             "bash ${CLAUDE_PLUGIN_ROOT}/scripts/next.sh\n"
@@ -141,6 +141,9 @@ class AllowCoverageTest(ScratchCase):
         push = collect_calls("bash ${CLAUDE_PLUGIN_ROOT}/scripts/push.sh -u feature")
         self.assertEqual(len(problems(push, base, {})), 1)
         self.assertEqual(problems(push, prs, {}), [])
+        rebase = collect_calls('bash "${CLAUDE_PLUGIN_ROOT}/scripts/rebase.sh" "$PROJECT_DIR" a 1234567 b')
+        self.assertEqual(len(problems(rebase, base, {})), 1)
+        self.assertEqual(problems(rebase, prs, {}), [])
 
     def test_question_bot_is_allowed_for_start_only(self):
         rules = self.rules()

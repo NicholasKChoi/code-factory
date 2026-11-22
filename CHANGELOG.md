@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- When a branch under an open PR stack moves, the manager now runs `scripts/rebase.sh` instead of launching
+  the rebase agent: it checks the whole stack (PR bases, unlisted PRs, the old tip as the fork point) before
+  any push, then replays, verifies, and force-pushes with lease each child bottom-up, stopping at the first
+  failure with a distinct exit code for a conflict, a base mismatch, or any other failure. The rebase agent
+  now runs only on a conflict or base mismatch, when the old head is unknown, and for PR bookkeeping after an
+  auto-merge. `allow.sh --with-prs` adds the `rebase.sh` rule.
 - `drive-loop.sh` runs each pass with `--strict-mcp-config` and every other enabled plugin disabled, cutting a headless session's starting context from about 42k to 27k tokens per model call.
 - A change that needs an exception to a rule stated in other files now has to design the exception out or
   move its decision into a tested script before writing a prose exception (ticket agent Write); spec-gate
