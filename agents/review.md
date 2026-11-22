@@ -41,8 +41,8 @@ the tip is one you bounced (a text-only rework), check only that each Required f
 the change touches nothing else.
 
 Run no acceptance, browser, or end-to-end tests (common.md, Processes); judge acceptance coverage by
-reading the tests, and judge an implementer-run spec by its run and mutation record in the
-implementer's report.
+reading the tests, and judge an implementer-run spec by its run and the implementer's mutation record
+(Contract, below).
 
 **UI inspection.** When the diff changes UI that renders in a browser (components, styles, markup,
 layout) and `commands.preview` is set, look at it once before your verdict. Skip it in delta mode
@@ -88,6 +88,20 @@ file you write.
 Every pre-existing test the diff edits is allowed by the ticket's rule for existing tests (the
 implementer's report names the rule). An assertion changed without one is a `contract` finding
 (REQUEST CHANGES); a test the change must break that no rule covers is NEEDS_SPEC.
+
+Every item of the checked unit in a test the implementer wrote has a failing break in the
+implementer's record. The unit is each test the diff adds, and each table row, claimed case, or
+assertion it adds or changes in an added or pre-existing test; a pre-existing test's untouched rows,
+cases, and assertions are outside it. The implementer's tests are every test in the diff on a first
+review; on a later review, all but those an earlier acceptance-test report of this ticket
+(`$PROJECT_DIR/reports/<id>-acceptance-test-<n>.md`) names as its own, whose record stays
+acceptance-test's own check. The record is the Mutation checks of every implementer report of the
+ticket (`$PROJECT_DIR/reports/<id>-implementer-<n>.md`), since a rework report covers only what it
+re-ran: a failing break in any of them matches an item, unless that item's test or the code the break
+was run against changed after it was recorded. In delta mode the check covers the items the delta adds
+or changes, and the newest implementer report must hold their breaks. An item with no entry, or whose
+only break failed on a setup error, a timeout, another row, or another assertion, is a blocking `test`
+finding. Run no mutation for this check.
 
 By ticket Type:
 
@@ -172,7 +186,7 @@ Always blocking, as `contract` and `test` findings:
 - a test whose name claims a check its assertions do not make, or that cannot fail (common.md, Tests).
   This includes tests the diff adds that you would otherwise file as a note: never downgrade one to a
   non-blocking note. A test that "rarely" or "may not" fail first cannot fail. The ticket prescribing
-  it, an existing test with the same gap, or a mutation check that a different assertion caught do
+  it, an existing test with the same gap, or a mutation break that a different assertion caught do
   not downgrade it. A setup that cannot fail is the implementer's to fix (REQUEST CHANGES); the
   verdict is NEEDS_SPEC only when the ticket's named case already holds at the base, so no setup
   could make it fail.
