@@ -126,6 +126,6 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-126 | ticket agent searches tests that pin a whole set | none | none | | standard | | | eng-126-ticket-existing-tests-set-members | 998f2d6464f85f5c97b3482dc58421078e1a386e | in_review | | 185 | tickets/ENG-126-ticket-existing-tests-set-members.md |
 | ENG-128 | question-bot.sh start reports unreachable service and honors questionBot manual | none | none | | high | | | | | needs_spec | | | tickets/ENG-128-question-bot-start-unreachable-and-manual.md |
 | ENG-123 | rebase.sh cascades open PRs; rebase agent only on conflict | none | none | | high | | | | | needs_spec | | | tickets/ENG-123-rebase-script-agent-on-conflict.md |
-| ENG-125 | Mutation checks run in a scratch checkout | none | none | | standard | ENG-124 | | | | spec_ready | | | tickets/ENG-125-mutation-checks-in-scratch-checkout.md |
+| ENG-125 | Mutation checks run in a scratch checkout | none | none | | standard | ENG-124 | | eng-125-mutation-checks-in-scratch-checkout | 413a26677cf1cbf101e09c403ddaba6ec7cc8f52 | integrated | | 186 | tickets/ENG-125-mutation-checks-in-scratch-checkout.md |
 | ENG-127 | Rule exceptions designed out or moved into a script | none | none | | standard | ENG-126 | | | | spec_ready | | | tickets/ENG-127-rule-exceptions-designed-out-or-scripted.md |
 | ENG-129 | Mutation record keyed by break | none | none | | standard | ENG-125 | | | | needs_spec | | | tickets/ENG-129-mutation-record-keyed-by-break.md |
