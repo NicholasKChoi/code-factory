@@ -7,7 +7,7 @@ import unittest
 from fixture import PLUGIN_ROOT, ScratchCase
 
 
-class StaleBotCase(ScratchCase):
+class BotCase(ScratchCase):
     with_state = False
 
     def setUp(self):
@@ -42,9 +42,9 @@ class StaleBotCase(ScratchCase):
         self.plugin = plugin
         self.addCleanup(self.stop)
 
-    def script(self, *args):
+    def script(self, *args, cwd=None):
         return subprocess.run(["bash", os.path.join(self.plugin, "scripts", "question-bot.sh"), *args],
-                              env=self.env, capture_output=True, text=True, timeout=120)
+                              cwd=cwd, env=self.env, capture_output=True, text=True, timeout=120)
 
     def stop(self):
         self.script("stop")
@@ -59,6 +59,8 @@ class StaleBotCase(ScratchCase):
         self.s.git("add", ".")
         self.s.git("commit", "-q", "-m", "plugin")
 
+
+class StaleBotCase(BotCase):
     def test_restarts_after_bot_change(self):
         self.install_in_repo()
         self.assertIn("started", self.start())

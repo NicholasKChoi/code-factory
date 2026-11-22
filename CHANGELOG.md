@@ -60,6 +60,12 @@
   add, and every row, case, or assertion they add or change, must match a failing break before they
   report. Review checks each such item in the implementer's tests against the implementer's reports and
   files a blocking `test` finding for one with no failing break.
+- `question-bot.sh start` (and `forget` while boards remain) exits 4 with a `normal-shell:` line and the
+  `systemctl --user restart` command when the systemd service is installed but this session cannot reach
+  the user manager, instead of failing with exit 1 or starting a second, session-bound copy; the manager
+  puts that command under Needs you instead of logging an `issue:`. New `PROJECT.md` field `questionBot`
+  (`auto` or `manual`, migration 010 adds `auto`): with `manual` the manager's
+  `start --respect-manual` registers and starts nothing.
 - `drive-loop.sh` runs each pass with `--strict-mcp-config` and every other enabled plugin disabled, cutting a headless session's starting context from about 42k to 27k tokens per model call.
 - A change that needs an exception to a rule stated in other files now has to design the exception out or
   move its decision into a tested script before writing a prose exception (ticket agent Write); spec-gate

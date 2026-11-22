@@ -344,7 +344,10 @@ the rest as stated defaults or proposing a smaller milestone.
    ```
 
 3. Set `questionBoard: true` in the project's `PROJECT.md` (starting a project does this
-   when `discord.env` exists). Every mode but `status` then starts the bot itself with `scripts/question-bot.sh start <board>`. On first start it installs
+   when `discord.env` exists). Every mode but `status` then starts the bot itself with
+   `scripts/question-bot.sh start --respect-manual <board>`, unless `PROJECT.md` sets
+   `questionBot: manual` (default `auto`): then the manager never starts it, and you run the bot
+   yourself (`start <board>` without the option, or the service below). On first start it installs
    discord.py into `~/.local/share/code-factory/bot-venv`. One background process serves every
    registered board and restarts itself if it exits.
 
@@ -370,7 +373,10 @@ the rest as stated defaults or proposing a smaller milestone.
 
    systemd then restarts the bot if it exits. `question-bot.sh start` from a manager session
    restarts the service when the board set or the committed `bot/` code changes instead of starting a
-   second copy; a sandboxed session that cannot reach systemd prints the `systemctl --user restart code-factory-bot` to run.
+   second copy. A sandboxed session that cannot reach the systemd user manager starts nothing and exits
+   4 with a `normal-shell:` line, then `systemctl --user restart code-factory-bot.service` to run from a
+   shell outside Claude Code (`forget` does the same while other boards remain); the manager puts that
+   command under Needs you, as a handoff item in a drive pass.
    Rerun `install-service` after moving the plugin or changing where `claude` is installed: the
    unit names the plugin path and keeps the installing shell's `PATH`, which the drive loops need.
 
