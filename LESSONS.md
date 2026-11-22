@@ -26,3 +26,13 @@
   Why: ENG-005 Rework 2 and ENG-050 Rework 2 each passed locally on git 2.43 and failed on the CI runner.
   Paths: tests/acceptance/**
   Retire when: CI and the sandbox run the same git version, or CI also runs the suite on git 2.43.
+
+- State that two processes must agree on (a lock, a pid or signature file, a request or heartbeat file)
+  lives under the per-user state dir (`${XDG_STATE_HOME:-$HOME/.local/state}/code-factory`, empty
+  XDG_STATE_HOME treated as unset), never under TMPDIR, which differs between sandboxed sessions, the
+  owner's shell, and the systemd bot. A test of it runs two processes with different TMPDIRs.
+  Why: ENG-111 (board lock beside TMPDIR) and ENG-112 (serve.sh pid dir from TMPDIR) each let two sessions
+  miss each other's state; ENG-114 followed.
+  Paths: scripts/**, bot/**
+  Retire when: an acceptance test fails on any `TMPDIR` or `gettempdir` use in scripts/ and bot/ outside a
+  per-process `mktemp`.

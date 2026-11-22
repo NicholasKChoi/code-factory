@@ -54,3 +54,13 @@ none
 - Underspecified: the `Invariants` field omitted "State upgrades are never skipped" (`templates/**` via `templates/ticket.md`) and "No owner answer is lost" (`bot/**` via `bot/tests/test_ticket_lint.py`), so the ticket failed the rule it adds; the Invariants field was written without re-running the Paths match over every Scope path.
 - Changed: both entries listed with their read-only reason; Scope item 1 states substring matching is intended; added criteria for a mixed case (one entry named in another case, one missing) and for this ticket linting clean under the new rule.
 - No branch work exists yet; nothing to keep or discard.
+
+## Rework 1 - 2026-11-21 (review)
+
+Review (reports/ENG-121-review-6.md) passed tip 91ecab45de1185947008d9eb2b622529bb28326c except for one finding; the production change is correct.
+
+Findings:
+- `tests/acceptance/test_ticket_lint_invariants.py:104-132`: the three new tests repeat one two-entry Scope setup and differ only in the `Invariants` value and the expected missing entries.
+
+Required fixes:
+- [x] Fold the three tests into one `subTest` table (a `MISSING_CASES` constant beside `GLOB_CASES`) with rows `(scope, inv, missing titles)`, the six rows and per-row assertions listed in the review report. Every recorded mutation must still fail at least one row; re-run the mutation checks.
