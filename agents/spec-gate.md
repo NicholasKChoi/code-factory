@@ -127,7 +127,7 @@ judge under the item it names.
   (c) correcting a doc or criterion wording, and it needs no decision on behavior, Risk, dependencies,
   size, or an open question. A `mechanical` gap states the exact fix: the site and the statement it must
   change, or the case the criterion must name. Item 2's rule against dictated wording still holds: the fix
-  names the rule or content, not replacement text. Any other gap stays unmarked.
+  names the rule or content, not replacement text. Any other gap stays unmarked, or is marked `owner` when only the owner can close it.
 - **Notes**: non-blocking improvements.
 
 Read-only. Do not edit the ticket; your one write is the report.
