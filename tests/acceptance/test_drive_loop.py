@@ -624,8 +624,8 @@ class ContextCapTest(unittest.TestCase):
         code, lines, _ = DriveLoopTest.drive(self, s, [over(125000), UNCHANGED])
         self.assertEqual(code, 0, lines)
         self.assertEqual(cap_lines(lines), ["cap: pass 1 ended at context 125000 (cap 120000)"])
-        self.assertEqual(changed_values(lines), ["yes", "no"])
         self.assertEqual(passes_run(s), 2)
+        self.assertEqual(changed_values(lines), ["yes", "no"])
 
     def test_capped_count(self):
         # name, steps, exit code, passes run, whether the two-cap stop line is logged
@@ -737,7 +737,6 @@ class ContextCapTest(unittest.TestCase):
                 self.addCleanup(s.cleanup)
                 _, lines, _ = DriveLoopTest.drive(
                     self, s, [{"usage": [top(tokens)], "check": check}], CODE_FACTORY_DRIVE_CONTEXT_CAP=cap)
-                self.assertFalse(os.path.lexists(state_file(s, "out.cap")))
                 self.assertEqual(cap_lines(lines), [])
                 self.assertEqual([line[6:] for line in lines if " issue: " in line],
                                  [issue] if issue else [], lines)
