@@ -60,7 +60,6 @@
   add, and every row, case, or assertion they add or change, must match a failing break before they
   report. Review checks each such item in the implementer's tests against the implementer's reports and
   files a blocking `test` finding for one with no failing break.
-
 - `drive-loop.sh` runs each pass with `--strict-mcp-config` and every other enabled plugin disabled, cutting a headless session's starting context from about 42k to 27k tokens per model call.
 - A change that needs an exception to a rule stated in other files now has to design the exception out or
   move its decision into a tested script before writing a prose exception (ticket agent Write); spec-gate
