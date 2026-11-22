@@ -76,3 +76,10 @@ none
 - Underspecified: the manager's exit 4 handling was prompt text no test could fail (high-risk hotspot); `forget` reaches the `start` function, so its exit code changes too, but Scope called it unchanged; whether the board stays registered on exit 4 was unstated; the usage range already prints a code line.
 - Changed: exit 4 prints a `normal-shell:` line before the restart command (tested), manage.md maps that line to Needs you and drops the new Handoffs kind for the existing `normal-shell:` one; `forget` inherits exit 4 (new criterion, header and guide updated); the board stays registered; the usage output must be exactly the header comment; Context cut to three sentences, with no pointer to a report; Invariants names every entry whose Paths match Scope.
 - No branch work exists yet.
+
+## Rework 1 - 2026-11-22 (rebase)
+
+PR #190 conflicts with main after a sibling PR merged (CHANGELOG.md, commands/manage.md). No defect in this task's own diff; every earlier gate passed tip 355914977cf691df0b83e145a696fdd5b36f9126.
+
+### Required fixes
+- [x] Rebase the branch onto origin/main, resolving the CHANGELOG.md and commands/manage.md conflicts so both sides' entries and text stay; change nothing else.

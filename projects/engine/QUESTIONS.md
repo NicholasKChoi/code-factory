@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q143
+next: Q144
 
 ## Q140: ENG-118 follow-ups: 1 item (bot/run.py cancellation race)
 kind: decision
@@ -78,24 +78,15 @@ ENG-118 left one follow-up in BACKLOG.md: bot/run.py request loop could leave a 
 
 ### Answer
 
-## Q141: PR #190 (ENG-128) has merge conflicts; rebase it onto main
+## Q143: Push rebased branches for PR #190 and #191 (force-with-lease)
 kind: handoff
-blocks: ENG-128 (question-bot.sh start reports unreachable service and honor…)
-options: A) Done: rebased and pushed | B) Not now
-recommendation: A: rebase the branch onto origin/main, resolve CHANGELOG, push, then the next pass merges it
+blocks: ENG-128 (question-bot.sh start reports unreachable service and honor…), ENG-129 (Mutation record keyed by break)
+options: A) Done: pushed | B) Not now
+recommendation: A: from a normal shell run git -C <checkout> push --force-with-lease=<branch>:<old tip> origin HEAD:<branch> in each checkout
+thread: 1574104161589665962
 
-PR #190 (ENG-128) passed every gate and CI but could not auto-merge: it conflicts with main after #189 merged (CHANGELOG.md, commands/manage.md).
-- Needs a rebase onto main and a push; the next drive pass does not do this itself.
-
-### Answer
-
-## Q142: PR #191 (ENG-129) has merge conflicts; rebase it onto main
-kind: handoff
-blocks: ENG-129 (Mutation record keyed by break)
-options: A) Done: rebased and pushed | B) Not now
-recommendation: A: rebase the branch onto origin/main, resolve CHANGELOG, push, then the next pass merges it
-
-PR #191 (ENG-129) passed every gate and CI but could not auto-merge: it conflicts with main after #189 merged (CHANGELOG.md, commands/manage.md).
-- Needs a rebase onto main and a push; the next drive pass does not do this itself.
+PRs #190 (ENG-128) and #191 (ENG-129) passed every gate on their rebased tips but the push of the rebase was denied, so both still conflict with main.
+- ENG-128 tip f374c61, lease 3559149; ENG-129 tip 871cd97, lease 471aacf; checkouts under .claude/code-factory/worktrees/.
+- Next drive pass cannot move them until the push is done; other tickets proceed.
 
 ### Answer

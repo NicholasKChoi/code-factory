@@ -74,3 +74,10 @@ Review tip passed by no earlier gate. Findings (reports/ENG-129-review-8.md):
     add, and every row, case, or assertion they add or change, must match a failing break before they
     report. Review checks each such item in the implementer's tests against the implementer's reports and
     files a blocking `test` finding for one with no failing break."
+
+## Rework 2 - 2026-11-22 (rebase)
+
+PR #191 conflicts with main after a sibling PR merged (CHANGELOG.md, commands/manage.md). No defect in this task's own diff; every earlier gate passed tip 471aacf973a9957474cc4242e29c7c1e561c3adb.
+
+### Required fixes
+- [ ] Rebase the branch onto origin/main, resolving the CHANGELOG.md and commands/manage.md conflicts so both sides' entries and text stay; change nothing else.
