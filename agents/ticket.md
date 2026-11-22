@@ -134,7 +134,11 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
   against the code it builds.
 - Search the unit and acceptance tests for what the change alters (a default, a testid, storage key,
   exported function, route, message, or layout or size property) and for behavior they assert is
-  absent that the change adds. When a test depends on it, Scope states a rule for existing tests
+  absent that the change adds. When the change adds a member to a set (a key of an exported object, a
+  method in an `Allow` list, a control in a row, an enum value, a list a response returns), also search
+  for the set's name and its siblings: a test that pins the whole set (`toEqual` on a list, a
+  `Record<keyof ...>`, a count, an ordered id list) never names the new member but depends on the
+  change. When a test depends on it, Scope states a rule for existing tests
   instead of listing them, because a sibling ticket may add more first: a test of the changed
   behavior gets the new expected value; any other test keeps its expected value and pins the old
   setting in its setup. Scope may name the tests the search found, marked as examples. Write that

@@ -46,9 +46,10 @@ judge under the item it names.
    over code, including one that asserts code is removed, is a gap: removal is proven by a test or
    the typecheck, and a search is only for doc and comment wording (ticket agent, Write).
    When the change alters something tests may depend on (a default, a testid, storage key, exported
-   function, route, message, or layout or size property, or behavior they assert is absent), search
-   the unit and acceptance tests for it yourself. A test that depends on it and is not covered by
-   Scope's rule for existing tests (ticket agent, Write) is a gap; so is a claim that existing tests
+   function, route, message, or layout or size property, or behavior they assert is absent, or a
+   member the change adds to a set, where a test that pins the whole set depends on it), search
+   the unit and acceptance tests for it yourself, for a set by the set's name and its siblings. A test
+   that depends on it and is not covered by Scope's rule for existing tests (ticket agent, Write) is a gap; so is a claim that existing tests
    are unaffected when one depends on the change, and a list of today's tests in place of the rule.
    A criterion that pins a number or list that goes stale (a match count, a line number, a
    hand-computed simulation output, a closed list of exports, tests, or files) is a gap; propose the
