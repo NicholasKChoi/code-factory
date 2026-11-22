@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q134
+next: Q135
 
 ## Q127: Kill leaked test http.server PID 9255
 kind: handoff
@@ -112,5 +112,19 @@ thread: 1573834804116590662
 The question bot runs as a systemd service this session cannot restart, so it may run stale bot/ code.
 - Run in a normal shell: systemctl --user restart code-factory-bot.service
 - Nothing else waits on it; the board keeps working meanwhile.
+
+### Answer
+
+## Q134: ENG-117 follow-ups: 2 items
+kind: decision
+blocks: none
+options: A) Keep defects only: tag the bash 4 item standalone bug, drop the doc nit | B) Triage each: one question per item later | C) Drop all
+recommendation: A: one real defect, one wording nit
+priority: low
+thread: 1573880608277397514
+
+ENG-117 left two follow-ups in BACKLOG.md.
+- lock.sh wait needs bash 5 (EPOCHREALTIME); on bash 4 it exits 1 and never acquires. Defect, recommend standalone bug.
+- docs/guide.md ~317 says every manager mode files owner questions on the board; untrue for retro and the lock.sh wait offer. Nit (wording), recommend drop.
 
 ### Answer
