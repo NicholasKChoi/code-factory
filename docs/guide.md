@@ -398,9 +398,9 @@ From a terminal session, `/code-factory:file [<slug>] <bug|chore|docs> <summary>
 `BACKLOG.md` item, and `/code-factory:drive [<slug>]` asks for a drive. Both run `scripts/control.py`
 and commit nothing. `drive` is refused while an interactive manager holds the project. A drive request
 needs the question bot, which reads it and starts the drive. When no bot serves the project yet, the
-command starts the bot once if the project has a `QUESTIONS.md` and `PROJECT.md` does not set
-`questionBot: manual` (then the request waits for the bot you run), and otherwise shows how to run the
-drive from a normal shell.
+command starts the bot once if the project has a `QUESTIONS.md`, unless `PROJECT.md` sets
+`questionBot: manual`: then it starts nothing and the request waits for the bot you run. Without a
+`QUESTIONS.md`, or when the start fails, it shows how to run the drive from a normal shell.
 
 Each thread name starts with the project's slug. When the manager deletes an answered item from the
 board, the bot posts "Qn is closed" in its thread, archives it, and deletes the thread
