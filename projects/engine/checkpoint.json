@@ -4,14 +4,5 @@
     "lastRun": "2026-11-21",
     "sha": "ea11c29"
   },
-  "lastBaseSha": "f237d266083a78e8e3f16e2ca156d56a44104296",
-  "milestone": {
-    "id": "M3",
-    "step": "1b design approval",
-    "waiting": [
-      "Q135",
-      "Q136",
-      "Q137"
-    ]
-  }
+  "lastBaseSha": "f237d266083a78e8e3f16e2ca156d56a44104296"
 }

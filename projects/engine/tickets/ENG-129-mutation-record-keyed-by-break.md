@@ -5,7 +5,7 @@
 - **Milestone**: none
 - **Priority**: medium
 - **Risk**: standard
-- **Invariants**: Rules agree across agents (`agents/**`, `references/**` match `agents/implementer.md`, `agents/acceptance-test.md`, `agents/review.md`: the unit a mutation check covers and the shape of the mutation record must read the same in both agents that write it and in review, which reads the implementer's)
+- **Invariants**: Rules agree across agents (`agents/**`, `references/**` match `agents/implementer.md`, `agents/acceptance-test.md`, `agents/review.md`: the unit a mutation check covers and the shape of the mutation record must read the same in both agents that write it and in review, which reads the implementer's); Merging stays gated (`agents/**`: the edits add no PR open, un-draft, or merge step); Plugin paths stay portable (`agents/**`: any plugin file the edits name is written as `${CLAUDE_PLUGIN_ROOT}/...`)
 - **Unverified assumptions**: none
 - **LOC estimate**: 25 (prose only: `agents/implementer.md` Unit tests and Report back, `agents/acceptance-test.md` Run and Report back, `agents/review.md` test checks, `CHANGELOG.md`)
 - **Depends on**: ENG-125
@@ -58,5 +58,5 @@ none
 ## Re-spec 2 - 2026-11-21
 
 - Underspecified: review's check did not say which implementer report is the record, so after a rework (whose report covers only what it re-ran) a test from the first run had no entry in the latest report.
-- Changed: the record is every implementer report of the ticket; any failing break matches unless the item's test or the broken code changed after it; in delta mode the newest report holds the delta's breaks. Scope's review bullet and criterion 3 updated.
+- Changed: the record is every implementer report of the ticket; any failing break matches unless the item's test or the broken code changed after it; in delta mode the newest report holds the delta's breaks. Scope's review bullet and criterion 3 updated. Invariants now also names Merging stays gated and Plugin paths stay portable (their Paths match `agents/**`).
 - No branch work exists yet; nothing to keep or discard.

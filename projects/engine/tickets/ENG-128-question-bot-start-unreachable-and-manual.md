@@ -5,7 +5,7 @@
 - **Milestone**: none
 - **Priority**: medium
 - **Risk**: high
-- **Invariants**: State upgrades are never skipped (`templates/PROJECT.md` gains a field, so a migration and a `stateVersion` bump ship with it); Rules agree across agents (`commands/manage.md` Question board, Bot and Mode `drive`, Handoffs must agree with the script's new exit code and with `docs/guide.md`)
+- **Invariants**: State upgrades are never skipped (`templates/PROJECT.md` gains a field, so a migration and a `stateVersion` bump ship with it); Rules agree across agents (`commands/manage.md` Question board, Bot and Mode `drive`, Handoffs must agree with the script's new exit code and with `docs/guide.md`); No owner answer is lost (`bot/` is unchanged, but exit 4 leaves the board registered for the owner's restart and a skipped start registers nothing, so no board loses its bot through this change); Merging stays gated (`scripts/question-bot.sh` and `commands/manage.md` gain no `gh pr` call); Plugin paths stay portable (the `commands/manage.md` Bot call keeps `${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh`)
 - **Unverified assumptions**: `systemctl --user show-environment` exits nonzero when the session cannot reach the systemd user manager (a sandboxed Claude Code session) and exits 0 from a normal login shell; with the manager reachable, `systemctl --user is-enabled -q code-factory-bot.service` exits nonzero for an installed but disabled unit and 0 for an enabled one; `systemctl --user restart` on an enabled unit starts the bot, which then logs `logged in as` (the tests replace `systemctl` with a stub on `PATH` that answers by subcommand)
 - **LOC estimate**: 115 (`scripts/question-bot.sh` `start`, its `case` arm, the reachability probe, the `questionBot` reader, and the usage header about 45; `migrations/010-question-bot-mode.sh` about 40; `commands/manage.md` about 15; `templates/PROJECT.md` and `templates/REPO.md` 5; `docs/guide.md` about 10; tests and CHANGELOG excluded)
 - **Depends on**: none
@@ -14,7 +14,7 @@
 
 ## Context
 
-Every manager mode runs `question-bot.sh start`. From a sandboxed session with the systemd service installed, `start` cannot reach the user manager and fails, and each pass logs another `issue:` line (ten across ten passes in the engine project); worse, when the unit file exists but no bot runs, `start` falls through and starts a second, session-bound copy of the bot, because `service()` (`systemctl --user is-enabled`) fails the same way for an unreachable manager and a disabled unit. An owner who keeps the bot off has no setting the manager reads, so one pass started the bot against the owner's choice. Typed Chore by the manager, but it changes a CLI exit code and adds a `PROJECT.md` field the owner sets (see report: Feature needs a milestone, so the type stands until the manager picks Bug or keeps Chore).
+Every manager mode runs `question-bot.sh start`; from a sandboxed session with the systemd service installed, `start` cannot reach the user manager, so each pass logs another `issue:` line (ten across ten passes in the engine project), or, when the unit file exists but no bot runs, falls through and starts a second, session-bound copy, because `service()` (`systemctl --user is-enabled`) fails the same way for an unreachable manager and a disabled unit. An owner who keeps the bot off has no setting the manager reads, so one pass started the bot against the owner's choice. The type stays Chore because a standalone ticket cannot be a Feature, though the change alters a CLI exit code and adds an owner-set `PROJECT.md` field.
 
 ## Scope
 
@@ -74,5 +74,5 @@ none
 ## Re-spec 2 - 2026-11-21
 
 - Underspecified: the manager's exit 4 handling was prompt text no test could fail (high-risk hotspot); `forget` reaches the `start` function, so its exit code changes too, but Scope called it unchanged; whether the board stays registered on exit 4 was unstated; the usage range already prints a code line.
-- Changed: exit 4 prints a `normal-shell:` line before the restart command (tested), manage.md maps that line to Needs you and drops the new Handoffs kind for the existing `normal-shell:` one; `forget` inherits exit 4 (new criterion, header and guide updated); the board stays registered; the usage output must be exactly the header comment.
+- Changed: exit 4 prints a `normal-shell:` line before the restart command (tested), manage.md maps that line to Needs you and drops the new Handoffs kind for the existing `normal-shell:` one; `forget` inherits exit 4 (new criterion, header and guide updated); the board stays registered; the usage output must be exactly the header comment; Context cut to three sentences, with no pointer to a report; Invariants names every entry whose Paths match Scope.
 - No branch work exists yet.
