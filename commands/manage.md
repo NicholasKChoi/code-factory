@@ -610,13 +610,13 @@ Every answer lives in exactly one place, so files stay small and agents never re
   `waiting` with the skip noted.
 - **A backlog triage item**: routed per Backlog intake.
 - **Affects one ticket**: re-spec that ticket with the answer (`code-factory:ticket`, re-spec mode, on
-  `sonnet`: it transcribes a decided answer). The
+  the model Risk and model choice gives a re-spec). The
   ticket author folds it into Scope and Acceptance criteria and deletes the question. Never paste an
   answer into a ticket's Open questions section and leave the body as it was. When the ticket is
   `needs_spec`, first run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" gaps <id>`:
   - It prints a path: that spec-gate report's Gaps are not folded in yet. Pass those Gaps together
-    with the answer in the one re-spec launch, so one re-spec closes both (on `opus`: it resolves
-    gate findings, Risk and model choice). Gaps marked `owner` that the answer does not cover stay
+    with the answer in the one re-spec launch, so one re-spec closes both (model per Risk and
+    model choice: an answer plus only `mechanical` gaps runs on `sonnet`). Gaps marked `owner` that the answer does not cover stay
     open questions.
   - It prints nothing: re-spec with the answer only.
   - It exits non-zero: the gap list is unknown. Log an `issue:` naming the ticket and the exit, and
@@ -832,7 +832,7 @@ Send a task to `needs_spec` instead of rework when any of these hold:
   different gates;
 - the owner changes the design.
 
-Then re-spec it with the findings (a re-spec that follows an owner answer carries what Owner answers,
+Then re-spec it with the findings, on the model Risk and model choice gives (a re-spec that follows an owner answer carries what Owner answers,
 Affects one ticket, says). Log every ticket launch as `ticket <id>: agent <agent id> (<model>)`. When
 this session launched the ticket agent that last wrote or re-specced this ticket, and the re-spec's
 model (Risk and model choice) is that agent's model, continue it with SendMessage, saying it is a
@@ -869,7 +869,7 @@ higher tier.
 | implementer | sonnet | sonnet | opus |
 | review | sonnet | opus | opus |
 | tech-lead | sonnet (reduced check) | sonnet | opus |
-| ticket | sonnet (new; re-spec that only folds in decided answers, design changes, a gate's own wording fixes, or tech-lead test cases), opus (re-spec that must resolve gate findings or rework evidence) | same | same |
+| ticket | sonnet (new; re-spec when every finding in the launch is a decided owner answer, a design change, a tech-lead test case, or a spec-gate gap marked `mechanical`), opus (re-spec when the launch holds anything else: an unmarked or `owner` gap, rework evidence, any other gate finding) | same | same |
 
 tech-lead's column is the batch risk: the highest confirmed risk among batch members, base-only
 branches not counted, as `scripts/batch-risk.sh` prints it (Batch gate step 1).

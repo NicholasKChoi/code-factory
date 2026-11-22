@@ -51,6 +51,7 @@ judge under the item it names.
    the unit and acceptance tests for it yourself, for a set by the set's name and its siblings. A test
    that depends on it and is not covered by Scope's rule for existing tests (ticket agent, Write) is a gap; so is a claim that existing tests
    are unaffected when one depends on the change, and a list of today's tests in place of the rule.
+   Name every such test the search finds in one report, so the ticket is not bounced once per site.
    A criterion that pins a number or list that goes stale (a match count, a line number, a
    hand-computed simulation output, a closed list of exports, tests, or files) is a gap; propose the
    rule or property that replaces it. Inputs and design-doc constants are fine.
@@ -81,7 +82,7 @@ judge under the item it names.
    file) means `high`. An understated risk is a gap.
 11. **Docs.** Every doc the change makes untrue (README, design doc, usage text, code comments at
    the seam) is in Scope and fixed within the ticket. Grep for the names and behaviors the ticket
-   changes; a stale doc left for later is a gap.
+   changes; a stale doc left for later is a gap. Name every stale doc the search finds in one report.
 12. **Input validation.** Input the ticket adds or changes at a trust boundary meets common.md, Input
    validation: past 5 fields or any nesting, Scope uses `schemaLibrary` (or adds it). Scope that
    extends a hand-rolled validator over the threshold is a gap.
@@ -114,13 +115,19 @@ judge under the item it names.
    `exception`) the ticket adds against a rule stated elsewhere, the ticket designs the need out,
    moves the decision into a tested script the prose calls, or lists and edits every statement of the
    rule (search `agents/`, `commands/`, `pipelines/`, `references/`, `docs/`). Otherwise it is a gap:
-   each reader follows only the statement it loads.
+   each reader follows only the statement it loads. Run the search yourself and name every statement the
+   ticket leaves out in one report.
 
 ## Report back
 
 - **Verdict**: READY or NEEDS_SPEC.
 - **Gaps** (NEEDS_SPEC only): each as `section - what is missing - why an implementer would guess -
-  proposed fix`. Mark gaps only the owner can close as `owner`.
+  proposed fix`. Mark gaps only the owner can close as `owner`. Mark a gap `mechanical` when its fix is
+  only (a) adding a site to a list in Scope, (b) adding a criterion for a case Scope already states, or
+  (c) correcting a doc or criterion wording, and it needs no decision on behavior, Risk, dependencies,
+  size, or an open question. A `mechanical` gap states the exact fix: the site and the statement it must
+  change, or the case the criterion must name. Item 2's rule against dictated wording still holds: the fix
+  names the rule or content, not replacement text. Any other gap stays unmarked.
 - **Notes**: non-blocking improvements.
 
 Read-only. Do not edit the ticket; your one write is the report.

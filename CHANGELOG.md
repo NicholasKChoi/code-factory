@@ -3,6 +3,12 @@
 ## Unreleased
 
 - The question bot no longer checks hourly for due discovery scanners and starts no drive for one. Discovery runs at each drive-loop start, so a new issue is picked up at the next loop start; the bot still starts loops at boot, on an answer, and for a drive request.
+- Every ticket, of any risk, now lists every site of the tests, docs, and rule statements its change affects in
+  Scope (the searches behind spec-gate items 2, 11 and 17), and a re-spec searches the whole pattern a finding names
+  one site of. Spec-gate names every missing site in one report and marks a gap `mechanical` when its fix is only a
+  site, a criterion for a case Scope states, or a wording correction; the ticket agent applies such a gap without
+  re-exploring, and a re-spec launch of only decided answers, design changes, test cases, and `mechanical` gaps
+  runs on `sonnet`, any other on `opus`.
 - The allow-coverage test now checks every plugin-script call on a line, not only the first, so the `code-repo.sh`
   call nested in the `ticket-lint.py --spec "$(...)"` lines is covered. `allow.sh` adds a base rule for `code-repo.sh`;
   owners re-run `allow.sh` to get it (`/code-factory:upgrade` reports the missing rule).
