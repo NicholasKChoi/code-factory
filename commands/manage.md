@@ -40,15 +40,17 @@ handoff read `permissions.allow` in `<code repo>/.claude/settings.local.json` an
 `~/.claude/settings.json` (the two files `allow.sh` writes; a committed `.claude/settings.json` is not
 read) for the denied script's current rule: the exact entry `allow.sh` would write for it now, with
 the current `${CLAUDE_PLUGIN_ROOT}` resolved (`Bash(bash <plugin root>/scripts/merge.sh *)`). A rule for
-the same script under another path counts as absent.
+the same script under another path counts as absent, and so does a settings file that is missing or
+cannot be read.
 
 - Current rule absent from both: the handoff gives the `allow.sh` command with the flag that adds that
-  script (none for the base group, `--with-prs` for `pr.sh`, `push.sh`, and `rebase.sh`,
-  `--with-merge` for `merge.sh`): `bash "${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh" [flag]
+  script (none for the base group, `--with-run` for `run.sh` and `serve.sh start`, `--with-prs` for
+  `pr.sh`, `push.sh`, and `rebase.sh`, `--with-merge` for `merge.sh`): `bash "${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh" [flag]
   "$(git rev-parse --show-toplevel)"` (`init.md` Permissions).
 - Current rule present: the handoff contains no `allow.sh` command. It says the rule exists and the
   call was denied anyway (the call's shape or the classifier), names the denied call as written, and
-  asks the owner to approve that call or report it.
+  asks the owner to report it or run the call by hand, since a headless pass has no way to get a call
+  approved.
 
 ## Load state
 
