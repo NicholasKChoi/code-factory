@@ -74,30 +74,7 @@ timeout, another row, or another assertion), then reset the break. Break the lin
 break in code it never reaches proves nothing. A test, row, or claimed case that still passes is
 rewritten or deleted; an assertion no break can fail is deleted. When a criterion or a test's name
 states a choice, one break is the rejected alternative as a working implementation (common.md,
-Tests). A mutation check never edits the task checkout; run the breaks in a scratch checkout named
-`mutate-<id>`, in these steps:
-
-1. Before creating the scratch, record the task checkout's state: `git status --porcelain
-   --untracked-files=all` and `git diff --binary HEAD | git hash-object --stdin`. Status alone misses a
-   further edit to a file already listed as modified, so take both.
-2. Create the scratch as `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" mutate-<id> <branch> <branch>`
-   (add the dependency branch when stacked). For every path the step 1 listing names, make the scratch
-   hold the task checkout's version: copy in modified, added, and untracked files, delete deleted files,
-   and for a rename delete the old path and copy the new one. Commit that state in the scratch with
-   explicit paths (never `-A`). The commit stays in the scratch and is never fetched back.
-3. Provision the scratch with the repo's own dependency install (the package manager's lockfile install,
-   plus anything `REPO.md` `## Tooling gaps` names), `commands.codegen` when set so gitignored generated
-   files the tests need exist, and `commands.acceptanceSetup` when set and an acceptance spec is under
-   check. Run every command in the scratch through `run.sh <scratch>`. Never link to, point at, or write
-   into the task checkout's installed dependencies. A non-zero `scratch` exit, or dependencies or a
-   harness that cannot be provisioned there, is `blocked` with the script's message or the failing
-   command and its output; never fall back to the task checkout.
-4. For each break: make it in the scratch, run the test, confirm it fails on its own check, then reset
-   the file (`git checkout -- <file>`, then `git diff --exit-code`) before the next break, so breaks
-   never stack.
-5. Remove the scratch with `checkout.sh remove "$PROJECT_DIR" mutate-<id>` (a failed remove is deferred
-   cleanup), then take the step 1 record again in the task checkout and confirm both parts are
-   identical.
+Tests). Run the breaks in the `mutate-<id>` scratch, never in the task checkout (common.md, Tests).
 
 The mutation rule and the Bug regression-at-base paragraph below apply to an acceptance spec file you
 added or edited, the same as to a unit test. Run one with `commands.acceptanceSetup` first when set,
