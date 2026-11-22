@@ -412,8 +412,9 @@ question. Once the cause is confirmed it writes the fix ticket from the RCA.
 To keep a project moving without a terminal, add `driveOnAnswer: true`. Each answer, and each bot start, then starts
 `scripts/drive-loop.sh` (a boot start waits the same one-minute debounce before its first pass), which
 runs fresh headless Sonnet `drive once` passes until one changes
-nothing (manage.md, Fresh-session loop). Each pass loads only code-factory: no MCP servers or
-claude.ai connectors, and every other plugin disabled for that session. A pass also stops at a context
+nothing (manage.md, Fresh-session loop). Each pass loads only code-factory and Claude Code's builtin
+plugins: no MCP servers or claude.ai connectors, and every other plugin disabled for that session. A
+pass also stops at a context
 cap, `120000` tokens by default (`CODE_FACTORY_DRIVE_CONTEXT_CAP`, `0` turns it off): before each
 new unit of work it checks its context, and once over the cap it ends cleanly at that checkpoint and
 the next pass resumes from the files. Such a pass counts as changed, and two in a row that change
