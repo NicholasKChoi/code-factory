@@ -77,19 +77,6 @@ A stray python3 http.server (PID 9255, port 56017, cwd a deleted /tmp/cf-accepta
 
 ### Answer
 
-## Q130: Restore the Load state sentence on #170 (ENG-117), or accept it as is?
-kind: handoff
-blocks: ENG-117 (lock.sh wait blocks until the manager lock is free)
-options: A) Restore it (rework): the next pass does a text-only rework | B) Accept as is: merge #170 by hand
-recommendation: A: the ticket criterion says all three statements agree
-thread: 1573812388480819280
-answered: 2026-11-22T00:56Z chat
-
-PR #170 (ENG-117, lock.sh wait) passed every gate and CI is green, but the simplify trim removed the Load state sentence in commands/manage.md that names the wait offer as a Question board exception, which the ticket requires. Not auto-merged. Restoring it needs a text-only rework and a tech-lead update push.
-
-### Answer
-Neither A nor B. Rework ENG-117 to remove the owner question entirely, so no Question board exception exists: (1) `lock.sh acquire --wait [timeout]` decides in the script: interactive session (CODE_FACTORY_DRIVE_PASS unset) and holder is a drive -> wait with progress lines; under claude -p -> HELD at once as today. (2) While waiting it leaves a yield request that drive-loop.sh checks between passes, so the loop ends after its current pass and releases the lock. (3) manage.md Manager lock says only: acquire with --wait in the background, continue on ACQUIRED. Drop the Load state exception sentence and the HELD offer. Contract in the script header, tested in tests/acceptance. Supersedes the Q129 answer.
-
 ## Q131: Rebase #172 (ENG-119) onto main?
 kind: handoff
 blocks: ENG-119 (Point Re-spec route at the docs item step)
