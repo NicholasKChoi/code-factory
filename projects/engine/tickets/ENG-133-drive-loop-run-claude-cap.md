@@ -117,3 +117,15 @@ none
 - Underspecified: the stub's check command lacked the unit `pass-context.sh` requires; the symlink, FIFO, and malformed-marker rules had no criterion; `capped` did not say it reads the fingerprint result rather than `changed`.
 - Changed: Scope names `pass-context.sh check gate` and a stub option to write a raw marker, a symlink marker is never a hit, `capped` reads its own fingerprint variable; criteria for the `capped` count, non-regular markers, and a new malformed-marker criterion are tagged `(respec 1)`; ENG-131 marked integrated.
 - No branch work exists yet; nothing to keep or discard.
+
+## Rework 1 - 2026-11-22 (review, text)
+
+Review ENG-133 (report `reports/ENG-133-review-6.md`) bounced tip bac6a33. Every other criterion passed.
+
+Findings:
+- `commands/manage.md:1139-1141` says the init lists nothing but code-factory, but builtin plugins always load (`drive-loop.sh:241-242` skips `@builtin`); contract (text).
+- `docs/guide.md:415-416` says every other plugin is disabled, false for builtins; contract (text).
+
+Required fixes:
+- [x] (text) In `commands/manage.md` replace "A pass loads only code-factory: no MCP servers (claude.ai connectors included) and every other enabled plugin disabled; the loop logs an `issue:` line when the session's `init` event still lists more." with "A pass loads only code-factory and Claude Code's builtin plugins: no MCP servers (claude.ai connectors included) and every other enabled plugin disabled; the loop logs an `issue:` line when the session's `init` event still lists another plugin (builtins aside) or an MCP server." Re-wrap the paragraph at its usual width.
+- [x] (text) In `docs/guide.md` replace "Each pass loads only code-factory: no MCP servers or claude.ai connectors, and every other plugin disabled for that session." with "Each pass loads only code-factory and Claude Code's builtin plugins: no MCP servers or claude.ai connectors, and every other plugin disabled for that session."
