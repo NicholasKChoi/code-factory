@@ -92,8 +92,8 @@ boards_list() {
   sig=$(printf '%s\n' "$root" "$botTree" "${list[@]}" | sha1sum | cut -c1-16)
 }
 
-# True when the systemd user service is installed and systemctl can reach the user manager. False
-# inside a unit's own start (systemd sets INVOCATION_ID), which must not restart itself.
+# True when the systemd user service is installed, systemctl reaches the user manager, and the unit is
+# enabled. False inside a unit's own start (systemd sets INVOCATION_ID), which must not restart itself.
 service() {
   [[ -z ${INVOCATION_ID:-} && -f $unit_file ]] && command -v systemctl >/dev/null &&
     systemctl --user is-enabled -q "$unit" 2>/dev/null
@@ -146,7 +146,7 @@ start() {
     fi
   fi
   if [[ -f $unit_file ]] && running; then
-    echo "the bot runs as the systemd service $unit, which this session cannot reach; from a normal shell run: systemctl --user restart $unit" >&2
+    echo "a bot is running that does not match this start, and the service $unit is installed but not enabled (or this start runs inside it); to replace the bot run: systemctl --user restart $unit" >&2
     exit 1
   fi
   stop || exit 1
