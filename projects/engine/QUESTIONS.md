@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q138
+next: Q140
 
 ## Q135: Approve the M3 design and its defaults?
 kind: confirmation
@@ -104,9 +104,36 @@ blocks: M3.3 (`bot/run.py` `discovery_loop` and `drive-loop.sh` agree on…)
 options: A) Keep: quiet weeks still get a scan | B) Drop: loop start is the only scheduler
 recommendation: A: otherwise nothing scans while idle
 research: design/M3.md
+thread: 1573915320614391850
 
 The bot hourly triggers discovery; M3 moves scheduling to loop start.
 - Keep: bot only starts a loop when discovery is due
 - Drop: a quiet week runs no standalone scan
+
+### Answer
+
+## Q138: Triage ENG-122 follow-up: babysit CI wait dies in a drive pass
+kind: decision
+blocks: none
+options: A) standalone bug | B) standalone chore | C) debug | D) milestone | E) docs | F) drop
+recommendation: A: behavior is wrong and the cause is plain
+priority: low
+thread: 1573915441385054240
+
+Triage for a follow-up from ENG-122: in a drive pass, babysitting waits on CI via a background ci-wait.sh that dies when claude -p ends (commands/manage.md Mode drive, Mode babysit).
+- Same loss ENG-122 fixed for agents.
+
+### Answer
+
+## Q139: Triage ENG-125 follow-up: mutation record misses untracked files, no pipefail
+kind: decision
+blocks: none
+options: A) standalone bug | B) standalone chore | C) debug | D) milestone | E) docs | F) drop
+recommendation: A: the check can pass on a real break
+priority: low
+thread: 1573915447110139976
+
+Triage for a follow-up from ENG-125: the mutation before/after record in agents/implementer.md and agents/acceptance-test.md hashes only the tracked diff and its pipe lacks pipefail, so a break in an untracked file goes unseen.
+- Evidence: reports/ENG-125-review-6.md.
 
 ### Answer
