@@ -5,7 +5,6 @@
 - Mutation checks now include the rejected alternative: when a criterion or test name states a choice (by
   name not time, whole text not substring), one break is a working implementation of the alternative, and the
   implementer and acceptance-test reports name it. On a Bug ticket one break reproduces the base's behavior.
-
 - `RequestLoopTest` stops its request loop and waits for every drive it spawned before the test body ends, so
   `tearDown` no longer races a sweep or a detached drive over the temp dir (a rare `Directory not empty` in CI).
 - `commands/manage.md` Re-spec route now tells the manager to file a Bug re-spec report's
