@@ -187,11 +187,12 @@ TAG = re.compile(r"\((milestone|standalone bug|standalone chore|debug|docs)\)")
 items = []
 untagged = 0
 for line in read(os.path.join(factory, "BACKLOG.md")).splitlines():
-    m = TAG.search(line) if line.startswith("- ") else None
-    if m:
-        items.append(m.group(1))
-    elif line.startswith("- "):
-        untagged += 1
+    if line.startswith("- "):
+        m = TAG.search(line)
+        if m:
+            items.append(m.group(1))
+        else:
+            untagged += 1
 slots = free.strip() == "none" or (free.strip().isdigit() and int(free) > 0)
 
 
@@ -249,15 +250,16 @@ if "status" in cols and "milestone" in cols:
         out("run", "%s row(s) in a gate status: %s"
             % ("low-risk" if lean else "standalone", ", ".join(ready)), False)
 
-if lean and movers():
-    out("run", "lean: no low-risk work; pass for %s" % "; ".join(movers()), False)
+moving = movers()
+if lean and moving:
+    out("run", "lean: no low-risk work; pass for %s" % "; ".join(moving), False)
 if lean:
     out("drained", "lean: no low-risk work", False)
 
 if blocked:
     rows_live = "status" in cols and any(len(r) > cols.index("status") and r[cols.index("status")] in ELIGIBLE
                                          for r in rows)
-    if movers() or rows_live:
+    if moving or rows_live:
         out(blocked[0], blocked[1], False)
     out("wait", blocked[2] + "; nothing else can move", False)
 
