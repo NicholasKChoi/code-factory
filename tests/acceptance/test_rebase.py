@@ -149,17 +149,17 @@ class RebaseTest(RebaseCase):
         self.set_prs(("B", "A"))
         done = self.rebase("A", a1, "B")
         self.assertEqual(done.returncode, OK, done.stdout + done.stderr)
+        self.assertTrue(self.is_ancestor(self.tip("A"), self.tip("B")))
         self.assertEqual(self.subjects("A..B"), ["b1"])
-        self.assertEqual(self.subjects("main..B").count("fix"), 1)
 
     def test_conflict_aborts_and_pushes_only_the_children_below(self):
         a1, a2 = self.stack(("B", "C", "D"), conflict="C")
         old_b = self.tip("B")
         before = {b: self.tip(b) for b in ("C", "D")}
         done = self.rebase("A", a1, "B", "C", "D")
-        self.assertEqual(done.returncode, CONFLICT, done.stdout + done.stderr)
-        self.assertTrue(self.is_ancestor(a2, self.tip("B")))
         self.assertEqual({b: self.tip(b) for b in ("C", "D")}, before)
+        self.assertTrue(self.is_ancestor(a2, self.tip("B")))
+        self.assertEqual(done.returncode, CONFLICT, done.stdout + done.stderr)
         self.assertEqual(done.stdout.splitlines()[0], f"pushed B {self.tip('B')} from {old_b}")
         self.assertRegex(self.last(done), r"^conflict C: .*s\.txt; unprocessed above: D$")
 
@@ -273,8 +273,8 @@ class RebaseTest(RebaseCase):
         old_b = self.tip("B")
         before = {b: self.tip(b) for b in ("C", "D")}
         done = self.rebase("A", a1, "B", "C", "D", env=self.verify_breaker())
-        self.assertEqual(done.returncode, FAILED, done.stdout + done.stderr)
         self.assertEqual({b: self.tip(b) for b in ("C", "D")}, before)
+        self.assertEqual(done.returncode, FAILED, done.stdout + done.stderr)
         self.assertTrue(self.is_ancestor(a2, self.tip("B")))
         self.assertEqual(done.stdout.splitlines()[0], f"pushed B {self.tip('B')} from {old_b}")
         self.assertRegex(self.last(done), r"^failed C: verify: commit \w+ is not one of the child's own commits")
@@ -289,8 +289,8 @@ class RebaseTest(RebaseCase):
         before = {b: self.tip(b) for b in ("C", "D")}
         self.refuse_on_origin("C")
         done = self.rebase("A", a1, "B", "C", "D")
-        self.assertEqual(done.returncode, FAILED, done.stdout + done.stderr)
         self.assertEqual({b: self.tip(b) for b in ("C", "D")}, before)
+        self.assertEqual(done.returncode, FAILED, done.stdout + done.stderr)
         self.assertRegex(self.last(done), r"^failed C: push: .*; unprocessed above: D$")
 
     def move_on_list(self, branch):
@@ -304,8 +304,8 @@ class RebaseTest(RebaseCase):
         a1, _ = self.stack(("B", "C"))
         self.move_on_list("C")
         done = self.rebase("A", a1, "B", "C")
-        self.assertEqual(done.returncode, FAILED, done.stdout + done.stderr)
         self.assertEqual(self.subjects("B..C")[-1], "moved")
+        self.assertEqual(done.returncode, FAILED, done.stdout + done.stderr)
         self.assertRegex(self.last(done), r"^failed C: push: .*; unprocessed above: none$")
 
     def test_scratch_checkout_is_removed_on_every_exit(self):
@@ -354,11 +354,11 @@ class RebaseTest(RebaseCase):
         repo_md = os.path.join(self.s.factory, "REPO.md")
         with open(repo_md) as f:
             text = f.read()
-        cases = {"no REPO.md": None}
+        cases = {"no REPO.md": (None, "no REPO.md in ")}
         for key in ("host", "repo", "prAuthor"):
-            cases[f"empty {key}"] = re.sub(rf"(?m)^{key}:.*$", f'{key}: ""', text)
+            cases[f"empty {key}"] = (re.sub(rf"(?m)^{key}:.*$", f'{key}: ""', text), f"REPO.md has no {key}")
         a1, _ = self.stack(("B",))
-        for name, content in cases.items():
+        for name, (content, message) in cases.items():
             with self.subTest(name):
                 if content is None:
                     os.remove(repo_md)
@@ -367,6 +367,7 @@ class RebaseTest(RebaseCase):
                         f.write(content)
                 done = self.rebase("A", a1, "B")
                 self.assertEqual(done.returncode, USAGE, done.stdout + done.stderr)
+                self.assertIn(message, done.stderr)
                 self.assertFalse(os.path.exists(self.calls))
                 self.assertFalse(os.path.exists(os.path.join(self.s.factory, WORKTREE_ROOT)))
 
