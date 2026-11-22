@@ -64,4 +64,49 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q135
+next: Q138
+
+## Q135: Approve the M3 design and its defaults?
+kind: confirmation
+blocks: M3 (A drive loop that runs lean and schedules discovery itself)
+options: A) Approve: go on to planning | B) Change: reply with what
+recommendation: A: defaults match the issues #132/#153 and the cost baseline
+research: design/M3.md
+thread: 1573915314708811776
+
+M3 design (design/M3.md) covers M3.1-M3.6, no migration. Approving it also approves these defaults:
+- Plugin-only isolation by flags (not --bare); extra plugins/MCP that still load get an issue: line, not a failure
+- Context cap is cooperative (manager checks before each unit of work, ends the pass cleanly), env-only, floor 100k
+- Discovery runs as its own session at loop start; next.sh skips the discover pick in drive passes; interactive drive keeps it
+- Bot's first discovery check delayed one interval
+- tech-lead on sonnet for low/standard batches, opus if any member is high; simplify only on high-risk tasks
+- drive-cost.py covers drive-loop sessions, retro reports cost for its own project
+
+### Answer
+
+## Q136: Default drive pass context cap?
+kind: decision
+blocks: M3.1 (`scripts/drive-loop.sh` runs each pass with only the code-f…)
+options: A) 150000: ends ~4 of 26 past passes early | B) 120000: cheaper, ends more passes early | C) off: no cap, no cost control
+recommendation: A: bounds the tail without cutting most passes
+research: design/M3.md
+thread: 1573915318353535038
+
+Sets how large a pass may grow before it ends cleanly and the next pass resumes from files.
+- Measured pass peaks were about 88k-190k tokens
+- 150k would have ended about 4 of the last 26 passes early
+
+### Answer
+
+## Q137: Keep the bot's hourly discovery trigger (only starting a loop)?
+kind: decision
+blocks: M3.3 (`bot/run.py` `discovery_loop` and `drive-loop.sh` agree on…)
+options: A) Keep: quiet weeks still get a scan | B) Drop: loop start is the only scheduler
+recommendation: A: otherwise nothing scans while idle
+research: design/M3.md
+
+The bot hourly triggers discovery; M3 moves scheduling to loop start.
+- Keep: bot only starts a loop when discovery is due
+- Drop: a quiet week runs no standalone scan
+
+### Answer
