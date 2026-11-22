@@ -446,8 +446,9 @@ so each pass runs as `drive once lean`. A trailing `lean` also works on `manage 
 `drive`. A lean pass defers milestone records, RCAs, and `(debug)` items (so no designer, planner,
 debugger, or retro runs), and `standard` and `high` rows and tickets. It lists each deferral under
 Needs you as Deferred (lean). A lean drive ends as drained, starting no session, when nothing a lean pass can do remains: no
-low-risk work, no answered board item, no open PR, and no untagged backlog item while the board has
-a free slot (manage.md, Lean).
+low-risk work, no `(standalone bug)`, `(standalone chore)`, or `(docs)` item in BACKLOG.md, no due
+discovery scanner (outside a drive loop), no answered board item, no open PR, and no untagged backlog
+item while the board has a free slot (manage.md, Lean).
 
 `bot/fake.py` runs the same sync loop in a terminal,
 with no Discord.
