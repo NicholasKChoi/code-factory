@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import unittest
@@ -171,6 +172,14 @@ class AllowCoverageTest(ScratchCase):
         self.assertEqual(len(problems(lint, covering, {})), 1)
         self.assertIn("code-repo.sh", problems(lint, covering, {})[0])
         self.assertEqual(problems(lint, self.rules(), {}), [])
+
+    def test_code_repo_rule_is_in_the_base_group_and_written_to_settings(self):
+        out = self.s.run("scripts/allow.sh", self.s.code, check=True).stdout
+        with open(os.path.join(self.s.code, ".claude", "settings.local.json")) as f:
+            allow = json.load(f)["permissions"]["allow"]
+        rule = f"Bash(bash {os.path.join(PLUGIN_ROOT, 'scripts')}/code-repo.sh *)"
+        self.assertIn("  " + rule + "\n", out)
+        self.assertIn(rule, allow)
 
     def test_question_bot_is_allowed_for_start_only(self):
         rules = self.rules()

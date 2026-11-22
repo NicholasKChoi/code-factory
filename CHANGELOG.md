@@ -3,7 +3,8 @@
 ## Unreleased
 
 - The allow-coverage test now checks every plugin-script call on a line, not only the first, so the `code-repo.sh`
-  call nested in the `ticket-lint.py --spec "$(...)"` lines is covered. `allow.sh` adds a base rule for `code-repo.sh`.
+  call nested in the `ticket-lint.py --spec "$(...)"` lines is covered. `allow.sh` adds a base rule for `code-repo.sh`;
+  owners re-run `allow.sh` to get it (`/code-factory:upgrade` reports the missing rule).
 - New `scripts/drive-cost.py <PROJECT_DIR> [--since] [--until] [--transcripts]` turns a window of drive logs
   and the session transcripts into a markdown cost report: cost per agent type and per ticket, split from
   each session's last `cost-state` record by weighted tokens across the session and its sub-agents, with
