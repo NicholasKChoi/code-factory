@@ -66,19 +66,6 @@ An example, one of three items split from a backlog triage:
 
 next: Q134
 
-## Q120: Run the M2 retro
-kind: handoff
-blocks: retro
-options: A) Done | B) Not now
-recommendation: A: retro gates the next milestone
-thread: 1572862718975938590
-
-M2 is closed: all three criteria done, #154 (ENG-105) merged. Retro is interactive, so no drive pass runs it.
-- run in an interactive session: /code-factory:manage engine retro
-- until then the next milestone does not start; untagged follow-ups from ENG-102 and ENG-108 wait for triage
-
-### Answer
-
 ## Q127: Kill leaked test http.server PID 9255
 kind: handoff
 blocks: none
@@ -96,10 +83,12 @@ blocks: ENG-117 (lock.sh wait blocks until the manager lock is free)
 options: A) Restore it (rework): the next pass does a text-only rework | B) Accept as is: merge #170 by hand
 recommendation: A: the ticket criterion says all three statements agree
 thread: 1573812388480819280
+answered: 2026-11-22T00:56Z chat
 
 PR #170 (ENG-117, lock.sh wait) passed every gate and CI is green, but the simplify trim removed the Load state sentence in commands/manage.md that names the wait offer as a Question board exception, which the ticket requires. Not auto-merged. Restoring it needs a text-only rework and a tech-lead update push.
 
 ### Answer
+Neither A nor B. Rework ENG-117 to remove the owner question entirely, so no Question board exception exists: (1) `lock.sh acquire --wait [timeout]` decides in the script: interactive session (CODE_FACTORY_DRIVE_PASS unset) and holder is a drive -> wait with progress lines; under claude -p -> HELD at once as today. (2) While waiting it leaves a yield request that drive-loop.sh checks between passes, so the loop ends after its current pass and releases the lock. (3) manage.md Manager lock says only: acquire with --wait in the background, continue on ACQUIRED. Drop the Load state exception sentence and the HELD offer. Contract in the script header, tested in tests/acceptance. Supersedes the Q129 answer.
 
 ## Q131: Rebase #172 (ENG-119) onto main?
 kind: handoff
