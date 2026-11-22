@@ -143,3 +143,13 @@ none
 - Underspecified: the owner had not confirmed dropping the discovery scanner group cap checkpoint.
 - Changed: the owner confirmed the drop; Scope item 3 stands as decided and the Open questions entry is removed.
 - Existing branch work: none exists yet.
+
+## Rework 1 - 2026-11-22 (review, text)
+
+Review tip bd353df: delta mode after the fix. Findings:
+
+- `docs/guide.md:448-450` (text): the Lean drained sentence omits two conditions that make `next.sh lean` pick `run` or `discover`.
+
+Required fixes:
+
+- [x] In `docs/guide.md`, replace the sentence from "A lean drive ends as drained" through "(manage.md, Lean)." with exactly: "A lean drive ends as drained, starting no session, when nothing a lean pass can do remains: no low-risk work, no `(standalone bug)`, `(standalone chore)`, or `(docs)` item in BACKLOG.md, no due discovery scanner (outside a drive loop), no answered board item, no open PR, and no untagged backlog item while the board has a free slot (manage.md, Lean)."
