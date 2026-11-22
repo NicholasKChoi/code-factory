@@ -15,8 +15,8 @@ python3 - "$1" <<'PY'
 import glob, os, re, sys
 
 FIELD = [
-    "questionBot: auto                 # auto: the manager starts the bot; manual: the owner runs the bot and\n",
-    "                                  #   the manager never starts it\n",
+    "questionBot: auto                 # auto: the manager, file, and drive start the bot; manual: the owner runs\n",
+    "                                  #   the bot and none of those commands starts it\n",
 ]
 
 

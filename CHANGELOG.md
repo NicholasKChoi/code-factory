@@ -23,6 +23,7 @@
   commit since its last fetch onto a rewritten `origin/<branch>` instead of stopping at the replay
   guard, so a task checkout takes a tip `rebase.sh` or the rebase agent pushed.
 - `/code-factory:drive` and `/code-factory:file` now pass `--respect-manual` when they start the question bot, so a project with `questionBot: manual` starts nothing: the reply says the drive request waits for the owner's bot, and `file` still says the item is filed. `docs/guide.md` and the `questionBot` comment in `templates/PROJECT.md` now say no command starts the bot on a `manual` project.
+- `/code-factory:drive` and `/code-factory:file` now pass `--respect-manual` when they start the question bot, so a project with `questionBot: manual` starts nothing: the reply says the drive request waits for the owner's bot, and `file` still says the item is filed. `docs/guide.md` and the `questionBot` comment in `templates/PROJECT.md` (and the comment migration 010 inserts) now say no command starts the bot on a `manual` project.
 - The allow-coverage test now checks every plugin-script call on a line, not only the first, so the `code-repo.sh`
   call nested in the `ticket-lint.py --spec "$(...)"` lines is covered. `allow.sh` adds a base rule for `code-repo.sh`;
   owners re-run `allow.sh` to get it (`/code-factory:upgrade` reports the missing rule).
