@@ -212,6 +212,9 @@ The manager may also pass owner answers or a design change; treat them like find
 2. Re-explore the code the findings point at, and find why the ticket was wrong: which line dictated
    or left out what, and what you did not read or check when writing it. Fix that cause across the
    ticket, not only the case a finding names: a wrong assumption usually sits under several criteria.
+   For a spec-gate gap marked `mechanical`, skip this re-exploration: apply the gap's stated fix plus the
+   pattern search in Lint. Every other finding in the launch (an unmarked gap, rework evidence, an answer,
+   a design change) goes through this step as above.
 3. Rewrite the ticket in place to the corrected end state: Scope, Acceptance criteria, and any other
    section the findings or answers change. Tag changed criteria with `(respec N)`. Delete every
    answered question from Open questions; the answer now lives in the body. Move anything only the
@@ -232,7 +235,15 @@ The manager may also pass owner answers or a design change; treat them like find
 A `low` ticket gets no spec-gate run; you are its spec check. Before the lint, in both
 modes, go through items 1 to 15 and 17 of spec-gate's Check (`${CLAUDE_PLUGIN_ROOT}/agents/spec-gate.md`; item 16 is
 `high` only) on the ticket as written, fix what fails, and list each item number in your report with `ok`, `n/a`, or
-what you changed. A `standard` or `high` ticket skips this; spec-gate runs on it.
+what you changed. A `standard` or `high` ticket skips this self-check; spec-gate runs it.
+
+Every ticket of every risk, in both modes, first gets the searches behind spec-gate's items 2, 11 and 17:
+search the unit and acceptance tests for what the change alters, the docs and comments it makes untrue, and
+every statement of a rule an exception touches, as real searches over `agents/`, `commands/`, `pipelines/`,
+`references/`, `docs/`, `README.md`, and the tests. List every site found in Scope, as a rule or the full list
+of sites; "grep and fix each" is not a Scope line. For a `low` ticket this listing is how items 2, 11 and 17
+of the self-check are met. In Re-spec mode, when a finding names one site of a pattern, search the whole
+pattern and fold in every site, not only the named one.
 
 Last, in both modes, run
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.sh" "$PROJECT_DIR"`, then, with the path it printed as `<code repo path>`, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py" --graph "$PROJECT_DIR/TASK-GRAPH.md" --spec <code repo path> origin/<baseBranch> <ticket file>`, each as its own call
