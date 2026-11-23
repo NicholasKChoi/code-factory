@@ -6,7 +6,7 @@
 #   Always allowed: the plugin's bookkeeping scripts (graph, locate, ci-wait, checks-evidence,
 #   merge-message, stale-body, pr-comments, lock, checkout, ticket-lint, control, serve stop and
 #   status, next, fold-knowledge, discovery, simplify-proof, tree-record, batch-risk, question-bot start, pull-main,
-#   pass-context, code-repo, drive-cost, and the auto-upgrade's read-only state-version and upgrade-plan) and
+#   pass-context, code-repo, drive-cost, verdict, and the auto-upgrade's read-only state-version and upgrade-plan) and
 #   Read/Write/Edit inside the factory state dir.
 #   --with-run also allows run.sh and serve.sh start, which run any command string they are given:
 #   that is broad, so it is opt-in.
@@ -73,6 +73,7 @@ rules=(
   "Bash(python3 $scripts/ticket-lint.py *)"
   "Bash(python3 $scripts/control.py *)"
   "Bash(python3 $scripts/drive-cost.py *)"
+  "Bash(python3 $scripts/verdict.py *)"
   "Read(/$factory/**)"
   "Write(/$factory/**)"
   "Edit(/$factory/**)"
