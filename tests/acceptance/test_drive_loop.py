@@ -440,7 +440,7 @@ class LoopLockTest(unittest.TestCase):
         for name, steps, due, want in [
             ("left by a pass", [{**CHANGED, "linger": True, "linger_s": 8}, UNCHANGED], (),
              [PASS, PASS]),
-            ("left by the discovery session", [{"linger": True, "linger_s": 8}, UNCHANGED],
+            ("left by the discovery session", [{**CHANGED, "linger": True, "linger_s": 8}, UNCHANGED],
              ("standalone",), [DISCOVER, PASS]),
         ]:
             with self.subTest(name):
