@@ -353,7 +353,7 @@ the board.
    `scripts/question-bot.sh start --respect-manual <board>`, unless `PROJECT.md` sets
    `questionBot: manual` (default `auto`): then no command starts it (`file` and `drive` pass the same
    option), and you run the bot
-   yourself (`start <board>` without the option, or the service below). On first start it installs
+   yourself (`start <board>` without `--respect-manual`, or the service below). On first start it installs
    discord.py into `~/.local/share/code-factory/bot-venv`. One background process serves every
    registered board and restarts itself if it exits.
 
@@ -361,7 +361,11 @@ the board.
    scripts/question-bot.sh status           # running or not, and the boards it serves
    scripts/question-bot.sh stop
    scripts/question-bot.sh forget <board>   # stop serving one project
+   scripts/question-bot.sh start --only <board>   # serve just this board; the registry is untouched
    ```
+
+   `start --only <board>` replaces a running bot with one serving only that board, and a later plain
+   `start` goes back to every registered board. It combines with `--respect-manual` in either order.
 
    In a sandboxed session the bot reaches Discord through the proxy in `HTTPS_PROXY` (or
    `ALL_PROXY`), and the sandbox must allow `discord.com`, `gateway.discord.gg`, `*.discord.gg`, `cdn.discordapp.com`
@@ -388,7 +392,8 @@ the board.
 
    systemd then restarts the bot if it exits. `question-bot.sh start` from a manager session
    restarts the service when the board set or the committed `bot/` code changes instead of starting a
-   second copy. A sandboxed session that cannot reach the systemd user manager starts nothing and exits
+   second copy. `start --only` exits 1 while the unit is installed, because the unit serves every
+   registered board; run `uninstall-service` first. A sandboxed session that cannot reach the systemd user manager starts nothing and exits
    4 with a `normal-shell:` line, then `systemctl --user restart code-factory-bot.service` to run from a
    shell outside Claude Code (`forget` does the same while other boards remain); the manager puts that
    command under Needs you, as a handoff item in a drive pass.
