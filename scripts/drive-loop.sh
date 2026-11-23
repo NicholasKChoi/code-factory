@@ -18,9 +18,9 @@
 #      with its cost, the running total of pass costs (USD, 4 decimal places at most), and
 #      `context=<peak|->`, the largest top-level context (input plus cache tokens) in its stream; the
 #      log ends with the loop total.
-# Every session starts in run_claude: with --plugin-dir when code-factory is not an installed plugin,
-# --strict-mcp-config with an empty --mcp-config, every other enabled plugin disabled through
-# --settings, and env CODE_FACTORY_DRIVE_PASS=1, CODE_FACTORY_DRIVE_STREAM (the stream file),
+# Every session starts in run_claude, without the loop's lock descriptor: with --plugin-dir when
+# code-factory is not an installed plugin, --strict-mcp-config with an empty --mcp-config, every
+# other enabled plugin disabled through --settings, and env CODE_FACTORY_DRIVE_PASS=1, CODE_FACTORY_DRIVE_STREAM (the stream file),
 # CODE_FACTORY_DRIVE_CONTEXT_CAP (the cap, 0 when off), and ENABLE_CLAUDEAI_MCP_SERVERS=false. A
 # session whose init event still lists a plugin other than code-factory and builtins, or an MCP
 # server, gets an `issue:` line. Before each session the loop removes the cap marker <stream>.cap
@@ -49,7 +49,8 @@
 # path cannot be opened or locked: `issue: discovery lock unusable (<path>); discovery skipped`.
 # `due` exit 1: `discovery: not due`; any exit but 0 or 1: `issue: discovery.sh due exited <rc>;
 # discovery skipped`. Exit 0: one `/code-factory:manage <slug> discover` session (also in a --lean
-# loop) through run_claude, which does not inherit the flock's descriptor, logged as
+# loop) through run_claude, which inherits neither this flock's descriptor nor the loop's own lock
+# descriptor, logged as
 # `discovery: <ok|error|noplugin> due=<scanner,...> total=<shown> session=... cost=... turns=...
 # context=...[ error=...] | <headline>`, then the pass's extras and cap-peak `issue:` lines with
 # `discovery` in place of `pass <n>`; its cap marker is not read. It is not a pass: it counts toward
@@ -184,7 +185,7 @@ run_claude() {
     ENABLE_CLAUDEAI_MCP_SERVERS=false \
     "$claude" -p "$1" --model "$model" "${plugin_args[@]}" \
     --strict-mcp-config --mcp-config '{"mcpServers":{}}' "${settings_args[@]}" \
-    --output-format stream-json --verbose > "$stream" 2>&1 || rc=$?
+    --output-format stream-json --verbose 9>&- > "$stream" 2>&1 || rc=$?
 }
 
 # Prints "<tokens> <cap>" when the last session left a regular-file marker; content that is not two
