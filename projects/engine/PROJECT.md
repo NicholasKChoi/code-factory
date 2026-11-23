@@ -41,6 +41,8 @@ the repos using it surface.
      Answers about one ticket go into that ticket; answers about contracts go into the milestone
      design. No ticket keys, PR numbers, or history. `run` deletes a line once a design doc states it. -->
 
+- 2026-11-23: plugin scripts are stdlib-only Python (no third-party library such as pydantic); they read REPO.md, PROJECT.md, and state JSON with hand readers that reject any form they do not know, which stands in for common.md Input validation's schema-library rule.
+
 ## Open questions
 
 <!-- Decisions the owner has not made. Agents must not answer these with an invented constant. -->

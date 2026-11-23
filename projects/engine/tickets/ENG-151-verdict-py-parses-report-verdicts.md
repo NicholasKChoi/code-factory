@@ -5,12 +5,12 @@
 - **Milestone**: M4
 - **Priority**: high
 - **Risk**: standard
-- **Invariants**: Merging stays gated (`scripts/**` matches `scripts/verdict.py`; the parser opens, un-drafts, and merges nothing, and decides no merge); Rules agree across agents (adjacent: the word sets and keys in `verdict.py` must match the agents' Report sections that ENG-150 writes and design/M4.md Contracts "Verdict block")
+- **Invariants**: Merging stays gated (`scripts/**` matches `scripts/verdict.py`; the parser opens, un-drafts, and merges nothing, and decides no merge); Rules agree across agents (adjacent: the word sets and keys in `verdict.py` must match the agents' Report sections that ENG-150 writes and design/M4.md Contracts "Verdict block"); Plugin paths stay portable (`commands/upgrade.md` and `commands/init.md` name the rule by script, never by absolute path)
 - **Unverified assumptions**: none
-- **LOC estimate**: 150 (`scripts/verdict.py`: header contract, the per-agent word table, block parse, section parse, CLI; tests and CHANGELOG excluded)
+- **LOC estimate**: 240 (`scripts/verdict.py`: header contract, the per-agent word table, block parse, section parse, cross-field rules, CLI ~225; allow-rule lines in `scripts/allow.sh`, `commands/upgrade.md`, `commands/init.md` ~15; tests and CHANGELOG excluded)
 - **Depends on**: none
 - **On merge**: none
-- **Source**: MILESTONES.md M4.2; design/M4.md Modules (`scripts/verdict.py`), Contracts "Verdict block" and "Required fixes and Spec gaps"; plans/M4.md outline B, design question 1
+- **Source**: MILESTONES.md M4.2; design/M4.md Modules (`scripts/verdict.py`), Contracts "Verdict block" and "Required fixes and Spec gaps"; design/M4.md Owner decisions (g) and (h); plans/M4.md outline B, design question 1
 
 ## Context
 
@@ -52,7 +52,8 @@ directory (the file name has no hyphen).
    - `WORD` in `WORDS[agent]`; `verdict` appears once.
    - A non-repeatable key appears at most once; `pr` and `fail` may repeat. Other key names are kept as
      they are (no closed key list), so an agent may add a key without a parser change.
-   - Values are not otherwise validated (the driver checks `tip:` with git).
+   - Values are not otherwise validated beyond the cross-field rules (item 2a); the driver checks
+     `tip:` and `sha:` with git.
    - **Required fixes**: when a `## Required fixes` heading exists (at most one, else unparsed) it
      must be the last `##` heading before `## Verdict`. Its body holds only blank lines, `### <task id>`
      headings, and items. An item starts at a line `- [ ] ` or `- [x] ` and takes every following line
@@ -65,7 +66,36 @@ directory (the file name has no hyphen).
      has `text` (verbatim, as for `Fix`) and `tag`: `owner` when the item's last line ends with
      `[owner]`, `mechanical` when it ends with `[mechanical]`, else `None`. Any other non-blank line in
      the section is unparsed.
+   - **Criterion lines** (decision (h)): inside a Required-fixes item, a continuation line whose text
+     after its indent starts with `criterion: ` must continue as `<n>: <text>` (n a positive integer,
+     the 1-based Acceptance criteria item) or `new: <text>`, with non-empty text; anything else is
+     unparsed. `Fix` gains `criteria: list[tuple[int | None, str]]` (None for `new`), in item order,
+     with the text stripped. The criterion lines stay in `text` too.
    - A missing or unreadable file raises `Unparsed` (the driver treats it like a missing report).
+2a. **Cross-field rules** (decision (g)), checked after the block and sections parse, in a
+   `RULES` table keyed by agent so one place states them. Any failure raises `Unparsed` naming the
+   rule. "fixes" means a `## Required fixes` section with at least one item; "gaps" a `## Spec gaps`
+   section with at least one item.
+   - `spec-gate`: NEEDS_SPEC requires gaps and key `gaps`, whose value equals `<n> owner=<k>
+     mechanical=<m>` computed from the section. READY has no `## Spec gaps` section.
+   - `ticket`: WRITTEN requires keys `ticket`, `risk` (`low`, `standard` or `high`) and `questions`
+     (a non-negative integer).
+   - `implementer`, `docs`: `needs_review` requires `tip`; every other word requires `reason`.
+   - `review`: every word requires `tip`. REQUEST_CHANGES requires fixes and `text-only` (`yes` or
+     `no`); with `text-only: yes`, every not-done fix's text contains `(text)`, and with `no` at least
+     one does not. NEEDS_SPEC requires gaps. `text-only` appears only with REQUEST_CHANGES.
+   - `acceptance-test`: PASS and IMPL_DEFECT require `tip`. IMPL_DEFECT requires fixes; SPEC_GAP
+     requires gaps.
+   - `suite`: every word requires `sha`; PASS and FAIL require `environment` (`ok` or `mismatch`).
+     FAIL requires at least one `fail:`; PASS and BLOCKER have none. Each `fail:` value is `<task
+     id> <class>` with class one of `stale-test`, `impl-defect`, `spec-gap`, `environmental`, and a
+     task id appears in at most one `fail:`. The set of `### <task id>` groups in Required fixes
+     equals the set of task ids whose class is `stale-test` or `impl-defect` (so fixes exist exactly
+     when such a line does), every fix sits under a group, and no group is empty.
+   - `tech-lead`: OPENED requires at least one `pr:`; other words have none. Each `pr:` value is
+     `<task id> <number> <sha> <new|update>` (number a positive integer, sha 7 to 40 lowercase hex).
+     NEEDS_SPEC requires gaps.
+   - A word not named above has no extra rule.
    - An agent not in `WORDS` raises `ValueError`.
 3. **CLI** `verdict.py <agent> <report>`:
    - Parsed: exit 0; stdout is `verdict=<WORD>`, then each key in block order as `<key>=<value>`
@@ -74,14 +104,23 @@ directory (the file name has no hyphen).
      own `gaps:` key prints as `gaps=` unchanged).
    - Unparsed: exit 3, nothing on stdout, one line `verdict.py: unparsed: <reason>` on stderr.
    - Wrong argument count or an unknown agent: exit 2 with a usage line on stderr.
+3a. **Allow rule** (decision (g): every gate agent runs the new `scripts/verdict.py` on its own report, so a
+   headless drive pass must not stop on it): `scripts/allow.sh` adds `"Bash(python3
+   $scripts/verdict.py *)"` (the new script) to the always-allowed rules beside the `drive-cost.py` one and names
+   `verdict` in its header's "Always allowed" list. `commands/upgrade.md` Permissions check adds
+   the new `scripts/verdict.py` to the always-looked-up list and to the no-flag list, and its cost sentence gains
+   "without the `verdict.py` rule every gate agent's verdict check is denied in a drive pass" (new text).
+   `commands/init.md` adds the new `scripts/verdict.py` to the base rule group.
 4. **Tests** `tests/acceptance/test_verdict.py` (new, `unittest`, fixture reports written to a
    temp dir, the CLI run through `subprocess` and `parse` imported by path with `importlib`):
-   one parsed fixture per agent covering every word in its set; the cases in the criteria below.
+   one parsed fixture per agent covering every word in its set (each satisfying its cross-field rules);
+   the cases in the criteria below; and a case in the style of `test_upgrade_plan.py`
+   `UpgradePlanAllowTest` that plain `allow.sh` writes the new `verdict.py` rule.
 5. **CHANGELOG.md** `## Unreleased`: one entry.
 
 **Out of scope:** writing the block in the agents (ENG-150); calling the parser from the driver or the
-manager (ENG-152, ENG-155); an allow rule (no prompt calls `verdict.py` in M4); validating key
-values or a closed key list per agent.
+manager (ENG-152, ENG-155); the agents' prompt lines that run it (ENG-150); a closed key list per
+agent; validating values beyond item 2a.
 
 ## Diagrams
 
@@ -110,6 +149,22 @@ Single-component change outside the core control loop; no diagram required.
 - [ ] (respec 1) A Required-fixes item with an indented fenced block keeps the fence lines in its
   `text`; a column-0 fence inside Required fixes exits 3; an unclosed fence before the block exits 3
   (no `## Verdict` outside a fence).
+- [ ] (respec 2) A Required-fixes item with continuation lines `criterion: 2: new text` and
+  `criterion: new: added` parses with `criteria == [(2, "new text"), (None, "added")]`;
+  `criterion: two: x`, `criterion: 0: x` and `criterion: 2:` (empty text) each exit 3.
+- [ ] (respec 2) Each cross-field rule in Scope 2a has a failing fixture that exits 3 with the rule
+  named on stderr, at least: spec-gate NEEDS_SPEC whose `gaps:` value disagrees with the section;
+  ticket WRITTEN with no `risk`; implementer `bounced` with no `reason`; review with no `tip`;
+  review REQUEST_CHANGES with no `text-only`, with `text-only: yes` and a fix lacking `(text)`, and
+  with no Required fixes; review APPROVE with `text-only`; acceptance-test IMPL_DEFECT with no
+  Required fixes; suite FAIL with no `fail:`; suite FAIL with `fail: ENG-1 impl-defect` and no
+  `### ENG-1` group; suite with a `### ENG-2` group and no matching `fail:`; suite `fail: ENG-1
+  flaky`; suite PASS with a `fail:`; tech-lead OPENED with no `pr:`; tech-lead `pr: ENG-1 12 xyz
+  new`; tech-lead NEEDS_HUMAN_REVIEW with a `pr:`; NEEDS_SPEC (review, tech-lead) and SPEC_GAP with
+  no Spec gaps.
+- [ ] (respec 2) Plain `allow.sh <repo>` writes `Bash(python3 <scripts>/verdict.py *)` to
+  `.claude/settings.local.json`; the existing `test_upgrade_plan.py` and every other acceptance test
+  still pass.
 - [ ] `verdict.py` with one argument, and with agent `simplify`, exits 2.
 - [ ] `bash -n` does not apply; `python3 -m py_compile scripts/verdict.py` passes and the acceptance
   suite (`python3 -m unittest discover -s tests/acceptance`) passes.
@@ -125,3 +180,12 @@ none
 - Underspecified: the CLI's derived section counts could collide with spec-gate's `gaps:` key; fence handling inside items and at column 0 was open; two Spec-gaps sections had no stated failure.
 - Changed: derived lines are `section.fixes=` and `section.gaps=`; the fence rule is stated; two Spec-gaps sections are unparsed; criteria added.
 - No branch work exists yet.
+
+## Re-spec 2 - 2026-11-23
+
+- Owner decision (g): `verdict.py` also enforces each agent's cross-field rules (Scope 2a), and every
+  gate agent runs it before returning (ENG-150), so this ticket adds the `verdict.py` allow rule
+  (Scope 3a) instead of leaving it out of scope.
+- Owner decision (h): Required-fixes `criterion:` lines take the form `criterion: <n>: <text>` or
+  `criterion: new: <text>`; the parser validates and exposes them as `Fix.criteria`.
+- Changed: Scope 2 (criterion lines), new 2a and 3a, Out of scope, LOC, Source; three criteria added; no branch work exists yet.
