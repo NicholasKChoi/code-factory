@@ -72,8 +72,11 @@ if step.get("rerun"):
     open(os.environ["STUB_RERUN"], "w").close()
 if step.get("linger"):
     # A process the session leaves running, holding every descriptor the session inherited.
-    subprocess.Popen(["sleep", "3"], close_fds=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                     start_new_session=True)
+    lingering = subprocess.Popen(["sleep", str(step.get("linger_s", 3))], close_fds=False,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    if os.environ.get("STUB_LINGER_PID"):
+        with open(os.environ["STUB_LINGER_PID"], "a") as f:
+            f.write("%d\\n" % lingering.pid)
 
 def agent_event(kind, ident):
     if kind in ("bg", "fg", "sub_bg"):
@@ -225,6 +228,7 @@ class DriveLoopTest(unittest.TestCase):
             "STUB_PLUGIN_ROOT": PLUGIN_ROOT,
             "STUB_MARKER": state_file(s, "out.cap"),
             "STUB_DLOCK": discovery_lock(s),
+            "STUB_LINGER_PID": os.path.join(s.root, "linger.pid"),
             "CODE_FACTORY_DRIVE_RETRY_WAIT": "0",
             "CODE_FACTORY_DRIVE_DEBOUNCE": "0",
             **env,
@@ -425,6 +429,30 @@ class YieldTest(unittest.TestCase):
         self.assertTrue(any("stopped before pass 1: an interactive session is waiting" in line
                             for line in lines), lines)
         self.assert_lock_free(s)
+
+
+class LoopLockTest(unittest.TestCase):
+    """No claude session inherits the loop's lock descriptor, so a process it leaves running cannot
+    keep the loop's flock after the loop ends."""
+
+    def test_lingering_process_does_not_hold_the_loop_lock(self):
+        # name, steps, scanners due
+        for name, steps, due in [
+            ("left by a pass", [{**CHANGED, "linger": True, "linger_s": 8}, UNCHANGED], ()),
+            ("left by the discovery session", [{"linger": True, "linger_s": 8}, UNCHANGED], ("standalone",)),
+        ]:
+            with self.subTest(name):
+                s = Scratch()
+                self.addCleanup(s.cleanup)
+                code, lines, _ = DriveLoopTest.drive(self, s, steps, due=due)
+                self.assertEqual(code, 0, lines)
+                with open(os.path.join(s.root, "linger.pid")) as f:
+                    [pid] = [int(line) for line in f.read().split()]
+                self.addCleanup(subprocess.run, ["kill", str(pid)], capture_output=True)
+                with open(state_file(s, "lock")) as f:
+                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                with open("/proc/%d/stat" % pid) as f:
+                    self.assertNotEqual(f.read().rsplit(")", 1)[1].split()[0], "Z")
 
 
 MALFORMED = [

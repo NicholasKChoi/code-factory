@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `drive-loop.sh` no longer lets a `claude` session inherit the loop's lock descriptor. A process a session left running (a background command, a server) used to keep `drive-<key>.lock` after the loop ended, so the next start, including the queued-answer restart, failed with "loop already running" or queued a pass nobody ran; `run_claude` now closes the descriptor for the discovery session and every pass.
 - `question-bot.sh` no longer fails to find a live bot's pid intermittently, which made `stop` send no signal and report that the bot runs outside the session's view. `bot_pid`, the `required: yes` check in `state-version.sh`, and the `unattended: no` check in `upgrade-plan.sh` piped a command into `grep -q`, which under `pipefail` reported failure when the producer died of SIGPIPE after the match; each now tests the text without a pipe, so a required migration is no longer reported optional and a migration that needs the owner is no longer let through.
 - The question bot no longer checks hourly for due discovery scanners and starts no drive for one. Discovery runs at each drive-loop start, so a new issue is picked up at the next loop start; the bot still starts loops at boot, on an answer, and for a drive request.
 - Every ticket, of any risk, now lists every site of the tests, docs, and rule statements its change affects in
