@@ -65,29 +65,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q151
-
-## Q148: Triage: auto-resolve real conflicts on base-behind PRs?
-kind: decision
-blocks: none
-options: A) standalone bug | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
-recommendation: F: ENG-143 covers the clean case you saw 3 of 3; real conflicts are rare, so drop unless one recurs
-priority: low
-thread: 1574218137350574081
-
-Backlog item: resolve a conflicting base-behind standalone PR without the owner. ENG-143 (merged today) already rebases clean DIRTY/BEHIND PRs with no owner step; only a real merge conflict and milestone/stacked PRs remain, and those change who force-pushes (not a chore).
-
-### Answer
-
-## Q150: Triage: drive-loop.sh leaks the loop-lock fd to claude sessions
-kind: decision
-blocks: none
-options: A) standalone bug | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
-recommendation: A: a wrong, plain-cause behavior (stale lock blocks restart); one-line fix
-priority: low
-thread: 1574228651744952331
-
-drive-loop.sh run_claude passes the loop-lock flock fd 9 to every claude session, so a process a session leaves running keeps the project loop lock after the loop exits and the next start (including the queued-answer restart) fails 'loop already running'.
-- Fix is likely 9>&- on the claude call.
-- Seen by the ENG-135 implementer in mutation D27.
-
-### Answer

@@ -145,3 +145,4 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-143 | Rebase an open PR onto base through rebase.sh | none | none | | high | | | eng-143-rebase-open-pr-onto-base | | integrated | | 206 | tickets/ENG-143-rebase-open-pr-onto-base-through-script.md |
 | ENG-144 | Fold mechanical spec gaps in one pass | none | none | | standard | | | eng-144-fold-mechanical-spec-gaps | | integrated | | 205 | tickets/ENG-144-fold-mechanical-spec-gaps-in-one-pass.md |
 | ENG-147 | bot_pid pipes into grep -q under pipefail | none | none | | standard | | | eng-147-bot-pid-sigpipe-under-pipefail | 6d8a38d2bba2c3788d289bff5921b99bc8d4c754 | integrated | | 207 | tickets/ENG-147-bot-pid-sigpipe-under-pipefail.md |
+| ENG-148 | drive-loop lock fd not leaked to claude sessions | none | none | | standard | | | eng-148-drive-loop-lock-fd-not-leaked | | integrated | 1 | 208 | tickets/ENG-148-drive-loop-lock-fd-not-leaked-to-claude.md |
