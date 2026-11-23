@@ -64,4 +64,16 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q148
+next: Q149
+
+## Q148: Triage: auto-resolve real conflicts on base-behind PRs?
+kind: decision
+blocks: none
+options: A) standalone bug | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
+recommendation: F: ENG-143 covers the clean case you saw 3 of 3; real conflicts are rare, so drop unless one recurs
+priority: low
+thread: 1574218137350574081
+
+Backlog item: resolve a conflicting base-behind standalone PR without the owner. ENG-143 (merged today) already rebases clean DIRTY/BEHIND PRs with no owner step; only a real merge conflict and milestone/stacked PRs remain, and those change who force-pushes (not a chore).
+
+### Answer
