@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import unittest
 
-from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase
+from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase, slow_shim
 
 ALICE = {"CLAUDE_CODE_SESSION_ID": "alice"}
 BOB = {"CLAUDE_CODE_SESSION_ID": "bob"}
@@ -80,6 +80,15 @@ class UpgradePlanRuleTest(UpgradePlanCase):
         done = self.plan()
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertEqual(done.stdout.splitlines(), [f"{late} required", f"{after} optional"])
+
+    def test_a_head_that_keeps_writing_after_the_marker_does_not_hide_the_stop(self):
+        first = self.migration("001-a.md")
+        second = self.migration("002-b.md", "required: yes\nunattended: no\n\nAsk the owner.\n")
+        self.migration("003-c.md")
+        self.s.env["PATH"] = slow_shim(os.path.join(self.s.root, "shim"), "head", "[[ $1 == -5 && $# -eq 2 ]]")
+        done = self.plan()
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(done.stdout.splitlines(), [f"{first} optional", f"stop {second}"])
 
     def test_output_is_only_migration_lines_and_exit_0_while_state_version_exits_1(self):
         first = self.migration("001-a.md", "required: yes\nunattended: yes\n")

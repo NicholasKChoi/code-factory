@@ -25,6 +25,20 @@ REMOVED_VARS = (
 )
 
 
+def slow_shim(directory, name, args_test):
+    """A `name` shim first on the returned PATH. A call whose arguments satisfy the bash test `args_test`
+    prints the real command's output, waits a second, then prints more, so a reader that stops after
+    the first line makes the shim die of SIGPIPE; any other call runs the real command."""
+    real = shutil.which(name)
+    os.makedirs(directory, exist_ok=True)
+    path = os.path.join(directory, name)
+    with open(path, "w") as f:
+        f.write(f'#!/bin/bash\nif {args_test}; then\n  {shlex.quote(real)} "$@"\n  sleep 1\n  echo more\n'
+                f'else\n  exec {shlex.quote(real)} "$@"\nfi\n')
+    os.chmod(path, 0o755)
+    return directory + os.pathsep + os.environ["PATH"]
+
+
 class Scratch:
     def __init__(self, with_state: bool = True):
         self.with_state = with_state

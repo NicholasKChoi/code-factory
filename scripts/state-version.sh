@@ -17,7 +17,7 @@ for f in "$migrations"/[0-9][0-9][0-9]-*; do
   (( n > target )) && target=$n
   if (( n > current )); then
     kind=optional
-    head -5 "$f" | grep -q 'required: yes' && kind=required
+    [[ $(head -5 "$f") == *'required: yes'* ]] && kind=required
     pending+=("$(realpath "$f") $kind")
   fi
 done

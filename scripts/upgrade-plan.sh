@@ -60,7 +60,7 @@ PY
 while IFS= read -r line; do
   [[ $line == "current "* ]] && continue
   file=${line% *}
-  if head -5 "$file" | grep -q 'unattended: no'; then
+  if [[ $(head -5 "$file") == *'unattended: no'* ]]; then
     echo "stop $file"
     break
   fi
