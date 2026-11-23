@@ -436,16 +436,19 @@ class LoopLockTest(unittest.TestCase):
     keep the loop's flock after the loop ends."""
 
     def test_lingering_process_does_not_hold_the_loop_lock(self):
-        # name, steps, scanners due
-        for name, steps, due in [
-            ("left by a pass", [{**CHANGED, "linger": True, "linger_s": 8}, UNCHANGED], ()),
-            ("left by the discovery session", [{"linger": True, "linger_s": 8}, UNCHANGED], ("standalone",)),
+        # name, steps, scanners due, prompts the stub must see
+        for name, steps, due, want in [
+            ("left by a pass", [{**CHANGED, "linger": True, "linger_s": 8}, UNCHANGED], (),
+             [PASS, PASS]),
+            ("left by the discovery session", [{"linger": True, "linger_s": 8}, UNCHANGED],
+             ("standalone",), [DISCOVER, PASS]),
         ]:
             with self.subTest(name):
                 s = Scratch()
                 self.addCleanup(s.cleanup)
                 code, lines, _ = DriveLoopTest.drive(self, s, steps, due=due)
                 self.assertEqual(code, 0, lines)
+                self.assertEqual(prompts(s), want)
                 with open(os.path.join(s.root, "linger.pid")) as f:
                     [pid] = [int(line) for line in f.read().split()]
                 self.addCleanup(subprocess.run, ["kill", str(pid)], capture_output=True)
