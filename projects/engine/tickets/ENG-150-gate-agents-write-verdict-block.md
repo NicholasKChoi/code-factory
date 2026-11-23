@@ -6,7 +6,7 @@
 - **Priority**: high
 - **Risk**: high
 - **Invariants**: Rules agree across agents; Merging stays gated; Plugin paths stay portable
-- **Unverified assumptions**: none
+- **Unverified assumptions**: Claude Code honors the `Bash(python3 <scripts>/verdict.py *)` allow rule (ENG-151) in a headless drive pass, so the agents' and the manager's self-check calls are not denied; tests can only model this. If it is denied or exits 2, the agent returns naming the failure (Scope 1 Self-check) and the manager treats the report per manage.md Rules
 - **LOC estimate**: 150 (prose: `references/common.md` Reports, the Report sections of eight agent files, the verdict-reading statements of `commands/manage.md` and `pipelines/standalone.md`)
 - **Depends on**: ENG-151
 - **On merge**: CONTEXT.md Key surfaces: replace the line "Each agent's verdict words (READY, NEEDS_SPEC, APPROVE, REQUEST CHANGES, BLOCKER, ...)" with one naming the `## Verdict` block, its rules in `references/common.md` Reports, the `scripts/verdict.py` self-check, and each gate agent's words and keys in its Report section
@@ -71,8 +71,9 @@ returns `needs_spec` naming both, and does not pick one. (respec 1)
    - spec-gate: `READY`, `NEEDS_SPEC`; `gaps: <n> owner=<k> mechanical=<m>` on NEEDS_SPEC. Its
      Gaps list becomes `## Spec gaps`, and its `owner`/`mechanical` marks become the `[owner]` /
      `[mechanical]` tags with the same meanings.
-   - ticket: `WRITTEN` (new ticket or re-spec), `NEEDS_DESIGN` (a split proposal, a standalone
-     ticket over ~400 lines or needing a design decision); `ticket: <path>`, `risk:`, `questions:
+   - ticket: `WRITTEN` (new ticket or re-spec), `NEEDS_DESIGN` (no ticket written: a split proposal,
+     a standalone ticket over ~400 lines or needing a design decision, or an overlap with another
+     ticket that `agents/ticket.md` reports instead of writing one); `ticket: <path>`, `risk:`, `questions:
      <n>` when a ticket was written. `## Proposed docs item` stays above the block.
    - implementer and docs: `needs_review`, `bounced`, `needs_spec`, `blocked` replace the `Status for
      the manager` line; `tip: <sha>` whenever the branch has a commit; `reason: <text>` on every
@@ -229,7 +230,7 @@ The gate table's transitions are unchanged; only where the manager reads the ver
   `REQUEST_CHANGES` without `text-only:` or with `text-only: yes` while an item is not `(text)`;
   `IMPL_DEFECT` or `REQUEST_CHANGES` with no Required-fixes item; `NEEDS_SPEC` or `SPEC_GAP` with no
   Spec-gaps item; a `## Spec gaps` section on any word other than NEEDS_SPEC or SPEC_GAP (an
-  IMPL_DEFECT acceptance-test report, a REQUEST_CHANGES review report, or a NEEDS_HUMAN_REVIEW
+  IMPL_DEFECT acceptance-test report or a NEEDS_HUMAN_REVIEW
   tech-lead report that carries a Spec gaps section exits 3); a suite `fail:` classed stale-test or impl-defect without its `### <task id>`
   group, or a group for another task; a malformed `pr:` line; an implementer or docs word other than
   `needs_review` without `reason:`. Before writing prose, the implementer confirms each case exists
@@ -261,4 +262,10 @@ none
 
 - Gate 4: review word precedence with both findings and spec gaps; section placement against ENG-151's "Required fixes last" rule; suite `environment:` and review `tip:` stricter than ENG-151; a hotspot criterion overstating ENG-151's rule; a missed gap-tag site.
 - Changed: Scope 1 (one of the two sections, Spec gaps only on NEEDS_SPEC/SPEC_GAP), Scope 3 review and suite keys, Scope 4 site list, the hotspot criterion.
+- No branch work exists yet.
+
+## Re-spec 4 - 2026-11-23
+
+- Gate 5: a hotspot case ENG-151 has no fixture for; the headless allow-rule assumption was unlisted; the ticket agent's overlap outcome fit no word.
+- Changed: Unverified assumptions; Scope 3 widens `NEEDS_DESIGN` to "no ticket written" (overlap included); the hotspot criterion.
 - No branch work exists yet.

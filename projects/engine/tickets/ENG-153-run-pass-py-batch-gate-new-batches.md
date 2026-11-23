@@ -41,11 +41,16 @@ this stage (`return`, `error`, `ci`, `auto-merge`) carries the row's task id as 
    then `REPO.md` `models` (`suite`). `LAUNCH_INPUTS` gains a `suite` entry: the batch `<id>`, the SHA,
    the branch as top branch, and the task id with its branch (the suite's `fail:` lines name it), plus
    ENG-152's fixed lines.
+   - Any word with a `sha:` other than the row's `branchTip`: a `return` line (agent `suite`, the
+     report, the word, why naming the mismatch), no routing of the word, no tech-lead.
    - `PASS`: go on. An `environment: mismatch` key also writes an `issue:` line (it does not block).
    - `FAIL`: the one `fail:` line (verdict.py rejects a FAIL with none) is routed: `stale-test` and
      `impl-defect` write the Rework from the fixes under its `### <id>` group (ENG-152 Scope 10, gate
      `suite`, its Source line `passed tips: none; bounced tip: <the suite's sha:>`), set `rework`, and bump `reworkCount` under ENG-152's cap and threshold checks (a check
-     that fails writes a `return` line and nothing else); `spec-gap` sets `needs_spec`; `environmental`,
+     that fails writes a `return` line and nothing else); `spec-gap` sets `needs_spec` and also writes a
+     `return` line (agent `suite`, the report, word `FAIL`, why naming `spec-gap`) so the manager runs
+     the Re-spec route with the suite's finding (a `low` row would otherwise relint clean and lose
+     it); `environmental`,
      or a `fail:` naming another task, writes a `return` line (agent `suite`, the report, word `FAIL`,
      why naming the case) and changes no row. No tech-lead.
    - `BLOCKER`: a `return` line (agent `suite`, the report, word `BLOCKER`); the row stays `tested`
@@ -58,7 +63,11 @@ this stage (`return`, `error`, `ci`, `auto-merge`) carries the row's task id as 
      or a usage-limit stop during its session writes one `error` line (agent `tech-lead`, the report
      path or `-`, why naming the case and `PR state unknown`), the row stays `tested`, and no CI wait
      or auto-merge step runs.
-   - `OPENED` with exactly one `pr: <id> <n> <sha> new` line naming this row, in this order: (1) add
+   - `OPENED` with exactly one `pr: <id> <n> <sha> new` line naming this row: first verify it with
+     `gh pr view <n> --repo <host>/<repo> --json headRefOid,isDraft,state` (state `OPEN`, `isDraft`
+     true, `headRefOid` equal to `<sha>`, and `<sha>` equal to the row's `branchTip`). A mismatch or a
+     failed `gh` call writes an `error` line naming `#<n> <sha>` and what failed, records nothing,
+     and leaves the row `tested`. Then, in this order: (1) add
      `openPRs.<n>` as exactly `{"headSha": "<sha>"}` to `checkpoint.json` (every other key and value
      kept, same 2-space JSON layout and key order plus the new entry), written atomically (a temp file
      in the same directory, then `os.replace`); (2) set the row `in_review pr=<n> branchTip=<sha>`;
@@ -134,9 +143,11 @@ flowchart TD
   `batch-risk.sh` stub exiting 1.
 - [ ] (respec 1) Suite FAIL: `impl-defect` and `stale-test` each write the Rework (gate `suite`) from
   the `### <id>` group and set `rework`, the Source line reading `passed tips: none; bounced tip:
-  <suite sha>`; `spec-gap` sets `needs_spec`; `environmental` and a `fail:`
-  naming another task each write a `return` line and leave the row `tested`; a bump past `reworkCap`
-  writes a `return` line and no Rework. No tech-lead runs in any of them.
+  <suite sha>`; `spec-gap` sets `needs_spec` and writes a `return` line, and the next pass exits 10
+  at the prescan; `environmental` and a `fail:` naming another task each write a `return` line and
+  leave the row `tested`; a bump past `reworkCap`, and a rework that would reach `respecThreshold`,
+  each write a `return` line and no Rework. A suite report whose `sha:` differs from `branchTip`
+  writes a `return` line and launches no tech-lead. No tech-lead runs in any of them.
 - [ ] (respec 1) Suite BLOCKER writes a `return` line and the row stays `tested`; suite PASS with
   `environment: mismatch` logs `issue:` and tech-lead still runs.
 - [ ] (respec 1) Tech-lead `NEEDS_HUMAN_REVIEW`, `NEEDS_SPEC`, `NOT_LINEAR`, and `EMPTY` (a table) each
@@ -155,6 +166,11 @@ flowchart TD
   unknown`, and leave the row `tested` with no CI wait. After OPENED, a fake `graph.sh` failing on
   `set` leaves the `openPRs` entry, writes an `error` line naming `#<n> <sha>`, and runs no
   `checkout.sh task`; the recorded order is entry, row, checkout (stubs log their calls).
+- [ ] (respec 3) OPENED whose `gh pr view` stub reports the PR not draft, closed, or at another
+  head writes an `error` line naming `#<n> <sha>`, records no `openPRs` entry, and leaves the row
+  `tested`. A `checkpoint.json` write that fails at step (1) (the directory made read-only, or the
+  replace forced to raise) leaves the file byte-unchanged, writes `issue:` and `error` lines naming
+  `#<n> <sha>`, and makes no `graph.sh set` or `checkout.sh task` call.
 - [ ] (respec 1) A suite session reporting the usage limit launches no tech-lead and leaves a `state`
   line for the row.
 - [ ] (respec 1) ENG-152's `test_run_pass.py` cases still pass, and none asserts the `tested, awaiting
@@ -178,4 +194,10 @@ none
 
 - Gate 2: batch id form, `openPRs` holding no branch, tech-lead reruns after a possible PR open, write order and atomicity after OPENED, the suite Rework Source line, the CI timeout leaving `gh` alive, and over-specified criteria wording.
 - Changed: Scope preamble, 1, 2, 3 (no rerun; ordered, atomic recording), 4 (process-group kill); criteria updated and one added.
+- No branch work exists yet.
+
+## Re-spec 3 - 2026-11-23
+
+- Gate 3: a suite `spec-gap` on a `low` row lost its finding; suite `sha:` and the tech-lead's PR were trusted unverified; the failed `checkpoint.json` write and suite `respecThreshold` cases had no criteria; the batch-level handoff id disagreed with ENG-152.
+- Changed: Scope 2 (sha check, spec-gap return line), Scope 3 (PR verified with `gh pr view` before recording); ENG-152 Scope 13 now says batch-level lines carry the row id; criteria extended and one added.
 - No branch work exists yet.

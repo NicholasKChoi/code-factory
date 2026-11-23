@@ -49,7 +49,7 @@ the argument; `FACTORY_DIR` is its grandparent; the plugin root is the script's 
    `run-pass-<pid>` that it exports for its `lock.sh` calls), records phases with `lock.sh phase`, and
    releases it on every exit path.
 3. **Config read**: `REPO.md` (in `FACTORY_DIR`) `host`, `repo`, `baseBranch`, `pushState`,
-   `worktreeRoot`, `models`, `babysit`, `choreBudget` (default 2); `PROJECT.md` `reworkCap`,
+   `worktreeRoot`, `models`, `choreBudget` (default 2); `PROJECT.md` `reworkCap`,
    `respecThreshold`, `branchPrefix`, `questionBoard`. Each is a top-level (column 0) `key: value`
    line; text from a ` #` on is a comment and dropped; a scalar value is the rest of the line,
    stripped. `models` takes exactly two forms:
@@ -103,7 +103,8 @@ the argument; `FACTORY_DIR` is its grandparent; the plugin root is the script's 
      call, graph write, ticket write, run-log line, and handoff item happens on the main thread,
      which takes each result as it finishes (so no two writes race on one file).
    - Timeout: a session that runs past `CODE_FACTORY_DRIVER_SESSION_TIMEOUT` seconds (default 7200)
-     is killed and counts as an error result (`error: timeout`). Each launch logs `launch <agent> <id> (<model>)` and, on return, `return
+     is killed with its whole process group (it runs with `start_new_session=True`) and counts as an
+     error result (`error: timeout`). Each launch logs `launch <agent> <id> (<model>)` and, on return, `return
      <agent> <id> <word|unparsed|error>`.
    - Result: the session's `is_error`, `session_id`, `total_cost_usd`; then `verdict.parse(report,
      agent)`. An error result, a missing report, or `Unparsed` reruns the launch once; a second failure
@@ -111,7 +112,7 @@ the argument; `FACTORY_DIR` is its grandparent; the plugin root is the script's 
 6. **Models** (manage.md Risk and model choice, from the row's `risk` column):
    - implementer `low`/`standard` sonnet, `high` opus; a `rework` row whose latest Rework heading is
      not `(…, text)` runs on opus at any risk (a correctness bounce cannot be told apart, so the
-     higher tier; deliberately above manage.md's rule, which ENG-155's note states); review `low`
+     higher tier, per manage.md Risk and model choice's "unsure means the higher tier"); review `low`
      sonnet, else opus, and sonnet for a delta review after a text-only rework; spec-gate and
      acceptance-test their frontmatter model; the ticket agent on sonnet only for a re-spec from a
      spec-gate NEEDS_SPEC whose every gap is `mechanical`, on opus for every other re-spec (any
@@ -151,7 +152,9 @@ the argument; `FACTORY_DIR` is its grandparent; the plugin root is the script's 
      cat-file -e <tip>^{commit}` finds: set `needs_review branchTip=<tip>`. Any other word, or a bad
      tip, goes to the handoff with the row left `in_progress`.
 9. **Stage 3, review and acceptance-test** on `needs_review` rows, and acceptance-test alone on
-   `reviewed` rows (left by an earlier pass; same skips as below):
+   `reviewed` rows (left by an earlier pass; same skips as below). A `needs_review` or `reviewed` row
+   with a `dependsOn` that is not `integrated` (stacked work) goes to the handoff as kind `state`, no
+   launch.
     - Delta mode: when the ticket's latest Rework section has a `Source:` line (Scope 10), each gate
       in `passed tips:` gets its tip and runs in delta, and the gate named in that heading runs in
       full; after a text-only rework review runs in delta from the line's `bounced tip:` (manage.md
@@ -164,8 +167,10 @@ the argument; `FACTORY_DIR` is its grandparent; the plugin root is the script's 
       branchTip=<tip>`; `SKIPPED` (the agent's own skip) sets `tested`. An APPROVE whose `tip:` differs
       from `branchTip`, or a PASS whose `tip:` is not a commit (`cat-file -e` fails), goes to the handoff as kind `return`
       and the row keeps its status.
-    - REQUEST_CHANGES or IMPL_DEFECT: write the Rework section (Scope 10), set `rework`, and bump
-      `reworkCount` unless it is text-only (`text-only: yes`). A bump that would take `reworkCount`
+    - REQUEST_CHANGES or IMPL_DEFECT: write the Rework section (Scope 10) and lint it; only on a
+      clean lint set `rework` and bump `reworkCount` unless it is text-only (`text-only: yes`). On a
+      lint error the row keeps its status and `reworkCount`, the section stays, and an `error` line
+      goes to the handoff (the manager fixes the section and routes it). A bump that would take `reworkCount`
       above `reworkCap`, or a non-text rework that would make the ticket's non-text, non-rebase
       Rework sections reach `respecThreshold`, goes to the handoff instead, with nothing written.
     - NEEDS_SPEC or SPEC_GAP: set `needs_spec` and re-spec as in Scope 7, on opus (owner gap to the
@@ -207,8 +212,9 @@ the argument; `FACTORY_DIR` is its grandparent; the plugin root is the script's 
     per item, fields separated by single spaces:
     `h<k> <id> <kind> <agent|-> <report|-> <word|-> <why>`
     - `h<k>`: a key, `k` counting from 1 in write order, unique in the file.
-    - `<id>`: a task id, or `<first id>-<last id>` for a batch-level item (one line per batch return,
-      never one per row).
+    - `<id>`: a task id. A batch-level item (one line per batch return, never one per row) carries
+      the row's task id, since the driver takes only one-row batches (decision (i), ENG-153); a
+      reader also accepts `<first id>-<last id>` for a later several-row batch.
     - `<report>`: the report path relative to `PROJECT_DIR`, or `-`. `<word>`: the parsed verdict word,
       or `-`. `<why>`: the rest of the line, non-empty.
     - `<kind>`, and what the manager does with it (ENG-155):
@@ -286,6 +292,9 @@ flowchart TD
   `integrated` ends `ready`. A ticket agent `WRITTEN` with `risk: high` on a `standard` row writes a
   `return` handoff line and the row stays `needs_spec` with its `risk` column unchanged. A re-spec after review
   NEEDS_SPEC runs the ticket agent on opus.
+- [ ] (respec 3) A `ready` row with no `branch` and ticket file `tickets/ENG-7-add-widget.md`
+  (`branchPrefix` `eng`) gets checkout `FACTORY_DIR/<worktreeRoot>/eng-7-add-widget` and its row's
+  `branch` column reads `eng-7-add-widget`.
 - [ ] A `ready` row gets a task checkout, is `in_progress` when its stub launches (the stub records
   the row's status at launch), then ends `needs_review` with `branchTip` equal to the stub's committed tip; a `needs_review` verdict whose tip does not exist goes to the handoff and the
   row stays `in_progress`; `bounced` goes to the handoff. A `high` row's implementer runs on opus, a
@@ -313,7 +322,9 @@ flowchart TD
   IMPL_DEFECT (Rework 2 lists `review=A`), then review APPROVE at tip B and acceptance-test
   IMPL_DEFECT again: Rework 3's Source lists `review=B` once and no `acceptance-test=` entry.
 - [ ] (respec 2) A fake `ticket-lint.py` failing after a Rework write leaves the Rework section and
-  criterion edits in the ticket and writes an `error` handoff line. Review BLOCKER leaves the row
+  criterion edits in the ticket, leaves the row `needs_review` with `reworkCount` unchanged, and writes
+  an `error` handoff line. A `needs_review` row whose dependency is `tested` writes a `state` line
+  and gets no review launch. Review BLOCKER leaves the row
   `needs_review`, and implementer `blocked` and `needs_spec` leave it `in_progress`, each with a
   `return` handoff line. After any pass that changed state, `git -C FACTORY_DIR status --porcelain`
   is empty (the commit holds every changed path).
@@ -373,4 +384,10 @@ none
 
 - Gate 2: criteria that ENG-151's cross-field rules make unreachable; an ambiguous `passed tips:` accumulation; untested hotspots (lint after Rework, BLOCKER and implementer handoffs, the commit's coverage); exceptions before the first change; risk drift wording; `openPRs` holds no branch (from ENG-153 gate 2).
 - Changed: Scope 4, 8, 9, 10, 14, 16 and Unverified assumptions; criteria adjusted and three added.
+- No branch work exists yet.
+
+## Re-spec 3 - 2026-11-23
+
+- Gate 3: the row state after a failed Rework lint was unstated; stacked `needs_review`/`reviewed` rows had no rule; a wrong basis for the opus rework rule; the derived branch name had no criterion.
+- Changed: Scope 3 (no `babysit` read), 5 (process-group kill), 6, 9; two criteria extended, one added.
 - No branch work exists yet.

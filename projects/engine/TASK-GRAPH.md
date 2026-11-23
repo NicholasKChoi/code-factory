@@ -151,6 +151,6 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-151 | verdict.py parses a report's verdict block and sections | M4 | M4.2 | scripts | standard | | | | | ready | | | tickets/ENG-151-verdict-py-parses-report-verdicts.md |
 | ENG-152 | run-pass.py fast path: prescan, launch layer, spec, implementer, review, acceptance | M4 | M4.1,M4.2,M4.3 | scripts | high | ENG-151 | | | | draft | | | tickets/ENG-152-run-pass-py-fast-path-core.md |
 | ENG-153 | run-pass.py Batch gate for new non-stacked batches | M4 | M4.1 | scripts | high | ENG-152 | | | | draft | | | tickets/ENG-153-run-pass-py-batch-gate-new-batches.md |
-| ENG-154 | drive-loop.sh runs the pass driver under passDriver script | M4 | M4.4,M4.1,M4.3 | scripts | high | ENG-150,ENG-152,ENG-153 | | | | draft | | | tickets/ENG-154-drive-loop-runs-pass-driver.md |
-| ENG-155 | Manager routes the driver handoff; guide documents the driver | M4 | M4.3,M4.4 | commands | high | ENG-154 | | | | draft | | | tickets/ENG-155-manage-driver-handoff-and-guide.md |
+| ENG-154 | drive-loop.sh runs the pass driver under passDriver script | M4 | M4.4,M4.1,M4.3 | scripts | high | ENG-150,ENG-152,ENG-153 | | | | spec_ready | | | tickets/ENG-154-drive-loop-runs-pass-driver.md |
+| ENG-155 | Manager routes the driver handoff; guide documents the driver | M4 | M4.3,M4.4 | commands | high | ENG-154 | | | | spec_ready | | | tickets/ENG-155-manage-driver-handoff-and-guide.md |
 | ENG-156 | drive-cost.py attributes agent lines | M4 | M4.5 | scripts | standard | | | | | ready | | | tickets/ENG-156-drive-cost-agent-lines.md |
