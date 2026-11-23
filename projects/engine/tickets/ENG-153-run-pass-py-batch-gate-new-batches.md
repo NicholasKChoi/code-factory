@@ -62,12 +62,14 @@ this stage (`return`, `error`, `ci`, `auto-merge`) carries the row's task id as 
      rerun-once rule does not apply to it. An error result, a timeout, a missing or unparsed report,
      or a usage-limit stop during its session writes one `error` line (agent `tech-lead`, the report
      path or `-`, why naming the case and `PR state unknown`), the row stays `tested`, and no CI wait
-     or auto-merge step runs.
+     or auto-merge step runs. A usage-limit stop also ends the pass as ENG-152 Scope 11 says
+     (`result: error`, `reason: usage-limit`, a `limit:` line, exit 1); the other cases end as a
+     handoff pass (exit 10).
    - `OPENED` with exactly one `pr: <id> <n> <sha> new` line naming this row: first verify it with
      `gh pr view <n> --repo <host>/<repo> --json headRefOid,isDraft,state` (state `OPEN`, `isDraft`
      true, `headRefOid` equal to `<sha>`, and `<sha>` equal to the row's `branchTip`). A mismatch or a
      failed `gh` call writes an `error` line naming `#<n> <sha>` and what failed, records nothing,
-     and leaves the row `tested`. Then, in this order: (1) add
+     and leaves the row `tested`. Then, in this order: (1) add (creating the `openPRs` object when the key is absent)
      `openPRs.<n>` as exactly `{"headSha": "<sha>"}` to `checkpoint.json` (every other key and value
      kept, same 2-space JSON layout and key order plus the new entry), written atomically (a temp file
      in the same directory, then `os.replace`); (2) set the row `in_review pr=<n> branchTip=<sha>`;
@@ -93,15 +95,18 @@ this stage (`return`, `error`, `ci`, `auto-merge`) carries the row's task id as 
    `auto-merge` line, why `#<n>` (design: the manager's Auto-merge decides it).
 6. **Usage limit**: a limit stop (ENG-152 Scope 11) from the suite session launches no tech-lead; the
    row stays `tested` with a `state` line (why `usage-limit`).
-7. **Headline**: an opened row shows as `<id> in_review #<n>`.
-8. **Existing tests**: the `test_run_pass.py` cases ENG-152 adds (new there) keep their assertions. A case whose run ends
+7. **Dry run**: when stage 4 is the first stage group with work, `--dry-run` prints `plan: batch
+   suite <id> (<model>)` and stops (ENG-152 Scope 1); it does not plan the tech-lead, which depends on
+   the suite's result.
+8. **Headline**: an opened row shows as `<id> in_review #<n>`.
+9. **Existing tests**: the `test_run_pass.py` cases ENG-152 adds (new there) keep their assertions. A case whose run ends
    with a `tested` row either gives it a non-fast-path shape (a second `tested` row, or a `tested`
    dependency) or stubs suite and tech-lead reports for it; the `tested, awaiting Batch gate`
    assertions are replaced by the stage-4 outcome.
-9. **Tests**: new cases in `tests/acceptance/test_run_pass.py` with ENG-152's `claude` stub (suite and
+10. **Tests**: new cases in `tests/acceptance/test_run_pass.py` with ENG-152's `claude` stub (suite and
    tech-lead reports by table; the tech-lead stub pushes the branch to the fixture's bare origin) and a
    `gh` stub for `ci-wait.sh` that records the PR numbers it is asked about.
-10. **CHANGELOG.md** `## Unreleased`: one entry.
+11. **CHANGELOG.md** `## Unreleased`: one entry.
 
 **Out of scope:** several-row batches, simplify and its proof check, update batches, stacked batches,
 base-only branches, the Sync and re-check of open PRs, Rebases, the babysitter, Auto-merge, and the
@@ -163,7 +168,9 @@ flowchart TD
   `autoMerge.maxMergeRisk` set, the opened PR gets an `auto-merge` line.
 - [ ] (respec 2) Tech-lead is never rerun: an error result, a missing report, and a usage-limit
   stop during its session each make one tech-lead launch, one `error` line naming `PR state
-  unknown`, and leave the row `tested` with no CI wait. After OPENED, a fake `graph.sh` failing on
+  unknown`, and leave the row `tested` with no CI wait; the error result and missing report exit 10,
+  the usage-limit stop prints `reason: usage-limit` and exits 1. A `checkpoint.json` with no
+  `openPRs` key gains one holding the new entry. After OPENED, a fake `graph.sh` failing on
   `set` leaves the `openPRs` entry, writes an `error` line naming `#<n> <sha>`, and runs no
   `checkout.sh task`; the recorded order is entry, row, checkout (stubs log their calls).
 - [ ] (respec 3) OPENED whose `gh pr view` stub reports the PR not draft, closed, or at another
@@ -171,6 +178,9 @@ flowchart TD
   `tested`. A `checkpoint.json` write that fails at step (1) (the directory made read-only, or the
   replace forced to raise) leaves the file byte-unchanged, writes `issue:` and `error` lines naming
   `#<n> <sha>`, and makes no `graph.sh set` or `checkout.sh task` call.
+- [ ] (respec 4) With a fast-path `tested` row and no earlier stage work, `--dry-run` prints one
+  `plan: batch suite <id> (<model>)` line and no tech-lead plan line, launches nothing, and leaves
+  the state dir unchanged (no run log, handoff, or `checkpoint.json` change).
 - [ ] (respec 1) A suite session reporting the usage limit launches no tech-lead and leaves a `state`
   line for the row.
 - [ ] (respec 1) ENG-152's `test_run_pass.py` cases still pass, and none asserts the `tested, awaiting
@@ -200,4 +210,10 @@ none
 
 - Gate 3: a suite `spec-gap` on a `low` row lost its finding; suite `sha:` and the tech-lead's PR were trusted unverified; the failed `checkpoint.json` write and suite `respecThreshold` cases had no criteria; the batch-level handoff id disagreed with ENG-152.
 - Changed: Scope 2 (sha check, spec-gap return line), Scope 3 (PR verified with `gh pr view` before recording); ENG-152 Scope 13 now says batch-level lines carry the row id; criteria extended and one added.
+- No branch work exists yet.
+
+## Re-spec 4 - 2026-11-23
+
+- Gate 4: a usage-limit stop in the tech-lead session had no stated exit; an absent `openPRs` key and stage-4 `--dry-run` output were unstated.
+- Changed: Scope 3 (limit stop exits 1 per ENG-152 Scope 11; `openPRs` created when absent), new Scope 7 (dry run) with its criterion (gate 5); the no-rerun criterion states each exit.
 - No branch work exists yet.
