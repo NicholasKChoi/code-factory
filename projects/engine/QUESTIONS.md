@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q150
+next: Q151
 
 ## Q148: Triage: auto-resolve real conflicts on base-behind PRs?
 kind: decision
@@ -78,13 +78,16 @@ Backlog item: resolve a conflicting base-behind standalone PR without the owner.
 
 ### Answer
 
-## Q149: #207 not auto-merged: CI pending
-kind: handoff
-blocks: ENG-147 (bot_pid pipes into grep -q under pipefail)
-options: A) Done | B) Not now
-recommendation: B: the next pass retries
+## Q150: Triage: drive-loop.sh leaks the loop-lock fd to claude sessions
+kind: decision
+blocks: none
+options: A) standalone bug | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
+recommendation: A: a wrong, plain-cause behavior (stale lock blocks restart); one-line fix
+priority: low
+thread: 1574228651744952331
 
-PR #207 (ENG-147, bot_pid/state-version/upgrade-plan SIGPIPE fix, merge risk low) passed all gates but its CI check was still pending after 300s, so it was not auto-merged.
-- Nothing to run: a later pass re-checks it and merges once CI is green; or merge it yourself on GitHub.
+drive-loop.sh run_claude passes the loop-lock flock fd 9 to every claude session, so a process a session leaves running keeps the project loop lock after the loop exits and the next start (including the queued-answer restart) fails 'loop already running'.
+- Fix is likely 9>&- on the claude call.
+- Seen by the ENG-135 implementer in mutation D27.
 
 ### Answer
