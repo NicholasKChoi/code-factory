@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q149
+next: Q150
 
 ## Q148: Triage: auto-resolve real conflicts on base-behind PRs?
 kind: decision
@@ -75,5 +75,16 @@ priority: low
 thread: 1574218137350574081
 
 Backlog item: resolve a conflicting base-behind standalone PR without the owner. ENG-143 (merged today) already rebases clean DIRTY/BEHIND PRs with no owner step; only a real merge conflict and milestone/stacked PRs remain, and those change who force-pushes (not a chore).
+
+### Answer
+
+## Q149: #207 not auto-merged: CI pending
+kind: handoff
+blocks: ENG-147 (bot_pid pipes into grep -q under pipefail)
+options: A) Done | B) Not now
+recommendation: B: the next pass retries
+
+PR #207 (ENG-147, bot_pid/state-version/upgrade-plan SIGPIPE fix, merge risk low) passed all gates but its CI check was still pending after 300s, so it was not auto-merged.
+- Nothing to run: a later pass re-checks it and merges once CI is green; or merge it yourself on GitHub.
 
 ### Answer
