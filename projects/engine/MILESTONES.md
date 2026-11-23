@@ -68,12 +68,12 @@ context, and runs discovery once per loop start without it preempting ticket wor
 
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
-| M3.1 | `scripts/drive-loop.sh` runs each pass with only the code-factory plugin (no MCP servers) and ends a pass that passes a configured context cap, logging the cap hit | code | ENG-131, ENG-133 | |
-| M3.2 | A drive loop runs discovery once at loop start (under the manager lock, per `REPO.md` `discovery` intervals) and `scripts/next.sh` no longer picks `discover` ahead of ticket work in a drive | code | ENG-135 | |
-| M3.3 | `drive-loop.sh` loop start is the only automatic discovery scheduler (the bot's `discovery_loop` is removed), with no double run on a bot-started loop | code | ENG-135, ENG-136 | |
-| M3.4 | `scripts/drive-loop.sh` starts no `claude` session when `scripts/next.sh` prints `wait` or `drained`, so a no-change pass costs nothing | code | ENG-135 | |
-| M3.5 | tech-lead runs on `sonnet` for `standard`-risk batches (`opus` stays for `high`), and simplify runs only on `high`-risk tasks | code | ENG-132 | |
-| M3.6 | A script reports drive cost per agent type and per ticket from the drive logs and pass/agent transcripts, and the retro runs it, so later milestones measure against the 2026-11-16..21 baseline ($276, ~$5/ticket, manager 22%) | code | ENG-134 | |
+| M3.1 | `scripts/drive-loop.sh` runs each pass with only the code-factory plugin (no MCP servers) and ends a pass that passes a configured context cap, logging the cap hit | code | ENG-131, ENG-133 | done |
+| M3.2 | A drive loop runs discovery once at loop start (under the manager lock, per `REPO.md` `discovery` intervals) and `scripts/next.sh` no longer picks `discover` ahead of ticket work in a drive | code | ENG-135 | done |
+| M3.3 | `drive-loop.sh` loop start is the only automatic discovery scheduler (the bot's `discovery_loop` is removed), with no double run on a bot-started loop | code | ENG-135, ENG-136 | done |
+| M3.4 | `scripts/drive-loop.sh` starts no `claude` session when `scripts/next.sh` prints `wait` or `drained`, so a no-change pass costs nothing | code | ENG-135 | done |
+| M3.5 | tech-lead runs on `sonnet` for `standard`-risk batches (`opus` stays for `high`), and simplify runs only on `high`-risk tasks | code | ENG-132 | done |
+| M3.6 | A script reports drive cost per agent type and per ticket from the drive logs and pass/agent transcripts, and the retro runs it, so later milestones measure against the 2026-11-16..21 baseline ($276, ~$5/ticket, manager 22%) | code | ENG-134 | done |
 
 ### Delivery sequence
 
