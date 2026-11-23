@@ -36,7 +36,7 @@ class BotPidTest(BotCase):
         self.addCleanup(other.kill)
         gone = subprocess.Popen(["true"])
         gone.wait()
-        cases = {"non-numeric": "abc\n", "empty": "", "not live": f"{gone.pid}\n", "live, not the bot": f"{other.pid}\n"}
+        cases = {"non-numeric": "self\n", "empty": "", "not live": f"{gone.pid}\n", "live, not the bot": f"{other.pid}\n"}
         for name, text in cases.items():
             with self.subTest(name):
                 self.record(text)
