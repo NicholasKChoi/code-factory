@@ -344,7 +344,8 @@ the rest as stated defaults or proposing a smaller milestone.
 3. Set `questionBoard: true` in the project's `PROJECT.md` (starting a project does this
    when `discord.env` exists). Every mode but `status` then starts the bot itself with
    `scripts/question-bot.sh start --respect-manual <board>`, unless `PROJECT.md` sets
-   `questionBot: manual` (default `auto`): then the manager never starts it, and you run the bot
+   `questionBot: manual` (default `auto`): then no command starts it (`file` and `drive` pass the same
+   option), and you run the bot
    yourself (`start <board>` without the option, or the service below). On first start it installs
    discord.py into `~/.local/share/code-factory/bot-venv`. One background process serves every
    registered board and restarts itself if it exits.
@@ -397,8 +398,9 @@ From a terminal session, `/code-factory:file [<slug>] <bug|chore|docs> <summary>
 `BACKLOG.md` item, and `/code-factory:drive [<slug>]` asks for a drive. Both run `scripts/control.py`
 and commit nothing. `drive` is refused while an interactive manager holds the project. A drive request
 needs the question bot, which reads it and starts the drive. When no bot serves the project yet, the
-command starts the bot once if the project has a `QUESTIONS.md`, and otherwise shows how to run the
-drive from a normal shell.
+command starts the bot once if the project has a `QUESTIONS.md`, unless `PROJECT.md` sets
+`questionBot: manual`: then it starts nothing and the request waits for the bot you run. Without a
+`QUESTIONS.md`, or when the start fails, it shows how to run the drive from a normal shell.
 
 Each thread name starts with the project's slug. When the manager deletes an answered item from the
 board, the bot posts "Qn is closed" in its thread, archives it, and deletes the thread
