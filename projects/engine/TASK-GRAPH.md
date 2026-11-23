@@ -144,3 +144,4 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-142 | Allow coverage checks every call on a line | none | none | | standard | | | eng-142-allow-coverage-every-call-on-a-line | 6f104fd | integrated | | 198 | tickets/ENG-142-allow-coverage-checks-every-call-on-a-line.md |
 | ENG-143 | Rebase an open PR onto base through rebase.sh | none | none | | high | | | eng-143-rebase-open-pr-onto-base | | integrated | | 206 | tickets/ENG-143-rebase-open-pr-onto-base-through-script.md |
 | ENG-144 | Fold mechanical spec gaps in one pass | none | none | | standard | | | eng-144-fold-mechanical-spec-gaps | | integrated | | 205 | tickets/ENG-144-fold-mechanical-spec-gaps-in-one-pass.md |
+| ENG-147 | bot_pid pipes into grep -q under pipefail | none | none | | standard | | | | | draft | | | tickets/ENG-147-bot-pid-sigpipe-under-pipefail.md |
