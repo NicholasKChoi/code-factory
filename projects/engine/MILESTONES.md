@@ -84,3 +84,36 @@ context, and runs discovery once per loop start without it preempting ticket wor
 
 - Discovery must take the manager lock; two managers on one project is a defect.
 - A pass that hits the context cap ends cleanly: state stays in files, the next pass resumes.
+
+## M4: A scripted manager runs the fast path of a `run` pass
+
+**Outcome:** most drive passes run with no manager model session: a Python driver walks the common
+gate transitions, launches agents, parses their verdict lines, writes graph transitions and Rework or
+Re-spec sections, and hands anything off the fast path to a normal `drive once` session. Per-pass
+manager cost falls at least 70% against the M3.6 baseline (owner answer to Q132; session 2026-11-22
+decisions: fast path plus fallback, the script copies Rework sections from reports, Python).
+
+### Exit criteria
+
+| id | criterion | kind | covered by | status |
+|----|-----------|------|------------|--------|
+| M4.1 | A Python driver runs one `run` pass on the fast path with no manager model session: reconcile (merges, un-drafts), spec check, implementer, review, acceptance-test, and a Batch gate of new non-stacked tasks (suite, tech-lead, CI wait), launching same-stage agents in parallel on the models Risk and model choice gives | code | | open |
+| M4.2 | Every gate agent ends its report with a fixed `verdict:` block, and the driver turns REQUEST CHANGES, impl-defect, and non-owner NEEDS_SPEC gaps into the ticket's Rework or Re-spec section and relaunches the implementer or ticket agent, with no manager model call | code | | open |
+| M4.3 | A state off the fast path (owner gap, BLOCKER, update or stacked batch, rebase, auto-merge, untagged backlog item, CI failure, answered board item) makes the driver exit `needs-manager`, and `drive-loop.sh` runs a normal `drive once` session for that pass; model calls are only that fallback and a haiku summary headline | code | | open |
+| M4.4 | A REPO.md opt-in (default off, with a migration and `stateVersion` bump) makes `drive-loop.sh` use the driver for `run` picks | code | | open |
+| M4.5 | Over at least 15 real passes after the switch, `drive-cost.py` shows manager cost per pass down at least 70% against the M3.6 baseline, with reworks and escapes per ticket not up | evidence | | open |
+
+### Delivery sequence
+
+1. Verdict grammar in every gate agent, and its parser.
+2. The driver's fast path, with `needs-manager` fallback.
+3. Rework and Re-spec writing from reports.
+4. The opt-in, `drive-loop.sh` integration, `manage.md` and docs.
+5. Switch on for this repo and measure.
+
+### Safety and contracts
+
+- The driver takes and renews the manager lock as drive-loop does; two managers on one project is a defect.
+- Any state the driver does not recognize is `needs-manager`, never a guess: a fallback costs a pass, a wrong transition costs a bad PR.
+- The driver never weakens a gate: skips, models, and risk follow `manage.md` exactly.
+- Merging the driver changes nothing until the opt-in is set.
