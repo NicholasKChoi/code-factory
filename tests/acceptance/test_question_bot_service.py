@@ -134,6 +134,25 @@ class ReachableService(ServiceCase):
         self.assertIn("--user restart " + UNIT, self.stub_calls())
         self.assertFalse(self.bot_running())
 
+    def assert_mismatched_bot_left_running(self):
+        self.start()
+        other = self.new_board("other")
+        done = self.script("start", other)
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn(RESTART, done.stderr)
+        self.assertNotIn("cannot reach", done.stdout + done.stderr)
+        self.assertTrue(self.bot_running())
+
+    def test_disabled_unit_with_a_mismatched_bot_running_exits_1_with_the_restart_command(self):
+        self.install_unit(reachable=True, enabled=False)
+        self.assert_mismatched_bot_left_running()
+
+    def test_inside_the_unit_with_a_mismatched_bot_running_exits_1_with_the_restart_command(self):
+        self.install_unit(reachable=True)
+        self.env["INVOCATION_ID"] = "unit-start"
+        self.addCleanup(self.env.pop, "INVOCATION_ID")
+        self.assert_mismatched_bot_left_running()
+
 
 class RespectManual(ServiceCase):
     def project(self, front_matter, name="proj"):
