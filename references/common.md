@@ -206,9 +206,11 @@ A mutation check never edits the task checkout. It runs in a scratch checkout of
 `mutate-<id>` (`checkout.sh scratch`, `<ref>` the branch, the branch and any dependency branch listed, as
 `agents/review.md` Setup does), in these steps:
 
-1. Before creating the scratch, record the task checkout's state: `git status --porcelain
-   --untracked-files=all` and `git diff --binary HEAD | git hash-object --stdin`. Status alone misses a
-   further edit to a file already listed as modified, so take both.
+1. Before creating the scratch, record the task checkout's state with
+   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/tree-record.sh <task checkout>`: the status listing (including
+   untracked files) and one hash over the tracked diff and the contents of every untracked,
+   non-ignored file. Status alone misses a further edit to a file already listed as modified or
+   untracked, so the hash is part of the record. A non-zero exit is reported in the role's own blocked verdict (`blocked` for the implementer, BLOCKER for acceptance-test), never recorded as a match.
 2. Create the scratch as `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" mutate-<id> <branch> <branch>`
    (add the dependency branch when stacked). For every path the step 1 listing names, make the scratch
    hold the task checkout's version: copy in modified, added, and untracked files, delete deleted files,
@@ -226,8 +228,8 @@ A mutation check never edits the task checkout. It runs in a scratch checkout of
    the file (`git checkout -- <file>`, then `git diff --exit-code`) before the next break, so breaks
    never stack.
 5. Remove the scratch with `checkout.sh remove "$PROJECT_DIR" mutate-<id>` (a failed remove is deferred
-   cleanup), then take the step 1 record again in the task checkout and confirm both parts are
-   identical.
+   cleanup), then run `tree-record.sh` on the task checkout again and confirm the output (listing and
+   hash) is identical to step 1; a failed call is reported as in step 1.
 
 When a criterion or a test's name states a choice (by name, not time; whole text, not substring; the
 parsed field, not the raw input; one segment, not any), at least one mutation for that test is the

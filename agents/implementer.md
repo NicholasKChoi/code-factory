@@ -149,8 +149,8 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
   matches a break that failed it on its own check; an item no break failed is rewritten or deleted
   before you report, so the record lists no unmatched item. For each stated choice, name the
   alternative you substituted. Say the
-  checks ran in the `mutate-<id>` scratch, give the status listing and tracked-diff hash taken before
-  and after and that they match, and name the provisioning commands run in the scratch.
+  checks ran in the `mutate-<id>` scratch, give the `tree-record.sh` output (status listing and content hash) taken
+  before and after and that the two match, and name the provisioning commands run in the scratch.
 - Codegen, build, lint results; any stage you could not reproduce, and each acceptance spec you could
   not run (no single-file invocation, or the harness not provisioned) as a blocker.
 - Invariant check: each adjacent invariant upheld, or the deviation.
