@@ -71,14 +71,14 @@ tokens partway through a phase. Before clearing:
 
 ### Phase 1: criteria and design (one context)
 
-- [ ] Read the design inputs:
+- [x] Read the design inputs:
   - `commands/manage.md`: Files, Graph, Gate order, Checkouts, Rework in place, Re-spec route,
     Cap, Risk and model choice, Lean, Mode `run`, Mode `drive`, Batch gate, Auto-merge, Rebases.
   - `scripts/drive-loop.sh`, `scripts/next.sh` and `scripts/pass-context.sh`.
   - The return contract (verdict line, report path) of each gate agent: ticket, spec-gate,
     implementer, review, acceptance-test, suite, tech-lead, simplify, rebase, babysitter.
   - `design/M3.md`, for its form.
-- [ ] Stage 0: write the `## M4` section of `MILESTONES.md`, taking only the M4 backlog item. Draft
+- [x] Stage 0: write the `## M4` section of `MILESTONES.md`, taking only the M4 backlog item. Draft
   the exit criteria, the owner confirms them in chat, and the item comes out of `BACKLOG.md`. Draft
   criteria:
   - M4.1: a script runs one `run` pass: reconcile, gate order, parallel `claude -p --agent` launches
@@ -91,7 +91,7 @@ tokens partway through a phase. Before clearing:
     picks still use a manage session.
   - M4.5 (evidence): `drive-cost.py` over at least N real passes shows manager cost per pass down
     at least 70% against the M3.6 baseline, with reworks and escapes not up.
-- [ ] Stage 1: the session writes `design/M4.md` itself, with no designer agent. It covers:
+- [x] Stage 1: the session writes `design/M4.md` itself, with no designer agent. It covers:
   - the module and seam, the state machine, the verdict grammar for each agent, and the
     agent-prompt contract changes for M4.2,
   - the REPO.md opt-in field and its migration,
@@ -99,7 +99,7 @@ tokens partway through a phase. Before clearing:
   - the extension points for M5.
 
   The owner approves it in chat. Set `checkpoint.json` `milestone` to step `2 plan`.
-- [ ] Commit and release the lock. **CLEAR 1.**
+- [x] Commit and release the lock. **CLEAR 1.**
 
 ### Phase 2: plan and tickets (one context)
 
