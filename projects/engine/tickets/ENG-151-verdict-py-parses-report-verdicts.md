@@ -1,0 +1,108 @@
+# ENG-151: Add verdict.py to parse a gate report's verdict block and sections
+
+- **Type**: Feature
+- **Component**: scripts
+- **Milestone**: M4
+- **Priority**: high
+- **Risk**: standard
+- **Invariants**: Merging stays gated (`scripts/**` matches `scripts/verdict.py`; the parser opens, un-drafts, and merges nothing, and decides no merge); Rules agree across agents (adjacent: the word sets and keys in `verdict.py` must match the agents' Report sections that ENG-150 writes and design/M4.md Contracts "Verdict block")
+- **Unverified assumptions**: none
+- **LOC estimate**: 150 (`scripts/verdict.py`: header contract, the per-agent word table, block parse, section parse, CLI; tests and CHANGELOG excluded)
+- **Depends on**: none
+- **On merge**: none
+- **Source**: MILESTONES.md M4.2; design/M4.md Modules (`scripts/verdict.py`), Contracts "Verdict block" and "Required fixes and Spec gaps"; plans/M4.md outline B, design question 1
+
+## Context
+
+The M4 driver (`run-pass.py`, ENG-152) routes each gate agent's return with no model call, so it needs
+a strict, testable reader for the fixed verdict block that every gate report ends with (ENG-150) and
+for the Required-fixes and Spec-gaps sections it copies into tickets. A report the reader cannot parse
+must be told apart from a parsed one, because the driver reruns the agent once and then hands off.
+
+## Scope
+
+New file `scripts/verdict.py` (stdlib only, `#!/usr/bin/env python3`, a module docstring that states
+the whole contract below, exemplar `scripts/drive-cost.py`). Importable by the new `scripts/run-pass.py` (ENG-152) from the same
+directory (the file name has no hyphen).
+
+1. **Word table** `WORDS`, keyed by agent name, exactly design/M4.md "Verdict block":
+   - `spec-gate`: `READY`, `NEEDS_SPEC`
+   - `ticket`: `WRITTEN`, `NEEDS_DESIGN`
+   - `implementer` and `docs`: `needs_review`, `bounced`, `needs_spec`, `blocked`
+   - `review`: `APPROVE`, `REQUEST_CHANGES`, `NEEDS_SPEC`, `BLOCKER`
+   - `acceptance-test`: `PASS`, `IMPL_DEFECT`, `SPEC_GAP`, `BLOCKER`, `SKIPPED`
+   - `suite`: `PASS`, `FAIL`, `BLOCKER`
+   - `tech-lead`: `OPENED`, `NEEDS_HUMAN_REVIEW`, `NEEDS_SPEC`, `NOT_LINEAR`, `EMPTY`
+   Words match case-sensitively. `REPEATABLE = {"pr", "fail"}`.
+2. **`parse(path, agent) -> Verdict`**. `Verdict` is a dataclass (or NamedTuple) with `word: str`,
+   `keys: dict[str, str]` (non-repeatable keys), `lists: dict[str, list[str]]` (each repeatable key's
+   values in report order, absent key = empty list), `fixes: list[Fix]`, `gaps: list[Gap]`.
+   On any rule below failing it raises `Unparsed(reason)`, whose message names the rule.
+   - Headings and lines inside fenced code blocks (``` or ~~~ fences) are ignored for every rule.
+   - **Block**: exactly one line `## Verdict` (outside fences). Every non-blank line after it is a
+     `<key>: <value>` line (`key` matching `[a-z][a-z-]*`, one space after the colon, value non-empty
+     with surrounding whitespace stripped); the first is `verdict: <WORD>`. No heading or other line
+     follows. The file may end with or without a newline, and blank lines after the block are allowed.
+   - `WORD` in `WORDS[agent]`; `verdict` appears once.
+   - A non-repeatable key appears at most once; `pr` and `fail` may repeat. Other key names are kept as
+     they are (no closed key list), so an agent may add a key without a parser change.
+   - Values are not otherwise validated (the driver checks `tip:` with git).
+   - **Required fixes**: when a `## Required fixes` heading exists (at most one, else unparsed) it
+     must be the last `##` heading before `## Verdict`. Its body holds only blank lines, `### <task id>`
+     headings, and items. An item starts at a line `- [ ] ` or `- [x] ` and takes every following line
+     indented by at least two spaces as continuation. `Fix` has `task: str | None` (the nearest
+     `### ` heading above it in the section, else `None`), `done: bool`, and `text: str` (the item's
+     lines verbatim, joined with `\n`, no trailing newline). Any other non-blank line in the section is
+     unparsed.
+   - **Spec gaps**: when a `## Spec gaps` heading exists (at most one), its body up to the next `##`
+     heading holds blank lines and items: a line `- ` plus indented continuation lines as above. `Gap`
+     has `text` (verbatim, as for `Fix`) and `tag`: `owner` when the item's last line ends with
+     `[owner]`, `mechanical` when it ends with `[mechanical]`, else `None`. Any other non-blank line in
+     the section is unparsed.
+   - A missing or unreadable file raises `Unparsed` (the driver treats it like a missing report).
+   - An agent not in `WORDS` raises `ValueError`.
+3. **CLI** `verdict.py <agent> <report>`:
+   - Parsed: exit 0; stdout is `verdict=<WORD>`, then each key in block order as `<key>=<value>`
+     (a repeatable key once per value), then `fixes=<n>` and `gaps=<n> owner=<k> mechanical=<m>`.
+   - Unparsed: exit 3, nothing on stdout, one line `verdict.py: unparsed: <reason>` on stderr.
+   - Wrong argument count or an unknown agent: exit 2 with a usage line on stderr.
+4. **Tests** `tests/acceptance/test_verdict.py` (new, `unittest`, fixture reports written to a
+   temp dir, the CLI run through `subprocess` and `parse` imported by path with `importlib`):
+   one parsed fixture per agent covering every word in its set; the cases in the criteria below.
+5. **CHANGELOG.md** `## Unreleased`: one entry.
+
+**Out of scope:** writing the block in the agents (ENG-150); calling the parser from the driver or the
+manager (ENG-152, ENG-155); an allow rule (no prompt calls `verdict.py` in M4); validating key
+values or a closed key list per agent.
+
+## Diagrams
+
+Single-component change outside the core control loop; no diagram required.
+
+## Acceptance criteria
+
+- [ ] For every agent in the word table and every word in its set, a report ending in a valid block
+  parses to that word (CLI exit 0, `verdict=<WORD>` first); a word from another agent's set (for
+  example `APPROVE` for `spec-gate`) and a lowercased `ready` for `spec-gate` exit 3.
+- [ ] Each of these exits 3 with stdout empty and an `unparsed:` stderr line: no `## Verdict`; two
+  `## Verdict` headings; a non-blank non-key line or a heading after the block; `verdict:` not the
+  block's first line; a non-repeatable key twice; two `## Required fixes` sections; a Required-fixes
+  section that is not the last `##` section before the block; a stray line in Required fixes or Spec
+  gaps; a missing file. A `## Verdict` and a `## Required fixes` inside a fenced code block earlier in
+  the report are ignored (the report still parses on its real block).
+- [ ] A suite report with two `fail:` lines and two `### <task id>` groups of fixes, and a tech-lead
+  report with two `pr:` lines, keep every value in report order (`lists`, and the CLI prints each
+  `fail=`/`pr=` line); an unknown key (`extra: x`) is kept and printed.
+- [ ] Required-fixes items keep their verbatim text, including an indented `criterion:` continuation
+  line, their `done` state, and their task group; Spec-gaps items get tag `owner`, `mechanical`, or
+  `None` from their last line, and the CLI prints `fixes=` and `gaps=<n> owner=<k> mechanical=<m>`
+  with the right counts.
+- [ ] `verdict.py` with one argument, and with agent `simplify`, exits 2.
+- [ ] `bash -n` does not apply; `python3 -m py_compile scripts/verdict.py` passes and the acceptance
+  suite (`python3 -m unittest discover -s tests/acceptance`) passes.
+- [ ] `CHANGELOG.md` `## Unreleased` has an entry for the change.
+- [ ] No INVARIANTS.md regressions
+
+## Open questions
+
+none
