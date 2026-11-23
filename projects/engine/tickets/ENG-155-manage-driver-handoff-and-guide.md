@@ -95,11 +95,17 @@ files and design/M4.md Owner decisions, not from today's code):
      - `ci`: Mode `babysit` for PR `#<n>` (the foreground CI wait in a drive pass, then the babysitter).
      - `auto-merge`: Batch gate step 5 for PR `#<n>` (Auto-merge, unchanged).
      Log one run-log line per handoff line naming the key, id, kind, and the routing.
-   - As soon as a line's routing has recorded its state change (graph row, checkpoint, ticket, board
-     item, or Needs you item), and before any agent launch the routing starts, call
-     `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/driver-handoff.py" done "$PROJECT_DIR" <key>`, so a pass
-     that stops partway never routes a line twice and the next pass's `list` holds only the lines not yet
-     routed. Exit 1: `issue:` and go on. Any other non-zero exit or a denied call: `issue:`, Needs you,
+   - When `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/driver-handoff.py" done "$PROJECT_DIR" <key>` runs,
+     per kind, so a pass that stops partway never routes a line twice:
+     - `return`, `error`: as soon as the routing has recorded its state change (graph row, ticket,
+       board item, or Needs you item) and before any agent launch it starts. A stop before `done`
+       repeats only a state write the next routing finds already made.
+     - `state`, `ci`, `auto-merge`: first, before the routing does anything (they record no state of
+       their own, and a repeat could launch a second babysitter or merge attempt). A stop after `done`
+       loses only the prompt: the row is `in_review` with its `openPRs` entry, so the usual babysit and
+       Auto-merge qualification passes over open PRs still find it, and Auto-merge's own preconditions
+       (PR open, head equal to `openPRs.<n>.headSha`, checks evidence) run unchanged before any merge.
+     The next pass's `list` holds only the lines not yet retired. Exit 1: `issue:` and go on. Any other non-zero exit or a denied call: `issue:`, Needs you,
      and route no further line this pass.
    - The file's deletion lands in the pass's state commit (Commits).
    - Context cap checkpoints: routing a handoff line is routing a return, so no check runs inside it;
@@ -115,8 +121,9 @@ files and design/M4.md Owner decisions, not from today's code):
    hold, so no migration or `stateVersion` bump (ENG-154 moves it to 11 for `passDriver`).
 6. **`commands/manage.md` Mode `status`**: lists the handoff lines (`driver-handoff.py list`, read
    only) with the other open human-stops.
-7. **`commands/manage.md` Fresh-session loop**: its statement that the loop runs each pass as a new
-   headless `drive once` session becomes untrue under `passDriver: script`; describe the opt-in as
+7. **`commands/manage.md` Mode `drive` intro and Fresh-session loop**: Mode `drive`'s sentence that
+   `drive-loop.sh` runs each pass as `drive once`, and the Fresh-session loop's statement that the loop runs each pass as a new
+   headless `drive once` session become untrue under `passDriver: script`; describe the opt-in as
    ENG-154 builds it: `run` picks outside `--lean` run the new `run-pass.py` with no manager session, its
    `agent:` lines and `session=driver` pass line, exit 10 starting a `drive once` session in the same
    pass that routes the handoff at load, a driver usage-limit result taking the loop's limit wait, and
@@ -127,7 +134,8 @@ files and design/M4.md Owner decisions, not from today's code):
    fresh headless Sonnet `drive once` passes", the per-pass cost record) become untrue under
    `passDriver: script`; correct each and add the opt-in: the field and its default, what a driver pass
    runs and hands off (design Prescan and Stage groups, at the level the guide describes other passes),
-   the fallback to a session, the handoff the manager routes, and the `agent:` cost lines. Behavior
+   the fallback to a session, the handoff the manager routes, and the `agent:` cost lines. The Files-behind-the-boxes `GATES` and
+   `BATCH` rows' script column also gains the new `verdict.py` (ENG-150 has every gate agent run it). Behavior
    only, no measured costs.
 9. **`CHANGELOG.md`** `## Unreleased` entry.
 
@@ -188,9 +196,9 @@ flowchart TD
 - [ ] A `done` whose rewrite fails exits non-zero other than 1 and leaves the handoff file's content unchanged; a test fails if the file is truncated or deleted on that path.
 - [ ] Usage errors (no subcommand, unknown subcommand, missing argument) exit 2 for both subcommands.
 - [ ] `scripts/allow.sh` with no flag writes the `driver-handoff.py` rule, and `tests/acceptance/test_allow_coverage.py` passes with manage.md's new calls; the `init.md` and `upgrade.md` base-group lists name every no-flag script `allow.sh` writes.
-- [ ] manage.md Driver handoff states: when it runs (`run`, and each `drive` pass before its pick, after the run log opens), what each `list` and `done` exit and a denied call do, the routing of each of the five kinds (a batch line routed once, a batch tech-lead `return` routing only rows still `tested`, an `error` line as the rerun already made), `done` called with the line's key after its state change and before any launch its routing starts, and the deletion landing in the state commit. (respec 1)
+- [ ] manage.md Driver handoff states: when it runs (`run`, and each `drive` pass before its pick, after the run log opens), what each `list` and `done` exit and a denied call do, the routing of each of the five kinds (a batch line routed once, a batch tech-lead `return` routing only rows still `tested`, an `error` line as the rerun already made), `done` called per kind as item 3 says (`return`/`error` after the state change and before any launch; `state`/`ci`/`auto-merge` first, with the reason a lost line is recovered by the open-PR passes and Auto-merge's own preconditions), and the deletion landing in the state commit. (respec 1)
 - [ ] manage.md Rework in place states that the manager adds no Findings to, and does not redo the Acceptance criteria edits of, a Rework `run-pass.py` wrote, and the `templates/ticket.md` history comment names the driver-written body. (respec 1)
-- [ ] manage.md Fresh-session loop and Mode `status`, and `docs/guide.md` (Flow intro, `LOOP` row, drive-loop paragraph), describe the `passDriver: script` behavior of items 7 and 8; no statement in `docs/guide.md` or manage.md says every drive-loop pass is a `drive once` session without the `passDriver` condition.
+- [ ] manage.md Mode `drive` intro, Fresh-session loop, and Mode `status`, and `docs/guide.md` (Flow intro, `LOOP` row, drive-loop paragraph), describe the `passDriver: script` behavior of items 7 and 8; no statement in `docs/guide.md` or manage.md says every drive-loop pass is a `drive once` session without the `passDriver` condition.
 - [ ] `CHANGELOG.md` `## Unreleased` has an entry covering the script, the Driver handoff, and the guide. (respec 1)
 - [ ] No INVARIANTS.md regressions: every statement of the handoff routing agrees across `agents/`, `commands/`, `pipelines/`, `references/`; no new path opens, un-drafts, or merges a PR outside tech-lead and Auto-merge; plugin files are named `${CLAUDE_PLUGIN_ROOT}/...`. (respec 1)
 
@@ -206,4 +214,10 @@ none
 - Changed: the line grammar, per-kind validation, and `done <key>` follow ENG-152 Scope 13; routing is
   stated per kind; a rerun-safety test was added; the end-state rule and every reader edit are removed
   (decision (h): the driver rewrites Acceptance criteria in place).
+- No branch work exists yet.
+
+## Re-spec 2 - 2026-11-23
+
+- Gate 3: `done` timing per kind was ambiguous (a stop could lose a babysit or repeat a merge attempt); the Mode `drive` intro sentence was a missed stale doc.
+- Changed: Scope 3 states `done` timing per kind and why each is safe; Scope 7 and its criterion add the Mode `drive` intro; Scope 8 adds `verdict.py` to the guide's `GATES` and `BATCH` rows (ENG-151 gate 4 note).
 - No branch work exists yet.

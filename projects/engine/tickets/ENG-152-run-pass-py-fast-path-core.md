@@ -6,7 +6,7 @@
 - **Priority**: high
 - **Risk**: high
 - **Invariants**: Merging stays gated (`scripts/**` matches `scripts/run-pass.py`; it opens, un-drafts, and merges nothing in this ticket, and the Batch gate of ENG-153 opens PRs only through tech-lead); Rules agree across agents (the driver's gate order, skips, models, Rework sections, and graph transitions must match `commands/manage.md` Graph, Gate order, Rework in place, Re-spec route, Cap, and Risk and model choice); No owner answer is lost (an answered board item makes the prescan hand off, so the driver never runs a pass that skips routing it); Plugin paths stay portable (launch prompts name plugin files only as `${CLAUDE_PLUGIN_ROOT}/...`)
-- **Unverified assumptions**: the usage-limit text drive-loop's `limit_reset` matches also appears in the `--output-format json` `result` (drive-loop matched it against stream-json; the tests fake it); `gh pr view --json isDraft,state` returns `isDraft` and `state` `OPEN`/`MERGED`/`CLOSED` (the tests fake `gh`); a headless `--agent` session may run the tools its prompt needs (checkout reads, Write to `reports/`) under the drive loop's permission setup; `claude -p --agent code-factory:<agent> --plugin-dir <root> --output-format json` runs a plugin agent headless and prints one JSON object with `result`, `session_id`, `total_cost_usd`, `is_error` (checked by hand 2026-11-22; the tests use a stub); an agent launched that way writes its report to the path in its prompt as it does as a subagent
+- **Unverified assumptions**: `--model` accepts the `sonnet`, `opus`, and `haiku` aliases headless as it does interactively; the usage-limit text drive-loop's `limit_reset` matches also appears in the `--output-format json` `result` (drive-loop matched it against stream-json; the tests fake it); `gh pr view --json isDraft,state` returns `isDraft` and `state` `OPEN`/`MERGED`/`CLOSED` (the tests fake `gh`); a headless `--agent` session may run the tools its prompt needs (checkout reads, Write to `reports/`) under the drive loop's permission setup; `claude -p --agent code-factory:<agent> --plugin-dir <root> --output-format json` runs a plugin agent headless and prints one JSON object with `result`, `session_id`, `total_cost_usd`, `is_error` (checked by hand 2026-11-22; the tests use a stub); an agent launched that way writes its report to the path in its prompt as it does as a subagent
 - **LOC estimate**: 600 (new `scripts/run-pass.py`: header contract ~70, state reads and config with the `models` reader ~75, prescan ~80, launch layer with parallel pool, timeout, and model table ~95, stage 1 ~50, stage 2 ~60, stage 3 ~75, Rework writer with criterion edits ~45, run log, handoff, commit, and headline ~50; tests and CHANGELOG excluded. One unit: the stages share one state machine, launch layer, and handoff, and a split adds only a dependency)
 - **Depends on**: ENG-151
 - **On merge**: none
@@ -66,7 +66,8 @@ the argument; `FACTORY_DIR` is its grandparent; the plugin root is the script's 
    before any other change. The first condition that holds gives exit 10, `reason: <condition>`,
    with no run log, handoff, or commit:
    - the handoff file (new, `reports/driver-handoff.md` under `PROJECT_DIR`) exists;
-   - `QUESTIONS.md` has an item in state `answered` (the state `next.sh` reads);
+   - `QUESTIONS.md` has an item in state `answered`, read through `bot/board.py <QUESTIONS.md> list`
+     as `next.sh` does;
    - the factory's BACKLOG.md (a state file in `FACTORY_DIR`) has a `- ` line whose first known tag is not `(milestone)`, or that has
      no known tag (the tag rule `next.sh` uses);
    - after `git -C <code repo> fetch --no-auto-maintenance origin`, `origin/<baseBranch>` differs from
@@ -125,7 +126,8 @@ the argument; `FACTORY_DIR` is its grandparent; the plugin root is the script's 
      handoff; otherwise set `needs_spec`, launch the ticket agent (re-spec) with the report path, on
      the model of Scope 6; on `WRITTEN` run `ticket-lint.py <ticket>` (lint error to the handoff);
      when the block's `risk:` differs from the row's `risk`, the item goes to the handoff as kind
-     `return` (why `risk <row> -> <new>`) and the row is not changed; else the row stays `needs_spec`
+     `return` (why `risk <row> -> <new>`) and the row stays `needs_spec` with its `risk` column as
+     before; else the row stays `needs_spec`
      for the next pass. Any other ticket word goes to the handoff.
    - Pass: a row with a `branch` (a re-spec of started work, manage.md Re-spec route) is set
      `rework`; a row without one is set `spec_ready`, then `ready` when every `dependsOn` row is
@@ -135,7 +137,7 @@ the argument; `FACTORY_DIR` is its grandparent; the plugin root is the script's 
 8. **Stage 2, implementer** on `ready` and `rework` rows:
    - A row with a `dependsOn` that is not `integrated` goes to the handoff as kind `state` (stacked
      work is the manager's).
-   - A `rework` row with a `pr` value, or whose branch has an `openPRs` entry in `checkpoint.json`,
+   - A `rework` row with a `pr` value (`openPRs` entries hold no branch, so the column is the test)
      goes to the handoff as kind `state` with why `rework on open PR`, no launch (the manager's Sync
      step and Own-commit check own that case).
    - Chore budget: a standalone (`milestone` `none`) Chore or Docs row at `ready` waits, with the log
@@ -160,7 +162,7 @@ the argument; `FACTORY_DIR` is its grandparent; the plugin root is the script's 
       `tested`). Every other manage.md skip is not applied, so acceptance-test runs after a text-only
       rework too. Acceptance `PASS` with a `tip:` that `cat-file -e` finds: set `tested
       branchTip=<tip>`; `SKIPPED` (the agent's own skip) sets `tested`. An APPROVE whose `tip:` differs
-      from `branchTip`, or a PASS with a missing or unknown tip, goes to the handoff as kind `return`
+      from `branchTip`, or a PASS whose `tip:` is not a commit (`cat-file -e` fails), goes to the handoff as kind `return`
       and the row keeps its status.
     - REQUEST_CHANGES or IMPL_DEFECT: write the Rework section (Scope 10), set `rework`, and bump
       `reworkCount` unless it is text-only (`text-only: yes`). A bump that would take `reworkCount`
@@ -175,9 +177,11 @@ the argument; `FACTORY_DIR` is its grandparent; the plugin root is the script's 
     `## Rework N - <YYYY-MM-DD> (<gate>[, text])`, then the line
     `Source: reports/<file>; passed tips: <list>; bounced tip: <sha>`, a blank line,
     `### Required fixes`, and the report's Required-fixes items verbatim. `<list>` is
-    `<gate>=<sha>` for each gate that passed this task (review when stage 3 bounced at
-    acceptance-test, with the tip it approved; plus every gate the previous Source line listed),
-    `, `-joined in gate order, or `none`. `<sha>` is the tip the bouncing gate examined (its report's
+    `<gate>=<sha>` for each gate that has passed this task, each gate once with the tip of its
+    latest pass: start from the previous Source line's list (if any), set or replace the entry of
+    each gate that passed since (review's APPROVE tip when stage 3 bounced at acceptance-test), and
+    drop the entry of the gate named in this heading (it runs in full). `, `-joined in gate order
+    (review, acceptance-test, suite), or `none` when empty. `<sha>` is the tip the bouncing gate examined (its report's
     `tip:`, else the row's `branchTip`). N is the count of the ticket's `## Rework` headings plus one.
     Criterion edits: for each `Fix.criteria` entry (ENG-151) in report order, `(n, text)` replaces
     the text of the n-th `- [ ] ` / `- [x] ` item under `## Acceptance criteria` with `<text> (rework
@@ -186,7 +190,8 @@ the argument; `FACTORY_DIR` is its grandparent; the plugin root is the script's 
     list. An `n` beyond the list's length sends the item to the handoff as kind `return` and nothing
     is written. Nothing else in the ticket changes (Scope is never edited). Then `ticket-lint.py
     <ticket>`; a lint error goes to the handoff (the edits stay). A REQUEST_CHANGES or IMPL_DEFECT
-    report with no fixes goes to the handoff.
+    report with no fixes cannot pass the new `verdict.py` (ENG-151); the driver keeps a guard that sends
+    one to the handoff, untested.
 11. **Usage limit**: a session whose JSON `result` text matches the limit message drive-loop's
    `limit_reset` matches stops new launches; the sessions in flight finish; work not done is written
    to the handoff as kind `state` (why `usage-limit`) for each row a launch was planned for and not
@@ -224,10 +229,14 @@ the argument; `FACTORY_DIR` is its grandparent; the plugin root is the script's 
     error; a push is never undone). No commit when nothing changed. Exit 10 with `reason: handoff:
     <n> items` when the handoff file was written, else 0. An
     exception after the first change: log `issue: driver error at <step>: <text>`, write the handoff
-    for work in flight, commit, print `result: error`, exit 1.
+    for work in flight, commit, print `result: error`, exit 1. An exception before the first change
+    (config, prescan, or launch planning): print `result: error`, `changed: no`, and `reason: driver
+    error at <step>: <text>`, write no run log, handoff, or commit, release the lock if taken, exit 1.
+    Every uncaught exception ends this way; the driver never exits with a traceback's status.
 15. **Headline** (design "Headline"): `<id> <status>[ (<gate>)]` per row the pass moved, `; `-joined,
     in move order, last status only; `drained` when nothing moved.
-16. **Tests** `tests/acceptance/test_run_pass.py` (new, on `fixture.py`'s scratch factory): a fake
+16. **Tests** `tests/acceptance/test_run_pass.py` (new, on `fixture.py`'s scratch factory; the
+    hyphenated module is imported by path with `importlib` for the model-table and reader cases): a fake
     `claude` on `PATH` (also reachable as `CLAUDE_BIN`) that reads the agent and report path from its argv, writes a canned report
     chosen by a per-test table (agent, id) -> report text, records its argv, env, start and end
     times, and the row's graph status at launch, optionally waits on a barrier file or sleeps, and
@@ -275,7 +284,7 @@ flowchart TD
 - [ ] (respec 1) A `needs_spec` row with a `branch` whose re-specced ticket passes spec-gate ends
   `rework`, not `spec_ready`. A `spec_ready` row (not checked this pass) whose dependency is now
   `integrated` ends `ready`. A ticket agent `WRITTEN` with `risk: high` on a `standard` row writes a
-  `return` handoff line and leaves the row's risk and status unchanged. A re-spec after review
+  `return` handoff line and the row stays `needs_spec` with its `risk` column unchanged. A re-spec after review
   NEEDS_SPEC runs the ticket agent on opus.
 - [ ] A `ready` row gets a task checkout, is `in_progress` when its stub launches (the stub records
   the row's status at launch), then ends `needs_review` with `branchTip` equal to the stub's committed tip; a `needs_review` verdict whose tip does not exist goes to the handoff and the
@@ -284,7 +293,7 @@ flowchart TD
   wins over each (the stub's recorded `--model`).
 - [ ] (respec 1) A `rework` row with a `pr` value writes a `state` handoff line and gets no launch.
   A `reviewed` row gets an acceptance-test launch (no review) and ends `tested`. Review APPROVE with
-  a `tip:` other than `branchTip`, and acceptance PASS with no `tip:`, each write a `return` handoff
+  a `tip:` other than `branchTip`, and acceptance PASS whose `tip:` is not a commit, each write a `return` handoff
   line and leave the row's status unchanged.
 - [ ] Review APPROVE then acceptance PASS ends `tested`; a `low` row and a Chore skip acceptance-test
   with the skip line; REQUEST_CHANGES appends a Rework section whose Required fixes equal the report's
@@ -300,6 +309,17 @@ flowchart TD
   next pass the review stub's prompt holds that tip (delta) while acceptance-test runs in full. After
   a text-only review rework the review prompt holds the `bounced tip:` value and acceptance-test
   still runs.
+- [ ] (respec 2) Multi-bounce: review bounce 1, then review APPROVE at tip A and acceptance-test
+  IMPL_DEFECT (Rework 2 lists `review=A`), then review APPROVE at tip B and acceptance-test
+  IMPL_DEFECT again: Rework 3's Source lists `review=B` once and no `acceptance-test=` entry.
+- [ ] (respec 2) A fake `ticket-lint.py` failing after a Rework write leaves the Rework section and
+  criterion edits in the ticket and writes an `error` handoff line. Review BLOCKER leaves the row
+  `needs_review`, and implementer `blocked` and `needs_spec` leave it `in_progress`, each with a
+  `return` handoff line. After any pass that changed state, `git -C FACTORY_DIR status --porcelain`
+  is empty (the commit holds every changed path).
+- [ ] (respec 2) A malformed `REPO.md` that makes the config reader raise an unexpected exception
+  (a stub forcing it) prints `result: error`, `changed: no`, a `reason: driver error at ...` line,
+  exits 1, and leaves no run log, no commit, and a free lock.
 - [ ] A rework that would pass `reworkCap`, and one that would reach `respecThreshold` non-text Rework
   sections, write a handoff line and no Rework section, and the row keeps its status.
 - [ ] A `ready` row with a dependency that is not `integrated` gets a handoff line and no launch; a
@@ -347,4 +367,10 @@ none
 
 - Gaps (spec-gate 1): unknown, `reviewed` and `spec_ready` rows had no stage; a re-spec of started work went to `spec_ready`; the delta tip had no home; re-spec model, risk drift, config fields and `models` forms, a rework on an open PR, `CLAUDE_BIN`, lock renewal, and concurrent writes were unstated; hotspots lacked criteria.
 - Changed: Scope 3-11, 14, 16 and Unverified assumptions; Owner decision (h) makes the Rework writer edit criteria in place; (j) is recorded in PROJECT.md Decisions; criteria added or extended.
+- No branch work exists yet.
+
+## Re-spec 2 - 2026-11-23
+
+- Gate 2: criteria that ENG-151's cross-field rules make unreachable; an ambiguous `passed tips:` accumulation; untested hotspots (lint after Rework, BLOCKER and implementer handoffs, the commit's coverage); exceptions before the first change; risk drift wording; `openPRs` holds no branch (from ENG-153 gate 2).
+- Changed: Scope 4, 8, 9, 10, 14, 16 and Unverified assumptions; criteria adjusted and three added.
 - No branch work exists yet.

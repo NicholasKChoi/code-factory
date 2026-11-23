@@ -81,20 +81,26 @@ directory (the file name has no hyphen).
    - `ticket`: WRITTEN requires keys `ticket`, `risk` (`low`, `standard` or `high`) and `questions`
      (a non-negative integer).
    - `implementer`, `docs`: `needs_review` requires `tip`; every other word requires `reason`.
-   - `review`: every word requires `tip`. REQUEST_CHANGES requires fixes and `text-only` (`yes` or
+   - `review`: APPROVE, REQUEST_CHANGES and NEEDS_SPEC require `tip` (a BLOCKER may have none). REQUEST_CHANGES requires fixes and `text-only` (`yes` or
      `no`); with `text-only: yes`, every not-done fix's text contains `(text)`, and with `no` at least
      one does not. NEEDS_SPEC requires gaps. `text-only` appears only with REQUEST_CHANGES.
    - `acceptance-test`: PASS and IMPL_DEFECT require `tip`. IMPL_DEFECT requires fixes; SPEC_GAP
      requires gaps.
-   - `suite`: every word requires `sha`; PASS and FAIL require `environment` (`ok` or `mismatch`).
+   - `suite`: PASS and FAIL require `sha` and `environment` (`ok` or `mismatch`); BLOCKER may omit
+     both, and an `environment` present on BLOCKER is still `ok` or `mismatch`.
      FAIL requires at least one `fail:`; PASS and BLOCKER have none. Each `fail:` value is `<task
      id> <class>` with class one of `stale-test`, `impl-defect`, `spec-gap`, `environmental`, and a
      task id appears in at most one `fail:`. The set of `### <task id>` groups in Required fixes
      equals the set of task ids whose class is `stale-test` or `impl-defect` (so fixes exist exactly
      when such a line does), every fix sits under a group, and no group is empty.
-   - `tech-lead`: OPENED requires at least one `pr:`; other words have none. Each `pr:` value is
-     `<task id> <number> <sha> <new|update>` (number a positive integer, sha 7 to 40 lowercase hex).
+   - `tech-lead`: OPENED requires at least one `pr:`; other words may carry `pr:` lines (heads it
+     pushed before stopping, ENG-150). Each `pr:` value, on any word, is
+     `<task id> <number> <sha> <new|update>` (number a positive integer, sha 7 to 40 lowercase hex,
+     the range `git rev-parse --short` and full shas fall in).
      NEEDS_SPEC requires gaps.
+   - Every agent: a `## Spec gaps` section appears only with NEEDS_SPEC or SPEC_GAP (this pins word
+     precedence: an acceptance-test with a spec-gap failure is SPEC_GAP, never IMPL_DEFECT; a
+     tech-lead with spec gaps is NEEDS_SPEC).
    - A word not named above has no extra rule.
    - An agent not in `WORDS` raises `ValueError`.
 3. **CLI** `verdict.py <agent> <report>`:
@@ -154,14 +160,17 @@ Single-component change outside the core control loop; no diagram required.
   `criterion: two: x`, `criterion: 0: x` and `criterion: 2:` (empty text) each exit 3.
 - [ ] (respec 2) Each cross-field rule in Scope 2a has a failing fixture that exits 3 with the rule
   named on stderr, at least: spec-gate NEEDS_SPEC whose `gaps:` value disagrees with the section;
-  ticket WRITTEN with no `risk`; implementer `bounced` with no `reason`; review with no `tip`;
+  ticket WRITTEN with no `risk`; implementer `bounced` with no `reason`; review APPROVE with no `tip`;
+  suite PASS with no `sha`;
   review REQUEST_CHANGES with no `text-only`, with `text-only: yes` and a fix lacking `(text)`, and
   with no Required fixes; review APPROVE with `text-only`; acceptance-test IMPL_DEFECT with no
   Required fixes; suite FAIL with no `fail:`; suite FAIL with `fail: ENG-1 impl-defect` and no
   `### ENG-1` group; suite with a `### ENG-2` group and no matching `fail:`; suite `fail: ENG-1
   flaky`; suite PASS with a `fail:`; tech-lead OPENED with no `pr:`; tech-lead `pr: ENG-1 12 xyz
-  new`; tech-lead NEEDS_HUMAN_REVIEW with a `pr:`; NEEDS_SPEC (review, tech-lead) and SPEC_GAP with
-  no Spec gaps.
+  new`; NEEDS_SPEC (review, tech-lead) and SPEC_GAP with
+  no Spec gaps; acceptance-test IMPL_DEFECT, and tech-lead NEEDS_HUMAN_REVIEW, with a Spec gaps
+  section. These pass: review BLOCKER with no `tip`; suite BLOCKER with no `sha` or
+  `environment`; tech-lead NEEDS_HUMAN_REVIEW with one well-formed `pr:` line.
 - [ ] (respec 2) Plain `allow.sh <repo>` writes `Bash(python3 <scripts>/verdict.py *)` to
   `.claude/settings.local.json`; the existing `test_upgrade_plan.py` and every other acceptance test
   still pass.
@@ -188,4 +197,4 @@ none
   (Scope 3a) instead of leaving it out of scope.
 - Owner decision (h): Required-fixes `criterion:` lines take the form `criterion: <n>: <text>` or
   `criterion: new: <text>`; the parser validates and exposes them as `Fix.criteria`.
-- Changed: Scope 2 (criterion lines), new 2a and 3a, Out of scope, LOC, Source; three criteria added; no branch work exists yet.
+- Gate 3: BLOCKER words need not carry `tip`/`sha`/`environment`, and tech-lead `pr:` lines may ride on any word, to match ENG-150. Changed: Scope 2 (criterion lines), new 2a and 3a, Out of scope, LOC, Source; three criteria added; no branch work exists yet.

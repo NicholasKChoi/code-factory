@@ -44,13 +44,14 @@ returns `needs_spec` naming both, and does not pick one. (respec 1)
      report like a missing report (rerun once, manage.md Rules). Other agents write no block and only
      the missing-output rule applies to them. (respec 1)
    - `## Required fixes`: written by a REQUEST_CHANGES review, an IMPL_DEFECT acceptance-test, and a
-     suite FAIL with any `stale-test` or `impl-defect` task, just above `## Verdict`; it holds only
+     suite FAIL with any `stale-test` or `impl-defect` task, as the last `##` section before `##
+     Verdict`; a report holds `## Required fixes` or `## Spec gaps`, never both; it holds only
      `- [ ] <file:line> - <fix>` items, one per line; the suite groups each task's items under a
      `### <task id>` heading; an item that changes a criterion carries it as `criterion: <n>: <new
      text>` (n is the 1-based Acceptance criteria item it replaces) or `criterion: new: <text>` (a
      criterion to append). (respec 1)
    - `## Spec gaps`: written by spec-gate, review, and tech-lead on NEEDS_SPEC and by acceptance-test
-     on SPEC_GAP, just above `## Verdict`; one `- <gap>` per line, each ending in `[owner]`,
+     on SPEC_GAP, and on no other word, just above `## Verdict`; one `- <gap>` per line, each ending in `[owner]`,
      `[mechanical]`, or no tag, with spec-gate's meanings of `owner` and `mechanical`.
    - **Self-check** (respec 1): before returning, the agent runs
      `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/verdict.py <agent> <report path>` alone in its own Bash
@@ -76,7 +77,10 @@ returns `needs_spec` naming both, and does not pick one. (respec 1)
    - implementer and docs: `needs_review`, `bounced`, `needs_spec`, `blocked` replace the `Status for
      the manager` line; `tip: <sha>` whenever the branch has a commit; `reason: <text>` on every
      word but `needs_review`.
-   - review: `APPROVE`, `REQUEST_CHANGES`, `NEEDS_SPEC`, `BLOCKER`; `tip: <sha reviewed>`;
+   - review: `APPROVE`, `REQUEST_CHANGES`, `NEEDS_SPEC`, `BLOCKER`; any spec gap makes the word
+     NEEDS_SPEC, and then no Required fixes are written (blocking findings stay in the report's
+     Blocking findings list); `tip: <sha reviewed>` whenever a tip was reviewed (a BLOCKER that
+     stopped before reviewing may omit it);
      `text-only: yes|no` on REQUEST_CHANGES (`yes` when every blocking finding is `(text)`). Each
      blocking finding gets a Required-fixes item; a `(text)` finding's item carries its exact
      replacement text and the `(text)` mark in the form the new `verdict.py` checks `text-only:` against.
@@ -89,7 +93,7 @@ returns `needs_spec` naming both, and does not pick one. (respec 1)
      impl-defect make it IMPL_DEFECT. The per-failure list keeps its classifications.
    - suite: `PASS`, `FAIL`, `BLOCKER`; `sha: <sha>` when it ran; on FAIL one
      `fail: <task id> <stale-test|impl-defect|spec-gap|environmental>` per failing task;
-     `environment: ok|mismatch` on every word.
+     `environment: ok|mismatch` on PASS and FAIL, and on BLOCKER when known.
    - tech-lead: `OPENED`, `NEEDS_HUMAN_REVIEW` (blockers, blockers plus hotspots, a failed scratch,
      a non-fast-forward stop, a failed `pr.sh create`), `NEEDS_SPEC` (untested hotspots only, each
      a `## Spec gaps` line keeping today's `task - file:lines - how it could break - test case to
@@ -110,7 +114,9 @@ returns `needs_spec` naming both, and does not pick one. (respec 1)
    `README.md`; `docs/` and `README.md` held none.
 4. **Gap tags, every statement**: each statement that tells a reader to mark or read a spec-gate gap
    as `owner` / `mechanical` names the tag form `[owner]` / `[mechanical]`. Sites at the base (the
-   known set): `agents/ticket.md` Re-spec mode step 2, `commands/manage.md` Owner answers (Affects
+   known set): `agents/spec-gate.md` Report back (the Gaps bullet that says to mark gaps `owner` and
+   `mechanical`) and Check item 6 (a standalone ticket needing a design decision "is an `owner` gap",
+   which names the `[owner]` form), `agents/ticket.md` Re-spec mode step 2, `commands/manage.md` Owner answers (Affects
    one ticket), Re-spec route, and the Risk and model choice table's ticket row. Open-question marks
    (`owner` / `designer`) and other uses of the words (babysitter "Strictly mechanical", planner)
    are not gap marks and are unchanged. (respec 1)
@@ -222,7 +228,9 @@ The gate table's transitions are unchanged; only where the manager reads the ver
   `tests/acceptance/test_verdict.py` (ENG-151) that fails when the rule breaks: review
   `REQUEST_CHANGES` without `text-only:` or with `text-only: yes` while an item is not `(text)`;
   `IMPL_DEFECT` or `REQUEST_CHANGES` with no Required-fixes item; `NEEDS_SPEC` or `SPEC_GAP` with no
-  Spec-gaps item; a suite `fail:` classed stale-test or impl-defect without its `### <task id>`
+  Spec-gaps item; a `## Spec gaps` section on any word other than NEEDS_SPEC or SPEC_GAP (an
+  IMPL_DEFECT acceptance-test report, a REQUEST_CHANGES review report, or a NEEDS_HUMAN_REVIEW
+  tech-lead report that carries a Spec gaps section exits 3); a suite `fail:` classed stale-test or impl-defect without its `### <task id>`
   group, or a group for another task; a malformed `pr:` line; an implementer or docs word other than
   `needs_review` without `reason:`. Before writing prose, the implementer confirms each case exists
   in the integrated test file and returns `needs_spec` naming any that is missing. This ticket adds
@@ -241,4 +249,16 @@ none
 
 - Underspecified: no test pinned the cross-field rules (owner decision (g)); the Rules rerun reached agents that write no block; tech-lead facts the block cannot carry, Rework copy for non-reporting gates and the suite group heading, and the gap-tag search wording were open.
 - Changed: agents and the manager call `verdict.py` (Depends on ENG-151); `criterion: <n>:` / `criterion: new:` per decision (h); the unparsed rule covers the eight agents only; tech-lead keeps pushed-branch and body-state text above the block; Rework copies items only for review, acceptance-test, and suite; criteria 1, 2, 5, 6, 8-11 updated.
+- No branch work exists yet.
+
+## Re-spec 2 - 2026-11-23
+
+- Gate 3: ENG-151 now allows `pr:` on any tech-lead word and lets suite and review BLOCKER omit `sha`/`environment`/`tip`, matching this ticket; word precedence is pinned by ENG-151's rule that Spec gaps appear only with NEEDS_SPEC or SPEC_GAP.
+- Changed: Scope 4 adds the `agents/spec-gate.md` Report back site; the hotspot criterion names the precedence case.
+- No branch work exists yet.
+
+## Re-spec 3 - 2026-11-23
+
+- Gate 4: review word precedence with both findings and spec gaps; section placement against ENG-151's "Required fixes last" rule; suite `environment:` and review `tip:` stricter than ENG-151; a hotspot criterion overstating ENG-151's rule; a missed gap-tag site.
+- Changed: Scope 1 (one of the two sections, Spec gaps only on NEEDS_SPEC/SPEC_GAP), Scope 3 review and suite keys, Scope 4 site list, the hotspot criterion.
 - No branch work exists yet.

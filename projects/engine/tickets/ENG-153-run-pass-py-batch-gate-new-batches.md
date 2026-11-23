@@ -25,40 +25,48 @@ other batch.
 
 All in `scripts/run-pass.py` (new in ENG-152; its header gains stage 4), `tests/acceptance/test_run_pass.py` (new in ENG-152), and `CHANGELOG.md`. Stage 4 runs after
 stage 3 and before the End step, using ENG-152's launch layer, model table, run log, handoff, and
-headline. Batch ids: the batch is `<id>`, and report paths come from `next.sh <PROJECT_DIR> report
-batch-<id> <agent>` (manage.md Files).
+headline. Batch id (manage.md Files): `<first id>-<last id>`, so a one-row batch of ENG-7 is
+`ENG-7-ENG-7`; report paths come from `next.sh <PROJECT_DIR> report <batch id> <agent>`, the suite and
+tech-lead prompts name that batch id (their scratch names follow from it), and every handoff line of
+this stage (`return`, `error`, `ci`, `auto-merge`) carries the row's task id as `<id>`.
 
 1. **Fast-path batch** (design stage 4, decision (i)): exactly one live row is `tested`, it has no PR
-   (`pr` empty and no `openPRs` entry whose branch is its branch), every `dependsOn` row is
+   (its `pr` column is empty; `openPRs` entries hold no branch, so the column is the test), every `dependsOn` row is
    `integrated`, and `batch-risk.sh <branch> <risk>` exits 0 and prints `simplify: none`. Any other
    `tested` set (two or more rows, a row with a PR, a dependency not `integrated`, `simplify: run`, a
    `batch-risk.sh` non-zero exit) writes one handoff line per `tested` row of kind `state` (ENG-152
-   Scope 13), why naming the first failing condition (`batch of <n>`, `has PR`, `dependency <id>`,
-   `simplify`, `batch-risk exit <n>`), and launches nothing. ENG-152's `tested, awaiting Batch gate`
+   Scope 13), its why naming the first failing condition, and launches nothing. ENG-152's `tested, awaiting Batch gate`
    line goes.
-2. **Suite**: `code-factory:suite` on the row's `branchTip`, model: its frontmatter model (`haiku`),
+2. **Suite**: `code-factory:suite` on the row's `branchTip`, model: the suite agent's frontmatter model,
    then `REPO.md` `models` (`suite`). `LAUNCH_INPUTS` gains a `suite` entry: the batch `<id>`, the SHA,
    the branch as top branch, and the task id with its branch (the suite's `fail:` lines name it), plus
    ENG-152's fixed lines.
    - `PASS`: go on. An `environment: mismatch` key also writes an `issue:` line (it does not block).
    - `FAIL`: the one `fail:` line (verdict.py rejects a FAIL with none) is routed: `stale-test` and
      `impl-defect` write the Rework from the fixes under its `### <id>` group (ENG-152 Scope 10, gate
-     `suite`), set `rework`, and bump `reworkCount` under ENG-152's cap and threshold checks (a check
+     `suite`, its Source line `passed tips: none; bounced tip: <the suite's sha:>`), set `rework`, and bump `reworkCount` under ENG-152's cap and threshold checks (a check
      that fails writes a `return` line and nothing else); `spec-gap` sets `needs_spec`; `environmental`,
      or a `fail:` naming another task, writes a `return` line (agent `suite`, the report, word `FAIL`,
-     why `environmental` or `foreign task <x>`) and changes no row. No tech-lead.
+     why naming the case) and changes no row. No tech-lead.
    - `BLOCKER`: a `return` line (agent `suite`, the report, word `BLOCKER`); the row stays `tested`
      (the manager applies manage.md Batch gate's `blocked` route).
 3. **Tech-lead**: one launch for the batch, the task marked new with its branch and base
    `<baseBranch>`, and its risk; model from `batch-risk.sh`'s `tech-lead:` line, then `REPO.md`
    `models` (`tech-lead`). `LAUNCH_INPUTS` gains a `tech-lead` entry with these.
-   - `OPENED` with exactly one `pr: <id> <n> <sha> new` line naming this row: set
-     `openPRs.<n>.headSha` to `<sha>` in `checkpoint.json` (every other key and value kept, the file
-     rewritten with the same 2-space JSON layout and key order plus the new entry), set the row
-     `in_review pr=<n> branchTip=<sha>`, then run `checkout.sh task <PROJECT_DIR> <branch>` (manage.md
-     "Record origin's tip"). A non-zero exit, or a printed tip other than `<sha>`, adds an `issue:` line
-     and an `error` handoff line for the row; the row stays `in_review` with its `pr` and `branchTip`,
-     and the `openPRs` entry stays.
+   - **No rerun**: the tech-lead may have pushed or opened a PR before it failed, so ENG-152's
+     rerun-once rule does not apply to it. An error result, a timeout, a missing or unparsed report,
+     or a usage-limit stop during its session writes one `error` line (agent `tech-lead`, the report
+     path or `-`, why naming the case and `PR state unknown`), the row stays `tested`, and no CI wait
+     or auto-merge step runs.
+   - `OPENED` with exactly one `pr: <id> <n> <sha> new` line naming this row, in this order: (1) add
+     `openPRs.<n>` as exactly `{"headSha": "<sha>"}` to `checkpoint.json` (every other key and value
+     kept, same 2-space JSON layout and key order plus the new entry), written atomically (a temp file
+     in the same directory, then `os.replace`); (2) set the row `in_review pr=<n> branchTip=<sha>`;
+     (3) run `checkout.sh task <PROJECT_DIR> <branch>` (manage.md "Record origin's tip"). A failure at
+     (1) or (2) writes an `issue:` line and an `error` line whose why names `#<n> <sha>` and the step,
+     and the later steps do not run (the step already done stays). At (3) a non-zero exit, or a
+     printed tip other than `<sha>`, adds an `issue:` line and an `error` line; the row stays
+     `in_review` with its `pr` and `branchTip`, and the `openPRs` entry stays.
    - `OPENED` with no `pr:` line for this row, an `update` line, or a line naming another task: a
      `return` line (agent `tech-lead`, the report, word `OPENED`, why naming the case); a matching
      `new` line among them is still recorded first as above.
@@ -66,7 +74,9 @@ batch-<id> <agent>` (manage.md Files).
      recorded, and one `return` line carries agent `tech-lead`, the report, and the word.
 4. **CI wait**: with `REPO.md` `babysit` true and a PR recorded, run `ci-wait.sh <host>/<repo> <n>` in
    the foreground, `<host>` and `<repo>` from `REPO.md` (ENG-152 Scope 3), killed after
-   `CODE_FACTORY_DRIVER_CI_TIMEOUT` seconds (default 3600; a kill counts as exit 124). Exit 0 logs `ci
+   `CODE_FACTORY_DRIVER_CI_TIMEOUT` seconds (default 3600; a kill counts as exit 124). It runs in its
+   own process group (`start_new_session=True`) and the timeout kills the whole group, so `gh` dies
+   with it. Exit 0 logs `ci
    <n>: green`. Any other exit writes a `ci` line: agent `babysitter`, report `-`, word the exit, why
    `#<n>`.
 5. **Auto-merge**: with `REPO.md` `autoMerge.maxMergeRisk` set (the nested `autoMerge:` block's
@@ -115,16 +125,16 @@ flowchart TD
   `checkpoint.json` `openPRs.301.headSha` equal to `<sha>` with every other key and the 2-space layout
   byte-identical apart from the added entry, the task checkout's `origin/<branch>` at `<sha>`, and
   headline `<id> in_review #301`. The suite prompt names the id, SHA, and branch; the report paths are
-  `batch-<id>` ones.
+  `<id>-<id>` batch ones. The fixture's `checkpoint.json` starts in 2-space layout.
 - [ ] (respec 1) Models: tech-lead runs on `batch-risk.sh`'s `sonnet` for a `standard` and a `low` row;
   `REPO.md` `models: {tech-lead: haiku, suite: sonnet}` wins for both agents (the stub's recorded
-  `--model`); suite otherwise runs on `haiku`.
+  `--model`); suite otherwise runs on the suite agent's frontmatter model.
 - [ ] (respec 1) Each of these writes a `state` line per `tested` row, launches no suite or tech-lead,
-  and keeps the rows `tested`: two `tested` rows; a row with a `pr` value and no `openPRs` entry; a row
-  whose branch is in `openPRs`; a row with a `tested` dependency; a `high` row (`simplify: run`); a
+  and keeps the rows `tested`: two `tested` rows; a row with a `pr` value; a row with a `tested` dependency; a `high` row (`simplify: run`); a
   `batch-risk.sh` stub exiting 1.
 - [ ] (respec 1) Suite FAIL: `impl-defect` and `stale-test` each write the Rework (gate `suite`) from
-  the `### <id>` group and set `rework`; `spec-gap` sets `needs_spec`; `environmental` and a `fail:`
+  the `### <id>` group and set `rework`, the Source line reading `passed tips: none; bounced tip:
+  <suite sha>`; `spec-gap` sets `needs_spec`; `environmental` and a `fail:`
   naming another task each write a `return` line and leave the row `tested`; a bump past `reworkCap`
   writes a `return` line and no Rework. No tech-lead runs in any of them.
 - [ ] (respec 1) Suite BLOCKER writes a `return` line and the row stays `tested`; suite PASS with
@@ -137,8 +147,14 @@ flowchart TD
   the `openPRs` entry stays.
 - [ ] With `babysit` true, a `gh` stub whose checks pass logs `ci <n>: green`; one whose checks fail
   writes a `ci` handoff line and the run exits 10; with `CODE_FACTORY_DRIVER_CI_TIMEOUT=2` and a `gh`
-  stub that sleeps, the wait is killed and a `ci` line with word `124` is written. With
+  stub that sleeps and records its PID, the wait is killed, a `ci` line with word `124` is written,
+  and the stub's PID is no longer running. With
   `autoMerge.maxMergeRisk` set, the opened PR gets an `auto-merge` line.
+- [ ] (respec 2) Tech-lead is never rerun: an error result, a missing report, and a usage-limit
+  stop during its session each make one tech-lead launch, one `error` line naming `PR state
+  unknown`, and leave the row `tested` with no CI wait. After OPENED, a fake `graph.sh` failing on
+  `set` leaves the `openPRs` entry, writes an `error` line naming `#<n> <sha>`, and runs no
+  `checkout.sh task`; the recorded order is entry, row, checkout (stubs log their calls).
 - [ ] (respec 1) A suite session reporting the usage limit launches no tech-lead and leaves a `state`
   line for the row.
 - [ ] (respec 1) ENG-152's `test_run_pass.py` cases still pass, and none asserts the `tested, awaiting
@@ -156,4 +172,10 @@ none
 
 - Gaps (spec-gate 1): the suite could not resolve a merged batch SHA; an unreachable opus model case; suite inputs, model, report ids, and handoff fields unstated; a wrong `host/repo` source; only one PR's CI awaited; untested hotspots; ENG-152's tests would break; a contradictory "changes no row".
 - Changed: decision (i) restricts the fast path to one-row batches (gaps 1, 5, 9 fall away); Scope rewritten with suite and tech-lead inputs, `REPO.md` host/repo, a bounded CI wait, the usage-limit and existing-test rules; criteria extended.
+- No branch work exists yet.
+
+## Re-spec 2 - 2026-11-23
+
+- Gate 2: batch id form, `openPRs` holding no branch, tech-lead reruns after a possible PR open, write order and atomicity after OPENED, the suite Rework Source line, the CI timeout leaving `gh` alive, and over-specified criteria wording.
+- Changed: Scope preamble, 1, 2, 3 (no rerun; ordered, atomic recording), 4 (process-group kill); criteria updated and one added.
 - No branch work exists yet.
