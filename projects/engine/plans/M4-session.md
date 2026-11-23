@@ -143,7 +143,31 @@ For each `[session]` ticket, in dependency order:
 
 ## Resume
 
-- Phase: 1, not started.
-- Next action: read the Phase 1 inputs. A drive loop (bot `--from-answer`) was running ENG-149 at
-  2026-11-22 23:28, so take the lock only when writing state.
-- Open decisions: none yet.
+- Phase: 1. Stage 0 done: the M4 section is in MILESTONES.md (criteria M4.1-M4.5), and
+  `checkpoint.json` `milestone` is `{M4, "1 design"}` (commit 0909167).
+- Lock: this session force-took the manager lock on 2026-11-22 (owner approved; the bot's drive loop
+  was killed mid-review of ENG-149, which sits at `needs_review` and is committed). A new session
+  must take the lock again (`lock.sh acquire <PROJECT_DIR> milestone --wait`).
+- Owner decisions (2026-11-22):
+  - Scope is the fast path plus a `needs-manager` fallback, not a full replacement of `run`.
+  - The driver, not the gate agent, copies Rework and Re-spec sections from a fixed
+    Required-fixes block in the gate's report; gates stay read-only.
+  - The driver is written in Python.
+- Facts gathered:
+  - No gate agent has a machine-parseable verdict line today. Verdicts are words in prose
+    summaries (review: APPROVE / REQUEST CHANGES / NEEDS_SPEC / BLOCKER; spec-gate: READY /
+    NEEDS_SPEC; implementer: `Status for the manager: ...`; acceptance-test: per-failure
+    impl-defect / spec-gap, BLOCKER, `SKIPPED: no harness configured`; suite: PASS / FAIL /
+    BLOCKER; tech-lead: `NEEDS HUMAN REVIEW - no PRs opened` / `NEEDS_SPEC - no PRs opened` /
+    success with PR URLs).
+  - Simplify has no agent file. It is a general-purpose agent with a brief (manage.md Batch gate
+    step 2), so a high-risk batch (`simplify: run`) goes to `needs-manager` in M4.
+  - The cost split by agent is in Why a hybrid. A drained pass loads about 80k tokens of context.
+- Design draft written (`design/M4.md`), awaiting owner approval of defaults (a)-(f). Before it was written, these were still to read:
+  - `drive-loop.sh`: `run_claude`, the per-pass block, and how a pass's cost and session are
+    logged. Driver-launched agents are separate `claude -p --agent` sessions, so `drive-cost.py`
+    must attribute them, probably from per-agent log lines.
+  - `next.sh` picks.
+  - `ci-wait.sh`.
+  - Whether `claude -p --agent code-factory:<agent>` runs a plugin agent headless.
+- Open decisions: none.
