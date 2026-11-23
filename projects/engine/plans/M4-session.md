@@ -143,18 +143,18 @@ For each `[session]` ticket, in dependency order:
 
 ## Resume
 
-- Phase: 3 next (build the core). Phase 2 is done (2026-11-23): every M4 ticket passed spec-gate
-  (final reports: ENG-150-spec-gate-6, 151-4, 152-4, 153-6, 154-4, 155-4, 156-4).
-- Graph: ENG-151, 152, 153 (session) are `in_progress`, held so the factory launches no implementer;
-  no checkout exists yet. ENG-156 is `ready` (factory can build it now). ENG-150, 154, 155 are
-  `spec_ready`, waiting on their dependencies (150 on 151; 154 on 150, 152, 153; 155 on 154).
-- Decisions settled in the re-spec rounds (all in the tickets; design/M4.md Contracts updated):
-  verdict.py cross-field rules and its allow rule (ENG-151); Spec gaps only with NEEDS_SPEC/SPEC_GAP;
-  BLOCKER may omit tip/sha/environment; `pr:` on any tech-lead word; Source line
-  `passed tips: ...|none; bounced tip: <sha>`; batch-level handoff lines carry the row id (one-row
-  batches); tech-lead is never rerun and its PR is verified with `gh pr view` before recording;
-  ticket `NEEDS_DESIGN` means "no ticket written". PROJECT.md Decisions records (j).
+- Phase: 3 in progress. ENG-151 is built (2026-11-23): branch `eng-151-verdict-py`, tip `980135c`,
+  row `needs_review`, report `reports/ENG-151-implementer-1.md`. The factory runs its review,
+  acceptance-test, tech-lead and PR gates; any rework comes back to the session (hold the row at
+  `rework` and pick it up here).
+- Graph: ENG-152, 153 (session) are `in_progress` with no checkout yet. ENG-156 is `ready` (factory).
+  ENG-150 waits on 151; 154 on 150, 152, 153; 155 on 154.
+- ENG-151 interpretation choices a later ticket must match (in the report): headings are column-0
+  lines outside fences and `# ` also ends a section; `Verdict` has extra fields `pairs`,
+  `has_gaps_section`, `groups`; import it with `sys.modules` registered before `exec_module`
+  (dataclasses need it).
 - Optional tidy, not blocking: ENG-155 still quotes a several-row case from ENG-153 Scope 3.
-- Next action: Phase 3 with ENG-151 first: take the lock, `checkout.sh task` for its branch, keep
-  the row `in_progress` (set `branch=`), release the lock, implement per the ticket.
+- Next action: ENG-152 (depends on ENG-151, not yet merged): take the lock, `checkout.sh task` for
+  `eng-152-run-pass-fast-path` with base `eng-151-verdict-py` (stacked), set `branch=`, release the
+  lock, implement per the ticket.
 - Open decisions: none.
