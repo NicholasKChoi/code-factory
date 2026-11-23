@@ -41,8 +41,7 @@ running() { ! flock -n "$botlock" true; }
 bot_pid() {
   local pid
   pid=$(cat "$pidfile" 2>/dev/null) || return 1
-  [[ $pid =~ ^[0-9]+$ ]] && tr '\0' ' ' 2>/dev/null < "/proc/$pid/cmdline" | grep -q 'bot/run.py' ||
-    return 1
+  [[ $pid =~ ^[0-9]+$ ]] && grep -qaF 'bot/run.py' "/proc/$pid/cmdline" 2>/dev/null || return 1
   echo "$pid"
 }
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `question-bot.sh` no longer fails to find a live bot's pid intermittently, which made `stop` send no signal and report that the bot runs outside the session's view. `bot_pid`, the `required: yes` check in `state-version.sh`, and the `unattended: no` check in `upgrade-plan.sh` piped a command into `grep -q`, which under `pipefail` reported failure when the producer died of SIGPIPE after the match; each now tests the text without a pipe, so a required migration is no longer reported optional and a migration that needs the owner is no longer let through.
 - The question bot no longer checks hourly for due discovery scanners and starts no drive for one. Discovery runs at each drive-loop start, so a new issue is picked up at the next loop start; the bot still starts loops at boot, on an answer, and for a drive request.
 - Every ticket, of any risk, now lists every site of the tests, docs, and rule statements its change affects in
   Scope (the searches behind spec-gate items 2, 11 and 17), and a re-spec searches the whole pattern a finding names
