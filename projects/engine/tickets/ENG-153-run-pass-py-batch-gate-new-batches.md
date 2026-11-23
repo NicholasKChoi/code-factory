@@ -29,19 +29,20 @@ table, run log, handoff, and headline.
    one milestone), none has a PR (`pr` empty and no `openPRs` entry naming it), every `dependsOn` of each
    is `integrated`, and `batch-risk.sh <branch> <risk> ...` (rows in graph order) prints `simplify: none`.
    Any other `tested` set (two groups, a row with a PR, a dependency not `integrated`, `simplify: run`,
-   a `batch-risk.sh` error) writes one handoff line per row, `<id> - - - tested <why>`, and runs nothing.
-   ENG-152's `tested awaiting Batch gate` line goes.
+   a `batch-risk.sh` error) writes one handoff line per row of kind `state` (ENG-152 Scope 13), and runs nothing.
+   ENG-152's `awaiting Batch gate` line goes.
 2. **Suite**: `code-factory:suite` on the top SHA: with one row its `branchTip`; with several, a scratch
    checkout from `checkout.sh scratch <PROJECT_DIR> driver-batch origin/<baseBranch> <branches>` in which
-   the driver merges each branch in graph order (`git merge --no-edit`; a conflict hands every row off as
+   the driver merges each branch in graph order (`git merge --no-edit`; a conflict writes one `error` line for the batch, why
    `merge conflict`), the SHA of that merge commit. The scratch is removed at the end of the stage.
    - `PASS`: go on. An `environment: mismatch` key also writes an `issue:` line (it does not block).
    - `FAIL`: for each `fail:` line, `stale-test` and `impl-defect` write that task's Rework from the
      fixes under its `### <task id>` group (ENG-152 Scope 10, gate `suite`), set `rework`, and bump
      `reworkCount` under the same cap and threshold checks; `spec-gap` sets `needs_spec`;
-     `environmental`, a task with no fixes, or a `fail:` naming a task not in the batch writes a handoff
-     line. Rows not named by a `fail:` stay `tested`. No tech-lead.
-   - `BLOCKER`: every row to the handoff.
+     `environmental`, a task with no fixes, or a `fail:` naming a task not in the batch makes the
+     driver write one `return` line for the batch (agent `suite`, the report, word `FAIL`) and route no
+     `fail:` line itself. Rows not named by a `fail:` stay `tested`. No tech-lead.
+   - `BLOCKER`: one `return` line for the batch.
 3. **Tech-lead**: one launch with the batch as `<first id>-<last id>`, each task marked new with its
    branch and base `<baseBranch>`, and each member's risk; model from `batch-risk.sh`'s `tech-lead:` line,
    then `REPO.md` `models` (`tech-lead`).
@@ -49,16 +50,17 @@ table, run log, handoff, and headline.
      `checkpoint.json` (keys kept as they are, the file rewritten with the same 2-space JSON layout), set the
      row `in_review pr=<n> branchTip=<sha>`, then run `checkout.sh task <PROJECT_DIR> <branch>` (manage.md
      "Record origin's tip"); a non-zero exit, or a printed tip other than `<sha>`, writes an `issue:` line
-     and a handoff line, and changes no row. A batch row with no `pr:` line, or a `pr:` line with `update`
-     or a task not in the batch, goes to the handoff.
-   - `NEEDS_HUMAN_REVIEW`, `NEEDS_SPEC`, `NOT_LINEAR`, `EMPTY`: every row stays `tested` and goes to the
-     handoff with the report path (the manager routes blockers and owner questions).
+     and an `error` line for that row, and changes no row. A batch row with no `pr:` line, or a `pr:` line
+     with `update` or a task not in the batch, makes one `return` line for the batch (agent `tech-lead`,
+     word `OPENED`) after the rows that did open are recorded.
+   - `NEEDS_HUMAN_REVIEW`, `NEEDS_SPEC`, `NOT_LINEAR`, `EMPTY`: every row stays `tested`; one `return` line
+     for the batch with the report path (the manager routes blockers and owner questions).
 4. **CI wait**: with `REPO.md` `babysit` true and at least one PR opened, run `ci-wait.sh <host/owner/repo>
    <lowest opened PR>` in the foreground (`<host/owner/repo>` from the code repo's `origin` URL, as
-   `code-repo.sh` and the manager derive it). Exit 0 logs `ci <n>: green`. Any other exit writes a handoff
-   line `<id> babysitter - - ci <exit>` for that PR's row (the manager launches the babysitter).
-5. **Auto-merge**: with `REPO.md` `autoMerge.maxMergeRisk` set, each opened PR writes a handoff line
-   `<id> - - - auto-merge #<n>` (design: the manager's Auto-merge decides it).
+   `code-repo.sh` and the manager derive it). Exit 0 logs `ci <n>: green`. Any other exit writes a `ci` line
+   for that PR's row: agent `babysitter`, report `-`, word the exit, why `#<n>`.
+5. **Auto-merge**: with `REPO.md` `autoMerge.maxMergeRisk` set, each opened PR writes an `auto-merge` line,
+   why `#<n>` (design: the manager's Auto-merge decides it).
 6. **Headline**: an opened row shows as `<id> in_review #<n>`.
 7. **Tests**: new cases in `tests/acceptance/test_run_pass.py` with ENG-152's `claude` stub (suite and
    tech-lead reports by table; the tech-lead stub pushes the branch to the fixture's bare origin) and a

@@ -23,7 +23,8 @@ Under `passDriver: script` a pass has no manager session: `drive-loop.sh` logs o
   - A session named by an `agent:` line is charged to `<agent>` (not `manager`) and to ticket `<id>` when `<id>` matches `idPrefix`-`\d+`, otherwise to ticket `-`. Its cost is still split across its transcript and any subagent transcripts by the existing weighted-token rule, and its subagents keep their own agent type and tickets. The session counts as one run of `<agent>` in the agent table, not a `manager` run. A session id on an `agent:` line is attributed as an agent session even if the same id also appears on a pass line.
   - A missing or unreadable transcript, `session=None`, and `cost=-` follow the existing rules (unattributed cost, `transcripts missing`), now also for `agent:` lines.
   - A pass line whose `session=` is `driver` adds no session and no cost, and no `manager` cost or run; it still counts as a pass. Its `cost=` field is excluded from `logged` because the `agent:` lines carry that money.
-  - Update the header's "Log lines read" and "Attribution" paragraphs to state these rules, including that `logged` sums the `agent:` lines' `cost=` fields.
+  - Agent sessions count toward `sessions` (distinct ids across pass, discovery, and `agent:` lines). An id on two or more log lines (`agent:` or pass) is one session: its logged cost is the sum of those lines' `cost=` fields (each also counts in `logged`, as today), and it is attributed to the first `agent:` line's `<agent>` and `<id>`. An `agent:` line without both `<agent>` and `<id>` before `session=` is ignored like any other unmatched line.
+  - Update the header to state these rules: the "Log lines read" and "Attribution" paragraphs (including rules 6 and 7, which now say the session transcript is `manager` only for a pass or discovery session, and an `agent:` session's own cost goes to its `<id>` ticket), and the "Stdout" paragraph (`logged` sums every `cost=` field except a `session=driver` pass line's; `manager` runs are pass and discovery sessions with a transcript; an `agent:` session is a run of its `<agent>`; `unattributed` covers `session=None` on `agent:` lines too).
 - `tests/acceptance/test_drive_cost.py`: new cases built with the existing `Project` helpers: a log with a driver pass (`session=driver`) and its `agent:` lines; a mixed log with a session pass and a driver pass.
 - `CHANGELOG.md`: add an entry under `## Unreleased`.
 - Existing tests and docs: the search found `tests/acceptance/test_drive_cost.py` (its fixture holds no `agent:` or `driver` line, and its `issue:` line with `session=` must stay ignored; existing tests keep their expected values), `tests/acceptance/test_pass_context.py` (pins the `allow.sh` rule only), the retro agent's cost step and the guide's pipeline table (name the tool, describe no log format). None becomes untrue.
@@ -42,9 +43,23 @@ Single-component change outside the core control loop; no diagram required.
 - [ ] An `agent:` line whose `<id>` is not a ticket id of `idPrefix` (for example a batch label) charges ticket `-`; one with `session=None` or `cost=-`, or with no transcript found, follows the existing unattributed and `transcripts missing` rules.
 - [ ] An `agent:` session with subagent transcripts keeps the subagents' own types and tickets, and the session itself is not counted as a `manager` run.
 - [ ] `agent:` lines are not counted as passes, and a line that merely contains `agent:` later in its text or lacks the `HH:MM ` prefix is ignored.
+- [ ] (respec 1) An id on two `agent:` lines with different costs counts as one session whose logged cost is their sum, charged to the first line's agent and ticket, and `logged` includes both; agent sessions are counted in `sessions`; an `agent:` line with no `<id>` is ignored.
+- [ ] (respec 1) No sentence of the `drive-cost.py` header contradicts these rules (Log lines read, Attribution rules 1-7, Stdout); review checks it.
 - [ ] The existing `drive-cost.py` tests keep their assertions and pass unchanged.
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
 
 none
+
+## Re-spec 1 - 2026-11-22
+
+- Underspecified: the header's Stdout paragraph and Attribution rules 6-7 became untrue and were not in Scope; `sessions` counting and a repeated `agent:` id were open.
+- Changed: Scope adds those header edits and the two counting rules; two criteria added.
+- No branch work exists yet.
+
+## Re-spec 2 - 2026-11-22
+
+- Underspecified: a repeated session id's logged cost was "taken once" while `logged` sums every line.
+- Changed: repeated lines sum, as the script does today, attributed to the first `agent:` line; an `agent:` line with no id is ignored.
+- No branch work exists yet.

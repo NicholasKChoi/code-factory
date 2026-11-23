@@ -38,7 +38,13 @@ directory (the file name has no hyphen).
    `keys: dict[str, str]` (non-repeatable keys), `lists: dict[str, list[str]]` (each repeatable key's
    values in report order, absent key = empty list), `fixes: list[Fix]`, `gaps: list[Gap]`.
    On any rule below failing it raises `Unparsed(reason)`, whose message names the rule.
-   - Headings and lines inside fenced code blocks (``` or ~~~ fences) are ignored for every rule.
+   - **Fences**: a fence opens at a line whose text after up to three leading spaces starts with
+     three or more backticks or tildes, and closes at the next such line of the same character
+     (an unclosed fence runs to the end of the file). Fence lines and the lines between them are never
+     a heading, so a `## Verdict` or `## Required fixes` inside a fence is not one. Inside a Required
+     fixes or Spec gaps item, a fence indented by at least two spaces is part of the item's continuation
+     and kept verbatim in `text`; a fence line at column 0 inside either section is a stray line
+     (unparsed).
    - **Block**: exactly one line `## Verdict` (outside fences). Every non-blank line after it is a
      `<key>: <value>` line (`key` matching `[a-z][a-z-]*`, one space after the colon, value non-empty
      with surrounding whitespace stripped); the first is `verdict: <WORD>`. No heading or other line
@@ -54,7 +60,7 @@ directory (the file name has no hyphen).
      `### ` heading above it in the section, else `None`), `done: bool`, and `text: str` (the item's
      lines verbatim, joined with `\n`, no trailing newline). Any other non-blank line in the section is
      unparsed.
-   - **Spec gaps**: when a `## Spec gaps` heading exists (at most one), its body up to the next `##`
+   - **Spec gaps**: when a `## Spec gaps` heading exists (at most one, else unparsed), its body up to the next `##`
      heading holds blank lines and items: a line `- ` plus indented continuation lines as above. `Gap`
      has `text` (verbatim, as for `Fix`) and `tag`: `owner` when the item's last line ends with
      `[owner]`, `mechanical` when it ends with `[mechanical]`, else `None`. Any other non-blank line in
@@ -63,7 +69,9 @@ directory (the file name has no hyphen).
    - An agent not in `WORDS` raises `ValueError`.
 3. **CLI** `verdict.py <agent> <report>`:
    - Parsed: exit 0; stdout is `verdict=<WORD>`, then each key in block order as `<key>=<value>`
-     (a repeatable key once per value), then `fixes=<n>` and `gaps=<n> owner=<k> mechanical=<m>`.
+     (a repeatable key once per value), then `section.fixes=<n>` and `section.gaps=<n> owner=<k>
+     mechanical=<m>` (a `.` cannot occur in a block key, so these never collide with one; spec-gate's
+     own `gaps:` key prints as `gaps=` unchanged).
    - Unparsed: exit 3, nothing on stdout, one line `verdict.py: unparsed: <reason>` on stderr.
    - Wrong argument count or an unknown agent: exit 2 with a usage line on stderr.
 4. **Tests** `tests/acceptance/test_verdict.py` (new, `unittest`, fixture reports written to a
@@ -86,7 +94,8 @@ Single-component change outside the core control loop; no diagram required.
   example `APPROVE` for `spec-gate`) and a lowercased `ready` for `spec-gate` exit 3.
 - [ ] Each of these exits 3 with stdout empty and an `unparsed:` stderr line: no `## Verdict`; two
   `## Verdict` headings; a non-blank non-key line or a heading after the block; `verdict:` not the
-  block's first line; a non-repeatable key twice; two `## Required fixes` sections; a Required-fixes
+  block's first line; a non-repeatable key twice; two `## Required fixes` sections; two `## Spec gaps`
+  sections; a Required-fixes
   section that is not the last `##` section before the block; a stray line in Required fixes or Spec
   gaps; a missing file. A `## Verdict` and a `## Required fixes` inside a fenced code block earlier in
   the report are ignored (the report still parses on its real block).
@@ -95,8 +104,12 @@ Single-component change outside the core control loop; no diagram required.
   `fail=`/`pr=` line); an unknown key (`extra: x`) is kept and printed.
 - [ ] Required-fixes items keep their verbatim text, including an indented `criterion:` continuation
   line, their `done` state, and their task group; Spec-gaps items get tag `owner`, `mechanical`, or
-  `None` from their last line, and the CLI prints `fixes=` and `gaps=<n> owner=<k> mechanical=<m>`
-  with the right counts.
+  `None` from their last line, and the CLI prints `section.fixes=` and `section.gaps=<n> owner=<k>
+  mechanical=<m>` with the right counts. A spec-gate report with block key `gaps: 2 owner=1
+  mechanical=1` prints that key as its own `gaps=` line and the section counts on `section.gaps=`.
+- [ ] (respec 1) A Required-fixes item with an indented fenced block keeps the fence lines in its
+  `text`; a column-0 fence inside Required fixes exits 3; an unclosed fence before the block exits 3
+  (no `## Verdict` outside a fence).
 - [ ] `verdict.py` with one argument, and with agent `simplify`, exits 2.
 - [ ] `bash -n` does not apply; `python3 -m py_compile scripts/verdict.py` passes and the acceptance
   suite (`python3 -m unittest discover -s tests/acceptance`) passes.
@@ -106,3 +119,9 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Re-spec 1 - 2026-11-22
+
+- Underspecified: the CLI's derived section counts could collide with spec-gate's `gaps:` key; fence handling inside items and at column 0 was open; two Spec-gaps sections had no stated failure.
+- Changed: derived lines are `section.fixes=` and `section.gaps=`; the fence rule is stated; two Spec-gaps sections are unparsed; criteria added.
+- No branch work exists yet.

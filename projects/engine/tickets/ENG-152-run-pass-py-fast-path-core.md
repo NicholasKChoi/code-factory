@@ -90,7 +90,7 @@ the argument; `FACTORY_DIR` is its grandparent; the plugin root is the script's 
      <agent> <id> <word|unparsed|error>`.
    - Result: the session's `is_error`, `session_id`, `total_cost_usd`; then `verdict.parse(report,
      agent)`. An error result, a missing report, or `Unparsed` reruns the launch once; a second failure
-     goes to the handoff (`<why>` `no report`, `unparsed: <reason>`, or `error: <text>`).
+     goes to the handoff as kind `error` (`<why>` `no report`, `unparsed: <reason>`, or `error: <text>`).
 6. **Models** (manage.md Risk and model choice, from the row's `risk` column):
    - implementer `low`/`standard` sonnet, `high` opus; a `rework` row whose latest Rework heading is
      not `(…, text)` runs on opus at any risk (a correctness bounce cannot be told apart, so the
@@ -137,7 +137,7 @@ the argument; `FACTORY_DIR` is its grandparent; the plugin root is the script's 
     - NEEDS_SPEC or SPEC_GAP: set `needs_spec` and re-spec as in Scope 7 (owner gap to the handoff).
     - BLOCKER, a tip mismatch, or any other word goes to the handoff.
     - A `tested` row is left for the Batch gate (ENG-153); until it lands, each `tested` row is
-      written to the handoff as `<id> - - - tested awaiting Batch gate`.
+      written to the handoff as kind `state` with why `tested, awaiting Batch gate`.
 10. **Driver-written Rework** (design Contracts): append to the ticket
     `## Rework N - <YYYY-MM-DD> (<gate>[, text])`, a `Source: reports/<file>; passed tips: <gate>=<sha>,
     ...` line (each gate that passed this task, with the tip it passed, from the graph's `branchTip` and
@@ -154,9 +154,27 @@ the argument; `FACTORY_DIR` is its grandparent; the plugin root is the script's 
     `graph.sh list status`; then one `HH:MM <line>` per event: `pick: run (driver)`, `spec check ...`,
     `launch ...`, `return ...`, `set <id> <status>`, `issue: <text>`, `handoff: <line>`, and last
     `ended HH:MM <ok|handoff|error>`.
-13. **Handoff file**, the new `reports/driver-handoff.md` (design "Handoff file"): one line per item, `<id>
-    <agent> <report path or -> <verdict word or -> <why>`, written once at the end when any item
-    exists. Its presence makes the next prescan exit 10.
+13. **Handoff file**, the new `reports/driver-handoff.md` (design "Handoff file"), written once at the end
+    when any item exists and never appended to (its presence makes the next prescan exit 10). One line
+    per item, fields separated by single spaces:
+    `h<k> <id> <kind> <agent|-> <report|-> <word|-> <why>`
+    - `h<k>`: a key, `k` counting from 1 in write order, unique in the file.
+    - `<id>`: a task id, or `<first id>-<last id>` for a batch-level item (one line per batch return,
+      never one per row).
+    - `<report>`: the report path relative to `PROJECT_DIR`, or `-`. `<word>`: the parsed verdict word,
+      or `-`. `<why>`: the rest of the line, non-empty.
+    - `<kind>`, and what the manager does with it (ENG-155):
+      - `return`: an agent returned and the driver routed nothing (an `owner` gap, BLOCKER, an unknown
+        word, a cap or threshold, a bad tip, a non-`needs_review` implementer word). Agent, report, and
+        word are set. The manager routes it per the gate table as if that agent had just returned.
+      - `error`: a launch failed twice, a lint error, a `checkout.sh` error, or a driver exception.
+        Agent and report may be `-`. The manager reruns or investigates per manage.md Rules.
+      - `state`: a row left for the manager's usual flow (stacked work, a `tested` row). Its status
+        already says what to do; nothing else is needed.
+      - `ci`: a PR whose CI wait was not green; agent `babysitter`, word the `ci-wait.sh` exit, why
+        `#<n>`. The manager launches the babysitter.
+      - `auto-merge`: an opened PR for Auto-merge; why `#<n>`.
+    The driver logs each line in the run log as `handoff: <line>`.
 14. **End** (design stage 5): write the run log's `ended` line and the handoff file; `git -C
     FACTORY_DIR add` the paths it changed (never `-A`), commit `code-factory: driver pass: <headline>`,
     and push the state branch when `pushState` is true (a push failure is an `issue:` line, not an
@@ -222,7 +240,9 @@ flowchart TD
 - [ ] A `ready` row with a dependency that is not `integrated` gets a handoff line and no launch; a
   standalone Chore at `ready` with `choreBudget` `in_review` rows waits with the `chore-budget:` line.
 - [ ] A missing report and an unparsed report each rerun the agent once with a new report path; a second
-  failure writes a handoff line `<id> <agent> <path> - <why>`; the run exits 10.
+  failure writes a handoff line `h<k> <id> error <agent> <path> - <why>`; the run exits 10. Every
+  handoff line any test writes matches `^h\d+ \S+ (return|error|state|ci|auto-merge) \S+ \S+ \S+ \S.*$`
+  and keys are unique.
 - [ ] With four `draft` `standard` rows and `--max-parallel 2`, no more than two stub spec-gate sessions run at once (the stub
   records start and end times or holds a counter file), and all four end `ready`.
 - [ ] The model table (a function the tests import) gives the Scope 6 model for each agent, risk, and rework kind, and `REPO.md` `models` (`{implementer: haiku}` and `{review: {high: sonnet}}`) wins where it lists the agent and tier.

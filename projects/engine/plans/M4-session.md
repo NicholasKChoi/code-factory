@@ -103,16 +103,16 @@ tokens partway through a phase. Before clearing:
 
 ### Phase 2: plan and tickets (one context)
 
-- [ ] Write `plans/M4.md`: dependency-ordered outlines, each tagged `[session]` or `[factory]`.
+- [x] Write `plans/M4.md`: dependency-ordered outlines, each tagged `[session]` or `[factory]`.
   Expected split:
   - `[session]`: the pass-driver script and verdict parser, graph transitions and parallel
     launches, and the drive-loop integration.
   - `[factory]`: agent-prompt changes for gate-written Rework sections, the `manage.md` rewiring and
     fallbacks, the REPO.md field with its migration and readers, docs (`docs/guide.md`), and
     CHANGELOG.
-- [ ] Write the tickets as ENG-150 and up in dependency order. Check each with ticket-lint, add its
+- [x] Write the tickets as ENG-150 and up in dependency order. Check each with ticket-lint, add its
   graph row, and fill in `covered by`.
-- [ ] Resolve open questions in chat (stage 4). Delete `checkpoint.json` `milestone` once stage 4
+- [x] Resolve open questions in chat (stage 4). Delete `checkpoint.json` `milestone` once stage 4
   is done.
 - [ ] Launch `code-factory:spec-gate` on every ticket in parallel. Fix NEEDS_SPEC gaps in the
   session and re-gate until READY.
@@ -143,29 +143,31 @@ For each `[session]` ticket, in dependency order:
 
 ## Resume
 
-- Phase: 2 (plan and tickets), not started. Phase 1 is done: the criteria (0909167) and
-  `design/M4.md` were approved by the owner on 2026-11-22, with defaults (a)-(f) as written.
-  `checkpoint.json` `milestone` is `{M4, "2 plan"}`.
-- Lock: a new session takes it with `lock.sh acquire <PROJECT_DIR> milestone --wait`. If a
-  bot-started loop ran in the gap and picked `milestone M4` at step 2 (planner), read what it
-  wrote before redoing anything.
-- Owner decisions: in `design/M4.md` Owner decisions (session decisions 1-3, defaults a-f). The bot
-  needs no change: it starts `drive-loop.sh`, which reads `passDriver`.
-- Facts gathered:
-  - `claude -p --agent code-factory:<agent> --plugin-dir <root> --output-format json` runs a plugin
-    agent headless. Its JSON has `result`, `session_id`, and `total_cost_usd`. Without
-    `--plugin-dir` (from a dir where the plugin is not installed), it fails with "not found".
-  - drive-loop.sh `run_claude` (line ~175) has the session flags to reuse. The pass block is around
-    lines 425-455. `add_cost` and `summarize` handle cost.
-  - The agent return contracts are summarized in design/M4.md, Starting state.
-- Next action: Phase 2. Write `plans/M4.md` outlines from design/M4.md, using the split below,
-  then the tickets, lint, graph rows, and spec-gate:
-  - `[factory]` verdict block and sections in the agents and common.md.
-  - `[session]` `verdict.py`.
-  - `[session]` `run-pass.py` core: prescan, stages 1-3, Rework writing, run log, handoff.
-  - `[session]` `run-pass.py` batch gate.
-  - `[factory]` `drive-loop.sh` integration, `agent:` lines, passDriver, migration 011, allow.sh,
-    and upgrade.md.
-  - `[factory]` manage.md Driver handoff and Fresh-session loop text, `drive-cost.py` `agent:`
-    lines, docs/guide.md.
+- Phase: 2, spec-gate round 1 done; re-spec round next. Tickets ENG-150..156 are in the graph.
+  ENG-151 is `ready` (READY at reports/ENG-151-spec-gate-2.md), but decision (g) extends it, so it
+  needs a re-spec and a re-gate too. Lock: held by the old session; a new one takes it with
+  `lock.sh acquire <PROJECT_DIR> milestone --wait`.
+- Decisions from round 1: design/M4.md Owner decisions (g)-(j) (2026-11-23). Done already in the
+  tickets: the handoff line grammar `h<k> <id> <kind> <agent|-> <report|-> <word|-> <why>` with
+  kinds return/error/state/ci/auto-merge (ENG-152 Scope 13; ENG-153 uses it); ENG-156 re-spec 2.
+- Next action: re-spec each ticket against its latest spec-gate report plus the decisions, lint,
+  set `needs_spec`, then re-gate in parallel:
+  - ENG-151 (session): add (g) cross-field checks and the allow rule `Bash(python3 $scripts/verdict.py *)`
+    (allow.sh, commands/upgrade.md, init.md lists); add the `criterion: <n>:` form to Fix parsing (h).
+  - ENG-152 (session): reports/ENG-152-spec-gate-1.md gaps 1-11 (decision (j) settles gap 7: record a
+    PROJECT.md Decisions line); plus (h): the Rework writer edits criterion n in place.
+  - ENG-153 (session): reports/ENG-153-spec-gate-1.md gaps 1-9; (i) settles gap 1 (one-row batches),
+    which also settles 2 (test the models override); wait on each opened PR's CI.
+  - ENG-150 (factory, ticket agent on opus): reports/ENG-150-spec-gate-2.md gaps 2-5; (g) settles
+    gap 1 (agents run verdict.py; depends on ENG-151); (h) sets the `criterion: <n>:` form.
+  - ENG-154 (factory, ticket agent on opus): reports/ENG-154-spec-gate-2.md gaps 1-7; migration 011
+    becomes a tested `.sh`; with (g) the verdict.py allow rule is ENG-151's, so drop it here.
+  - ENG-155 (factory, ticket agent on opus): reports/ENG-155-spec-gate-2.md; its gap 1 is settled by
+    ENG-152 Scope 13's grammar (key `h<k>` for `done`, routing per kind); (h) removes the
+    criterion-reading prose hotspot (readers unchanged); keep `driver-handoff.py list/done` tested,
+    with an idempotent rerun test.
+  - ENG-156: reports/ENG-156-spec-gate-3.md gap settled in re-spec 2; re-gate only.
+  - Update the design body (Contracts, stage 4) to match (g)-(i), and graph dependsOn ENG-150 += ENG-151.
+- Then: set READY rows ready, mark the session rows (151-153) `in_progress`, commit, push, release the
+  lock, CLEAR 2.
 - Open decisions: none.
