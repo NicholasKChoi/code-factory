@@ -49,7 +49,7 @@ grants these without a flag); `--with-prs` when `push.sh`, `pr.sh`, or `rebase.s
 the `merge.sh` rule is missing. So a gap of only `checks-evidence.sh` or `merge-message.sh` prints plain `allow.sh`.
 `[--user]` stays as shown (init.md Permissions explains the scope and flags and recommends
 `--with-prs`). `push.sh` is the broad rule: it passes any argument to `git push`, so it can force-push
-or delete a branch; `rebase.sh` force-pushes the open PRs of a stack; the owner can decline both by omitting `--with-prs`. The `checks-evidence.sh` lookup
+or delete a branch; `rebase.sh` force-pushes the open PRs of a stack and a standalone PR that fell behind the base; the owner can decline both by omitting `--with-prs`. The `checks-evidence.sh` lookup
 fires whatever `requireChecks` is, since `allow.sh` is idempotent and re-running it is harmless.
 What each missing rule costs: without the `merge.sh` rule every auto-merge in a drive pass is denied;
 without the `checks-evidence.sh` rule the auto-merge's checks-evidence call and babysit's drive-pass CI wait are denied; without the
@@ -58,7 +58,7 @@ without the `checks-evidence.sh` rule the auto-merge's checks-evidence call and 
 to that script is denied; without the `simplify-proof.sh` rule the batch gate's proof-check call
 is denied; without the `batch-risk.sh` rule the batch gate's risk call is denied and the gate treats
 every member as `high` (manage.md Batch gate); without the `push.sh` rule the push of a task branch is denied; without the `pr.sh` rule
-tech-lead cannot open a PR or set its body; without the `rebase.sh` rule the manager's stack rebase is denied; without the `stale-body.sh` rule every stale-body check is denied; without the `pull-main.sh` rule the reconcile's
+tech-lead cannot open a PR or set its body; without the `rebase.sh` rule the manager's stack rebase and its rebase of a standalone PR behind the base are denied; without the `stale-body.sh` rule every stale-body check is denied; without the `pull-main.sh` rule the reconcile's
 pull call is denied; without the `pass-context.sh` rule every context-cap check in a drive pass is denied,
 so the pass logs an `issue:` and runs past the cap; without the `code-repo.sh` rule the nested call in the
 `ticket-lint.py --spec` lint of spec-gate, the ticket agent, and manage.md's low-risk spec check is denied in a

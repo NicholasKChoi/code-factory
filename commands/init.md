@@ -180,7 +180,8 @@ The owner installs the allow rules; init asks two things, then prints the comman
      prompts (toolchain and dev-server calls) but is broad; ask, never recommend it unasked.
    - `--with-prs`: `pr.sh`, which the tech-lead gate needs to open draft PRs and set their bodies, `push.sh`,
      which pushes branches (it passes any argument to `git push`, force-push included), and `rebase.sh`,
-     which rebases and force-pushes the open PRs of a stack. Recommend it.
+     which rebases and force-pushes the open PRs of a stack and a standalone PR that fell behind the
+     base. Recommend it.
    - `--with-merge`: `merge.sh`, which readies and merges PRs for Auto-merge. Offer it only when
      `autoMerge.maxMergeRisk` is set, and recommend it then; without it every green PR waits on
      the owner.

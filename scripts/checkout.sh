@@ -8,7 +8,9 @@
 #          begins origin/ is read as origin/<x>; any other <base> is a task branch, fetched (forced)
 #          into refs/heads/<base> on every call from a task checkout at <root>/<base>, else from
 #          origin/<base>. A reused checkout is checked out on <branch>, then reconciled with
-#          origin/<branch>: fast-forward; when diverged, reset when `git cherry` finds no local-only
+#          origin/<branch>: fast-forward; when diverged, reset when the branch tip is the
+#          origin/<branch> the checkout held before this call's fetch (no commit since that fetch,
+#          so a rebase pushed to origin is taken as is) or when `git cherry` finds no local-only
 #          commits, else rebase onto origin/<branch> (commits patch-identical to one on origin are
 #          dropped). The rebase runs only when the replay guard passes: the checkout held an
 #          origin/<branch> before this call's fetch (the previous origin tip), the branch descends
@@ -449,6 +451,11 @@ decide_reconcile() {
   fi
   if is_ancestor "$ck" "$local_sha" "$remote_sha"; then
     action=ff
+    return 0
+  fi
+  # No commit since the last fetch, so origin's rewrite (a rebase push) replaces nothing local.
+  if [[ -n $prev && $local_sha == "$prev" ]]; then
+    action=reset
     return 0
   fi
   cherry=$(git_p -C "$ck" cherry "$remote_sha" "$local_sha") || die 1 "git cherry failed in $ck"

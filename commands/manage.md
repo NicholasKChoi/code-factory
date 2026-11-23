@@ -245,7 +245,7 @@ call for that unit:
 
 Never check between the agents of one Batch gate (simplify, suite, tech-lead, and the push,
 babysitting start, Auto-merge, and Rebases that follow), at a Rebases step (each routes a push, a
-babysitter FIXED, or a merge whose open PRs are not yet rebased), between an owner question's research
+babysitter FIXED, a merge whose open PRs are not yet rebased, or a standalone PR behind the base), between an owner question's research
 and its filing, or between an agent's return and its routing; the script has no unit for those
 points. Outside a drive-loop session, make no call. On its exit: 0 (`off` or `ok`), continue; 3
 (`over <tokens> <cap>`), launch nothing more, log `cap: context <tokens> of <cap>`, and end through
@@ -360,7 +360,7 @@ untagged in BACKLOG.md and are counted as queued; a later pass files them as ans
 With neither, an interactive session asks
 them in chat and a drive pass leaves them. Intake never waits on an answer. Where it runs:
 
-- `run` (picked or named): at step 0, after reconcile (0.1 to 0.4), so an item whose ticket just
+- `run` (picked or named): at step 0, after reconcile (0.1 to 0.5), so an item whose ticket just
   merged or that has a row is not asked again.
 - `discover` (picked or named): at `${CLAUDE_PLUGIN_ROOT}/pipelines/discovery.md` step 4, after the
   scanners filed their items, so the new items reach the board the same pass.
@@ -818,6 +818,11 @@ Two kinds of rework leave `reworkCount` alone; the heading suffix marks them:
   bounced, and acceptance-test is skipped unless a changed line is user-facing text a test asserts.
 - **Rebase**, `## Rework N - <date> (rebase)`: caused only by rebasing onto a sibling (a merge
   conflict, or a test made stale by the sibling's change, with no defect in this task's own diff).
+  A branch with an open PR that only fell behind the base or a sibling goes through Rebases, never
+  to an implementer. On a branch with an open PR this kind is only a fix the implementer commits on
+  top of `origin/<branch>` as it stands (a test the sibling's change made stale), which tech-lead's
+  plain update push carries; the implementer never rebases a branch with an open PR. A branch with no
+  open PR may still be rebased in its rework. Only `rebase.sh` and the rebase agent force-push.
 
 Cut a new ticket only for a distinct unit of work: another component, or a fix large enough to be its
 own chunk.
@@ -999,8 +1004,8 @@ One pass over every gate, in this order, launching each gate's eligible tasks in
    1. **Tickets to rows**: add a `draft` row for any ticket without one.
    2. **Merges**: `git fetch --no-auto-maintenance -q origin <baseBranch>`. If the base tip equals
       `checkpoint.json` `lastBaseSha`, no PR can have merged; only check for un-drafted PRs with one `gh pr list` call.
-      Otherwise one batched `gh pr list --json number,state,isDraft,mergedAt,headRefName` for the tracked
-      PRs. Merged → `integrated` and remove its `openPRs` entry (`headSha`, `rerunTally`) from
+      Otherwise one batched `gh pr list --json number,state,isDraft,mergedAt,headRefName,mergeStateStatus`
+      for the tracked PRs. Merged → `integrated` and remove its `openPRs` entry (`headSha`, `rerunTally`) from
       `checkpoint.json`, then apply the ticket's `On merge` items and retire lessons (On merge).
       For each PR the read reports merged, also run
       `bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.sh" clean "$PROJECT_DIR" <n>`, which removes
@@ -1022,7 +1027,21 @@ One pass over every gate, in this order, launching each gate's eligible tasks in
       Prune PROJECT.md `## Decisions`: delete each line a merged design doc or the milestone design now
       states, and each line that names an integrated or closed ticket or PR. List the deleted lines in
       the report.
-   4. Update `checkpoint.json` (`lastBaseSha`, `openPRs`).
+   4. Update `checkpoint.json` (`lastBaseSha`, `openPRs`). When 0.2's batched read ran and reported
+      `mergeStateStatus` `UNKNOWN` for an open PR whose row is `milestone=none` and `in_review`
+      (GitHub has not recomputed it since the base moved), leave `lastBaseSha` at its previous value
+      and still update `openPRs`: the next pass then sees the base as moved, makes the batched read
+      again, and re-reads that PR's state. The 0.2 and 0.3 work that runs again is idempotent (merged
+      rows are already `integrated` and untracked).
+   5. **Behind PRs**, only when 0.2's batched read ran this pass: for each PR it reports open with
+      `mergeStateStatus` `DIRTY` or `BEHIND` whose row is `milestone=none` and `in_review`, run the
+      Rebases base-behind caller. A PR whose babysitting started in this session and has not
+      returned is skipped; that skip only removes a PR from the selection.
+      This selection is a pre-filter: `rebase.sh` checks the row and the merge state itself. Log each
+      call's result as `behind: #<n> exit <code> at <base tip>`; a PR whose latest `behind:` line in
+      the project's run logs (`reports/run-*.md`) has a non-zero exit at the current base tip is not
+      called again, so a PR the script could not rebase is tried again only after the base moves
+      again.
 
    Then run backlog intake (Backlog intake), then the standalone
    pipeline's ticket stage (`${CLAUDE_PLUGIN_ROOT}/pipelines/standalone.md`) for every
@@ -1130,7 +1149,7 @@ With `REPO.md` `autoMerge.maxMergeRisk` empty, nothing could qualify under Auto-
 only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wait.sh` call, and no
 `needs-you: #<n> not auto-merged` line or handoff item.
 
-1. **Reconcile**: `run` step 0, 0.1 to 0.4, exactly as `run` does it, over every tracked PR. A
+1. **Reconcile**: `run` step 0, 0.1 to 0.5, exactly as `run` does it, over every tracked PR. A
    milestone PR found merged is recorded as in any `run`; that starts no milestone stage and runs no
    gate.
 2. **Skip in-flight babysitting**: within a single-session `drive`, a candidate whose babysitting
@@ -1225,7 +1244,9 @@ help either.
    candidate whose row has an open PR, bottom-up through each stack, run
    `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" <branch>`. It brings the
    branch onto an `origin/<branch>` that a rebase cascade or a babysitter fix moved: a fast-forward,
-   a reset when every local-only commit is patch-identical to one on origin, or a rebase of the
+   a reset when the branch tip is the `origin/<branch>` the checkout held before the call fetched (no
+   commit since that fetch, so a rebase `rebase.sh` or the rebase agent pushed is taken as is), a
+   reset when every local-only commit is patch-identical to one on origin, or a rebase of the
    local-only commits onto it (commits patch-identical to one on origin are dropped). The rebase runs
    only when the script's replay guard passes: the checkout held an `origin/<branch>` before the call
    fetched, the branch descends from it, and every local-only commit is above it. Otherwise the call
@@ -1572,11 +1593,13 @@ or your own `rebase.sh` call (Rebases) is denied, do the same for that script.
 ### Rebases
 
 When a branch under an open stack moves, including by a tech-lead update push, rebase the open PRs
-above it, bottom-up (the children). Run the script first, in the foreground with a Bash tool timeout
+above it, bottom-up (the children); when a standalone or docs PR falls behind or conflicts with
+`baseBranch` (reconcile's Behind PRs), rebase that one PR onto it. Run the script first, in the foreground with a Bash tool timeout
 of 600000 ms (it pushes each child through `push.sh`, whose timeout is 30 s per attempt):
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/rebase.sh" "$PROJECT_DIR" <parent> <old tip> [--merged <merged branch>] <child>...
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/rebase.sh" "$PROJECT_DIR" <parent> fork --expect <tip> <child>
 ```
 
 Its header is the contract: the stack check before any push, the replay, verify, and lease push per
@@ -1589,6 +1612,18 @@ child, the output lines, and the exit codes. Per caller:
   `headSha` as it stood before the FIXED SHA was recorded.
 - Auto-merge exit 0 (`merged #<n> at <pin>`): `<parent>` is `baseBranch`, `<old tip>` is `<pin>`, and
   `--merged` names the merged PR's branch.
+- base-behind (`run` step 0.5, Behind PRs): `<parent>` is `baseBranch`, `<old tip>` is `fork`, and the
+  one child is the PR's branch, in the second form above. The script resolves `fork` to the merge base
+  after its own fetch and refuses, before any push, a PR not reading `DIRTY` or `BEHIND` or whose
+  graph row is not `milestone` `none` and `in_review`. `--expect` comes from the task checkout:
+  first run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" <branch>` (it creates
+  the checkout when absent), with the pre-call record and own-commit check of
+  `references/common.md` Checkouts when the checkout existed, so a tip a babysitter FIXED push left
+  only on origin is taken in. A non-zero exit or a failed check logs an `issue:` line, lists the task
+  under Needs you, and makes no `rebase.sh` call for it. Then read the tip in its own Bash call
+  (`git -C <task checkout> rev-parse <branch>`) and write the printed SHA literally into the
+  `rebase.sh` call (no command substitution, Plugin script calls). The script refuses an expected tip
+  that is not `origin/<branch>` as it fetched it, so a local commit origin lacks is never overwritten.
 
 Do not run the script when there are no children (an Auto-merge of a PR with nothing open above it).
 When the old tip is unknown (`headSha` absent for the moved PR on the update-push or babysitter path),
@@ -1596,7 +1631,20 @@ do not run it either: launch `code-factory:rebase` for the whole stack with the 
 tip, and the children.
 
 Record each `pushed <child> <sha> from <old>` line's `<sha>` as that PR's `openPRs.<PR>.headSha` on
-every exit, before any launch. Then, by exit:
+every exit, before any launch. The base-behind caller handles its exits on its own and launches no
+rebase agent on any exit:
+
+- 0: run `checkout.sh task` on the task again, with the pre-call record and own-commit check; a
+  non-zero exit or a failed check logs an `issue:` line with the message and lists it under Needs you
+  for that task only, and is not a human-stop on the PR. The row stays `in_review` with no `rework`,
+  gate, or `reworkCount` change. A clean base-behind rebase re-runs no gate: the PR's next Auto-merge
+  consideration judges it at the new head under the unchanged conditions, so with `requireChecks`
+  true its checks on the new head gate the merge.
+- 1, 3, 4, or any other exit: put the script's output under Needs you (a handoff item in a drive
+  pass). A conflict (3) stays with the owner.
+- a permission denial of the call: the permission paragraph at the end of Auto-merge.
+
+The other callers, by exit:
 
 - 0: every child is rebased and pushed; launch no agent, except on the Auto-merge path, where the
   stack lost a rung: launch `code-factory:rebase` for Bookkeeping only, with the printed tips as the
@@ -1612,7 +1660,8 @@ every exit, before any launch. Then, by exit:
 Every agent launch here comes after the script returned, so its scratch is gone before the agent makes
 its own. Pass the agent the parent branch, the old tip, the merged branch on the Auto-merge path, and
 the children, with the script's output when it ran. Record each tip the agent reports as its PR's
-`headSha`. Aborted branches go to rework or the human.
+`headSha`. A branch with an open PR the rebase agent aborted goes to the human, or to a
+`(rebase)` rework only when the fix is a new commit on top of `origin/<branch>` (Rework in place).
 
 ## Mode: `babysit <PR>`
 

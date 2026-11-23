@@ -96,6 +96,13 @@ class RebaseCase(ScratchCase):
     def last(self, done):
         return done.stdout.splitlines()[-1]
 
+    def move_on_list(self, branch):
+        """The gh stub pushes a new commit to <branch> on origin while the PR list is read."""
+        with open(self.on_list, "w") as f:
+            f.write(f"set -e\ncd {shlex.quote(self.w)}\ngit checkout -q {branch}\n"
+                    "echo moved > moved.txt\ngit add moved.txt\ngit commit -q -m moved\n"
+                    f"git push -q origin {branch}\n")
+
 
 class RebaseTest(RebaseCase):
     def test_clean_stack_lands_each_child_on_the_new_parent_with_only_its_own_commits(self):
@@ -293,13 +300,6 @@ class RebaseTest(RebaseCase):
         self.assertEqual(done.returncode, FAILED, done.stdout + done.stderr)
         self.assertRegex(self.last(done), r"^failed C: push: .*; unprocessed above: D$")
 
-    def move_on_list(self, branch):
-        """The gh stub pushes a new commit to <branch> on origin while the PR list is read."""
-        with open(self.on_list, "w") as f:
-            f.write(f"set -e\ncd {shlex.quote(self.w)}\ngit checkout -q {branch}\n"
-                    "echo moved > moved.txt\ngit add moved.txt\ngit commit -q -m moved\n"
-                    f"git push -q origin {branch}\n")
-
     def test_lease_rejects_a_child_moved_after_the_fetch(self):
         a1, _ = self.stack(("B", "C"))
         self.move_on_list("C")
@@ -366,6 +366,191 @@ class RebaseTest(RebaseCase):
                     with open(repo_md, "w") as f:
                         f.write(content)
                 done = self.rebase("A", a1, "B")
+                self.assertEqual(done.returncode, USAGE, done.stdout + done.stderr)
+                self.assertIn(message, done.stderr)
+                self.assertFalse(os.path.exists(self.calls))
+                self.assertFalse(os.path.exists(os.path.join(self.s.factory, WORKTREE_ROOT)))
+
+
+class ForkTest(RebaseCase):
+    """The fork form: one standalone PR on main that fell behind main."""
+
+    def standalone(self, conflict=False, behind=True, state="DIRTY", milestone="none", status="in_review"):
+        """B (b1, b2) built on main, pushed; then main moves on by m2 unless `behind` is false."""
+        self.on("main")
+        self.put("s.txt", "base\n", "m1")
+        self.push("main")
+        self.on("B", "main")
+        self.put("b.txt", "1\n", "b1")
+        self.put("s.txt" if conflict else "b.txt", "2\n", "b2")
+        self.push("B")
+        if behind:
+            self.on("main")
+            self.put("s.txt", "moved\n", "m2")
+            self.push("main")
+        self.set_fork_pr(state)
+        if status is not None:
+            self.s.add_row(id="T-1", title="t", milestone=milestone, status=status, branch="B")
+        return self.tip("B")
+
+    def set_fork_pr(self, state):
+        with open(self.prs_file, "w") as f:
+            json.dump([{"number": 7, "headRefName": "B", "baseRefName": "main", "mergeStateStatus": state}], f)
+
+    def fork(self, *tail, env=None):
+        return self.s.run("scripts/rebase.sh", self.s.project, "main", "fork", *tail, env=env)
+
+    def test_behind_pr_lands_its_own_commits_on_the_new_base(self):
+        old = self.standalone()
+        done = self.fork("--expect", old, "B")
+        self.assertEqual(done.returncode, OK, done.stdout + done.stderr)
+        self.assertEqual(self.subjects("main~1..B"), ["m2", "b1", "b2"])
+        self.assertEqual(done.stdout.splitlines(), [f"pushed B {self.tip('B')} from {old}"])
+
+    def test_only_an_in_review_standalone_row_reading_dirty_or_behind_is_pushed(self):
+        cases = {
+            "awaiting_merge": ({"status": "awaiting_merge"}, r"graph row status is 'awaiting_merge'"),
+            "milestone": ({"milestone": "M1"}, r"graph row milestone is 'M1'"),
+            "no row": ({"status": None}, r"0 graph rows have branch B"),
+            "CLEAN": ({"state": "CLEAN"}, r"PR merge state is CLEAN"),
+            "UNKNOWN": ({"state": "UNKNOWN"}, r"PR merge state is UNKNOWN"),
+            "DRAFT": ({"state": "DRAFT"}, r"PR merge state is DRAFT"),
+            "BEHIND": ({"state": "BEHIND"}, None),
+        }
+        for name, (kw, cause) in cases.items():
+            with self.subTest(name):
+                self.setUp()
+                old = self.standalone(**kw)
+                before = self.refs()
+                done = self.fork("--expect", old, "B")
+                if cause is None:
+                    self.assertEqual(done.returncode, OK, done.stdout + done.stderr)
+                    self.assertEqual(self.subjects("main~1..B"), ["m2", "b1", "b2"])
+                    continue
+                self.assertEqual(done.returncode, MISMATCH, done.stdout + done.stderr)
+                self.assertEqual(self.refs(), before)
+                self.assertRegex(done.stdout, r"\Abase-mismatch B: " + cause)
+
+    def test_expected_tip_other_than_the_fetched_origin_tip_pushes_nothing(self):
+        self.standalone()
+        self.on("B")
+        local = self.put("l.txt", "l\n", "local only")
+        before = self.refs()
+        done = self.fork("--expect", local, "B")
+        self.assertEqual(done.returncode, MISMATCH, done.stdout + done.stderr)
+        self.assertEqual(self.refs(), before)
+        self.assertRegex(done.stdout, r"\Abase-mismatch B: origin/B is \w+, not the expected tip ")
+
+    def test_lease_rejects_a_branch_moved_after_the_fetch(self):
+        old = self.standalone()
+        self.move_on_list("B")
+        done = self.fork("--expect", old, "B")
+        self.assertEqual(self.subjects("main..B")[-1], "moved")
+        self.assertEqual(done.returncode, FAILED, done.stdout + done.stderr)
+        self.assertRegex(self.last(done), r"^failed B: push: .*; unprocessed above: none$")
+
+    def test_branch_already_on_the_base_tip_is_a_mismatch(self):
+        old = self.standalone(behind=False)
+        done = self.fork("--expect", old, "B")
+        self.assertEqual(done.returncode, MISMATCH, done.stdout + done.stderr)
+        self.assertRegex(done.stdout, r"\Abase-mismatch B: old tip is the new parent tip")
+
+    def test_conflict_aborts_pushes_nothing_and_removes_the_scratch(self):
+        old = self.standalone(conflict=True)
+        before = self.refs()
+        done = self.fork("--expect", old, "B")
+        self.assertEqual(self.refs(), before)
+        self.assertEqual(done.returncode, CONFLICT, done.stdout + done.stderr)
+        self.assertRegex(self.last(done), r"^conflict B: .*s\.txt; unprocessed above: none$")
+        self.assertFalse(os.path.exists(self.scratch("main")))
+
+    def test_scratch_checkout_is_removed_on_every_exit(self):
+        def clean():
+            return self.standalone(), OK
+
+        def conflict():
+            return self.standalone(conflict=True), CONFLICT
+
+        def mismatch():
+            return self.standalone(state="CLEAN"), MISMATCH
+
+        def lease():
+            old = self.standalone()
+            self.move_on_list("B")
+            return old, FAILED
+
+        def unreadable_graph():
+            old = self.standalone()
+            os.remove(os.path.join(self.s.project, "TASK-GRAPH.md"))
+            return old, FAILED
+
+        for build in (clean, conflict, mismatch, lease, unreadable_graph):
+            with self.subTest(build.__name__):
+                self.setUp()
+                old, code = build()
+                done = self.fork("--expect", old, "B")
+                self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+                self.assertFalse(os.path.exists(self.scratch("main")))
+
+    def test_unreadable_graph_fails_before_any_push(self):
+        old = self.standalone()
+        os.remove(os.path.join(self.s.project, "TASK-GRAPH.md"))
+        before = self.refs()
+        done = self.fork("--expect", old, "B")
+        self.assertEqual(done.returncode, FAILED, done.stdout + done.stderr)
+        self.assertEqual(self.refs(), before)
+        self.assertRegex(self.last(done), r"^failed B: graph\.sh list: ")
+
+    def test_two_graph_rows_for_the_branch_are_a_mismatch(self):
+        old = self.standalone()
+        self.s.add_row(id="T-2", title="t2", milestone="none", status="in_review", branch="B")
+        before = self.refs()
+        done = self.fork("--expect", old, "B")
+        self.assertEqual(done.returncode, MISMATCH, done.stdout + done.stderr)
+        self.assertEqual(self.refs(), before)
+        self.assertRegex(done.stdout, r"\Abase-mismatch B: 2 graph rows have branch B")
+
+    def test_a_pr_stacked_above_the_child_is_a_mismatch(self):
+        old = self.standalone()
+        self.on("C", "B")
+        self.put("c.txt", "1\n", "c1")
+        self.push("C")
+        with open(self.prs_file, "w") as f:
+            json.dump([{"number": 7, "headRefName": "B", "baseRefName": "main", "mergeStateStatus": "DIRTY"},
+                       {"number": 8, "headRefName": "C", "baseRefName": "B", "mergeStateStatus": "CLEAN"}], f)
+        before = self.refs()
+        done = self.fork("--expect", old, "B")
+        self.assertEqual(done.returncode, MISMATCH, done.stdout + done.stderr)
+        self.assertEqual(self.refs(), before)
+        self.assertRegex(done.stdout, r"\Abase-mismatch B: unlisted PR #8 \(C\) is based on B")
+
+    def test_expected_tip_may_be_an_abbreviated_commit_name(self):
+        old = self.standalone()
+        done = self.fork("--expect", old[:10], "B")
+        self.assertEqual(done.returncode, OK, done.stdout + done.stderr)
+        self.assertEqual(self.subjects("main~1..B"), ["m2", "b1", "b2"])
+
+    def test_expected_tip_that_names_no_commit_pushes_nothing(self):
+        self.standalone()
+        before = self.refs()
+        done = self.fork("--expect", "0123456789abcdef", "B")
+        self.assertEqual(done.returncode, MISMATCH, done.stdout + done.stderr)
+        self.assertEqual(self.refs(), before)
+        self.assertRegex(done.stdout, r"\Abase-mismatch B: origin/B is \w+, not the expected tip ")
+
+    def test_usage_errors_make_no_gh_call_and_no_checkout(self):
+        old = self.standalone()
+        cases = {
+            "fork without --expect": (("fork", "B"), "fork needs --expect"),
+            "--expect with a hex old tip": ((old[:12], "--expect", old, "B"), "--expect is accepted only with fork"),
+            "--merged before --expect": (("fork", "--merged", "X", "--expect", old, "B"), "fork does not take --merged"),
+            "--merged after --expect": (("fork", "--expect", old, "--merged", "X", "B"), "fork does not take --merged"),
+            "two children": (("fork", "--expect", old, "B", "C"), "exactly one child"),
+            "malformed tip": (("fork", "--expect", "xyz123g", "B"), "bad --expect tip"),
+        }
+        for name, (args, message) in cases.items():
+            with self.subTest(name):
+                done = self.s.run("scripts/rebase.sh", self.s.project, "main", *args)
                 self.assertEqual(done.returncode, USAGE, done.stdout + done.stderr)
                 self.assertIn(message, done.stderr)
                 self.assertFalse(os.path.exists(self.calls))
