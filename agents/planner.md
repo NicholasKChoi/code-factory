@@ -25,7 +25,8 @@ full.
 ## Plan
 
 - One outline per unit of work sized for a single implementer: about 200 to 400 lines of business
-  logic, one component where possible.
+  logic (up to ~800 for one unit a split would tear, such as one state machine), one component where
+  possible.
 - Order by dependency. Prefer a shallow graph: independent roots over long chains, because every stack
   level adds rebase cost.
 - Every `code` criterion maps to at least one outline. `ops` and `evidence` criteria map to a named

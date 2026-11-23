@@ -68,7 +68,9 @@ judge under the item it names.
 5. **Contracts.** Any schema, API, metric, config, type, or function name the ticket introduces or uses
    matches `$PROJECT_DIR/design/<milestone>.md` Contracts, CONTEXT.md, and its Depends-on tickets, or
    the ticket adds it to CONTEXT.md. A mismatch with a dependency is a gap.
-6. **Dependencies and size.** Dependencies are stated; business-logic size is under ~400 lines. A
+6. **Dependencies and size.** Dependencies are stated; business-logic size is under ~400 lines, or
+   up to ~800 when the LOC estimate says why it is one unit a split would tear (one state machine, one
+   contract), and never above ~800. A
    standalone ticket (Milestone `none`) that needs a design decision is an `owner` gap: plan it in a
    milestone.
 7. **Diagrams.** Present when the diagram triggers fire.

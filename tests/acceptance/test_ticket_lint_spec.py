@@ -97,10 +97,19 @@ class SpecLintTest(ScratchCase):
     def test_out_of_scope_paths_are_not_checked(self):
         self.assertEqual(self.lint("- `src/util.py`\n\n**Out of scope:** `src/gone.py`")[0], 0)
 
-    def test_loc_over_400(self):
-        code, out = self.lint(loc="450")
-        self.assertEqual(code, 1)
-        self.assertIn(" loc: ", out)
+    def test_loc_over_400_warns(self):
+        for loc in ("401", "450", "800"):
+            code, out = self.lint(loc=loc)
+            self.assertEqual(code, 0, loc)
+            self.assertIn(": warning: loc: ", out, loc)
+        self.assertEqual(self.lint(loc="400"), (0, ""))
+
+    def test_loc_over_800_is_an_error(self):
+        for loc in ("801", "1,200"):
+            code, out = self.lint(loc=loc)
+            self.assertEqual(code, 1, loc)
+            self.assertIn(" loc: ", out)
+            self.assertNotIn("warning: loc", out)
 
     def test_critical_path_without_symbols_requires_high(self):
         code, out = self.lint("- `src/core.py`: edit")

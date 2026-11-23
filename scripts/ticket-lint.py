@@ -21,7 +21,8 @@ code at <ref> (e.g. origin/main) in the git repo <code repo>:
                  path with `/` as written; a bare file name as any file's name), and its line does
                  not say the file is new (the word new, create, or add). State files and the state
                  dir are skipped.
-  loc            error: LOC estimate above 400.
+  loc            warning: LOC estimate above 400 (split it unless the estimate says why it is one
+                 unit); error: above 800.
   depends        error (with --graph): a Depends on id has neither a graph row nor a ticket file.
   critical-path  a Scope path is a REPO.md criticalPaths entry's path and Risk is not high: an error
                  when the entry lists no symbols (any change to the file counts), else a warning to
@@ -250,8 +251,11 @@ def spec_checks(path, lines, fields, rep, graph, spec):
     if "LOC estimate" in fields:
         i, v = fields["LOC estimate"]
         m = re.search(r"\d+", v.replace(",", ""))
-        if m and int(m.group(0)) > 400:
-            rep(path, i, "loc", f"LOC estimate {m.group(0)} is above ~400; split the ticket")
+        if m and int(m.group(0)) > 800:
+            rep(path, i, "loc", f"LOC estimate {m.group(0)} is above ~800; split the ticket")
+        elif m and int(m.group(0)) > 400:
+            rep(path, i, "loc", f"LOC estimate {m.group(0)} is above ~400; split it unless the estimate "
+                "says why it is one unit", warn=True)
     if graph is not None and "Depends on" in fields:
         i, v = fields["Depends on"]
         prefix = ticket_id(path).split("-")[0]

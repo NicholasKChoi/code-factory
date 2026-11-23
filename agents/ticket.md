@@ -80,7 +80,9 @@ Never read the main checkout's working tree, which may be stale or hold owner ed
 - Note which INVARIANTS.md entries the change is adjacent to (their `Paths:` match the files it
   touches, or they guard behavior it changes); they go in the `Invariants` field.
 - Size it in business-logic lines (exclude tests and generated files). If it clearly exceeds ~400 lines
-  or spans components as one unit, propose a split instead of writing one oversized ticket.
+  or spans components as one unit, propose a split instead of writing one oversized ticket, unless the
+  work is one unit a split would tear (one state machine, one contract): then up to ~800 lines, with the
+  LOC estimate saying why it stays one ticket.
 - Check the design and the open tickets for code this ticket would change that another ticket
   deletes or replaces. Do not write work a later ticket throws away: report the overlap and propose
   merging the tickets or doing the removal first.
@@ -251,7 +253,7 @@ Last, in both modes, run
 template's header fields, section order, history headings and numbering, tags, On merge, Open
 questions, and the `Invariants` field against INVARIANTS.md (it must name every entry whose `Paths:`
 match a Scope path), and with `--spec` the mechanical items of
-spec-gate's checklist: Scope files that are not at the base, a LOC estimate over 400, unknown
+spec-gate's checklist: Scope files that are not at the base, a LOC estimate over 800 (over 400 is a warning), unknown
 dependencies, a `criticalPaths` file on a ticket below `high`, criteria that pin a `file:line` or
 search code, and a Bug's `Docs:` line (missing, or naming a doc not at the base). Its header defines each rule. Fix each warning or say in your report why it stands.
 
