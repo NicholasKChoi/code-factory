@@ -143,31 +143,29 @@ For each `[session]` ticket, in dependency order:
 
 ## Resume
 
-- Phase: 1. Stage 0 done: the M4 section is in MILESTONES.md (criteria M4.1-M4.5), and
-  `checkpoint.json` `milestone` is `{M4, "1 design"}` (commit 0909167).
-- Lock: this session force-took the manager lock on 2026-11-22 (owner approved; the bot's drive loop
-  was killed mid-review of ENG-149, which sits at `needs_review` and is committed). A new session
-  must take the lock again (`lock.sh acquire <PROJECT_DIR> milestone --wait`).
-- Owner decisions (2026-11-22):
-  - Scope is the fast path plus a `needs-manager` fallback, not a full replacement of `run`.
-  - The driver, not the gate agent, copies Rework and Re-spec sections from a fixed
-    Required-fixes block in the gate's report; gates stay read-only.
-  - The driver is written in Python.
+- Phase: 2 (plan and tickets), not started. Phase 1 is done: the criteria (0909167) and
+  `design/M4.md` were approved by the owner on 2026-11-22, with defaults (a)-(f) as written.
+  `checkpoint.json` `milestone` is `{M4, "2 plan"}`.
+- Lock: a new session takes it with `lock.sh acquire <PROJECT_DIR> milestone --wait`. If a
+  bot-started loop ran in the gap and picked `milestone M4` at step 2 (planner), read what it
+  wrote before redoing anything.
+- Owner decisions: in `design/M4.md` Owner decisions (session decisions 1-3, defaults a-f). The bot
+  needs no change: it starts `drive-loop.sh`, which reads `passDriver`.
 - Facts gathered:
-  - No gate agent has a machine-parseable verdict line today. Verdicts are words in prose
-    summaries (review: APPROVE / REQUEST CHANGES / NEEDS_SPEC / BLOCKER; spec-gate: READY /
-    NEEDS_SPEC; implementer: `Status for the manager: ...`; acceptance-test: per-failure
-    impl-defect / spec-gap, BLOCKER, `SKIPPED: no harness configured`; suite: PASS / FAIL /
-    BLOCKER; tech-lead: `NEEDS HUMAN REVIEW - no PRs opened` / `NEEDS_SPEC - no PRs opened` /
-    success with PR URLs).
-  - Simplify has no agent file. It is a general-purpose agent with a brief (manage.md Batch gate
-    step 2), so a high-risk batch (`simplify: run`) goes to `needs-manager` in M4.
-  - The cost split by agent is in Why a hybrid. A drained pass loads about 80k tokens of context.
-- Design draft written (`design/M4.md`), awaiting owner approval of defaults (a)-(f). Before it was written, these were still to read:
-  - `drive-loop.sh`: `run_claude`, the per-pass block, and how a pass's cost and session are
-    logged. Driver-launched agents are separate `claude -p --agent` sessions, so `drive-cost.py`
-    must attribute them, probably from per-agent log lines.
-  - `next.sh` picks.
-  - `ci-wait.sh`.
-  - Whether `claude -p --agent code-factory:<agent>` runs a plugin agent headless.
+  - `claude -p --agent code-factory:<agent> --plugin-dir <root> --output-format json` runs a plugin
+    agent headless. Its JSON has `result`, `session_id`, and `total_cost_usd`. Without
+    `--plugin-dir` (from a dir where the plugin is not installed), it fails with "not found".
+  - drive-loop.sh `run_claude` (line ~175) has the session flags to reuse. The pass block is around
+    lines 425-455. `add_cost` and `summarize` handle cost.
+  - The agent return contracts are summarized in design/M4.md, Starting state.
+- Next action: Phase 2. Write `plans/M4.md` outlines from design/M4.md, using the split below,
+  then the tickets, lint, graph rows, and spec-gate:
+  - `[factory]` verdict block and sections in the agents and common.md.
+  - `[session]` `verdict.py`.
+  - `[session]` `run-pass.py` core: prescan, stages 1-3, Rework writing, run log, handoff.
+  - `[session]` `run-pass.py` batch gate.
+  - `[factory]` `drive-loop.sh` integration, `agent:` lines, passDriver, migration 011, allow.sh,
+    and upgrade.md.
+  - `[factory]` manage.md Driver handoff and Fresh-session loop text, `drive-cost.py` `agent:`
+    lines, docs/guide.md.
 - Open decisions: none.
