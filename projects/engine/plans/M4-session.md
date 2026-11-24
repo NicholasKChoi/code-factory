@@ -143,18 +143,28 @@ For each `[session]` ticket, in dependency order:
 
 ## Resume
 
-- Phase: 3 in progress. ENG-151 is built (2026-11-23): branch `eng-151-verdict-py`, tip `980135c`,
-  row `needs_review`, report `reports/ENG-151-implementer-1.md`. The factory runs its review,
-  acceptance-test, tech-lead and PR gates; any rework comes back to the session (hold the row at
-  `rework` and pick it up here).
-- Graph: ENG-152, 153 (session) are `in_progress` with no checkout yet. ENG-156 is `ready` (factory).
+- Phase: 3 in progress. Built and `needs_review`, waiting on the factory's review, acceptance-test,
+  tech-lead and PR gates (any rework comes back to the session: hold the row at `rework`):
+  - ENG-151 (2026-11-23): branch `eng-151-verdict-py`, tip `980135c`, report
+    `reports/ENG-151-implementer-1.md`.
+  - ENG-152 (2026-11-23): branch `eng-152-run-pass-fast-path` stacked on `eng-151-verdict-py`, tip
+    `8c13289`, report `reports/ENG-152-implementer-5.md`.
+- Graph: ENG-153 (session) is `in_progress` with no checkout yet. ENG-156 is `ready` (factory).
   ENG-150 waits on 151; 154 on 150, 152, 153; 155 on 154.
 - ENG-151 interpretation choices a later ticket must match (in the report): headings are column-0
   lines outside fences and `# ` also ends a section; `Verdict` has extra fields `pairs`,
   `has_gaps_section`, `groups`; import it with `sys.modules` registered before `exec_module`
   (dataclasses need it).
+- ENG-152 choices ENG-153 builds on (in the report):
+  - The stages read the graph fresh, so a row moves through every stage in one pass.
+  - Follow-up launches go in `self.follow` and run as the next group (`run_followups`).
+  - Launches are dicts `{agent, id, row, model, over, extra, prepare?, on_result}` run by
+    `run_group`; `finish` clears `in_flight` after the handler, unless the handler queued a follow-up.
+  - `stage3` ends by writing each `tested` row as a `state` handoff item. ENG-153 replaces that
+    with the Batch gate.
+  - Tests use a stub `claude` whose table defaults the implementer to `blocked`.
 - Optional tidy, not blocking: ENG-155 still quotes a several-row case from ENG-153 Scope 3.
-- Next action: ENG-152 (depends on ENG-151, not yet merged): take the lock, `checkout.sh task` for
-  `eng-152-run-pass-fast-path` with base `eng-151-verdict-py` (stacked), set `branch=`, release the
-  lock, implement per the ticket.
+- Next action: ENG-153 (depends on ENG-152, not yet merged): take the lock, `checkout.sh task` for
+  `eng-153-run-pass-batch-gate` with base `eng-152-run-pass-fast-path` (stacked), set `branch=`,
+  release the lock, implement per the ticket.
 - Open decisions: none.
