@@ -40,6 +40,17 @@ only with the owner present: a drive pass, or any session with no owner at the t
 before them (manage.md Mode: `drive`, terminal phase **design**). Stage `3 tickets` on asks per
 `questionBoard` again, so stage 4's ticket questions go to the board. A missing field means `board`.
 
+In these stages the session does the designer's work itself instead of launching
+`code-factory:designer`, so an ambiguity costs one question, not a guess or an owner decision held
+for the end. Follow `${CLAUDE_PLUGIN_ROOT}/agents/designer.md` (Explore, Write, Check before
+reporting) as your own instructions and write `design/<milestone>.md`. Ask the owner as soon as a
+question comes up whose answer would change a contract, a seam, or a criterion's scope, a few at a
+time per Owner questions; settle the rest as Defaults. Send broad code reading (where a seam lives,
+who calls a function, how a module is laid out) to an `Explore` agent with a narrow question and
+keep only its answer, so the design does not fill the session's context. Run the
+`check milestone-stage` context check (manage.md) before starting the design as before a launch.
+The planner (stage 2) is still launched as an agent.
+
 **Step record**: the pipeline spans several owner waits, so it records where it is in
 `checkpoint.json` `milestone`: `{"id": "<milestone>", "step": "<stage>", "waiting": ["Q<n>", ...]}`,
 for stages `0 criteria` through `4 questions`. Write it, and commit the state, on every stage change
@@ -121,7 +132,8 @@ the criteria as stated, then go to stage 1 (the design approval shows the owner 
 
 ## 1 design, 1b design approval
 
-Launch `code-factory:designer` for the milestone with `questionSlots` (Question budget, above;
+Launch `code-factory:designer` (under `designQuestions: chat`, write the design in the session:
+Design stages in chat) for the milestone with `questionSlots` (Question budget, above;
 the design approval itself takes one slot, so pass one less, at least 1). Present the contracts, extension points, criteria
 map, and owner decisions. Defaults ride in the design approval: one item whose lines list them, so
 approving the design approves them in one answer; only Owner decisions get items of their own. Write
@@ -140,7 +152,8 @@ actions. Spec gaps go to the owner before their tickets are written; a `blocked-
 ticket once its question is answered.
 
 **Design questions** (`2b design questions`): when the plan lists any, relaunch the designer once
-with all of them before any ticket is written. Owner decisions it returns go to the owner with the
+with all of them before any ticket is written (under `designQuestions: chat`, answer them in the
+session instead, asking the owner as they come up). Owner decisions it returns go to the owner with the
 spec gaps; write the answers into the design.
 
 ## 3 tickets

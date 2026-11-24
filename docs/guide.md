@@ -331,7 +331,8 @@ the rest as stated defaults or proposing a smaller milestone.
 `designQuestions: chat` in `PROJECT.md` (default `board`) keeps a milestone's design conversation
 in the terminal: stages `0 criteria` through `2b design questions` (criteria, design, design
 approval, plan) ask with polls in an interactive `manage milestone <id>`, and a drive stops before
-them with a handoff naming that command. Ticket questions (stage 4) and everything else still go to
+them with a handoff naming that command. In those stages the session writes the design itself,
+asking as questions come up, instead of launching the designer agent; the planner is still an agent. Ticket questions (stage 4) and everything else still go to
 the board.
 
 1. In the Discord Developer Portal, create an application with a bot. Under **Installation**, enable

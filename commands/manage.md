@@ -622,7 +622,8 @@ Every answer lives in exactly one place, so files stay small and agents never re
   - It prints nothing: re-spec with the answer only.
   - It exits non-zero: the gap list is unknown. Log an `issue:` naming the ticket and the exit, and
     run no re-spec of that ticket on this pass, answer included.
-- **Affects a contract or seam**: relaunch `code-factory:designer` with the change, then re-spec every
+- **Affects a contract or seam**: relaunch `code-factory:designer` with the change (in a milestone
+  design stage under `designQuestions: chat`, revise the design in the session instead), then re-spec every
   ticket that uses a changed contract or behavior rule.
 - **Affects the whole project**: one line in PROJECT.md `## Decisions`, then re-spec the tickets it
   changes. Only a rule that spans components and that no design doc states goes there; never a ticket
