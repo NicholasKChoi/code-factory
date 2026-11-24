@@ -18,6 +18,8 @@ maxOpenQuestions: 5               # board items open at once; board.py queues th
                                   #   none or 0: no cap
 questionBot: auto                 # auto: the manager starts the bot; manual: the owner runs the bot and
                                   #   the manager never starts it
+designQuestions: chat             # board: milestone stages 0 criteria to 2b design questions ask per
+                                  #   questionBoard; chat: they ask in chat, and a drive stops before them
 
 strongModelTriggers:              # any hit => ticket risk is high (strong model for implementer and review)
   # Not triggers alone: docs, data snapshots, dependency/config upgrades, dead-code deletion, UI styling, test-only.
