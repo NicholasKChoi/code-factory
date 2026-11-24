@@ -328,6 +328,12 @@ their questions to the free slots: triage files only that many, discovery return
 items that need a question, and each milestone stage keeps its owner decisions within them, settling
 the rest as stated defaults or proposing a smaller milestone.
 
+`designQuestions: chat` in `PROJECT.md` (default `board`) keeps a milestone's design conversation
+in the terminal: stages `0 criteria` through `2b design questions` (criteria, design, design
+approval, plan) ask with polls in an interactive `manage milestone <id>`, and a drive stops before
+them with a handoff naming that command. Ticket questions (stage 4) and everything else still go to
+the board.
+
 1. In the Discord Developer Portal, create an application with a bot. Under **Installation**, enable
    Guild Install with the `bot` and `applications.commands` scopes and these permissions: View Channels, Send Messages, Create
    Public Threads, Send Messages in Threads, Manage Threads, Read Message History. Open the install

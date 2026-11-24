@@ -11,11 +11,11 @@ Intake: `(milestone)` items in `$FACTORY_DIR/BACKLOG.md` feed the criteria (stag
 |-------|--------|-----------------|-------|
 | discover | discovery (`milestone`; `discovery.md`) | none; its items get triage unless `discovery.autoFile` takes them | runs |
 | `project` | | interview, invariants (in chat) | interactive |
-| `0 criteria` | research (frame) | confirm the exit criteria; any triage question intake has not filed | `board` when it starts a milestone; `runs` when resumed |
-| `1 design` | designer | the design's owner decisions | runs |
-| `1b design approval` | | approve the design and its defaults | runs |
-| `2 plan` | planner | spec gaps, `blocked-on:` questions | runs |
-| `2b design questions` | designer | owner decisions it returns | runs |
+| `0 criteria` | research (frame) | confirm the exit criteria; any triage question intake has not filed | `board` when it starts a milestone; `runs` when resumed; `chat`* |
+| `1 design` | designer | the design's owner decisions | runs; `chat`* |
+| `1b design approval` | | approve the design and its defaults | runs; `chat`* |
+| `2 plan` | planner | spec gaps, `blocked-on:` questions | runs; `chat`* |
+| `2b design questions` | designer | owner decisions it returns | runs; `chat`* |
 | `3 tickets` | ticket | | runs |
 | `4 questions` | | the tickets' open questions | runs |
 | delivery | the gates (manage.md Gate order) | per gate | runs |
@@ -31,6 +31,14 @@ new `M<n+1>` section; the confirmation item says which. Anything filed past the 
 
 The milestone's exit criteria must be confirmed by the owner first. Every approval and question goes
 through Owner questions: on the board when `questionBoard` is true.
+
+**Design stages in chat** (`chat`* above): when `PROJECT.md` `designQuestions` is `chat`, stages
+`0 criteria` through `2b design questions` ask every owner question in chat (manage.md Owner
+questions, the `AskUserQuestion` polls) even when `questionBoard` is true, file nothing on the board
+for them, and record no `milestone.waiting` ids; the step record still tracks the stage. They run
+only with the owner present: a drive pass, or any session with no owner at the terminal, stops
+before them (manage.md Mode: `drive`, terminal phase **design**). Stage `3 tickets` on asks per
+`questionBoard` again, so stage 4's ticket questions go to the board. A missing field means `board`.
 
 **Step record**: the pipeline spans several owner waits, so it records where it is in
 `checkpoint.json` `milestone`: `{"id": "<milestone>", "step": "<stage>", "waiting": ["Q<n>", ...]}`,
@@ -126,7 +134,7 @@ intake (manage.md Backlog intake) files, tags, or asks them.
 Launch `code-factory:planner` with the `(milestone)` backlog items the criteria cover as required
 outlines and `questionSlots` (Question budget, above), and remove them from BACKLOG.md. The moment it returns, before anything else and even if
 the session is about to end, file each spec gap, each owner-only design question, and each outline's
-`blocked-on:` question on the board (manage.md Question board) and record their ids in
+`blocked-on:` question on the board (manage.md Question board; in chat instead under `designQuestions: chat`) and record their ids in
 `milestone.waiting`. Then present outlines, coverage, design questions, spec gaps, and human
 actions. Spec gaps go to the owner before their tickets are written; a `blocked-on:` outline gets its
 ticket once its question is answered.

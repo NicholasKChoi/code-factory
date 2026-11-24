@@ -523,7 +523,8 @@ Pass the source the owner would otherwise have to open: the design's options, th
 retro proposal, the criteria. File each drafted item as written, splits included.
 
 The board is the default channel for owner questions (Question board). Only when `questionBoard` is
-false and the owner is present (an interactive session, not a `claude -p` pass), ask with
+false, or in a milestone design stage under `designQuestions: chat` (pipelines/milestone.md, Design
+stages in chat), and the owner is present (an interactive session, not a `claude -p` pass), ask with
 `AskUserQuestion`, as a series of polls: up to 4 questions per call, one per question, in urgency
 order. Each question stands alone: the task or milestone it blocks, why it is asked, and the research
 report path. Each option is a short label with its tradeoff as the description; the recommended
@@ -533,7 +534,7 @@ a number, free text) goes in chat instead. Route answers per Owner answers.
 ### Question board
 
 When `PROJECT.md` `questionBoard` is true, every owner question, decision or confirmation, in every
-mode but `retro`, goes through `$PROJECT_DIR/QUESTIONS.md`, which the Discord bot mirrors to the owner's phone.
+mode but `retro` and the milestone design stages under `designQuestions: chat`, goes through `$PROJECT_DIR/QUESTIONS.md`, which the Discord bot mirrors to the owner's phone.
 A poll stalls the session until answered, vanishes with it, and needs the owner at the terminal; a
 board item survives `/clear`, reaches the owner anywhere, and keeps its research beside it. Edit it only through the board script; if it is
 missing, copy `${CLAUDE_PLUGIN_ROOT}/templates/QUESTIONS.md` there and put the project title in its
@@ -1068,17 +1069,19 @@ Repeat drive passes without returning until a terminal condition. If `babysit` i
 
 A **drive pass** is `next` step 2's pick, run as that mode with backlog intake once per pass (Backlog
 intake, terminal picks included), unless the pipeline stage the pick
-would run ends the drive: its `drive` column (Pipelines) says `interactive`, or `board` while
-`questionBoard` is false. That gives:
+would run ends the drive: its `drive` column (Pipelines) says `interactive`, `board` while
+`questionBoard` is false, or `chat` while `PROJECT.md` `designQuestions` is `chat` (milestone stages
+`0 criteria` through `2b design questions`; terminal phase **design**, and Needs you names
+`/code-factory:manage milestone <id>` to run in an interactive session). That gives:
 
 | pick | stage | drive |
 |------|-------|-------|
 | `run` | standalone ticket, delivery | runs |
 | `debug <id>` or `debug <item>` | debug open, pass | runs |
 | `discover` | discover | runs; a `drive-loop.sh` pass never picks it (the loop runs due scanners at its start), while a single-session `drive` and a `drive once` outside the loop still do |
-| `milestone <id>` resuming `checkpoint.json` `milestone` | its recorded stage | runs |
-| `milestone <id>` covering a `code` criterion of a milestone that already has graph rows | `1 design` or `2 plan` | runs |
-| `milestone <id>` for a milestone with no graph rows and no `checkpoint.json` record (starting it) | `0 criteria` (`board`) | `questionBoard` true: runs; false: terminal: **new milestone** |
+| `milestone <id>` resuming `checkpoint.json` `milestone` | its recorded stage | runs; `designQuestions: chat` at a stage before `3 tickets`: terminal: **design** |
+| `milestone <id>` covering a `code` criterion of a milestone that already has graph rows | `1 design` or `2 plan` | runs; `designQuestions: chat`: terminal: **design** |
+| `milestone <id>` for a milestone with no graph rows and no `checkpoint.json` record (starting it) | `0 criteria` (`board`) | `questionBoard` true: runs; false: terminal: **new milestone**; `designQuestions: chat`: terminal: **design** |
 | `retro`, from either `next` step 2 `retro` branch (every criterion `done`, or no graph row for the active milestone while the previous one's retro is due) | retro (`interactive`) | the open-PR pass (below), then terminal: **milestone close** |
 | no milestone in `MILESTONES.md` | milestone `project` (`interactive`) | terminal: **no milestone** |
 
@@ -1088,7 +1091,7 @@ owner, because they change the engine and the repo profile. `retro` is terminal 
 milestone pipeline: gate-eligible standalone, docs, and debug work still runs while a retro is
 pending (`next` picks it as `run` or `debug` before `retro`), open standalone and docs PRs are
 reconciled by the open-PR pass (and auto-merged when `autoMerge.maxMergeRisk` is set), and the next
-milestone does not start before the retro. With `questionBoard` true, a drive starts the next milestone itself: stage 0 files the
+milestone does not start before the retro. With `questionBoard` true and `designQuestions` not `chat`, a drive starts the next milestone itself: stage 0 files the
 criteria confirmation, the pass drains, and the owner's
 answer resumes it at design. With `questionBoard` false, it stops before a milestone starts. Inside a drive, `milestone` follows the drive
 rules for questions (Question board): it files every question of its stage, records them in
