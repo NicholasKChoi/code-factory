@@ -149,7 +149,7 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-149 | Question bot serves one named board with --only | none | none | | standard | | | eng-149-question-bot-only-one-board | | needs_review | | | tickets/ENG-149-question-bot-only-one-board.md |
 | ENG-150 | Gate agents write a verdict block, Required fixes, and Spec gaps | M4 | M4.2 | agents | high | ENG-151 | | | | spec_ready | | | tickets/ENG-150-gate-agents-write-verdict-block.md |
 | ENG-151 | verdict.py parses a report's verdict block and sections | M4 | M4.2 | scripts | standard | | | eng-151-verdict-py | 980135cb77f3d1092f6657a9fe1b6e0db80d04c3 | needs_review | | | tickets/ENG-151-verdict-py-parses-report-verdicts.md |
-| ENG-152 | run-pass.py fast path: prescan, launch layer, spec, implementer, review, acceptance | M4 | M4.1,M4.2,M4.3 | scripts | high | ENG-151 | | | | in_progress | | | tickets/ENG-152-run-pass-py-fast-path-core.md |
+| ENG-152 | run-pass.py fast path: prescan, launch layer, spec, implementer, review, acceptance | M4 | M4.1,M4.2,M4.3 | scripts | high | ENG-151 | | eng-152-run-pass-fast-path | | in_progress | | | tickets/ENG-152-run-pass-py-fast-path-core.md |
 | ENG-153 | run-pass.py Batch gate for new non-stacked batches | M4 | M4.1 | scripts | high | ENG-152 | | | | in_progress | | | tickets/ENG-153-run-pass-py-batch-gate-new-batches.md |
 | ENG-154 | drive-loop.sh runs the pass driver under passDriver script | M4 | M4.4,M4.1,M4.3 | scripts | high | ENG-150,ENG-152,ENG-153 | | | | spec_ready | | | tickets/ENG-154-drive-loop-runs-pass-driver.md |
 | ENG-155 | Manager routes the driver handoff; guide documents the driver | M4 | M4.3,M4.4 | commands | high | ENG-154 | | | | spec_ready | | | tickets/ENG-155-manage-driver-handoff-and-guide.md |
