@@ -114,29 +114,32 @@ class WordsTest(VerdictCase):
         self.ok("review", PREFIX + VALID["review"]["APPROVE"] + "\n\n")
 
     def test_other_agents_word_and_wrong_case(self):
-        self.bad("spec-gate", "## Verdict\nverdict: APPROVE\n")
-        self.bad("spec-gate", "## Verdict\nverdict: ready\n")
+        self.bad("spec-gate", "## Verdict\nverdict: APPROVE\n", "not one of")
+        self.bad("spec-gate", "## Verdict\nverdict: ready\n", "not one of")
 
 
 class StructureTest(VerdictCase):
     def test_unparsed_shapes(self):
         appr = VALID["review"]["APPROVE"]
         cases = {
-            "no block": PREFIX,
-            "two blocks": appr + "\n" + appr,
-            "non-key line after": appr + "some prose\n",
-            "heading after": appr + "## Notes\n",
-            "verdict not first": f"## Verdict\n{TIP}\nverdict: APPROVE\n",
-            "key twice": f"## Verdict\nverdict: APPROVE\n{TIP}\n{TIP}\n",
-            "two fixes sections": FIXES + "\n" + FIXES + f"\n## Verdict\nverdict: REQUEST_CHANGES\n{TIP}\ntext-only: no\n",
-            "two gaps sections": GAPS + GAPS + f"## Verdict\nverdict: NEEDS_SPEC\n{TIP}\n",
-            "fixes not last": FIXES + "\n## Notes\n\nx\n\n" + f"## Verdict\nverdict: REQUEST_CHANGES\n{TIP}\ntext-only: no\n",
-            "stray in fixes": FIXES + "prose line\n" + f"## Verdict\nverdict: REQUEST_CHANGES\n{TIP}\ntext-only: no\n",
-            "stray in gaps": GAPS + "prose line\n" + f"## Verdict\nverdict: NEEDS_SPEC\n{TIP}\n",
+            "no block": (PREFIX, "no ## Verdict"),
+            "two blocks": (appr + "\n" + appr, "more than one ## Verdict"),
+            "non-key line after": (appr + "some prose\n", "block: line is not"),
+            "heading after": (appr + "## Notes\n", "block: line is not"),
+            "verdict not first": (f"## Verdict\n{TIP}\nverdict: APPROVE\n", "block: first line"),
+            "key twice": (f"## Verdict\nverdict: APPROVE\n{TIP}\n{TIP}\n", "appears more than once"),
+            "two fixes sections": (FIXES + "\n" + FIXES + f"\n## Verdict\nverdict: REQUEST_CHANGES\n{TIP}\ntext-only: no\n",
+                               "more than one ## Required fixes"),
+            "two gaps sections": (GAPS + GAPS + f"## Verdict\nverdict: NEEDS_SPEC\n{TIP}\n", "more than one ## Spec gaps"),
+            "fixes not last": (FIXES + "\n## Notes\n\nx\n\n" + f"## Verdict\nverdict: REQUEST_CHANGES\n{TIP}\ntext-only: no\n",
+                           "not the last"),
+            "stray in fixes": (FIXES + "prose line\n" + f"## Verdict\nverdict: REQUEST_CHANGES\n{TIP}\ntext-only: no\n",
+                           "Required fixes: stray line"),
+            "stray in gaps": (GAPS + "prose line\n" + f"## Verdict\nverdict: NEEDS_SPEC\n{TIP}\n", "Spec gaps: stray line"),
         }
-        for name, body in cases.items():
+        for name, (body, reason) in cases.items():
             with self.subTest(name):
-                self.bad("review", body)
+                self.bad("review", body, reason)
 
     def test_missing_file(self):
         r = self.cli("review", os.path.join(self.tmp.name, "nope.md"))
