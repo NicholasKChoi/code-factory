@@ -37,6 +37,14 @@ def log_line(n, session, cost, kind="pass"):
     return "10:%02d %s: ok changed=yes total=1 session=%s cost=%s turns=3 | done" % (n, label, session, cost)
 
 
+def agent_line(n, agent, ticket, session, cost, model="m"):
+    return "10:%02d agent: %s %s session=%s cost=%s model=%s | done" % (n, agent, ticket, session, cost, model)
+
+
+def driver_pass(n, cost="9"):
+    return "10:%02d pass %d: ok changed=yes total=1 session=driver cost=%s turns=- | done" % (n, n, cost)
+
+
 class Project:
     """A project dir with drive logs and a transcripts dir, in a temp dir removed on cleanup."""
 
@@ -195,6 +203,120 @@ class DriveCostCase(unittest.TestCase):
         self.assertAlmostEqual(
             sum(amount(c) for t, c in tickets.items() if t != "-") + amount(tickets["-"])
             + amount(agents["manager"][1]) + amount(agents["unattributed"][1]), total, places=3)
+
+    def test_driver_pass_charges_each_agent_session_to_its_agent_and_ticket(self):
+        p = Project(self)
+        p.log("20261116-0000",
+              agent_line(1, "implementer", "ENG-7", "a1", "1.0"),
+              agent_line(2, "review", "batch-3", "a2", "0.5"),
+              driver_pass(3))
+        p.session("a1", [cost_state(**{SONNET: 1.0}), assistant(SONNET, "m", out=10)])
+        p.session("a2", [cost_state(**{SONNET: 0.5}), assistant(SONNET, "m", out=10)])
+        out = p.run("--since", "2026-11-16", "--until", "2026-11-16").stdout
+        agents, tickets = tables(out)
+        self.assertEqual(agents, {
+            "manager": ("0", "$0.0000", "0.0%"),
+            "implementer": ("1", "$1.0000", "66.7%"),
+            "review": ("1", "$0.5000", "33.3%"),
+            "unattributed": ("0", "$0.0000", "0.0%"),
+        })
+        self.assertEqual(tickets, {"ENG-7": "$1.0000", "-": "$0.5000"})
+        self.assertEqual(line_with(out, "passes"), "passes 1, sessions 2, transcripts missing 0")
+        self.assertEqual(line_with(out, "total"), "total $1.5000 (logged $1.5000)")
+
+    def test_agent_lines_are_not_passes_and_stray_agent_text_is_ignored(self):
+        p = Project(self)
+        p.log("20261116-0000",
+              agent_line(1, "implementer", "ENG-7", "a1", "1.0"),
+              "10:02 note agent: implementer ENG-8 session=a2 cost=5 model=m",
+              "agent: implementer ENG-9 session=a3 cost=5 model=m",
+              "10:03 agent: implementer session=a4 cost=5 model=m",
+              "10:04 agent: implementer ENG-9 | session=a5 cost=5")
+        p.session("a1", [cost_state(**{SONNET: 1.0}), assistant(SONNET, "m", out=10)])
+        out = p.run("--since", "2026-11-16", "--until", "2026-11-16").stdout
+        self.assertEqual(line_with(out, "passes"), "passes 0, sessions 1, transcripts missing 0")
+        self.assertEqual(line_with(out, "total"), "total $1.0000 (logged $1.0000)")
+
+    def test_mixed_log_keeps_session_pass_under_manager_and_driver_agents_under_their_rows(self):
+        p = Project(self)
+        p.log("20261116-0000",
+              log_line(1, "s1", "2.0"),
+              agent_line(2, "implementer", "ENG-7", "a1", "1.0"),
+              driver_pass(3))
+        p.session("s1", [cost_state(**{SONNET: 2.0}), assistant(SONNET, "m", out=10)])
+        p.agent("s1", "x", [assistant(SONNET, "x", out=10)], agent_type="code-factory:review",
+                prompt="Review ENG-5")
+        p.session("a1", [cost_state(**{SONNET: 1.0}), assistant(SONNET, "m", out=10)])
+        out = p.run("--since", "2026-11-16", "--until", "2026-11-16").stdout
+        agents, tickets = tables(out)
+        self.assertEqual(agents["manager"], ("1", "$1.0000", "33.3%"))
+        self.assertEqual(agents["review"], ("1", "$1.0000", "33.3%"))
+        self.assertEqual(agents["implementer"], ("1", "$1.0000", "33.3%"))
+        self.assertEqual(tickets, {"ENG-5": "$1.0000", "ENG-7": "$1.0000"})
+        self.assertEqual(line_with(out, "passes"), "passes 2, sessions 2, transcripts missing 0")
+        self.assertEqual(line_with(out, "total"), "total $3.0000 (logged $3.0000)")
+
+    def test_agent_id_is_a_ticket_only_when_it_is_exactly_prefix_dash_number(self):
+        p = Project(self)
+        p.log("20261116-0000", *[agent_line(n, "implementer", ticket, "a%d" % n, "1.0")
+                                 for n, ticket in enumerate(["ENG-12b", "xENG-12", "batch-3", "ENG-"])])
+        for n in range(4):
+            p.session("a%d" % n, [cost_state(**{SONNET: 1.0}), assistant(SONNET, "m", out=10)])
+        _, tickets = tables(p.run("--since", "2026-11-16", "--until", "2026-11-16").stdout)
+        self.assertEqual(tickets, {"-": "$4.0000"})
+
+    def test_agent_session_subagents_keep_their_own_type_and_tickets(self):
+        p = Project(self)
+        p.log("20261116-0000", agent_line(1, "tech-lead", "ENG-7", "a1", "1.0"), driver_pass(2))
+        p.session("a1", [cost_state(**{SONNET: 1.0}), assistant(SONNET, "m", out=10)])
+        p.agent("a1", "x", [assistant(SONNET, "x", out=30)], agent_type="code-factory:review",
+                prompt="Review ENG-8")
+        out = p.run("--since", "2026-11-16", "--until", "2026-11-16").stdout
+        agents, tickets = tables(out)
+        self.assertEqual(agents["manager"][0], "0")
+        self.assertEqual(agents["tech-lead"], ("1", "$0.2500", "25.0%"))
+        self.assertEqual(agents["review"], ("1", "$0.7500", "75.0%"))
+        self.assertEqual(tickets, {"ENG-7": "$0.2500", "ENG-8": "$0.7500"})
+
+    def test_agent_lines_without_cost_or_transcript_follow_the_unattributed_rules(self):
+        p = Project(self)
+        p.log("20261116-0000",
+              agent_line(1, "implementer", "ENG-7", "None", "0.4"),
+              agent_line(2, "review", "ENG-7", "gone", "0.6"),
+              agent_line(3, "simplify", "ENG-7", "a3", "-"),
+              driver_pass(4))
+        p.session("a3", [assistant(SONNET, "m", out=10)])
+        out = p.run("--since", "2026-11-16", "--until", "2026-11-16").stdout
+        agents, _ = tables(out)
+        self.assertEqual(agents["unattributed"], ("2", "$1.0000", "100.0%"))
+        self.assertEqual(agents["manager"][0], "0")
+        self.assertEqual(line_with(out, "passes"), "passes 1, sessions 2, transcripts missing 2")
+        self.assertEqual(line_with(out, "total"), "total $1.0000 (logged $1.0000)")
+
+    def test_repeated_agent_session_id_is_one_session_charged_to_the_first_line(self):
+        p = Project(self)
+        p.log("20261116-0000",
+              agent_line(1, "implementer", "ENG-7", "a1", "1.0"),
+              agent_line(2, "review", "ENG-9", "a1", "0.5"),
+              log_line(3, "a1", "0.25"))
+        p.session("a1", [cost_state(**{SONNET: 1.75}), assistant(SONNET, "m", out=10)])
+        out = p.run("--since", "2026-11-16", "--until", "2026-11-16").stdout
+        agents, tickets = tables(out)
+        self.assertEqual(agents["implementer"], ("1", "$1.7500", "100.0%"))
+        self.assertNotIn("review", agents)
+        self.assertEqual(agents["manager"][0], "0")
+        self.assertEqual(tickets, {"ENG-7": "$1.7500"})
+        self.assertEqual(line_with(out, "passes"), "passes 1, sessions 1, transcripts missing 0")
+        self.assertEqual(line_with(out, "total"), "total $1.7500 (logged $1.7500)")
+
+    def test_agent_session_split_by_logged_cost_without_cost_state_goes_to_its_agent(self):
+        p = Project(self)
+        p.log("20261116-0000", agent_line(1, "implementer", "ENG-7", "a1", "0.8"))
+        p.session("a1", [{"type": "user", "message": {"content": "hi"}}])
+        agents, tickets = tables(p.run("--since", "2026-11-16", "--until", "2026-11-16").stdout)
+        self.assertEqual(agents["implementer"], ("1", "$0.8000", "100.0%"))
+        self.assertEqual(tickets, {"ENG-7": "$0.8000"})
+
 
     def test_description_matching_simplify_changes_only_general_purpose_agents(self):
         p = Project(self)
