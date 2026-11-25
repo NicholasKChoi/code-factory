@@ -299,7 +299,7 @@ class DriveCostCase(unittest.TestCase):
               agent_line(1, "implementer", "ENG-7", "a1", "1.0"),
               agent_line(2, "review", "ENG-9", "a1", "0.5"),
               log_line(3, "a1", "0.25"))
-        p.session("a1", [cost_state(**{SONNET: 1.75}), assistant(SONNET, "m", out=10)])
+        p.session("a1", [assistant(SONNET, "m", out=10)])
         out = p.run("--since", "2026-11-16", "--until", "2026-11-16").stdout
         agents, tickets = tables(out)
         self.assertEqual(agents["implementer"], ("1", "$1.7500", "100.0%"))
