@@ -64,4 +64,33 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q154
+next: Q156
+
+## Q154: Delete the one leftover cost-report nit from the last ticket? Yes: it is removed from the backlog
+kind: confirmation
+blocks: backlog
+options: A) Drop it: nothing changes today, you lose a note about a rare cosmetic issue | B) Keep it in the backlog: it stays listed and may be triaged again later
+recommendation: A: no wrong behavior now, only a cosmetic risk if agent names collide
+research: reports/ENG-156-research-6.md
+priority: low
+thread: 1575308364513157190
+
+Only you can say whether a cosmetic nit is worth keeping; nothing waits on this.
+- The cost report would print a second "manager" row if another agent were named "manager". Nothing prints wrongly today. Nit; recommend drop.
+
+### Answer
+
+## Q155: Which sign-in and telemetry hosts may sandboxed commands reach for drive passes?
+kind: decision
+blocks: ENG-157 (Drive pass sandbox network allowlist)
+options: A) Sign-in refresh host only: platform.claude.com; telemetry dropped, nothing fails | B) Also Anthropic's 2 Datadog telemetry hosts: Anthropic gets pass telemetry, wider egress | C) Also claude.ai and connector proxy: 8 hosts, neither needed by a pass
+recommendation: A: a pass with telemetry blocked still succeeded, and it keeps a shared log service closed
+research: reports/ENG-157-research-5.md
+thread: 1575309094636490803
+
+You set how far sandboxed commands may reach out (a risk call); the drive-from-a-sandbox fix waits on it. You chose sign-in, GitHub and telemetry hosts; the issue named no hostnames, so these are from Claude Code's docs.
+- Sign-in: login refresh goes to platform.claude.com (docs and the installed CLI agree). Without it a drive that outlives its login token fails.
+- Telemetry: http-intake.logs.us5.datadoghq.com and browser-intake-us5-datadoghq.com, both marked optional. Test run with only the model API open: answered ok, the telemetry call was refused, no error.
+- The list applies to every sandboxed command in the repo, not just passes. The Datadog hosts take logs for any Datadog account, so they open a way to send data out. GitHub (already chosen) does too.
+
+### Answer

@@ -20,7 +20,8 @@ Docs: `commands/init.md` Permissions, `commands/manage.md` (the drive loop's fai
 
 ## Scope
 
-- `scripts/allow.sh`: add an opt-in flag `--with-network` (own group, like `--with-prs`: it widens what the sandbox may reach, so it is not in the base rules). With the flag, merge `api.anthropic.com` into the `sandbox.network.allowedDomains` array of the settings file the script already writes (repo `settings.local.json`, or `~/.claude/settings.json` with `--user`), keeping every existing key and entry, adding no duplicate, creating the nested `sandbox.network` objects when absent. Without the flag the file gains no `sandbox` key. The merge goes in the existing python block; keep the atomic write.
+- `scripts/allow.sh`: add an opt-in flag `--with-network` (own group, like `--with-prs`: it widens what the sandbox may reach, so it is not in the base rules). With the flag, merge the host set below into the `sandbox.network.allowedDomains` array of the settings file the script already writes (repo `settings.local.json`, or `~/.claude/settings.json` with `--user`), keeping every existing key and entry, adding no duplicate, creating the nested `sandbox.network` objects when absent. Without the flag the file gains no `sandbox` key. The merge goes in the existing python block; keep the atomic write.
+  - (respec 2) Host set (owner answer, Q152: add the OAuth, GitHub and telemetry hosts from issue #209): `api.anthropic.com`, `api.github.com`, `github.com`, plus the OAuth token refresh host and the telemetry/feature-flag hosts `claude -p` contacts at startup. Issue #209 names only the first three; it gives the other two as categories without hostnames (see Open questions). The set is one constant in `allow.sh`, so the domain count line and the merge use the same list.
   - (respec 1) Type check before any write: when the flag is set and the file's `sandbox`, `sandbox.network`, or `sandbox.network.allowedDomains` exists with an unexpected type (null, a string, a number; an object is expected for the first two, an array for the last), the run exits non-zero with a message naming the key, and the settings file is left byte-identical with no `.tmp` file beside it (no rule is added either). The check runs before the `permissions.allow` merge writes anything.
   - (respec 1) Output: the existing `<path>: added N rule(s)` line keeps its form and counts only `permissions.allow` rules. With the flag, the script prints a separate count line for domains added, followed by each domain added, in a form that `parse_rules` in `tests/acceptance/test_allow_coverage.py` does not read as a rule line; a rerun's domain count line reports zero. Without the flag no domain line is printed. The implementer picks the wording.
   - (respec 1) Argv: the python block keeps receiving `settings rules...` as its argv, unchanged with or without the flag; the domain list reaches it by another channel (an environment variable, for example). `tests/acceptance/test_task_clones_migration.py` `test_allow_failure_prints_the_cleanup_command_and_still_converts` stubs `python3` to fail on more than two arguments and keeps its expected value.
@@ -35,7 +36,7 @@ Docs: `commands/init.md` Permissions, `commands/manage.md` (the drive loop's fai
 - Tests: a test of the changed `allow.sh` output or the failed-pass stop gets its new expected value; any other test keeps its expected value. Examples found by search: `tests/acceptance/test_allow_coverage.py` (`ALL_FLAGS`, which feeds `rules()`; the new flag prints no `Bash(...)` rule, so rule parsing is unaffected), `tests/acceptance/test_checkout.py` `InstallDocsTest` (asserts `added 0 rule(s)` on a rerun, which the kept line form satisfies), `tests/acceptance/test_drive_loop.py` (`test_failed_pass_keeps_its_path`, the `FAILED` step; the stub's default result text has no proxy text, so those cases keep today's retry path). (respec 1) The `STUB` in `test_drive_loop.py` gains a step key that sets the result event's `result` text, default unchanged (`headline N`); its existing `raw` agent event already prints an arbitrary stream line, for the string outside the result event.
 - Headless-pass permission (LESSONS): `--with-network` is a settings key, not a `Bash` rule, so `commands/upgrade.md`'s Permissions check does not look it up and `test_allow_coverage.py` needs no exemption; a pass never calls `allow.sh`.
 
-**Out of scope:** hosts beyond `api.anthropic.com` (see Open questions); a startup probe in `drive-loop.sh`; adding the domain automatically without the flag; changing the question bot's domains; repairing a malformed `permissions` key; a migration (no REPO.md field or state file changes).
+**Out of scope:** hosts beyond the set above; a startup probe in `drive-loop.sh`; adding the domain automatically without the flag; changing the question bot's domains; repairing a malformed `permissions` key; a migration (no REPO.md field or state file changes).
 
 ## Diagrams
 
@@ -43,8 +44,8 @@ Single-component change outside the core control loop; no diagram required.
 
 ## Acceptance criteria
 
-- [ ] `allow.sh --with-network` writes `api.anthropic.com` into `sandbox.network.allowedDomains` of the repo's `settings.local.json`, and into `~/.claude/settings.json` with `--user`; a regression test fails at the base, where the flag is rejected as unknown.
-- [ ] (respec 1) A settings file that already holds other `sandbox.network.allowedDomains` entries, other `sandbox` keys, and `permissions.allow` rules keeps all of them after the run; a second run adds no duplicate, its domain count line reports zero, and its rule count line keeps today's form. A test fails if the array is replaced instead of merged.
+- [ ] `allow.sh --with-network` writes every host of the Scope host set into `sandbox.network.allowedDomains` of the repo's `settings.local.json`, and into `~/.claude/settings.json` with `--user`; a regression test fails at the base, where the flag is rejected as unknown.
+- [ ] (respec 1) A settings file that already holds other `sandbox.network.allowedDomains` entries, other `sandbox` keys, and `permissions.allow` rules keeps all of them after the run; a second run adds no duplicate (also when an entry such as `github.com` is already present), its domain count line reports zero, and its rule count line keeps today's form. A test fails if the array is replaced instead of merged.
 - [ ] (respec 1) With `--with-network`, a settings file whose `sandbox`, `sandbox.network`, or `sandbox.network.allowedDomains` is null or a string makes the run exit non-zero, and the file is byte-identical afterwards with no temp file left; a test fails if the file is overwritten or a rule is added.
 - [ ] (respec 1) A run without `--with-network` leaves no `sandbox` key in a fresh settings file and prints no domain line, the existing test that stubs `python3` to fail on more than two arguments keeps its expected value, and combining the flag with `--with-prs` or the other flags still writes every group's entries.
 - [ ] (respec 1) A drive pass that fails with `ERR_PROXY_TUNNEL` in its final result event's text ends the loop after that one pass with exit 1, the log's stop line names `allow.sh --with-network`, and the `rerun` file exists. A test fails if the loop starts a second claude session.
@@ -57,10 +58,16 @@ Single-component change outside the core control loop; no diagram required.
 
 ## Open questions
 
-- owner: The issue lists further hosts (OAuth token refresh, `api.github.com` / `github.com`, telemetry and feature-flag hosts) but only `api.anthropic.com` was seen failing. Which, if any, should `--with-network` also allow?
+- owner: Issue #209 names no hostname for the OAuth token refresh host or the telemetry/feature-flag hosts, and the repo has none to copy. Which exact hostnames belong in the set for those two categories? The implementer writes the three named hosts and does not guess the others.
 
 ## Re-spec 1 - 2026-11-24
 
 - Underspecified: where the proxy text is detected (the whole stream versus the final result event), the allow.sh output and argv shape, malformed `sandbox` values, and which docs state the flag set and the failed-pass rule (the docs criterion contradicted Scope).
 - Changed: detection limited to the last result event with a criterion for the string outside it and a stub step key for result text; allow.sh type check, separate domain count line, unchanged python argv; `commands/manage.md` drive loop rule added to Scope; upgrade.md and manage.md Denied call named as unchanged by rule; docs criterion narrowed.
 - No branch work exists yet.
+
+## Re-spec 2 - 2026-11-25
+
+- Underspecified: which hosts `--with-network` allows (only `api.anthropic.com` was written; owner answered Q152 to add the OAuth, GitHub and telemetry hosts).
+- Changed: Scope host set (`api.anthropic.com`, `api.github.com`, `github.com`, OAuth and telemetry hosts as one constant), the two criteria that named only the one host, and the open question, now narrowed to the hostnames issue #209 does not give.
+- Uncommitted implementer edits in the task checkout were not read; the next implementer decides.

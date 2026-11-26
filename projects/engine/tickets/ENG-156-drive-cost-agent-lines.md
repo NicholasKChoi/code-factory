@@ -63,3 +63,17 @@ none
 - Underspecified: a repeated session id's logged cost was "taken once" while `logged` sums every line.
 - Changed: repeated lines sum, as the script does today, attributed to the first `agent:` line; an `agent:` line with no id is ignored.
 - No branch work exists yet.
+
+## Rework 1 - 2026-11-25 (review)
+
+Bounced by review (reports/ENG-156-review-6.md) at `ab5513cefa324aa134a0759dbd10acbc1d659171`. No gate had passed the task before.
+
+Findings:
+
+- `scripts/drive-cost.py:51-54`: the Agent rows sentence counts agent sessions with no transcript and `session=None` discovery lines as runs of their agent; the code counts both as `unattributed` (fails criterion 8, respec 1).
+- `tests/acceptance/test_drive_cost.py:238,253,262,278,306-307,310`: assertions and table rows with no recorded break that fails them first (review-6 findings 2-7 name each).
+
+Required fixes:
+
+- [ ] Replace `scripts/drive-cost.py:51-54` with the exact Agent rows sentence in review-6 finding 1, reflowed to the file's line width.
+- [ ] For each assertion or row in review-6 findings 2-7, record in the implementer report the break review-6 names and the assertion it fails first, or delete the assertion or row.
