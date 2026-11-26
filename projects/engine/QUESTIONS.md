@@ -66,23 +66,6 @@ An example, one of three items split from a backlog triage:
 
 next: Q160
 
-## Q155: Which sign-in and telemetry hosts may sandboxed commands reach for drive passes?
-kind: decision
-blocks: ENG-157 (Drive pass sandbox network allowlist)
-options: A) Sign-in refresh host only: platform.claude.com; telemetry dropped, nothing fails | B) Also Anthropic's 2 Datadog telemetry hosts: Anthropic gets pass telemetry, wider egress | C) Also claude.ai and connector proxy: 8 hosts, neither needed by a pass
-recommendation: A: a pass with telemetry blocked still succeeded, and it keeps a shared log service closed
-research: reports/ENG-157-research-5.md
-thread: 1575309094636490803
-answered: 2026-11-26T04:22Z discord
-
-You set how far sandboxed commands may reach out (a risk call); the drive-from-a-sandbox fix waits on it. You chose sign-in, GitHub and telemetry hosts; the issue named no hostnames, so these are from Claude Code's docs.
-- Sign-in: login refresh goes to platform.claude.com (docs and the installed CLI agree). Without it a drive that outlives its login token fails.
-- Telemetry: http-intake.logs.us5.datadoghq.com and browser-intake-us5-datadoghq.com, both marked optional. Test run with only the model API open: answered ok, the telemetry call was refused, no error.
-- The list applies to every sandboxed command in the repo, not just passes. The Datadog hosts take logs for any Datadog account, so they open a way to send data out. GitHub (already chosen) does too.
-
-### Answer
-C) Also claude.ai and connector proxy: 8 hosts, neither needed by a pass
-
 ## Q157: Keep the run-pass lock follow-up from ENG-152 as a bug?
 kind: confirmation
 blocks: backlog

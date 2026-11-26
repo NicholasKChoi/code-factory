@@ -154,5 +154,5 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-154 | drive-loop.sh runs the pass driver under passDriver script | M4 | M4.4,M4.1,M4.3 | scripts | high | ENG-150,ENG-152,ENG-153 | | | | spec_ready | | | tickets/ENG-154-drive-loop-runs-pass-driver.md |
 | ENG-155 | Manager routes the driver handoff; guide documents the driver | M4 | M4.3,M4.4 | commands | high | ENG-154 | | | | spec_ready | | | tickets/ENG-155-manage-driver-handoff-and-guide.md |
 | ENG-156 | drive-cost.py attributes agent lines | M4 | M4.5 | scripts | standard | | | eng-156-drive-cost-agent-lines | 6f21686542bea0bb040d3be0feb0508e0dc6cfd3 | integrated | 2 | 213 | tickets/ENG-156-drive-cost-agent-lines.md |
-| ENG-157 | Drive pass sandbox network allowlist | none | none | | high | | | eng-157-drive-pass-sandbox-network-allowlist | | needs_spec | | | tickets/ENG-157-drive-pass-sandbox-network-allowlist.md |
+| ENG-157 | Drive pass sandbox network allowlist | none | none | | high | | | eng-157-drive-pass-sandbox-network-allowlist | | spec_ready | | | tickets/ENG-157-drive-pass-sandbox-network-allowlist.md |
 | ENG-158 | guide.md GATES row lists tree-record.sh | none | none | | low | | | eng-158-guide-gates-tree-record | 511c39b4a6afe0b04d32b6aafc5fdfd53a898778 | integrated | | 210 | tickets/ENG-158-guide-gates-tree-record.md |
