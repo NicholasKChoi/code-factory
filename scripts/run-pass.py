@@ -92,6 +92,7 @@ before it: `result: error`, `changed: no`, `reason: driver error at <step>: <tex
 """
 import concurrent.futures
 import datetime
+import functools
 import importlib.util
 import json
 import os
@@ -249,6 +250,7 @@ def parse_models(fields, lines):
     return out
 
 
+@functools.lru_cache(maxsize=None)
 def frontmatter_model(agent):
     try:
         with open(os.path.join(PLUGIN_ROOT, "agents", agent + ".md"), encoding="utf-8") as f:
@@ -282,9 +284,6 @@ def choose_model(agent, risk, models=None, rework_text=None, delta_text=False, m
 
 # ---- ticket helpers ----
 
-def fenced_flags(lines):
-    return verdict.fence_map(lines)
-
 
 def ticket_type(text):
     m = re.search(r"(?m)^- \*\*Type\*\*: *(\S+)", text)
@@ -294,7 +293,7 @@ def ticket_type(text):
 def rework_sections(text):
     """[(line index, N, gate, text_only)] of `## Rework` headings outside fences."""
     lines = text.split("\n")
-    fl = fenced_flags(lines)
+    fl = verdict.fence_map(lines)
     out = []
     for i, line in enumerate(lines):
         if not fl[i] and line.startswith("## Rework "):
@@ -306,7 +305,7 @@ def rework_sections(text):
 def latest_rework(text):
     """Latest Rework section info, or None. A `## Re-spec` heading after it voids its delta tips."""
     lines = text.split("\n")
-    fl = fenced_flags(lines)
+    fl = verdict.fence_map(lines)
     secs = rework_sections(text)
     if not secs:
         return None
@@ -332,7 +331,7 @@ def latest_rework(text):
 
 def criteria_items(lines):
     """(start, end) of the Acceptance criteria section and [(first, last+1)] of its items."""
-    fl = fenced_flags(lines)
+    fl = verdict.fence_map(lines)
     start = None
     for i, line in enumerate(lines):
         if not fl[i] and line.rstrip() == "## Acceptance criteria":
@@ -1042,7 +1041,7 @@ class Pass:
     def bounce(self, ln, v, gate):
         """Writes the Rework section from the gate's Required fixes, then sets rework."""
         rid, r = ln["id"], ln["row"]
-        open_fixes = [f for f in v.fixes]
+        open_fixes = v.fixes
         if not open_fixes:
             self.add_handoff(rid, "return", gate, ln["report"], v.word, "no Required fixes")
             return
