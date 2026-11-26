@@ -217,3 +217,18 @@ none
 - Gate 4: a usage-limit stop in the tech-lead session had no stated exit; an absent `openPRs` key and stage-4 `--dry-run` output were unstated.
 - Changed: Scope 3 (limit stop exits 1 per ENG-152 Scope 11; `openPRs` created when absent), new Scope 7 (dry run) with its criterion (gate 5); the no-rerun criterion states each exit.
 - No branch work exists yet.
+
+## Rework 1 - 2026-11-25 (review)
+
+Bounced by review (reports/ENG-153-review-7.md) at `854037d7fb3ffdf2514a709ce2dd80b3020f3e62`. No gate had passed the task before.
+
+Findings:
+
+- `reports/ENG-153-implementer-1.md:13`: the mutation record names 4 breaks for about 60 added test items, and none names the test or assertion that failed (review-7 finding 1 lists every uncovered item).
+- `tests/acceptance/test_run_pass.py:1185` (`test_not_fast_path`, row `"tested dependency"`): the row stops at the row-count check (`scripts/run-pass.py:1141`) and never reaches the dependency loop (`scripts/run-pass.py:1146-1148`); no test reaches that loop.
+
+Required fixes:
+
+- [ ] In a `mutate-ENG-153` scratch (common.md Tests), make one break per test item review-7 finding 1 lists, run that test alone, and record the test, the row, the assertion that failed, and the break in the implementer report. Where a test name states a choice, use the rejected alternative as the break (review-7 lists examples).
+- [ ] Add a `test_not_fast_path` row with ENG-4 `in_review`, `pr=12`, `openPRs {"12": {"headSha": "abc"}}`, and ENG-5 `tested` depending on ENG-4; assert the handoff is exactly `["h1 ENG-5 state - - - Batch gate not fast path: dependency ENG-4 not integrated"]` and that no suite is called. Check it fails with the `for d in r["deps"]` loop deleted.
+- [ ] In every `test_not_fast_path` row, assert the full why, not only the `Batch gate not fast path: ` prefix. Keep the `2 tested rows` row.

@@ -198,3 +198,19 @@ none
 - Owner decision (h): Required-fixes `criterion:` lines take the form `criterion: <n>: <text>` or
   `criterion: new: <text>`; the parser validates and exposes them as `Fix.criteria`.
 - Gate 3: BLOCKER words need not carry `tip`/`sha`/`environment`, and tech-lead `pr:` lines may ride on any word, to match ENG-150. Changed: Scope 2 (criterion lines), new 2a and 3a, Out of scope, LOC, Source; three criteria added; no branch work exists yet.
+
+## Rework 1 - 2026-11-24 (review)
+
+Gate bounced: review (REQUEST CHANGES, tip 980135cb77f3d1092f6657a9fe1b6e0db80d04c3). No earlier gate had passed this tip beyond the implementer. Full findings and the line list: `reports/ENG-151-review-5.md`.
+
+### Findings
+
+- `tests/acceptance/test_verdict.py:220-243` lacks a failing fixture for many cross-field rules (criterion 7); deleting the check at `verdict.py` lines 325, 331, 333, 334, 339, 345, 352, 358, 365, 373-375, 385, 389, 390, 392, 398 and the `docs` rules leaves the suite green.
+- The implementer's mutation record lists nine aggregate breaks; most added tests have no recorded failing break.
+- `CHANGELOG.md:5` overstates what init does with `verdict.py`.
+
+### Required fixes
+
+- [ ] `tests/acceptance/test_verdict.py`: add a failing fixture for every cross-field rule the review report lists as uncovered (ticket `risk` and `questions` values; `tip` on review REQUEST_CHANGES/NEEDS_SPEC and acceptance-test PASS; suite `environment` values, duplicate `fail:` task id, fix under no group, empty group; `pr:` number 0 and malformed `pr:` on a word other than OPENED; `text-only: no` when every fix is `(text)`; the `docs` rules), each asserting the rule's own message.
+- [ ] Rerun the mutation check with one break per added test or rule (delete each check), and record in the implementer report each item against the break that fails it, naming the failing tests (replace the aggregate "Fence off (2 fail)" style lines).
+- [ ] `CHANGELOG.md:5` (text): replace "`allow.sh` always allows it, and init and upgrade look up its rule." with "`allow.sh` always allows it, init lists it in the base rule group, and upgrade looks up its rule."

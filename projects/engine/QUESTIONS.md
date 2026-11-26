@@ -64,17 +64,4 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q152
-
-## Q151: Triage #209: allow.sh adds pass hosts to the sandbox allowlist
-kind: decision
-blocks: none
-options: A) standalone bug: fix as reported | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
-recommendation: A: bounded fix in two scripts; Priority medium
-priority: low
-
-Backlog item from GitHub issue #209, found by the standalone scanner. drive-loop.sh passes fail when run from a sandboxed session. The issue asks allow.sh to add the API host (and other hosts a pass needs) to the sandbox network allowlist.
-- The fix is bounded to scripts/allow.sh and scripts/drive-loop.sh.
-- The host set beyond api.anthropic.com is unverified, and the change adds behavior, so it could be a milestone.
-
-### Answer
+next: Q154
