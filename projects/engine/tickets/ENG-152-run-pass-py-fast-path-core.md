@@ -391,3 +391,27 @@ none
 - Gate 3: the row state after a failed Rework lint was unstated; stacked `needs_review`/`reviewed` rows had no rule; a wrong basis for the opus rework rule; the derived branch name had no criterion.
 - Changed: Scope 3 (no `babysit` read), 5 (process-group kill), 6, 9; two criteria extended, one added.
 - No branch work exists yet.
+
+## Rework 1 - 2026-11-25 (review)
+
+Gate bounced: review (REQUEST CHANGES, tip 8c13289cf2359fb5bdb7c05d2db327399b5becad). No earlier gate had passed this tip beyond the implementer. Full findings, exact replacement strings, and the line list: `reports/ENG-152-review-6.md`.
+
+### Findings
+
+- `tests/acceptance/test_run_pass.py`: 67 added tests have only 7 recorded breaks (review finding 1).
+- `scripts/run-pass.py:1053` and `:635`: the cap checks are untested at their boundary (finding 2).
+- `scripts/run-pass.py:815`: no test fails when the dependency check on promoting `spec_ready` is removed (finding 3).
+- `tests/acceptance/test_run_pass.py:853-870`: one session and one moved row cannot tell a summed cost or a full headline from the last one (finding 4); `:912` asserts one call against itself (finding 5).
+- `scripts/run-pass.py:1182-1186`: `release_lock` does not join the renew thread, so a running renew can re-create the lock after release (finding 6).
+- `scripts/run-pass.py:1282-1297`: the review and acceptance-test delta lines narrow those agents' delta rules (finding 7).
+- `scripts/run-pass.py:33-35` header, `:263`, `:1042`, `:1251`, the test docstring, and the CHANGELOG entry: wording that disagrees with the code or points into the ticket (findings 8-11, all text).
+- Table and helper consolidation in the tests (findings 12-14).
+
+### Required fixes
+
+- [x] Add the boundary tests for finding 2 (reworkCount 2 writes Rework 1 and sets 3; a `rework` row at reworkCount 3 is not refused), the `spec_ready` dependency test (finding 3), and the two-session cost and headline test (finding 4); delete the self-comparing assertion at `:912`.
+- [x] `scripts/run-pass.py` `release_lock`: call `self.renew_thread.join()` after `self.renew_stop.set()`, before `lock.sh release`.
+- [x] `scripts/run-pass.py` `_review_inputs`, `_acceptance_inputs`: replace the three delta strings with the ones in review finding 7, and update `test_impl_defect_then_delta_review` and `test_text_only_delta` to match.
+- [x] Fix the header, docstring, comment, test docstring, and CHANGELOG wording of findings 8-11 with the review's replacement texts.
+- [x] Consolidate the tests as findings 12-14 say (`test_pr_reads` table, `rework_loop_row()` helper, a `ModelTableTest` table).
+- [x] Rerun the mutation check with one break per test, row, and assertion in a `mutate-ENG-152` scratch (use the rejected alternatives the review names), record each against the break that fails it in the implementer report, and delete any assertion no break fails.

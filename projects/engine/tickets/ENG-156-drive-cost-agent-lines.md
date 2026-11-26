@@ -77,3 +77,17 @@ Required fixes:
 
 - [ ] Replace `scripts/drive-cost.py:51-54` with the exact Agent rows sentence in review-6 finding 1, reflowed to the file's line width.
 - [ ] For each assertion or row in review-6 findings 2-7, record in the implementer report the break review-6 names and the assertion it fails first, or delete the assertion or row.
+
+## Rework 2 - 2026-11-25 (review)
+
+Gate bounced: review (REQUEST CHANGES, tip 1a10d62a6dfd3041383fdcdec2d2e548a86075b4). Rework 1's fixes landed. Full findings: `reports/ENG-156-review-8.md`.
+
+### Findings
+
+- `tests/acceptance/test_drive_cost.py:231-233`: three stray log lines in `test_agent_lines_are_not_passes_and_stray_agent_text_is_ignored` (`agent:` later in the line; no `HH:MM` prefix; session after ` | `) have no recorded break.
+- `CHANGELOG.md:5` (text): "An agent session is charged to its `<agent>` row" is false when the session has no transcript; its cost goes to `unattributed`.
+
+### Required fixes
+
+- [ ] Record a break for each of lines 231, 232, 233 (the review report names them: `AGENT_LINE` with `.*?`, `AGENT_LINE` with an optional prefix, `head = line`), each failing line 237, or delete the line.
+- [ ] `CHANGELOG.md:5` (text): replace the sentence with the review report's replacement, keeping the facts it lists.

@@ -214,3 +214,15 @@ Gate bounced: review (REQUEST CHANGES, tip 980135cb77f3d1092f6657a9fe1b6e0db80d0
 - [ ] `tests/acceptance/test_verdict.py`: add a failing fixture for every cross-field rule the review report lists as uncovered (ticket `risk` and `questions` values; `tip` on review REQUEST_CHANGES/NEEDS_SPEC and acceptance-test PASS; suite `environment` values, duplicate `fail:` task id, fix under no group, empty group; `pr:` number 0 and malformed `pr:` on a word other than OPENED; `text-only: no` when every fix is `(text)`; the `docs` rules), each asserting the rule's own message.
 - [ ] Rerun the mutation check with one break per added test or rule (delete each check), and record in the implementer report each item against the break that fails it, naming the failing tests (replace the aggregate "Fence off (2 fail)" style lines).
 - [ ] `CHANGELOG.md:5` (text): replace "`allow.sh` always allows it, and init and upgrade look up its rule." with "`allow.sh` always allows it, init lists it in the base rule group, and upgrade looks up its rule."
+
+## Rework 2 - 2026-11-25 (review)
+
+Gate bounced: review (REQUEST CHANGES, tip 2e836a03dcc45c205748a5f404585380bf7af859). Rework 1's three fixes landed. Full findings: `reports/ENG-151-review-7.md`.
+
+### Findings
+
+- `tests/acceptance/test_verdict.py:224-275`: the spec-gate rule "NEEDS_SPEC requires gaps" (`scripts/verdict.py:324`) has no failing case; both spec-gate rows include a Spec gaps section, so deleting that line leaves the suite green (criterion 7).
+
+### Required fixes
+
+- [ ] `tests/acceptance/test_verdict.py`: add the row `("spec-gate", "## Verdict\nverdict: NEEDS_SPEC\ngaps: 0 owner=0 mechanical=0\n", "requires a ## Spec gaps item")` and record in the implementer report the break (delete `verdict.py:324`) that fails it.
