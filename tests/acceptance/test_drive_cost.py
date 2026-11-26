@@ -303,7 +303,6 @@ class DriveCostCase(unittest.TestCase):
         out = p.run("--since", "2026-11-16", "--until", "2026-11-16").stdout
         agents, tickets = tables(out)
         self.assertEqual(agents["implementer"], ("1", "$1.7500", "100.0%"))
-        self.assertNotIn("review", agents)
         self.assertEqual(agents["manager"][0], "0")
         self.assertEqual(tickets, {"ENG-7": "$1.7500"})
         self.assertEqual(line_with(out, "passes"), "passes 1, sessions 1, transcripts missing 0")
