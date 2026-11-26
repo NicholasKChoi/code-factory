@@ -368,6 +368,15 @@ the board.
    (`sandbox.network.allowedDomains`). A bot started that way loses Discord when the session ends;
    for one that stays up, start it from a normal shell.
 
+   A drive loop started from a sandboxed session needs the model API host in the same list, or every
+   pass fails on the proxy (`ERR_PROXY_TUNNEL`) and the loop stops naming the fix. From a normal shell,
+   `scripts/allow.sh --with-network [--user] <repo>` adds `api.anthropic.com`, GitHub (`github.com`,
+   `api.github.com`), the OAuth refresh host `platform.claude.com`, the Datadog log intake hosts
+   (`http-intake.logs.us5.datadoghq.com`, `browser-intake-us5-datadoghq.com`), `claude.ai`, and
+   `mcp-proxy.anthropic.com`. The list applies to every sandboxed command, not only drive passes; the
+   Datadog hosts accept logs for any Datadog account and GitHub accepts writes, so both are routes data
+   could leave through.
+
    To keep the bot up across reboots and closed terminals on Linux, run it as a systemd user
    service instead (WSL needs `systemd=true` under `[boot]` in `/etc/wsl.conf`):
 

@@ -1225,7 +1225,9 @@ the pass, which checks them at its Context cap checkpoints. A pass that ended
 there (terminal condition **context cap**) gets a `cap:` line and counts as changed, so the next pass
 resumes it; two such passes in a row that change no state stop the loop with exit 1. A failed pass (CLI error,
 error result, or `/code-factory:manage` not loaded) never counts as unchanged: it is retried once, and
-a second failure, or a missing plugin, stops the loop with exit 1. Only one loop
+a second failure, a missing plugin, or a pass whose final result text holds `ERR_PROXY_TUNNEL` (the
+sandbox proxy refused the model API; the stop line names `allow.sh --with-network`) stops the loop
+with exit 1. Only one loop
 runs per project. Each pass, and the discovery session, runs with `CODE_FACTORY_DRIVE_PASS=1`, so the session's `lock.sh release` leaves
 the loop's lock in place. Use it with `questionBoard: true`, so a question waits on the board instead of
 ending the loop. With `driveOnAnswer: true` too, the question bot starts the loop when the owner

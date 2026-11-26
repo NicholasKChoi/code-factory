@@ -102,7 +102,7 @@ for kind, ident in step.get("agents", []):
     agent_event(kind, ident)
 if not step.get("no_result"):
     result = {"type": "result", "subtype": "success", "is_error": step.get("failed", False),
-              "session_id": "s%d" % n, "num_turns": 1, "result": "headline %d" % n}
+              "session_id": "s%d" % n, "num_turns": 1, "result": step.get("result_text", "headline %d" % n)}
     if "cost" in step:
         result["total_cost_usd"] = step["cost"]
     print(json.dumps(result))
@@ -570,6 +570,62 @@ class UnfinishedAgentTest(unittest.TestCase):
                         self.assertEqual(issue_counts(lines),
                                          [] if "no_result" in steps[0] else [1] * steps.count(FAILED))
                 self.assertEqual(outcomes[0], outcomes[1])
+
+
+TUNNEL = "API Error: Unable to connect (ERR_PROXY_TUNNEL: 403 Forbidden)"
+REFUSED = {**FAILED, "result_text": TUNNEL}
+PASS_FAILED = "stopped: pass failed (error); answers are still waiting"
+
+
+def quoted(kind, text):
+    """A raw stream line of event type kind whose content carries text."""
+    content = [{"type": "tool_result", "tool_use_id": "t1", "content": text}] if kind == "user" \
+        else [{"type": "text", "text": text}]
+    return ("raw", json.dumps({"type": kind, "parent_tool_use_id": None,
+                               "message": {"role": kind, "content": content}}))
+
+
+# name, steps, exit code, claude sessions started, stop line (None: the loop goes on)
+PROXY_CASES = [
+    ("refused tunnel in the result text stops after one pass", [REFUSED, UNCHANGED], 1, 1, "proxy"),
+    ("refused tunnel on the retry stops there", [FAILED, REFUSED, UNCHANGED], 1, 2, "proxy"),
+    ("string in a non-JSON line is retried", [{**FAILED, "agents": [("raw", TUNNEL)]}, FAILED, UNCHANGED],
+     1, 2, PASS_FAILED),
+    ("string in a tool result is retried", [{**FAILED, "agents": [quoted("user", TUNNEL)]}, FAILED, UNCHANGED],
+     1, 2, PASS_FAILED),
+    ("string in assistant text is retried",
+     [{**FAILED, "agents": [quoted("assistant", TUNNEL)]}, FAILED, UNCHANGED], 1, 2, PASS_FAILED),
+    ("string in an earlier result event is retried",
+     [{**FAILED, "agents": [("raw", json.dumps({"type": "result", "is_error": True, "result": TUNNEL}))]},
+      FAILED, UNCHANGED], 1, 2, PASS_FAILED),
+    ("string after the result event is retried",
+     [{**FAILED, "after_result": [("raw", TUNNEL)]}, FAILED, UNCHANGED], 1, 2, PASS_FAILED),
+    ("string with no result event is retried",
+     [{"no_result": True, "agents": [("raw", TUNNEL)]}, FAILED, UNCHANGED], 1, 2, PASS_FAILED),
+    ("failed pass without the string is retried then stops", [FAILED, FAILED, UNCHANGED], 1, 2, PASS_FAILED),
+    ("ok pass whose result text holds the string goes on", [{**CHANGED, "result_text": TUNNEL}, UNCHANGED],
+     0, 2, None),
+]
+
+
+class ProxyRefusedTest(unittest.TestCase):
+    """A failed pass whose last result text says the sandbox proxy refused the tunnel stops the loop."""
+
+    def test_proxy_refused_pass(self):
+        for name, steps, code, sessions, stop in PROXY_CASES:
+            with self.subTest(name):
+                s = Scratch()
+                self.addCleanup(s.cleanup)
+                got_code, lines, _ = DriveLoopTest.drive(self, s, steps)
+                stops = [line[6:] for line in lines if " stopped" in line]
+                self.assertEqual((got_code, passes_run(s)), (code, sessions), lines)
+                if stop == "proxy":
+                    self.assertIn("sandbox proxy refused the model API connection", " ".join(stops))
+                    self.assertIn("/scripts/allow.sh --with-network ", " ".join(stops))
+                elif stop is not None:
+                    self.assertEqual(stops, [stop], lines)
+                if stop is not None:
+                    self.assertTrue(os.path.exists(state_file(s, "rerun")))
 
 
 def calls(s):

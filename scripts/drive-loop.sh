@@ -30,7 +30,9 @@
 # state unchanged stop the loop with exit 1. A pass with no marker whose peak reached the cap gets an
 # `issue:` line. A failed pass (CLI error, error result, or manage command not loaded) never counts as
 # a pass that changed nothing: it is retried once, and the loop stops with exit 1 on a second failure
-# in a row, or at once when the plugin did not load. Each pass runs with CODE_FACTORY_DRIVE_PASS=1,
+# in a row, or at once when the plugin did not load or the text of the pass's last result event holds
+# ERR_PROXY_TUNNEL (the sandbox proxy refused the model API; the stop line names allow.sh
+# --with-network). Each pass runs with CODE_FACTORY_DRIVE_PASS=1,
 # so its own lock release leaves the loop's lock in place; the loop never exports it, so its own
 # release does release. Before each pass the loop runs CODE_FACTORY_DRIVE_PASS=1 next.sh, which
 # then never picks `discover`; a pass that changes nothing while next.sh reported a `forced: yes` pick skipped visible
@@ -201,11 +203,12 @@ cap_hit() {
   fi
 }
 
-# Prints two lines for one pass's stream. First "<status> <cost> <peak> <summary>": status is ok,
+# Prints three lines for one pass's stream. First "<status> <cost> <peak> <summary>": status is ok,
 # error, or noplugin; cost is the result's total_cost_usd when that is a finite number, else "-";
 # peak is the largest top-level context, "-" when no top-level assistant event carries usage. Second,
 # empty when the init event lists nothing beyond code-factory and builtin plugins:
-# "plugins <names|none>; mcp <names|none>".
+# "plugins <names|none>; mcp <names|none>". Third, "proxy-refused" when the last result event's text
+# holds ERR_PROXY_TUNNEL, else empty.
 summarize() {
   python3 - "$1" "$2" <<'EOF'
 import json, math, sys
@@ -262,6 +265,8 @@ plugins = names(init.get("plugins"), lambda e: e["name"] != "code-factory"
 mcp = names(init.get("mcp_servers"), lambda e: True)
 print("plugins %s; mcp %s" % (", ".join(plugins) or "none", ", ".join(mcp) or "none")
       if plugins or mcp else "")
+text = r.get("result")
+print("proxy-refused" if isinstance(text, str) and "ERR_PROXY_TUNNEL" in text else "")
 EOF
 }
 
@@ -435,7 +440,8 @@ fi
   fi
   phase "drive-loop pass $n of $max starting"
   run_claude "/code-factory:manage $slug drive once${lean:+ $lean}"
-  { read -r result cost peak line; IFS= read -r extras || extras=""; } < <(summarize "$stream" "$rc")
+  { read -r result cost peak line; IFS= read -r extras || extras=""; IFS= read -r refused || refused=""; } \
+    < <(summarize "$stream" "$rc")
   read -r total shown < <(add_cost "$total" "$cost")
   # Kept apart from changed, which the unfinished-agent and cap rules override.
   moved=yes
@@ -482,6 +488,12 @@ fi
   if [[ $result != ok ]]; then
     touch "$rerun"   # answers this pass should have handled still need a pass
     failed=$((failed + 1))
+    if [[ -n $refused ]]; then
+      printf '%s stopped: pass failed (%s): the sandbox proxy refused the model API connection; from a normal shell (a ! command runs in the same sandbox), run bash %s/scripts/allow.sh --with-network %s; answers are still waiting\n' \
+        "$(date +%H:%M)" "$result" "$plugin_root" "$repo" >> "$log"
+      status=1
+      break
+    fi
     if [[ $result == noplugin || $failed -ge 2 ]]; then
       printf '%s stopped: pass failed (%s); answers are still waiting\n' "$(date +%H:%M)" "$result" >> "$log"
       status=1
