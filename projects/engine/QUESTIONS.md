@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q157
+next: Q160
 
 ## Q154: Delete the one leftover cost-report nit from the last ticket? Yes: it is removed from the backlog
 kind: confirmation
@@ -105,5 +105,42 @@ thread: 1575322885113782312
 
 Only you can settle this: the ticket is typed Chore, but it adds owner-visible behavior (a new start option and a refusal message). Review will keep bouncing it until the type is settled.
 - Retyping changes no scope and no code.
+
+### Answer
+
+## Q157: Keep the run-pass lock follow-up from ENG-152 as a bug?
+kind: confirmation
+blocks: backlog
+options: A) Keep as standalone bug: a ticket fixes it before ENG-154 | B) Drop: leave the behavior as is
+recommendation: A: it releases a lock it should not, and ENG-154 depends on it
+priority: low
+thread: 1575346684303638599
+
+Only you can pick what to keep; nothing waits on this.
+- scripts/run-pass.py take_lock: run by hand inside a Claude session it takes that session's id as lock owner, then releases the session's own manager lock when it exits. Wrong behavior now; fix before ENG-154 wires the driver in. Defect: recommend keep, tag as a standalone bug.
+
+### Answer
+
+## Q158: Keep the flaky test_parallel_cap follow-up from ENG-153 as a chore?
+kind: confirmation
+blocks: backlog
+options: A) Keep as standalone chore: make the test deterministic | B) Drop: accept the rare flake
+recommendation: A: a flake can fail an unrelated ticket's suite
+priority: low
+thread: 1575346688263069716
+
+Only you can pick what to keep; nothing waits on this.
+- tests/acceptance/test_run_pass.py test_parallel_cap: its timing-based span count failed once under full-suite load (3 vs at most 2) and passed on rerun. A flaky test can block a later ticket's suite. Defect: recommend keep, tag as a standalone chore.
+
+### Answer
+
+## Q159: Why does PR #211 (ENG-151) show no CI checks, blocking #212 and ENG-153?
+kind: handoff
+blocks: ENG-151 (verdict.py parses a report's verdict block and sections), ENG-152 (run-pass.py fast path: prescan, launch layer, spec, impleme…), ENG-153 (run-pass.py Batch gate for new non-stacked batches)
+options: A) Done: I pushed or re-triggered CI | B) Not now
+recommendation: A: in a terminal, run gh pr checks 211, or push an empty commit to eng-151-verdict-py to start CI
+thread: 1575346883319173150
+
+Auto-merge of #211 declined: GitHub reports no checks on its branch and merge state UNKNOWN. #212 and ENG-153 stack on it. Everything else waits; nothing proceeds without it.
 
 ### Answer
