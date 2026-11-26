@@ -428,6 +428,6 @@ Gate bounced: review (REQUEST CHANGES, tip d904e35). Rework 1 fixes all landed. 
 
 ### Required fixes
 
-- [ ] Record a break that fails each of the two unbacked items in finding 1 (an acceptance-test branch at `:273`; no rerun on unparsed at `:775`), or delete the assertion.
-- [ ] `scripts/run-pass.py:1302` returns `f"Rework: the latest Rework heading is {x['rework']}."` in a list; `:901` reads `"none (a re-spec of started work)"`; update the tests that assert them.
-- [ ] Move the two repeated setup lines of the four `LockTest` tests into `LockTest.setUp`.
+- [x] Record a break that fails each of the two unbacked items in finding 1 (an acceptance-test branch at `:273`; no rerun on unparsed at `:775`), or delete the assertion.
+- [x] `scripts/run-pass.py:1302` returns `f"Rework: the latest Rework heading is {x['rework']}."` in a list; `:901` reads `"none (a re-spec of started work)"`; update the tests that assert them.
+- [x] Move the two repeated setup lines of the four `LockTest` tests into `LockTest.setUp`.
