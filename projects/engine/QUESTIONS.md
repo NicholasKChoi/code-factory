@@ -64,20 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q161
-
-## Q157: Keep the run-pass lock follow-up from ENG-152 as a bug?
-kind: confirmation
-blocks: backlog
-options: A) Keep as standalone bug: a ticket fixes it before ENG-154 | B) Drop: leave the behavior as is
-recommendation: A: it releases a lock it should not, and ENG-154 depends on it
-priority: low
-thread: 1575346684303638599
-
-Only you can pick what to keep; nothing waits on this.
-- scripts/run-pass.py take_lock: run by hand inside a Claude session it takes that session's id as lock owner, then releases the session's own manager lock when it exits. Wrong behavior now; fix before ENG-154 wires the driver in. Defect: recommend keep, tag as a standalone bug.
-
-### Answer
+next: Q162
 
 ## Q158: Keep the flaky test_parallel_cap follow-up from ENG-153 as a chore?
 kind: confirmation
@@ -110,5 +97,18 @@ options: A) Done | B) Not now
 thread: 1575374656859414528
 
 PR #214 (ENG-157, sandbox network allowlist, merge risk high) is rebased onto main (head af94b84), but its CI check was still pending after 300s, so it was not auto-merged. A later pass re-checks it; or merge it yourself once green. Preview checks in the PR body need you.
+
+### Answer
+
+## Q161: Keep the upgrade.md verdict.py wording follow-up from ENG-151?
+kind: confirmation
+blocks: backlog
+options: A) Drop: wording is true once ENG-150 lands | B) Keep as standalone chore: reword now
+recommendation: A: harmless wording that becomes accurate
+priority: low
+thread: 1575375355743699067
+
+Only you can pick what to keep; nothing waits on this.
+- commands/upgrade.md: the verdict.py permission-rule paragraph reads as if agents already run the check; true only once ENG-150 lands. Nit (wording): recommend drop.
 
 ### Answer
