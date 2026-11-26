@@ -929,9 +929,12 @@ class LaunchTest(RunPassCase):
 
 
 class LockTest(RunPassCase):
-    def test_lock_held(self):
+    def setUp(self):
+        super().setUp()
         self.row(status="draft")
         self.reply("spec-gate", READY)
+
+    def test_lock_held(self):
         self.s.run("scripts/lock.sh", "acquire", self.s.project, "run", env={"CODE_FACTORY_LOCK_OWNER": "other"},
                    check=True)
         p = self.run_driver()
@@ -942,7 +945,6 @@ class LockTest(RunPassCase):
         self.assertIn("pick: run (driver)", self.err)
 
     def test_lock_renewed_and_released(self):
-        self.row(status="draft")
         self.reply("spec-gate", {"report": READY, "sleep": 7,
                                  "run": f"bash {PLUGIN_ROOT}/scripts/lock.sh status {self.s.project}"})
         self.run_driver(env={"CODE_FACTORY_LOCK_LEASE": "3"})
@@ -950,22 +952,16 @@ class LockTest(RunPassCase):
         self.assertEqual(self.s.run("scripts/lock.sh", "status", self.s.project).stdout.strip(), "")
 
     def test_push(self):
-        self.row(status="draft")
-        self.reply("spec-gate", READY)
         self.repo_md(push="true")
         self.run_driver()
         remote = self.s.git("ls-remote", self.s.origin, "refs/heads/code-factory-state")
         self.assertEqual(remote.split()[:1], [self.s.git("rev-parse", "HEAD", cwd=self.s.factory)])
 
     def test_no_push(self):
-        self.row(status="draft")
-        self.reply("spec-gate", READY)
         self.run_driver()
         self.assertEqual(self.s.git("ls-remote", self.s.origin, "refs/heads/code-factory-state"), "")
 
     def test_failed_push(self):
-        self.row(status="draft")
-        self.reply("spec-gate", READY)
         self.repo_md(push="true")
         self.s.git("remote", "set-url", "origin", os.path.join(self.s.root, "missing.git"), cwd=self.s.factory)
         p = self.run_driver()

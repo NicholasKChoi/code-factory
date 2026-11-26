@@ -898,7 +898,7 @@ class Pass:
             if r["status"] == "rework":
                 info = latest_rework(text)
                 rework_text = bool(info and info["text"])
-                extra["rework"] = info["heading"] if info else "(no Rework section; re-spec of started work)"
+                extra["rework"] = info["heading"] if info else "none (a re-spec of started work)"
             model, over = choose_model(agent, r["risk"], self.cfg["models"], rework_text=rework_text)
             launches.append({"agent": agent, "id": rid, "row": r, "model": model, "over": over, "extra": extra,
                              "prepare": self.prepare_impl, "on_result": self.on_impl})
@@ -1299,7 +1299,7 @@ def _acceptance_inputs(row, x):
 
 def _impl_inputs(row, x):
     if "rework" in x:
-        return [f"Rework pass: fix the Required fixes of the latest section, {x['rework']}"]
+        return [f"Rework: the latest Rework heading is {x['rework']}."]
     return []
 
 
