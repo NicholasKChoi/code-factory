@@ -81,6 +81,23 @@ NEEDS_REVIEW = "# Impl\n\n## Verdict\nverdict: needs_review\ntip: {tip}\n"
 APPROVE = "# Review\n\n## Verdict\nverdict: APPROVE\ntip: {branchTip}\n"
 PASS = "# Acc\n\n## Verdict\nverdict: PASS\ntip: {branchTip}\n"
 BLOCKED = "# Impl\n\n## Verdict\nverdict: blocked\nreason: stub\n"
+SUITE_PASS = "# Suite\n\n## Verdict\nverdict: PASS\nsha: {branchTip}\nenvironment: ok\n"
+SUITE_BLOCKER = "# Suite\n\n## Verdict\nverdict: BLOCKER\n"
+LIMIT_TEXT = "You've hit your limit · resets 3pm"
+
+
+def suite_fail(cls, rid="ENG-7", items=()):
+    fixes = f"## Required fixes\n\n### {rid}\n" + "".join(i + "\n" for i in items) + "\n" if items else ""
+    return (f"# Suite\n\n{fixes}## Verdict\nverdict: FAIL\nsha: {{branchTip}}\nenvironment: ok\n"
+            f"fail: {rid} {cls}\n")
+
+
+def tech_lead(word, *prs):
+    return f"# Tech lead\n\n## Verdict\nverdict: {word}\n" + "".join(f"pr: {x}\n" for x in prs)
+
+
+def opened(*prs):
+    return tech_lead("OPENED", *(prs or ("ENG-7 301 {branchTip} new",)))
 
 
 def needs_spec(*gaps):
@@ -153,7 +170,7 @@ class RunPassCase(ScratchCase):
         with open(stub, "w") as f:
             f.write(STUB)
         os.chmod(stub, 0o755)
-        self.table = {"implementer": [{"report": BLOCKED}]}
+        self.table = {"implementer": [{"report": BLOCKED}], "suite": [{"report": SUITE_BLOCKER}]}
         self.project_md()
         self.repo_md()
         self.checkpoint({})
@@ -580,7 +597,8 @@ class ReviewStageTest(RunPassCase):
         p = self.run_driver()
         self.assertEqual(self.get()["status"], "tested")
         self.assertEqual(p.returncode, 10, self.out + self.err)
-        self.assertEqual(self.handoff(), ["h1 ENG-7 state - - - tested, awaiting Batch gate"])
+        self.assertEqual(self.handoff(), ["h1 ENG-7 return suite reports/batch-ENG-7-ENG-7-suite-1.md BLOCKER "
+                                          "suite BLOCKER"])
         self.assertEqual(self.calls("review")[0]["model"], "opus")
         self.assertIn("Risk: standard", self.calls("review")[0]["prompt"])
 
@@ -991,6 +1009,479 @@ class LockTest(RunPassCase):
         log = self.read(os.path.join(self.s.project, "reports", self.run_logs()[0]))
         self.assertIn("issue: state push failed", log)
         self.assertTrue(self.state_clean())
+
+
+GH_STUB = r'''#!/usr/bin/env python3
+import json, os, sys, time
+d = os.environ["STUB_DIR"]
+a = sys.argv[1:]
+with open(os.path.join(d, "gh.log"), "a") as f:
+    f.write(" ".join(a) + "\n")
+path = os.path.join(d, "gh.json")
+cfg = json.load(open(path)) if os.path.exists(path) else {}
+if a[:2] == ["pr", "view"]:
+    if cfg.get("view_code"):
+        sys.exit(cfg["view_code"])
+    st = {"isDraft": True, "state": "OPEN", "headRefOid": cfg.get("heads", {}).get(a[2], "")}
+    st.update(cfg.get("view", {}))
+    print(json.dumps(st))
+elif a[:2] == ["pr", "checks"]:
+    if cfg.get("checks_sleep"):
+        open(os.path.join(d, "gh-checks.pid"), "w").write(str(os.getpid()))
+        time.sleep(cfg["checks_sleep"])
+    sys.exit(cfg.get("checks_code", 0))
+'''
+
+
+class BatchGateTest(FakePluginCase):
+    """Stage 4, the Batch gate fast path. Subtests each use their own row id, since a task branch
+    name follows from it."""
+
+    def setUp(self):
+        super().setUp()
+        self.gh_cfg = {}
+        stub = os.path.join(self.s.root, "bin", "gh")
+        with open(stub, "w") as f:
+            f.write(GH_STUB)
+        os.chmod(stub, 0o755)
+        self.checkpoint2({"retro": {"lastRun": "2026-11-01", "sha": "abc1234"}})
+        self.commit_state("2-space checkpoint")
+
+    def tearDown(self):
+        log = os.path.join(self.stub_dir, "gh.log")
+        if os.path.exists(log):
+            text = self.read(log)
+            self.assertNotIn("pr ready", text)
+            self.assertNotIn("pr merge", text)
+        super().tearDown()
+
+    # -- helpers --
+
+    def checkpoint2(self, extra, with_prs=True):
+        cp = {"openPRs": {}} if with_prs else {}
+        cp.update(lastBaseSha=self.s.git("rev-parse", "origin/main"))
+        cp.update(extra)
+        self.write(os.path.join(self.s.project, "checkpoint.json"), json.dumps(cp, indent=2) + "\n")
+
+    def cp_text(self):
+        return self.read(os.path.join(self.s.project, "checkpoint.json"))
+
+    def open_prs(self):
+        return json.loads(self.cp_text()).get("openPRs")
+
+    def run_driver(self, *args, **kw):
+        with open(os.path.join(self.stub_dir, "gh.json"), "w") as f:
+            json.dump(self.gh_cfg, f)
+        return super().run_driver(*args, **kw)
+
+    def make_tested(self, rid="ENG-7", n="301", **kw):
+        tip = self.built_row(rid, status="tested", **kw)
+        self.gh_cfg.setdefault("heads", {})[n] = tip
+        return tip
+
+    def push_run(self, rid):
+        return f"git push -q origin HEAD:refs/heads/eng-{rid.split('-')[1]}-add-widget"
+
+    def opened_reply(self, rid="ENG-7", *prs, run=""):
+        self.reply("tech-lead", {"report": opened(*(prs or (f"{rid} 301 {{branchTip}} new",))),
+                                 "run": self.push_run(rid) + run})
+
+    def pass_suite(self):
+        self.reply("suite", SUITE_PASS)
+
+    def retire(self, *rids):
+        """Ends a subtest: its rows leave the live set; handoff, checkpoint, and gh stub reset."""
+        for rid in rids:
+            self.s.run("scripts/graph.sh", os.path.join(self.s.project, "TASK-GRAPH.md"), "set", rid,
+                       "status=superseded", check=True)
+        if os.path.exists(os.path.join(self.s.project, "reports", "driver-handoff.md")):
+            os.remove(os.path.join(self.s.project, "reports", "driver-handoff.md"))
+        self.checkpoint2({})
+        self.gh_cfg = {}
+        self.commit_state("retire")
+
+    def gh_calls(self, sub):
+        log = os.path.join(self.stub_dir, "gh.log")
+        return [ln for ln in (self.read(log).splitlines() if os.path.exists(log) else []) if ln.startswith(sub)]
+
+    def report_name(self, agent, rid):
+        return "reports/" + os.path.basename(self.calls(agent, rid)[-1]["report"])
+
+    def assert_tested_no_pr(self, rid):
+        row = self.get(rid)
+        self.assertEqual((row["status"], row["pr"]), ("tested", ""))
+        self.assertEqual(self.open_prs(), {})
+
+    def logging_plugin(self, graph_body=None, checkout_task=None):
+        """A plugin copy whose graph.sh and checkout.sh log calls to STUB_DIR (graph-set, co-task)."""
+        script = self.fake_plugin("graph.sh", '#!/usr/bin/env bash\n'
+                                  'if [[ $2 == set ]]; then\n'
+                                  '  echo "$* openPRs=$(grep -c headSha "$(dirname "$1")/checkpoint.json")" '
+                                  '>> "$STUB_DIR/graph-set"\n'
+                                  f'  {graph_body or ":"}\nfi\nexec bash REAL "$@"\n')
+        with open(os.path.join(os.path.dirname(script), "checkout.sh"), "w") as f:
+            f.write('#!/usr/bin/env bash\nif [[ $1 == task ]]; then echo "graph-done=$(cat "$STUB_DIR/graph-set" '
+                    '2>/dev/null | grep -c in_review)" >> "$STUB_DIR/co-task"; ' + (checkout_task or ":") + '; fi\n'
+                    f'exec bash {PLUGIN_ROOT}/scripts/checkout.sh "$@"\n')
+        return script
+
+    def logged(self, name):
+        path = os.path.join(self.stub_dir, name)
+        return self.read(path).splitlines() if os.path.exists(path) else []
+
+    # -- the fast path end to end --
+
+    def test_opened(self):
+        tip = self.make_tested()
+        self.pass_suite()
+        self.opened_reply()
+        before = json.loads(self.cp_text())
+        p = self.run_driver()
+        self.assertEqual(p.returncode, 0, self.out + self.err)
+        row = self.get()
+        self.assertEqual((row["status"], row["pr"], row["branchTip"]), ("in_review", "301", tip))
+        before["openPRs"]["301"] = {"headSha": tip}
+        self.assertEqual(self.cp_text(), json.dumps(before, indent=2) + "\n")
+        d = os.path.join(self.s.factory, "worktrees", "eng-7-add-widget")
+        self.assertEqual(self.s.git("rev-parse", "origin/eng-7-add-widget", cwd=d), tip)
+        self.assertEqual(self.field("headline"), "ENG-7 in_review #301")
+        suite = self.calls("suite")[0]
+        for text in ("ENG-7-ENG-7", tip, "eng-7-add-widget"):
+            self.assertIn(text, suite["prompt"])
+        self.assertTrue(suite["report"].endswith("reports/batch-ENG-7-ENG-7-suite-1.md"))
+        tl = self.calls("tech-lead")[0]
+        self.assertRegex(tl["report"], r"reports/batch-ENG-7-ENG-7-tech-lead-\d+\.md$")
+        self.assertIn("ENG-7 -> eng-7-add-widget -> origin/main, **new**, risk standard", tl["prompt"])
+        self.assertIn("ci 301: green", self.err)
+        self.assertEqual(len(self.gh_calls("pr checks 301")), 1)
+        self.assertEqual(self.handoff(), [])
+        self.assertTrue(self.state_clean())
+
+    def test_record_order(self):
+        script = self.logging_plugin()
+        self.make_tested()
+        self.pass_suite()
+        self.opened_reply()
+        p = self.run_driver(script=script)
+        self.assertEqual(p.returncode, 0, self.out + self.err)
+        sets = [ln for ln in self.logged("graph-set") if "in_review" in ln]
+        self.assertEqual(len(sets), 1)
+        self.assertTrue(sets[0].endswith("openPRs=1"), "the openPRs entry is written before the row")
+        self.assertEqual(self.logged("co-task"), ["graph-done=1"], "checkout.sh task runs after the row")
+
+    def test_no_open_prs_key(self):
+        self.checkpoint2({}, with_prs=False)
+        tip = self.make_tested()
+        self.pass_suite()
+        self.opened_reply()
+        p = self.run_driver()
+        self.assertEqual(p.returncode, 0, self.out + self.err)
+        self.assertEqual(self.open_prs(), {"301": {"headSha": tip}})
+
+    def test_models(self):
+        over = "models: {tech-lead: haiku, suite: sonnet}"
+        for rid, risk, models, suite_m, tl_m in (("ENG-1", "standard", None, "haiku", "sonnet"),
+                                                 ("ENG-2", "low", None, "haiku", "sonnet"),
+                                                 ("ENG-3", "standard", over, "sonnet", "haiku"),
+                                                 ("ENG-4", "low", over, "sonnet", "haiku")):
+            with self.subTest(rid=rid, risk=risk, models=models):
+                if models:
+                    self.repo_md(models=models)
+                self.make_tested(rid, risk=risk)
+                self.pass_suite()
+                self.reply("tech-lead", tech_lead("NEEDS_HUMAN_REVIEW"))
+                self.run_driver()
+                self.assertEqual(self.calls("suite", rid)[0]["model"], suite_m)
+                self.assertEqual(self.calls("tech-lead", rid)[0]["model"], tl_m)
+                self.retire(rid)
+
+    # -- not the fast path --
+
+    def test_not_fast_path(self):
+        cases = {
+            "two rows": (("ENG-1", {}), ("ENG-2", {})),
+            "pr value": (("ENG-3", {"pr": "12"}),),
+            "tested dependency": (("ENG-4", {}), ("ENG-5", {"dependsOn": "ENG-4"})),
+            "high row": (("ENG-6", {"risk": "high"}),),
+        }
+        for name, rows in cases.items():
+            with self.subTest(name):
+                if name == "pr value":
+                    self.checkpoint2({"openPRs": {"12": {"headSha": "abc"}}})
+                for rid, cells in rows:
+                    self.make_tested(rid, **cells)
+                self.run_driver()
+                lines = self.handoff()
+                self.assertEqual(len(lines), len(rows), lines)
+                for rid, _ in rows:
+                    self.assertEqual(self.get(rid)["status"], "tested")
+                    self.assertTrue(any(re.match(rf"^h\d {rid} state - - - Batch gate not fast path: ", ln)
+                                        for ln in lines), lines)
+                self.assertEqual(self.calls("suite") + self.calls("tech-lead"), [])
+                self.retire(*[rid for rid, _ in rows])
+
+    def test_batch_risk_fails(self):
+        script = self.fake_plugin("batch-risk.sh", "#!/usr/bin/env bash\nexit 1\n")
+        self.make_tested()
+        self.run_driver(script=script)
+        self.assertEqual(self.handoff(), ["h1 ENG-7 state - - - Batch gate not fast path: batch-risk.sh exit 1"])
+        self.assertEqual(self.calls(), [])
+
+    # -- suite --
+
+    def test_suite_fail_rework(self):
+        for rid, cls in (("ENG-1", "impl-defect"), ("ENG-2", "stale-test")):
+            with self.subTest(cls):
+                tip = self.make_tested(rid)
+                self.reply("suite", suite_fail(cls, rid, ["- [ ] t.py:1 - fix the test", "  criterion: 1: new"]))
+                p = self.run_driver()
+                self.assertEqual(p.returncode, 0, self.out + self.err)
+                row = self.get(rid)
+                self.assertEqual((row["status"], row["reworkCount"]), ("rework", "1"))
+                text = self.ticket_of(rid)
+                self.assertRegex(text, r"(?m)^## Rework 1 - \S+ \(suite\)$")
+                self.assertIn(f"passed tips: none; bounced tip: {tip}", text)
+                self.assertIn("- [ ] t.py:1 - fix the test", text)
+                self.assertIn("- [ ] new (rework 1)", text)
+                self.assertEqual(self.field("headline"), f"{rid} rework (suite)")
+                self.assertEqual(self.calls("tech-lead"), [])
+                self.retire(rid)
+
+    def test_suite_fail_cap_and_threshold(self):
+        for rid, cells, proj in (("ENG-1", {"reworkCount": "3"}, {}), ("ENG-2", {}, {"respecThreshold": "1"})):
+            with self.subTest(rid):
+                self.project_md(**proj)
+                self.make_tested(rid, **cells)
+                self.reply("suite", suite_fail("impl-defect", rid, ["- [ ] t.py:1 - fix"]))
+                self.run_driver()
+                lines = self.handoff()
+                self.assertEqual(len(lines), 1)
+                self.assertRegex(lines[0], rf"^h1 {rid} return suite \S+ FAIL (reworkCap|respecThreshold) ")
+                self.assertNotIn("## Rework", self.ticket_of(rid))
+                self.assertEqual(self.get(rid)["status"], "tested")
+                self.assertEqual(self.calls("tech-lead"), [])
+                self.project_md()
+                self.retire(rid)
+
+    def test_suite_fail_spec_gap(self):
+        self.make_tested()
+        self.reply("suite", suite_fail("spec-gap"))
+        p = self.run_driver()
+        self.assertEqual(p.returncode, 10)
+        self.assertEqual(self.get()["status"], "needs_spec")
+        self.assertEqual(self.handoff(), ["h1 ENG-7 return suite reports/batch-ENG-7-ENG-7-suite-1.md FAIL "
+                                          "fail: spec-gap; re-spec with the finding"])
+        n = len(self.calls())
+        p = self.run_driver()
+        self.assertEqual(p.returncode, 10)
+        self.assertEqual(self.field("result"), "needs-manager")
+        self.assertEqual(len(self.calls()), n)
+
+    def test_suite_fail_no_rework(self):
+        for rid, report in (("ENG-1", suite_fail("environmental", "ENG-1")),
+                            ("ENG-2", suite_fail("impl-defect", "ENG-9", ["- [ ] x.py:1 - y"])),
+                            ("ENG-3", SUITE_PASS.replace("{branchTip}", "1" * 40))):
+            with self.subTest(rid):
+                self.make_tested(rid)
+                self.reply("suite", report)
+                p = self.run_driver()
+                self.assertEqual(p.returncode, 10)
+                lines = self.handoff()
+                self.assertEqual(len(lines), 1)
+                self.assertRegex(lines[0], rf"^h1 {rid} return suite reports/batch-{rid}-{rid}-suite-\d+\.md ")
+                self.assertEqual(self.get(rid)["status"], "tested")
+                self.assertEqual(self.calls("tech-lead"), [])
+                self.retire(rid)
+
+    def test_suite_blocker_and_mismatch(self):
+        self.make_tested()
+        self.run_driver()
+        self.assertEqual(self.handoff(), ["h1 ENG-7 return suite reports/batch-ENG-7-ENG-7-suite-1.md BLOCKER "
+                                          "suite BLOCKER"])
+        self.assertEqual(self.get()["status"], "tested")
+        self.assertEqual(self.calls("tech-lead"), [])
+        self.clear_handoff()
+        self.reply("suite", SUITE_PASS.replace("environment: ok", "environment: mismatch"))
+        self.reply("tech-lead", tech_lead("EMPTY"))
+        self.run_driver()
+        self.assertRegex(self.err, r"issue: suite ENG-7: runtime mismatch")
+        self.assertEqual(len(self.calls("tech-lead")), 1)
+
+    def test_suite_usage_limit(self):
+        self.make_tested()
+        self.reply("suite", {"report": SUITE_PASS, "result": LIMIT_TEXT})
+        p = self.run_driver()
+        self.assertEqual(p.returncode, 1)
+        self.assertEqual(self.calls("tech-lead"), [])
+        self.assertTrue(any(re.match(r"^h\d ENG-7 state suite \S+ - usage-limit$", ln) for ln in self.handoff()))
+        self.assertEqual(self.get()["status"], "tested")
+
+    # -- tech-lead --
+
+    def test_tech_lead_other_words(self):
+        for i, word in enumerate(("NEEDS_HUMAN_REVIEW", "NEEDS_SPEC", "NOT_LINEAR", "EMPTY"), 1):
+            with self.subTest(word):
+                rid = f"ENG-{i}"
+                self.make_tested(rid)
+                self.pass_suite()
+                report = tech_lead(word)
+                if word == "NEEDS_SPEC":
+                    report = report.replace("## Verdict", "## Spec gaps\n- untested hotspot\n\n## Verdict")
+                self.reply("tech-lead", report)
+                p = self.run_driver()
+                self.assertEqual(p.returncode, 10)
+                self.assertEqual(self.handoff(), [f"h1 {rid} return tech-lead {self.report_name('tech-lead', rid)} "
+                                                  f"{word} tech-lead {word}"])
+                self.assert_tested_no_pr(rid)
+                self.retire(rid)
+
+    def test_opened_odd_lines(self):
+        for rid, prs, recorded in (("ENG-1", ("ENG-9 302 {branchTip} new",), False),
+                                   ("ENG-2", ("ENG-2 301 {branchTip} update",), False),
+                                   ("ENG-3", ("ENG-3 301 {branchTip} new", "ENG-9 302 abcdef1 new"), True)):
+            with self.subTest(prs):
+                self.make_tested(rid)
+                self.pass_suite()
+                self.opened_reply(rid, *prs)
+                p = self.run_driver()
+                self.assertEqual(p.returncode, 10)
+                lines = self.handoff()
+                self.assertEqual(len(lines), 1, lines)
+                self.assertRegex(lines[0], rf"^h1 {rid} return tech-lead \S+ OPENED ")
+                self.assertEqual(self.get(rid)["status"], "in_review" if recorded else "tested")
+                self.assertEqual("301" in self.open_prs(), recorded)
+                self.retire(rid)
+
+    def test_pr_view_mismatch(self):
+        for rid, view, code in (("ENG-1", {"isDraft": False}, 0), ("ENG-2", {"state": "CLOSED"}, 0),
+                                ("ENG-3", {"headRefOid": "2" * 40}, 0), ("ENG-4", {}, 1)):
+            with self.subTest(rid):
+                tip = self.make_tested(rid)
+                self.gh_cfg.update(view=view, view_code=code)
+                self.pass_suite()
+                self.opened_reply(rid)
+                p = self.run_driver()
+                self.assertEqual(p.returncode, 10)
+                self.assertRegex(self.handoff()[0], rf"^h1 {rid} error tech-lead \S+ OPENED #301 {tip}: ")
+                self.assert_tested_no_pr(rid)
+                self.retire(rid)
+
+    def test_checkpoint_write_fails(self):
+        script = self.logging_plugin()
+        tip = self.make_tested()
+        self.pass_suite()
+        before = self.cp_text()
+        self.opened_reply(run=f" && chmod a-w {self.s.project}")
+        self.addCleanup(os.chmod, self.s.project, 0o755)
+        p = self.run_driver(script=script)
+        os.chmod(self.s.project, 0o755)
+        self.assertEqual(p.returncode, 10, self.out + self.err)
+        self.assertEqual(self.cp_text(), before)
+        self.assertRegex(self.err, rf"issue: ENG-7 #301 {tip}: checkpoint.json")
+        self.assertRegex(self.handoff()[0], rf"^h1 ENG-7 error tech-lead \S+ OPENED #301 {tip}: checkpoint.json")
+        self.assertEqual(self.logged("graph-set"), [])
+        self.assertEqual(self.logged("co-task"), [])
+
+    def test_graph_set_fails_after_entry(self):
+        script = self.logging_plugin(graph_body='[[ " $* " == *" status=in_review "* ]] && exit 1')
+        tip = self.make_tested()
+        self.pass_suite()
+        self.opened_reply()
+        p = self.run_driver(script=script)
+        self.assertEqual(p.returncode, 10, self.out + self.err)
+        self.assertEqual(self.open_prs(), {"301": {"headSha": tip}})
+        self.assertEqual(self.get()["status"], "tested")
+        self.assertRegex(self.handoff()[0], rf"^h1 ENG-7 error tech-lead \S+ OPENED #301 {tip}: graph set")
+        self.assertEqual(self.logged("co-task"), [])
+
+    def test_checkout_after_open_fails(self):
+        for rid, body in (("ENG-1", "exit 1"), ("ENG-2", f"echo reused /x {'3' * 40}; exit 0")):
+            with self.subTest(body):
+                script = self.logging_plugin(checkout_task=body)
+                tip = self.make_tested(rid)
+                self.pass_suite()
+                self.opened_reply(rid)
+                p = self.run_driver(script=script)
+                self.assertEqual(p.returncode, 10)
+                self.assertRegex(self.err, rf"issue: {rid} #301 {tip}: checkout.sh task")
+                self.assertRegex(self.handoff()[0], rf"^h1 {rid} error tech-lead \S+ OPENED #301 {tip}: checkout")
+                row = self.get(rid)
+                self.assertEqual((row["status"], row["pr"]), ("in_review", "301"))
+                self.assertEqual(self.open_prs(), {"301": {"headSha": tip}})
+                self.assertEqual(self.gh_calls("pr checks"), [])
+                shutil.rmtree(os.path.join(self.s.root, "plugin"))
+                self.retire(rid)
+
+    def test_tech_lead_never_rerun(self):
+        for rid, entry, code in (("ENG-1", {"report": opened("ENG-1 301 {branchTip} new"), "is_error": True}, 10),
+                                 ("ENG-2", {"report": None}, 10),
+                                 ("ENG-3", {"report": None, "result": LIMIT_TEXT}, 1)):
+            with self.subTest(entry):
+                self.make_tested(rid)
+                self.pass_suite()
+                self.reply("tech-lead", entry, opened(f"{rid} 301 {{branchTip}} new"))
+                p = self.run_driver()
+                self.assertEqual(p.returncode, code, self.out + self.err)
+                self.assertEqual(len(self.calls("tech-lead", rid)), 1)
+                errors = [ln for ln in self.handoff() if f" {rid} error tech-lead " in ln]
+                self.assertEqual(len(errors), 1, self.handoff())
+                self.assertIn("PR state unknown", errors[0])
+                self.assert_tested_no_pr(rid)
+                self.assertEqual(self.gh_calls("pr checks"), [])
+                if code == 1:
+                    self.assertEqual(self.field("reason"), "usage-limit")
+                self.retire(rid)
+
+    # -- CI wait and auto-merge --
+
+    def test_ci_fails(self):
+        self.make_tested()
+        self.gh_cfg["checks_code"] = 8
+        self.pass_suite()
+        self.opened_reply()
+        p = self.run_driver()
+        self.assertEqual(p.returncode, 10)
+        self.assertEqual(self.handoff(), ["h1 ENG-7 ci babysitter - 8 #301"])
+        self.assertEqual(self.get()["status"], "in_review")
+
+    def test_ci_timeout_kills_gh(self):
+        self.make_tested()
+        self.gh_cfg["checks_sleep"] = 60
+        self.pass_suite()
+        self.opened_reply()
+        p = self.run_driver(env={"CODE_FACTORY_DRIVER_CI_TIMEOUT": "2"})
+        self.assertEqual(p.returncode, 10)
+        self.assertEqual(self.handoff(), ["h1 ENG-7 ci babysitter - 124 #301"])
+        pid = int(self.read(os.path.join(self.stub_dir, "gh-checks.pid")))
+        with self.assertRaises(ProcessLookupError):
+            os.kill(pid, 0)
+
+    def test_no_babysit_and_auto_merge(self):
+        path = os.path.join(self.s.factory, "REPO.md")
+        text = re.sub(r"(?m)^babysit:.*$", "babysit: false", self.read(path))
+        self.write(path, re.sub(r"(?m)^  maxMergeRisk:.*$", "  maxMergeRisk: low", text))
+        self.make_tested()
+        self.pass_suite()
+        self.opened_reply()
+        p = self.run_driver()
+        self.assertEqual(p.returncode, 10)
+        self.assertEqual(self.gh_calls("pr checks"), [])
+        self.assertEqual(self.handoff(), ["h1 ENG-7 auto-merge - - - #301"])
+
+    def test_dry_run(self):
+        self.make_tested()
+        self.commit_state()
+        head = self.s.git("rev-parse", "HEAD", cwd=self.s.factory)
+        before = self.cp_text()
+        p = self.run_driver("--dry-run")
+        self.assertEqual(p.returncode, 0, self.err)
+        self.assertEqual([ln for ln in self.out.splitlines() if ln.startswith("plan:")],
+                         ["plan: batch suite ENG-7 (haiku)"])
+        self.assertEqual(self.calls(), [])
+        self.assertTrue(self.state_clean())
+        self.assertEqual(self.run_logs(), [])
+        self.assertEqual(self.cp_text(), before)
+        self.assertEqual(self.s.git("rev-parse", "HEAD", cwd=self.s.factory), head)
 
 
 def load_module():
