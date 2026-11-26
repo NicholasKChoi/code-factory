@@ -10,3 +10,4 @@
 - [follow-up ENG-156] `scripts/drive-cost.py`: an `agent:` line that names the agent `manager` would print a second `manager` row (evidence: ENG-156 implementer report). Nit unless agent names can collide.
 - [follow-up ENG-152] `scripts/run-pass.py` `take_lock`: run by hand inside a Claude session it uses that session's id as lock owner and then releases the session's own manager lock on exit (evidence: ENG-152 tech-lead report). Fix before ENG-154 wires the driver in.
 - [follow-up ENG-151] `commands/upgrade.md` verdict.py permission-rule paragraph reads as if agents already run the check; true only once ENG-150 lands (evidence: ENG-151 tech-lead report).
+- [follow-up ENG-153] `tests/acceptance/test_run_pass.py` `test_parallel_cap`: timing-based span count failed once under full-suite load ("3 not less than or equal to 2", line 858) and passed on rerun; flaky (evidence: ENG-153 acceptance-test-12).

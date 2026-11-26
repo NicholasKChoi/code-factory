@@ -229,6 +229,54 @@ Findings:
 
 Required fixes:
 
-- [ ] In a `mutate-ENG-153` scratch (common.md Tests), make one break per test item review-7 finding 1 lists, run that test alone, and record the test, the row, the assertion that failed, and the break in the implementer report. Where a test name states a choice, use the rejected alternative as the break (review-7 lists examples).
-- [ ] Add a `test_not_fast_path` row with ENG-4 `in_review`, `pr=12`, `openPRs {"12": {"headSha": "abc"}}`, and ENG-5 `tested` depending on ENG-4; assert the handoff is exactly `["h1 ENG-5 state - - - Batch gate not fast path: dependency ENG-4 not integrated"]` and that no suite is called. Check it fails with the `for d in r["deps"]` loop deleted.
-- [ ] In every `test_not_fast_path` row, assert the full why, not only the `Batch gate not fast path: ` prefix. Keep the `2 tested rows` row.
+- [x] In a `mutate-ENG-153` scratch (common.md Tests), make one break per test item review-7 finding 1 lists, run that test alone, and record the test, the row, the assertion that failed, and the break in the implementer report. Where a test name states a choice, use the rejected alternative as the break (review-7 lists examples).
+- [x] Add a `test_not_fast_path` row with ENG-4 `in_review`, `pr=12`, `openPRs {"12": {"headSha": "abc"}}`, and ENG-5 `tested` depending on ENG-4; assert the handoff is exactly `["h1 ENG-5 state - - - Batch gate not fast path: dependency ENG-4 not integrated"]` and that no suite is called. Check it fails with the `for d in r["deps"]` loop deleted.
+- [x] In every `test_not_fast_path` row, assert the full why, not only the `Batch gate not fast path: ` prefix. Keep the `2 tested rows` row.
+
+## Rework 2 - 2026-11-25 (review, text)
+
+Bounced by review (reports/ENG-153-review-9.md) at `56457bb0ef441d827231bbb01aa1c93a7003d7bd`. Review-9 found all three Rework 1 fixes met; no other gate has passed the task.
+
+Findings:
+
+- `scripts/run-pass.py:1080`, `:1231`, `:283` and `tests/acceptance/test_run_pass.py:1017` (text): docstrings point into the ticket ("Scope 10", "Scope 3", "Scope 6") or name it ("(ENG-153)"); the rebase below conflicts on these docstrings anyway.
+
+Required fixes:
+
+- [x] Rebase `eng-153-run-pass-batch-gate` onto local `eng-152-run-pass-fast-path` (tip ceac652; this branch has no PR, so a rebase is allowed), resolving the conflicts in `scripts/run-pass.py` and `tests/acceptance/test_run_pass.py` toward ENG-152's reworded docstrings plus this branch's additions. Re-check that the mutation record's line numbers match the new tip.
+- [x] Apply these replacements verbatim (text-only), after the rebase:
+
+   - `scripts/run-pass.py:1080-1081` (`bounce`). Replace with:
+     ```
+             """Writes the Rework section from the gate's Required fixes, then sets rework. The suite passes
+             its own `### <id>` group's fixes, no passed tips, and its sha: as the bounced tip."""
+     ```
+     Facts kept: the driver writes the Rework from the fixes, then sets `rework`; the suite passes its own
+     `### <id>` group's fixes, no passed tips, and its `sha:` as the bounced tip. Dropped (the defect):
+     "Scope 10".
+   - `scripts/run-pass.py:1231` (`record_pr`). Replace with:
+     ```
+             """Verifies the opened PR with gh pr view, then records it: the openPRs entry, the row, and
+             the task checkout's origin tip. True when every step held."""
+     ```
+     Facts kept: it verifies and records an opened PR, and it returns True when every step held.
+     Dropped (the defect): "Scope 3". Checked against the code: `gh pr view` at 1244, `add_open_pr` at
+     1261, `set_row` at 1266, and `checkout.sh task` at 1270.
+   - `scripts/run-pass.py:283-284` (`choose_model`). This branch edits the docstring and keeps "Scope 6".
+     Replace with:
+     ```
+         """Model for one launch (manage.md Risk and model choice). rework_text: None (not a rework), True
+         (latest heading text-only), False. table: the model a script decided (tech-lead from
+         batch-risk.sh). Returns (model, overridden)."""
+     ```
+     This is ENG-152's reworded docstring plus this branch's `table:` sentence. Facts kept: what
+     `rework_text` and `table` mean, and that it returns `(model, overridden)`. Dropped (the defect):
+     "Scope 6 model table".
+   - `tests/acceptance/test_run_pass.py:1017-1018` (`BatchGateTest`). Replace with:
+     ```
+         """Stage 4, the Batch gate fast path. Subtests each use their own row id, since a task branch
+         name follows from it."""
+     ```
+     Facts kept: stage 4, the Batch gate fast path, one row id per subtest, and the reason for it.
+     Dropped (the defect): "(ENG-153)".
+- [x] Reword the subject of the Batch gate commit so it carries no ticket id (`(ENG-153)`) during the rebase.
