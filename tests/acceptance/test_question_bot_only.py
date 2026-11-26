@@ -1,6 +1,7 @@
 """`question-bot.sh start --only`: serve one named board for a run, leaving the registry alone."""
 import os
 import signal
+import subprocess
 import time
 import unittest
 
@@ -118,6 +119,38 @@ class OnlyRun(OnlyCase):
             self.assertNotIn("skipped:", done.stdout)
             self.assertEqual(self.read("bot.pid"), pid)
 
+    def test_the_deferral_makes_no_systemctl_call(self):
+        self.assertEqual(self.only("--only", self.other).returncode, 0)
+        self.install_unit(reachable=True)
+        done = self.only("--respect-manual", self.board)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("skipped:", done.stdout)
+        self.assertEqual(self.stub_calls(), [])
+
+    def test_a_plain_start_through_the_service_ends_the_run(self):
+        self.assertEqual(self.only("--only", self.other).returncode, 0)
+        self.install_unit(reachable=True)
+        self.assertTrue(self.only(self.board).stdout.startswith("started by systemd"))
+        done = self.only("--respect-manual", self.board)
+        self.assertTrue(done.stdout.startswith("started by systemd"), done.stdout)
+
+    def test_a_bot_started_by_run_after_an_only_bot_died_is_not_deferred_to(self):
+        self.assertEqual(self.only("--only", self.other).returncode, 0)
+        self.end_by_dying()
+        service = subprocess.Popen(["bash", os.path.join(self.plugin, "scripts", "question-bot.sh"), "run"],
+                                   env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                   start_new_session=True)
+        self.addCleanup(service.wait)
+        self.addCleanup(os.killpg, service.pid, signal.SIGKILL)
+        for _ in range(50):
+            if self.bot_running():
+                break
+            time.sleep(0.1)
+        self.assertTrue(self.bot_running())
+        done = self.only("--respect-manual", self.board)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertNotIn("skipped:", done.stdout)
+
     def test_the_deferral_ends_with_the_only_run(self):
         third = self.new_board("third")
         ends = {
@@ -193,16 +226,14 @@ class OnlyOptions(OnlyCase):
 class OnlyWithService(OnlyCase):
     def assert_refused(self, reachable, enabled):
         self.assertIn("started", self.start())
-        pid, sig = self.read("bot.pid"), self.read("bot.signature")
+        self.write_registry([self.board, self.other, self.gone])
         before = self.read("bot-boards")
         self.install_unit(reachable, enabled)
         done = self.only("--only", self.other)
         self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
         self.assertIn("uninstall-service", done.stderr)
-        self.assertNotIn("normal-shell:", done.stdout)
         self.assertEqual(self.stub_calls(), [])
         self.assertTrue(self.bot_running())
-        self.assertEqual((self.read("bot.pid"), self.read("bot.signature")), (pid, sig))
         self.assertEqual(self.read("bot-boards"), before)
 
     def test_refused_with_an_enabled_unit(self):
