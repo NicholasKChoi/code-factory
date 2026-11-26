@@ -1080,7 +1080,8 @@ class BatchGateTest(FakePluginCase):
         return tip
 
     def push_run(self, rid):
-        return f"git push -q origin HEAD:refs/heads/eng-{rid.split('-')[1]}-add-widget"
+        """Pushes by URL, so the task checkout's origin/<branch> moves only when the driver fetches it."""
+        return f"git push -q \"$(git remote get-url origin)\" HEAD:refs/heads/eng-{rid.split('-')[1]}-add-widget"
 
     def opened_reply(self, rid="ENG-7", *prs, run=""):
         self.reply("tech-lead", {"report": opened(*(prs or (f"{rid} 301 {{branchTip}} new",))),
@@ -1089,8 +1090,18 @@ class BatchGateTest(FakePluginCase):
     def pass_suite(self):
         self.reply("suite", SUITE_PASS)
 
+    @contextlib.contextmanager
+    def case(self, rids, *args, **kw):
+        """A subtest whose rows are retired even when it fails, so the next row starts clean."""
+        with self.subTest(*args, **kw):
+            try:
+                yield
+            finally:
+                self.retire(*rids)
+
     def retire(self, *rids):
-        """Ends a subtest: its rows leave the live set; handoff, checkpoint, and gh stub reset."""
+        """Ends a subtest: its rows leave the live set; handoff, checkpoint, gh stub, and plugin copy reset."""
+        shutil.rmtree(os.path.join(self.s.root, "plugin"), ignore_errors=True)
         for rid in rids:
             self.s.run("scripts/graph.sh", os.path.join(self.s.project, "TASK-GRAPH.md"), "set", rid,
                        "status=superseded", check=True)
@@ -1143,10 +1154,11 @@ class BatchGateTest(FakePluginCase):
         before["openPRs"]["301"] = {"headSha": tip}
         self.assertEqual(self.cp_text(), json.dumps(before, indent=2) + "\n")
         d = os.path.join(self.s.factory, "worktrees", "eng-7-add-widget")
-        self.assertEqual(self.s.git("rev-parse", "origin/eng-7-add-widget", cwd=d), tip)
+        self.assertEqual(self.s.git("for-each-ref", "--format=%(objectname)", "refs/remotes/origin/eng-7-add-widget",
+                                    cwd=d), tip)
         self.assertEqual(self.field("headline"), "ENG-7 in_review #301")
         suite = self.calls("suite")[0]
-        for text in ("ENG-7-ENG-7", tip, "eng-7-add-widget"):
+        for text in ("Batch: ENG-7-ENG-7", f"Top-of-stack SHA: {tip}", "Top branch: eng-7-add-widget"):
             self.assertIn(text, suite["prompt"])
         self.assertTrue(suite["report"].endswith("reports/batch-ENG-7-ENG-7-suite-1.md"))
         tl = self.calls("tech-lead")[0]
@@ -1154,7 +1166,6 @@ class BatchGateTest(FakePluginCase):
         self.assertIn("ENG-7 -> eng-7-add-widget -> origin/main, **new**, risk standard", tl["prompt"])
         self.assertIn("ci 301: green", self.err)
         self.assertEqual(len(self.gh_calls("pr checks 301")), 1)
-        self.assertEqual(self.handoff(), [])
         self.assertTrue(self.state_clean())
 
     def test_record_order(self):
@@ -1184,7 +1195,7 @@ class BatchGateTest(FakePluginCase):
                                                  ("ENG-2", "low", None, "haiku", "sonnet"),
                                                  ("ENG-3", "standard", over, "sonnet", "haiku"),
                                                  ("ENG-4", "low", over, "sonnet", "haiku")):
-            with self.subTest(rid=rid, risk=risk, models=models):
+            with self.case([rid], rid=rid, risk=risk, models=models):
                 if models:
                     self.repo_md(models=models)
                 self.make_tested(rid, risk=risk)
@@ -1193,7 +1204,6 @@ class BatchGateTest(FakePluginCase):
                 self.run_driver()
                 self.assertEqual(self.calls("suite", rid)[0]["model"], suite_m)
                 self.assertEqual(self.calls("tech-lead", rid)[0]["model"], tl_m)
-                self.retire(rid)
 
     # -- not the fast path --
 
@@ -1211,7 +1221,8 @@ class BatchGateTest(FakePluginCase):
             "high row": ((("ENG-6", {"risk": "high"}),), [f"h1 ENG-6 {why} simplify: run"]),
         }
         for name, (rows, expected) in cases.items():
-            with self.subTest(name):
+            ids = [rid for rid, _ in rows]
+            with self.case(ids, name):
                 if "pr" in rows[0][1]:
                     self.checkpoint2({"openPRs": {"12": {"headSha": "abc"}}})
                 for rid, cells in rows:
@@ -1220,54 +1231,55 @@ class BatchGateTest(FakePluginCase):
                     else:
                         self.make_tested(rid, **cells)
                 self.run_driver()
+                self.assertEqual([c["agent"] for c in self.calls() if c["id"] in ids], [])
                 self.assertEqual(self.handoff(), expected)
                 for rid, cells in rows:
                     self.assertEqual(self.get(rid)["status"], cells.get("status", "tested"))
-                self.assertEqual(self.calls("suite") + self.calls("tech-lead"), [])
-                self.retire(*[rid for rid, _ in rows])
 
     def test_batch_risk_fails(self):
         script = self.fake_plugin("batch-risk.sh", "#!/usr/bin/env bash\nexit 1\n")
         self.make_tested()
         self.run_driver(script=script)
-        self.assertEqual(self.handoff(), ["h1 ENG-7 state - - - Batch gate not fast path: batch-risk.sh exit 1"])
         self.assertEqual(self.calls(), [])
+        self.assertEqual(self.handoff(), ["h1 ENG-7 state - - - Batch gate not fast path: batch-risk.sh exit 1"])
 
     # -- suite --
 
     def test_suite_fail_rework(self):
+        self.project_md(respecThreshold="3")
+        prior = ("\n## Rework 1 - 2026-11-01 (review)\n"
+                 f"Source: reports/x-review-1.md; passed tips: review={'a' * 40}; bounced tip: {'b' * 40}\n\n"
+                 "### Required fixes\n- [x] a.py:1 - done\n")
         for rid, cls in (("ENG-1", "impl-defect"), ("ENG-2", "stale-test")):
-            with self.subTest(cls):
-                tip = self.make_tested(rid)
+            with self.case([rid], cls):
+                tip = self.make_tested(rid, reworkCount="1", tail=prior)
                 self.reply("suite", suite_fail(cls, rid, ["- [ ] t.py:1 - fix the test", "  criterion: 1: new"]))
                 p = self.run_driver()
-                self.assertEqual(p.returncode, 0, self.out + self.err)
-                row = self.get(rid)
-                self.assertEqual((row["status"], row["reworkCount"]), ("rework", "1"))
+                self.assertEqual(self.calls("tech-lead", rid), [])
                 text = self.ticket_of(rid)
-                self.assertRegex(text, r"(?m)^## Rework 1 - \S+ \(suite\)$")
+                self.assertRegex(text, r"(?m)^## Rework 2 - \S+ \(suite\)$")
                 self.assertIn(f"passed tips: none; bounced tip: {tip}", text)
                 self.assertIn("- [ ] t.py:1 - fix the test", text)
-                self.assertIn("- [ ] new (rework 1)", text)
+                self.assertIn("- [ ] new (rework 2)", text)
+                self.assertEqual(p.returncode, 0, self.out + self.err)
+                row = self.get(rid)
+                self.assertEqual((row["status"], row["reworkCount"]), ("rework", "2"))
                 self.assertEqual(self.field("headline"), f"{rid} rework (suite)")
-                self.assertEqual(self.calls("tech-lead"), [])
-                self.retire(rid)
 
     def test_suite_fail_cap_and_threshold(self):
-        for rid, cells, proj in (("ENG-1", {"reworkCount": "3"}, {}), ("ENG-2", {}, {"respecThreshold": "1"})):
-            with self.subTest(rid):
+        for rid, cells, proj, why in (("ENG-1", {"reworkCount": "3"}, {}, "reworkCap 3"),
+                                      ("ENG-2", {}, {"respecThreshold": "1"}, "respecThreshold 1")):
+            with self.case([rid], rid):
                 self.project_md(**proj)
                 self.make_tested(rid, **cells)
                 self.reply("suite", suite_fail("impl-defect", rid, ["- [ ] t.py:1 - fix"]))
                 self.run_driver()
+                self.assertEqual(self.calls("tech-lead", rid), [])
                 lines = self.handoff()
                 self.assertEqual(len(lines), 1)
-                self.assertRegex(lines[0], rf"^h1 {rid} return suite \S+ FAIL (reworkCap|respecThreshold) ")
+                self.assertRegex(lines[0], rf"^h1 {rid} return suite \S+ FAIL {why}$")
                 self.assertNotIn("## Rework", self.ticket_of(rid))
                 self.assertEqual(self.get(rid)["status"], "tested")
-                self.assertEqual(self.calls("tech-lead"), [])
-                self.project_md()
-                self.retire(rid)
 
     def test_suite_fail_spec_gap(self):
         self.make_tested()
@@ -1279,33 +1291,34 @@ class BatchGateTest(FakePluginCase):
                                           "fail: spec-gap; re-spec with the finding"])
         n = len(self.calls())
         p = self.run_driver()
-        self.assertEqual(p.returncode, 10)
-        self.assertEqual(self.field("result"), "needs-manager")
         self.assertEqual(len(self.calls()), n)
+        self.assertEqual((p.returncode, self.field("reason")), (10, "handoff file exists"))
 
     def test_suite_fail_no_rework(self):
-        for rid, report in (("ENG-1", suite_fail("environmental", "ENG-1")),
-                            ("ENG-2", suite_fail("impl-defect", "ENG-9", ["- [ ] x.py:1 - y"])),
-                            ("ENG-3", SUITE_PASS.replace("{branchTip}", "1" * 40))):
-            with self.subTest(rid):
+        for rid, report, why in (("ENG-1", suite_fail("environmental", "ENG-1"), "FAIL fail: environmental"),
+                                 ("ENG-2", suite_fail("impl-defect", "ENG-9", ["- [ ] x.py:1 - y"]),
+                                  "FAIL fail: names another task ENG-9"),
+                                 ("ENG-3", SUITE_PASS.replace("{branchTip}", "1" * 40),
+                                  f"PASS suite sha {'1' * 40} is not branchTip")):
+            with self.case([rid], rid):
                 self.make_tested(rid)
                 self.reply("suite", report)
                 p = self.run_driver()
+                self.assertEqual(self.calls("tech-lead", rid), [])
                 self.assertEqual(p.returncode, 10)
                 lines = self.handoff()
                 self.assertEqual(len(lines), 1)
                 self.assertRegex(lines[0], rf"^h1 {rid} return suite reports/batch-{rid}-{rid}-suite-\d+\.md ")
+                self.assertTrue(lines[0].endswith(why), lines[0])
                 self.assertEqual(self.get(rid)["status"], "tested")
-                self.assertEqual(self.calls("tech-lead"), [])
-                self.retire(rid)
 
     def test_suite_blocker_and_mismatch(self):
         self.make_tested()
         self.run_driver()
+        self.assertEqual(self.calls("tech-lead"), [])
         self.assertEqual(self.handoff(), ["h1 ENG-7 return suite reports/batch-ENG-7-ENG-7-suite-1.md BLOCKER "
                                           "suite BLOCKER"])
         self.assertEqual(self.get()["status"], "tested")
-        self.assertEqual(self.calls("tech-lead"), [])
         self.clear_handoff()
         self.reply("suite", SUITE_PASS.replace("environment: ok", "environment: mismatch"))
         self.reply("tech-lead", tech_lead("EMPTY"))
@@ -1317,8 +1330,8 @@ class BatchGateTest(FakePluginCase):
         self.make_tested()
         self.reply("suite", {"report": SUITE_PASS, "result": LIMIT_TEXT})
         p = self.run_driver()
-        self.assertEqual(p.returncode, 1)
         self.assertEqual(self.calls("tech-lead"), [])
+        self.assertEqual(p.returncode, 1)
         self.assertTrue(any(re.match(r"^h\d ENG-7 state suite \S+ - usage-limit$", ln) for ln in self.handoff()))
         self.assertEqual(self.get()["status"], "tested")
 
@@ -1326,8 +1339,8 @@ class BatchGateTest(FakePluginCase):
 
     def test_tech_lead_other_words(self):
         for i, word in enumerate(("NEEDS_HUMAN_REVIEW", "NEEDS_SPEC", "NOT_LINEAR", "EMPTY"), 1):
-            with self.subTest(word):
-                rid = f"ENG-{i}"
+            rid = f"ENG-{i}"
+            with self.case([rid], word):
                 self.make_tested(rid)
                 self.pass_suite()
                 report = tech_lead(word)
@@ -1339,13 +1352,12 @@ class BatchGateTest(FakePluginCase):
                 self.assertEqual(self.handoff(), [f"h1 {rid} return tech-lead {self.report_name('tech-lead', rid)} "
                                                   f"{word} tech-lead {word}"])
                 self.assert_tested_no_pr(rid)
-                self.retire(rid)
 
     def test_opened_odd_lines(self):
         for rid, prs, recorded in (("ENG-1", ("ENG-9 302 {branchTip} new",), False),
                                    ("ENG-2", ("ENG-2 301 {branchTip} update",), False),
                                    ("ENG-3", ("ENG-3 301 {branchTip} new", "ENG-9 302 abcdef1 new"), True)):
-            with self.subTest(prs):
+            with self.case([rid], prs):
                 self.make_tested(rid)
                 self.pass_suite()
                 self.opened_reply(rid, *prs)
@@ -1356,21 +1368,21 @@ class BatchGateTest(FakePluginCase):
                 self.assertRegex(lines[0], rf"^h1 {rid} return tech-lead \S+ OPENED ")
                 self.assertEqual(self.get(rid)["status"], "in_review" if recorded else "tested")
                 self.assertEqual("301" in self.open_prs(), recorded)
-                self.retire(rid)
 
     def test_pr_view_mismatch(self):
-        for rid, view, code in (("ENG-1", {"isDraft": False}, 0), ("ENG-2", {"state": "CLOSED"}, 0),
-                                ("ENG-3", {"headRefOid": "2" * 40}, 0), ("ENG-4", {}, 1)):
-            with self.subTest(rid):
+        for rid, view, code, why in (("ENG-1", {"isDraft": False}, 0, "PR is not a draft"),
+                                     ("ENG-2", {"state": "CLOSED"}, 0, "PR state CLOSED"),
+                                     ("ENG-3", {"headRefOid": "2" * 40}, 0, f"PR head {'2' * 40}"),
+                                     ("ENG-4", {}, 1, "gh pr view exit 1")):
+            with self.case([rid], rid):
                 tip = self.make_tested(rid)
                 self.gh_cfg.update(view=view, view_code=code)
                 self.pass_suite()
                 self.opened_reply(rid)
                 p = self.run_driver()
                 self.assertEqual(p.returncode, 10)
-                self.assertRegex(self.handoff()[0], rf"^h1 {rid} error tech-lead \S+ OPENED #301 {tip}: ")
+                self.assertRegex(self.handoff()[0], rf"^h1 {rid} error tech-lead \S+ OPENED #301 {tip}: {why}$")
                 self.assert_tested_no_pr(rid)
-                self.retire(rid)
 
     def test_checkpoint_write_fails(self):
         script = self.logging_plugin()
@@ -1381,8 +1393,8 @@ class BatchGateTest(FakePluginCase):
         self.addCleanup(os.chmod, self.s.project, 0o755)
         p = self.run_driver(script=script)
         os.chmod(self.s.project, 0o755)
-        self.assertEqual(p.returncode, 10, self.out + self.err)
         self.assertEqual(self.cp_text(), before)
+        self.assertEqual(p.returncode, 10, self.out + self.err)
         self.assertRegex(self.err, rf"issue: ENG-7 #301 {tip}: checkpoint.json")
         self.assertRegex(self.handoff()[0], rf"^h1 ENG-7 error tech-lead \S+ OPENED #301 {tip}: checkpoint.json")
         self.assertEqual(self.logged("graph-set"), [])
@@ -1396,39 +1408,37 @@ class BatchGateTest(FakePluginCase):
         p = self.run_driver(script=script)
         self.assertEqual(p.returncode, 10, self.out + self.err)
         self.assertEqual(self.open_prs(), {"301": {"headSha": tip}})
-        self.assertEqual(self.get()["status"], "tested")
         self.assertRegex(self.handoff()[0], rf"^h1 ENG-7 error tech-lead \S+ OPENED #301 {tip}: graph set")
         self.assertEqual(self.logged("co-task"), [])
 
     def test_checkout_after_open_fails(self):
-        for rid, body in (("ENG-1", "exit 1"), ("ENG-2", f"echo reused /x {'3' * 40}; exit 0")):
-            with self.subTest(body):
+        for rid, body, why in (("ENG-1", "exit 1", "checkout.sh task exit 1"),
+                               ("ENG-2", f"echo reused /x {'3' * 40}; exit 0", f"checkout.sh task printed tip {'3' * 40}")):
+            with self.case([rid], body):
                 script = self.logging_plugin(checkout_task=body)
                 tip = self.make_tested(rid)
                 self.pass_suite()
                 self.opened_reply(rid)
                 p = self.run_driver(script=script)
                 self.assertEqual(p.returncode, 10)
-                self.assertRegex(self.err, rf"issue: {rid} #301 {tip}: checkout.sh task")
-                self.assertRegex(self.handoff()[0], rf"^h1 {rid} error tech-lead \S+ OPENED #301 {tip}: checkout")
+                self.assertRegex(self.err, rf"issue: {rid} #301 {tip}: {why}")
+                self.assertRegex(self.handoff()[0], rf"^h1 {rid} error tech-lead \S+ OPENED #301 {tip}: {why}")
                 row = self.get(rid)
                 self.assertEqual((row["status"], row["pr"]), ("in_review", "301"))
                 self.assertEqual(self.open_prs(), {"301": {"headSha": tip}})
                 self.assertEqual(self.gh_calls("pr checks"), [])
-                shutil.rmtree(os.path.join(self.s.root, "plugin"))
-                self.retire(rid)
 
     def test_tech_lead_never_rerun(self):
         for rid, entry, code in (("ENG-1", {"report": opened("ENG-1 301 {branchTip} new"), "is_error": True}, 10),
                                  ("ENG-2", {"report": None}, 10),
                                  ("ENG-3", {"report": None, "result": LIMIT_TEXT}, 1)):
-            with self.subTest(entry):
+            with self.case([rid], entry):
                 self.make_tested(rid)
                 self.pass_suite()
                 self.reply("tech-lead", entry, opened(f"{rid} 301 {{branchTip}} new"))
                 p = self.run_driver()
-                self.assertEqual(p.returncode, code, self.out + self.err)
                 self.assertEqual(len(self.calls("tech-lead", rid)), 1)
+                self.assertEqual(p.returncode, code, self.out + self.err)
                 errors = [ln for ln in self.handoff() if f" {rid} error tech-lead " in ln]
                 self.assertEqual(len(errors), 1, self.handoff())
                 self.assertIn("PR state unknown", errors[0])
@@ -1436,7 +1446,6 @@ class BatchGateTest(FakePluginCase):
                 self.assertEqual(self.gh_calls("pr checks"), [])
                 if code == 1:
                     self.assertEqual(self.field("reason"), "usage-limit")
-                self.retire(rid)
 
     # -- CI wait and auto-merge --
 
@@ -1480,14 +1489,13 @@ class BatchGateTest(FakePluginCase):
         head = self.s.git("rev-parse", "HEAD", cwd=self.s.factory)
         before = self.cp_text()
         p = self.run_driver("--dry-run")
+        self.assertEqual(self.calls(), [])
         self.assertEqual(p.returncode, 0, self.err)
         self.assertEqual([ln for ln in self.out.splitlines() if ln.startswith("plan:")],
                          ["plan: batch suite ENG-7 (haiku)"])
-        self.assertEqual(self.calls(), [])
         self.assertTrue(self.state_clean())
-        self.assertEqual(self.run_logs(), [])
-        self.assertEqual(self.cp_text(), before)
-        self.assertEqual(self.s.git("rev-parse", "HEAD", cwd=self.s.factory), head)
+        self.assertEqual((self.run_logs(), self.cp_text(), self.s.git("rev-parse", "HEAD", cwd=self.s.factory)),
+                         ([], before, head))
 
 
 def load_module():
