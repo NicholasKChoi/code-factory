@@ -78,3 +78,18 @@ none
 - Underspecified: the host set named only three of its hosts; the owner answered Q155 (option C).
 - Changed: Scope names all 8 hosts as one exact-name constant; criterion 1 pins the written set to that list; docs scope states what the flag opens, including the Datadog log intake and `claude.ai` hosts, and the egress cost; the Open question and the "does not guess" wording are removed; LOC estimate 90.
 - No branch work exists yet; the uncommitted edits noted in Re-spec 2 were not read.
+
+## Rework 1 - 2026-11-25 (review)
+
+Findings:
+- `tests/acceptance/test_allow.py:73, 98, 110-111`: five assertions have no failing break in the
+  implementer's mutation record (reports/ENG-157-implementer-9.md): the `checkout.sh`, `pr.sh` and
+  `merge.sh` rows of the flag-combination loop; the `returncode == 0` check on the run without the
+  flag; the `returncode == 0` check on the rerun. See reports/ENG-157-review-10.md finding 1.
+
+Required fixes:
+- [ ] Record one break per assertion in the implementer report's Mutation checks, each failing on
+  that assertion (or delete the assertion): `checkout.sh` row: reset `rules=()` when `--with-network`
+  is set; `pr.sh` row: drop the `--with-prs` block; `merge.sh` row: `$with_merge && ! $with_network`;
+  flagless run: drop the `ALLOW_DOMAINS=` prefix; rerun: exit 1 when no domain was added. Revert each
+  break after. Test-only; change no script.

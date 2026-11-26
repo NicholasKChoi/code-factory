@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q160
+next: Q161
 
 ## Q157: Keep the run-pass lock follow-up from ENG-152 as a bug?
 kind: confirmation
@@ -100,5 +100,15 @@ recommendation: A: in a terminal, run gh pr checks 211, or push an empty commit 
 thread: 1575346883319173150
 
 Auto-merge of #211 declined: GitHub reports no checks on its branch and merge state UNKNOWN. #212 and ENG-153 stack on it. Everything else waits; nothing proceeds without it.
+
+### Answer
+
+## Q160: PR #214 not auto-merged: CI still pending
+kind: handoff
+blocks: ENG-157 (Drive pass sandbox network allowlist)
+options: A) Done | B) Not now
+thread: 1575374656859414528
+
+PR #214 (ENG-157, sandbox network allowlist, merge risk high) is rebased onto main (head af94b84), but its CI check was still pending after 300s, so it was not auto-merged. A later pass re-checks it; or merge it yourself once green. Preview checks in the PR body need you.
 
 ### Answer
