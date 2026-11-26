@@ -415,3 +415,19 @@ Gate bounced: review (REQUEST CHANGES, tip 8c13289cf2359fb5bdb7c05d2db327399b5be
 - [x] Fix the header, docstring, comment, test docstring, and CHANGELOG wording of findings 8-11 with the review's replacement texts.
 - [x] Consolidate the tests as findings 12-14 say (`test_pr_reads` table, `rework_loop_row()` helper, a `ModelTableTest` table).
 - [x] Rerun the mutation check with one break per test, row, and assertion in a `mutate-ENG-152` scratch (use the rejected alternatives the review names), record each against the break that fails it in the implementer report, and delete any assertion no break fails.
+
+## Rework 2 - 2026-11-25 (review)
+
+Gate bounced: review (REQUEST CHANGES, tip d904e35). Rework 1 fixes all landed. Full findings and exact replacement strings: `reports/ENG-152-review-8.md`.
+
+### Findings
+
+- `tests/acceptance/test_run_pass.py:1032`, `:811-821`: the `ModelTableTest` row `("acceptance-test", "high")` and the unparsed case (ENG-2) of `test_rerun_missing_and_unparsed` have no break of their own (finding 1).
+- `scripts/run-pass.py:1302`, `:901`: the implementer rework line contradicts `agents/implementer.md:15-20` after a re-spec of started work (finding 2, text).
+- `tests/acceptance/test_run_pass.py:932-975`: four `LockTest` tests repeat the same two setup lines (finding 3).
+
+### Required fixes
+
+- [ ] Record a break that fails each of the two unbacked items in finding 1 (an acceptance-test branch at `:273`; no rerun on unparsed at `:775`), or delete the assertion.
+- [ ] `scripts/run-pass.py:1302` returns `f"Rework: the latest Rework heading is {x['rework']}."` in a list; `:901` reads `"none (a re-spec of started work)"`; update the tests that assert them.
+- [ ] Move the two repeated setup lines of the four `LockTest` tests into `LockTest.setUp`.

@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q156
+next: Q157
 
 ## Q154: Delete the one leftover cost-report nit from the last ticket? Yes: it is removed from the backlog
 kind: confirmation
@@ -92,5 +92,18 @@ You set how far sandboxed commands may reach out (a risk call); the drive-from-a
 - Sign-in: login refresh goes to platform.claude.com (docs and the installed CLI agree). Without it a drive that outlives its login token fails.
 - Telemetry: http-intake.logs.us5.datadoghq.com and browser-intake-us5-datadoghq.com, both marked optional. Test run with only the model API open: answered ok, the telemetry call was refused, no error.
 - The list applies to every sandboxed command in the repo, not just passes. The Datadog hosts take logs for any Datadog account, so they open a way to send data out. GitHub (already chosen) does too.
+
+### Answer
+
+## Q156: How should the question-bot --only ticket be typed so it can pass review?
+kind: decision
+blocks: ENG-149 (Question bot serves one named board with --only)
+options: A) Set Type to Feature by hand: accept the ticket-lint error | B) Move it into a milestone: heavier, but the normal path | C) Relax review's Chore rule in the plugin: a separate fix first
+recommendation: A: smallest change, no code moves
+research: reports/ENG-149-review-8.md
+thread: 1575322885113782312
+
+Only you can settle this: the ticket is typed Chore, but it adds owner-visible behavior (a new start option and a refusal message). Review will keep bouncing it until the type is settled.
+- Retyping changes no scope and no code.
 
 ### Answer
