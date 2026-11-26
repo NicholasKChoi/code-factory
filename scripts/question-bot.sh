@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # Runs the Discord question bot (bot/run.py) in the background: one process serves every registered
-# board, and a wrapper restarts it if it exits.
+# board (or, after start --only, one board), and a wrapper restarts it if it exits.
 # Usage: question-bot.sh start [[--respect-manual] [--only] QUESTIONS.md]
 #                                               register the board, then start or restart the bot;
 #                                               with --respect-manual, when the PROJECT.md beside the
 #                                               board sets questionBot: manual, register and start nothing;
 #                                               with --only, serve just that board and leave the registry
-#                                               alone (refused with exit 1 while the service is installed)
+#                                               alone (refused with exit 1 while the service is installed);
+#                                               start --respect-manual leaves a running --only bot alone
+#                                               (it registers the board, and prints skipped: for another
+#                                               board) until a plain start, forget, stop, or install-service
+#                                               ends the --only run, or the bot dies
 #        question-bot.sh stop | status
 #        question-bot.sh forget <QUESTIONS.md>  stop serving a board
 #        question-bot.sh install-service | uninstall-service
@@ -32,6 +36,7 @@ unit=code-factory-bot.service
 unit_file=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$unit
 pidfile=$state/bot.pid
 sigfile=$state/bot.signature
+onlyfile=$state/bot.only   # the board of the running bot, when start --only started it
 log=$state/bot.log
 botlock=$state/bot.lock   # held by the running bot's wrapper, whatever PID namespace started it
 mkdir -p "$state"
@@ -58,7 +63,7 @@ stop() {
     echo "the bot runs outside this session's view (log $log); stop it with question-bot.sh stop from a normal shell" >&2
     return 1
   fi
-  rm -f "$pidfile" "$sigfile"
+  rm -f "$pidfile" "$sigfile" "$onlyfile"
 }
 
 ensure_venv() {
@@ -74,6 +79,11 @@ ensure_venv() {
     "$venv/bin/python" -m pip install -q -r "$req"
   fi
   cp "$req" "$stamp"
+}
+
+# Prints the board the running bot serves under start --only. A record left by a dead bot is cleared.
+only_run() {
+  if running && [[ -s $onlyfile ]]; then cat "$onlyfile"; else rm -f "$onlyfile"; return 1; fi
 }
 
 # Loads the settings check and the served boards (the registry, or only_board) into list; sets sig.
@@ -137,6 +147,7 @@ start() {
     exit 1
   fi
   if running && [[ $(cat "$sigfile" 2>/dev/null) == "$sig" ]]; then
+    if [[ -n $only_board ]]; then echo "$only_board" > "$onlyfile"; else rm -f "$onlyfile"; fi
     echo "running (pid $(bot_pid || echo '?')), ${#list[@]} board(s)"
     return
   fi
@@ -151,6 +162,7 @@ start() {
     fi
     if systemctl --user is-enabled -q "$unit" 2>/dev/null; then
       systemctl --user restart "$unit"
+      rm -f "$onlyfile"
       await_login "$from" || exit 1
       echo "started by systemd ($unit), ${#list[@]} board(s); log: $log"
       return
@@ -173,6 +185,7 @@ start() {
     done' "$venv/bin/python" "$root" "${list[@]}" >> "$log" 2>&1 < /dev/null 7> "$botlock" &
   echo $! > "$pidfile"
   echo "$sig" > "$sigfile"
+  if [[ -n $only_board ]]; then echo "$only_board" > "$onlyfile"; fi
   # Report success only once the bot logs in; a bot that cannot reach Discord fails here.
   if await_login "$from"; then
     echo "started (pid $(bot_pid || echo '?')), ${#list[@]} board(s); log: $log"
@@ -194,6 +207,7 @@ run_foreground() {
   flock -n 7 || { echo "another bot is running (log $log); stop it first" >&2; exit 1; }
   echo $$ > "$pidfile"
   echo "$sig" > "$sigfile"
+  rm -f "$onlyfile"
   exec >> "$log" 2>&1 < /dev/null
   echo "$(date '+%F %T') bot started by systemd"
   exec "$venv/bin/python" "$root/bot/run.py" "${list[@]}"
@@ -273,6 +287,14 @@ case ${1:-} in
       fi
       if [[ -n $only ]]; then only_board=$b
       elif ! grep -qxF "$b" "$boards"; then echo "$b" >> "$boards"; fi
+      if [[ -n $respect_manual && -z $only ]] && serving=$(only_run); then
+        if [[ $serving == "$b" ]]; then
+          echo "running (pid $(bot_pid || echo '?')), 1 board(s)"
+        else
+          echo "skipped: the bot serves only $serving (start --only), so $b is served once a plain question-bot.sh start or stop ends the --only run"
+        fi
+        exit 0
+      fi
     fi
     start ;;
   stop)

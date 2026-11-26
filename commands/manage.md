@@ -556,7 +556,10 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
   bot, or leaves it running when it already serves this board with the current `bot/` code (a changed
   board set or a committed `bot/` change restarts it), and waits for it to log in. When `PROJECT.md`
   sets `questionBot: manual`, it prints a skip line and exits 0: the owner runs the bot, and the skip
-  is success (no `issue:`, nothing under Needs you). When its output holds a `normal-shell:` line (exit
+  is success (no `issue:`, nothing under Needs you). It also leaves a running `question-bot.sh start --only`
+  bot alone: when that bot serves another board, it registers this one and prints a `skipped:` line
+  that names the served board, exits 0, and is success likewise (the board's items post once the owner
+  ends the `--only` run with a plain `start` or `stop`). When its output holds a `normal-shell:` line (exit
   4: the bot runs as a systemd service this session cannot reach), put the command after that line
   under Needs you, to run from a shell outside Claude Code (Mode `drive`, Handoffs files it), and log
   no `issue:`. On any other
