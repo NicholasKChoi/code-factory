@@ -145,7 +145,7 @@ Paths are from the plugin root. A command or pipeline file is followed by the ag
 | `SA` | `pipelines/standalone.md` and `pipelines/docs.md`: `agents/ticket.md` writes the ticket | `ticket-lint.py`, `checkout.sh` |
 | `DBG` | `pipelines/debug.md`, `agents/debugger.md` | `checkout.sh`, `push.sh` |
 | `MS` | `pipelines/milestone.md`: `agents/designer.md`, `agents/planner.md`, `agents/ticket.md` | `ticket-lint.py`, `checkout.sh` |
-| `GATES` | `agents/spec-gate.md`, `agents/implementer.md` (`agents/docs.md` for a Docs ticket), `agents/review.md`, `agents/acceptance-test.md` | `checkout.sh`, `ticket-lint.py` and `code-repo.sh` (spec-gate), `run.sh` and `serve.sh` (below) |
+| `GATES` | `agents/spec-gate.md`, `agents/implementer.md` (`agents/docs.md` for a Docs ticket), `agents/review.md`, `agents/acceptance-test.md` | `checkout.sh`, `ticket-lint.py` and `code-repo.sh` (spec-gate), `tree-record.sh` (implementer and acceptance-test: prints the work tree's uncommitted status and a content hash, taken before and after a mutation check so the two compare), `run.sh` and `serve.sh` (below) |
 | `BATCH` | the `/simplify` skill, `agents/suite.md`, `agents/tech-lead.md` (`commands/manage.md`, Batch gate) | `batch-risk.sh`, `simplify-proof.sh`, `checkout.sh`, `graph.sh` |
 | `PR` | `agents/tech-lead.md` opens the PRs; `agents/babysitter.md`, `commands/manage.md` (Rebases, for a stack and for a standalone PR that fell behind the base; Auto-merge), and `agents/rebase.md` (when `rebase.sh` stops on a stack conflict or base mismatch, and for PR bookkeeping after an auto-merge) keep them green, rebased, and merged | `pr.sh`, `push.sh`, `rebase.sh`, `ci-wait.sh`, `checks-evidence.sh`, `merge.sh` (which runs `merge-message.sh`), `stale-body.sh`, `pull-main.sh` |
 
