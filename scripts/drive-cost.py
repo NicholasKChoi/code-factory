@@ -48,11 +48,11 @@ Stdout, markdown: the `# Drive cost: <slug> <since|start>..<until>` header; the 
 `transcripts missing`, `total` (all rows summed, with `logged` the sum of every `cost=` field except a `session=driver` pass line's),
 `manager`, and `tickets` (distinct ids, `-` excluded; `per ticket` is total / tickets, `-` at 0); the
 agent table `agent | runs | cost | share`; the ticket table `ticket | cost`. Dollar amounts print
-with 4 decimals. Agent rows: `manager` first (runs: pass and discovery sessions with a transcript), then agent types
-by descending cost then name (runs: subagent transcripts, plus each agent session of that <agent>), then
-`unattributed` last (runs: sessions or `session=None` pass or `agent:` lines whose logged cost went
-there). Ticket rows: by descending cost then id, with
-the `-` row last when it has cost.
+with 4 decimals. Agent rows: `manager` first (runs: pass and discovery sessions with a transcript),
+then agent types by descending cost then name (runs: subagent transcripts, plus each agent session of
+that <agent> with a transcript), then `unattributed` last (runs: sessions or `session=None` pass,
+discovery, or `agent:` lines whose logged cost went there). Ticket rows: by descending cost then id,
+with the `-` row last when it has cost.
 
 Exits: 0 report printed, also when transcripts are missing or no log is in the window (zero counts);
 1 <PROJECT_DIR>/reports cannot be listed or a window log cannot be read; 2 a bad date, since after
