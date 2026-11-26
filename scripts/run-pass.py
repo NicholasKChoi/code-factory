@@ -31,8 +31,9 @@ one pair of surrounding quotes is stripped. `models` is a flow map `{}` / `{agen
 model, ...}, ...}` (one nesting level, tier low|standard|high), or `models:` then lines indented two
 spaces `agent: model` / `agent: {tier: model, ...}` up to the next column-0 line (comment-only and blank
 lines skipped). Any other form: exit 10 `reason: config models`. A missing or malformed field the
-driver needs: exit 10 `reason: config <field>` (host and repo are needed only for a gh call,
-branchPrefix only to name a branch). Every gh call takes `--repo <host>/<repo>`.
+driver needs: exit 10 `reason: config <field>` (host and repo are needed only for a gh call;
+branchPrefix only to name a branch, and a missing one is an `error` handoff item for that row). Every
+gh call takes `--repo <host>/<repo>`.
 
 Prescan (after `checkout.sh clean`, before any change; the first that holds is exit 10, `reason:
 <condition>`, nothing written): reports/driver-handoff.md exists; QUESTIONS.md has an `answered` item
@@ -260,8 +261,8 @@ def frontmatter_model(agent):
 
 
 def choose_model(agent, risk, models=None, rework_text=None, delta_text=False, mechanical_only=False):
-    """Scope 6 model table. rework_text: None (not a rework), True (latest heading text-only), False.
-    Returns (model, overridden)."""
+    """Model for one launch (manage.md Risk and model choice). rework_text: None (not a rework), True
+    (latest heading text-only), False. Returns (model, overridden)."""
     tier = risk if risk in TIERS else "high"
     if agent in ("implementer", "docs"):
         model = "opus" if tier == "high" or rework_text is False else "sonnet"
@@ -1039,7 +1040,7 @@ class Pass:
         self.in_flight.discard(rid)
 
     def bounce(self, ln, v, gate):
-        """Driver-written Rework (Scope 10), then rework."""
+        """Writes the Rework section from the gate's Required fixes, then sets rework."""
         rid, r = ln["id"], ln["row"]
         open_fixes = [f for f in v.fixes]
         if not open_fixes:
@@ -1182,6 +1183,7 @@ class Pass:
     def release_lock(self):
         if self.lock_taken:
             self.renew_stop.set()
+            self.renew_thread.join()
             self.bash("lock.sh", "release", self.project, check=False)
             self.lock_taken = False
 
@@ -1248,7 +1250,7 @@ class Pass:
             out.update(result="needs-manager", reason=str(e))
         except LockHeld as e:
             out.update(result="error", reason=f"lock held: {e}")
-        except Exception as e:  # noqa: BLE001 - every uncaught exception ends here (Scope 14)
+        except Exception as e:  # noqa: BLE001 - every uncaught exception ends here
             text = re.sub(r"\s+", " ", f"{type(e).__name__}: {e}").strip()
             out.update(result="error", reason=f"driver error at {self.step}: {text}")
             if self.dirty:
@@ -1282,18 +1284,16 @@ def reset_epoch(when):
 def _review_inputs(row, x):
     out = [f"Risk: {x.get('risk', row.get('risk'))}"]
     if x.get("delta_kind") == "bounced":
-        out.append(f"Delta mode (after a text-only rework): you bounced tip {x['delta']}; check only that "
-                   f"each Required fix landed, in the change since that tip.")
+        out.append(f"Delta mode: the tip you bounced is {x['delta']} (a text-only rework).")
     elif x.get("delta"):
-        out.append(f"Delta mode: you passed tip {x['delta']}; check only the change since that tip.")
+        out.append(f"Delta mode: the tip you last approved is {x['delta']}.")
     return out
 
 
 def _acceptance_inputs(row, x):
     out = [f"Reviewed tip: {x.get('tip')}"]
     if x.get("delta"):
-        out.append(f"Delta mode: you passed tip {x['delta']}; rerun your tests on the new tip and write tests "
-                   f"only for criteria tagged (rework N) or (respec N).")
+        out.append(f"Rework: the tip you last passed is {x['delta']}.")
     return out
 
 

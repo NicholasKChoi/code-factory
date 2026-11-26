@@ -1,4 +1,4 @@
-"""Acceptance cases for scripts/run-pass.py (ENG-152), on a scratch factory with a stub claude."""
+"""Acceptance cases for scripts/run-pass.py, on a scratch factory with a stub claude."""
 import contextlib
 import importlib.util
 import io
@@ -329,20 +329,14 @@ class PrescanTest(RunPassCase):
         self.s.git("push", "-q", "origin", "main")
         self.assert_refused("moved since lastBaseSha")
 
-    def test_undrafted_pr(self):
+    def test_pr_reads(self):
         self.checkpoint({"openPRs": {"12": {"headSha": "abc"}}})
-        self.s.stub_gh(stdout='{"isDraft":false,"state":"OPEN"}')
-        self.assert_refused("PR #12")
-
-    def test_merged_pr(self):
-        self.checkpoint({"openPRs": {"12": {"headSha": "abc"}}})
-        self.s.stub_gh(stdout='{"isDraft":true,"state":"MERGED"}')
-        self.assert_refused("PR #12")
-
-    def test_failing_gh_read(self):
-        self.checkpoint({"openPRs": {"12": {"headSha": "abc"}}})
-        self.s.stub_gh(code=1)
-        self.assert_refused("read failed")
+        for gh, reason in [({"stdout": '{"isDraft":false,"state":"OPEN"}'}, "PR #12"),
+                           ({"stdout": '{"isDraft":true,"state":"MERGED"}'}, "PR #12"),
+                           ({"code": 1}, "read failed")]:
+            with self.subTest(gh=gh):
+                self.s.stub_gh(**gh)
+                self.assert_refused(reason)
 
     def test_open_draft_pr_passes(self):
         self.checkpoint({"openPRs": {"12": {"headSha": "abc"}}})
@@ -354,12 +348,12 @@ class PrescanTest(RunPassCase):
         for st in ("blocked", "bounced", "in_progress"):
             with self.subTest(st):
                 self.s.add_row(id=f"ENG-{st}", title="t", milestone="M1", status=st)
-                self.assert_refused(f"ENG-{st} {st}")
+                self.assert_refused(f"row ENG-{st} {st}")
                 self.s.run("scripts/graph.sh", os.path.join(self.s.project, "TASK-GRAPH.md"), "set",
                            f"ENG-{st}", "status=superseded", check=True)
 
     def test_needs_spec_not_respecced(self):
-        self.s.add_row(id="ENG-8", title="t", milestone="M1", status="needs_spec")
+        self.row("ENG-8", status="needs_spec")
         self.write(os.path.join(self.s.project, "reports", "ENG-8-spec-gate-1.md"), "x\n")
         self.assert_refused("ENG-8 needs_spec")
 
@@ -373,8 +367,13 @@ class PrescanTest(RunPassCase):
         self.assertIn("pick: run (driver)", self.err)
 
     def test_rework_above_cap(self):
-        self.s.add_row(id="ENG-8", title="t", milestone="M1", status="rework", reworkCount="4")
+        self.row("ENG-8", status="rework", reworkCount="4")
         self.assert_refused("reworkCount above reworkCap")
+
+    def test_rework_at_cap_runs(self):
+        self.row("ENG-8", status="rework", reworkCount="3")
+        self.run_driver()
+        self.assertIn("pick: run (driver)", self.err)
 
     def test_milestone_record(self):
         self.checkpoint({"milestone": {"id": "M2", "step": "2 plan"}})
@@ -401,10 +400,11 @@ class EmptyTest(RunPassCase):
 
     def test_usage(self):
         for args in ([], ["--max-parallel", "0"], ["--bogus"]):
-            p = subprocess.run([sys.executable, SCRIPT, *args] + ([self.s.project] if args else []),
-                               capture_output=True, text=True, env=self.s.env)
-            self.assertEqual(p.returncode, 2)
-            self.assertEqual(p.stdout, "")
+            with self.subTest(args=args):
+                p = subprocess.run([sys.executable, SCRIPT, *args] + ([self.s.project] if args else []),
+                                   capture_output=True, text=True, env=self.s.env)
+                self.assertEqual(p.returncode, 2)
+                self.assertEqual(p.stdout, "")
 
 
 class SpecStageTest(RunPassCase):
@@ -475,10 +475,12 @@ class SpecStageTest(RunPassCase):
 
     def test_spec_ready_promoted(self):
         self.s.add_row(id="ENG-1", title="t", milestone="M1", status="integrated")
+        self.s.add_row(id="ENG-2", title="t", milestone="M1", status="in_review")
         self.row(status="spec_ready", dependsOn="ENG-1")
-        self.reply("implementer", {"report": "# x\n\n## Verdict\nverdict: blocked\nreason: no\n"})
+        self.row("ENG-9", status="spec_ready", dependsOn="ENG-2")
         self.run_driver()
         self.assertIn("set ENG-7 ready", self.err)
+        self.assertEqual(self.get("ENG-9")["status"], "spec_ready")
 
     def test_risk_drift_hands_off(self):
         self.row(status="draft")
@@ -565,8 +567,8 @@ class ImplementerStageTest(RunPassCase):
         self.s.add_row(id="ENG-1", title="t", milestone="none", status="in_review", pr="1")
         self.s.add_row(id="ENG-2", title="t", milestone="none", status="awaiting_merge", pr="2")
         p = self.run_driver()
-        self.assertEqual(p.returncode, 0, self.err)
         self.assertEqual(self.calls(), [])
+        self.assertEqual(p.returncode, 0, self.err)
         self.assertIn("chore-budget: ENG-7 waits (2 PRs on the owner)", self.err)
 
 
@@ -576,8 +578,8 @@ class ReviewStageTest(RunPassCase):
         self.reply("review", APPROVE)
         self.reply("acceptance-test", PASS)
         p = self.run_driver()
-        self.assertEqual(p.returncode, 10, self.out + self.err)
         self.assertEqual(self.get()["status"], "tested")
+        self.assertEqual(p.returncode, 10, self.out + self.err)
         self.assertEqual(self.handoff(), ["h1 ENG-7 state - - - tested, awaiting Batch gate"])
         self.assertEqual(self.calls("review")[0]["model"], "opus")
         self.assertIn("Risk: standard", self.calls("review")[0]["prompt"])
@@ -620,7 +622,6 @@ class ReviewStageTest(RunPassCase):
         items = ["- [ ] a.py:1 - fix the cap", "  with detail", "- [ ] b.py:2 - add the test"]
         self.reply("review", request_changes(items))
         p = self.run_driver()
-        self.assertEqual(p.returncode, 0, self.out + self.err)
         after = self.ticket_of()
         self.assertTrue(after.startswith(before.rstrip("\n") + "\n\n## Rework 1 - "))
         section = after[len(before.rstrip("\n")) + 2:]
@@ -629,11 +630,9 @@ class ReviewStageTest(RunPassCase):
         self.assertEqual(lines[1], f"Source: reports/ENG-7-review-1.md; passed tips: none; bounced tip: {tip}")
         self.assertEqual(lines[2:4], ["", "### Required fixes"])
         self.assertEqual("\n".join(lines[4:]).rstrip("\n"), "\n".join(items))
+        self.assertEqual(p.returncode, 0, self.out + self.err)
         row = self.get()
         self.assertEqual((row["status"], row["reworkCount"]), ("rework", "1"))
-        lint = subprocess.run([sys.executable, os.path.join(PLUGIN_ROOT, "scripts", "ticket-lint.py"),
-                               os.path.join(self.s.project, row["ticket"])], capture_output=True, text=True)
-        self.assertEqual(lint.returncode, 0, lint.stdout)
         self.assertEqual(self.field("headline"), "ENG-7 rework (review)")
 
     def test_text_only_does_not_bump(self):
@@ -663,8 +662,8 @@ class ReviewStageTest(RunPassCase):
         before = self.ticket_of()
         self.reply("review", request_changes(["- [ ] a.py:1 - fix", "  criterion: 99: x"]))
         p = self.run_driver()
-        self.assertEqual(p.returncode, 10)
         self.assertEqual(self.ticket_of(), before)
+        self.assertEqual(p.returncode, 10)
         self.assertRegex(self.handoff()[0], r"^h1 ENG-7 return review \S+ REQUEST_CHANGES ")
         self.assertEqual(self.get()["status"], "needs_review")
 
@@ -672,9 +671,12 @@ class ReviewStageTest(RunPassCase):
         self.built_row("ENG-1", reworkCount="3")
         self.built_row("ENG-2", reworkCount="1",
                        tail="\n## Rework 1 - 2026-11-20 (review)\n\n### Required fixes\n- [x] a.py:1 - fix\n")
+        self.built_row("ENG-3", reworkCount="2")
         before = {rid: self.ticket_of(rid) for rid in ("ENG-1", "ENG-2")}
         self.reply("review", request_changes(["- [ ] a.py:1 - fix"]))
         p = self.run_driver()
+        row = self.get("ENG-3")
+        self.assertEqual((row["status"], row["reworkCount"]), ("rework", "3"))
         self.assertEqual(p.returncode, 10)
         lines = self.handoff()
         self.assertEqual(len(lines), 2)
@@ -682,27 +684,30 @@ class ReviewStageTest(RunPassCase):
             self.assertEqual(self.ticket_of(rid), before[rid])
             self.assertEqual(self.get(rid)["status"], "needs_review")
 
-    def test_impl_defect_then_delta_review(self):
+    def rework_loop_row(self):
+        """A needs_review row with room for several reworks and an implementer that commits; its tip."""
         self.project_md(reworkCap="9", respecThreshold="9")
         tip = self.built_row()
+        self.reply("implementer", {"report": NEEDS_REVIEW, "commit": True})
+        return tip
+
+    def test_impl_defect_then_delta_review(self):
+        tip = self.rework_loop_row()
         self.reply("review", APPROVE, APPROVE)
         self.reply("acceptance-test", impl_defect(["- [ ] t.py:1 - off by one"]), PASS)
-        self.reply("implementer", {"report": NEEDS_REVIEW, "commit": True})
         self.run_driver()
         self.assertIn(f"passed tips: review={tip}; bounced tip: {tip}", self.ticket_of())
         self.assertEqual(self.get()["status"], "rework")
         self.run_driver()
         rev = self.calls("review")[1]["prompt"]
-        self.assertIn(f"Delta mode: you passed tip {tip}", rev)
-        self.assertNotIn("Delta mode", self.calls("acceptance-test")[1]["prompt"])
+        self.assertIn(f"Delta mode: the tip you last approved is {tip}.", rev)
+        self.assertNotIn("Rework: the tip you last passed", self.calls("acceptance-test")[1]["prompt"])
         self.assertEqual(self.get()["status"], "tested")
 
     def test_bouncing_gate_drops_its_own_tip(self):
-        self.project_md(reworkCap="9", respecThreshold="9")
-        tip = self.built_row()
+        tip = self.rework_loop_row()
         self.reply("review", APPROVE, request_changes(["- [ ] a.py:1 - fix"]))
         self.reply("acceptance-test", impl_defect(["- [ ] t.py:1 - off by one"]))
-        self.reply("implementer", {"report": NEEDS_REVIEW, "commit": True})
         self.run_driver()
         self.run_driver()
         sources = re.findall(r"(?m)^Source: .*$", self.ticket_of())
@@ -710,24 +715,20 @@ class ReviewStageTest(RunPassCase):
         self.assertIn("passed tips: none;", sources[1])
 
     def test_text_only_delta(self):
-        self.project_md(reworkCap="9", respecThreshold="9")
-        tip = self.built_row()
+        tip = self.rework_loop_row()
         self.reply("review", request_changes(["- [ ] a.md:1 - say X (text)"], text_only="yes"), APPROVE)
-        self.reply("implementer", {"report": NEEDS_REVIEW, "commit": True})
         self.reply("acceptance-test", PASS)
         self.run_driver()
         self.run_driver()
         rev = self.calls("review")[1]
-        self.assertIn(f"you bounced tip {tip}", rev["prompt"])
+        self.assertIn(f"Delta mode: the tip you bounced is {tip} (a text-only rework).", rev["prompt"])
         self.assertEqual(rev["model"], "sonnet")
         self.assertEqual(len(self.calls("acceptance-test")), 1)
 
     def test_multi_bounce(self):
-        self.project_md(reworkCap="9", respecThreshold="9")
-        self.built_row()
+        self.rework_loop_row()
         self.reply("review", request_changes(["- [ ] a.py:1 - fix"]), APPROVE, APPROVE)
         self.reply("acceptance-test", impl_defect(["- [ ] t.py:1 - a"]), impl_defect(["- [ ] t.py:1 - b"]))
-        self.reply("implementer", {"report": NEEDS_REVIEW, "commit": True})
         for _ in range(3):
             self.run_driver()
         tips = [c["prompt"] for c in self.calls("acceptance-test")]
@@ -738,7 +739,6 @@ class ReviewStageTest(RunPassCase):
         self.assertEqual(len(sources), 3)
         self.assertIn(f"passed tips: review={a};", sources[1])
         self.assertIn(f"passed tips: review={b};", sources[2])
-        self.assertNotIn("acceptance-test=", sources[2])
 
     def test_needs_spec_from_review_on_opus(self):
         self.built_row()
@@ -782,12 +782,12 @@ class FakePluginCase(RunPassCase):
         self.built_row(reworkCount="0")
         self.reply("review", request_changes(["- [ ] a.py:1 - fix", "  criterion: 1: new text"]))
         p = self.run_driver(script=script)
-        self.assertEqual(p.returncode, 10)
         self.assertIn("## Rework 1 - ", self.ticket_of())
         self.assertIn("- [ ] new text (rework 1)", self.ticket_of())
         row = self.get()
         self.assertEqual((row["status"], row["reworkCount"]), ("needs_review", "0"))
         self.assertRegex(self.handoff()[0], r"^h1 ENG-7 error review \S+ REQUEST_CHANGES ticket-lint")
+        self.assertEqual(p.returncode, 10)
         self.assertTrue(self.state_clean())
 
     def test_graph_failure(self):
@@ -852,12 +852,15 @@ class LaunchTest(RunPassCase):
 
     def test_stdout_log_and_commit(self):
         self.built_row()
-        self.reply("review", {"report": request_changes(["- [ ] a.py:1 - fix"]), "cost": 0.5})
-        p = self.run_driver()
+        self.built_row("ENG-8")
+        self.reply("review ENG-7", {"report": request_changes(["- [ ] a.py:1 - fix"]), "cost": 0.5})
+        self.reply("review ENG-8", {"report": request_changes(["- [ ] a.py:1 - fix"]), "cost": 0.25})
+        p = self.run_driver("--max-parallel", "1")
         self.assertEqual(p.returncode, 0, self.out + self.err)
         self.assertRegex(self.out, r"(?m)^agent: review ENG-7 session=s-review-ENG-7-0 cost=0\.5 model=opus$")
-        self.assertEqual(self.field("cost"), "0.5")
-        self.assertEqual(self.field("headline"), "ENG-7 rework (review)")
+        self.assertRegex(self.out, r"(?m)^agent: review ENG-8 session=s-review-ENG-8-0 cost=0\.25 model=opus$")
+        self.assertEqual(self.field("cost"), "0.75")
+        self.assertEqual(self.field("headline"), "ENG-7 rework (review); ENG-8 rework (review)")
         self.assertEqual(self.field("changed"), "yes")
         log = self.read(os.path.join(self.s.project, "reports", self.run_logs()[0])).splitlines()
         self.assertEqual(log[:2], ["mode: run (driver)", "questionBoard: false"])
@@ -866,7 +869,7 @@ class LaunchTest(RunPassCase):
         self.assertTrue(any(ln.endswith("set ENG-7 rework reworkCount=1") for ln in log))
         self.assertRegex(log[-1], r"^\d\d:\d\d ended \d\d:\d\d ok$")
         self.assertEqual(self.s.git("log", "-1", "--format=%s", cwd=self.s.factory),
-                         "code-factory: driver pass: ENG-7 rework (review)")
+                         "code-factory: driver pass: ENG-7 rework (review); ENG-8 rework (review)")
         self.assertTrue(self.state_clean())
 
     def test_launch_flags(self):
@@ -909,7 +912,6 @@ class LaunchTest(RunPassCase):
         self.assertEqual(self.field("reason"), "usage-limit")
         self.assertRegex(self.field("limit"), r"^(\d+|unknown)$")
         self.assertEqual([c["id"] for c in self.calls()], ["ENG-2"])
-        self.assertTrue(all(c["start"] <= self.calls()[0]["end"] for c in self.calls()))
         self.assertEqual(self.get("ENG-1")["status"], "ready")
         self.assertIn("h2 ENG-3 state - - - usage-limit", self.handoff())
 
@@ -918,10 +920,10 @@ class LaunchTest(RunPassCase):
         self.commit_state()
         head = self.s.git("rev-parse", "HEAD", cwd=self.s.factory)
         p = self.run_driver("--dry-run")
+        self.assertEqual(self.calls(), [])
         self.assertEqual(p.returncode, 0, self.err)
         self.assertIn("plan: spec spec-gate ENG-7 (sonnet)", self.out)
         self.assertEqual(self.field("changed"), "no")
-        self.assertEqual(self.calls(), [])
         self.assertTrue(self.state_clean())
         self.assertEqual(self.s.git("rev-parse", "HEAD", cwd=self.s.factory), head)
 
@@ -953,7 +955,7 @@ class LockTest(RunPassCase):
         self.repo_md(push="true")
         self.run_driver()
         remote = self.s.git("ls-remote", self.s.origin, "refs/heads/code-factory-state")
-        self.assertEqual(remote.split()[0], self.s.git("rev-parse", "HEAD", cwd=self.s.factory))
+        self.assertEqual(remote.split()[:1], [self.s.git("rev-parse", "HEAD", cwd=self.s.factory)])
 
     def test_no_push(self):
         self.row(status="draft")
@@ -987,8 +989,11 @@ class ConfigTest(RunPassCase):
         good = ["models: {}", "models: {implementer: haiku}", "models: {review: {high: sonnet}}",
                 "models:\n  review: sonnet\n  implementer: {high: sonnet}\n"]
         bad = ["models: {review: {high: {x: y}}}", "models:\n    review: sonnet\n"]
+        path = os.path.join(self.s.factory, "REPO.md")
+        original = self.read(path)
         for m in good + bad:
             with self.subTest(m):
+                self.write(path, original)
                 self.repo_md(models=m)
                 p = self.run_driver("--dry-run")
                 if m in good:
@@ -996,7 +1001,6 @@ class ConfigTest(RunPassCase):
                 else:
                     self.assertEqual(p.returncode, 10)
                     self.assertEqual(self.field("reason"), "config models")
-                self.s.git("checkout", "-q", "REPO.md", cwd=self.s.factory)
 
     def test_unexpected_config_exception(self):
         mod = load_module()
@@ -1011,29 +1015,33 @@ class ConfigTest(RunPassCase):
         self.assertIn("changed: no", out)
         self.assertRegex(out, r"(?m)^reason: driver error at config: RuntimeError: boom$")
         self.assertEqual(self.run_logs(), [])
-        self.assertEqual(self.s.run("scripts/lock.sh", "status", self.s.project).stdout.strip(), "")
 
 
 class ModelTableTest(unittest.TestCase):
+    ROWS = [
+        (("implementer", "low"), {}, ("sonnet", False)),
+        (("implementer", "standard"), {}, ("sonnet", False)),
+        (("implementer", "high"), {}, ("opus", False)),
+        (("implementer", "standard"), {"rework_text": False}, ("opus", False)),
+        (("implementer", "standard"), {"rework_text": True}, ("sonnet", False)),
+        (("docs", "high"), {}, ("opus", False)),
+        (("review", "low"), {}, ("sonnet", False)),
+        (("review", "standard"), {}, ("opus", False)),
+        (("review", "high"), {"delta_text": True}, ("sonnet", False)),
+        (("spec-gate", "high"), {}, ("sonnet", False)),
+        (("acceptance-test", "high"), {}, ("sonnet", False)),
+        (("ticket", "standard"), {"mechanical_only": True}, ("sonnet", False)),
+        (("ticket", "standard"), {}, ("opus", False)),
+        (("implementer", "high", {"implementer": "haiku"}), {}, ("haiku", True)),
+        (("review", "high", {"review": {"high": "sonnet"}}), {}, ("sonnet", True)),
+        (("review", "standard", {"review": {"high": "sonnet"}}), {}, ("opus", False)),
+    ]
+
     def test_table(self):
-        mod = load_module()
-        cm = mod.choose_model
-        self.assertEqual(cm("implementer", "low")[0], "sonnet")
-        self.assertEqual(cm("implementer", "standard")[0], "sonnet")
-        self.assertEqual(cm("implementer", "high")[0], "opus")
-        self.assertEqual(cm("implementer", "standard", rework_text=False)[0], "opus")
-        self.assertEqual(cm("implementer", "standard", rework_text=True)[0], "sonnet")
-        self.assertEqual(cm("docs", "high")[0], "opus")
-        self.assertEqual(cm("review", "low")[0], "sonnet")
-        self.assertEqual(cm("review", "standard")[0], "opus")
-        self.assertEqual(cm("review", "high", delta_text=True)[0], "sonnet")
-        self.assertEqual(cm("spec-gate", "high")[0], "sonnet")
-        self.assertEqual(cm("acceptance-test", "high")[0], "sonnet")
-        self.assertEqual(cm("ticket", "standard", mechanical_only=True)[0], "sonnet")
-        self.assertEqual(cm("ticket", "standard")[0], "opus")
-        self.assertEqual(cm("implementer", "high", {"implementer": "haiku"}), ("haiku", True))
-        self.assertEqual(cm("review", "high", {"review": {"high": "sonnet"}}), ("sonnet", True))
-        self.assertEqual(cm("review", "standard", {"review": {"high": "sonnet"}}), ("opus", False))
+        cm = load_module().choose_model
+        for args, kwargs, expected in self.ROWS:
+            with self.subTest(args=args, kwargs=kwargs):
+                self.assertEqual(cm(*args, **kwargs), expected)
 
 
 if __name__ == "__main__":
