@@ -244,6 +244,7 @@ class RulesTest(VerdictCase):
             ("acceptance-test", GAPS + FIXES + f"## Verdict\nverdict: IMPL_DEFECT\n{TIP}\n", "Spec gaps"),
             ("tech-lead", GAPS + "## Verdict\nverdict: NEEDS_HUMAN_REVIEW\n", "Spec gaps"),
             ("spec-gate", GAPS + "## Verdict\nverdict: NEEDS_SPEC\n", "requires key gaps"),
+            ("spec-gate", "## Verdict\nverdict: NEEDS_SPEC\ngaps: 0 owner=0 mechanical=0\n", "requires a ## Spec gaps item"),
             ("ticket", "## Verdict\nverdict: WRITTEN\nrisk: low\nquestions: 0\n", "requires key ticket"),
             ("ticket", "## Verdict\nverdict: WRITTEN\nticket: t.md\nrisk: low\n", "requires key questions"),
             ("ticket", "## Verdict\nverdict: WRITTEN\nticket: t.md\nrisk: medium\nquestions: 0\n", "risk is not"),
