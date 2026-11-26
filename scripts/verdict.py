@@ -203,7 +203,7 @@ def parse_fixes(lines, fenced):
             text = line.strip()
             if c and text.startswith("criterion: "):
                 m = CRITERION.match(text)
-                if not m or not m.group(2).strip():
+                if not m:
                     raise Unparsed(f"Required fixes: criterion line is not 'criterion: <n>|new: <text>': {text}")
                 criteria.append((int(m.group(1)) if m.group(1) else None, m.group(2).strip()))
         if group is not None:
