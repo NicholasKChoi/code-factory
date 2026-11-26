@@ -95,19 +95,6 @@ You set how far sandboxed commands may reach out (a risk call); the drive-from-a
 
 ### Answer
 
-## Q156: How should the question-bot --only ticket be typed so it can pass review?
-kind: decision
-blocks: ENG-149 (Question bot serves one named board with --only)
-options: A) Set Type to Feature by hand: accept the ticket-lint error | B) Move it into a milestone: heavier, but the normal path | C) Relax review's Chore rule in the plugin: a separate fix first
-recommendation: A: smallest change, no code moves
-research: reports/ENG-149-review-8.md
-thread: 1575322885113782312
-
-Only you can settle this: the ticket is typed Chore, but it adds owner-visible behavior (a new start option and a refusal message). Review will keep bouncing it until the type is settled.
-- Retyping changes no scope and no code.
-
-### Answer
-
 ## Q157: Keep the run-pass lock follow-up from ENG-152 as a bug?
 kind: confirmation
 blocks: backlog

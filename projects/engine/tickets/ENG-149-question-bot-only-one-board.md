@@ -1,6 +1,6 @@
 # ENG-149: Let `question-bot.sh start --only` serve one named board for a run
 
-- **Type**: Chore
+- **Type**: Feature
 - **Component**: scripts
 - **Milestone**: none
 - **Priority**: medium
