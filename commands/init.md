@@ -185,15 +185,26 @@ The owner installs the allow rules; init asks two things, then prints the comman
    - `--with-merge`: `merge.sh`, which readies and merges PRs for Auto-merge. Offer it only when
      `autoMerge.maxMergeRisk` is set, and recommend it then; without it every green PR waits on
      the owner.
+   - `--with-network`: not a rule; adds hosts to `sandbox.network.allowedDomains`, for drive loops
+     launched from a session whose Bash tool runs in the OS sandbox (without it every pass fails on
+     the sandbox proxy). It opens the model API (`api.anthropic.com`), GitHub (`github.com`,
+     `api.github.com`), the OAuth refresh host (`platform.claude.com`), the Datadog log intake hosts
+     (`http-intake.logs.us5.datadoghq.com`, `browser-intake-us5-datadoghq.com`), `claude.ai`, and the
+     connector proxy (`mcp-proxy.anthropic.com`) to every sandboxed command in the repo, or in every
+     repo with `--user`, not only drive passes. The Datadog hosts accept logs for any Datadog account
+     and GitHub accepts writes, so both are routes data could leave through; ask, never recommend it
+     unasked. A drive pass refused by the proxy stops the loop and names this flag.
 
-Then print the one command, for the owner to run in a normal shell or with `! ` in Claude Code:
+Then print the one command, for the owner to run in a normal shell or with `! ` in Claude Code (with
+`--with-network`, a normal shell, since a `!` command in a sandboxed session runs in that sandbox):
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh" [--with-run] [--with-prs] [--with-merge] [--user] "$(git rev-parse --show-toplevel)"
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh" [--with-run] [--with-prs] [--with-merge] [--with-network] [--user] "$(git rev-parse --show-toplevel)"
 ```
 
 When the owner says it ran, read the settings file back and confirm each chosen rule is in
-`permissions.allow`; name any that is missing.
+`permissions.allow`, and with `--with-network` each of its hosts in `sandbox.network.allowedDomains`;
+name any that is missing.
 
 ## 3. Verify
 
