@@ -7,10 +7,15 @@ Window: the logs <PROJECT_DIR>/reports/drive-YYYYMMDD-HHMM.md whose name date is
 both ends inclusive; other file names are ignored. Default since: none (the first log onward);
 default until: today's local date. --transcripts defaults to ${CLAUDE_CONFIG_DIR:-~/.claude}/projects.
 
-Log lines read (the part before the first " | "): `HH:MM pass <n>: ... session=<id> cost=<c> ...` and
-`HH:MM discovery: ... session=<id> cost=<c> ...`; every other line is ignored. `cost=-` is no logged
-cost. `passes` counts the `pass <n>:` lines. `sessions` counts distinct ids on pass and discovery
-lines; `session=None` adds no session, and its logged cost goes to `unattributed`.
+Log lines read (the part before the first " | "): `HH:MM pass <n>: ... session=<id> cost=<c> ...`,
+`HH:MM discovery: ... session=<id> cost=<c> ...`, and `HH:MM agent: <agent> <id> session=<sid> cost=<c> ...`
+(an `agent:` line without both <agent> and <id> before `session=` is ignored); every other line is
+ignored. `cost=-` is no logged cost. `passes` counts the `pass <n>:` lines, not `agent:` lines. A pass
+line with `session=driver` adds no session and no logged cost; it still counts as a pass. `sessions`
+counts distinct ids on pass, discovery, and `agent:` lines; `session=None` adds no session, and its
+logged cost goes to `unattributed`. An id on several lines is one session whose logged cost is the sum of
+their `cost=` fields; it is an agent session when any `agent:` line names it, charged to the first such
+line's <agent> and <id>.
 
 A session's transcript is the first match, in sorted order, of <DIR>/*/<id>.jsonl; its agents are
 <that project dir>/<id>/subagents/agent-*.jsonl, each with agent-*.meta.json beside it.
@@ -23,27 +28,31 @@ Attribution, one record per session (build_session) before rendering:
      assistant records with that `message.model`, each `message.id` once with its last record's usage
      (a record with no id counts alone). Without a `cache_creation` object, 1.25*cache_creation_input_tokens
      stands in for the cache terms. An absent or non-numeric field counts 0.
-  3. A model with W 0 in every transcript goes to `manager`.
+  3. A model with W 0 in every transcript goes to the session transcript's row (`manager`, or the
+     agent session's <agent>).
   4. A found transcript with no cost-state record splits the logged cost by W across all models
-     together (W 0 goes to `manager`); with `cost=-` too, the session adds $0 and counts in
+     together (W 0 goes to the session transcript's row); with `cost=-` too, the session adds $0 and counts in
      `transcripts missing`.
   5. No transcript found, or an unreadable one: the logged cost goes to `unattributed`, and the
      session counts in `transcripts missing`.
-  6. Agent type: the session transcript is `manager`; an agent is its meta `agentType` without a
+  6. Agent type: the session transcript is `manager` for a pass or discovery session and the `agent:`
+     line's <agent> for an agent session; a subagent is its meta `agentType` without a
      `code-factory:` prefix; `general-purpose` with a description matching (?i)simplif is `simplify`;
      a missing or unparseable meta (or no agentType) is `unknown`.
-  7. Ticket: the distinct `\\b<idPrefix>-\\d+\\b` matches in the agent's first user message, `idPrefix`
-     from PROJECT.md frontmatter; the agent's cost splits evenly across them. No match, or no
+  7. Ticket: an agent session's own cost goes to its <id> when that is `<idPrefix>-\\d+`, else to ticket
+     `-`. For a subagent, the distinct `\\b<idPrefix>-\\d+\\b` matches in the agent's first user message, `idPrefix`
+     from PROJECT.md frontmatter; the subagent's cost splits evenly across them. No match, or no
      idPrefix, gives ticket `-`. Manager and unattributed cost go to no ticket.
 
 Stdout, markdown: the `# Drive cost: <slug> <since|start>..<until>` header; the lines `passes`,
-`transcripts missing`, `total` (all rows summed, with `logged` the sum of every `cost=` field),
+`transcripts missing`, `total` (all rows summed, with `logged` the sum of every `cost=` field except a `session=driver` pass line's),
 `manager`, and `tickets` (distinct ids, `-` excluded; `per ticket` is total / tickets, `-` at 0); the
 agent table `agent | runs | cost | share`; the ticket table `ticket | cost`. Dollar amounts print
-with 4 decimals. Agent rows: `manager` first (runs: sessions with a transcript), then agent types by
-descending cost then name (runs: agent transcripts), then `unattributed` last (runs: sessions or
-`session=None` passes whose logged cost went there). Ticket rows: by descending cost then id, with
-the `-` row last when it has cost.
+with 4 decimals. Agent rows: `manager` first (runs: pass and discovery sessions with a transcript),
+then agent types by descending cost then name (runs: subagent transcripts, plus each agent session of
+that <agent> with a transcript), then `unattributed` last (runs: sessions or `session=None` pass,
+discovery, or `agent:` lines whose logged cost went there). Ticket rows: by descending cost then id,
+with the `-` row last when it has cost.
 
 Exits: 0 report printed, also when transcripts are missing or no log is in the window (zero counts);
 1 <PROJECT_DIR>/reports cannot be listed or a window log cannot be read; 2 a bad date, since after
@@ -61,12 +70,14 @@ import sys
 
 LOG_NAME = re.compile(r"^drive-(\d{4})(\d\d)(\d\d)-\d{4}\.md$")
 LOG_LINE = re.compile(r"^\d\d:\d\d (pass \d+|discovery):")
+AGENT_LINE = re.compile(r"^\d\d:\d\d agent: (\S+) (\S+) ")
 SESSION_FIELD = re.compile(r"\bsession=(\S+)")
 COST_FIELD = re.compile(r"\bcost=(\S+)")
 SESSION_ID = re.compile(r"^[A-Za-z0-9._-]+$")
 DATE = re.compile(r"^\d{4}-\d\d-\d\d$")
 SIMPLIFY = re.compile(r"(?i)simplif")
 NO_TICKET = "-"
+DRIVER_SESSION = "driver"
 
 
 class Fail(Exception):
@@ -96,12 +107,13 @@ def number(value):
 
 
 def read_logs(reports, since, until):
-    """Returns (passes, {session id: logged cost or None}, logged total, [unattributed log costs])."""
+    """Returns (passes, {session id: logged cost or None}, {session id: (agent, id) of its first agent: line},
+    logged total, [unattributed log costs])."""
     try:
         names = sorted(os.listdir(reports))
     except OSError as e:
         raise Fail(1, "drive-cost.py: cannot list %s: %s" % (reports, e.strerror))
-    passes, sessions, logged_total, orphan_costs = 0, {}, 0.0, []
+    passes, sessions, owners, logged_total, orphan_costs = 0, {}, {}, 0.0, []
     for name in names:
         m = LOG_NAME.match(name)
         if not m:
@@ -119,12 +131,18 @@ def read_logs(reports, since, until):
             raise Fail(1, "drive-cost.py: cannot read %s: %s" % (name, e.strerror))
         for line in lines:
             head = line.split(" | ", 1)[0]
-            m = LOG_LINE.match(head)
-            if not m:
-                continue
-            is_pass = m.group(1).startswith("pass")
-            passes += is_pass
-            s = SESSION_FIELD.search(head)
+            a = AGENT_LINE.match(head)
+            if a:
+                s = SESSION_FIELD.search(head, a.end())
+            else:
+                m = LOG_LINE.match(head)
+                if not m:
+                    continue
+                is_pass = m.group(1).startswith("pass")
+                passes += is_pass
+                s = SESSION_FIELD.search(head)
+                if s and is_pass and s.group(1) == DRIVER_SESSION:
+                    continue
             if not s:
                 continue
             c = COST_FIELD.search(head)
@@ -141,9 +159,11 @@ def read_logs(reports, since, until):
                     orphan_costs.append(cost)
             else:
                 sessions.setdefault(s.group(1), None)
+                if a:
+                    owners.setdefault(s.group(1), (a.group(1), a.group(2)))
                 if cost is not None:
                     sessions[s.group(1)] = (sessions[s.group(1)] or 0.0) + cost
-    return passes, sessions, logged_total, orphan_costs
+    return passes, sessions, owners, logged_total, orphan_costs
 
 
 def find_transcript(tdir, session):
@@ -226,6 +246,12 @@ def tickets_in(text, prefix):
     return list(dict.fromkeys(found))
 
 
+def owner_tickets(ticket_id, prefix):
+    if prefix and re.fullmatch(r"%s-\d+" % re.escape(prefix), ticket_id):
+        return [ticket_id]
+    return []
+
+
 def split_costs(model_costs, parts):
     """Adds each model's cost to parts[i]["cost"] by the parts' W of that model; W 0 goes to parts[0]."""
     for model, cost in model_costs.items():
@@ -237,8 +263,9 @@ def split_costs(model_costs, parts):
             p["cost"] += cost * p["weights"].get(model, 0.0) / total
 
 
-def build_session(session, logged, tdir, prefix):
-    """One record: {"missing": bool, "unattributed": float, "parts": [{"type", "tickets", "cost"}]}."""
+def build_session(session, logged, tdir, prefix, owner=None):
+    """One record: {"missing": bool, "unattributed": float, "agent_session": bool,
+    "parts": [{"type", "tickets", "cost"}]}; owner is the (agent, id) of an agent: line session."""
     transcript = find_transcript(tdir, session)
     cost_state, weights = None, {}
     if transcript:
@@ -247,8 +274,12 @@ def build_session(session, logged, tdir, prefix):
         except OSError:
             transcript = None
     if not transcript:
-        return {"missing": True, "unattributed": logged or 0.0, "parts": []}
-    parts = [{"type": "manager", "tickets": [], "cost": 0.0, "weights": weights}]
+        return {"missing": True, "unattributed": logged or 0.0, "agent_session": False, "parts": []}
+    if owner:
+        own = {"type": owner[0], "tickets": owner_tickets(owner[1], prefix)}
+    else:
+        own = {"type": "manager", "tickets": []}
+    parts = [dict(own, cost=0.0, weights=weights)]
     base = transcript[:-len(".jsonl")]
     for agent in sorted(glob.glob(os.path.join(glob.escape(base), "subagents", "agent-*.jsonl"))):
         try:
@@ -264,7 +295,8 @@ def build_session(session, logged, tdir, prefix):
             p["weights"] = {"": sum(p["weights"].values())}
         model_costs = {"": logged or 0.0}
     split_costs(model_costs, parts)
-    return {"missing": cost_state is None and logged is None, "unattributed": 0.0, "parts": parts}
+    return {"missing": cost_state is None and logged is None, "unattributed": 0.0,
+            "agent_session": bool(owner), "parts": parts}
 
 
 def money(x):
@@ -281,7 +313,7 @@ def render(slug, since, until, passes, logged_total, records, orphan_costs):
             unattributed += rec["unattributed"]
             unattributed_runs += 1
         for i, p in enumerate(rec["parts"]):
-            if i == 0:
+            if i == 0 and not rec["agent_session"]:
                 manager_cost += p["cost"]
                 manager_runs += 1
                 continue
@@ -350,9 +382,9 @@ def run(argv):
         raise Fail(2, "drive-cost.py: not a directory: %s" % args.project_dir)
     tdir = args.transcripts or os.path.join(
         os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"), "projects")
-    passes, sessions, logged_total, orphans = read_logs(os.path.join(project, "reports"), since, until)
+    passes, sessions, owners, logged_total, orphans = read_logs(os.path.join(project, "reports"), since, until)
     prefix = id_prefix(os.path.join(project, "PROJECT.md"))
-    records = [build_session(s, logged, tdir, prefix) for s, logged in sorted(sessions.items())]
+    records = [build_session(s, logged, tdir, prefix, owners.get(s)) for s, logged in sorted(sessions.items())]
     return render(os.path.basename(project), since, until, passes, logged_total, records, orphans)
 
 
