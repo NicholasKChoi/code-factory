@@ -1198,25 +1198,31 @@ class BatchGateTest(FakePluginCase):
     # -- not the fast path --
 
     def test_not_fast_path(self):
+        why = "state - - - Batch gate not fast path:"
         cases = {
-            "two rows": (("ENG-1", {}), ("ENG-2", {})),
-            "pr value": (("ENG-3", {"pr": "12"}),),
-            "tested dependency": (("ENG-4", {}), ("ENG-5", {"dependsOn": "ENG-4"})),
-            "high row": (("ENG-6", {"risk": "high"}),),
+            "two rows": ((("ENG-1", {}), ("ENG-2", {})),
+                         [f"h1 ENG-1 {why} 2 tested rows", f"h2 ENG-2 {why} 2 tested rows"]),
+            "pr value": ((("ENG-3", {"pr": "12"}),), [f"h1 ENG-3 {why} has PR #12"]),
+            "tested dependency": ((("ENG-8", {}), ("ENG-9", {"dependsOn": "ENG-8"})),
+                                  [f"h1 ENG-8 {why} 2 tested rows", f"h2 ENG-9 {why} 2 tested rows"]),
+            "in_review dependency": ((("ENG-4", {"status": "in_review", "pr": "12"}),
+                                      ("ENG-5", {"dependsOn": "ENG-4"})),
+                                     [f"h1 ENG-5 {why} dependency ENG-4 not integrated"]),
+            "high row": ((("ENG-6", {"risk": "high"}),), [f"h1 ENG-6 {why} simplify: run"]),
         }
-        for name, rows in cases.items():
+        for name, (rows, expected) in cases.items():
             with self.subTest(name):
-                if name == "pr value":
+                if "pr" in rows[0][1]:
                     self.checkpoint2({"openPRs": {"12": {"headSha": "abc"}}})
                 for rid, cells in rows:
-                    self.make_tested(rid, **cells)
+                    if cells.get("status"):
+                        self.built_row(rid, **cells)
+                    else:
+                        self.make_tested(rid, **cells)
                 self.run_driver()
-                lines = self.handoff()
-                self.assertEqual(len(lines), len(rows), lines)
-                for rid, _ in rows:
-                    self.assertEqual(self.get(rid)["status"], "tested")
-                    self.assertTrue(any(re.match(rf"^h\d {rid} state - - - Batch gate not fast path: ", ln)
-                                        for ln in lines), lines)
+                self.assertEqual(self.handoff(), expected)
+                for rid, cells in rows:
+                    self.assertEqual(self.get(rid)["status"], cells.get("status", "tested"))
                 self.assertEqual(self.calls("suite") + self.calls("tech-lead"), [])
                 self.retire(*[rid for rid, _ in rows])
 
