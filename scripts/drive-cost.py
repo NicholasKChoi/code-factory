@@ -3,7 +3,7 @@
 
 Usage: drive-cost.py <PROJECT_DIR> [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--transcripts DIR]
 
-Window: the logs <PROJECT_DIR>/reports/drive-YYYYMMDD-HHMM.md whose name date is in [since, until],
+Window: the logs <PROJECT_DIR>/reports/drive-YYYYMMDD-HHMMSS[_NN].md (or the older drive-YYYYMMDD-HHMM.md) whose name date is in [since, until],
 both ends inclusive; other file names are ignored. Default since: none (the first log onward);
 default until: today's local date. --transcripts defaults to ${CLAUDE_CONFIG_DIR:-~/.claude}/projects.
 
@@ -68,7 +68,7 @@ import os
 import re
 import sys
 
-LOG_NAME = re.compile(r"^drive-(\d{4})(\d\d)(\d\d)-\d{4}\.md$")
+LOG_NAME = re.compile(r"^drive-(\d{4})(\d\d)(\d\d)-\d{4}(?:\d\d(?:_\d\d)?)?\.md$")
 LOG_LINE = re.compile(r"^\d\d:\d\d (pass \d+|discovery):")
 AGENT_LINE = re.compile(r"^\d\d:\d\d agent: (\S+) (\S+) ")
 SESSION_FIELD = re.compile(r"\bsession=(\S+)")

@@ -49,7 +49,7 @@ TASK_ORDER = ("draft spec_ready ready in_progress needs_review reviewed tested i
               "integrated needs_spec rework bounced blocked superseded discarded").split()
 QUESTION_MAX = 100
 OPEN_LINES_MAX = 10
-DRIVE_LOG = re.compile(r"^drive-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)\.md$")
+DRIVE_LOG = re.compile(r"^drive-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(?:\d\d(?:_\d\d)?)?\.md$")
 
 
 class Failed(Exception):

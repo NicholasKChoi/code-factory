@@ -543,6 +543,24 @@ class StatusTest(ControlCase):
         self.assertNotEqual(by_mtime, "drive-20261118-1000.md")
         self.assertEqual(self.line("Last drive:"), "Last drive: 2026-11-18 10:00, running or interrupted (2 passes so far)")
 
+    def test_last_drive_reads_seconds_and_suffixed_names_newest_by_name(self):
+        orders = [
+            ("minute then seconds in one minute", ["20261118-0900", "20261118-090030"], 1, "09:00"),
+            ("seconds then minute in one minute", ["20261118-090030", "20261118-0900"], 0, "09:00"),
+            ("suffix follows its plain name", ["20261118-090030_01", "20261118-090030"], 0, "09:00"),
+            ("two-digit counter order", ["20261118-090030_10", "20261118-090030_02", "20261118-090030"], 0, "09:00"),
+            ("next minute wins over a suffix", ["20261118-090059_01", "20261118-0901"], 1, "09:01"),
+        ]
+        for name, stamps, newest, when in orders:
+            with self.subTest(name):
+                for i, stamp in enumerate(stamps):
+                    if i == newest:
+                        self.write_log(stamp, "09:00 pass 1: ok", "09:00 pass 2: ok", "09:09 ended")
+                    else:
+                        self.write_log(stamp, "09:00 pass 1: ok")
+                self.assertEqual(self.line("Last drive:"), f"Last drive: 2026-11-18 {when}, 2 passes, drained, cost $-")
+                shutil.rmtree(os.path.join(self.s.project, "reports"))
+
     def test_last_drive_finished_outcome_and_cost(self):
         cases = [
             ("stopped reason", ["09:01 stopped: pass failed (x); answers wait", "09:02 total cost: 1.42"],

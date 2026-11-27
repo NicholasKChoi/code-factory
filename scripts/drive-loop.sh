@@ -15,7 +15,7 @@
 #      below 100000, or a value that is not a decimal integer of at most 18 significant digits,
 #      exits 2 before any lock is taken),
 #      CLAUDE_BIN (default claude). Each pass is logged to <PROJECT_DIR>/reports/drive-<time>.md
-#      with its cost, the running total of pass costs (USD, 4 decimal places at most), and
+#      (<time> is YYYYMMDD-HHMMSS, plus _NN when that name is taken) with its cost, the running total of pass costs (USD, 4 decimal places at most), and
 #      `context=<peak|->`, the largest top-level context (input plus cache tokens) in its stream; the
 #      log ends with the loop total.
 # Every session starts in run_claude, without the loop's lock descriptor: with --plugin-dir when
@@ -138,7 +138,20 @@ $from_answer && phase "waiting ${CODE_FACTORY_DRIVE_DEBOUNCE:-60}s for more answ
 $from_answer && sleep "${CODE_FACTORY_DRIVE_DEBOUNCE:-60}"
 
 mkdir -p "$project/reports"
-log=$project/reports/drive-$(date +%Y%m%d-%H%M).md
+# Created with a no-clobber redirect so a second loop starting in the same second never writes into
+# this one's log. A taken name gets a two-digit counter suffix: "_" sorts after "." so the suffixed
+# names follow the plain one in counter order, and before the next second's name.
+stamp=$(date +%Y%m%d-%H%M%S)
+log=$project/reports/drive-$stamp.md
+suffix=0
+until ( set -C; : > "$log" ) 2>/dev/null; do
+  suffix=$((suffix + 1))
+  if (( suffix > 99 )); then
+    echo "drive-loop.sh: no free log name for $stamp under $project/reports" >&2
+    exit 1
+  fi
+  log=$(printf '%s/reports/drive-%s_%02d.md' "$project" "$stamp" "$suffix")
+done
 # A pass changed something when the graph, the board, the milestone step record, the backlog, a
 # ticket, an RCA, a saved stale PR body, or the discovery schedule moved.
 fingerprint() {
