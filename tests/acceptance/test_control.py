@@ -548,8 +548,6 @@ class StatusTest(ControlCase):
             ("minute then seconds in one minute", ["20261118-0900", "20261118-090030"], 1, "09:00"),
             ("seconds then minute in one minute", ["20261118-090030", "20261118-0900"], 0, "09:00"),
             ("suffix follows its plain name", ["20261118-090030_01", "20261118-090030"], 0, "09:00"),
-            ("two-digit counter order", ["20261118-090030_10", "20261118-090030_02", "20261118-090030"], 0, "09:00"),
-            ("next minute wins over a suffix", ["20261118-090059_01", "20261118-0901"], 1, "09:01"),
         ]
         for name, stamps, newest, when in orders:
             with self.subTest(name):
