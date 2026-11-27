@@ -303,11 +303,9 @@ class DriveLoopTest(unittest.TestCase):
             code, lines, out = self.drive(s, [UNCHANGED], STUB_PLUGINS="[]")
             self.assertEqual(code, 0)
             made.append(os.path.basename(out[-1]))
-            taken[made[-1]] = None
             for name, text in taken.items():
-                if text is not None and name != made[-1]:
-                    with open(os.path.join(reports, name)) as f:
-                        self.assertEqual(f.read(), text, name)
+                with open(os.path.join(reports, name)) as f:
+                    self.assertEqual(f.read(), text, name)
             with open(out[-1]) as f:
                 taken[made[-1]] = f.read()
             self.assertTrue(lines[0].startswith("# drive loop: "), lines)
