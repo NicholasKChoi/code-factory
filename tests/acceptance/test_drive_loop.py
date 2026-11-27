@@ -309,10 +309,10 @@ class DriveLoopTest(unittest.TestCase):
             with open(out[-1]) as f:
                 taken[made[-1]] = f.read()
             self.assertTrue(lines[0].startswith("# drive loop: "), lines)
-        self.assertEqual(made, ["drive-20261118-090000_01.md", "drive-20261118-090000_02.md"])
         later = "drive-20261118-090001.md"
         self.assertEqual(sorted([later, *made, "drive-20261118-090000.md", "drive-20261118-0859.md"]),
                          ["drive-20261118-0859.md", "drive-20261118-090000.md", *made, later])
+        self.assertEqual(made, ["drive-20261118-090000_01.md", "drive-20261118-090000_02.md"])
 
     def test_rerun_handoff_releases_output(self):
         s = Scratch()
