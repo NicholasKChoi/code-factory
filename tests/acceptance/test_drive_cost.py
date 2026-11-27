@@ -402,6 +402,18 @@ class DriveCostCase(unittest.TestCase):
                 self.assertEqual(done.returncode, 0, done.stderr)
                 self.assertIn("passes %d," % passes, done.stdout)
 
+    def test_seconds_and_suffixed_names_are_counted_and_malformed_ones_ignored(self):
+        counted = ["20261116-0000", "20261116-000000", "20261116-000000_01", "20261116-000000_10"]
+        ignored = ["20261116-0000_01", "20261116-000000_1", "20261116-000000_001", "20261116-00000"]
+        p = Project(self)
+        for stamp in counted:
+            p.log(stamp, log_line(1, "None", "-"))
+        for stamp in ignored:
+            p.log(stamp, log_line(1, "None", "-"))
+        done = p.run("--since", "2026-11-16", "--until", "2026-11-16")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("passes %d," % len(counted), done.stdout)
+
     def test_default_until_is_today(self):
         today = datetime.date.today()
         p = Project(self)

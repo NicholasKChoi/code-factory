@@ -392,10 +392,13 @@ say in a line or two what launched and what came back. The run log, not the chat
 
 ### Run log
 
-`run`, `drive`, and `babysit` keep a log at `$PROJECT_DIR/reports/run-$(date +%Y%m%d-%H%M).md`. At the
+`run`, `drive`, and `babysit` keep a log at `$PROJECT_DIR/reports/run-$(date +%Y%m%d-%H%M%S).md`. At the
 start of the mode, resume the most recently modified run log (`ls -t reports/run-*.md | head -1`) if
 it has no `ended` line (a `/clear` mid-drive); otherwise
-create one whose first lines are the mode, `questionBoard: <true|false>` from `PROJECT.md`, and the
+create one with a no-clobber redirect (`( set -C; : > "$LOG" )`), so a session that starts in the same
+second never writes into another session's log. When the name is taken, add a two-digit counter suffix
+(`run-<time>_01.md`, then `_02`), which sorts after the plain name and before the next second's. The log's
+first lines are the mode, `questionBoard: <true|false>` from `PROJECT.md`, and the
 starting status of every live row (`graph.sh list status`). Before any owner question, check that line:
 it survives `/clear` and context compaction. Append with `printf '%s ...\n' "$(date +%H:%M)" >> "$LOG"`, one line per event, as it happens. Every
 time in the log, and in its name, comes from `date` (local time) in the command that writes it, never

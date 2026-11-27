@@ -125,6 +125,12 @@ if os.path.exists(counter) and open(counter).read() == "1" and not os.path.exist
 os.execv(os.environ["REAL_FLOCK"], ["flock", *sys.argv[1:]])
 """
 
+# Stands in for date on the loop's PATH: the log-name format prints a constant second.
+FROZEN_DATE = """#!/usr/bin/env bash
+[[ $1 == +%Y%m%d-%H%M%S ]] && { echo 20261118-090000; exit 0; }
+exec /bin/date "$@"
+"""
+
 # The loop's lock renewer wakes every 20 s; a finished loop must close its output well before that.
 CAPTURE_TIMEOUT = 10
 
@@ -275,6 +281,38 @@ class DriveLoopTest(unittest.TestCase):
                 _, lines, _ = self.drive(s, steps)
                 self.assertEqual(os.path.exists(stale_body), after)
                 self.assertEqual(re.findall(r" pass \d+: .* changed=(\w+) ", "\n".join(lines)), changed)
+
+    def test_log_names_are_exclusive_and_sorted_under_a_frozen_clock(self):
+        s = Scratch()
+        self.addCleanup(s.cleanup)
+        shim = os.path.join(s.root, "bin", "date")
+        with open(shim, "w") as f:
+            f.write(FROZEN_DATE)
+        os.chmod(shim, os.stat(shim).st_mode | stat.S_IXUSR)
+        reports = os.path.join(s.project, "reports")
+        os.makedirs(reports, exist_ok=True)
+        taken = {}
+        for name in ("drive-20261118-090000.md", "drive-20261118-0859.md"):
+            taken[name] = "other session\n"
+            with open(os.path.join(reports, name), "w") as f:
+                f.write(taken[name])
+        made = []
+        for _ in range(2):
+            if os.path.exists(os.path.join(s.root, "counter")):
+                os.remove(os.path.join(s.root, "counter"))
+            code, lines, out = self.drive(s, [UNCHANGED], STUB_PLUGINS="[]")
+            self.assertEqual(code, 0)
+            made.append(os.path.basename(out[-1]))
+            for name, text in taken.items():
+                with open(os.path.join(reports, name)) as f:
+                    self.assertEqual(f.read(), text, name)
+            with open(out[-1]) as f:
+                taken[made[-1]] = f.read()
+            self.assertTrue(lines[0].startswith("# drive loop: "), lines)
+        later = "drive-20261118-090001.md"
+        self.assertEqual(sorted([later, *made, "drive-20261118-090000.md", "drive-20261118-0859.md"]),
+                         ["drive-20261118-0859.md", "drive-20261118-090000.md", *made, later])
+        self.assertEqual(made, ["drive-20261118-090000_01.md", "drive-20261118-090000_02.md"])
 
     def test_rerun_handoff_releases_output(self):
         s = Scratch()
