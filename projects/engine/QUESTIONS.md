@@ -64,4 +64,20 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q162
+next: Q163
+
+## Q162: File "state-dir-only docs go to a state commit" as a milestone?
+kind: decision
+options: A) Milestone: plan it as a workflow change, priority low | B) Standalone chore: just do it as one small ticket | C) Drop it: not worth the work
+recommendation: A: it changes manage.md docs intake and the docs agent's contract, a workflow change; B under-scopes it
+research: reports/triage-research-5.md
+priority: low
+thread: 1575780344458645574
+
+Why you: only you can say whether this is worth planning work; nothing waits on it.
+- Idea (GitHub issue #218): when a docs request only edits project notes outside the code repo, commit it directly instead of opening a ticket and PR. Saves a ticket and PR per such item.
+- It changes how the manager takes in docs requests and what the docs agent is allowed to do, so it is a workflow change, not a bug fix.
+- Recommendation: A, priority low. B is cheaper but under-scopes a contract change.
+- If you do not answer, it stays on the backlog untagged.
+
+### Answer
