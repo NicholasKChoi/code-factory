@@ -158,3 +158,7 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-158 | guide.md GATES row lists tree-record.sh | none | none | | low | | | eng-158-guide-gates-tree-record | 511c39b4a6afe0b04d32b6aafc5fdfd53a898778 | integrated | | 210 | tickets/ENG-158-guide-gates-tree-record.md |
 | ENG-159 | run-pass.py take_lock owner never a session id | none | none | | low | ENG-152 | | | | spec_ready | | | tickets/ENG-159-run-pass-take-lock-owner.md |
 | ENG-160 | run-pass.py test_parallel_cap counts concurrency, not wall-clock spans | none | none | | low | ENG-153 | | | | spec_ready | | | tickets/ENG-160-run-pass-parallel-cap-test-deterministic.md |
+| ENG-164 | Scratch files get a per-agent subdirectory | none | none | | low | | | | | spec_ready | | | tickets/ENG-164-scratch-file-per-agent-subdir.md |
+| ENG-162 | mutation-items.sh: one mutation row per test item | none | none | | standard | | | | | spec_ready | | | tickets/ENG-162-mutation-items-script.md |
+| ENG-163 | ticket-lint: review-only criteria warning | none | none | | standard | | | | | spec_ready | | | tickets/ENG-163-ticket-lint-review-only-criteria.md |
+| ENG-165 | Chore type mismatch rule in ticket and spec-gate | none | none | | standard | | | | | spec_ready | | | tickets/ENG-165-chore-type-mismatch.md |
