@@ -331,12 +331,10 @@ def collector_child(name, path, repo, ctx, wfd):
     status = {"ok": True}
     try:
         text = COLLECTORS[name](repo, ctx)
-    except Failed as e:
-        status = {"ok": False, "exit": e.code, "stderr": e.stderr}
-        text = "failed: exit %d\n%s" % (e.code, e.stderr)
     except Exception as e:
-        status = {"ok": False, "exit": 1, "stderr": "%s: %s\n" % (type(e).__name__, e)}
-        text = "failed: exit 1\n" + status["stderr"]
+        code, stderr = (e.code, e.stderr) if isinstance(e, Failed) else (1, "%s: %s\n" % (type(e).__name__, e))
+        status = {"ok": False, "exit": code, "stderr": stderr}
+        text = "failed: exit %d\n%s" % (code, stderr)
     with open(path, "w") as f:
         f.write(text)
     os.write(wfd, json.dumps(status).encode())

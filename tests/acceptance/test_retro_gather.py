@@ -138,7 +138,7 @@ class RetroCase(ScratchCase):
             self.append(rel, text)
             self.s.git("add", rel, cwd=self.f)
         self.s.git("commit", "-q", "--allow-empty", "-m", message, cwd=self.f)
-        return self.s.git("rev-parse", "HEAD", cwd=self.f)
+        return self.head()
 
     def head(self):
         return self.s.git("rev-parse", "HEAD", cwd=self.f)
