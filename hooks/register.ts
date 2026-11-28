@@ -2,7 +2,8 @@ import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
 // A dim label in the prompt footer's mode list for code-factory managers on this
-// session's repo: idle, or each running manager's mode, phase, and last update.
+// session's repo: each running manager's mode, phase, and last update; with none running, idle
+// while the question bot runs and disconnected while it does not.
 // Reads the locks scripts/lock.sh writes. Shown only in repos that have a code-factory state dir.
 // It also keeps this session's manager locks alive: lock.sh locks are leases, renewed on every poll
 // (in any repo, since /code-factory:init can create the state dir mid-session) and ended with the
@@ -19,6 +20,7 @@ type Lock = {
 
 const POLL_MS = 10_000
 const IDLE = '◇ factory: idle'
+const DISCONNECTED = '◇ factory: disconnected'
 const RUNNING = '◆ factory:'
 
 const label = atom({ plugin: 'code-factory', key: 'manager' } as const, null)
@@ -82,6 +84,16 @@ export const register: Register = on => {
       if (repo === undefined) return
       let text = IDLE
       try {
+        // No question bot process: nothing answers board questions or starts drives.
+        const bot = await $.process.run(['bash', `${root}/scripts/question-bot.sh`, 'status'], {
+          timeoutMs: 8000,
+        })
+        if (bot.exitCode === 0 && /^not running$/m.test(bot.stdout)) text = DISCONNECTED
+      } catch {
+        // keep idle: a failed check is not evidence the bot is down
+      }
+      const resting = text
+      try {
         const ran = await $.process.run(['bash', `${root}/scripts/lock.sh`, 'status'], {
           timeoutMs: 8000,
         })
@@ -100,7 +112,7 @@ export const register: Register = on => {
           text = `${RUNNING} ${each.join(', ')}`
         }
       } catch {
-        text = IDLE
+        text = resting
       }
       await update($, label, () => text)
     }

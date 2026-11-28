@@ -306,8 +306,10 @@ with `--force`.
 
 The plugin's hook (`hooks/register.ts`) adds a label to the prompt footer's mode list. It appears only
 in a repo that has a code-factory state dir, including one that `/code-factory:init` creates in the
-middle of a session. It reads `◇ factory: idle` when no manager of this repo runs, or `◆ factory:`
-followed by each running manager's slug, mode, phase, and age, for this repo only. It polls, so it
+middle of a session. It reads `◆ factory:` followed by each running manager's slug, mode, phase, and
+age, for this repo only. With no manager of this repo running it reads `◇ factory: idle` while the
+question bot process runs, and `◇ factory: disconnected` while none does (`question-bot.sh status`
+says `not running`), so nothing answers board questions or starts drives. It polls, so it
 follows changes without a command.
 
 The same hook renews this session's manager locks and ends them when the session ends. When the
