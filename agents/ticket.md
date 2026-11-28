@@ -122,9 +122,14 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
     before 1200 s), or say the test pins the value the engine returns once Scope's inputs are set and
     the implementer records it in the report. A literal that is an input or a design-doc constant is
     fine.
-  - A criterion is proven by a test, the build, the typecheck, or lint, never by a reviewer reading
-    the diff. A claim that code is absent becomes the behavior that would differ if it were present,
-    with a test that fails then.
+  - A criterion on runnable code (a script, a migration, bot code, a hook, anything a test can
+    execute) is proven by a test, the build, the typecheck, or lint, never by a reviewer reading the
+    diff. A claim that such code is absent becomes the behavior that would differ if it were present,
+    with a test that fails then. A criterion on text no test can run (an agent, command, or pipeline
+    prompt, a doc, a template, a prose-only Bug's prose) keeps its review-checked form: a prose-only
+    Bug takes the input-scenario criterion of the Explore bullet, and a Docs ticket names each claim
+    review reads against the code. The carve-out does not cover logic the "Logic a reviewer would
+    have to check by eye" bullet moves into a script on a `high` ticket.
   - Exports, tests to edit, or files to touch are given as a rule ("every test that pins the
     response key list", "the module's exports plus the helpers it now needs"), not a closed list. A
     list in Scope may give examples, marked as such.
@@ -159,7 +164,7 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
   otherwise the rule decides it and the implementer's test pins what the code returns. Name the
   cases, not a full table of test rows. Do not dictate a test's setup or starting state: making the
   test able to fail is the implementer's job (common.md, Tests). On a `high` risk ticket "review
-  reads it" does not meet this rule, and the logic it covers is every entry tech-lead would write
+  reads it" does not meet this rule for logic in text no test can run, and the logic it covers is every entry tech-lead would write
   under Review focus (`${CLAUDE_PLUGIN_ROOT}/agents/tech-lead.md` "Merge risk and review focus"),
   not only the examples above. When that logic would live in text no test can run (a prompt, a
   config, a doc), Scope puts the decision in code the text calls (a script, with its arguments,

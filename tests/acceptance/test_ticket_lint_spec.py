@@ -51,6 +51,10 @@ class SpecLintTest(ScratchCase):
                               capture_output=True, text=True, timeout=60)
         return done.returncode, done.stdout
 
+    def criterion_line(self, text):
+        with open(os.path.join(self.tickets, "T-001-title.md")) as f:
+            return [i for i, l in enumerate(f, 1) if l.strip() == f"- [ ] {text}"][0]
+
     def test_bug_without_docs_line_warns_and_other_types_do_not(self):
         code, out = self.lint(typ="Bug", context="c")
         self.assertEqual(code, 0)
@@ -143,9 +147,10 @@ class SpecLintTest(ScratchCase):
                      "reviewer confirms the flag is gone", "review checks the wiring", "REVIEW READS the helper",
                      "absence shown by reading the diff", "shown By Reading The Code"):
             with self.subTest(text=text):
-                code, out = self.lint(criteria=f"- [ ] {text}\n- [ ] a test covers it")
+                code, out = self.lint(criteria=f"- [ ] a test covers it\n- [ ] {text}")
                 self.assertEqual(code, 0)
                 self.assertEqual(out.count("warning: review-only"), 1, out)
+                self.assertIn(f"T-001-title.md:{self.criterion_line(text)}: warning: review-only", out)
 
     def test_review_mention_without_review_proof_does_not_warn(self):
         for text in ("the report records a mutation and review rejects a missing record",

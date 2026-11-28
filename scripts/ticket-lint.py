@@ -31,8 +31,10 @@ code at <ref> (e.g. origin/main) in the git repo <code repo>:
   code-search    warning: an acceptance criterion proves something by searching a code file
                  (grep, rg, search); searches are only for doc and comment wording.
   review-only    warning: an acceptance criterion says a reviewer reading proves it ("checked by
-                 review", "reviewer confirms/checks/reads", "by reading the diff/code"); name a test,
-                 the build, or the typecheck that fails instead.
+                 review", "review confirms/checks/reads", "reviewer confirms/checks/reads", "by
+                 reading the diff", "by reading the code"); a criterion on runnable code names a
+                 test, the build, the typecheck, or lint that fails instead, and one on text no
+                 test can run (a prompt, a doc, a prose-only Bug's prose) may keep it.
   open-question  warning: Open questions is not `none`; confirm none decides main-path behavior.
   docs           error (Type: Bug): a backticked token on the Context's `Docs:` line that names a file
                  is not at <ref>; headings, tokens with spaces, and extension-less tokens are skipped.
@@ -285,8 +287,10 @@ def spec_checks(path, lines, fields, rep, graph, spec):
             rep(path, n, "code-search", "criterion searches a code file; prove it with a test or the "
                 "typecheck (searches are for doc wording)", warn=True)
         if re.search(r"(?i)\b(checked by review|review(er)? (confirms|checks|reads)|by reading the (diff|code))\b", l):
-            rep(path, n, "review-only", "criterion is proven only by a reviewer reading; name a test, the "
-                "build, or the typecheck that fails", warn=True)
+            rep(path, n, "review-only", "criterion is proven only by a reviewer reading; for runnable code "
+                "name a test, the build, the typecheck, or lint that fails; a criterion on text no test "
+                "can run (a prompt, a doc, a prose-only Bug's prose) may keep its review-checked form",
+                warn=True)
     first, oq = section(lines, "Open questions")
     if first is not None and "\n".join(oq).strip().lower() not in ("none", "none."):
         rep(path, first - 1, "open-question", "Open questions is not none; confirm none decides "

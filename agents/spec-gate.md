@@ -41,7 +41,12 @@ judge under the item it names.
 1. **Grounded scope.** Every file or function the scope names exists, or the ticket says it is new.
    Spot-check by reading them.
 2. **Testable criteria.** Each acceptance criterion has an observable outcome a test or reviewer can
-   confirm. Flag vague ones and propose a rewrite. Each search, diff, or test criterion holds in the
+   confirm. A criterion on runnable code (a script, a migration, bot code, a hook, anything a test
+   can execute) is met by a test, the build, the typecheck, or lint; one that only a reviewer reading
+   the diff can meet is a gap at every risk, and a claim that such code is absent is rewritten as the
+   behavior a test sees when it is present. A criterion on text no test can run (a prompt, a doc, a
+   template, a prose-only Bug's prose) may be reviewer-confirmed. Flag vague ones and propose a
+   rewrite. Each search, diff, or test criterion holds in the
    end state Scope requires; one that forbids what Scope adds or keeps is a gap. A search criterion
    over code, including one that asserts code is removed, is a gap: removal is proven by a test or
    the typecheck, and a search is only for doc and comment wording (ticket agent, Write).
