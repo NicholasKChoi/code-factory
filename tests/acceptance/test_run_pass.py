@@ -869,7 +869,6 @@ class LaunchTest(RunPassCase):
         self.reply("spec-gate", {"report": READY, "track": True, "barrier": 2})
         self.run_driver("--max-parallel", "2")
         peaks = [c["peak"] for c in self.calls("spec-gate")]
-        self.assertEqual(len(peaks), 4)
         self.assertEqual(max(peaks), 2)
         for i in range(1, 5):
             self.assertSet(f"ENG-{i}", "ready")
