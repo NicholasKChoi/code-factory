@@ -64,4 +64,54 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q167
+next: Q170
+
+## Q167: Backlog: let the owner stop a running drive from Discord? Yes: milestone, you answer one open choice
+kind: decision
+blocks: backlog
+options: A) Standalone bug: a defect fix | B) Standalone chore: no visible change | C) Debug: cause unknown | D) Milestone: stop from Discord, one design pass first | E) Docs only: write up the terminal way | F) Drop: stopping a drive stays terminal-only
+recommendation: D: it adds a new Discord command and has a design choice (stop after pass vs kill)
+research: ../../discovery/milestone-2026-11-28-3.md
+priority: standard
+thread: 1576352630777708664
+
+You decide whether this is worth a milestone; nothing else waits on it.
+- Today Discord has only /bug, /chore, /docs, /drive, /status. The only way to stop a running drive is a terminal.
+- A "stop after the current pass" request already exists but only a terminal session can send it.
+- Devin and Cursor both let you stop a run from chat.
+- Open choice for the design, if you pick D: stop after the current pass (safe, can take a while) or kill now (immediate, may leave a half-done pass).
+
+### Answer
+
+## Q168: Backlog: let the owner run design and other terminal-only handoffs from the phone? Yes: milestone
+kind: decision
+blocks: backlog
+options: A) Standalone bug: a defect fix | B) Standalone chore: no visible change | C) Debug: cause unknown | D) Milestone: phone path via Claude Code Remote Control, one design pass first | E) Docs only: describe Remote Control in the guide, no wiring | F) Drop: design stays at the terminal
+recommendation: D: milestone design stalls until you reach the machine; Remote Control could remove that, but is untried here
+research: ../../discovery/milestone-2026-11-28-3.md
+priority: standard
+thread: 1576352634099605584
+
+You decide whether the phone path is worth building; milestone design and other handoffs wait on it.
+- This project asks design questions in chat, so a drive stops before design and tells you to run a command at the terminal.
+- Claude Code Remote Control can start that session from the phone app and forward the questions there, with a push when one waits.
+- No doc or command mentions Remote Control today. E is the cheap first step if you want to try it before building.
+- The design would decide whether the bot's service also keeps a Remote Control server running.
+
+### Answer
+
+## Q169: Backlog: show what waits on the owner in the prompt footer? Yes: milestone, low priority
+kind: decision
+blocks: backlog
+options: A) Standalone bug: a defect fix | B) Standalone chore: no visible change | C) Debug: cause unknown | D) Milestone: footer shows a stopped drive and open questions, one design pass first | E) Docs | F) Drop: the footer keeps saying idle
+recommendation: D: a failed drive and open questions both read idle today; low priority, can ride with the cost-in-footer item
+research: ../../discovery/milestone-2026-11-28-3.md
+priority: low
+thread: 1576352636570050630
+
+You decide whether this is worth a milestone; nothing else waits on it.
+- Today the footer says "idle" whenever no session holds the lock. A drive that stopped on a failure and five open board questions both look the same.
+- This is separate from the backlog item that adds session cost to the footer (that one adds numbers; this one adds "what waits on you"). Both change the same hook file, so one milestone could carry both.
+- Devin shows a working / blocked / done chip; this is the same idea at the terminal.
+
+### Answer
