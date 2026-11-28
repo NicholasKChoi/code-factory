@@ -57,3 +57,23 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-11-27 (review)
+
+Findings (reports/ENG-166-review-4.md, tip f8d7923; review passed no earlier gate):
+- tests/acceptance/test_pr.py:171-202,209-224: assertions with no failing break of their own in the implementer report.
+- scripts/pr.sh:31-32: header sentence overstates the guarantee.
+
+Required fixes:
+- [ ] Run and record one break per uncovered assertion, resetting pr.sh between breaks, or delete the assertion. Use review-4 breaks (a) to (g) (pr.sh path `$slug`->`$repo`; drop `--repo`; swap the two assertions of test_failed_read_sends_no_patch so the patches()==[] check runs first, plus a stderr-line break for the tuple; empty-read-as-failed; empty-read exits 0 without PATCH; inverted prefix check; footer grep moved after the read). Add the recorded before/after values to the implementer report.
+- [ ] pr.sh header: replace the sentence with exactly: "A failed read, a failed check, or a failed PATCH prints one line `failed: <why>`, and the first two send no PATCH, so a failed read never sends the footer as the whole body." (text)
+
+## Rework 2 - 2026-11-27 (review)
+
+Findings (reports/ENG-166-review-6.md, tip e266f9c; Rework 1 fixes confirmed in):
+- tests/acceptance/test_pr.py:175: `sent_body() == TEXT + FOOTER` in test_keeps_the_text_above_the_marker_and_replaces_the_block has no failing break of its own.
+- tests/acceptance/test_pr.py:181-189,209-214: three tests differ only in input and expected value.
+
+Required fixes:
+- [x] Record the break that sets `at = 0` at scripts/pr.sh:148 (prefix check skipped, exit stays 0, sent body goes from TEXT + FOOTER to FOOTER) and show it fails line 175.
+- [x] Fold test_no_marker_appends_the_footer, test_marker_twice_replaces_from_the_first and test_marker_is_plain_text_not_a_pattern into one subTest table in the style of test_bad_footer_file_is_a_usage_error_without_gh; then re-record one break per row (no-marker `at = 0` or newline strip, `rfind`, `re.search`, plus break (f) for `returncode == 0`).

@@ -20,5 +20,5 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-162 | mutation-items.sh: one mutation row per test item | none | none | | standard | | | eng-162-mutation-items-script | 5ac258559de69060eab909b9aaa4700c294c1694 | in_review | 2 | 227 | tickets/ENG-162-mutation-items-script.md |
 | ENG-163 | ticket-lint: review-only criteria warning | none | none | | standard | | | eng-163-lint-review-only-criteria | a0f3cbcccebaaa1d92217f55211fe3c10e34cec4 | integrated | | 225 | tickets/ENG-163-ticket-lint-review-only-criteria.md |
 | ENG-165 | Chore type mismatch rule in ticket and spec-gate | none | none | | standard | | | eng-165-chore-type-mismatch | 7ccb92aac4cf6b9996c75d4e5c40271d64086ce8 | in_review | | 228 | tickets/ENG-165-chore-type-mismatch.md |
-| ENG-166 | rebase footer repair keeps the PR body | none | none | scripts | standard | | | | | spec_ready | | | tickets/ENG-166-rebase-footer-keeps-pr-body.md |
-| ENG-167 | Rebased PR restarts babysitting | none | none | commands | high | ENG-166 | | | | needs_spec | | | tickets/ENG-167-rebased-pr-restarts-babysitting.md |
+| ENG-166 | rebase footer repair keeps the PR body | none | none | scripts | standard | | | eng-166-rebase-footer-keeps-pr-body | ab86c279e7ea99d1da01dd77db6b5389a2ad6bb8 | tested | 2 | | tickets/ENG-166-rebase-footer-keeps-pr-body.md |
+| ENG-167 | Rebased PR restarts babysitting | none | none | commands | high | ENG-166 | | | | spec_ready | | | tickets/ENG-167-rebased-pr-restarts-babysitting.md |
