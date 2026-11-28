@@ -69,7 +69,8 @@ in a drive) when a required one is left pending.
 ### Flow
 
 Boxes in orange need you at a terminal; blue ones reach you on Discord; the rest run headless, in
-fresh `claude -p` passes that `scripts/drive-loop.sh` starts.
+the passes `scripts/drive-loop.sh` starts: fresh `claude -p` sessions, or, for a `run` pick under
+`passDriver: script`, the pass driver `scripts/run-pass.py` (Answering questions from Discord).
 
 ```mermaid
 flowchart TD
@@ -138,15 +139,15 @@ Paths are from the plugin root. A command or pipeline file is followed by the ag
 | `RETRO` | `pipelines/retro.md`, `agents/retro.md` | `retro-gather.sh` (runs `pr-comments.sh` and `drive-cost.py`), `drive-cost.py` |
 | `SLASH` | `bot/slash.py` | `control.py` (`file`, `drive`, `status`); `/code-factory:file` and `/code-factory:drive` (`commands/file.md`, `commands/drive.md`) call it from a session |
 | `BOARD`, `CRON`, `HAND` | the bot, `bot/run.py` (modules below); a handoff is a board item the manager files (`commands/manage.md`, Mode `drive`, Handoffs) | `question-bot.sh` starts the bot |
-| `LOOP` | `drive-loop.sh`, which starts each `claude -p` pass of `commands/manage.md` | `lock.sh`, `next.sh`, `pass-context.sh`, `discovery.sh` (`due`, at loop start) |
+| `LOOP` | `drive-loop.sh`, which starts each `claude -p` pass of `commands/manage.md`, or, for a `run` pick under `passDriver: script` outside `--lean`, runs `run-pass.py` (the pass driver) with no manager session | `lock.sh`, `next.sh`, `pass-context.sh`, `discovery.sh` (`due`, at loop start), `run-pass.py`, which calls `graph.sh`, `next.sh`, `lock.sh`, `checkout.sh`, `verdict.py`, `ticket-lint.py`, `code-repo.sh`, `batch-risk.sh`, `ci-wait.sh`, `stale-body.sh`, and `push.sh` (the state branch); the manager retires its handoff with `driver-handoff.py` |
 | `NEXT` | `commands/manage.md` (Mode `next`) | `next.sh`, which runs `discovery.sh due` outside a drive-loop session |
 | `DISC` | `pipelines/discovery.md`, `agents/discovery.md` | `discovery.sh` (`due`, `record`, `uncovered`) |
 | `TRI` | `commands/manage.md` (Backlog intake, Triage) | none |
 | `SA` | `pipelines/standalone.md` and `pipelines/docs.md`: `agents/ticket.md` writes the ticket | `ticket-lint.py`, `checkout.sh` |
 | `DBG` | `pipelines/debug.md`, `agents/debugger.md` | `checkout.sh`, `push.sh` |
 | `MS` | `pipelines/milestone.md`: `agents/designer.md`, `agents/planner.md`, `agents/ticket.md` | `ticket-lint.py`, `checkout.sh` |
-| `GATES` | `agents/spec-gate.md`, `agents/implementer.md` (`agents/docs.md` for a Docs ticket), `agents/review.md`, `agents/acceptance-test.md` | `checkout.sh`, `ticket-lint.py` and `code-repo.sh` (spec-gate), `tree-record.sh` (implementer and acceptance-test: prints the work tree's uncommitted status and a content hash, taken before and after a mutation check so the two compare), `mutation-items.sh` (implementer and review: prints one `file:line kind text` line per test, table row, or assertion a work tree adds or changes against a base, which the implementer's mutation record matches row for row), `run.sh` and `serve.sh` (below) |
-| `BATCH` | the `/simplify` skill, `agents/suite.md`, `agents/tech-lead.md` (`commands/manage.md`, Batch gate) | `batch-risk.sh`, `simplify-proof.sh`, `checkout.sh`, `graph.sh` |
+| `GATES` | `agents/spec-gate.md`, `agents/implementer.md` (`agents/docs.md` for a Docs ticket), `agents/review.md`, `agents/acceptance-test.md` | `checkout.sh`, `ticket-lint.py` and `code-repo.sh` (spec-gate), `tree-record.sh` (implementer and acceptance-test: prints the work tree's uncommitted status and a content hash, taken before and after a mutation check so the two compare), `mutation-items.sh` (implementer and review: prints one `file:line kind text` line per test, table row, or assertion a work tree adds or changes against a base, which the implementer's mutation record matches row for row), `verdict.py` (each gate agent's check of its report's verdict block before it returns), `run.sh` and `serve.sh` (below) |
+| `BATCH` | the `/simplify` skill, `agents/suite.md`, `agents/tech-lead.md` (`commands/manage.md`, Batch gate) | `batch-risk.sh`, `simplify-proof.sh`, `checkout.sh`, `graph.sh`, `verdict.py` (suite's and tech-lead's verdict block check) |
 | `PR` | `agents/tech-lead.md` opens the PRs; `agents/babysitter.md`, `commands/manage.md` (Rebases, for a stack and for a standalone PR that fell behind the base; Auto-merge), and `agents/rebase.md` (when `rebase.sh` stops on a stack conflict or base mismatch, and for PR bookkeeping after an auto-merge) keep them green, rebased, and merged | `pr.sh` (opens draft PRs, writes bodies, and repairs the stack footer below the marker with `footer`), `push.sh`, `rebase.sh`, `babysit-start.sh` (decides the babysitting start after a Rebases run), `ci-wait.sh`, `checks-evidence.sh`, `merge.sh` (which runs `merge-message.sh`), `stale-body.sh`, `pull-main.sh` |
 
 Every script is `scripts/<name>` (`.sh` unless named `.py`). The manager also calls `fold-knowledge.sh`
@@ -448,10 +449,10 @@ question. Once the cause is confirmed it writes the fix ticket from the RCA.
 
 To keep a project moving without a terminal, add `driveOnAnswer: true`. Each answer, and each bot start, then starts
 `scripts/drive-loop.sh` (a boot start waits the same one-minute debounce before its first pass), which
-runs fresh headless Sonnet `drive once` passes until one changes
-nothing (manage.md, Fresh-session loop). Each pass loads only code-factory and Claude Code's builtin
-plugins: no MCP servers or claude.ai connectors, and every other plugin disabled for that session. A
-pass also stops at a context
+runs passes until one changes nothing (manage.md, Fresh-session loop): fresh headless Sonnet `drive
+once` sessions, or the pass driver below for `run` picks under `passDriver: script`. Each pass session, and each agent session the driver starts, loads only
+code-factory and Claude Code's builtin plugins: no MCP servers or claude.ai connectors, and every other
+plugin disabled for that session. A session pass also stops at a context
 cap, `120000` tokens by default (`CODE_FACTORY_DRIVE_CONTEXT_CAP`, `0` turns it off): before each
 new unit of work it checks its context, and once over the cap it ends cleanly at that checkpoint and
 the next pass resumes from the files. Such a pass counts as changed, and two in a row that change
@@ -470,12 +471,34 @@ a milestone closes (retro), after merging the open standalone and docs PRs that 
 auto-merge. It loads the plugin it ships in with `--plugin-dir` when code-factory
 is not installed, so no wrapper is needed. A failed pass stops the loop and is logged in
 `reports/drive-<time>.md`, which records each pass's cost, its context peak, and a `cap:` line for a
-pass that ended at the cap, then the loop total. A pass runs its agents
+pass that ended at the cap, then the loop total; a driver pass adds an `agent:` line per agent
+session before its pass line. A pass runs its agents
 in the foreground; a pass that still ends with an agent running in the background (which `claude -p`
 kills about 10 minutes after the pass ends) gets an `issue:` line with the unfinished count and the
 agents' descriptions, and when the pass otherwise succeeded the loop runs the next pass at once,
 within its pass cap. You can also start it by
 hand: `scripts/drive-loop.sh <state dir>/projects/<slug>`.
+
+The pass driver is opt-in: `REPO.md` `passDriver` is `session` by default, so every pass is a `drive
+once` session. With `passDriver: script`, a pass of a loop without `--lean` whose pick is `run` runs
+`scripts/run-pass.py`, which makes no model call of its own and launches each agent as its own
+headless session. Its prescan first checks for anything off the fast path (a handoff file left
+over, an answered board item not yet routed, a backlog item that needs intake, a base branch that
+moved, an un-drafted PR, a blocked or bounced row, a cap or re-spec threshold, a milestone step, an
+open stale-body file); any of them sends the pass to a `drive once` session before the driver
+changes anything. Otherwise it runs the gates in stage groups, up to 4 launches at once: the spec
+check (spec-gate, or the lint for a `low` ticket, and a re-spec when every gap is the factory's to
+fix), the implementer, review and acceptance-test (writing the Rework section itself on a bounce),
+and a Batch gate only for a single new `tested` row that does not stack and needs no simplify (suite, tech-lead, and the
+CI wait when babysitting is on). It reads each agent's verdict from the block its report ends with,
+sets the graph rows, writes the run log, commits the state, and builds the headline from the moves.
+Anything it cannot route (an owner gap, a BLOCKER, a failed launch, a CI wait that did not end green, a PR to auto-merge)
+goes to `reports/driver-handoff.md`, one line each, and the pass falls back to a `drive once`
+session in the same pass number. That session routes each line at load as if the agent had just
+returned (manage.md, Driver handoff) and retires it with `scripts/driver-handoff.py`. A driver that
+hits the usage limit takes the loop's usage-limit wait, as a session does. `scripts/drive-cost.py`
+charges each `agent:` line's session to that agent and ticket, so a driver pass adds no manager
+cost.
 
 For a cheap unattended drive, add `--lean` (`scripts/drive-loop.sh --lean <state dir>/projects/<slug>`),
 so each pass runs as `drive once lean`. A trailing `lean` also works on `manage next`, `run`, and
