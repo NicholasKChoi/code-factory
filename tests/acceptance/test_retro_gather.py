@@ -52,6 +52,38 @@ fi
 exec "$real" "$@"
 '''
 
+# Loaded as sitecustomize into the script's python only (it pops its env var, so no process the
+# script starts inherits it): logs each fork, killpg, and reap the script makes, in order.
+REAP_LOG_HOOK = r'''import os
+_log = os.environ.pop("RG_REAP_LOG", None)
+if _log:
+    _main = os.getpid()
+    _fork, _killpg, _waitpid = os.fork, os.killpg, os.waitpid
+
+    def _note(kind, pid):
+        if os.getpid() == _main:
+            with open(_log, "a") as f:
+                f.write("%s %d\n" % (kind, pid))
+
+    def fork():
+        pid = _fork()
+        if pid:
+            _note("fork", pid)
+        return pid
+
+    def killpg(pid, sig):
+        _note("kill", pid)
+        return _killpg(pid, sig)
+
+    def waitpid(pid, options):
+        r = _waitpid(pid, options)
+        if r[0]:
+            _note("reap", r[0])
+        return r
+
+    os.fork, os.killpg, os.waitpid = fork, killpg, waitpid
+'''
+
 
 def section(n, marker):
     return f"\n## Rework {n} - 2026-11-01\n\n- {marker}\n"
@@ -510,6 +542,63 @@ class InterruptTest(RetroCase):
         while any(alive(p) for p in pids) and time.time() < deadline:
             time.sleep(0.05)
         self.assertEqual([p for p in pids if alive(p)], [])
+
+
+class ReapTest(RetroCase):
+    """A reaped pid can be reused by an unrelated process, so no collector's group is killed after
+    its reap."""
+
+    def setUp(self):
+        super().setUp()
+        hook = os.path.join(self.s.root, "reap-hook")
+        self.write(os.path.join(hook, "sitecustomize.py"), REAP_LOG_HOOK)
+        self.log = os.path.join(self.d, "reap-log")
+        self.s.env["PYTHONPATH"] = os.pathsep.join(filter(None, (hook, self.s.env.get("PYTHONPATH"))))
+        self.s.env["RG_REAP_LOG"] = self.log
+
+    def events(self):
+        if not os.path.exists(self.log):
+            return []
+        return [(kind, int(pid)) for kind, pid in map(str.split, self.read(self.log).splitlines())]
+
+    def kills_after_reap(self):
+        reaped, late = set(), []
+        for kind, pid in self.events():
+            if kind == "reap":
+                reaped.add(pid)
+            elif kind == "kill" and pid in reaped:
+                late.append(pid)
+        return late
+
+    def test_each_collector_group_is_killed_before_its_reap(self):
+        self.ok_gather()
+        forks = {pid for kind, pid in self.events() if kind == "fork"}
+        self.assertEqual(len(forks), 7)
+        self.assertEqual({pid for kind, pid in self.events() if kind == "kill"}, forks)
+        self.assertEqual(self.kills_after_reap(), [])
+
+    def test_term_kills_no_reaped_collector(self):
+        self.write(os.path.join(self.d, "gh-hook.sh"), "exec sleep 60\n")
+        self.write(os.path.join(self.d, "cost-hook.py"), "time.sleep(60)\n")
+        proc = subprocess.Popen(["bash", os.path.join(self.plugin, "retro-gather.sh"), "gather",
+                                 self.f, self.s.project, os.path.join(self.s.root, "bundle-reap")],
+                                cwd=self.s.code, env=self.s.env, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True, start_new_session=True)
+        self.addCleanup(lambda: proc.poll() is None and os.killpg(proc.pid, signal.SIGKILL))
+
+        def reaped_collectors():
+            events = self.events()
+            forks = {pid for kind, pid in events if kind == "fork"}
+            return [pid for kind, pid in events if kind == "reap" and pid in forks]
+
+        deadline = time.time() + TIMEOUT
+        while not reaped_collectors() and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertNotEqual(reaped_collectors(), [])
+        proc.send_signal(signal.SIGTERM)
+        out, err = proc.communicate(timeout=TIMEOUT)
+        self.assertEqual(proc.returncode, 4, out + err)
+        self.assertEqual(self.kills_after_reap(), [])
 
 
 class LabelsTest(RetroCase):

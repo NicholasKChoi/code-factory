@@ -48,7 +48,7 @@
 #     since-sha <full SHA>|none             the effective since-sha, after the flags
 #     source <name> ok <file>               one line per source, in the order listed above
 #     source <name> failed <file> exit=<n> stderr=<last stderr line, or none>
-#   Exit codes (non-zero ones print the reason on stderr and write no manifest):
+#   Exit codes (non-zero ones print the reason on stderr and write no manifest; on any of them the caller writes no retro and reports the exit and the reason):
 #     0  pin taken and manifest written, failed sources included; the caller reads the manifest first
 #        and treats a failed source as missing evidence
 #     1  window-start error (bad checkpoint form, bad --since-date, a since-sha that does not resolve
@@ -66,7 +66,7 @@
 #   It does not commit. Stdout: `recorded lastRun=<YYYY-MM-DD> sha=<pin>`.
 #   Exit codes: 0 written; 1 no manifest in the bundle, a manifest without a valid pin, a checkpoint
 #   that is not a JSON object, or a `retro` value that is not an object, with checkpoint.json left
-#   unchanged (the caller tells the owner the window did not advance); 2 usage error; 4 interrupted.
+#   unchanged; 2 usage error; 4 interrupted. On every non-zero exit the caller still commits the Apply stage's edits and tells the owner the reason and that the window did not advance.
 set -euo pipefail
 
 scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -361,6 +361,7 @@ def kill_group(pid):
 def run_collectors(bundle, repo, ctx):
     children = {}
     results = {}
+    reaped = set()
     try:
         for name, fname in SOURCES:
             rfd, wfd = os.pipe()
@@ -389,8 +390,13 @@ def run_collectors(bundle, repo, ctx):
             chunks = []
             while chunk := os.read(rfd, 65536):
                 chunks.append(chunk)
-            _, wstatus = os.waitpid(pid, 0)
+            # A reaped pid can be reused, so its group is killed before the reap, and the reap is
+            # recorded with signals blocked so the interrupt path never kills a reaped pid.
+            old = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT, signal.SIGTERM})
             kill_group(pid)
+            _, wstatus = os.waitpid(pid, 0)
+            reaped.add(pid)
+            signal.pthread_sigmask(signal.SIG_SETMASK, old)
             try:
                 results[name] = json.loads(b"".join(chunks).decode())
             except ValueError:
@@ -400,14 +406,14 @@ def run_collectors(bundle, repo, ctx):
     except Interrupted:
         signal.signal(signal.SIGINT, signal.SIG_IGN)
         signal.signal(signal.SIGTERM, signal.SIG_IGN)
-        for pid, _ in children.values():
+        live = [pid for pid, _ in children.values() if pid not in reaped]
+        for pid in live:
             kill_group(pid)
-        for name, (pid, _) in children.items():
-            if name not in results:
-                try:
-                    os.waitpid(pid, 0)
-                except ChildProcessError:
-                    pass
+        for pid in live:
+            try:
+                os.waitpid(pid, 0)
+            except ChildProcessError:
+                pass
         die(4, "interrupted; collectors stopped, no manifest written")
 
 

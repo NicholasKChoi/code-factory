@@ -68,7 +68,7 @@ rebased PRs above it, and after a `direct` Rebases run, is denied, so nothing st
 without the `drive-cost.py` rule an interactive retro's cost call stops for the owner's approval;
 without the `run-pass.py` rule an interactive call of the pass driver stops for the owner's approval;
 without the `retro-gather.sh` rule the retro agent's `gather` call and the retro pipeline's `record`
-call are denied.
+call each stop for the owner's approval.
 - A live manager lock whose `repo` is this repo: name its project, mode, and phase, and stop; a
   migration under a running manager can lose its writes. Go on only when the owner says it is gone.
 
