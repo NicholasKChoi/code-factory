@@ -222,3 +222,24 @@ class FooterTest(PrCase):
         os.remove(self.footer)
         self.assertEqual(self.footer_run().returncode, 2)
         self.assertEqual(self.gh_calls(), [])
+
+    def test_argument_errors_are_usage_errors_without_gh(self):
+        self.gh_pr(TEXT)
+        self.write_footer(FOOTER + "<!--  -->\n")
+        rows = (
+            ("non-numeric pr", ("footer", REPO, "x7", MARKER, self.footer)),
+            ("zero pr", ("footer", REPO, "0", MARKER, self.footer)),
+            ("empty marker", ("footer", REPO, "57", "", self.footer)),
+            ("missing footer argument", ("footer", REPO, "57", MARKER)),
+        )
+        for case, argv in rows:
+            with self.subTest(case=case):
+                self.assertEqual(self.s.run(self.script, *argv).returncode, 2)
+        self.assertEqual(self.gh_calls(), [])
+
+    def test_non_ascii_text_above_the_marker_is_kept_byte_for_byte(self):
+        text = "## Résumé\n日本語 ☃ — ok\r\nline two\n\n"
+        self.gh_pr(text + f"<!-- {MARKER} -->\nStack: #9\n")
+        self.assertEqual(self.footer_run().returncode, 0)
+        with open(self.sent, "rb") as f:
+            self.assertEqual(f.read(), (text + FOOTER).encode())
