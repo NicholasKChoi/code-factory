@@ -578,8 +578,8 @@ class ReapTest(RetroCase):
         self.assertEqual(self.kills_after_reap(), [])
 
     def test_term_kills_no_reaped_collector(self):
-        self.write(os.path.join(self.d, "gh-hook.sh"), "exec sleep 60\n")
-        self.write(os.path.join(self.d, "cost-hook.py"), "time.sleep(60)\n")
+        self.write(os.path.join(self.d, "gh-hook.sh"), f"exec sleep {3 * TIMEOUT}\n")
+        self.write(os.path.join(self.d, "cost-hook.py"), f"time.sleep({3 * TIMEOUT})\n")
         proc = subprocess.Popen(["bash", os.path.join(self.plugin, "retro-gather.sh"), "gather",
                                  self.f, self.s.project, os.path.join(self.s.root, "bundle-reap")],
                                 cwd=self.s.code, env=self.s.env, stdout=subprocess.PIPE,
