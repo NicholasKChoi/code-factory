@@ -96,6 +96,6 @@ Findings:
 - `scripts/mutation-items.sh:42` (used at `:123`): `ESCAPED` omits the backtick, so `\`` inside a JS/TS template literal closes it early; later items are dropped and lines inside the literal are reported (probe: `a \` b` literal drops a real `expect(2);`).
 
 Required fixes:
-- [ ] Replace `ESCAPED` with a per-language escape set (js: backtick, `"`, `'`; py: triple quotes, `"`, `'`; go: `"`, `'`; sh: `"`, `'`, backtick) and test the quote against it at `:123`.
-- [ ] Add a `RECOGNIZED` row `("js escaped backtick in template literal", "s.test.ts", "const s = `a \\` b\nexpect(1);\n`;\nexpect(2);\n", [(4, "assertion")])`; it must fail when the backtick is removed from the JS escape set.
-- [ ] Record that break in the implementer's mutation table against the new row.
+- [x] Replace `ESCAPED` with a per-language escape set (js: backtick, `"`, `'`; py: triple quotes, `"`, `'`; go: `"`, `'`; sh: `"`, `'`, backtick) and test the quote against it at `:123`.
+- [x] Add a `RECOGNIZED` row `("js escaped backtick in template literal", "s.test.ts", "const s = `a \\` b\nexpect(1);\n`;\nexpect(2);\n", [(4, "assertion")])`; it must fail when the backtick is removed from the JS escape set.
+- [x] Record that break in the implementer's mutation table against the new row.
