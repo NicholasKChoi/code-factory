@@ -48,10 +48,26 @@ def row():
 
 start = time.time()
 status = row().get("status")
+
+def running():
+    return len([f for f in os.listdir(d) if f.startswith("running-")])
+
+peak = None
+if e.get("track"):
+    open(os.path.join(d, "running-" + rid), "w").close()
+    peak = running()
 if e.get("barrier"):
     open(os.path.join(d, "arrive-" + rid), "w").close()
-    while len([f for f in os.listdir(d) if f.startswith("arrive-")]) < e["barrier"]:
+    give_up = time.time() + 30
+    while len([f for f in os.listdir(d) if f.startswith("arrive-")]) < e["barrier"] and time.time() < give_up:
         time.sleep(0.05)
+if e.get("track"):
+    # Stay registered until another launch joins, so a driver that ignores its cap shows the overlap.
+    give_up = time.time() + 2
+    while running() <= e["barrier"] and time.time() < give_up:
+        time.sleep(0.05)
+    peak = max(peak, running())
+    os.remove(os.path.join(d, "running-" + rid))
 time.sleep(e.get("sleep", 0))
 tip = ""
 if e.get("commit"):
@@ -68,7 +84,7 @@ if e.get("report") is not None:
         f.write(e["report"].replace("{tip}", tip).replace("{branchTip}", row().get("branchTip", "")))
 rec = {"agent": agent, "id": rid, "model": model, "argv": argv, "attempt": attempt, "status": status,
        "start": start, "end": time.time(), "report": report, "cwd": os.getcwd(), "ran": ran,
-       "drive_pass": os.environ.get("CODE_FACTORY_DRIVE_PASS"), "prompt": prompt}
+       "drive_pass": os.environ.get("CODE_FACTORY_DRIVE_PASS"), "prompt": prompt, "peak": peak}
 with open(os.path.join(d, "log.jsonl"), "a") as f:
     f.write(json.dumps(rec) + "\n")
 print(json.dumps({"result": e.get("result", "done"), "session_id": "s-%s-%d" % (key.replace(" ", "-"), attempt),
@@ -850,12 +866,10 @@ class LaunchTest(RunPassCase):
     def test_parallel_cap(self):
         for i in range(1, 5):
             self.row(f"ENG-{i}", status="draft")
-        self.reply("spec-gate", {"report": READY, "sleep": 1})
+        self.reply("spec-gate", {"report": READY, "track": True, "barrier": 2})
         self.run_driver("--max-parallel", "2")
-        spans = [(c["start"], c["end"]) for c in self.calls("spec-gate")]
-        self.assertEqual(len(spans), 4)
-        for t, _ in spans:
-            self.assertLessEqual(sum(1 for s, e in spans if s <= t < e), 2)
+        peaks = [c["peak"] for c in self.calls("spec-gate")]
+        self.assertEqual(max(peaks), 2)
         for i in range(1, 5):
             self.assertSet(f"ENG-{i}", "ready")
 
