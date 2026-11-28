@@ -74,9 +74,11 @@ recommendation: D: needs a new REPO.md field, a migration, and a design choice
 research: ../../discovery/standalone-2026-11-28-1.md
 priority: standard
 thread: 1576364287121690849
+answered: 2026-11-28T22:48Z discord
 
 You decide how to fix this; nothing else waits on it.
 - Auto-merge with requireChecks can merge a PR whose CI never started: ci-wait.sh only watches checks that exist, so a Vercel-only check counted as passed.
 - A real fix needs a new REPO.md field (autoMerge.requiredChecks) and a migration, plus a design call on what 'required' means.
 
 ### Answer
+This is specifically about GitHub required checks. Idk if we want to tie that into the plugin. Do some research and figure it out

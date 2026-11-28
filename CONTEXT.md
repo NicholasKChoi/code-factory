@@ -31,7 +31,7 @@ Data flows through files in the per-repo state dir (a clone of the `code-factory
 - TASK-GRAPH.md row schema and statuses, edited only through `scripts/graph.sh`.
 - `checkpoint.json` (`openPRs`, with `openPRs.<PR>.headSha` and `rerunTally`; `retro`, `milestone`) and `discovery.json` (per scanner `at`, `sha`, `marks`).
 - Manager lock files written by `scripts/lock.sh`.
-- Each agent's verdict words (READY, NEEDS_SPEC, APPROVE, REQUEST CHANGES, BLOCKER, ...).
+- Each gate agent's `## Verdict` block (rules in `references/common.md` Reports, self-check `scripts/verdict.py`, words and keys in each gate agent's Report section).
 
 ## Design docs
 
