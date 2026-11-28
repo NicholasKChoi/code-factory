@@ -852,8 +852,8 @@ Send a task to `needs_spec` instead of rework when any of these hold:
 
 - a gate (tech-lead included) returns `verdict: NEEDS_SPEC`, acceptance-test returns
   `verdict: SPEC_GAP` (any failure classified spec-gap), or the suite's `fail:` line for the task
-  is `spec-gap`; the findings are the report's `## Spec gaps` lines (for the suite, its failure
-  list);
+  is `spec-gap`; the findings are the report's `## Spec gaps` lines (for the suite, that task's
+  failures in its failure list, of every class);
 - the implementer reports `verdict: needs_spec`;
 - `reworkCount` reaches `respecThreshold` and two reworks cite the same criterion or come from two
   different gates;
@@ -1791,8 +1791,8 @@ Change nothing.
   Reports) is rerun once with the same inputs; log an `issue:`. If the rerun also has no report,
   stop that step and put it under Needs you. For the eight agents that write a verdict block
   (spec-gate, ticket, implementer, docs, review, acceptance-test, suite, tech-lead), also run
-  `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/verdict.py <agent> <report>` alone in its own Bash call
-  on the report: an exit 3 (unparsed, common.md Reports) is handled like a missing report, rerun
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verdict.py" <agent> <report>` alone in its own Bash call
+  (Plugin script calls, Call shape) on the report: an exit 3 (unparsed, common.md Reports) is handled like a missing report, rerun
   once as above; an exit 2 or a failed call goes under Needs you with its message. Every other
   agent keeps only the missing-output rule.
 - Agents verify their own claims; you verify agent claims that drive a state change (a SHA exists:

@@ -302,8 +302,9 @@ ending in `[owner]`, `[mechanical]`, or no tag, with the meanings spec-gate's Re
 A report holds `## Required fixes` or `## Spec gaps`, never both.
 
 **Self-check**: after writing the report and before returning, run
-`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/verdict.py <agent> <report path>` alone in its own Bash call,
-`<agent>` being the agent name your Report section gives.
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verdict.py" <agent> <report path>` alone in its own Bash call,
+`<agent>` being the agent name your Report section gives. That is the Call shape `commands/manage.md`
+Plugin script calls states, the only shape the allow rules match.
 
 - Exit 0: return.
 - Exit 3: fix the report for the reason on stderr and run it again, until it exits 0.
