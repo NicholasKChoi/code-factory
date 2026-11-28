@@ -511,7 +511,7 @@ class InterruptTest(RetroCase):
 
 class LabelsTest(RetroCase):
     def test_lessons_with_retire_when_and_sections_from_every_project(self):
-        lessons = ("<!-- - <the rule>\n     Retire when: <the merge> -->\n\n"
+        lessons = ("<!-- Each entry:\n- <the rule>\n  Retire when: <the merge> -->\n\n"
                    "- RETIRING rule\n  Why: x\n  Retire when: y lands.\n\n"
                    "- KEPT rule\n  Why: x\n  Paths: scripts/**\n")
         self.commit("work", {"LESSONS.md": lessons, T: section(1, "IN-TEST"),
@@ -525,8 +525,9 @@ class LabelsTest(RetroCase):
         for slug, path, marker in (("test", "projects/test/tickets/ENG-1-a.md", "IN-TEST"),
                                    ("other", "projects/other/tickets/OTH-2-b.md", "IN-OTHER")):
             with self.subTest(slug):
-                header = next(ln for ln in tickets.splitlines() if ln.startswith(f"=== {slug} {path} "))
-                body = tickets.split(header, 1)[1].split("\n=== ", 1)[0]
+                headers = [ln for ln in tickets.splitlines() if ln.startswith(f"=== {slug} {path} ")]
+                self.assertEqual(len(headers), 1, tickets)
+                body = tickets.split(headers[0], 1)[1].split("\n=== ", 1)[0]
                 self.assertIn(marker, body)
 
 
