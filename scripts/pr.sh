@@ -29,7 +29,8 @@
 #   body has no marker; an empty body gives the footer alone), checks the file it will send still
 #   begins with the old text above the marker, and PATCHes it as `-F body=@<file>`. Prints
 #   `footer #<pr> rewritten`. A failed read, a failed check, or a failed PATCH prints one line
-#   `failed: <why>`, and the first two send no PATCH, so a footer is never sent as the whole body.
+#   `failed: <why>`, and the first two send no PATCH, so a failed read never sends the footer as the
+#   whole body.
 #   <footer-file> must contain `<!-- <marker> -->`, which an empty file does not.
 # Exit 0: done. 1: the gh call failed (create, or footer's read or PATCH), a ticket could not be read
 #   (title/create/body), or footer's check failed (one stdout line `failed: <why>`; for a read or

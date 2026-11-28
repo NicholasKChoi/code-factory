@@ -191,8 +191,8 @@ class FooterTest(PrCase):
     def test_failed_read_sends_no_patch(self):
         self.gh_pr(TEXT, view_code=1)
         done = self.footer_run()
-        self.assertEqual((done.returncode, done.stdout.strip()), (1, "failed: gh pr view: view boom"))
         self.assertEqual(self.patches(), [])
+        self.assertEqual((done.returncode, done.stdout.strip()), (1, "failed: gh pr view: view boom"))
 
     def test_empty_body_read_sends_the_footer_alone(self):
         self.gh_pr("")
