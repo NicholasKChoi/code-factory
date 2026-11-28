@@ -150,7 +150,6 @@ in a venv; the sandbox lacks `python3-venv`).
   file, a field, a verdict) and check every statement of it agrees, including what one agent returns
   and what the manager expects back. A contradiction anywhere is a finding, even in a file the diff
   did not touch.
-- `CHANGELOG.md` `## Unreleased` has an entry.
 
 ### Engine prompts
 

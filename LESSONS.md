@@ -17,11 +17,6 @@
   Paths: scripts/**, commands/**, agents/**, pipelines/**
   Retire when: tests/acceptance/test_allow_coverage.py lands (drop the allow clause; keep the rest).
 
-- On every pass, rework and text rework included, reread the branch's whole `CHANGELOG.md` `## Unreleased` entry against the whole branch diff, not only this pass's change, and correct any clause the branch no longer does or does not state.
-  Why: ENG-030, ENG-049, ENG-054 Rework 2 (entry stale after a rework changed the rule); ENG-032, ENG-042 Rework 1 (entry claimed more than the diff).
-  Paths: CHANGELOG.md
-  Retire when: the CHANGELOG is generated from per-change fragment files or PR titles.
-
 - An acceptance test does not rest on git behavior that varies by version (auto-gc and maintenance thresholds, which refs a fetch or clone creates, default branch name, advice or error wording). Force the condition with config the test sets, or observe our own command (exit code, a trace2 event, the refs it is told to write), and assert the control condition before the case.
   Why: ENG-005 Rework 2 and ENG-050 Rework 2 each passed locally on git 2.43 and failed on the CI runner.
   Paths: tests/acceptance/**

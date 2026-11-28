@@ -137,7 +137,6 @@ files and design/M4.md Owner decisions, not from today's code):
    the fallback to a session, the handoff the manager routes, and the `agent:` cost lines. The Files-behind-the-boxes `GATES` and
    `BATCH` rows' script column also gains the new `verdict.py` (ENG-150 has every gate agent run it). Behavior
    only, no measured costs.
-9. **`CHANGELOG.md`** `## Unreleased` entry.
 
 Existing tests: the search of the unit and acceptance tests for `driver-handoff`, `allow.sh` rule lists, the
 Rework section form, `Fresh-session`, `guide.md`, and manage.md Load state found no test that pins them
@@ -199,7 +198,6 @@ flowchart TD
 - [ ] manage.md Driver handoff states: when it runs (`run`, and each `drive` pass before its pick, after the run log opens), what each `list` and `done` exit and a denied call do, the routing of each of the five kinds (a batch line routed once, a batch tech-lead `return` routing only rows still `tested`, an `error` line as the rerun already made), `done` called per kind as item 3 says (`return`/`error` after the state change and before any launch; `state`/`ci`/`auto-merge` first, with the reason a lost line is recovered by the open-PR passes and Auto-merge's own preconditions), and the deletion landing in the state commit. (respec 1)
 - [ ] manage.md Rework in place states that the manager adds no Findings to, and does not redo the Acceptance criteria edits of, a Rework `run-pass.py` wrote, and the `templates/ticket.md` history comment names the driver-written body. (respec 1)
 - [ ] manage.md Mode `drive` intro, Fresh-session loop, and Mode `status`, and `docs/guide.md` (Flow intro, `LOOP` row, drive-loop paragraph), describe the `passDriver: script` behavior of items 7 and 8; no statement in `docs/guide.md` or manage.md says every drive-loop pass is a `drive once` session without the `passDriver` condition.
-- [ ] `CHANGELOG.md` `## Unreleased` has an entry covering the script, the Driver handoff, and the guide. (respec 1)
 - [ ] No INVARIANTS.md regressions: every statement of the handoff routing agrees across `agents/`, `commands/`, `pipelines/`, `references/`; no new path opens, un-drafts, or merges a PR outside tech-lead and Auto-merge; plugin files are named `${CLAUDE_PLUGIN_ROOT}/...`. (respec 1)
 
 ## Open questions

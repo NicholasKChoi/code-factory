@@ -65,15 +65,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q167
-
-## Q166: #232 not auto-merged: CI still pending
-kind: handoff
-blocks: ENG-169 (run-pass.py run log name: seconds, no-clobber, _NN suffix)
-options: A) Done | B) Not now
-recommendation: B: the next pass retries on its own
-priority: low
-thread: 1576300129109942314
-
-PR #232 (ENG-169, run-pass.py run log name) is open as a draft, all gates passed, merge risk low. CI was still pending after the 300s wait, so it was not auto-merged. The next pass re-checks it and merges it if checks pass. Nothing is needed unless CI fails.
-
-### Answer
