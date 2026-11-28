@@ -457,7 +457,10 @@ new unit of work it checks its context, and once over the cap it ends cleanly at
 the next pass resumes from the files. Such a pass counts as changed, and two in a row that change
 nothing stop the loop. When `scripts/next.sh` prints `pick: wait` (only your answers
 can move the project), or `pick: drained` in a `--lean` loop, the loop ends before the pass and
-starts no claude session, so an idle start costs nothing. Before its first pass the loop runs any
+starts no claude session, so an idle start costs nothing. An open standalone or docs PR whose
+auto-merge decline a retry can change (checks still pending, a failed merge, an unmerged PR below,
+or a risk, gate, or stale-body decline after a new push) makes it print `pick: merge` instead, and
+that pass retries the merge before it goes on. Before its first pass the loop runs any
 due discovery scanners once, in one `manage discover` session; a loop of another project of the
 same repo that already holds the repo's discovery lock makes it skip them. The loop also ends before its next pass when an interactive session is waiting for
 the manager lock (`lock.sh acquire --wait`), without restarting for an answer queued meanwhile; that
@@ -467,7 +470,7 @@ board. When the last milestone has closed and its retro has run, a `(milestone)`
 the next one: the pass writes its `MILESTONES.md` section and files its exit criteria for your
 confirmation. It stops when
 a milestone closes (retro), after merging the open standalone and docs PRs that qualify for
-auto-merge. It loads the plugin it ships in with `--plugin-dir` when code-factory
+auto-merge; before that, a `merge` pick retries such PRs whenever their decline can change. It loads the plugin it ships in with `--plugin-dir` when code-factory
 is not installed, so no wrapper is needed. A failed pass stops the loop and is logged in
 `reports/drive-<time>.md`, which records each pass's cost, its context peak, and a `cap:` line for a
 pass that ended at the cap, then the loop total. A pass runs its agents
@@ -483,8 +486,8 @@ so each pass runs as `drive once lean`. A trailing `lean` also works on `manage 
 debugger, or retro runs), and `standard` and `high` rows and tickets. It lists each deferral under
 Needs you as Deferred (lean). A lean drive ends as drained, starting no session, when nothing a lean pass can do remains: no
 low-risk work, no `(standalone bug)`, `(standalone chore)`, or `(docs)` item in BACKLOG.md, no due
-discovery scanner (outside a drive loop), no answered board item, no open PR, and no untagged backlog
-item while the board has a free slot (manage.md, Lean).
+discovery scanner (outside a drive loop), no answered board item, no open PR, no PR due a merge retry,
+and no untagged backlog item while the board has a free slot (manage.md, Lean).
 
 `bot/fake.py` runs the same sync loop in a terminal,
 with no Discord.

@@ -1,0 +1,82 @@
+"""Reads Auto-merge decline lines from a project's run logs and makes the two decisions on them
+(manage.md, Auto-merge, Decline line). Stdlib only. Imported by merge.sh decline and next.sh, never
+run as a command; each caller puts this directory on sys.path first.
+
+latest(project, pr) -> Decline(cls, head) or None
+  Reads <project>/reports/run-*.md in name order, lines in file order. A line holding
+  `needs-you: #<pr> not auto-merged:` sets the latest decline; a later line holding
+  `resolved: PR #<pr> <file> (merged)` or `(closed)` clears it (None). `cls` is the first token after
+  `not auto-merged:` when it is one of CLASSES, else "" (unreadable). `head` is the 7 to 40 lowercase
+  hex digits of a ` head <hex>` that ends the right-stripped line, else None; hex elsewhere in the
+  line (`head moved from <a> to <b>`) never counts.
+
+carried_head(text) -> the head a line ending in `text` would carry, or None (the rule above).
+
+prints(latest, cls, head) -> whether a new decline of `cls` (head: hex or None) is logged.
+  True when latest is None, its class differs, or its class is unreadable. For the same class:
+  NON_FINAL classes never print; FINAL classes print when `head` is given and the latest decline
+  carries no head or one that is not the same commit as `head`.
+
+fires(latest, recorded) -> whether the PR needs an Auto-merge retry (recorded: the checkpoint
+  head, or None). True when the latest class is in RETRYABLE, or is FINAL with a carried head and a
+  recorded head that is not the same commit. False otherwise, including for no latest decline, an
+  unreadable class, `checks-failed`, and `no-head`.
+
+Two heads are the same commit when one is a prefix of the other.
+"""
+import glob
+import os
+import re
+from collections import namedtuple
+
+CLASSES = ("risk", "gate", "stale-body", "stack", "no-head", "checks-pending", "checks-failed",
+           "merge-failed")
+FINAL = frozenset({"risk", "gate", "stale-body"})
+NON_FINAL = frozenset(CLASSES) - FINAL
+RETRYABLE = frozenset({"checks-pending", "merge-failed", "stack"})
+HEX = re.compile(r"[0-9a-f]{7,40}")
+CARRIED = re.compile(r" head ([0-9a-f]{7,40})$")
+
+Decline = namedtuple("Decline", "cls head")
+
+
+def carried_head(text):
+    m = CARRIED.search(text.rstrip())
+    return m.group(1) if m else None
+
+
+def latest(project, pr):
+    decline = re.compile(r"needs-you: #%s not auto-merged:(.*)" % re.escape(pr))
+    resolved = re.compile(r"resolved: PR #%s \S+ \((merged|closed)\)" % re.escape(pr))
+    found = None
+    for path in sorted(glob.glob(os.path.join(project, "reports", "run-*.md"))):
+        with open(path, errors="replace") as f:
+            for line in f:
+                if resolved.search(line):
+                    found = None
+                elif m := decline.search(line):
+                    tokens = m.group(1).split()
+                    cls = tokens[0] if tokens and tokens[0] in CLASSES else ""
+                    found = Decline(cls, carried_head(line))
+    return found
+
+
+def same_commit(a, b):
+    return a.startswith(b) or b.startswith(a)
+
+
+def prints(last, cls, head):
+    if last is None or last.cls != cls:
+        return True
+    if cls in NON_FINAL:
+        return False
+    return bool(head) and (last.head is None or not same_commit(head, last.head))
+
+
+def fires(last, recorded):
+    if last is None:
+        return False
+    if last.cls in RETRYABLE:
+        return True
+    return (last.cls in FINAL and last.head is not None and recorded is not None
+            and not same_commit(last.head, recorded))

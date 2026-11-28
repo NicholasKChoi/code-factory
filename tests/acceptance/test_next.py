@@ -5,19 +5,28 @@ import shlex
 import shutil
 import time
 
-from fixture import ScratchCase
+from fixture import PLUGIN_ROOT, ScratchCase
+
+A = "a1b2c3d" + "4" * 33
+B = "b" * 40
+C = "c" * 40
+LOG = "run-20261128-090000.md"
+
+
+def scanners_off(factory):
+    path = os.path.join(factory, "REPO.md")
+    with open(path) as f:
+        text = f.read()
+    for scanner in ("docs", "standalone", "milestone"):
+        text = re.sub(rf'(?m)^(  {scanner}:)\s*\S+', r'\1 ""', text, count=1)
+    with open(path, "w") as f:
+        f.write(text)
 
 
 class NextTest(ScratchCase):
     def setUp(self):
         super().setUp()
-        path = os.path.join(self.s.factory, "REPO.md")
-        with open(path) as f:
-            text = f.read()
-        for scanner in ("docs", "standalone", "milestone"):
-            text = re.sub(rf'(?m)^(  {scanner}:)\s*\S+', r'\1 ""', text, count=1)
-        with open(path, "w") as f:
-            f.write(text)
+        scanners_off(self.s.factory)
 
     def pick(self, env=None):
         done = self.s.run("scripts/next.sh", self.s.project, env=env)
@@ -472,3 +481,289 @@ class NextTest(ScratchCase):
     def test_missing_project_exits_1_and_non_directory_exits_2(self):
         self.assertEqual(self.s.run("scripts/next.sh").returncode, 1)
         self.assertEqual(self.s.run("scripts/next.sh", os.path.join(self.s.project, "nope")).returncode, 2)
+
+
+class MergePickTest(ScratchCase):
+    """The merge rule: an open standalone PR whose latest Auto-merge decline can change on a retry."""
+
+    def setUp(self):
+        super().setUp()
+        scanners_off(self.s.factory)
+        self.risk("high")
+
+    pick = NextTest.pick
+    lean = NextTest.lean
+    write = NextTest.write
+    backlog = NextTest.backlog
+    checkpoint = NextTest.checkpoint
+    board = NextTest.board
+    s_board_open = NextTest.s_board_open
+
+    def repo_md(self, edit):
+        path = os.path.join(self.s.factory, "REPO.md")
+        with open(path) as f:
+            text = f.read()
+        self.write(path, edit(text))
+
+    def risk(self, value):
+        self.repo_md(lambda text: re.sub(r"(?m)^(  maxMergeRisk:).*$", lambda m: m.group(1) + " " + value,
+                                         text, count=1))
+
+    def log(self, *lines, name=LOG):
+        os.makedirs(os.path.join(self.s.project, "reports"), exist_ok=True)
+        with open(os.path.join(self.s.project, "reports", name), "a") as f:
+            f.write("".join("09:%02d %s\n" % (i, line) for i, line in enumerate(lines)))
+
+    def declined(self, rest, pr="232"):
+        return "needs-you: #%s not auto-merged: %s" % (pr, rest)
+
+    def fresh(self):
+        for name in ("checkpoint.json", "QUESTIONS.md", os.path.join("reports", LOG)):
+            path = os.path.join(self.s.project, name)
+            if os.path.exists(path):
+                os.remove(path)
+        shutil.copy(os.path.join(PLUGIN_ROOT, "templates", "TASK-GRAPH.md"),
+                    os.path.join(self.s.project, "TASK-GRAPH.md"))
+
+    def candidate(self, line, pr="232", status="in_review", milestone="none", heads=None):
+        """A row with PR cell pr, one run-log line, and checkpoint openPRs heads (None: no checkpoint)."""
+        self.s.add_row(id="ENG-001", title="t", milestone=milestone, status=status, pr=pr)
+        if line:
+            self.log(*([line] if isinstance(line, str) else line))
+        if heads is not None:
+            self.checkpoint({"openPRs": heads})
+
+    def assert_merge(self, got, *prs):
+        self.assertEqual((got["pick"], got["forced"]), ("merge", "no"), got)
+        for pr in prs:
+            self.assertRegex(got["why"], r"#%s\b" % pr)
+
+    def test_retryable_and_new_head_declines_pick_merge(self):
+        # name, decline line, row status, openPRs value
+        rows = [
+            ("checks-pending", self.declined("checks-pending checks still pending"), "in_review", None),
+            ("merge-failed", self.declined("merge-failed gh pr merge: x"), "in_review", None),
+            ("stack", self.declined("stack #11 open"), "in_review", None),
+            ("awaiting_merge row", self.declined("checks-pending x"), "awaiting_merge", None),
+            ("risk at a new head", self.declined("risk medium > low head " + A), "in_review",
+             {"232": {"headSha": B}}),
+            ("gate at a new head", self.declined("gate x head " + A[:7]), "in_review", {"232": {"headSha": B}}),
+            ("stale-body at a new head", self.declined("stale-body head " + A), "in_review",
+             {"232": {"headSha": B[:7]}}),
+            ("retryable with openPRs not an object", self.declined("checks-pending x"), "in_review", ["232"]),
+            ("retryable with a malformed entry", self.declined("merge-failed x"), "in_review", {"232": "x"}),
+            ("retryable with a bad headSha", self.declined("stack x"), "in_review", {"232": {"headSha": 7}}),
+        ]
+        for name, line, status, heads in rows:
+            with self.subTest(name):
+                self.fresh()
+                self.candidate(line, status=status, heads=heads)
+                self.assert_merge(self.pick(), "232")
+
+    def test_declines_that_cannot_change_on_a_retry_keep_the_base_pick(self):
+        # name, decline line(s), row cells, openPRs value
+        rows = [
+            ("milestone row", self.declined("checks-pending x"), {"milestone": "M1"}, None),
+            ("integrated row", self.declined("checks-pending x"), {"status": "integrated"}, None),
+            ("pr cell with a #", self.declined("checks-pending x"), {"pr": "#232"}, None),
+            ("pr cell 0", self.declined("checks-pending x", pr="0"), {"pr": "0"}, None),
+            ("pr cell not a number", self.declined("checks-pending x", pr="23a"), {"pr": "23a"}, None),
+            ("final at the same head", self.declined("risk head " + A), {}, {"232": {"headSha": A}}),
+            ("final at the same head, carried abbreviated", self.declined("risk head " + A[:7]), {},
+             {"232": {"headSha": A}}),
+            ("final at the same head, recorded abbreviated", self.declined("gate head " + A), {},
+             {"232": {"headSha": A[:9]}}),
+            ("final with no carried head", self.declined("risk medium > low"), {}, {"232": {"headSha": B}}),
+            ("final, openPRs not an object", self.declined("risk head " + A), {}, [B]),
+            ("final, entry not an object", self.declined("gate head " + A), {}, {"232": B}),
+            ("final, headSha not a string", self.declined("risk head " + A), {}, {"232": {"headSha": 12345678}}),
+            ("final, headSha not hex", self.declined("risk head " + A), {}, {"232": {"headSha": "zzzzzzzz"}}),
+            ("final, headSha upper-case", self.declined("risk head " + A), {}, {"232": {"headSha": B.upper()}}),
+            ("final, headSha too short", self.declined("risk head " + A), {}, {"232": {"headSha": "bbbbbb"}}),
+            ("checks-failed", self.declined("checks-failed x head " + A), {}, {"232": {"headSha": B}}),
+            ("no-head", self.declined("no-head x head " + A), {}, {"232": {"headSha": B}}),
+            ("unreadable class", self.declined("flaky x head " + A), {}, {"232": {"headSha": B}}),
+            ("no decline line", None, {}, {"232": {"headSha": B}}),
+            ("another PR's decline", self.declined("checks-pending x", pr="2320"), {}, None),
+            ("resolved merged", [self.declined("checks-pending x"), "resolved: PR #232 ENG-001 (merged)"], {}, None),
+            ("resolved closed", [self.declined("stack x"), "resolved: PR #232 ENG-001 (closed)"], {}, None),
+            ("later non-firing class", [self.declined("checks-pending x"), self.declined("checks-failed y")],
+             {}, None),
+        ]
+        for name, line, cells, heads in rows:
+            with self.subTest(name):
+                self.fresh()
+                self.candidate(line, heads=heads, **cells)
+                got = self.pick()
+                self.assertEqual(got["pick"], "continue", got)
+                self.assertNotIn("then", got)
+
+    def test_max_merge_risk_reader(self):
+        def unset(text):
+            return text
+
+        def block(old, new):
+            return lambda text: text.replace(old, new, 1)
+        # name, REPO.md edit (None: no REPO.md), maxMergeRisk value (None: leave the edit's), expected
+        rows = [
+            ("REPO.md missing", None, None, "continue"),
+            ("no autoMerge block", block("\nautoMerge:", "\nmerging:"), "high", "continue"),
+            ("indented autoMerge line", block("\nautoMerge:", "\n  autoMerge:"), "high", "continue"),
+            ("no maxMergeRisk key", block("  maxMergeRisk:", "  maxRisk:"), "high", "continue"),
+            ("key under another block",
+             lambda text: block("\ndiscovery:", "\ndiscovery:\n  maxMergeRisk: high")(
+                 block("  maxMergeRisk:", "  maxRisk:")(text)), None, "continue"),
+            ("past the frontmatter",
+             lambda text: block("\n---\n", "\n---\nautoMerge:\n  maxMergeRisk: high\n")(
+                 block("\nautoMerge:", "\nmerging:")(text)), None, "continue"),
+            ("empty value", unset, "", "continue"),
+            ("quoted empty value", unset, '""', "continue"),
+            ("empty value with a comment", unset, "  # none", "continue"),
+            ("low", unset, "low", "merge"),
+            ("medium", unset, "medium", "merge"),
+            ("high", unset, "high", "merge"),
+            ("quoted low", unset, '"low"', "merge"),
+            ("single-quoted medium", unset, "'medium'", "merge"),
+            ("high with a comment", unset, "high   # the most", "merge"),
+            ("quoted high with a comment", unset, '"high" # x', "merge"),
+        ]
+        with open(os.path.join(self.s.factory, "REPO.md")) as f:
+            template = f.read()
+        for name, edit, value, want in rows:
+            with self.subTest(name):
+                self.fresh()
+                self.candidate(self.declined("checks-pending x"))
+                path = os.path.join(self.s.factory, "REPO.md")
+                if edit is None:
+                    os.remove(path)
+                else:
+                    self.write(path, edit(template))
+                    if value is not None:
+                        self.risk(value)
+                got = self.pick()
+                self.assertEqual(got["pick"], want, got)
+        self.write(os.path.join(self.s.factory, "REPO.md"), template)
+        self.risk("hgh")
+        done = self.s.run("scripts/next.sh", self.s.project)
+        self.assertEqual((done.returncode, done.stdout), (1, ""))
+        self.assertIn("hgh", done.stderr)
+        self.fresh()
+        self.assertEqual(self.pick()["pick"], "continue", "the value is read only when a candidate fires")
+
+    def test_earlier_picks_come_before_merge(self):
+        def tagged():
+            self.backlog("- (standalone chore) tidy\n")
+
+        def gate_row():
+            self.s.add_row(id="ENG-002", title="t", milestone="none", status="ready")
+
+        def due():
+            NextTest.scanner_on(self, "standalone")
+
+        def live_milestone():
+            self.checkpoint({"milestone": {"id": "M2", "step": "2 plan", "waiting": []}})
+
+        for name, setup, want in [("tagged item", tagged, ("run", "yes")), ("gate-eligible row", gate_row, ("run", "no")),
+                                  ("due scanner", due, ("discover", "yes")),
+                                  ("live milestone record", live_milestone, ("milestone M2", "no"))]:
+            with self.subTest(name):
+                self.fresh()
+                self.backlog("")
+                scanners_off(self.s.factory)
+                self.risk("high")
+                self.candidate(self.declined("checks-pending x"))
+                self.assertEqual(self.pick()["pick"], "merge", "the candidate fires on its own")
+                setup()
+                got = self.pick()
+                self.assertEqual((got["pick"], got["forced"]), want, got)
+                self.assertNotIn("then", got)
+
+    def test_then_is_the_pick_with_the_rule_off(self):
+        def blocked(extra=None):
+            def setup():
+                self.checkpoint({"milestone": {"id": "M2", "step": "1b design approval", "waiting": ["Q1", "Q2"]},
+                                 **(extra or {})})
+                self.s_board_open()
+            return setup
+
+        def blocked_live_row():
+            blocked()()
+            self.s.add_row(id="ENG-003", title="t", milestone="M1", status="reviewed")
+
+        def answered():
+            self.board(("Q1", True))
+
+        # name, form, setup, decline line, the pick with the rule off
+        rows = [
+            ("nothing else", "plain", lambda: None, "continue"),
+            ("blocked milestone, nothing else moving", "plain", blocked(), "wait"),
+            ("blocked milestone with open PRs", "plain", blocked({"openPRs": {"232": {"headSha": B}}}),
+             "milestone M2"),
+            ("blocked milestone with a live row", "plain", blocked_live_row, "milestone M2"),
+            ("lean with an answered item", "lean", answered, "run"),
+            ("lean with nothing else", "lean", lambda: None, "drained"),
+        ]
+        for name, form, setup, base in rows:
+            with self.subTest(name):
+                self.fresh()
+                self.risk("high")
+                self.candidate(self.declined("checks-pending x"))
+                setup()
+                run = self.lean if form == "lean" else self.pick
+                got = run()
+                self.assert_merge(got, "232")
+                self.risk("")
+                off = run()
+                self.assertNotIn("then", off)
+                self.assertEqual(off["pick"], base)
+                self.assertEqual(got["then"], off["pick"])
+
+    def test_why_names_every_firing_pr(self):
+        self.s.add_row(id="ENG-001", title="t", milestone="none", status="in_review", pr="224")
+        self.s.add_row(id="ENG-002", title="t", milestone="none", status="awaiting_merge", pr="228")
+        self.s.add_row(id="ENG-003", title="t", milestone="none", status="in_review", pr="227")
+        self.log(self.declined("checks-pending x", pr="224"), self.declined("merge-failed y", pr="228"),
+                 self.declined("checks-failed z", pr="227"))
+        got = self.pick()
+        self.assert_merge(got, "224", "228")
+        self.assertNotRegex(got["why"], r"#227\b")
+
+    def test_convergence_a_final_retry_at_a_new_head_stops_firing(self):
+        self.candidate(self.declined("risk medium > low head " + A), heads={"232": {"headSha": B}})
+        self.assert_merge(self.pick(), "232")
+        done = self.s.run("scripts/merge.sh", "decline", self.s.project, "232", "risk", "medium > low", B)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.splitlines(), [self.declined("risk medium > low head " + B)])
+        self.log(done.stdout.strip(), name="run-20261128-100000.md")
+        got = self.pick()
+        self.assertEqual(got["pick"], "continue", got)
+
+    def test_shared_parsing_merge_and_next_agree(self):
+        """Each run-log fixture through merge.sh decline (same class, head C) and next.sh (recorded C)."""
+        rows = []
+        for cls in ("risk", "gate", "stale-body"):
+            rows.append((cls + " carrying a head", [self.declined(cls + " x head " + A)], cls, True, "merge"))
+            rows.append((cls + " carrying none", [self.declined(cls + " x")], cls, True, "continue"))
+        for cls in ("stack", "checks-pending", "merge-failed"):
+            rows.append((cls + " carrying a head", [self.declined(cls + " x head " + A)], cls, False, "merge"))
+            rows.append((cls + " carrying none", [self.declined(cls + " x")], cls, False, "merge"))
+        for cls in ("no-head", "checks-failed"):
+            rows.append((cls + " carrying a head", [self.declined(cls + " x head " + A)], cls, False, "continue"))
+            rows.append((cls + " carrying none", [self.declined(cls + " x")], cls, False, "continue"))
+        rows += [
+            ("later resolved line", [self.declined("checks-pending x head " + A),
+                                     "resolved: PR #232 ENG-001 (merged)"], "checks-pending", True, "continue"),
+            ("unreadable class", [self.declined("flaky head " + A)], "gate", True, "continue"),
+            ("head moved in the detail", [self.declined("gate gh pr merge: x; head moved from %s to %s" % (A, B))],
+             "gate", True, "continue"),
+        ]
+        for name, lines, cls, prints, want in rows:
+            with self.subTest(name):
+                self.fresh()
+                self.candidate(lines, heads={"232": {"headSha": C}})
+                head = B if name == "head moved in the detail" else C
+                done = self.s.run("scripts/merge.sh", "decline", self.s.project, "232", cls, "", head)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(done.stdout.strip() != "", prints, done.stdout)
+                got = self.pick()
+                self.assertEqual(got["pick"], want, got)

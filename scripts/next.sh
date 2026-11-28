@@ -5,21 +5,35 @@
 #        next.sh <PROJECT_DIR> lean
 #        next.sh <PROJECT_DIR> report <id> <agent> [count]
 #        next.sh <PROJECT_DIR> gaps <id>
-# The pick form prints three lines:
-#   pick: <mode>     milestone <id> | debug <id> | debug item | discover | run | continue
+# The pick form prints three lines, or four with `merge`:
+#   pick: <mode>     milestone <id> | debug <id> | debug item | discover | run | merge | continue
 #                    | drained (lean only) | wait
 #   why: <reason>
 #   forced: yes|no   yes: a pass on this pick always changes state (it files, tags, records, or
 #                    starts the work), so a pass that changes nothing has skipped it
+#   then: <pick>     only with `merge`: the pick the same state gives with the merge rule off
+#                    (continue, wait, milestone <id>, run, or drained)
 # `continue` means none of these rules matched: the pass goes on with step 2 from "No active
 # milestone". A `milestone` record whose step is not a stage 0-4 name is stale and ignored; the
 # reason says so.
+# `merge` (forced: no; plain and lean) comes after the standalone (plain) or low-risk (lean) `run`
+# picks and before every later pick (lean's pass-for `run`, `drained`, the blocked milestone's
+# pick, `wait`, `continue`), which it names on `then:`. Its candidates are TASK-GRAPH.md rows with
+# milestone `none`, status `in_review` or `awaiting_merge`, and a `pr` cell that is a positive
+# integer. One fires when declines.py `fires` holds for the PR's latest decline line in
+# reports/run-*.md and its recorded head, `checkpoint.json` `openPRs.<pr>.headSha` (none when
+# `openPRs` or the entry is not an object, or `headSha` is not a string of 7 to 40 lowercase hex
+# digits). Only when one fires is REPO.md read: no file, no column-0 `autoMerge:` frontmatter line,
+# no indented `maxMergeRisk:` under it, or an empty or `""` value turns the rule off; `low`,
+# `medium`, or `high` (one pair of quotes allowed, a ` #` comment dropped) turns it on; `why:` names
+# each firing PR and its decline class.
 # `wait` means a pass would change nothing, so drive-loop.sh skips it: the milestone record's step
 # waits on board items that are all still open, and nothing else can move: no other early pick, no
 # answered board item, no `checkpoint.json` `openPRs` (a merge needs a gh read), no graph row in a
 # gate-eligible status, and no untagged BACKLOG.md item while the board has a free slot (`board.py
 # free` prints `none` or a number above 0; a missing QUESTIONS.md is no free slot). When any of
 # those holds, the milestone pick stands (another early pick, such as a tagged item, comes first).
+# A firing merge candidate prints `merge` in place of either, with that pick on `then:`.
 # A BACKLOG.md item is a line starting `- `; it is untagged when no known tag `(milestone)`,
 # `(standalone bug)`, `(standalone chore)`, `(debug)`, or `(docs)` appears anywhere on it.
 # `lean` (manage.md, Lean) picks only work a lean pass can do: a milestone record, an RCA, and a
@@ -27,7 +41,8 @@
 # items pick as above; then rows of any milestone with risk `low` count (a re-specced one forces
 # `run`, one in a gate status picks `run` unforced), and every other row is ignored. With none of
 # these it prints `pick: drained` (forced: no) in place of `continue`, but only when there is no
-# answered board item, no `openPRs`, and no untagged item while the board has a free slot; when one
+# answered board item, no `openPRs`, no untagged item while the board has a free slot, and no
+# firing merge candidate (then it prints `pick: merge` with `then: drained`); when one
 # of those holds it prints `pick: run`, `forced: no`, with `why: lean: no low-risk work; pass for
 # <answered Q<n>, ...; open PRs; untagged backlog items>` naming each that holds.
 # Env CODE_FACTORY_DRIVE_PASS=1 (a drive-loop.sh session, which runs due scanners at loop start):
@@ -41,7 +56,9 @@
 #           reports (1 when none). Creates nothing.
 #   gaps    prints the absolute path of the id's latest spec-gate report when no ticket report of
 #           the id is newer; prints nothing otherwise.
-# Exit 0; 1 when the <PROJECT_DIR> argument is missing or a state file cannot be read; 2 when
+# Exit 0; 1 when the <PROJECT_DIR> argument is missing or a state file cannot be read (including a
+# `maxMergeRisk` value other than those above while a candidate fires: stderr names it, stdout is
+# empty); 2 when
 # <PROJECT_DIR> is not a directory, or on an unknown subcommand, a wrong argument count, an id that
 # is empty or holds a `/`, an agent that is empty, holds a `/`, or (for report) is not a lowercase
 # letter then lowercase letters and `-` (the form the counter counts), or a count that is not a
@@ -75,11 +92,13 @@ if [[ -z $sub || $sub == lean ]]; then
   free=$(python3 "$here/../bot/board.py" "$project/QUESTIONS.md" free 2>/dev/null || true)
 fi
 
-python3 - "$project" "$factory" "$due_rc" "$due" "$board" "$free" "${@:2}" <<'PY'
+python3 - "$here" "$project" "$factory" "$due_rc" "$due" "$board" "$free" "${@:2}" <<'PY'
 import glob, json, os, re, sys
 
-project, factory, due_rc, due, board, free = sys.argv[1:7]
-sub = sys.argv[7:]
+here, project, factory, due_rc, due, board, free = sys.argv[1:8]
+sub = sys.argv[8:]
+sys.path.insert(0, os.path.abspath(here))
+import declines
 lean = sub == ["lean"]
 if lean:
     sub = []
@@ -90,10 +109,12 @@ ELIGIBLE = {"draft", "spec_ready", "ready", "rework", "needs_review", "reviewed"
 notes = []
 
 
-def out(pick, why, forced):
+def out(pick, why, forced, then=None):
     if notes:
         why = "%s (%s)" % (why, "; ".join(notes))
     print("pick: %s\nwhy: %s\nforced: %s" % (pick, why, "yes" if forced else "no"))
+    if then:
+        print("then: %s" % then)
     sys.exit(0)
 
 
@@ -250,18 +271,72 @@ if "status" in cols and "milestone" in cols:
         out("run", "%s row(s) in a gate status: %s"
             % ("low-risk" if lean else "standalone", ", ".join(ready)), False)
 
+
+def recorded_head(pr):
+    """openPRs.<pr>.headSha when it is a hex SHA, else None."""
+    prs = checkpoint.get("openPRs")
+    entry = prs.get(pr) if isinstance(prs, dict) else None
+    sha = entry.get("headSha") if isinstance(entry, dict) else None
+    return sha if isinstance(sha, str) and declines.HEX.fullmatch(sha) else None
+
+
+def max_merge_risk():
+    """REPO.md autoMerge.maxMergeRisk: low, medium, or high; None when unset or empty. Exits 1 on
+    any other value."""
+    lines = read(os.path.join(factory, "REPO.md")).splitlines()
+    if not lines or lines[0].strip() != "---":
+        return None
+    block = False
+    for line in lines[1:]:
+        if line.strip() == "---":
+            break
+        if line and not line[0].isspace():
+            block = re.fullmatch(r"autoMerge:\s*(#.*)?", line) is not None
+        elif block and (m := re.match(r"\s+maxMergeRisk:(.*)", line)):
+            value = re.sub(r"(^| )#.*", "", m.group(1)).strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+                value = value[1:-1]
+            if value in ("", "low", "medium", "high"):
+                return value or None
+            print("next.sh: unknown autoMerge.maxMergeRisk value in REPO.md: %r" % value,
+                  file=sys.stderr)
+            sys.exit(1)
+    return None
+
+
+# 6. Merge retries: standalone PRs in review whose latest Auto-merge decline can change on a retry.
+retry = []
+if "status" in cols and "milestone" in cols and "pr" in cols:
+    st, mi, pc = cols.index("status"), cols.index("milestone"), cols.index("pr")
+    for r in rows:
+        if len(r) > max(st, mi, pc) and r[mi] == "none" and r[st] in ("in_review", "awaiting_merge") \
+                and re.fullmatch(r"[1-9][0-9]*", r[pc]):
+            last = declines.latest(project, r[pc])
+            if declines.fires(last, recorded_head(r[pc])):
+                retry.append("#%s %s" % (r[pc], last.cls))
+if retry and not max_merge_risk():
+    retry = []
+
+
+def rest(pick, why):
+    """The picks after the merge rule: `merge` names them on its `then:` line while a PR fires."""
+    if retry:
+        out("merge", "Auto-merge retry for open PR(s): %s" % ", ".join(retry), False, then=pick)
+    out(pick, why, False)
+
+
 moving = movers()
 if lean and moving:
-    out("run", "lean: no low-risk work; pass for %s" % "; ".join(moving), False)
+    rest("run", "lean: no low-risk work; pass for %s" % "; ".join(moving))
 if lean:
-    out("drained", "lean: no low-risk work", False)
+    rest("drained", "lean: no low-risk work")
 
 if blocked:
     rows_live = "status" in cols and any(len(r) > cols.index("status") and r[cols.index("status")] in ELIGIBLE
                                          for r in rows)
     if moving or rows_live:
-        out(blocked[0], blocked[1], False)
-    out("wait", blocked[2] + "; nothing else can move", False)
+        rest(blocked[0], blocked[1])
+    rest("wait", blocked[2] + "; nothing else can move")
 
-out("continue", "no early pick; go on from 'No active milestone'", False)
+rest("continue", "no early pick; go on from 'No active milestone'")
 PY
