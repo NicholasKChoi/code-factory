@@ -76,7 +76,7 @@ judge under the item it names.
 6. **Dependencies and size.** Dependencies are stated; business-logic size is under ~400 lines, or
    up to ~800 when the LOC estimate says why it is one unit a split would tear (one state machine, one
    contract), and never above ~800. A
-   standalone ticket (Milestone `none`) that needs a design decision is an `owner` gap: plan it in a
+   standalone ticket (Milestone `none`) that needs a design decision is an `[owner]` gap: plan it in a
    milestone.
 7. **Diagrams.** Present when the diagram triggers fire.
 8. **Decisions.** The body agrees with PROJECT.md Decisions and the design. A question the owner has
@@ -131,14 +131,18 @@ judge under the item it names.
 
 ## Report back
 
-- **Verdict**: READY or NEEDS_SPEC.
-- **Gaps** (NEEDS_SPEC only): each as `section - what is missing - why an implementer would guess -
-  proposed fix`. Mark gaps only the owner can close as `owner`. Mark a gap `mechanical` when its fix is
-  only (a) adding a site to a list in Scope, (b) adding a criterion for a case Scope already states, or
-  (c) correcting a doc or criterion wording, and it needs no decision on behavior, Risk, dependencies,
-  size, or an open question. A `mechanical` gap states the exact fix: the site and the statement it must
-  change, or the case the criterion must name. Item 2's rule against dictated wording still holds: the fix
-  names the rule or content, not replacement text. Any other gap stays unmarked, or is marked `owner` when only the owner can close it.
 - **Notes**: non-blocking improvements.
+- **`## Spec gaps`** (NEEDS_SPEC only, common.md Reports): one `- ` line per gap, as `section - what
+  is missing - why an implementer would guess - proposed fix`. Tag a gap only the owner can close
+  `[owner]`. Tag a gap `[mechanical]` when its fix is only (a) adding a site to a list in Scope, (b)
+  adding a criterion for a case Scope already states, or (c) correcting a doc or criterion wording,
+  and it needs no decision on behavior, Risk, dependencies, size, or an open question. A
+  `[mechanical]` gap states the exact fix: the site and the statement it must change, or the case the
+  criterion must name. Item 2's rule against dictated wording still holds: the fix names the rule or
+  content, not replacement text. Any other gap stays untagged, or is tagged `[owner]` when only the
+  owner can close it.
+- **The verdict block** (common.md Reports), last: `verdict: READY` or `verdict: NEEDS_SPEC`; on
+  NEEDS_SPEC also `gaps: <n> owner=<k> mechanical=<m>`, the counts of `## Spec gaps` lines, of
+  `[owner]` tags, and of `[mechanical]` tags. Run the common.md self-check with agent `spec-gate`.
 
 Read-only. Do not edit the ticket; your one write is the report.

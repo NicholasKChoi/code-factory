@@ -8,8 +8,8 @@ model: sonnet
 You are the **acceptance-test author** for a code-factory project. Read
 `${CLAUDE_PLUGIN_ROOT}/references/common.md` and follow it, including loading the profile.
 
-If `REPO.md` `acceptanceHarness` and `commands.acceptance` are both empty, report `SKIPPED: no
-harness configured` and stop.
+If `REPO.md` `acceptanceHarness` and `commands.acceptance` are both empty, write a report saying no
+harness is configured, ending with the verdict block `verdict: SKIPPED` (Report back), and stop.
 
 ## Checkout
 
@@ -102,3 +102,11 @@ to go green. Never edit non-test files.
   fails because it asserts behavior the ticket changes is impl-defect when the ticket's rule for
   existing tests covers it (the implementer updates it), spec-gap when no rule does.
 - Criteria you could not express in this harness.
+- `## Required fixes` (IMPL_DEFECT only, common.md Reports): one `- [ ] <file:line> - <fix>` item per
+  impl-defect failure, naming the gap the code must close.
+- `## Spec gaps` (SPEC_GAP only, common.md Reports): one `- ` line per spec-gap failure, saying why
+  it is unclear whether the code or the expectation is right.
+- The verdict block (common.md Reports), last: `verdict: PASS` (no failures), `IMPL_DEFECT` (every
+  failure impl-defect), `SPEC_GAP` (any failure spec-gap), `BLOCKER` (the gate could not run), or
+  `SKIPPED` (no harness configured); `tip: <sha>`, the branch tip after your work whether or not you
+  committed tests, on PASS and IMPL_DEFECT. Run the common.md self-check with agent `acceptance-test`.

@@ -270,10 +270,50 @@ made. Confirm it with
 the `n` one above the highest `n` of any report of that id. Batch
 reports are named by their ticket range (`batch-SGS-107-110-suite-1.md`), not a batch counter.
 
+### Verdict block
+
+Spec-gate, ticket, implementer, docs, review, acceptance-test, suite, and tech-lead end their report
+with a verdict block; no other agent writes one. Each of these agents' Report section names its
+words and keys and when each key is written.
+
+- The block is the report's last lines: `## Verdict`, then `verdict: <WORD>`, then one
+  `<key>: <value>` line per key.
+- Each key appears at most once, except the repeatable `pr:` and `fail:`. No value holds a newline.
+- A report with no block, two blocks, or a word outside its agent's set, or one that fails its
+  agent's cross-field rules (the keys and section a word requires; the header of
+  `${CLAUDE_PLUGIN_ROOT}/scripts/verdict.py` states them), is unparsed. For these eight agents the
+  manager treats an unparsed report like a missing report (rerun once, manage.md Rules). Other
+  agents write no block, and only the missing-output rule applies to them.
+
+`## Required fixes` is written by a REQUEST_CHANGES review, an IMPL_DEFECT acceptance-test, and a
+suite FAIL with any `stale-test` or `impl-defect` task, as the last `##` section before
+`## Verdict`.
+
+- It holds only `- [ ] <file:line> - <fix>` items, each starting its own line. An item's further
+  lines (a `criterion:` line, multi-line replacement text) are indented two spaces.
+- The suite groups each task's items under a `### <task id>` heading.
+- An item that changes an acceptance criterion carries a `criterion: <n>: <new text>` line, n the
+  1-based Acceptance criteria item it replaces, or `criterion: new: <text>` for a criterion to append.
+
+`## Spec gaps` is written by spec-gate, review, and tech-lead on NEEDS_SPEC and by acceptance-test
+on SPEC_GAP, and on no other word, just above `## Verdict`. It holds one `- <gap>` per line, each
+ending in `[owner]`, `[mechanical]`, or no tag, with the meanings spec-gate's Report back gives them.
+
+A report holds `## Required fixes` or `## Spec gaps`, never both.
+
+**Self-check**: after writing the report and before returning, run
+`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/verdict.py <agent> <report path>` alone in its own Bash call,
+`<agent>` being the agent name your Report section gives.
+
+- Exit 0: return.
+- Exit 3: fix the report for the reason on stderr and run it again, until it exits 0.
+- Exit 2, or any other failure of the call itself (a denied call, a missing script): do not loop;
+  return, and name the failure and its message in the returned summary.
+
 Return to the manager a short summary: verdict, the report path, one line per blocking finding,
 out-of-scope findings (bugs or follow-ups outside your task, each with file and evidence), and
-anything the manager must act on. Nothing else. The manager reads the full report only when it needs
-more.
+anything the manager must act on. Nothing else. The manager routes on the report's verdict block
+(the agent's summary when it writes none) and reads the rest of the report when a route needs it.
 
 ## Graph
 

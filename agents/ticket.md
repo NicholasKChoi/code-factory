@@ -233,8 +233,8 @@ The manager may also pass owner answers or a design change; treat them like find
 2. Re-explore the code the findings point at, and find why the ticket was wrong: which line dictated
    or left out what, and what you did not read or check when writing it. Fix that cause across the
    ticket, not only the case a finding names: a wrong assumption usually sits under several criteria.
-   For a spec-gate gap marked `mechanical`, skip this re-exploration: apply the gap's stated fix plus the
-   pattern search in Lint. Every other finding in the launch (an unmarked gap, rework evidence, an answer,
+   For a spec-gate gap tagged `[mechanical]`, skip this re-exploration: apply the gap's stated fix plus the
+   pattern search in Lint. Every other finding in the launch (an untagged gap, rework evidence, an answer,
    a design change) goes through this step as above.
 3. Rewrite the ticket in place to the corrected end state: Scope, Acceptance criteria, and any other
    section the findings or answers change. Tag changed criteria with `(respec N)`. Delete every
@@ -286,4 +286,16 @@ search code, and a Bug's `Docs:` line (missing, or naming a doc not at the base)
 
 The file path, a one-paragraph summary (title, component, size, dependencies, criteria covered), which
 diagrams you included, open questions (marked `owner` or `designer`), and any overlap with existing
-tickets. For a Bug with `Docs: none`, include the `## Proposed docs item` section.
+tickets. For a Bug with `Docs: none`, include the `## Proposed docs item` section, above the verdict
+block.
+
+End with the verdict block (common.md Reports):
+
+- `verdict: WRITTEN` when you wrote a new ticket or re-specced one, with `ticket: <path>`,
+  `risk: <low|standard|high>` (the ticket's Risk), and `questions: <n>` (its Open questions count,
+  `0` for none).
+- `verdict: NEEDS_DESIGN` when you wrote no ticket: a split proposal, a standalone ticket over ~400
+  lines or needing a design decision, or an overlap with another ticket that you report instead of
+  writing one. No other keys.
+
+Run the common.md self-check with agent `ticket`.

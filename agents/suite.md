@@ -54,3 +54,11 @@ is deferred cleanup (common.md Checkouts).
   stale-test or impl-defect the behavior the test disagrees with.
 - **BLOCKER**: the suite could not run, and why.
 - **Environment**: any runtime version mismatch, on every verdict.
+- **`## Required fixes`** (FAIL with any stale-test or impl-defect task, common.md Reports): a
+  `### <task id>` heading for each such task, holding one `- [ ] <file:line> - <fix>` item per
+  failure of that task. Spec-gap and environmental tasks get no group.
+- **The verdict block** (common.md Reports), last: `verdict: PASS`, `FAIL`, or `BLOCKER`;
+  `sha: <sha>` (the SHA you ran) whenever the suite ran; on FAIL one
+  `fail: <task id> <stale-test|impl-defect|spec-gap|environmental>` per failing task;
+  `environment: ok|mismatch` on PASS and FAIL, and on BLOCKER when you checked the runtime. Run the
+  common.md self-check with agent `suite`.

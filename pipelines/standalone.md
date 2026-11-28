@@ -41,14 +41,14 @@ exception to `manage.md`'s rule to launch parallel agents together in one messag
   parallel.
 - No file named: the item launches only after every item ahead of it has finished, and every item
   behind it waits for it, whether or not that later item names a file.
-- Sibling paths: the launch prompt names only sibling tickets that got a row (a sibling reported too
-  big or needing a design has its ticket file deleted and is not passed), so a later ticket can only
+- Sibling paths: the launch prompt names only sibling tickets that got a row (a sibling whose ticket
+  agent returned `verdict: NEEDS_DESIGN` has its ticket file deleted and is not passed), so a later ticket can only
   name in `Depends on` a sibling that has a row.
 - Depends on: when the ticket a later agent writes names a sibling in `Depends on`, add its row with
   `dependsOn=<sibling id>`.
 
-When the ticket agent reports the item as over ~400 lines or needing a design, add no row: delete
-the ticket file, remove the item's tag, and file its triage question recommending milestone.
+When the ticket agent returns `verdict: NEEDS_DESIGN`, add no row: delete the ticket file, remove
+the item's tag, and file its triage question recommending milestone.
 
 ## delivery
 
