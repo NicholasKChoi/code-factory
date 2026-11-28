@@ -54,18 +54,18 @@ stateDiagram-v2
 
 ## Acceptance criteria
 
-- [ ] `start --only <board>` starts a bot that serves that board and no other, with other boards registered. A test asserts the board list handed to the bot process is only the named board; it fails if the registry list is used.
-- [ ] After `start --only <board>`, the registry file is byte-identical to before: an unregistered board stays unregistered, and registered boards stay registered, including a registered board whose file no longer exists. The test establishes before the action that the registry holds that entry and its file is missing, and fails if `--only` prunes or adds. (respec 1)
-- [ ] A running bot serving every registered board is replaced by `start --only <board>`; a repeated `start --only <same board>` reports running and keeps the same bot pid; a different `--only` board replaces the bot; a following plain `start` (without `--respect-manual`) replaces it again with every registered board. Each of these four cases fails on its own assertion under a break of its own in the implementer's mutation record (for example, a `sig` that records only that `--only` was used, not which board, must fail the different-board case). (respec 1)
-- [ ] While a bot started with `--only <board A>` runs, `start --respect-manual <board B>` (another board) exits 0, prints a stdout line starting `skipped:` that names board A, keeps the bot pid and its served list, makes no `systemctl` call, and registers board B; `start --respect-manual <board A>` exits 0 with no `skipped:` line and keeps the pid. A test fails if the auto-start restarts the bot onto the registry. (respec 1)
-- [ ] The deferral is bounded: after an `--only` run is ended by a plain `start`, by `stop`, or by its bot dying, a following `start --respect-manual <board>` serves every registered board. A test covers a plain `start` that finds the bot running with a matching `sig` (registry holding only the `--only` board) and fails if the `--only` record outlives it. (respec 1)
-- [ ] `start --respect-manual --only <board>` for a project with `questionBot: manual` skips, starts nothing, and leaves the registry untouched, also with the service unit installed (exit 0, not the refusal); the same call for a non-manual project starts. Options work in either order. The implementer's mutation record includes the rejected ordering (the refusal moved ahead of the manual check) and the test fails under it. (respec 1)
-- [ ] `start --only` without a board path, and with a missing board file, exit non-zero (the first with a `usage:` line) and start nothing. Every row that pairs `--only` with `--respect-manual` fails on its `usage:` assertion under a break of its own, or is not in the table. (respec 1)
-- [ ] With the service unit installed (enabled or not, reachable or not), `start --only <board>` exits 1 with a message that names `uninstall-service`, makes no `systemctl` call, and does not change a running bot or the registry. Each of these assertions fails under a break of its own in the mutation record (for example, the refusal moved after the reachability probe, after `stop`, or after a registry rewrite), or is not asserted. (respec 1)
-- [ ] `start` and `forget` without `--only`, with no `--only` bot running, behave as before: the existing question-bot acceptance tests keep their assertions and pass.
-- [ ] The usage output still equals the header comment; the header and `docs/guide.md` describe `--only`, the rule for what ends an `--only` run, and that a manager auto-start leaves an `--only` bot alone; no sentence in `docs/guide.md` or the header says one process always serves every registered board. `commands/manage.md`, `commands/drive.md`, and `commands/file.md` each say what a `skipped:` line from a running `--only` bot means and that it is success. (respec 1)
-- [ ] `commands.lint` passes (`bash -n`, `shellcheck -S warning` on the script).
-- [ ] No INVARIANTS.md regressions
+- [x] `start --only <board>` starts a bot that serves that board and no other, with other boards registered. A test asserts the board list handed to the bot process is only the named board; it fails if the registry list is used.
+- [x] After `start --only <board>`, the registry file is byte-identical to before: an unregistered board stays unregistered, and registered boards stay registered, including a registered board whose file no longer exists. The test establishes before the action that the registry holds that entry and its file is missing, and fails if `--only` prunes or adds. (respec 1)
+- [x] A running bot serving every registered board is replaced by `start --only <board>`; a repeated `start --only <same board>` reports running and keeps the same bot pid; a different `--only` board replaces the bot; a following plain `start` (without `--respect-manual`) replaces it again with every registered board. Each of these four cases fails on its own assertion under a break of its own in the implementer's mutation record (for example, a `sig` that records only that `--only` was used, not which board, must fail the different-board case). (respec 1)
+- [x] While a bot started with `--only <board A>` runs, `start --respect-manual <board B>` (another board) exits 0, prints a stdout line starting `skipped:` that names board A, keeps the bot pid and its served list, makes no `systemctl` call, and registers board B; `start --respect-manual <board A>` exits 0 with no `skipped:` line and keeps the pid. A test fails if the auto-start restarts the bot onto the registry. (respec 1)
+- [x] The deferral is bounded: after an `--only` run is ended by a plain `start`, by `stop`, or by its bot dying, a following `start --respect-manual <board>` serves every registered board. A test covers a plain `start` that finds the bot running with a matching `sig` (registry holding only the `--only` board) and fails if the `--only` record outlives it. (respec 1)
+- [x] `start --respect-manual --only <board>` for a project with `questionBot: manual` skips, starts nothing, and leaves the registry untouched, also with the service unit installed (exit 0, not the refusal); the same call for a non-manual project starts. Options work in either order. The implementer's mutation record includes the rejected ordering (the refusal moved ahead of the manual check) and the test fails under it. (respec 1)
+- [x] `start --only` without a board path, and with a missing board file, exit non-zero (the first with a `usage:` line) and start nothing. Every row that pairs `--only` with `--respect-manual` fails on its `usage:` assertion under a break of its own, or is not in the table. (respec 1)
+- [x] With the service unit installed (enabled or not, reachable or not), `start --only <board>` exits 1 with a message that names `uninstall-service`, makes no `systemctl` call, and does not change a running bot or the registry. Each of these assertions fails under a break of its own in the mutation record (for example, the refusal moved after the reachability probe, after `stop`, or after a registry rewrite), or is not asserted. (respec 1)
+- [x] `start` and `forget` without `--only`, with no `--only` bot running, behave as before: the existing question-bot acceptance tests keep their assertions and pass.
+- [x] The usage output still equals the header comment; the header and `docs/guide.md` describe `--only`, the rule for what ends an `--only` run, and that a manager auto-start leaves an `--only` bot alone; no sentence in `docs/guide.md` or the header says one process always serves every registered board. `commands/manage.md`, `commands/drive.md`, and `commands/file.md` each say what a `skipped:` line from a running `--only` bot means and that it is success. (respec 1)
+- [x] `commands.lint` passes (`bash -n`, `shellcheck -S warning` on the script).
+- [x] No INVARIANTS.md regressions
 
 ## Open questions
 
@@ -76,3 +76,51 @@ none
 - Underspecified: Scope said a plain `start` replaces an `--only` bot without noticing that every manager pass, `drive`, and `file` run `start --respect-manual`, so an `--only` run ended at the next pass (review-4 gap 2); the test criteria did not require a break per case; spec-gate-2 notes (manual check before the refusal, more guide passages) were not folded in.
 - Changed: owner answer Q153 (A) adds saved `--only` state, the `--respect-manual` deferral with a `skipped:` line, and the rule for what ends a run; the prompts in `commands/manage.md`, `commands/drive.md`, `commands/file.md` and more `docs/guide.md` passages join Scope; criteria 2-8 and 10 are retagged. Type stays Chore: a Feature must name a milestone (template, ticket-lint), and this ticket runs on the standalone pipeline; see the ticket report.
 - Branch work that stands: the `--only` parsing, `boards_list` selection, `sig` coverage, service refusal and its placement, the CHANGELOG entry and guide hunks (extended, not replaced), and `tests/acceptance/test_question_bot_only.py` (extended with the deferral cases and the per-case breaks review-4 lists).
+
+## Rework 1 - 2026-11-27 (review)
+
+Bounced by review (reports/ENG-149-review-8.md) at tip `a73ca01ba2d0987d926960c9d51391210e14e40c`. Its spec gap (Type) is settled: owner answer Q156 (A) set `Type: Feature` by hand and accepts the ticket-lint milestone error. Spec-gate last passed the ticket at reports/ENG-149-spec-gate-6.md; scope and criteria are unchanged. No acceptance-test has passed this task yet.
+
+### Findings
+
+Each assertion below has no recorded break that fails it first (criterion 3's per-case rule; common.md Tests). File: `tests/acceptance/test_question_bot_only.py`.
+
+- :59 `served() == [extra]` (`test_an_unregistered_board_is_not_added`): no break names this test.
+- :72 and :82 `served()` in subTests "--only replaces" and "a different --only board": the registry break fails :71 first.
+- :77 pid kept (subTest "same --only board"): the early-return break fails :76 first.
+- :85-86 subTest "plain start": the persist break fails :85 (`started`) first, so :86 is never shown to check anything.
+- :117 `assertNotIn("skipped:")`: the same-board break fails :116 first.
+- :201 registry unchanged (`test_respect_manual_starts_a_non_manual_project_in_either_order`): no break names it.
+- :210 `assertFalse(bot_running())` in the usage rows: :208/:209 fail first.
+- :247-248 in `test_a_manual_project_skips_before_the_refusal`: :246 fails first.
+
+### Required fixes
+
+- [x] :59: record the `boards_list` `if false` registry break against this line in the mutation record.
+- [x] :72 and :82: record a break that computes `sig` from `only_board` but launches the bot with the registry list (scripts/question-bot.sh, the launch call), which fails :72 and :82 with the pid check passing.
+- [x] :77: delete the assertion, or record a break that fails it first.
+- [x] :85: replace the `started` check with a returncode check (`self.assertEqual(self.only(self.board).returncode, 0)`) so the persist break fails :86.
+- [x] :117: delete the assertion, or record a break that fails it first.
+- [x] :201: record the "add board to registry on `--only`" break against this line.
+- [x] :210: delete the assertion, or record a break that fails it first.
+- [x] :247-248: delete both, or record a break that fails each first.
+
+## Rework 2 - 2026-11-27 (review, text)
+
+Bounced by review (reports/ENG-149-review-10.md) at tip `b06a4333c0180437bde4369d2822f9c751a55363`. Rework 1's fixes all landed. No acceptance-test has passed this task yet.
+
+### Findings
+
+- (text) The added prose says a `stop` that ends an `--only` run gets the skipped board, or its drive request, served. `stop` (scripts/question-bot.sh:56-67) starts nothing; the board is served only from the next start without `--only`. Two guide sentences also overclaim: `status` runs no start, and a `start --only` after the bot dies serves only its board.
+
+### Required fixes
+
+Apply each replacement verbatim (current text in reports/ENG-149-review-10.md, finding 1):
+
+- [x] scripts/question-bot.sh:294: `echo "skipped: the bot serves only $serving (start --only); a plain question-bot.sh start or stop ends the --only run, and $b is served from the next start without --only"`
+- [x] commands/drive.md:44-45: `or is served from the next start without \`--only\` once the owner ends the \`--only\` run with a plain \`start\` or \`stop\`; it is success.`
+- [x] commands/file.md:49-50: `or is served from the next start without \`--only\` once the owner ends the \`--only\` run with a plain \`start\` or \`stop\`; it is success.`
+- [x] commands/manage.md:557-558: `(the board's items post from the next start without \`--only\` once the owner ends the \`--only\` run with a plain \`start\` or \`stop\`)`
+- [x] docs/guide.md:414: `the request waits for the bot you run, or is served from the next start without \`--only\` once you end the \`--only\` run.`
+- [x] docs/guide.md:363. The `status` mode runs no start (manage.md:550, "every mode but `status`"): `` `start --respect-manual <board>`, which every manager mode but `status`, `drive`, and `file` run, leaves it ``
+- [x] docs/guide.md:367. After the bot dies, a `start --only C` serves only C (question-bot.sh:95-96): `bot dying (a reboot, a kill), after which the next start without \`--only\` serves every registered board.`
