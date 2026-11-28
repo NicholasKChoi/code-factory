@@ -12,8 +12,9 @@
 #     babysit          a babysitter launch in Mode `babysit`, after `ci-wait.sh` returned
 #   No unit exists, by design, for a point where ending the pass is unsafe: between the agents of one
 #   Batch gate (simplify, suite, tech-lead, and the push, babysitting start, Auto-merge, and Rebases
-#   that follow), a Rebases step (each one routes a push, a babysitter FIXED, a merge, or a standalone
-#   PR behind the base), between an
+#   that follow), a Rebases step (each one routes a push, a babysitter FIXED, a merge, a standalone
+#   PR behind the base, or a rebase an owner answer or the user directs, and ends in its babysitting
+#   step), between an
 #   owner question's research and its filing, and between an agent's return and its routing.
 # Inputs, from env only:
 #   CODE_FACTORY_DRIVE_STREAM       absolute path of the pass's `--output-format stream-json` file
