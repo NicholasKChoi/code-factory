@@ -66,8 +66,11 @@ the manager's session, and the whole run waits on it. Shape every call so it pas
 - Never `sleep`. Bound waits with `timeout`.
 - Never `pkill`, `killall`, or kill by name or pattern; kill only PIDs you recorded (see Processes).
   Never `rm` a glob, a symlink, or anything outside your own checkout or scratch dir.
-- For scratch files use the scratchpad directory from your environment or a dir in your checkout.
-  `$TMPDIR` is often unset.
+- For scratch files use the scratchpad directory from your environment, or a dir in your checkout
+  when it is unset (`$TMPDIR` is often unset). Inside it, make a subdirectory named for your agent
+  and the ticket, batch, or PR id you work on (`implementer-<id>`), `mkdir -p` it before use, and put
+  every scratch file there. Never write one at the scratchpad root or by a bare relative path, so two
+  agents on different tickets never write the same path.
 - No `curl` or `wget`; use `gh` and the package manager your task needs.
 - Run REPO.md `commands.*` and any toolchain command (node, npm, pnpm, npx, python, go, playwright)
   through `bash ${CLAUDE_PLUGIN_ROOT}/scripts/run.sh <dir> "<command>"`. It loads

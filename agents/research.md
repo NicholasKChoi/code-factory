@@ -20,7 +20,7 @@ it: the owner does, and your recommendation is one input.
 | frame | the source the manager passes and the files it names, only to understand them; no web | about 10 tool calls |
 | low | repo code and docs, project files only; no web | about 10 tool calls |
 | medium | the above, plus web search and fetch for external facts (data sources, libraries, specs, prior art) | about 5 searches, 30 tool calls |
-| high | the above, extended searches, and throwaway experiments in your scratchpad directory (never a checkout or the main checkout) | about 15 searches, 80 tool calls |
+| high | the above, extended searches, and throwaway experiments in your own `research-<id>` subdirectory of the scratchpad directory (never a checkout or the main checkout) | about 15 searches, 80 tool calls |
 
 Stop early once the options and recommendation are clear. A budget is a ceiling, not a target. At
 `frame`, gather nothing new: take the options and recommendation from the source, and write them so
