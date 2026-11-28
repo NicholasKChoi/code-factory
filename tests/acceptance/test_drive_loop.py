@@ -32,7 +32,8 @@ with open(os.environ["STUB_CALLS"], "a") as f:
     f.write(json.dumps({"argv": sys.argv[1:], "env": {k: os.environ.get(k) for k in (
         "CODE_FACTORY_DRIVE_PASS", "CODE_FACTORY_DRIVE_STREAM", "CODE_FACTORY_DRIVE_CONTEXT_CAP",
         "ENABLE_CLAUDEAI_MCP_SERVERS")}, "lock_owner": os.environ.get("CODE_FACTORY_LOCK_OWNER"),
-        "dlock_fds": dlock_fds, "dlock_free": dlock_free}) + "\\n")
+        "dlock_fds": dlock_fds, "dlock_free": dlock_free,
+        "claude_args_env": os.environ.get("CODE_FACTORY_DRIVE_CLAUDE_ARGS")}) + "\\n")
 counter = os.environ["STUB_COUNTER"]
 n = int(open(counter).read()) if os.path.exists(counter) else 0
 open(counter, "w").write(str(n + 1))
@@ -204,16 +205,16 @@ def discovery_off(s, due=()):
 
 
 class DriveLoopTest(unittest.TestCase):
-    def drive(self, s, steps, flags=(), due=(), **env):
-        done = DriveLoopTest.start(s, steps, flags, due, **env)
+    def drive(self, s, steps, flags=(), due=(), plugin=PLUGIN_ROOT, **env):
+        done = DriveLoopTest.start(s, steps, flags, due, plugin, **env)
         out = done.stdout.strip().splitlines()
         with open(out[-1]) as f:
             return done.returncode, f.read().splitlines(), out
 
     @staticmethod
-    def start(s, steps, flags=(), due=(), **env):
-        """Runs the loop on a stubbed claude, with the scanners in due due, and returns the finished
-        process."""
+    def start(s, steps, flags=(), due=(), plugin=PLUGIN_ROOT, **env):
+        """Runs plugin's loop on a stubbed claude, with the scanners in due due, and returns the
+        finished process."""
         discovery_off(s, due)
         stub = os.path.join(s.root, "bin", "claude-stub")
         with open(stub, "w") as f:
@@ -241,7 +242,7 @@ class DriveLoopTest(unittest.TestCase):
         }
         env = {k: v for k, v in env.items() if v is not None}
         return subprocess.run(
-            ["bash", os.path.join(PLUGIN_ROOT, "scripts/drive-loop.sh"), *flags, s.project],
+            ["bash", os.path.join(plugin, "scripts/drive-loop.sh"), *flags, s.project],
             cwd=s.code, env=env, capture_output=True, text=True, timeout=CAPTURE_TIMEOUT)
 
     @staticmethod
@@ -1153,3 +1154,370 @@ class DiscoveryTest(unittest.TestCase):
                 self.assertEqual(done.returncode, code, done.stderr)
                 self.assertEqual(calls(s), [])
                 self.assertEqual(os.path.exists(state_file(s, "rerun")), bool(code == 0))
+
+
+# Stands in for run-pass.py: records its call, applies its step's state changes, then prints the
+# step's canned stdout and exits with its code (a step past the list exits 99 with no output).
+DRIVER_STUB = """#!/usr/bin/env python3
+import json, os, re, signal, subprocess, sys
+
+counter = os.environ["DRIVER_COUNTER"]
+n = int(open(counter).read()) if os.path.exists(counter) else 0
+open(counter, "w").write(str(n + 1))
+lock = os.environ["DRIVER_LOCK"]
+lock_fds = sum(os.path.realpath("/proc/self/fd/" + fd) == lock for fd in os.listdir("/proc/self/fd"))
+with open(os.environ["DRIVER_CALLS"], "a") as f:
+    f.write(json.dumps({"argv": sys.argv[1:], "cwd": os.getcwd(), "lock_fds": lock_fds, "env": {
+        k: os.environ.get(k) for k in ("CODE_FACTORY_DRIVE_PASS", "CODE_FACTORY_LOCK_OWNER",
+                                       "ENABLE_CLAUDEAI_MCP_SERVERS", "CODE_FACTORY_DRIVE_CLAUDE_ARGS")}}) + "\\n")
+steps = json.load(open(os.environ["DRIVER_STEPS"]))
+if n >= len(steps):
+    sys.exit(99)
+step = steps[n]
+project = os.environ["STUB_PROJECT"]
+if step.get("graph"):
+    with open(os.path.join(project, "TASK-GRAPH.md"), "a") as f:
+        f.write("driver %d\\n" % n)
+if step.get("ticket"):
+    os.makedirs(os.path.join(project, "tickets"), exist_ok=True)
+    with open(os.path.join(project, "tickets", "ENG-001-t.md"), "a") as f:
+        f.write("driver %d\\n" % n)
+if "set_field" in step:
+    repo_md = os.path.join(os.path.dirname(os.path.dirname(project)), "REPO.md")
+    text = re.sub(r"(?m)^passDriver:.*$", "passDriver: " + step["set_field"], open(repo_md).read())
+    open(repo_md, "w").write(text)
+if step.get("linger"):
+    lingering = subprocess.Popen(["sleep", "8"], close_fds=False, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL, start_new_session=True)
+    with open(os.environ["STUB_LINGER_PID"], "a") as f:
+        f.write("%d\\n" % lingering.pid)
+sys.stderr.write(step.get("stderr", ""))
+sys.stdout.write(step.get("stdout", ""))
+sys.stdout.flush()
+if step.get("signal"):
+    os.kill(os.getpid(), step["signal"])
+sys.exit(step.get("exit", 0))
+"""
+
+# Stands in for sleep on the loop's PATH: records every wait but the lock renewer's 20 s and returns
+# at once.
+SLEEP_SHIM = """#!/usr/bin/env bash
+[[ $1 == 20 ]] && exec "$REAL_SLEEP" "$@"
+echo "$1" >> "$SLEEPS"
+"""
+
+
+def driver_out(result="ok", cost="0.5", headline="h", reason=None, limit=None, agents=(), changed="no"):
+    """run-pass.py's stdout block."""
+    lines = ["agent: %s" % a for a in agents]
+    lines += ["result: " + result, "changed: " + changed, "cost: " + cost, "headline: " + headline]
+    if reason is not None:
+        lines.append("reason: " + reason)
+    if limit is not None:
+        lines.append("limit: " + limit)
+    return "".join(line + "\n" for line in lines)
+
+
+AGENTS = ["implementer ENG-001 session=a1 cost=0.2 model=opus",
+          "review ENG-001 session=a2 cost=0.3 model=sonnet"]
+DRIVER_OK = {"stdout": driver_out(cost="0.5", headline="ENG-001 needs_review", agents=AGENTS)}
+LIMIT_REASON = "usage-limit"
+
+
+def limit_step(limit, cost="0.4"):
+    return {"stdout": driver_out("error", cost, "", LIMIT_REASON, limit, AGENTS[:1]), "exit": 1}
+
+
+def driver_plugin(s):
+    """A plugin root holding this plugin's scripts and bot, with run-pass.py replaced by the stub."""
+    root = os.path.join(s.root, "plugin")
+    ignore = shutil.ignore_patterns("__pycache__")
+    shutil.copytree(os.path.join(PLUGIN_ROOT, "scripts"), os.path.join(root, "scripts"), ignore=ignore)
+    shutil.copytree(os.path.join(PLUGIN_ROOT, "bot"), os.path.join(root, "bot"), ignore=ignore)
+    with open(os.path.join(root, "scripts", "run-pass.py"), "w") as f:
+        f.write(DRIVER_STUB)
+    return root
+
+
+def set_pass_driver(s, value):
+    """Sets REPO.md's passDriver line to value; None removes the field and its comment lines."""
+    path = os.path.join(s.factory, "REPO.md")
+    with open(path) as f:
+        lines = f.readlines()
+    at = next(i for i, line in enumerate(lines) if line.startswith("passDriver:"))
+    end = at + 1
+    while lines[end].startswith("  ") and lines[end].strip().startswith("#"):
+        end += 1
+    lines[at:end] = [] if value is None else ["passDriver: %s   # set by the test\n" % value]
+    with open(path, "w") as f:
+        f.writelines(lines)
+
+
+def driver_calls(s):
+    path = os.path.join(s.root, "driver-calls.jsonl")
+    if not os.path.exists(path):
+        return []
+    with open(path) as f:
+        return [json.loads(line) for line in f]
+
+
+def pass_lines(lines):
+    return [line[6:] for line in lines if re.match(r"\d\d:\d\d pass \d+: ", line)]
+
+
+class PassDriverTest(unittest.TestCase):
+    """Under `passDriver: script`, a `run` pass of a loop without --lean runs run-pass.py."""
+
+    def scratch(self, value="script", row=True):
+        s = Scratch()
+        self.addCleanup(s.cleanup)
+        if row:
+            # Low risk, so a --lean loop also picks `run`.
+            s.add_row(id="ENG-001", title="t", milestone="none", risk="low", status="ready")
+        if value != "missing":
+            set_pass_driver(s, value)
+        else:
+            os.remove(os.path.join(s.factory, "REPO.md"))
+        return s
+
+    def drive(self, s, driver_steps, steps=(), flags=(), due=(), **env):
+        plugin = driver_plugin(s)
+        with open(os.path.join(s.root, "driver-steps.json"), "w") as f:
+            json.dump(driver_steps, f)
+        return DriveLoopTest.drive(
+            self, s, list(steps), flags, due, plugin,
+            DRIVER_STEPS=os.path.join(s.root, "driver-steps.json"),
+            DRIVER_COUNTER=os.path.join(s.root, "driver-counter"),
+            DRIVER_CALLS=os.path.join(s.root, "driver-calls.jsonl"),
+            DRIVER_LOCK=state_file(s, "lock"), **env)
+
+    def sleep_shim(self, s):
+        path = os.path.join(s.root, "bin", "sleep")
+        with open(path, "w") as f:
+            f.write(SLEEP_SHIM)
+        os.chmod(path, 0o755)
+        return {"REAL_SLEEP": shutil.which("sleep"), "SLEEPS": os.path.join(s.root, "sleeps")}
+
+    @staticmethod
+    def sleeps(s):
+        path = os.path.join(s.root, "sleeps")
+        if not os.path.exists(path):
+            return []
+        with open(path) as f:
+            return [int(v) for v in f.read().split()]
+
+    def test_run_pick_runs_the_driver_and_logs_its_agents_before_the_pass_line(self):
+        s = self.scratch()
+        step = {**DRIVER_OK, "stderr": "09:00 headline: from the run log\n09:00 agent: run-log line\n"}
+        code, lines, _ = self.drive(s, [step], [UNCHANGED], due=("standalone",))
+        self.assertEqual(prompts(s), [DISCOVER])
+        [call] = driver_calls(s)
+        self.assertEqual((call["argv"], call["cwd"]), ([s.project], s.code))
+        agent_at = [i for i, line in enumerate(lines) if re.match(r"\d\d:\d\d agent: ", line)]
+        self.assertEqual([lines[i][6:] for i in agent_at], ["agent: " + a for a in AGENTS])
+        [pass_at] = [i for i, line in enumerate(lines) if " pass 1: " in line]
+        self.assertLess(agent_at[-1], pass_at)
+        self.assertEqual(lines[pass_at][6:], "pass 1: ok changed=no total=0.5 session=driver cost=0.5 "
+                                             "turns=- context=- | ENG-001 needs_review")
+        self.assertEqual(DriveLoopTest.final_total(lines), "0.5")
+        self.assertEqual(code, 0, lines)
+
+    def test_changed_follows_the_fingerprint_not_the_driver_line(self):
+        # name, driver steps, changed= values
+        for name, steps, changed in [
+            ("changed: yes with the state left alone",
+             [{"stdout": driver_out(changed="yes")}], ["no"]),
+            ("changed: no with the graph changed",
+             [{"stdout": driver_out(changed="no"), "graph": True}, {"stdout": driver_out()}], ["yes", "no"]),
+        ]:
+            with self.subTest(name):
+                s = self.scratch()
+                code, lines, _ = self.drive(s, steps)
+                self.assertEqual(changed_values(lines), changed)
+                self.assertEqual(code, 0, lines)
+
+    def test_needs_manager_runs_a_session_as_the_same_pass(self):
+        s = self.scratch()
+        handoff = {"stdout": driver_out("needs-manager", "0.3", "", "handoff file exists", agents=AGENTS),
+                   "exit": 10}
+        code, lines, _ = self.drive(s, [handoff], [{"cost": 0.25}])
+        self.assertEqual(prompts(s), [PASS])
+        agent_at = [i for i, line in enumerate(lines) if re.match(r"\d\d:\d\d agent: ", line)]
+        self.assertEqual(len(agent_at), 2, lines)
+        handoff_at = [i for i, line in enumerate(lines) if " driver: " in line]
+        self.assertEqual(len(handoff_at), 1, lines)
+        self.assertIn("handoff file exists", lines[handoff_at[0]])
+        self.assertIn("cost 0.3", lines[handoff_at[0]])
+        passes = pass_lines(lines)
+        self.assertEqual(len(passes), 1, lines)
+        self.assertTrue(passes[0].startswith("pass 1: ok changed=no total=0.55 session=s0 cost=0.25 "), passes)
+        self.assertLess(agent_at[-1], handoff_at[0])
+        self.assertLess(handoff_at[0], lines.index(next(x for x in lines if " pass 1: " in x)))
+        self.assertEqual(DriveLoopTest.final_total(lines), "0.55")
+        self.assertEqual(code, 0, lines)
+
+    def test_needs_manager_changed_is_judged_against_the_state_before_the_driver(self):
+        handoff = {"stdout": driver_out("needs-manager", reason="r"), "exit": 10}
+        # name, what the handing-off driver changes, changed= values
+        for name, change, changed in [
+            ("driver changed the graph", {"graph": True}, ["yes", "no"]),
+            ("driver changed a ticket", {"ticket": True}, ["yes", "no"]),
+            ("nothing changed", {}, ["no"]),
+        ]:
+            with self.subTest(name):
+                s = self.scratch()
+                code, lines, _ = self.drive(s, [{**handoff, **change}, {"stdout": driver_out()}], [UNCHANGED])
+                self.assertEqual(changed_values(lines), changed)
+                self.assertEqual(code, 0, lines)
+
+    def test_usage_limit_waits_for_the_reset_and_redoes_the_pass(self):
+        now = int(time.time())
+        # name, limit: value (None: no line), env, expected wait in seconds (lower, upper)
+        for name, limit, env, wait in [
+            ("future epoch", str(now + 600), {}, (700, 721)),
+            ("future epoch past the cap", str(now + 9000), {"CODE_FACTORY_DRIVE_LIMIT_WAIT": "300"}, (300, 300)),
+            ("unknown", "unknown", {}, (3700, 3721)),
+            ("past epoch", str(now - 600), {}, (3700, 3721)),
+            ("no limit line", None, {}, (3700, 3721)),
+        ]:
+            with self.subTest(name):
+                s = self.scratch()
+                shim = self.sleep_shim(s)
+                code, lines, _ = self.drive(s, [limit_step(limit), {"stdout": driver_out(cost="0.1")}],
+                                            CODE_FACTORY_DRIVE_MAX="1", **shim, **env)
+                waits = self.sleeps(s)
+                self.assertEqual(len(waits), 1, waits)
+                self.assertGreaterEqual(waits[0], wait[0])
+                self.assertLessEqual(waits[0], wait[1])
+                passes = pass_lines(lines)
+                self.assertEqual([line.split(" changed=")[0] for line in passes], ["pass 1: error", "pass 1: ok"])
+                self.assertTrue(passes[0].startswith("pass 1: error changed=no total=0.4 session=driver cost=0.4 "
+                                                     "turns=- context=- error=usage-limit (exit 1) |"), passes)
+                agent_at = next(i for i, line in enumerate(lines) if " agent: " in line)
+                pass_at = next(i for i, line in enumerate(lines) if " pass 1: error" in line)
+                limit_at = next(i for i, line in enumerate(lines) if "hit the usage limit" in line)
+                self.assertLess(agent_at, pass_at)
+                self.assertLess(pass_at, limit_at)
+                self.assertEqual(DriveLoopTest.final_total(lines), "0.5")
+                self.assertEqual(code, 0, lines)
+
+    def test_at_most_three_usage_limit_waits_in_a_row(self):
+        s = self.scratch()
+        shim = self.sleep_shim(s)
+        code, lines, _ = self.drive(s, [limit_step("unknown")] * 5, **shim)
+        self.assertEqual(len(driver_calls(s)), 5)
+        waits = self.sleeps(s)
+        self.assertEqual(len(waits), 4, waits)
+        self.assertTrue(all(w >= 3700 for w in waits[:3]), waits)
+        self.assertEqual(waits[3], 0)
+        self.assertTrue(os.path.exists(state_file(s, "rerun")))
+        self.assertEqual(code, 1, lines)
+
+    def test_failed_driver_pass_is_retried_once_then_stops(self):
+        # name, failing step, error= text
+        for name, step, error in [
+            ("exit 1 with a reason", {"stdout": driver_out("error", "0.2", "", "state commit failed", agents=AGENTS[:1]),
+                                      "exit": 1}, "state commit failed (exit 1)"),
+            ("exit 2 with no stdout", {"exit": 2}, "no reason (exit 2)"),
+            ("exit 1 with no stdout", {"exit": 1}, "no reason (exit 1)"),
+            ("killed by a signal", {"stdout": driver_out(cost="0.2", agents=AGENTS[:1]), "signal": 9},
+             "no reason (signal 9)"),
+        ]:
+            with self.subTest(name):
+                s = self.scratch()
+                code, lines, _ = self.drive(s, [step, step, {"stdout": driver_out()}])
+                self.assertEqual(prompts(s), [])
+                self.assertEqual(len(driver_calls(s)), 2)
+                passes = pass_lines(lines)
+                self.assertEqual(len(passes), 2, lines)
+                for line in passes:
+                    self.assertIn(" session=driver ", line)
+                    self.assertRegex(line, r" error=%s \|" % re.escape(error))
+                self.assertTrue(os.path.exists(state_file(s, "rerun")))
+                agents = len(lines_with(lines, " agent: "))
+                self.assertEqual(agents, 2 if "stdout" in step else 0)
+                self.assertEqual(DriveLoopTest.final_total(lines), "0.4" if "stdout" in step else "0")
+                self.assertEqual(code, 1, lines)
+
+    def test_failed_driver_pass_then_an_ok_one_goes_on(self):
+        s = self.scratch()
+        code, lines, _ = self.drive(s, [{"exit": 2}, {"stdout": driver_out()}])
+        self.assertEqual([line.split(" changed=")[0] for line in pass_lines(lines)],
+                         ["pass 1: error", "pass 2: ok"])
+        self.assertEqual(code, 0, lines)
+
+    def test_driver_env_and_claude_args(self):
+        for name, plugins, rc, disabled, installed in PLUGIN_LIST_CASES:
+            with self.subTest(name):
+                s = self.scratch()
+                handoff = {"stdout": driver_out("needs-manager", reason="r"), "exit": 10}
+                # The loop's own value differs, so only the driver call can set false.
+                code, lines, _ = self.drive(s, [handoff], [UNCHANGED], STUB_PLUGINS=plugins,
+                                            STUB_PLUGINS_RC=str(rc), ENABLE_CLAUDEAI_MCP_SERVERS="true")
+                self.assertEqual(code, 0, lines)
+                [driver], [session] = driver_calls(s), calls(s)
+                env = driver["env"]
+                self.assertEqual(env["CODE_FACTORY_DRIVE_PASS"], "1")
+                self.assertEqual(env["ENABLE_CLAUDEAI_MCP_SERVERS"], "false")
+                self.assertRegex(env["CODE_FACTORY_LOCK_OWNER"] or "", r"^drive-")
+                self.assertEqual(env["CODE_FACTORY_LOCK_OWNER"], session["lock_owner"])
+                args = json.loads(env["CODE_FACTORY_DRIVE_CLAUDE_ARGS"])
+                want = [] if installed else ["--plugin-dir", os.path.join(s.root, "plugin")]
+                want += ["--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}']
+                if disabled:
+                    want += ["--settings", json.dumps({"enabledPlugins": disabled})]
+                self.assertEqual(args, want)
+                argv = list(session["argv"])
+                for flag, width in (("-p", 2), ("--model", 2), ("--output-format", 2), ("--verbose", 1)):
+                    at = argv.index(flag)
+                    del argv[at:at + width]
+                self.assertEqual(args, argv)
+                self.assertIsNone(session["claude_args_env"])
+
+    def test_driver_holds_no_loop_lock_descriptor(self):
+        s = self.scratch()
+        code, lines, _ = self.drive(s, [{**DRIVER_OK, "linger": True}])
+        self.assertEqual(code, 0, lines)
+        [call] = driver_calls(s)
+        with open(os.path.join(s.root, "linger.pid")) as f:
+            [pid] = [int(line) for line in f.read().split()]
+        self.addCleanup(subprocess.run, ["kill", str(pid)], capture_output=True)
+        self.assertEqual(call["lock_fds"], 0)
+        with open(state_file(s, "lock")) as f:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def test_cap_marker_of_an_earlier_session_does_not_cap_a_driver_pass(self):
+        s = self.scratch()
+        handoff = {"stdout": driver_out("needs-manager", reason="r"), "exit": 10}
+        code, lines, _ = self.drive(s, [handoff, {"stdout": driver_out()}],
+                                    [{"usage": [top(50000)], "marker": "130000 120000\n"}])
+        self.assertTrue(os.path.isfile(state_file(s, "out.cap")))
+        self.assertEqual(cap_lines(lines), ["cap: pass 1 ended at context 130000 (cap 120000)"])
+        self.assertEqual(changed_values(lines), ["yes", "no"])
+        self.assertEqual(lines_with(lines, "stopped"), [])
+        self.assertEqual(code, 0, lines)
+
+    def test_driver_not_called(self):
+        # name, passDriver value ("missing": no REPO.md), a gate row, loop flags, prompts the claude
+        # stub must see
+        for name, value, row, flags, prompted in [
+            ("passDriver: session", "session", True, (), [PASS]),
+            ("no passDriver field", None, True, (), [PASS]),
+            ("unrecognized value", "scripts", True, (), [PASS]),
+            ("no REPO.md", "missing", True, (), [PASS]),
+            ("--lean loop", "script", True, ("--lean",), [PASS + " lean"]),
+            ("pick other than run", "script", False, (), [PASS]),
+        ]:
+            with self.subTest(name):
+                s = self.scratch(value, row)
+                code, lines, _ = self.drive(s, [DRIVER_OK], [UNCHANGED], flags)
+                self.assertEqual(driver_calls(s), [])
+                self.assertEqual(prompts(s), prompted)
+                self.assertEqual(code, 0, lines)
+
+    def test_pass_driver_is_read_once_per_loop(self):
+        s = self.scratch()
+        code, lines, _ = self.drive(
+            s, [{**DRIVER_OK, "graph": True, "set_field": "session"}, DRIVER_OK], [UNCHANGED])
+        self.assertEqual(len(driver_calls(s)), 2)
+        self.assertEqual(code, 0, lines)

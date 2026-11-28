@@ -175,7 +175,7 @@ The owner installs the allow rules; init asks two things, then prints the comman
 2. **Rule groups**, each a flag:
    - base, always: the read-only and bookkeeping scripts, `next.sh`, `fold-knowledge.sh`,
      `merge-message.sh` (Auto-merge's commit message), `stale-body.sh`, `discovery.sh`, `simplify-proof.sh`,
-     `batch-risk.sh`, `question-bot.sh start`, `pull-main.sh`, `pass-context.sh`, `code-repo.sh`, `drive-cost.py`, `verdict.py`, and the state dir's files.
+     `batch-risk.sh`, `question-bot.sh start`, `pull-main.sh`, `pass-context.sh`, `code-repo.sh`, `drive-cost.py`, `verdict.py`, `run-pass.py`, and the state dir's files.
    - `--with-run`: `run.sh` and `serve.sh start`, which run any command string. It removes most
      prompts (toolchain and dev-server calls) but is broad; ask, never recommend it unasked.
    - `--with-prs`: `pr.sh`, which the tech-lead gate needs to open draft PRs and set their bodies, `push.sh`,
