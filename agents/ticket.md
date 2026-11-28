@@ -122,6 +122,9 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
     before 1200 s), or say the test pins the value the engine returns once Scope's inputs are set and
     the implementer records it in the report. A literal that is an input or a design-doc constant is
     fine.
+  - A criterion is proven by a test, the build, the typecheck, or lint, never by a reviewer reading
+    the diff. A claim that code is absent becomes the behavior that would differ if it were present,
+    with a test that fails then.
   - Exports, tests to edit, or files to touch are given as a rule ("every test that pins the
     response key list", "the module's exports plus the helpers it now needs"), not a closed list. A
     list in Scope may give examples, marked as such.
