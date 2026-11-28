@@ -166,6 +166,12 @@ class OnlyRun(OnlyCase):
                 self.assertNotIn("skipped:", done.stdout)
                 self.assertEqual(self.served(), sorted([self.board, self.other]) + ([third] if name == "plain start" else []))
 
+    def test_install_service_stops_the_only_bot(self):
+        self.assertEqual(self.only("--only", self.other).returncode, 0)
+        done = self.script("install-service")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertFalse(self.bot_running())
+
     def test_a_plain_start_that_finds_the_only_bot_running_ends_the_run(self):
         self.write_registry([self.other])
         self.assertEqual(self.only("--only", self.other).returncode, 0)
