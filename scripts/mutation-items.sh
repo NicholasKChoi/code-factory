@@ -35,33 +35,32 @@ from collections import Counter, namedtuple
 
 top, base = sys.argv[1], sys.argv[2]
 
-Lang = namedtuple("Lang", "patterns table row row_depth closer_ends comment quotes multiline")
+Lang = namedtuple("Lang", "patterns table row row_depth closer_ends comment quotes multiline escaped")
 
 JS_EXT = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".mts", ".cts"}
 TEST_DIRS = {"tests", "test", "__tests__"}
-ESCAPED = {'"', "'", '"""', "'''"}
 
 LANGS = {
     "js": Lang(
         [("test", re.compile(r"^(?:it|test)(?:\.(?:only|skip|todo|fails|concurrent|each))*[(`]")),
          ("assertion", re.compile(r"^(?:await\s+)?expect(?:\.\w+)?\("))],
-        re.compile(r"\.each\s*\("), re.compile(r"^[\[{]"), 2, True, "//", ("`", '"', "'"), {"`"}),
+        re.compile(r"\.each\s*\("), re.compile(r"^[\[{]"), 2, True, "//", ("`", '"', "'"), {"`"}, {"`", '"', "'"}),
     "py": Lang(
         [("row", re.compile(r"\bparametrize\(|\bparameterized\.expand\(|\bself\.subTest\(")),
          ("test", re.compile(r"^(?:async\s+)?def\s+test_")),
          ("assertion", re.compile(r"^assert\b|\bself\.assert\w*\("))],
         re.compile(r"\bparametrize\(|\bparameterized\.expand\("),
         re.compile(r"^(?:[(\[{]|pytest\.param\()"), 2, True, "#",
-        ('"""', "'''", '"', "'"), {'"""', "'''"}),
+        ('"""', "'''", '"', "'"), {'"""', "'''"}, {'"""', "'''", '"', "'"}),
     "go": Lang(
         [("test", re.compile(r"^func\s+(?:\(\w+\s+\*?\w+\)\s+)?Test\w*\(")),
          ("assertion", re.compile(r"\bt\.(?:Error|Errorf|Fatal|Fatalf|Fail|FailNow)\(|^(?:require|assert)\.\w+\("))],
         re.compile(r"^(?!func\b).*(?::=|=|\bvar\b).*(?:\[\]|\bmap\[[^\]]*\])\s*(?:struct\b|\*?[\w.]+)\s*\{\s*$"),
-        re.compile(r'^(?:\{|"[^"]*"\s*:\s*\{)'), 1, False, "//", ("`", '"', "'"), set()),
+        re.compile(r'^(?:\{|"[^"]*"\s*:\s*\{)'), 1, False, "//", ("`", '"', "'"), set(), {'"', "'"}),
     "sh": Lang(
         [("test", re.compile(r"^@test\b")),
          ("assertion", re.compile(r"^assert\w*\b"))],
-        None, None, 0, False, "#", ('"', "'", "`"), set()),
+        None, None, 0, False, "#", ('"', "'", "`"), set(), {'"', "'", "`"}),
 }
 
 
@@ -120,7 +119,7 @@ def scan(spec, text, quote):
     i = 0
     while i < len(text):
         if quote:
-            if quote in ESCAPED and text[i] == "\\":
+            if quote in spec.escaped and text[i] == "\\":
                 i += 2
             elif text.startswith(quote, i):
                 code.append('""')

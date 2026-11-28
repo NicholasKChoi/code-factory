@@ -79,6 +79,8 @@ RECOGNIZED = [
     ("python double triple-quoted string", "tests/test_s.py", 'X = """\nassert 1\n"""\n', []),
     ("python single triple-quoted string", "tests/test_s.py", "X = '''\nassert 1\n'''\n", []),
     ("js template literal", "s.test.ts", "const s = `\nexpect(1);\n`;\n", []),
+    ("js escaped backtick in template literal", "s.test.ts", "const s = `a \\` b\nexpect(1);\n`;\nexpect(2);\n",
+     [(4, "assertion")]),
 ]
 
 BASE_JS = """it('old', () => {
