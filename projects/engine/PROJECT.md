@@ -37,6 +37,10 @@ Keep the code-factory plugin's commands, agents, pipelines, scripts, hook and Di
 consistent with each other, and fix the factory problems that sessions, retros, and GitHub issues from
 the repos using it surface.
 
+The owner-facing surfaces are product, not just plumbing: the Discord question bot (board items,
+answers, slash commands, read on a phone), the Claude Code commands, and the prompt footer. Their
+usability is in scope, not only their correctness.
+
 ## Decisions
 
 <!-- Owner answers that span components and that no design doc states, one line each with the date.
