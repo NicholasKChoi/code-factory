@@ -54,3 +54,16 @@ is deferred cleanup (common.md Checkouts).
   stale-test or impl-defect the behavior the test disagrees with.
 - **BLOCKER**: the suite could not run, and why.
 - **Environment**: any runtime version mismatch, on every verdict.
+- **A task's class**: the highest class among its failures, in the order spec-gap, impl-defect,
+  stale-test, environmental. Each failure keeps its own classification in the FAIL list above.
+- **`## Required fixes`** (FAIL with any task whose class is stale-test or impl-defect, common.md
+  Reports): a `### <task id>` heading for each such task, holding one
+  `- [ ] <file:line> - <fix>` item per stale-test or impl-defect failure of that task, and none
+  for its environmental failures. A task whose class is spec-gap or environmental gets no group;
+  a spec-gap task's re-spec findings are all of its failures in the FAIL list, whatever their class.
+- **The verdict block** (common.md Reports), last: `verdict: PASS`, `FAIL`, or `BLOCKER`;
+  `sha: <sha>` (the SHA you ran) whenever the suite ran; on FAIL exactly one
+  `fail: <task id> <stale-test|impl-defect|spec-gap|environmental>` line per failing task, carrying
+  the task's class (verdict.py rejects a second line for a task);
+  `environment: ok|mismatch` on PASS and FAIL, and on BLOCKER when you checked the runtime. Run the
+  common.md self-check with agent `suite`.

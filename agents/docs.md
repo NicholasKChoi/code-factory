@@ -63,4 +63,6 @@ you added resolves. Commit to the task branch. Do not push or open PRs.
 - CONTEXT.md Design docs rows to add or change.
 - Lint, codegen, and link-check results.
 - Out-of-scope findings (code bugs a doc exposed go here, not into the doc).
-- Status for the manager: `needs_review`, `bounced`, `needs_spec`, or `blocked` with the reason.
+- The verdict block (common.md Reports), last: `verdict: needs_review`, `bounced`, `needs_spec`, or
+  `blocked`; `tip: <sha>` whenever the branch has a commit; `reason: <text>` on every word but
+  `needs_review`. Run the common.md self-check with agent `docs`.

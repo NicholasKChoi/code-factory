@@ -26,7 +26,7 @@ off on: would a demanding senior engineer stop this merge?
    where `<batch>` is `<first id>-<last id>` of the batch members. It fetches origin and each listed
    branch into the scratch, where they are local branches: a new task's branch is not on origin
    before your push, and an update task's `origin/<branch>` is still the old PR head. On a
-   non-zero exit, report `NEEDS HUMAN REVIEW - no PRs opened` with the script's message (common.md
+   non-zero exit, report `NEEDS_HUMAN_REVIEW` (no PRs opened) with the script's message (common.md
    Checkouts) and push nothing. Work in that scratch. The bottom base is the base-only branch when the
    bottom member has one, else `$(git merge-base origin/<baseBranch> <top>)`. Combined diff:
    `git diff <bottom base>...<top>`. Per batch member:
@@ -34,7 +34,8 @@ off on: would a demanding senior engineer stop this merge?
    branch name and the base branch is `origin/<baseBranch>`. Take no per-task diff of a base-only
    branch.
 
-If the stack has no commits ahead of its bottom base, stop and say so.
+If the stack has no commits ahead of its bottom base, stop and say so, with `verdict: EMPTY` (Report
+back).
 
 ## Flag only these, with file:line and concrete impact
 
@@ -59,7 +60,7 @@ supply it (a caller or data source reachable in production, in the diff or the b
 and symbol. A test is not a producer on its own; it counts only when it drives the input through a
 production entry point, the same caller or data source a user or job would hit, not when it calls the
 function directly with an input production never builds. A claimed bad input with no cited producer
-is a non-blocking note in your report's notes: it does not trigger `NEEDS HUMAN REVIEW`, does not
+is a non-blocking note in your report's notes: it does not trigger `NEEDS_HUMAN_REVIEW`, does not
 withhold the push of the stacked drafts, and is not a Review focus entry, so it never becomes an
 untested hotspot or a `NEEDS_SPEC` item. This applies to the correctness flag only; the other flags
 keep their conditions.
@@ -75,14 +76,16 @@ entry with no such test is an untested hotspot. Do not drop the entry to avoid t
 
 ## Blockers found
 
-Report `NEEDS HUMAN REVIEW - no PRs opened` and each issue as
+Report `NEEDS_HUMAN_REVIEW` (no PRs opened) and each issue as
 `file:line - category - what - why a human must decide - direction`. For a correctness category,
 `what` includes the producer (file and symbol) of the bad input; an entry without one is not
 reported. Push nothing.
 
-With no blockers but at least one untested hotspot, report `NEEDS_SPEC - no PRs opened` and each as
-`task - file:lines - how it could break - test case to add (file, input, expected result, the break
-it must catch)`. Push nothing. With both, report both under `NEEDS HUMAN REVIEW`.
+With no blockers but at least one untested hotspot, report `NEEDS_SPEC` (no PRs opened) and each as
+a `## Spec gaps` line `- task - file:lines - how it could break - test case to add (file, input,
+expected result, the break it must catch)`. Push nothing. With both, report both under
+`NEEDS_HUMAN_REVIEW`, listing the hotspots in the report text with the blockers, not under
+`## Spec gaps`, which only a NEEDS_SPEC report holds (common.md Reports).
 
 Both hold for update tasks too: push nothing for any task in the batch, so each update PR stays at
 its old head. "no PRs opened" covers that.
@@ -92,7 +95,7 @@ its old head. "no PRs opened" covers that.
 1. **Stack check.** Each batch member's diff against its intended base contains only its own task.
    Skip a base-only branch's own diff, but its tip must be an ancestor of the member above it
    (`git merge-base --is-ancestor <base-only> <member>`). If either fails (for example a diamond),
-   stop and report that the stack needs linearizing.
+   stop and report that the stack needs linearizing, with `verdict: NOT_LINEAR`.
 2. Never operate on the base branch. For each batch member, `gh pr view <branch> --json number,url,isDraft`;
    update an existing PR instead of duplicating it. A branch with an open PR is an update even when
    the manager marked it new; this does not apply to a base-only branch, which is never an update.
@@ -106,7 +109,7 @@ its old head. "no PRs opened" covers that.
    pushed and its PR is not touched. On a failed PATCH, `pr.sh body` saves the body as a stale-body
    file for the manager to retry (exit 3) or reports it unsaved with the `next.sh` exit (exit 4).
    Then report
-   `NEEDS HUMAN REVIEW - no PRs opened` with the branch and git's message, plus each branch this run
+   `NEEDS_HUMAN_REVIEW` (no PRs opened) with the branch and git's message, plus each branch this run
    already pushed, with the SHA pushed, whether it was new or update, and for each update whether its body was
    rewritten or the rewrite failed, with the saved file or, when no file was saved, that it was not
    saved and the `next.sh` exit, so the manager can record those heads and
@@ -123,7 +126,8 @@ its old head. "no PRs opened" covers that.
 4. New tasks only, bottom up:
    `bash ${CLAUDE_PLUGIN_ROOT}/scripts/pr.sh create <host>/<repo> "$PROJECT_DIR" <dependency branch or baseBranch> <branch> <task ids>`
    (host and repo from `REPO.md`). It sets the PR title (below), opens the draft, and prints
-   `created #<n> <url>`; on exit 1 report its `failed:` line and open nothing above that task.
+   `created #<n> <url>`; on exit 1 report its `failed:` line with `verdict: NEEDS_HUMAN_REVIEW`
+   and open nothing above that task.
    An update task gets no `pr.sh create`; it keeps its PR. A new task never stacks on a
    base-only branch (the manager batches it only when its dependencies are in the batch or
    integrated).
@@ -244,3 +248,15 @@ Decision; for opened and updated PRs, bottom to top, each URL with its base, `ne
 the head SHA you pushed, followed by its Merge risk and Review focus sections copied verbatim from
 the body (never a base-only branch, which is not opened, updated, or pushed); what you reviewed (commit range, files, LoC);
 non-blocking notes. A non-fast-forward stop reports as step 3 says.
+
+End with the verdict block (common.md Reports), after any `## Spec gaps`:
+
+- `verdict: OPENED` (no blockers or hotspots, the PRs opened or updated), `NEEDS_HUMAN_REVIEW`
+  (blockers, blockers plus hotspots, a failed scratch, a non-fast-forward stop, a failed `pr.sh
+  create`), `NEEDS_SPEC` (untested hotspots only), `NOT_LINEAR` (the stack check fails), or `EMPTY`
+  (no commits ahead of the bottom base).
+- On any word, one `pr: <task id> <number> <head sha> new|update` per PR this run pushed, bottom up.
+  A pushed new branch with no PR yet gets no `pr:` line; the report text above still lists it with
+  its SHA.
+
+Run the common.md self-check with agent `tech-lead`.

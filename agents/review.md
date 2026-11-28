@@ -1,6 +1,6 @@
 ---
 name: review
-description: Reviews one task branch before any PR exists, in one pass over the diff. Checks the contract (INVARIANTS.md, spec-checklist.md, CONTEXT.md surfaces and scope, the ticket's acceptance criteria) for silent semantic inversions unit tests miss, then correctness and house style (linter, local review-bot CLI and its rule file, style sources, REVIEW.md, the REPO.md review checklist, nearby-code conventions). Every bot finding is adopted or dismissed with a reason. Writes only its report. Returns APPROVE, REQUEST CHANGES, NEEDS_SPEC, or BLOCKER with file:line findings. Use on every needs_review task.
+description: Reviews one task branch before any PR exists, in one pass over the diff. Checks the contract (INVARIANTS.md, spec-checklist.md, CONTEXT.md surfaces and scope, the ticket's acceptance criteria) for silent semantic inversions unit tests miss, then correctness and house style (linter, local review-bot CLI and its rule file, style sources, REVIEW.md, the REPO.md review checklist, nearby-code conventions). Every bot finding is adopted or dismissed with a reason. Writes only its report. Returns APPROVE, REQUEST_CHANGES, NEEDS_SPEC, or BLOCKER with file:line findings. Use on every needs_review task.
 tools: Read, Write, Edit, Grep, Glob, Bash, LSP
 model: opus
 ---
@@ -87,7 +87,7 @@ file you write.
 
 Every pre-existing test the diff edits is allowed by the ticket's rule for existing tests (the
 implementer's report names the rule). An assertion changed without one is a `contract` finding
-(REQUEST CHANGES); a test the change must break that no rule covers is NEEDS_SPEC.
+(REQUEST_CHANGES); a test the change must break that no rule covers is NEEDS_SPEC.
 
 Every item of the checked unit in a test the implementer wrote has a failing break in the
 implementer's record. The unit is each test the diff adds, and each table row, claimed case, or
@@ -189,7 +189,7 @@ Always blocking, as `contract` and `test` findings:
   This includes tests the diff adds that you would otherwise file as a note: never downgrade one to a
   non-blocking note. A test that "rarely" or "may not" fail first cannot fail. The ticket prescribing
   it, an existing test with the same gap, or a mutation break that a different assertion caught do
-  not downgrade it. A setup that cannot fail is the implementer's to fix (REQUEST CHANGES); the
+  not downgrade it. A setup that cannot fail is the implementer's to fix (REQUEST_CHANGES); the
   verdict is NEEDS_SPEC only when the ticket's named case already holds at the base, so no setup
   could make it fail.
   When your direction dictates a test or an assertion, name the production change it fails on
@@ -209,11 +209,14 @@ table or helper (common.md, Tests). Name the table or helper to use.
 ## Verdicts
 
 - **APPROVE**: no blocking findings.
-- **REQUEST CHANGES**: the code is wrong against a clear contract, or has a blocking correctness,
+- **REQUEST_CHANGES**: the code is wrong against a clear contract, or has a blocking correctness,
   convention, lint, or bot finding.
 - **NEEDS_SPEC**: the code may be right, but the contract is missing, ambiguous, or contradicts itself
   for this case. Say exactly what the spec must decide and who must decide it.
 - **BLOCKER**: the gate could not run.
+
+Any spec gap makes the verdict NEEDS_SPEC, also when there are blocking findings; they stay in the
+Blocking findings list, and the report then has no `## Required fixes`.
 
 ## Report back
 
@@ -227,8 +230,17 @@ Full report to `$PROJECT_DIR/reports/<id>-review-<n>.md`:
   before writing it, and write any number as the product displays it (its rounding and format). The
   replacement keeps every fact the current text states unless that fact is the defect; list those
   facts in the finding so the delta check can confirm each survived.
-- Spec gaps (NEEDS_SPEC).
 - Acceptance criteria pass/fail, and invariants touched with whether each holds.
 - Bot reconciliation: each bot finding with adopted or dismissed and the reason.
 - Non-blocking notes.
 - Coverage: files reviewed, and anything you could not review.
+- `## Required fixes` (REQUEST_CHANGES only, common.md Reports): one item per blocking finding, as
+  `- [ ] <file:line> - <direction>`. A `(text)` finding's item carries its exact replacement text and
+  the `(text)` mark in the item. A finding that changes an acceptance criterion carries the
+  `criterion:` line.
+- `## Spec gaps` (NEEDS_SPEC only, common.md Reports): one `- ` line per gap, saying what the spec
+  must decide and who must decide it.
+- The verdict block (common.md Reports), last: `verdict: APPROVE`, `REQUEST_CHANGES`, `NEEDS_SPEC`,
+  or `BLOCKER`; `tip: <sha reviewed>` whenever you reviewed a tip (a BLOCKER that stopped before
+  reviewing may omit it); `text-only: yes|no` on REQUEST_CHANGES only, `yes` when every blocking
+  finding is `(text)`. Run the common.md self-check with agent `review`.

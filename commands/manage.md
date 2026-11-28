@@ -194,8 +194,11 @@ files applies to it. If that path exists, use the n one above the highest n of a
 id, whatever its kind."
 
 Delegate reads of PRs, CI logs, and large files to subagents that return summaries. They are the
-biggest context cost. Agents write full reports to `$PROJECT_DIR/reports/` and return a short summary;
-open a report only when routing needs more than the summary. Every launch prompt names the report as
+biggest context cost. Agents write full reports to `$PROJECT_DIR/reports/` and return a short summary.
+Route a gate agent's return (spec-gate, ticket, implementer, docs, review, acceptance-test, suite,
+tech-lead) by its report's `## Verdict` block (common.md Reports): its `verdict:` word and keys, and
+its `## Required fixes` or `## Spec gaps` section. Route every other agent by its summary. Open the
+rest of a report only when routing needs more. Every launch prompt names the report as
 an absolute path, `$PROJECT_DIR/reports/<id>-<agent>-<n>.md`, the one line
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" report <id> <agent>` prints. Reports of
 one id share one counter across agents, so a higher `n` is a newer report. Run the call right before
@@ -405,7 +408,7 @@ time in the log, and in its name, comes from `date` (local time) in the command 
 from memory:
 
 ```text
-14:02 SGS-004 review: REQUEST CHANGES -> rework (dice cap off by one; missing reroll test)
+14:02 SGS-004 review: REQUEST_CHANGES -> rework (dice cap off by one; missing reroll test)
 14:31 SGS-004 acceptance-test: PASS -> tested
 14:50 batch SGS-004,SGS-009 tech-lead: opened #18, #19
 15:05 needs-you: #19 click Fight! with 10/0/5 vs 0/10/5 on the preview
@@ -621,10 +624,10 @@ Every answer lives in exactly one place, so files stay small and agents never re
   ticket author folds it into Scope and Acceptance criteria and deletes the question. Never paste an
   answer into a ticket's Open questions section and leave the body as it was. When the ticket is
   `needs_spec`, first run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" gaps <id>`:
-  - It prints a path: that spec-gate report's Gaps are not folded in yet. Pass those Gaps together
-    with the answer in the one re-spec launch, so one re-spec closes both (model per Risk and
-    model choice: an answer plus only `mechanical` gaps runs on `sonnet`). Gaps marked `owner` that the answer does not cover stay
-    open questions.
+  - It prints a path: that spec-gate report's `## Spec gaps` are not folded in yet. Pass those gaps
+    together with the answer in the one re-spec launch, so one re-spec closes both (model per Risk and
+    model choice: an answer plus only `[mechanical]` gaps runs on `sonnet`). Gaps tagged `[owner]` that
+    the answer does not cover stay open questions.
   - It prints nothing: re-spec with the answer only.
   - It exits non-zero: the gap list is unknown. Log an `issue:` naming the ticket and the exit, and
     run no re-spec of that ticket on this pass, answer included.
@@ -683,10 +686,10 @@ Rules:
 
 | status in | gate (agent) | pass → | other outcomes |
 |-----------|--------------|--------|----------------|
-| `draft`, `needs_spec` after re-spec | spec check: spec-gate (`standard`, `high`), lint (`low`) | `spec_ready` | NEEDS_SPEC → re-spec or owner; lint errors → the ticket agent |
-| `ready`, `rework` | implementer (docs for a Docs ticket) | `needs_review` | `bounced`, `needs_spec`, `blocked` (missing prerequisite) |
-| `needs_review` | review | `reviewed` | REQUEST CHANGES → rework; NEEDS_SPEC; BLOCKER → `blocked` |
-| `reviewed` | acceptance-test | `tested` | impl-defect → rework; spec-gap → needs_spec; BLOCKER → `blocked` |
+| `draft`, `needs_spec` after re-spec | spec check: spec-gate (`standard`, `high`), lint (`low`) | `spec_ready` (READY) | NEEDS_SPEC → re-spec or owner (the `[owner]` tags of `## Spec gaps`); lint errors → the ticket agent |
+| `ready`, `rework` | implementer (docs for a Docs ticket) | `needs_review` (`needs_review`, at `tip:`) | `bounced`, `needs_spec`, `blocked` (missing prerequisite), each with `reason:` |
+| `needs_review` | review | `reviewed` (APPROVE) | REQUEST_CHANGES → rework (text-only when `text-only: yes`); NEEDS_SPEC; BLOCKER → `blocked` |
+| `reviewed` | acceptance-test | `tested` (PASS) | IMPL_DEFECT → rework; SPEC_GAP → needs_spec; BLOCKER → `blocked` |
 | batch of `tested` | simplify, suite, tech-lead | `in_review` (draft PRs opened, or open PRs updated) | see Batch gate |
 | `in_review` | babysit (when `REPO.md` `babysit` is true) | stays | defect → rework |
 | PR un-drafted / merged | plan reconcile | `awaiting_merge` / `integrated` | |
@@ -811,6 +814,13 @@ For a defect in the same unit of work:
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py" <ticket>` and fix what it reports.
    Record the gate that bounced it and the branch tip each earlier gate passed. Required fixes hold
    only the gate's blocking findings; its non-blocking notes are routed as in Owner answers, never into the rework.
+   For a review, acceptance-test, or suite bounce, the Required-fixes checklist is the report's
+   `## Required fixes` items copied verbatim under the Rework's `### Required fixes`; for a suite
+   FAIL, only the items of that task's `### <task id>` group, without the group heading. Each
+   `criterion: <n>: <text>` line in a copied item replaces Acceptance criteria item n in place, and
+   each `criterion: new: <text>` line appends a criterion, both tagged `(rework N)`. Every other
+   gate (tech-lead via an owner answer, babysit, owner, rebase) builds the checklist from its
+   findings as above.
 2. Set `rework` (`graph.sh` refuses it until step 1's Rework section, with an unticked Required-fixes item,
    is appended), bump `reworkCount` (not for the two kinds below), relaunch the implementer on the
    same branch.
@@ -821,8 +831,9 @@ For a defect in the same unit of work:
 
 Two kinds of rework leave `reworkCount` alone; the heading suffix marks them:
 
-- **Text-only**, `## Rework N - <date> (<gate>, text)`: every blocking finding is marked `(text)`.
-  Copy each replacement text into Required fixes. Afterwards review runs in delta mode from the tip it
+- **Text-only**, `## Rework N - <date> (<gate>, text)`: every blocking finding is marked `(text)`
+  (for review, `text-only: yes` in its verdict block). Copy each replacement text into Required
+  fixes. Afterwards review runs in delta mode from the tip it
   bounced, and acceptance-test is skipped unless a changed line is user-facing text a test asserts.
 - **Rebase**, `## Rework N - <date> (rebase)`: caused only by rebasing onto a sibling (a merge
   conflict, or a test made stale by the sibling's change, with no defect in this task's own diff).
@@ -839,8 +850,11 @@ own chunk.
 
 Send a task to `needs_spec` instead of rework when any of these hold:
 
-- a gate (tech-lead included) returns NEEDS_SPEC, or acceptance-test classifies a failure as spec-gap;
-- the implementer reports `needs_spec`;
+- a gate (tech-lead included) returns `verdict: NEEDS_SPEC`, acceptance-test returns
+  `verdict: SPEC_GAP` (any failure classified spec-gap), or the suite's `fail:` line for the task
+  is `spec-gap`; the findings are the report's `## Spec gaps` lines (for the suite, that task's
+  failures in its failure list, of every class);
+- the implementer reports `verdict: needs_spec`;
 - `reworkCount` reaches `respecThreshold` and two reworks cite the same criterion or come from two
   different gates;
 - the owner changes the design.
@@ -851,7 +865,7 @@ this session launched the ticket agent that last wrote or re-specced this ticket
 model (Risk and model choice) is that agent's model, continue it with SendMessage, saying it is a
 re-spec and giving the findings: it already holds the code and docs it read. Otherwise (another
 model, or no such agent in this session, as in each new drive-loop pass) launch `code-factory:ticket`
-in re-spec mode. Gaps marked `owner` go to the user
+in re-spec mode. Gaps tagged `[owner]` go to the user
 as specific questions, and the task waits. Open questions marked `designer` go to one designer pass
 (holding re-specs as in Owner answers), and the ticket is re-specced again with its answers before
 the spec check. For a Bug ticket (the Type in the ticket file as the re-spec left it), each time the
@@ -882,7 +896,7 @@ higher tier.
 | implementer | sonnet | sonnet | opus |
 | review | sonnet | opus | opus |
 | tech-lead | sonnet (reduced check) | sonnet | opus |
-| ticket | sonnet (new; re-spec when every finding in the launch is a decided owner answer, a design change, a tech-lead test case, or a spec-gate gap marked `mechanical`), opus (re-spec when the launch holds anything else: an unmarked or `owner` gap, rework evidence, any other gate finding) | same | same |
+| ticket | sonnet (new; re-spec when every finding in the launch is a decided owner answer, a design change, a tech-lead test case, or a spec-gate gap tagged `[mechanical]`), opus (re-spec when the launch holds anything else: an untagged or `[owner]` gap, rework evidence, any other gate finding) | same | same |
 
 tech-lead's column is the batch risk: the highest confirmed risk among batch members, base-only
 branches not counted, as `scripts/batch-risk.sh` prints it (Batch gate step 1).
@@ -1110,7 +1124,7 @@ line carries the terminal phase, and the final summary's Needs you names the mod
 Terminal conditions:
 
 - **Terminal phase**: a pick the table marks terminal.
-- **Human-stop**: tech-lead NEEDS HUMAN REVIEW, a cap hit, an owner question (filed instead when
+- **Human-stop**: tech-lead `verdict: NEEDS_HUMAN_REVIEW`, a cap hit, an owner question (filed instead when
   `questionBoard` is true, see Question board), a BLOCKER, a missing
   prerequisite, or any design ambiguity. In the final summary's Needs you, give the task, findings,
   what was tried, and what the human must decide. Leave the graph accurate.
@@ -1395,11 +1409,13 @@ help either.
    `checkout.sh fetch` or rebase in the relaunch stops the batch as above. A cause under Needs you
    is filed on the board when `questionBoard` is true. The script returns pass or stop on the
    relaunch run, never a second relaunch.
-3. **Suite** (after the proof check passes): `code-factory:suite` on the top-of-stack SHA, which contains any base-only branch. stale-test or
-   impl-defect → rework that task; spec-gap → `needs_spec`; BLOCKER → `blocked`; environmental →
-   rerun the suite once, then log an `issue:` and put it under Needs you. No PRs on a red suite.
-   A runtime mismatch under Environment goes under Needs you with the install command; it does not
-   block the batch.
+3. **Suite** (after the proof check passes): `code-factory:suite` on the top-of-stack SHA, which contains any base-only branch.
+   `verdict: PASS` → step 4. On `verdict: FAIL`, route each `fail: <task id> <class>` line: stale-test or
+   impl-defect → rework that task (its `### <task id>` group of `## Required fixes`); spec-gap →
+   `needs_spec`; environmental → rerun the suite once, then log an `issue:` and put it under Needs
+   you. `verdict: BLOCKER` → `blocked`. No PRs on a red suite.
+   `environment: mismatch` goes under Needs you with the install command from the report's
+   Environment; it does not block the batch.
 4. **Tech-lead**: first **re-check** each update task, bottom-up: take a fresh pre-call record
    (as in step 1), then run `checkout.sh task "$PROJECT_DIR" <branch>` again. A
    **move** is an `updated` output line, or a printed tip that differs from the tip the suite ran on
@@ -1420,16 +1436,21 @@ help either.
    marked new or update (an update with its PR number) and each base-only branch below them marked
    `**base** (open PR #<n>, not pushed)`, and each batch member's risk. Launch it on the step 1
    `tech-lead:` model, after any `REPO.md` `models` override (it runs its reduced check when every
-   member is `low`). No
-   blockers → record each pushed head (never a base-only branch, which is not pushed) as its PR's `headSha` (below), first keeping the value it replaces as the old tip Rebases passes, record a PR on the row only for
-   new tasks, set `in_review`, and if `babysit` is true start babysitting once per stack, at the
+   member is `low`). The word and each PR's head come from the report's verdict block: one
+   `pr: <task id> <number> <head sha> new|update` line per PR it pushed. The branches it pushed
+   (Record origin's tip) and each update's body state (Stale PR body) come from the report text
+   above the block. `verdict: OPENED` (no
+   blockers) → record each `pr:` line's head (never a base-only branch, which is not pushed) as its PR's `headSha` (below), first keeping the value it replaces as the old tip Rebases passes, record a PR on the row only for
+   `new` lines, set `in_review`, and if `babysit` is true start babysitting once per stack, at the
    lowest PR the run pushed (new or update), on its pushed head; Mode `babysit` walks up from there,
    so CI is awaited on each pushed head above it (in a pass run with `CODE_FACTORY_DRIVE_PASS=1`, in the foreground, as Mode `babysit` states). When an update push moved a branch that has open
-   PRs above it outside the batch, rebase them (Rebases). Blockers or hotspots found before pushing →
+   PRs above it outside the batch, rebase them (Rebases). `verdict: NEEDS_HUMAN_REVIEW` for blockers
+   or hotspots found before pushing (no `pr:` lines) →
    human-stop: the tasks stay `tested` and nothing is pushed, so an update PR stays at its old
-   head. A non-fast-forward rejection is a human-stop too, but tech-lead has already pushed the
+   head. A non-fast-forward rejection (`verdict: NEEDS_HUMAN_REVIEW` after a push) is a human-stop
+   too, but tech-lead has already pushed the
    branches below it and lists each with its SHA, and each pushed update with its body rewritten or
-   its rewrite failed: record each pushed update's SHA as its PR's
+   its rewrite failed: record each `update` `pr:` line's head as its PR's
    `headSha` (keeping the value it replaces for Rebases, as above), set those tasks `in_review`, start babysitting at the lowest of them (Mode `babysit` says how it waits) if `babysit` is
    true, and rebase the open PRs above it (Rebases); each update whose rewrite failed with a saved
    file or not saved goes through Stale PR body (below) when tech-lead returns; a pushed new branch has no PR yet and stays
@@ -1446,8 +1467,10 @@ help either.
    pushes nothing. A base-only branch is not pushed and is not synced here. Each
    blocker goes under Needs you with tech-lead's
    direction (filed on the board when `questionBoard` is true). The owner's answer routes per Owner
-   answers: rework, re-spec, or approval to rerun the batch. NEEDS_SPEC (untested hotspots) → `needs_spec` for each named task, re-spec
-   with its test cases, and the batch reruns once they are `tested` again. Not a linear stack → have the branches linearized, then rerun.
+   answers: rework, re-spec, or approval to rerun the batch. `verdict: NEEDS_SPEC` (untested hotspots) → `needs_spec` for each task its `## Spec gaps` lines name, re-spec
+   with its test cases, and the batch reruns once they are `tested` again. `verdict: NOT_LINEAR` (not a linear stack) → have the branches linearized, then rerun.
+   `verdict: EMPTY` (no commits ahead of the bottom base) → human-stop: the tasks stay `tested`, and
+   the cause goes under Needs you.
 5. **Auto-merge**: when `REPO.md` `autoMerge.maxMergeRisk` is set, merge the opened PRs that qualify,
    each pinned per Auto-merge (Head pin), and log each one that does not, or that `merge.sh run`
    declines, per Auto-merge (Decline line).
@@ -1765,7 +1788,12 @@ Change nothing.
   and only the work it blocks waits (Question board). Never let an agent answer an open question.
 - Never open a PR outside the tech-lead gate. Never merge or un-draft except under Auto-merge.
 - An agent that returns without its output (its report, or the design, plan, or retro file; common.md,
-  Reports), or whose summary has no verdict, is rerun once with the same inputs; log an `issue:`. If the rerun also has no report,
-  stop that step and put it under Needs you.
+  Reports) is rerun once with the same inputs; log an `issue:`. If the rerun also has no report,
+  stop that step and put it under Needs you. For the eight agents that write a verdict block
+  (spec-gate, ticket, implementer, docs, review, acceptance-test, suite, tech-lead), also run
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verdict.py" <agent> <report>` alone in its own Bash call
+  (Plugin script calls, Call shape) on the report: an exit 3 (unparsed, common.md Reports) is handled like a missing report, rerun
+  once as above; an exit 2 or a failed call goes under Needs you with its message. Every other
+  agent keeps only the missing-output rule.
 - Agents verify their own claims; you verify agent claims that drive a state change (a SHA exists:
   `git -C <task checkout> cat-file -e <sha>^{commit}`; a PR exists) before recording them.
