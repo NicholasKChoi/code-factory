@@ -18,8 +18,10 @@ pass first reconciles them and, when `autoMerge.maxMergeRisk` is set, auto-merge
 | discuss | | each proposal not auto-filed, in chat | interactive |
 | apply | | | interactive |
 
-1. **Mine**: launch `code-factory:retro` with the window (default: since `checkpoint.json`
-   `retro.lastRun`).
+1. **Mine**: create a new, empty bundle dir, a subdirectory of this session's scratchpad directory
+   named for the retro and today's date (`retro-<slug>-<YYYYMMDD>`), and launch `code-factory:retro`
+   with its path and the window (default: none, so `retro-gather.sh` starts the window at
+   `checkpoint.json` `retro`).
 2. **Discuss**: present the metrics and numbered proposals grouped by layer, each with its
    confidence. A proposal whose confidence `REPO.md` `retro.autoFile` lists for its layer is filed
    without asking (step 3); absent `retro.autoFile` means `engine` and `repo` take
@@ -41,4 +43,10 @@ pass first reconciles them and, when `autoMerge.maxMergeRisk` is set, auto-merge
      is one line. If `gh` fails, put the draft under Needs you.
 
    List every auto-filed proposal in the final summary so the owner sees what was filed.
-4. Set `retro.lastRun` to today and the state-branch SHA, commit.
+4. Record the window end: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.sh" record "$PROJECT_DIR" <bundle dir>`
+   (one bare call, no prefix). It sets `checkpoint.json` `retro.lastRun` to today and `retro.sha` to
+   the pin the gather took, so commits made after the pin, the Apply stage's included, fall in the
+   next window. Then commit. On a non-zero exit, still commit the Apply stage's edits (BACKLOG items,
+   state-dir edits) with `checkpoint.json` unchanged, and tell the owner in chat the script's reason
+   and that the retro window did not advance; when the bundle dir is gone (a session restart), say
+   to rerun the retro.
