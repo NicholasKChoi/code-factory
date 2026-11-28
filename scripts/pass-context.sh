@@ -13,9 +13,9 @@
 #   No unit exists, by design, for a point where ending the pass is unsafe: between the agents of one
 #   Batch gate (simplify, suite, tech-lead, and the push, babysitting start, Auto-merge, and Rebases
 #   that follow), a Rebases step (each one routes a push, a babysitter FIXED, a merge, a standalone
-#   PR behind the base, or a rebase an owner answer or the user directs, and ends in its babysitting
-#   step), between an
-#   owner question's research and its filing, and between an agent's return and its routing.
+#   PR behind the base, or a rebase an owner answer or the user directs; the push, FIXED, and
+#   directed ones end in its babysitting step), between an owner question's research and its
+#   filing, and between an agent's return and its routing.
 # Inputs, from env only:
 #   CODE_FACTORY_DRIVE_STREAM       absolute path of the pass's `--output-format stream-json` file
 #   CODE_FACTORY_DRIVE_CONTEXT_CAP  the cap in tokens; 0 is off

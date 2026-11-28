@@ -249,7 +249,7 @@ call for that unit:
 Never check between the agents of one Batch gate (simplify, suite, tech-lead, and the push,
 babysitting start, Auto-merge, and Rebases that follow), at a Rebases step (each routes a push, a
 babysitter FIXED, a merge whose open PRs are not yet rebased, a standalone PR behind the base, or a
-rebase an owner answer or the user directs, and ends in its babysitting step), between an owner question's research
+rebase an owner answer or the user directs; the push, FIXED, and directed ones end in its babysitting step), between an owner question's research
 and its filing, or between an agent's return and its routing; the script has no unit for those
 points. Outside a drive-loop session, make no call. On its exit: 0 (`off` or `ok`), continue; 3
 (`over <tokens> <cap>`), launch nothing more, log `cap: context <tokens> of <cap>`, and end through
