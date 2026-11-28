@@ -122,3 +122,124 @@ class BodyTest(PrCase):
         done = self.s.run(self.script, "body", REPO, self.s.project, "57", self.body, "abc")
         self.assertEqual(done.returncode, 2)
         self.assertEqual(self.gh_calls(), [])
+
+
+MARKER = "code-factory:stack"
+FOOTER = f"<!-- {MARKER} -->\n---\nStack: #1, #2\n"
+TEXT = "## Summary\nhello\n\n## Merge risk\nlow\n\n## Review focus\nthe splice\n\n"
+
+
+class FooterTest(PrCase):
+    def setUp(self):
+        super().setUp()
+        self.footer = os.path.join(self.s.root, "footer.md")
+        self.write_footer(FOOTER)
+        self.sent = os.path.join(self.s.root, "sent.md")
+
+    def write_footer(self, text):
+        with open(self.footer, "w") as f:
+            f.write(text)
+
+    def gh_pr(self, body, view_code=0, patch_code=0):
+        """Fake gh: `pr view` prints body plus jq's newline; `api` copies the -F body=@file it got."""
+        bin_gh = os.path.join(self.s.root, "bin", "gh")
+        stored = os.path.join(self.s.root, "stored.md")
+        with open(stored, "w") as f:
+            f.write(body)
+        with open(bin_gh, "w") as f:
+            f.write("#!/usr/bin/env bash\n"
+                    f"printf '%s\\x1f' \"$@\" >> {shlex.quote(self.calls)}; echo >> {shlex.quote(self.calls)}\n"
+                    "if [ \"$1\" = pr ]; then\n"
+                    f"  [ {view_code} = 0 ] || {{ echo 'view boom' >&2; exit {view_code}; }}\n"
+                    f"  cat {shlex.quote(stored)}; echo; exit 0\n"
+                    "fi\n"
+                    "for a in \"$@\"; do case $a in body=@*) "
+                    f"cp \"${{a#body=@}}\" {shlex.quote(self.sent)};; esac; done\n"
+                    f"[ {patch_code} = 0 ] || {{ echo 'patch boom' >&2; exit {patch_code}; }}\n")
+        os.chmod(bin_gh, os.stat(bin_gh).st_mode | stat.S_IXUSR)
+
+    def footer_run(self, marker=MARKER):
+        return self.s.run(self.script, "footer", REPO, "57", marker, self.footer)
+
+    def sent_body(self):
+        with open(self.sent) as f:
+            return f.read()
+
+    def patches(self):
+        return [c for c in self.args() if "PATCH" in c]
+
+    def test_keeps_the_text_above_the_marker_and_replaces_the_block(self):
+        self.gh_pr(TEXT + f"<!-- {MARKER} -->\nStack: #9\n")
+        done = self.footer_run()
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, "footer #57 rewritten"))
+        self.assertEqual(self.sent_body(), TEXT + FOOTER)
+        call = self.patches()[0]
+        self.assertEqual(call[:6], ["api", "--hostname", "github.com", "-X", "PATCH",
+                                    "repos/owner/repo/pulls/57"])
+        self.assertEqual(self.args()[0][:5], ["pr", "view", "57", "--repo", REPO])
+
+    def test_splice_cases(self):
+        plain = "cf.*[stack]"
+        rows = (
+            ("no marker appends", MARKER, FOOTER, TEXT, TEXT + FOOTER),
+            ("marker twice replaces from the first", MARKER, FOOTER,
+             TEXT + f"<!-- {MARKER} -->\nold\n<!-- {MARKER} -->\nolder\n", TEXT + FOOTER),
+            ("marker is plain text", plain, f"<!-- {plain} -->\nnew\n",
+             f"keep\n<!-- cfX stack -->\nnot ours\n<!-- {plain} -->\nold\n",
+             f"keep\n<!-- cfX stack -->\nnot ours\n<!-- {plain} -->\nnew\n"),
+        )
+        for case, marker, footer, body, expected in rows:
+            with self.subTest(case=case):
+                self.write_footer(footer)
+                self.gh_pr(body)
+                self.assertEqual(self.footer_run(marker).returncode, 0)
+                self.assertEqual(self.sent_body(), expected)
+
+    def test_failed_read_sends_no_patch(self):
+        self.gh_pr(TEXT, view_code=1)
+        done = self.footer_run()
+        self.assertEqual(self.patches(), [])
+        self.assertEqual((done.returncode, done.stdout.strip()), (1, "failed: gh pr view: view boom"))
+
+    def test_empty_body_read_sends_the_footer_alone(self):
+        self.gh_pr("")
+        done = self.footer_run()
+        self.assertEqual(done.returncode, 0, done.stdout)
+        self.assertEqual(len(self.patches()), 1)
+        self.assertEqual(self.sent_body(), FOOTER)
+
+    def test_failed_patch_is_reported(self):
+        self.gh_pr(TEXT, patch_code=1)
+        done = self.footer_run()
+        self.assertEqual((done.returncode, done.stdout.strip()), (1, "failed: gh api: patch boom"))
+
+    def test_bad_footer_file_is_a_usage_error_without_gh(self):
+        self.gh_pr(TEXT)
+        for text in ("", "no marker here\n", f"<!-- {MARKER}x -->\n"):
+            with self.subTest(text=text):
+                self.write_footer(text)
+                self.assertEqual(self.footer_run().returncode, 2)
+        os.remove(self.footer)
+        self.assertEqual(self.footer_run().returncode, 2)
+        self.assertEqual(self.gh_calls(), [])
+
+    def test_argument_errors_are_usage_errors_without_gh(self):
+        self.gh_pr(TEXT)
+        self.write_footer(FOOTER + "<!--  -->\n")
+        rows = (
+            ("non-numeric pr", ("footer", REPO, "x7", MARKER, self.footer)),
+            ("zero pr", ("footer", REPO, "0", MARKER, self.footer)),
+            ("empty marker", ("footer", REPO, "57", "", self.footer)),
+            ("missing footer argument", ("footer", REPO, "57", MARKER)),
+        )
+        for case, argv in rows:
+            with self.subTest(case=case):
+                self.assertEqual(self.s.run(self.script, *argv).returncode, 2)
+        self.assertEqual(self.gh_calls(), [])
+
+    def test_non_ascii_text_above_the_marker_is_kept_byte_for_byte(self):
+        text = "## Résumé\n日本語 ☃ — ok\r\nline two\n\n"
+        self.gh_pr(text + f"<!-- {MARKER} -->\nStack: #9\n")
+        self.assertEqual(self.footer_run().returncode, 0)
+        with open(self.sent, "rb") as f:
+            self.assertEqual(f.read(), (text + FOOTER).encode())
