@@ -26,7 +26,7 @@ session's own lock is refused, not shared and released. Phases
 are recorded with `lock.sh phase` (failures ignored).
 
 Config: REPO.md (FACTORY_DIR) host, repo, baseBranch, pushState, worktreeRoot, models, choreBudget
-(default 2); PROJECT.md reworkCap, respecThreshold, branchPrefix, questionBoard. Each is a column-0
+(default 2), babysit, and autoMerge's two-space-indented maxMergeRisk (empty or absent is unset); PROJECT.md reworkCap, respecThreshold, branchPrefix, questionBoard. Each is a column-0
 `key: value` line of the frontmatter (the whole file when it has none); text from ` #` on is dropped;
 one pair of surrounding quotes is stripped. `models` is a flow map `{}` / `{agent: model | {tier:
 model, ...}, ...}` (one nesting level, tier low|standard|high), or `models:` then lines indented two
@@ -55,14 +55,15 @@ CODE_FACTORY_DRIVE_CLAUDE_ARGS, else --plugin-dir <root> --strict-mcp-config --m
 Cwd: the task checkout when it exists, else FACTORY_DIR. A group's launches run at most --max-parallel at
 once; worker threads only run sessions, the main thread does every other write. A session past
 CODE_FACTORY_DRIVER_SESSION_TIMEOUT seconds (default 7200) is killed with its process group (`error:
-timeout`). An error result, a missing report, or an unparsed one reruns once; a second failure is an
-`error` handoff item. A `result` text matching drive-loop's usage-limit message stops new launches;
+timeout`). An error result, a missing report, or an unparsed one reruns once (tech-lead never); a second
+failure is an `error` handoff item. A `result` text matching drive-loop's usage-limit message stops new launches;
 rows planned and not started get `state` items (why `usage-limit`); exit 1, `reason: usage-limit`.
 
 Models (row risk): implementer/docs low,standard sonnet, high opus, opus for a rework whose latest
 Rework heading is not `(..., text)`; review low sonnet else opus, sonnet for the delta review after a
 text-only rework; spec-gate and acceptance-test their frontmatter model; ticket sonnet only for a
-re-spec from spec-gate NEEDS_SPEC whose every gap is mechanical, else opus. REPO.md models wins after.
+re-spec from spec-gate NEEDS_SPEC whose every gap is mechanical, else opus; suite its frontmatter
+model; tech-lead batch-risk.sh's `tech-lead:` line. REPO.md models wins after.
 
 Stages: 1 spec check on draft and needs_spec rows (low: ticket-lint --spec; else spec-gate, NEEDS_SPEC
 re-specs via the ticket agent unless a gap is [owner]); pass -> rework (row has a branch) or
@@ -71,7 +72,24 @@ same way. 2 implementer on ready and rework rows (chore budget, derived branch, 
 in_progress, needs_review with a tip cat-file finds). 3 review on needs_review and acceptance-test on
 reviewed rows; APPROVE -> reviewed -> acceptance-test (skipped for low risk and Chores) -> tested;
 REQUEST_CHANGES / IMPL_DEFECT -> driver-written Rework (below) then rework; NEEDS_SPEC / SPEC_GAP ->
-needs_spec and a re-spec on opus; tested rows go to the handoff (`tested, awaiting Batch gate`).
+needs_spec and a re-spec on opus. 4 Batch gate, fast path only: exactly one live `tested` row, with an
+empty pr, every dependsOn integrated, and `batch-risk.sh <branch> <risk>` exiting 0 with `simplify:
+none`; any other tested set is one `state` item per tested row naming the first failing condition.
+Batch id `<id>-<id>`; report paths from `next.sh report batch-<id>-<id> <agent>` (manage.md Files).
+Suite on branchTip (its frontmatter model, then REPO.md models): a `sha:` other than branchTip is a
+`return`; PASS goes on (`environment: mismatch` logs an `issue:`); FAIL routes its fail: line:
+stale-test/impl-defect -> driver-written Rework (gate suite, `passed tips: none; bounced tip: <sha>`),
+spec-gap -> needs_spec plus a `return`, environmental or another task -> `return`; BLOCKER -> `return`.
+Tech-lead on batch-risk's `tech-lead:` model (then REPO.md models), never rerun: an error, timeout,
+missing or unparsed report, or limit stop is one `error` item (`PR state unknown`), row stays tested.
+OPENED with one `pr: <id> <n> <sha> new` line: `gh pr view <n>` must show OPEN, draft, head <sha> =
+branchTip; then (1) checkpoint.json openPRs.<n> = {"headSha": <sha>} (2-space JSON, atomic replace),
+(2) row in_review pr=<n> branchTip=<sha>, (3) `checkout.sh task` must print <sha>. A failed check or
+step is an `error` item (plus `issue:` for a step) and stops the rest. Any other pr: line, or no line
+for the row, is a `return`; other words are a `return`. Then, with REPO.md babysit true, `ci-wait.sh
+<host>/<repo> <n>` in its own process group, killed after CODE_FACTORY_DRIVER_CI_TIMEOUT seconds
+(default 3600; exit 124): 0 logs `ci <n>: green`, else a `ci` item (agent babysitter, word the exit).
+With autoMerge.maxMergeRisk set, an `auto-merge` item. The driver never un-drafts or merges.
 Rows with a dependsOn not integrated in stages 2 and 3, and a rework row with a pr, are `state` items.
 
 Driver-written Rework: appends `## Rework N - <date> (<gate>[, text])`, `Source: reports/<file>;
@@ -89,7 +107,8 @@ Run log reports/run-<YYYYMMDD-HHMMSS>.md, created no-clobber at the first change
 <ok|handoff|error>`. Handoff reports/driver-handoff.md, written once at the end: `h<k> <id> <kind>
 <agent|-> <report|-> <word|-> <why>`, kind return|error|state|ci|auto-merge. End: commit the changed
 paths `code-factory: driver pass: <headline>`, push when pushState is true (a failure is an `issue:`).
-Headline: `<id> <status>[ (<gate>)]` per moved row, `; `-joined, or `drained`. An exception after the
+Headline: `<id> <status>[ (<gate>)]` per moved row (`<id> in_review #<n>` for an opened PR), `; `-joined,
+or `drained`. An exception after the
 first change logs `issue: driver error at <step>: <text>`, hands off rows in flight, commits, exit 1;
 before it: `result: error`, `changed: no`, `reason: driver error at <step>: <text>`, nothing written.
 """
@@ -279,11 +298,15 @@ def frontmatter_model(agent):
     return "sonnet"
 
 
-def choose_model(agent, risk, models=None, rework_text=None, delta_text=False, mechanical_only=False):
+def choose_model(agent, risk, models=None, rework_text=None, delta_text=False, mechanical_only=False,
+                 table=None):
     """Model for one launch (manage.md Risk and model choice). rework_text: None (not a rework), True
-    (latest heading text-only), False. Returns (model, overridden)."""
+    (latest heading text-only), False. table: the model a script decided (tech-lead from
+    batch-risk.sh). Returns (model, overridden)."""
     tier = risk if risk in TIERS else "high"
-    if agent in ("implementer", "docs"):
+    if table:
+        model = table
+    elif agent in ("implementer", "docs"):
         model = "opus" if tier == "high" or rework_text is False else "sonnet"
     elif agent == "review":
         model = "sonnet" if tier == "low" or delta_text else "opus"
@@ -560,9 +583,19 @@ class Pass:
             proj, _ = read_fields(os.path.join(self.project, "PROJECT.md"))
         except OSError:
             raise NeedsManager("config PROJECT.md")
-        for k in ("host", "repo", "baseBranch", "pushState", "worktreeRoot", "choreBudget"):
+        for k in ("host", "repo", "baseBranch", "pushState", "worktreeRoot", "choreBudget", "babysit"):
             if k in repo:
                 cfg[k] = repo[k][0]
+        cfg["babysit"] = cfg.get("babysit", "false") == "true"
+        cfg["maxMergeRisk"] = ""
+        if "autoMerge" in repo and not repo["autoMerge"][0]:
+            for line in repo_lines[repo["autoMerge"][1] + 1:]:
+                if line.strip() and not line.startswith(" "):
+                    break
+                m = re.match(r"^  maxMergeRisk:(?:\s(.*))?$", line)
+                if m:
+                    cfg["maxMergeRisk"] = unquote(strip_comment(m.group(1) or ""))
+                    break
         for k in ("reworkCap", "respecThreshold", "branchPrefix", "questionBoard"):
             if k in proj:
                 cfg[k] = proj[k][0]
@@ -743,7 +776,7 @@ class Pass:
 
     def start(self, ln, pool, running):
         self.mark_dirty()
-        ln["report"] = self.report_path(ln["id"], ln["agent"], ln.get("report"))
+        ln["report"] = self.report_path(ln.get("report_id", ln["id"]), ln["agent"], ln.get("report"))
         row = ln["row"]
         cwd = self.checkout_dir(row["branch"]) if row.get("branch") else self.factory
         if not os.path.isdir(cwd):
@@ -772,7 +805,11 @@ class Pass:
             m = LIMIT_RESET.findall(text)
             self.limit_hit = reset_epoch(m[-1][7:].strip() if m else "")
             self.log(f"return {agent} {rid} error")
-            self.add_handoff(rid, "state", agent, ln["report"], "-", "usage-limit")
+            if ln.get("no_rerun"):
+                self.add_handoff(rid, "error", agent, ln["report"] if os.path.exists(ln["report"]) else "-",
+                                 "-", "usage-limit during the session; PR state unknown")
+            else:
+                self.add_handoff(rid, "state", agent, ln["report"], "-", "usage-limit")
             self.in_flight.discard(rid)
             return
         why, v = None, None
@@ -787,6 +824,11 @@ class Pass:
                 why = f"unparsed: {e}"
         word = v.word if v else ("unparsed" if why and why.startswith("unparsed") else "error")
         self.log(f"return {agent} {rid} {word}")
+        if why and ln.get("no_rerun"):
+            self.add_handoff(rid, "error", agent, ln["report"] if os.path.exists(ln["report"]) else "-", "-",
+                             f"{why}; PR state unknown")
+            self.in_flight.discard(rid)
+            return
         if why:
             if not ln.get("retry") and self.limit_hit is None:
                 ln["retry"] = True
@@ -975,9 +1017,6 @@ class Pass:
         self.follow = []
         self.run_group(launches)
         self.run_followups()
-        for rid, r in self.rows().items():
-            if r["status"] == "tested":
-                self.add_handoff(rid, "state", why="tested, awaiting Batch gate")
 
     def review_launch(self, rid, r):
         d = r.get("delta")
@@ -1055,10 +1094,11 @@ class Pass:
         self.add_handoff(rid, "return", "acceptance-test", ln["report"], v.word, f"acceptance-test {v.word}")
         self.in_flight.discard(rid)
 
-    def bounce(self, ln, v, gate):
-        """Writes the Rework section from the gate's Required fixes, then sets rework."""
+    def bounce(self, ln, v, gate, fixes=None, passed_none=False, bounced=None):
+        """Writes the Rework section from the gate's Required fixes, then sets rework. The suite passes
+        its own `### <id>` group's fixes, no passed tips, and its sha: as the bounced tip."""
         rid, r = ln["id"], ln["row"]
-        open_fixes = v.fixes
+        open_fixes = v.fixes if fixes is None else fixes
         if not open_fixes:
             self.add_handoff(rid, "return", gate, ln["report"], v.word, "no Required fixes")
             return
@@ -1077,13 +1117,13 @@ class Pass:
                 return
         n = len(secs) + 1
         prev = latest_rework(text)
-        passed = dict(prev["passed"]) if prev else {}
+        passed = dict(prev["passed"]) if prev and not passed_none else {}
         if gate == "acceptance-test":
             passed["review"] = r["branchTip"]
         passed.pop(gate, None)
         plist = ", ".join(f"{g}={passed[g]}" for g in GATE_ORDER if g in passed) or "none"
-        bounced = v.keys.get("tip") or r["branchTip"]
-        edits = [c for f in v.fixes for c in f.criteria]
+        bounced = bounced or v.keys.get("tip") or r["branchTip"]
+        edits = [c for f in open_fixes for c in f.criteria]
         lines = text.split("\n")
         try:
             lines = apply_criteria(lines, edits, n)
@@ -1094,7 +1134,7 @@ class Pass:
         date = datetime.date.today().isoformat()
         head = f"## Rework {n} - {date} ({gate}{', text' if text_only else ''})"
         src = f"Source: reports/{os.path.basename(ln['report'])}; passed tips: {plist}; bounced tip: {bounced}"
-        section = "\n".join([head, src, "", "### Required fixes"] + [f.text for f in v.fixes])
+        section = "\n".join([head, src, "", "### Required fixes"] + [f.text for f in open_fixes])
         self.write_ticket(r, body + "\n\n" + section + "\n")
         p = self.sh(["python3", self.script("ticket-lint.py"), self.ticket_path(r)], check=False)
         if p.returncode != 0:
@@ -1105,6 +1145,202 @@ class Pass:
         if not text_only:
             cells["reworkCount"] = str(count + 1)
         self.set_row(rid, gate=gate, **cells)
+
+    # -- stage 4: Batch gate, fast path --
+
+    def fast_path(self, rows):
+        """(row id, batch-risk output dict) for a fast-path batch, or (None, why) for any other tested set,
+        or (None, None) when no row is tested."""
+        tested = [rid for rid, r in rows.items() if r["status"] == "tested"]
+        if not tested:
+            return None, None
+        if len(tested) > 1:
+            return None, f"{len(tested)} tested rows"
+        rid = tested[0]
+        r = rows[rid]
+        if r["pr"]:
+            return None, f"has PR #{r['pr']}"
+        for d in r["deps"]:
+            if rows.get(d, {}).get("status") != "integrated":
+                return None, f"dependency {d} not integrated"
+        p = self.sh(["bash", self.script("batch-risk.sh"), r["branch"], r["risk"]], check=False)
+        if p.returncode != 0:
+            return None, f"batch-risk.sh exit {p.returncode}"
+        risk = dict(line.split(": ", 1) for line in p.stdout.splitlines() if ": " in line)
+        if risk.get("simplify") != "none":
+            return None, f"simplify: {risk.get('simplify', 'missing')}"
+        if risk.get("tech-lead") not in ("sonnet", "opus"):
+            return None, "batch-risk.sh printed no tech-lead model"
+        return rid, risk
+
+    def stage4(self, rows):
+        self.phase("batch gate")
+        rid, risk = self.fast_path(rows)
+        if rid is None:
+            if risk:
+                for tid, r in rows.items():
+                    if r["status"] == "tested":
+                        self.add_handoff(tid, "state", why=f"Batch gate not fast path: {risk}")
+            return
+        r = rows[rid]
+        r["batch"] = f"{rid}-{rid}"
+        r["tl_model"] = risk["tech-lead"]
+        model, over = choose_model("suite", r["risk"], self.cfg["models"])
+        self.follow = []
+        self.run_group([{"agent": "suite", "id": rid, "row": r, "model": model, "over": over,
+                         "report_id": f"batch-{r['batch']}", "extra": {"batch": r["batch"]},
+                         "on_result": self.on_suite}])
+        self.run_followups()
+
+    def on_suite(self, ln, v):
+        rid, r = ln["id"], ln["row"]
+        sha = v.keys.get("sha")
+        if sha is not None and sha != r["branchTip"]:
+            self.add_handoff(rid, "return", "suite", ln["report"], v.word, f"suite sha {sha} is not branchTip")
+            return
+        if v.word == "BLOCKER":
+            self.add_handoff(rid, "return", "suite", ln["report"], v.word, "suite BLOCKER")
+            return
+        if v.word == "PASS":
+            if v.keys.get("environment") == "mismatch":
+                self.log(f"issue: suite {rid}: runtime mismatch under Environment in "
+                         f"{os.path.relpath(ln['report'], self.project)}")
+            model, over = choose_model("tech-lead", r["risk"], self.cfg["models"], table=r["tl_model"])
+            self.follow.append({"agent": "tech-lead", "id": rid, "row": r, "model": model, "over": over,
+                                "report_id": f"batch-{r['batch']}", "no_rerun": True,
+                                "extra": {"batch": r["batch"], "base": f"origin/{self.cfg['baseBranch']}"}, "on_result": self.on_tech_lead})
+            return
+        fails = [verdict.FAIL_VALUE.match(x).groups() for x in v.lists["fail"]]
+        other = [t for t, _ in fails if t != rid]
+        if other:
+            self.add_handoff(rid, "return", "suite", ln["report"], v.word, f"fail: names another task {other[0]}")
+            return
+        cls = fails[0][1]
+        if cls in ("stale-test", "impl-defect"):
+            self.bounce(ln, v, "suite", fixes=[f for f in v.fixes if f.task == rid], passed_none=True,
+                        bounced=sha)
+        elif cls == "spec-gap":
+            self.set_row(rid, gate="suite", status="needs_spec")
+            self.add_handoff(rid, "return", "suite", ln["report"], v.word, "fail: spec-gap; re-spec with the finding")
+        else:
+            self.add_handoff(rid, "return", "suite", ln["report"], v.word, f"fail: {cls}")
+
+    def on_tech_lead(self, ln, v):
+        rid, r = ln["id"], ln["row"]
+        if v.word != "OPENED":
+            self.add_handoff(rid, "return", "tech-lead", ln["report"], v.word, f"tech-lead {v.word}")
+            return
+        prs = [x.split() for x in v.lists["pr"]]
+        mine = [p for p in prs if p[0] == rid and p[3] == "new"]
+        rest = [p for p in prs if p not in mine]
+        if len(mine) == 1 and not self.record_pr(ln, r, mine[0][1], mine[0][2]):
+            return
+        cases = [] if len(mine) == 1 else [f"{len(mine)} new pr: lines for {rid}"]
+        cases += [f"update pr: line #{p[1]}" if p[0] == rid else f"pr: line names {p[0]}" for p in rest]
+        if cases:
+            self.add_handoff(rid, "return", "tech-lead", ln["report"], v.word, "; ".join(cases))
+            return
+        n = mine[0][1]
+        self.ci_wait(rid, n)
+        if self.cfg["maxMergeRisk"]:
+            self.add_handoff(rid, "auto-merge", why=f"#{n}")
+
+    def record_pr(self, ln, r, n, sha):
+        """Verifies the opened PR with gh pr view, then records it: the openPRs entry, the row, and
+        the task checkout's origin tip. True when every step held."""
+        rid = ln["id"]
+
+        def fail(what, issue=False):
+            if issue:
+                self.log(f"issue: {rid} #{n} {sha}: {what}")
+            self.add_handoff(rid, "error", "tech-lead", ln["report"], "OPENED", f"#{n} {sha}: {what}")
+            return False
+
+        try:
+            repo = self.gh_repo()
+        except NeedsManager as e:
+            return fail(str(e))
+        p = self.sh(["gh", "pr", "view", n, "--repo", repo, "--json", "headRefOid,isDraft,state"], check=False)
+        if p.returncode != 0:
+            return fail(f"gh pr view exit {p.returncode}")
+        try:
+            st = json.loads(p.stdout)
+        except ValueError:
+            return fail("gh pr view printed no JSON")
+        if not isinstance(st, dict):
+            return fail("gh pr view printed no JSON object")
+        if st.get("state") != "OPEN":
+            return fail(f"PR state {st.get('state')}")
+        if st.get("isDraft") is not True:
+            return fail("PR is not a draft")
+        if st.get("headRefOid") != sha:
+            return fail(f"PR head {st.get('headRefOid')}")
+        if sha != r["branchTip"]:
+            return fail(f"pr: sha is not branchTip {r['branchTip']}")
+        try:
+            self.add_open_pr(n, sha)
+        except (OSError, ValueError) as e:
+            return fail(f"checkpoint.json openPRs write failed: {e}", issue=True)
+        try:
+            self.set_row(rid, status="in_review", pr=n, branchTip=sha)
+        except DriverError as e:
+            return fail(f"graph set in_review failed: {e}", issue=True)
+        self.moves[rid] = (f"in_review #{n}", None)
+        p = self.bash("checkout.sh", "task", self.project, r["branch"], check=False)
+        tips = [line.split()[-1] for line in p.stdout.splitlines()
+                if line.split()[:1] in (["created"], ["updated"], ["reused"])]
+        if p.returncode != 0:
+            first = (p.stderr.strip() or p.stdout.strip()).split("\n")[0]
+            return fail(f"checkout.sh task exit {p.returncode}: {first}", issue=True)
+        if tips[-1:] != [sha]:
+            return fail(f"checkout.sh task printed tip {tips[-1] if tips else 'none'}", issue=True)
+        return True
+
+    def add_open_pr(self, n, sha):
+        path = os.path.join(self.project, "checkpoint.json")
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        cp = json.loads(text)
+        if not isinstance(cp, dict):
+            raise ValueError("checkpoint.json is not an object")
+        prs = cp.get("openPRs")
+        if prs is None:
+            prs = cp["openPRs"] = {}
+        prs[str(n)] = {"headSha": sha}
+        out = json.dumps(cp, indent=2, ensure_ascii=False) + ("\n" if text.endswith("\n") else "")
+        self.mark_dirty()
+        tmp = f"{path}.tmp-{os.getpid()}"
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(out)
+            os.replace(tmp, path)
+        finally:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        self.touched.add(path)
+        self.log(f"recorded openPRs.{n}.headSha {sha}")
+
+    def ci_wait(self, rid, n):
+        if not self.cfg["babysit"]:
+            return
+        timeout = int(self.env.get("CODE_FACTORY_DRIVER_CI_TIMEOUT") or 3600)
+        self.phase(f"ci wait #{n}")
+        p = subprocess.Popen(["bash", self.script("ci-wait.sh"), self.gh_repo(), n], cwd=self.factory, env=self.env,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+        try:
+            rc = p.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except OSError:
+                pass
+            p.wait()
+            rc = 124
+        if rc == 0:
+            self.log(f"ci {n}: green")
+        else:
+            self.add_handoff(rid, "ci", "babysitter", "-", str(rc), f"#{n}")
 
     # -- end --
 
@@ -1226,6 +1462,9 @@ class Pass:
         for stage, items in groups:
             if items:
                 return [f"plan: {stage} {a} {rid} ({m})" for (a, m), rid in items]
+        rid, _ = self.fast_path(rows)
+        if rid:
+            return [f"plan: batch suite {rid} ({choose_model('suite', rows[rid]['risk'], self.cfg['models'])[0]})"]
         return []
 
     def run(self):
@@ -1250,7 +1489,7 @@ class Pass:
                 return out
             self.porcelain_start = self.porcelain()
             self.log("pick: run (driver)")
-            for stage in (self.stage1, self.stage2, self.stage3):
+            for stage in (self.stage1, self.stage2, self.stage3, self.stage4):
                 if self.limit_hit is not None:
                     break
                 stage(self.rows())
@@ -1323,7 +1562,22 @@ def _ticket_inputs(row, x):
     return [f"Re-spec mode. Findings: {x['findings']}"]
 
 
+def _suite_inputs(row, x):
+    return [f"Batch: {x['batch']} (one task)",
+            f"Top-of-stack SHA: {row['branchTip']}",
+            f"Top branch: {row['branch']}",
+            f"Tasks: {row['id']} on branch {row['branch']}"]
+
+
+def _tech_lead_inputs(row, x):
+    return [f"Batch: {x['batch']} (one task)",
+            f"Tasks, bottom-up (task -> branch -> base): {row['id']} -> {row['branch']} -> "
+            f"{x['base']}, **new**, risk {row['risk']}"]
+
+
 LAUNCH_INPUTS = {
+    "suite": _suite_inputs,
+    "tech-lead": _tech_lead_inputs,
     "spec-gate": lambda row, x: [],
     "implementer": _impl_inputs,
     "docs": _impl_inputs,
