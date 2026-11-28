@@ -94,10 +94,18 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
 - Every scope line is grounded in something you saw: a file, a failing test, a design-doc statement.
 - `Type` and `Milestone` come from the manager (the template defines them). A split keeps the
   parent's type. A Chore changes no behavior the owner sees: Scope states that, and a criterion says
-  pre-existing tests keep their assertions. When the manager's Type is Chore but Scope would change what the
-  owner or a user sees (rendered output, a message, owner-visible script output) or edit a pre-existing
-  test assertion, do not write a Chore: report the mismatch with the Type it should be (Bug when a
-  decision makes today's behavior wrong, else Feature), as for an oversized standalone ticket. A Docs ticket names each doc it touches, the code each
+  pre-existing tests keep their assertions. When the manager's Type is Chore but Scope would change
+  what the owner or a user sees (rendered output, a message, owner-visible script output) or edit a
+  pre-existing test assertion, the Chore is wrong and you pick the Type:
+  - Milestone `none` and the change corrects behavior that is wrong today: write a Bug under every Bug
+    rule (cause in Context, a regression test or prose-only scenario criterion, the `Docs:` line).
+  - Milestone `none` and the change adds new behavior: no standalone Type fits (a Feature names a
+    milestone), so it needs a design decision. Report it instead of writing it, as the sentence below
+    says.
+  - A milestone ticket: write a Feature with the same Milestone.
+
+  The report states the launch Type, the written Type, and the Scope change that forced it. A Docs
+  ticket names each doc it touches, the code each
   describes (`file:symbol`), and each claim to fix or add; it changes no code. A standalone ticket (Milestone `none`) that would exceed ~400
   lines or needs a design decision is not a standalone ticket: report it instead of writing it, so the
   owner can plan it in a milestone.
@@ -236,6 +244,12 @@ The manager may also pass owner answers or a design change; treat them like find
    test file and the case it lists. Fold each finding in as the rule or case it shows was missing,
    not as the reviewer's replacement wording or test rows; the Write rules on dictated values and
    text apply here too.
+   A finding that the ticket is not a Chore (a spec-gate gap naming the Type, a review NEEDS_SPEC from
+   its Chore check) is folded in by the Write rule on Chore Types: rewrite the ticket with the
+   corrected Type instead of reporting the mismatch. The one exception is a standalone ticket whose
+   finding shows it adds new behavior: add an Open question marked `owner` offering only choices a
+   re-spec can carry out (narrow Scope to what changes no visible behavior, or treat today's behavior
+   as wrong and retype to Bug), and keep its Type until answered.
    A re-spec of a Bug keeps the `Docs:` line current, and reports `## Proposed docs item` when it
    newly writes `Docs: none`.
 4. Append `## Re-spec N - <date>` (N is the count of existing Re-spec sections + 1, the same N as the

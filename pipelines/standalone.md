@@ -25,7 +25,8 @@ the triage recommended, when it gave one), add the row with the graph script
 remove the item from BACKLOG.md. Route the ticket's open questions per Owner answers.
 
 After a ticket agent returns for a Bug ticket (including the debug CONFIRMED launch and a re-spec),
-file each `## Proposed docs item` in its report as a `(docs)`-tagged BACKLOG.md bullet per
+judged by the Type in the ticket file it wrote, not the launch Type (a `(standalone chore)` item the
+author retyped to Bug counts), file each `## Proposed docs item` in its report as a `(docs)`-tagged BACKLOG.md bullet per
 `manage.md` Backlog intake, carrying the proposal's title, `file:symbol`, and claim. Its match rule
 applies, so a proposal matching an open item files nothing.
 
