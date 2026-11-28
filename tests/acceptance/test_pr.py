@@ -178,15 +178,22 @@ class FooterTest(PrCase):
                                     "repos/owner/repo/pulls/57"])
         self.assertEqual(self.args()[0][:5], ["pr", "view", "57", "--repo", REPO])
 
-    def test_no_marker_appends_the_footer(self):
-        self.gh_pr(TEXT)
-        self.assertEqual(self.footer_run().returncode, 0)
-        self.assertEqual(self.sent_body(), TEXT + FOOTER)
-
-    def test_marker_twice_replaces_from_the_first(self):
-        self.gh_pr(TEXT + f"<!-- {MARKER} -->\nold\n<!-- {MARKER} -->\nolder\n")
-        self.assertEqual(self.footer_run().returncode, 0)
-        self.assertEqual(self.sent_body(), TEXT + FOOTER)
+    def test_splice_cases(self):
+        plain = "cf.*[stack]"
+        rows = (
+            ("no marker appends", MARKER, FOOTER, TEXT, TEXT + FOOTER),
+            ("marker twice replaces from the first", MARKER, FOOTER,
+             TEXT + f"<!-- {MARKER} -->\nold\n<!-- {MARKER} -->\nolder\n", TEXT + FOOTER),
+            ("marker is plain text", plain, f"<!-- {plain} -->\nnew\n",
+             f"keep\n<!-- cfX stack -->\nnot ours\n<!-- {plain} -->\nold\n",
+             f"keep\n<!-- cfX stack -->\nnot ours\n<!-- {plain} -->\nnew\n"),
+        )
+        for case, marker, footer, body, expected in rows:
+            with self.subTest(case=case):
+                self.write_footer(footer)
+                self.gh_pr(body)
+                self.assertEqual(self.footer_run(marker).returncode, 0)
+                self.assertEqual(self.sent_body(), expected)
 
     def test_failed_read_sends_no_patch(self):
         self.gh_pr(TEXT, view_code=1)
@@ -205,13 +212,6 @@ class FooterTest(PrCase):
         self.gh_pr(TEXT, patch_code=1)
         done = self.footer_run()
         self.assertEqual((done.returncode, done.stdout.strip()), (1, "failed: gh api: patch boom"))
-
-    def test_marker_is_plain_text_not_a_pattern(self):
-        marker = "cf.*[stack]"
-        self.write_footer(f"<!-- {marker} -->\nnew\n")
-        self.gh_pr(f"keep\n<!-- cfX stack -->\nnot ours\n<!-- {marker} -->\nold\n")
-        self.assertEqual(self.footer_run(marker).returncode, 0)
-        self.assertEqual(self.sent_body(), f"keep\n<!-- cfX stack -->\nnot ours\n<!-- {marker} -->\nnew\n")
 
     def test_bad_footer_file_is_a_usage_error_without_gh(self):
         self.gh_pr(TEXT)
