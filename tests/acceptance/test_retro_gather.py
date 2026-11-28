@@ -141,6 +141,9 @@ class RetroCase(ScratchCase):
         return p, bundle
 
     def cmd(self, *args):
+        for name in ("gh-calls", "cost-argv.json"):
+            if os.path.exists(os.path.join(self.d, name)):
+                os.remove(os.path.join(self.d, name))
         return subprocess.run(["bash", os.path.join(self.plugin, "retro-gather.sh"), *args],
                               cwd=self.s.code, env=self.s.env, capture_output=True, text=True,
                               timeout=TIMEOUT)
