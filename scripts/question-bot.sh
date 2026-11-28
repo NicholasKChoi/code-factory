@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
 # Runs the Discord question bot (bot/run.py) in the background: one process serves every registered
-# board, and a wrapper restarts it if it exits.
-# Usage: question-bot.sh start [[--respect-manual] QUESTIONS.md]
+# board (or, after start --only, one board), and a wrapper restarts it if it exits.
+# Usage: question-bot.sh start [[--respect-manual] [--only] QUESTIONS.md]
 #                                               register the board, then start or restart the bot;
 #                                               with --respect-manual, when the PROJECT.md beside the
-#                                               board sets questionBot: manual, register and start nothing
+#                                               board sets questionBot: manual, register and start nothing;
+#                                               with --only, serve just that board and leave the registry
+#                                               alone (refused with exit 1 while the service is installed);
+#                                               start --respect-manual leaves a running --only bot alone
+#                                               (it registers the board, and prints skipped: for another
+#                                               board) until a plain start, forget, stop, or install-service
+#                                               ends the --only run, or the bot dies
 #        question-bot.sh stop | status
 #        question-bot.sh forget <QUESTIONS.md>  stop serving a board
 #        question-bot.sh install-service | uninstall-service
@@ -25,10 +31,12 @@ state=${XDG_STATE_HOME:-$HOME/.local/state}/code-factory
 venv=${XDG_DATA_HOME:-$HOME/.local/share}/code-factory/bot-venv
 env_file=${CODE_FACTORY_DISCORD_ENV:-$HOME/.config/code-factory/discord.env}
 boards=$state/bot-boards   # one absolute QUESTIONS.md path per line
+only_board=                # set by start --only: the one board served instead of the registry
 unit=code-factory-bot.service
 unit_file=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$unit
 pidfile=$state/bot.pid
 sigfile=$state/bot.signature
+onlyfile=$state/bot.only   # the board of the running bot, when start --only started it
 log=$state/bot.log
 botlock=$state/bot.lock   # held by the running bot's wrapper, whatever PID namespace started it
 mkdir -p "$state"
@@ -55,7 +63,7 @@ stop() {
     echo "the bot runs outside this session's view (log $log); stop it with question-bot.sh stop from a normal shell" >&2
     return 1
   fi
-  rm -f "$pidfile" "$sigfile"
+  rm -f "$pidfile" "$sigfile" "$onlyfile"
 }
 
 ensure_venv() {
@@ -73,17 +81,26 @@ ensure_venv() {
   cp "$req" "$stamp"
 }
 
-# Loads the settings check and the registered boards into list; sets sig.
+# Prints the board the running bot serves under start --only. A record left by a dead bot is cleared.
+only_run() {
+  if running && [[ -s $onlyfile ]]; then cat "$onlyfile"; else rm -f "$onlyfile"; return 1; fi
+}
+
+# Loads the settings check and the served boards (the registry, or only_board) into list; sets sig.
 boards_list() {
   if [[ ! -s $env_file ]]; then
     echo "no settings at $env_file; see docs/guide.md in the code-factory plugin, Answering questions from Discord" >&2
     exit 1
   fi
-  mapfile -t list < <(while read -r b; do [[ -f $b ]] && echo "$b"; done < "$boards" | sort -u)
-  printf '%s\n' "${list[@]}" > "$boards"
-  if (( ${#list[@]} == 0 )); then
-    echo "no boards registered; pass a QUESTIONS.md path" >&2
-    exit 1
+  if [[ -n $only_board ]]; then
+    list=("$only_board")
+  else
+    mapfile -t list < <(while read -r b; do [[ -f $b ]] && echo "$b"; done < "$boards" | sort -u)
+    printf '%s\n' "${list[@]}" > "$boards"
+    if (( ${#list[@]} == 0 )); then
+      echo "no boards registered; pass a QUESTIONS.md path" >&2
+      exit 1
+    fi
   fi
   # The bot restarts when the board set, the plugin path, or the committed bot/ tree changed: a pull
   # keeps the path, so the path alone misses new bot code. Empty outside a git checkout.
@@ -125,7 +142,12 @@ await_login() {
 
 start() {
   boards_list
+  if [[ -n $only_board && -z ${INVOCATION_ID:-} && -f $unit_file ]]; then
+    echo "start --only cannot serve one board while the service $unit is installed (it serves every registered board); run question-bot.sh uninstall-service first" >&2
+    exit 1
+  fi
   if running && [[ $(cat "$sigfile" 2>/dev/null) == "$sig" ]]; then
+    if [[ -n $only_board ]]; then echo "$only_board" > "$onlyfile"; else rm -f "$onlyfile"; fi
     echo "running (pid $(bot_pid || echo '?')), ${#list[@]} board(s)"
     return
   fi
@@ -140,6 +162,7 @@ start() {
     fi
     if systemctl --user is-enabled -q "$unit" 2>/dev/null; then
       systemctl --user restart "$unit"
+      rm -f "$onlyfile"
       await_login "$from" || exit 1
       echo "started by systemd ($unit), ${#list[@]} board(s); log: $log"
       return
@@ -162,6 +185,7 @@ start() {
     done' "$venv/bin/python" "$root" "${list[@]}" >> "$log" 2>&1 < /dev/null 7> "$botlock" &
   echo $! > "$pidfile"
   echo "$sig" > "$sigfile"
+  if [[ -n $only_board ]]; then echo "$only_board" > "$onlyfile"; fi
   # Report success only once the bot logs in; a bot that cannot reach Discord fails here.
   if await_login "$from"; then
     echo "started (pid $(bot_pid || echo '?')), ${#list[@]} board(s); log: $log"
@@ -183,6 +207,7 @@ run_foreground() {
   flock -n 7 || { echo "another bot is running (log $log); stop it first" >&2; exit 1; }
   echo $$ > "$pidfile"
   echo "$sig" > "$sigfile"
+  rm -f "$onlyfile"
   exec >> "$log" 2>&1 < /dev/null
   echo "$(date '+%F %T') bot started by systemd"
   exec "$venv/bin/python" "$root/bot/run.py" "${list[@]}"
@@ -244,10 +269,14 @@ uninstall_service() {
 case ${1:-} in
   start)
     respect_manual=
-    if [[ ${2:-} == --respect-manual ]]; then
-      respect_manual=1
+    only=
+    while [[ ${2:-} == --respect-manual || ${2:-} == --only ]]; do
+      if [[ $2 == --only ]]; then only=1; else respect_manual=1; fi
       shift
-      [[ -n ${2:-} ]] || { echo "usage: question-bot.sh start --respect-manual <QUESTIONS.md>" >&2; exit 1; }
+    done
+    if [[ ( -n $respect_manual || -n $only ) && -z ${2:-} ]]; then
+      echo "usage: question-bot.sh start [--respect-manual] [--only] <QUESTIONS.md>" >&2
+      exit 1
     fi
     if [[ -n ${2:-} ]]; then
       b=$(realpath "$2")
@@ -256,7 +285,16 @@ case ${1:-} in
         echo "skipped: $(dirname "$b")/PROJECT.md sets questionBot: manual, so the owner runs the bot"
         exit 0
       fi
-      grep -qxF "$b" "$boards" || echo "$b" >> "$boards"
+      if [[ -n $only ]]; then only_board=$b
+      elif ! grep -qxF "$b" "$boards"; then echo "$b" >> "$boards"; fi
+      if [[ -n $respect_manual && -z $only ]] && serving=$(only_run); then
+        if [[ $serving == "$b" ]]; then
+          echo "running (pid $(bot_pid || echo '?')), 1 board(s)"
+        else
+          echo "skipped: the bot serves only $serving (start --only); a plain question-bot.sh start or stop ends the --only run, and $b is served from the next start without --only"
+        fi
+        exit 0
+      fi
     fi
     start ;;
   stop)

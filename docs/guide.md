@@ -350,18 +350,28 @@ the board.
 
 3. Set `questionBoard: true` in the project's `PROJECT.md` (starting a project does this
    when `discord.env` exists). Every mode but `status` then starts the bot itself with
-   `scripts/question-bot.sh start --respect-manual <board>`, unless `PROJECT.md` sets
+   `scripts/question-bot.sh start --respect-manual <board>` (which leaves a running `--only` bot alone,
+   see below), unless `PROJECT.md` sets
    `questionBot: manual` (default `auto`): then no command starts it (`file` and `drive` pass the same
    option), and you run the bot
-   yourself (`start <board>` without the option, or the service below). On first start it installs
+   yourself (`start <board>` without `--respect-manual`, or the service below). On first start it installs
    discord.py into `~/.local/share/code-factory/bot-venv`. One background process serves every
-   registered board and restarts itself if it exits.
+   registered board (or, after `start --only`, one board) and restarts itself if it exits.
 
    ```bash
    scripts/question-bot.sh status           # running or not, and the boards it serves
    scripts/question-bot.sh stop
    scripts/question-bot.sh forget <board>   # stop serving one project
+   scripts/question-bot.sh start --only <board>   # serve just this board; the registry is untouched
    ```
+
+   `start --only <board>` replaces a running bot with one serving only that board, and combines with
+   `--respect-manual` in either order. The `--only` run lasts while that bot runs. While it does,
+   `start --respect-manual <board>`, which every manager mode but `status`, `drive`, and `file` run, leaves it
+   alone: it registers the board and, for any board but the `--only` one, prints a `skipped:` line that
+   names the served board, so that board's items post only after the run ends. A plain `start` (with or
+   without a board), `forget` while boards remain, `stop`, and `install-service` end the run; so does the
+   bot dying (a reboot, a kill), after which the next start without `--only` serves every registered board.
 
    In a sandboxed session the bot reaches Discord through the proxy in `HTTPS_PROXY` (or
    `ALL_PROXY`), and the sandbox must allow `discord.com`, `gateway.discord.gg`, `*.discord.gg`, `cdn.discordapp.com`
@@ -388,7 +398,8 @@ the board.
 
    systemd then restarts the bot if it exits. `question-bot.sh start` from a manager session
    restarts the service when the board set or the committed `bot/` code changes instead of starting a
-   second copy. A sandboxed session that cannot reach the systemd user manager starts nothing and exits
+   second copy. `start --only` exits 1 while the unit is installed, because the unit serves every
+   registered board; run `uninstall-service` first. A sandboxed session that cannot reach the systemd user manager starts nothing and exits
    4 with a `normal-shell:` line, then `systemctl --user restart code-factory-bot.service` to run from a
    shell outside Claude Code (`forget` does the same while other boards remain); the manager puts that
    command under Needs you, as a handoff item in a drive pass.
@@ -415,7 +426,8 @@ From a terminal session, `/code-factory:file [<slug>] <bug|chore|docs> <summary>
 and commit nothing. `drive` is refused while an interactive manager holds the project. A drive request
 needs the question bot, which reads it and starts the drive. When no bot serves the project yet, the
 command starts the bot once if the project has a `QUESTIONS.md`, unless `PROJECT.md` sets
-`questionBot: manual`: then it starts nothing and the request waits for the bot you run. Without a
+`questionBot: manual` or a running `start --only` bot serves another board: then it starts nothing and
+the request waits for the bot you run, or is served from the next start without `--only` once you end the `--only` run. Without a
 `QUESTIONS.md`, or when the start fails, it shows how to run the drive from a normal shell.
 
 Each thread name starts with the project's slug. When the manager deletes an answered item from the
