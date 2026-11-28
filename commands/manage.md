@@ -808,7 +808,7 @@ For a defect in the same unit of work:
    checklist. N is the count of the ticket's Rework sections + 1, not `reworkCount`; `<gate>` is one
    of review, acceptance-test, suite, tech-lead, babysit, owner, rebase. Update top-of-ticket Scope
    and Acceptance to the corrected end state, tagging changed criteria `(rework N)`. Then run
-   `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py <ticket>` and fix what it reports.
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py" <ticket>` and fix what it reports.
    Record the gate that bounced it and the branch tip each earlier gate passed. Required fixes hold
    only the gate's blocking findings; its non-blocking notes are routed as in Owner answers, never into the rework.
 2. Set `rework` (`graph.sh` refuses it until step 1's Rework section, with an unticked Required-fixes item,
@@ -857,7 +857,7 @@ as specific questions, and the task waits. Open questions marked `designer` go t
 the spec check. For a Bug ticket, each time the ticket agent returns a re-spec report, whether it
 was continued with SendMessage or relaunched, file each `## Proposed docs item` in it as
 `pipelines/standalone.md` `## ticket` says. After re-spec, run
-`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py <ticket>`; on errors, send them back to the same
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py" <ticket>`; on errors, send them back to the same
 ticket agent (SendMessage, or a relaunch with only the lint output) as a format fix, which is not a
 new re-spec round and does not count toward any threshold. Then run the spec check again (Gate
 order); on a pass, set
