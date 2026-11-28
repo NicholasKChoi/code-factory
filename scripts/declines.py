@@ -14,7 +14,7 @@ carried_head(text) -> the head a line ending in `text` would carry, or None (the
 
 prints(latest, cls, head) -> whether a new decline of `cls` (head: hex or None) is logged.
   True when latest is None, its class differs, or its class is unreadable. For the same class:
-  NON_FINAL classes never print; FINAL classes print when `head` is given and the latest decline
+  Non-FINAL classes never print; FINAL classes print when `head` is given and the latest decline
   carries no head or one that is not the same commit as `head`.
 
 fires(latest, recorded) -> whether the PR needs an Auto-merge retry (recorded: the checkpoint
@@ -32,10 +32,10 @@ from collections import namedtuple
 CLASSES = ("risk", "gate", "stale-body", "stack", "no-head", "checks-pending", "checks-failed",
            "merge-failed")
 FINAL = frozenset({"risk", "gate", "stale-body"})
-NON_FINAL = frozenset(CLASSES) - FINAL
 RETRYABLE = frozenset({"checks-pending", "merge-failed", "stack"})
-HEX = re.compile(r"[0-9a-f]{7,40}")
-CARRIED = re.compile(r" head ([0-9a-f]{7,40})$")
+_HEX = r"[0-9a-f]{7,40}"
+HEX = re.compile(_HEX)
+CARRIED = re.compile(rf" head ({_HEX})$")
 
 Decline = namedtuple("Decline", "cls head")
 
@@ -68,7 +68,7 @@ def same_commit(a, b):
 def prints(last, cls, head):
     if last is None or last.cls != cls:
         return True
-    if cls in NON_FINAL:
+    if cls not in FINAL:
         return False
     return bool(head) and (last.head is None or not same_commit(head, last.head))
 
