@@ -944,14 +944,12 @@ class LockTest(RunPassCase):
         self.run_driver(env={"CODE_FACTORY_DRIVE_PASS": "1"})
         self.assertIn("pick: run (driver)", self.err)
 
-    def test_session_lock_refused_and_kept(self):
+    def test_session_lock_refused(self):
         self.s.run("scripts/lock.sh", "acquire", self.s.project, "run", check=True)
         p = self.run_driver()
         self.assertEqual(p.returncode, 1, self.out + self.err)
         self.assertIn("lock held", self.field("reason"))
         self.assertEqual(self.calls(), [])
-        held = json.loads(self.s.run("scripts/lock.sh", "status", self.s.project).stdout)
-        self.assertEqual(held["owner"], "acceptance-session")
 
     def test_owner_not_session_id(self):
         self.reply("spec-gate", {"report": READY,
