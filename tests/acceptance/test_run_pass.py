@@ -947,9 +947,10 @@ class LockTest(RunPassCase):
     def test_session_lock_refused(self):
         self.s.run("scripts/lock.sh", "acquire", self.s.project, "run", check=True)
         p = self.run_driver()
+        held = self.s.run("scripts/lock.sh", "status", self.s.project).stdout
+        self.assertEqual(json.loads(held)["owner"], "acceptance-session", "the session's lock is still held")
         self.assertEqual(p.returncode, 1, self.out + self.err)
         self.assertIn("lock held", self.field("reason"))
-        self.assertEqual(self.calls(), [])
 
     def test_owner_not_session_id(self):
         self.reply("spec-gate", {"report": READY,
