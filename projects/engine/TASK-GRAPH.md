@@ -23,3 +23,4 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-166 | rebase footer repair keeps the PR body | none | none | scripts | standard | | | eng-166-rebase-footer-keeps-pr-body | ab86c279e7ea99d1da01dd77db6b5389a2ad6bb8 | in_review | 2 | 229 | tickets/ENG-166-rebase-footer-keeps-pr-body.md |
 | ENG-167 | Rebased PR restarts babysitting | none | none | commands | high | ENG-166 | | | | spec_ready | | | tickets/ENG-167-rebased-pr-restarts-babysitting.md |
 | ENG-168 | Quote the ticket-lint.py calls in manage.md | none | none | | low | | | eng-168-respec-ticket-lint-call-shape | eae9103dea489198cd0d73cf090e6cca7191d492 | integrated | | 231 | tickets/ENG-168-respec-ticket-lint-call-shape.md |
+| ENG-169 | run-pass.py run log name: seconds, no-clobber, _NN suffix | none | none | | low | | | eng-169-run-pass-log-name | b1724b729698840324b4eedffc43711c5736708c | in_review | | 232 | tickets/ENG-169-run-pass-log-name.md |
