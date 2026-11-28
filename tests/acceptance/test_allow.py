@@ -2,7 +2,7 @@ import json
 import os
 import unittest
 
-from fixture import ScratchCase
+from fixture import PLUGIN_ROOT, ScratchCase
 
 HOSTS = [
     "api.anthropic.com",
@@ -111,6 +111,13 @@ class AllowNetworkTest(ScratchCase):
         allow = " ".join(data["permissions"]["allow"])
         for script in ("checkout.sh", "run.sh", "pr.sh", "merge.sh"):
             self.assertIn("/scripts/%s " % script, allow)
+
+
+class RunPassAllowTest(ScratchCase):
+    def test_plain_allow_adds_the_run_pass_rule(self):
+        rule = "Bash(python3 %s/scripts/run-pass.py *)" % os.path.realpath(PLUGIN_ROOT)
+        out = self.s.run("scripts/allow.sh", self.s.code, check=True).stdout
+        self.assertIn(rule, out)
 
 
 if __name__ == "__main__":

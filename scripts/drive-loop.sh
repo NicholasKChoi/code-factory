@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs manager passes (`drive once`: the next stage of whichever pipeline has work, stopping at its
-# terminal stages) as fresh headless sessions until a pass changes nothing, one loop per project at a time.
-# Each pass reads its state from the files, so no conversation carries over.
+# terminal stages) until a pass changes nothing, one loop per project at a time. A pass is a fresh
+# headless session, or the pass driver (below). Each pass reads its state from the files, so no
+# conversation carries over.
 # Usage: drive-loop.sh [--from-answer] [--lean] <PROJECT_DIR>
 #   --from-answer  started by the question bot: wait CODE_FACTORY_DRIVE_DEBOUNCE seconds (default
 #                  60) so answers sent together share a pass; if a loop is already running, ask it
@@ -63,6 +64,25 @@
 # for this loop's lock) ends the loop before its next pass, or before its first, with exit 0; the
 # running pass and any retry or usage-limit sleep finish first, and the loop does not restart for a
 # queued answer, which stays queued for the next start.
+# Pass driver: the loop reads `passDriver` once, at start, from the front matter of the factory's
+# REPO.md (a trailing `# comment` and surrounding whitespace dropped). With the value `script`, a pass
+# of a loop without --lean whose next.sh pick is `run` runs `python3 scripts/run-pass.py <PROJECT_DIR>`
+# instead of a session; any other value, a missing field or file, every other pick, every --lean pass,
+# and loop-start discovery run sessions. The driver runs from the code repo without the loop's lock
+# descriptor, its stdout and stderr in the stream file, with env CODE_FACTORY_DRIVE_PASS=1, the loop's
+# CODE_FACTORY_LOCK_OWNER, ENABLE_CLAUDEAI_MCP_SERVERS=false, and CODE_FACTORY_DRIVE_CLAUDE_ARGS, a JSON
+# array of the plugin, MCP, and settings flags run_claude gives a session (only the driver gets it).
+# On every driver exit the loop first logs each `agent: ...` line the driver printed as
+# `HH:MM agent: ...`, in its order, and adds the driver's `cost:` (`-` when missing or not a number) to
+# the total. Exit 10 (needs-manager) then logs `driver: needs-manager (<reason>), cost <usd>; ...` and
+# runs the usual `drive once` session as the same pass, which decides the pass as any session does,
+# its changed= judged against the fingerprint taken before the driver ran. Any other exit logs a pass
+# line `session=driver cost=<usd> turns=- context=-[ error=<reason> (exit <rc>|signal <n>)] |
+# <headline>`, `ok` on exit 0, else `error`, changed= from the fingerprint (never the driver's
+# `changed:`). The stream checks of a session (context peak, cap marker, extras, unfinished agents)
+# do not apply to it. Exit 0 is an ok pass; exit 1 with `reason: usage-limit` takes the usage-limit
+# wait, its reset the `limit:` epoch when that is in the future, else an hour from now; any other
+# exit is a failed pass.
 set -euo pipefail
 
 from_answer=false
@@ -86,6 +106,9 @@ max=${CODE_FACTORY_DRIVE_MAX:-20}
 retry_wait=${CODE_FACTORY_DRIVE_RETRY_WAIT:-60}
 limit_cap=${CODE_FACTORY_DRIVE_LIMIT_WAIT:-21600}
 claude=${CLAUDE_BIN:-claude}
+pass_driver=$(awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit }
+  /^passDriver[ \t]*:/ { sub(/^passDriver[ \t]*:/, ""); sub(/#.*/, ""); gsub(/^[ \t]+|[ \t]+$/, ""); print; exit }' \
+  "$factory/REPO.md" 2>/dev/null) || pass_driver=""
 cap=${CODE_FACTORY_DRIVE_CONTEXT_CAP:-120000}
 # At most 18 significant digits, so bash's 64-bit arithmetic cannot overflow.
 if [[ $cap =~ ^0*([0-9]{1,18})$ ]] && (( 10#${BASH_REMATCH[1]} == 0 || 10#${BASH_REMATCH[1]} >= 100000 )); then
@@ -182,6 +205,9 @@ other_plugins=$(sed -n 2p <<< "$plugins")
 if [[ -n $other_plugins && $other_plugins != '{"enabledPlugins": {}}' ]]; then
   settings_args=(--settings "$other_plugins")
 fi
+mcp_args=(--strict-mcp-config --mcp-config '{"mcpServers":{}}')
+driver_args=$(python3 -c 'import json, sys; print(json.dumps(sys.argv[1:]))' "${plugin_args[@]}" \
+  "${mcp_args[@]}" "${settings_args[@]}")
 printf '# drive loop: %s (model %s, plugin %s, context cap %s)\n\n' "$slug" "$model" \
   "${plugin_args[1]:-installed}" "$cap_shown" >> "$log"
 
@@ -198,9 +224,51 @@ run_claude() {
   rc=0
   CODE_FACTORY_DRIVE_PASS=1 CODE_FACTORY_DRIVE_STREAM="$stream" CODE_FACTORY_DRIVE_CONTEXT_CAP="$cap" \
     ENABLE_CLAUDEAI_MCP_SERVERS=false \
-    "$claude" -p "$1" --model "$model" "${plugin_args[@]}" \
-    --strict-mcp-config --mcp-config '{"mcpServers":{}}' "${settings_args[@]}" \
+    "$claude" -p "$1" --model "$model" "${plugin_args[@]}" "${mcp_args[@]}" "${settings_args[@]}" \
     --output-format stream-json --verbose 9>&- > "$stream" 2>&1 || rc=$?
+}
+
+# Runs the pass driver, its output in $stream, and sets rc.
+run_driver() {
+  rc=0
+  CODE_FACTORY_DRIVE_PASS=1 ENABLE_CLAUDEAI_MCP_SERVERS=false CODE_FACTORY_DRIVE_CLAUDE_ARGS="$driver_args" \
+    python3 "$plugin_root/scripts/run-pass.py" "$project" 9>&- > "$stream" 2>&1 || rc=$?
+}
+
+# Prints, for one driver run's output and exit code, "<status> <cost> <reset> <pass-line tail>", the
+# `reason:` value (empty when none), then each `agent: ` line verbatim. Status is ok (exit 0), handoff
+# (exit 10), or error; cost is the `cost:` value when it is a finite number, else "-"; reset, only for
+# exit 1 with `reason: usage-limit` (else "-"), is the `limit:` epoch when it is in the future, else an
+# hour from now.
+summarize_driver() {
+  python3 - "$1" "$2" <<'EOF'
+import re, sys, time
+path, rc = sys.argv[1], int(sys.argv[2])
+fields, agents = {}, []
+for line in open(path, errors="replace", newline="").read().split("\n"):
+    if line.startswith("agent: "):
+        agents.append(line)
+    m = re.match(r"(result|cost|headline|reason|limit): ?(.*)$", line)
+    if m:
+        fields[m.group(1)] = m.group(2)
+cost = fields.get("cost", "").strip()
+if not re.fullmatch(r"-?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?", cost):
+    cost = "-"
+reason = fields.get("reason", "").strip()
+status = {0: "ok", 10: "handoff"}.get(rc, "error")
+reset = "-"
+if rc == 1 and reason == "usage-limit":
+    now = int(time.time())
+    limit = fields.get("limit", "").strip()
+    reset = int(limit) if limit.isdigit() and int(limit) > now else now + 3600
+code = "signal %d" % (rc - 128) if rc > 128 else "exit %d" % rc
+why = " error=%s (%s)" % (reason or "no reason", code) if status == "error" else ""
+print("%s %s %s session=driver cost=%s turns=- context=-%s | %s" % (
+    status, cost, reset, cost, why, fields.get("headline", "").strip()))
+print(reason)
+for line in agents:
+    print(line)
+EOF
 }
 
 # Prints "<tokens> <cap>" when the last session left a regular-file marker; content that is not two
@@ -452,22 +520,44 @@ fi
     break
   fi
   phase "drive-loop pass $n of $max starting"
-  run_claude "/code-factory:manage $slug drive once${lean:+ $lean}"
-  { read -r result cost peak line; IFS= read -r extras || extras=""; IFS= read -r refused || refused=""; } \
-    < <(summarize "$stream" "$rc")
-  read -r total shown < <(add_cost "$total" "$cost")
+  driven=""
+  if [[ $pass_driver == script && -z $lean && $pick_line == run ]]; then
+    run_driver
+    { read -r result cost reset line; IFS= read -r driver_reason || driver_reason=""; mapfile -t agent_lines; } \
+      < <(summarize_driver "$stream" "$rc")
+    for agent_line in "${agent_lines[@]}"; do
+      printf '%s %s\n' "$(date +%H:%M)" "$agent_line" >> "$log"
+    done
+    read -r total shown < <(add_cost "$total" "$cost")
+    if [[ $result == handoff ]]; then
+      printf '%s driver: needs-manager (%s), cost %s; pass %d runs as a drive once session\n' \
+        "$(date +%H:%M)" "${driver_reason:-no reason}" "$cost" "$n" >> "$log"
+    else
+      driven=yes peak=- extras="" refused=""
+    fi
+  fi
+  if [[ -z $driven ]]; then
+    run_claude "/code-factory:manage $slug drive once${lean:+ $lean}"
+    { read -r result cost peak line; IFS= read -r extras || extras=""; IFS= read -r refused || refused=""; } \
+      < <(summarize "$stream" "$rc")
+    read -r total shown < <(add_cost "$total" "$cost")
+    reset=$(limit_reset "$stream") || reset=-
+  fi
   # Kept apart from changed, which the unfinished-agent and cap rules override.
   moved=yes
   [[ $(fingerprint) == "$before" ]] && moved=no
   changed=$moved
-  read -r unfinished agents < <(unfinished_agents "$stream") || unfinished=0
-  # Both before the skip branch below, so a killed agent's or a capped pass is rerun rather than
-  # counted as skipped.
-  [[ $unfinished != 0 && $result == ok ]] && changed=yes
+  unfinished=0
   hit=""
-  if capped_at=$(cap_hit "$peak"); then
-    hit=yes
-    [[ $result == ok ]] && changed=yes
+  if [[ -z $driven ]]; then
+    read -r unfinished agents < <(unfinished_agents "$stream") || unfinished=0
+    # Both before the skip branch below, so a killed agent's or a capped pass is rerun rather than
+    # counted as skipped.
+    [[ $unfinished != 0 && $result == ok ]] && changed=yes
+    if capped_at=$(cap_hit "$peak"); then
+      hit=yes
+      [[ $result == ok ]] && changed=yes
+    fi
   fi
   printf '%s pass %d: %s changed=%s total=%s %s\n' "$(date +%H:%M)" "$n" "$result" "$changed" "$shown" "$line" >> "$log"
   if [[ -n $hit ]]; then
@@ -486,7 +576,7 @@ fi
   fi
   # A usage-limit pass is not a failure: wait for the reset (capped) and redo it, at most 3 times
   # in a row, without counting it toward the pass cap.
-  if [[ $result != ok ]] && (( limit_waits < 3 )) && reset=$(limit_reset "$stream"); then
+  if [[ $result != ok && $reset != - ]] && (( limit_waits < 3 )); then
     limit_waits=$((limit_waits + 1))
     wait_s=$(( reset - $(date +%s) + 120 ))
     (( wait_s <= limit_cap )) || wait_s=$limit_cap
