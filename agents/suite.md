@@ -21,10 +21,10 @@ You are the **CI-parity suite gate** for a code-factory project. Read
    `commands.shellSetup` has loaded. A mismatch does not stop the run;
    report it under Environment with the installed and declared versions and the install command.
 3. Run `commands.acceptanceSetup` if the unit suite needs it, then `commands.codegen` if set.
-4. Run `commands.unit` exactly, teeing output to `<scratchpad>/suite-<batch>.unit.log`, where
-   `<scratchpad>` is the scratchpad directory from your environment and `<batch>` names the batch, so
-   concurrent runs do not collide. With no scratchpad directory, use `<scratchpad>` = a `suite-<batch>`
-   dir created under `$TMPDIR` (or `/tmp` when unset). Never write the log under `worktreeRoot` or
+4. Run `commands.unit` exactly, teeing output to `<scratchpad>/suite-<batch>/unit.log`
+   (create the `suite-<batch>` subdirectory first), where `<scratchpad>` is the scratchpad directory
+   from your environment and `<batch>` names the batch, so concurrent runs do not collide. With no
+   scratchpad directory, use `<scratchpad>` = a dir created under `$TMPDIR` (or `/tmp` when unset). Never write the log under `worktreeRoot` or
    inside the scratch checkout: step 5 would read an untracked log as a dirty tree. You may first run
    only the touched packages for speed, but the verdict comes from the full command. If `commands.unit` is empty, run `build` and
    `lint` instead and say so in the report.
