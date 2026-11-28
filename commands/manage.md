@@ -931,11 +931,11 @@ and its work waits, unchanged, for a pass without `lean`.
   and a `(debug)` item (its `why:` names each), so a lean pass never runs the designer, planner,
   debugger, or retro, and never starts a milestone. Where the plain form prints `continue`, it
   prints `pick: drained` only when no answered board item, no open PR (`checkpoint.json`
-  `openPRs`), and no untagged backlog item while the board has a free slot remains, and no merge
-  candidate fires; otherwise it prints `pick: run` (`why:` names what remains), so reconcile, answer
-  routing, and triage still run. Lean takes the merge rule too, since reconcile and Auto-merge
-  launch no model agent (Rows): while a candidate fires it prints `pick: merge` (Mode: `merge`),
-  with `then: run` or `then: drained`, never `pick: drained`. `drained` ends the pass as Drained (Mode: `drive`); in a `drive` it is terminal, and
+  `openPRs`), and no untagged backlog item while the board has a free slot remains; otherwise it
+  prints `pick: run` (`why:` names what remains), so reconcile, answer routing, and triage still
+  run. Lean takes the merge rule too, since reconcile and Auto-merge launch no model agent (Rows):
+  while a candidate fires it prints `pick: merge` (Mode: `merge`) in place of either, with
+  `then: run` or `then: drained`, so it never prints `pick: drained` then. `drained` ends the pass as Drained (Mode: `drive`); in a `drive` it is terminal, and
   `drive-loop.sh --lean` starts no session on it.
 - **Rows**: only rows whose confirmed risk (after the `strongModelTriggers` and `criticalPaths`
   check) is `low` enter a gate; every other row keeps its status. Reconcile (`run` step 0) still runs
@@ -1019,8 +1019,8 @@ pipeline has any.
      where `M<n>` is the active milestone. Stage `0 criteria` appends its section
      (`pipelines/milestone.md`). In a drive this is the table's "starting it" row (Mode: `drive`).
    - Otherwise: `run` (its reconcile records merges and rebases standalone PRs behind the base; a
-     declined PR is retried by the `merge` rule above, and every `run` or open-PR pass Auto-merge
-     considers a PR again; the drained report names what waits on a human: open PRs, `ops`/`evidence` criteria, board items). When every criterion of the last
+     declined PR whose decline can change on a retry is retried by the `merge` rule above; the
+     drained report names what waits on a human: open PRs, `ops`/`evidence` criteria, board items). When every criterion of the last
      milestone is `done` and no `(milestone)` item is queued, Needs you says no next milestone is
      queued: tag a backlog item `(milestone)`, or let the milestone scanner file one
      (`discovery.autoFile.milestone`).
