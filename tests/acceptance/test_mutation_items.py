@@ -1,0 +1,195 @@
+import os
+import unittest
+
+from fixture import ScratchCase
+
+SCRIPT = "scripts/mutation-items.sh"
+
+JS = """it('a', () => {
+  expect(1).toBe(1);
+});
+test("b", () => {});
+it.each([
+  [1, 2],
+  { a: 1 },
+])('c', (x) => {
+  const y = [
+    [3],
+  ];
+});
+test.each([[1]])('d', () => {});
+"""
+
+PY = """import pytest
+
+class T(unittest.TestCase):
+    def test_a(self):
+        assert 1 == 1
+        self.assertEqual(1, 1)
+        with self.subTest(x=1):
+            pass
+
+@pytest.mark.parametrize("a,b", [
+    (1, 2),
+    pytest.param(3, 4, id="x"),
+])
+def test_b(a, b):
+    x = [
+        (1, 2),
+    ]
+"""
+
+GO = """package a
+
+func TestA(t *testing.T) {
+	tests := []struct {
+		name string
+		want int
+	}{
+		{"one", 1},
+		{name: "two", want: 2},
+	}
+	for _, tc := range tests {
+		if got != tc.want { t.Errorf("x") }
+		t.Fatal("y")
+		require.Equal(t, 1, 1)
+		assert.True(t, true)
+	}
+	m := map[string]tc{
+		"a": {1},
+	}
+}
+"""
+
+BATS = """@test "a" {
+  assert_equal 1 1
+}
+"""
+
+RECOGNIZED = [
+    ("js", "a.test.ts", JS, [
+        (1, "test"), (2, "assertion"), (4, "test"), (5, "test"), (6, "row"), (7, "row"), (13, "test")]),
+    ("python", "test_a.py", PY, [
+        (4, "test"), (5, "assertion"), (6, "assertion"), (7, "row"), (10, "row"), (11, "row"),
+        (12, "row"), (14, "test")]),
+    ("go", "a_test.go", GO, [
+        (3, "test"), (8, "row"), (9, "row"), (12, "assertion"), (13, "assertion"), (14, "assertion"),
+        (15, "assertion"), (18, "row")]),
+    ("shell test dir", "tests/a.bats", BATS, [(1, "test"), (2, "assertion")]),
+]
+
+BASE_JS = """it('old', () => {
+  expect(0).toBe(0);
+});
+"""
+
+TWO_TESTS = """it('a', () => {
+  expect(1).toBe(1);
+});
+it('b', () => {
+  expect(2).toBe(2);
+});
+"""
+
+
+class MutationItemsTest(ScratchCase):
+    with_state = False
+
+    def items(self, base="HEAD"):
+        done = self.s.run(SCRIPT, self.s.code, base)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout.splitlines()
+
+    def write(self, path, text):
+        full = os.path.join(self.s.code, path)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "w") as f:
+            f.write(text)
+
+    def committed(self, path, text):
+        self.s.commit(self.s.code, path, text, "base")
+
+    def test_every_recognition_pattern_in_a_new_untracked_file(self):
+        for label, path, text, expected in RECOGNIZED:
+            with self.subTest(language=label):
+                self.write(path, text)
+                lines = text.split("\n")
+                want = ["%s:%d %s %s" % (path, n, kind, lines[n - 1].strip()) for n, kind in expected]
+                self.assertEqual(self.items(), want)
+                os.remove(os.path.join(self.s.code, path))
+
+    def test_committed_work_is_read_against_the_base(self):
+        base = self.s.git("rev-parse", "HEAD")
+        self.committed("a.test.ts", TWO_TESTS)
+        self.assertEqual(self.items(base)[0], "a.test.ts:1 test it('a', () => {")
+        self.assertEqual(self.items("HEAD"), [])
+
+    def test_lines_are_new_side_numbers_of_the_added_lines(self):
+        self.committed("a.test.ts", BASE_JS)
+        self.write("a.test.ts", "// one\n// two\n" + BASE_JS.replace(
+            "});\n", "  expect(1).toBe(1);\n});\nit('new', () => {\n  expect(2).toBe(2);\n});\n"))
+        self.assertEqual(self.items(), [
+            "a.test.ts:5 assertion expect(1).toBe(1);",
+            "a.test.ts:7 test it('new', () => {",
+            "a.test.ts:8 assertion expect(2).toBe(2);",
+        ])
+
+    def test_changed_assertion_is_an_item(self):
+        self.committed("a.test.ts", BASE_JS)
+        self.write("a.test.ts", BASE_JS.replace("toBe(0)", "toBe(5)"))
+        self.assertEqual(self.items(), ["a.test.ts:2 assertion expect(0).toBe(5);"])
+
+    def test_moved_or_reindented_tests_are_not_items(self):
+        self.committed("a.test.ts", TWO_TESTS)
+        swapped = "it('b', () => {\n  expect(2).toBe(2);\n});\nit('a', () => {\n  expect(1).toBe(1);\n});\n"
+        indented = "describe('x', () => {\n" + "".join(
+            "  " + line + "\n" for line in TWO_TESTS.splitlines()) + "});\n"
+        for label, text in (("swapped", swapped), ("re-indented", indented)):
+            with self.subTest(change=label):
+                self.write("a.test.ts", text)
+                self.assertEqual(self.items(), [])
+
+    def test_new_copy_of_a_removed_assertion_is_still_an_item(self):
+        self.committed("a.test.ts", "it('a', () => {\n  expect(1).toBe(1);\n});\n")
+        self.write("a.test.ts", "it('a', () => {\n});\nit('c', () => {\n"
+                   "  expect(1).toBe(1);\n  expect(1).toBe(1);\n});\n")
+        out = self.items()
+        self.assertEqual(sum(1 for line in out if " assertion " in line), 1, out)
+
+    def test_only_test_files_are_read(self):
+        self.write("a.test.ts", "it('a', () => {});\n")
+        self.write("src/a.ts", "it('not a test file', () => {});\n")
+        self.assertEqual(self.items(), ["a.test.ts:1 test it('a', () => {});"])
+
+    def test_no_test_changes_print_nothing(self):
+        self.write("src/a.ts", "x\n")
+        self.write("README.md", "changed\n")
+        self.assertEqual(self.items(), [])
+
+    def test_unrecognized_test_file_is_named_on_stderr(self):
+        self.write("tests/data.json", "{}\n")
+        done = self.s.run(SCRIPT, self.s.code, "HEAD")
+        self.assertEqual(done.returncode, 0)
+        self.assertEqual(done.stdout, "")
+        self.assertIn("tests/data.json", done.stderr)
+
+    def test_usage_errors(self):
+        for args in ((), (self.s.code,), ("", "HEAD"), (self.s.code, ""), (self.s.code, "HEAD", "x")):
+            with self.subTest(args=args):
+                done = self.s.run(SCRIPT, *args)
+                self.assertEqual(done.returncode, 2)
+                self.assertEqual(done.stdout, "")
+
+    def test_failures_exit_1_with_nothing_on_stdout(self):
+        plain = os.path.join(self.s.root, "plain")
+        os.mkdir(plain)
+        for target, base in ((plain, "HEAD"), (self.s.code, "no-such-ref"), (self.s.code, "--bogus")):
+            with self.subTest(target=target, base=base):
+                self.write("a.test.ts", "it('a', () => {});\n")
+                done = self.s.run(SCRIPT, target, base)
+                self.assertEqual(done.returncode, 1)
+                self.assertEqual(done.stdout, "")
+
+
+if __name__ == "__main__":
+    unittest.main()

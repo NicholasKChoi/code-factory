@@ -69,7 +69,9 @@ If a test can only pass by violating an invariant, the code is wrong.
 
 Check each test you add, and each table row, claimed case, or assertion you add or change in an added
 or pre-existing test; a pre-existing test's rows, cases, and assertions you leave untouched are not in
-it. For each item, break the production code it covers (flip a condition, drop a call, return early),
+it. `bash ${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.sh <task checkout> <base>` lists every test, row,
+and assertion the checkout adds or changes (untracked test files included); a claimed case a test's name
+states is yours to add to that list. For each item, break the production code it covers (flip a condition, drop a call, return early),
 run the test, confirm it fails on that item's own check (not a setup error, a timeout, another row, or
 another assertion), then reset the break. Break the line the unit exercises: a
 break in code it never reaches proves nothing. A test, row, or claimed case that still passes is
@@ -142,15 +144,15 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
   For a prose-only Bug: the scenario, the base prose quoted with its file and the base SHA, and the
   changed prose quoted; review files a `test` finding for a missing record or base prose that already
   gives the right behavior.
-- Mutation checks: one entry per break, for the tests you added or changed (an acceptance spec
-  included): the file and symbol broken (`file:line`), the test, row, claimed case, or assertion it was
-  run against, the assertion that failed, and confirmation the scratch file was reset. Every item of
-  the checked unit (each test you add, and each row, claimed case, or assertion you add or change)
-  matches a break that failed it on its own check; an item no break failed is rewritten or deleted
-  before you report, so the record lists no unmatched item. For each stated choice, name the
-  alternative you substituted. Say the
-  checks ran in the `mutate-<id>` scratch, give the `tree-record.sh` output (status listing and content hash) taken
-  before and after and that the two match, and name the provisioning commands run in the scratch.
+- Mutation checks: a table with one row per item `mutation-items.sh` prints for the task (checkout
+  against the base, run after your last edit), plus a row for each case a test's name claims. Each row
+  carries the item `file:line`, the break (`file:line` and the change), the `file:line` of the assertion
+  that failed, and for a stated choice the alternative you substituted. The failing line must be the
+  item's own: a break that fails an earlier assertion, a setup error, a timeout, or another row leaves
+  the item's row empty, and an empty row is rewritten or deleted before you report, so no row is empty.
+  Say the checks ran in the `mutate-<id>` scratch, give the `tree-record.sh` output (status listing and
+  content hash) taken before and after and that the two match, and name the provisioning commands run in
+  the scratch.
 - Codegen, build, lint results; any stage you could not reproduce, and each acceptance spec you could
   not run (no single-file invocation, or the harness not provisioned) as a blocker.
 - Invariant check: each adjacent invariant upheld, or the deviation.

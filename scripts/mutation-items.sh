@@ -1,0 +1,182 @@
+#!/usr/bin/env bash
+# Lists the test items a work tree adds or changes against a base, so the implementer's mutation record
+# can hold one row per item and review can check the record against the same list.
+# Usage: mutation-items.sh <checkout> <base>
+# Output: one line per item, `file:line kind text`, in diff order then untracked files, lines ascending.
+#   file   path from the work tree's top level
+#   line   new-side line number
+#   kind   test | row | assertion
+#   text   the source line, trimmed
+# The items come from `git diff -U0 <base>` (committed, staged, and unstaged changes) plus every
+# untracked, non-ignored file, which is read in full. Only test files are read: `*.test.*` and `*.spec.*`
+# (JS/TS), `test_*.py` and `*_test.py`, `*_test.go`, and under a `tests/`, `test/`, or `__tests__/`
+# directory any `.py` (Python) or `.sh`/`.bats` (shell) file. Another file under such a directory is named
+# on stderr as skipped and the exit stays 0.
+# A line the diff only moves or re-indents is not an item: an added line whose trimmed text equals a
+# removed line of the same file is dropped, one removed line pairing with one added line at most.
+# Prints nothing and exits 0 when the diff adds no item.
+# Exits: 0 success; 1 <checkout> is not a git work tree, <base> does not resolve, or a git command failed
+# (nothing on stdout); 2 usage, including an empty argument.
+set -euo pipefail
+
+[[ $# -eq 2 && -n $1 && -n $2 ]] || { echo "usage: mutation-items.sh <checkout> <base>" >&2; exit 2; }
+
+top=$(git -C "$1" rev-parse --show-toplevel 2>/dev/null) || { echo "mutation-items.sh: $1 is not a git work tree" >&2; exit 1; }
+sha=$(git -C "$top" rev-parse --verify --quiet --end-of-options "$2^{commit}") || { echo "mutation-items.sh: $2 does not resolve" >&2; exit 1; }
+
+exec python3 -I - "$top" "$sha" <<'PY'
+import os
+import re
+import subprocess
+import sys
+from collections import Counter, namedtuple
+
+top, base = sys.argv[1], sys.argv[2]
+
+Lang = namedtuple("Lang", "patterns table row row_depth closer_ends comment")
+
+JS_EXT = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".mts", ".cts"}
+TEST_DIRS = {"tests", "test", "__tests__"}
+STRING = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|`[^`]*`')
+
+LANGS = {
+    "js": Lang(
+        [("test", re.compile(r"^(?:it|test)(?:\.(?:only|skip|todo|fails|concurrent|each))*[(`]")),
+         ("assertion", re.compile(r"^(?:await\s+)?expect(?:\.\w+)?\("))],
+        re.compile(r"\.each\s*\("), re.compile(r"^[\[{]"), 2, True, re.compile(r"//.*$")),
+    "py": Lang(
+        [("row", re.compile(r"\bparametrize\(|\bparameterized\.expand\(|\bself\.subTest\(")),
+         ("test", re.compile(r"^(?:async\s+)?def\s+test_")),
+         ("assertion", re.compile(r"^assert\b|\bself\.assert\w*\("))],
+        re.compile(r"\bparametrize\(|\bparameterized\.expand\("),
+        re.compile(r"^(?:[(\[{]|pytest\.param\()"), 2, True, re.compile(r"#.*$")),
+    "go": Lang(
+        [("test", re.compile(r"^func\s+(?:\(\w+\s+\*?\w+\)\s+)?Test\w*\(")),
+         ("assertion", re.compile(r"\bt\.(?:Error|Errorf|Fatal|Fatalf|Fail|FailNow)\(|^(?:require|assert)\.\w+\("))],
+        re.compile(r"^(?!func\b).*(?::=|=|\bvar\b).*(?:\[\]|\bmap\[[^\]]*\])\s*(?:struct\b|\*?[\w.]+)\s*\{\s*$"),
+        re.compile(r'^(?:\{|"[^"]*"\s*:\s*\{)'), 1, False, re.compile(r"//.*$")),
+    "sh": Lang(
+        [("test", re.compile(r"^@test\b")),
+         ("assertion", re.compile(r"^assert\w*\b"))],
+        None, None, 0, False, re.compile(r"#.*$")),
+}
+
+
+def git(*args):
+    done = subprocess.run(["git", "-C", top, "-c", "core.quotepath=off", *args], capture_output=True)
+    if done.returncode:
+        sys.stderr.write("mutation-items.sh: git %s failed\n" % args[0])
+        sys.exit(1)
+    return done.stdout.decode("utf-8", "replace")
+
+
+def language(path):
+    name = os.path.basename(path)
+    ext = os.path.splitext(name)[1]
+    if ext in JS_EXT and re.search(r"\.(?:test|spec)\.", name):
+        return "js"
+    if ext == ".py" and (name.startswith("test_") or name.endswith("_test.py")):
+        return "py"
+    if name.endswith("_test.go"):
+        return "go"
+    if TEST_DIRS & set(path.split("/")[:-1]):
+        return {".py": "py", ".sh": "sh", ".bats": "sh"}.get(ext, "skip")
+    return None
+
+
+def parse_diff(text):
+    """path -> (removed trimmed texts, [(new line, trimmed text)]) of the added lines."""
+    files = {}
+    path = None
+    in_hunk = False
+    new = 0
+    for line in text.split("\n"):
+        if line.startswith("diff --git "):
+            path, in_hunk = None, False
+        elif not in_hunk and line.startswith("+++ "):
+            target = line[4:].rstrip("\t")
+            path = target[2:] if target.startswith("b/") else None
+            if path is not None:
+                files[path] = ([], [])
+        elif line.startswith("@@"):
+            m = re.match(r"@@ -\d+(?:,\d+)? \+(\d+)", line)
+            if m and path is not None:
+                in_hunk, new = True, int(m.group(1))
+        elif in_hunk and path is not None:
+            if line.startswith("+"):
+                files[path][1].append((new, line[1:].strip()))
+                new += 1
+            elif line.startswith("-"):
+                files[path][0].append(line[1:].strip())
+    return files
+
+
+def classify(lang, lines):
+    """line number -> kind for every recognized line of a whole file."""
+    spec = LANGS[lang]
+    kinds = {}
+    depth = 0
+    in_table = False
+    for number, raw in enumerate(lines, 1):
+        text = raw.strip()
+        code = spec.comment.sub("", STRING.sub('""', text))
+        started_at = depth
+        if in_table and depth == spec.row_depth and spec.row.match(text):
+            kinds[number] = "row"
+        else:
+            for kind, pattern in spec.patterns:
+                if pattern.search(text):
+                    kinds[number] = kind
+                    break
+        if not in_table and spec.table is not None and spec.table.search(code):
+            in_table, depth, started_at = True, 0, -1
+        if in_table:
+            depth += sum(code.count(c) for c in "([{") - sum(code.count(c) for c in ")]}")
+            closes_table = spec.closer_ends and started_at == spec.row_depth and text[:1] in (")", "]", "}")
+            if depth <= 0 or closes_table:
+                in_table, depth = False, 0
+    return kinds
+
+
+def unpaired(removed, added):
+    left = Counter(removed)
+    kept = []
+    for number, text in added:
+        if left[text] > 0:
+            left[text] -= 1
+        else:
+            kept.append((number, text))
+    return kept
+
+
+diff = parse_diff(git("diff", "-U0", "--no-color", "--no-ext-diff", "--no-renames",
+                      "--src-prefix=a/", "--dst-prefix=b/", base))
+untracked = [p for p in git("ls-files", "-z", "--others", "--exclude-standard").split("\0") if p]
+
+changes = {path: (removed, added) for path, (removed, added) in diff.items()}
+for path in untracked:
+    try:
+        with open(os.path.join(top, path), encoding="utf-8", errors="replace") as f:
+            changes[path] = ([], [(n, t.strip()) for n, t in enumerate(f.read().split("\n"), 1)])
+    except OSError:
+        sys.stderr.write("mutation-items.sh: skipped %s: unreadable\n" % path)
+
+out = []
+for path, (removed, added) in changes.items():
+    lang = language(path)
+    if lang is None:
+        continue
+    if lang == "skip":
+        sys.stderr.write("mutation-items.sh: skipped %s: unrecognized test file kind\n" % path)
+        continue
+    try:
+        with open(os.path.join(top, path), encoding="utf-8", errors="replace") as f:
+            kinds = classify(lang, f.read().split("\n"))
+    except OSError:
+        continue
+    for number, text in unpaired(removed, added):
+        if number in kinds:
+            out.append("%s:%d %s %s" % (path, number, kinds[number], text))
+if out:
+    print("\n".join(out))
+PY

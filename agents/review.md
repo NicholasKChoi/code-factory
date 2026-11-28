@@ -98,10 +98,12 @@ review; on a later review, all but those an earlier acceptance-test report of th
 acceptance-test's own check. The record is the Mutation checks of every implementer report of the
 ticket (`$PROJECT_DIR/reports/<id>-implementer-<n>.md`), since a rework report covers only what it
 re-ran: a failing break in any of them matches an item, unless that item's test or the code the break
-was run against changed after it was recorded. In delta mode the check covers the items the delta adds
-or changes, and the newest implementer report must hold their breaks. An item with no entry, or whose
-only break failed on a setup error, a timeout, another row, or another assertion, is a blocking `test`
-finding. Run no mutation for this check.
+was run against changed after it was recorded. Run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.sh
+<task checkout> <base>` on the range you review (the delta range in delta mode, where it covers the items
+the delta adds or changes and the newest implementer report must hold their rows) and check the records'
+tables against its output instead of walking the diff. An item the script prints with no row, a row
+that is empty, or a row whose failing `file:line` is not the item's own (a setup error, a timeout,
+another row, or another assertion) is a blocking `test` finding. Run no mutation for this check.
 
 By ticket Type:
 
