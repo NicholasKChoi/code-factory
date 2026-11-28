@@ -53,9 +53,10 @@ returns `needs_spec` naming both, and does not pick one. (respec 1)
    - `## Spec gaps`: written by spec-gate, review, and tech-lead on NEEDS_SPEC and by acceptance-test
      on SPEC_GAP, and on no other word, just above `## Verdict`; one `- <gap>` per line, each ending in `[owner]`,
      `[mechanical]`, or no tag, with spec-gate's meanings of `owner` and `mechanical`.
-   - **Self-check** (respec 1): before returning, the agent runs
-     `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/verdict.py <agent> <report path>` alone in its own Bash
-     call. Exit 0: return. Exit 3: fix the report for the stderr reason and run it again, until it
+   - **Self-check** (respec 1, respec 5): before returning, the agent runs
+     `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verdict.py" <agent> <report path>` alone in its own Bash
+     call, in the Call shape `commands/manage.md` Plugin script calls states (`python3`, then the
+     quoted script path), the only shape the allow rules match. Exit 0: return. Exit 3: fix the report for the stderr reason and run it again, until it
      exits 0. Exit 2, or any other failure of the call itself (a denied call, a missing script): do not
      loop; return, and name the failure and its message in the returned summary. The rule and the call
      are stated here once; each agent's Report section points at it with its own agent name.
@@ -94,7 +95,17 @@ returns `needs_spec` naming both, and does not pick one. (respec 1)
      impl-defect make it IMPL_DEFECT. The per-failure list keeps its classifications.
    - suite: `PASS`, `FAIL`, `BLOCKER`; `sha: <sha>` when it ran; on FAIL one
      `fail: <task id> <stale-test|impl-defect|spec-gap|environmental>` per failing task;
-     `environment: ok|mismatch` on PASS and FAIL, and on BLOCKER when known.
+     `environment: ok|mismatch` on PASS and FAIL, and on BLOCKER when known. (respec 5) A task
+     whose failures fall into more than one class gets one `fail:` line (verdict.py rejects a second
+     line for a task) carrying the highest class present, in the order spec-gap, impl-defect,
+     stale-test, environmental, mirroring acceptance-test's "any spec-gap makes SPEC_GAP". Every
+     failure keeps its own classification in the per-failure list. When the line's class is
+     impl-defect or stale-test, the task's `### <task id>` group holds an item for each of its
+     impl-defect and stale-test failures, and none for its environmental ones; when it is
+     spec-gap, the task has no group and its re-spec findings are all of its failures in the
+     per-failure list, whatever their class. `agents/suite.md` Report back (the `fail:` key and the
+     Required fixes bullet) states this, and `commands/manage.md` Re-spec route's suite findings
+     ("for the suite, its failure list") name that task's failures of every class.
    - tech-lead: `OPENED`, `NEEDS_HUMAN_REVIEW` (blockers, blockers plus hotspots, a failed scratch,
      a non-fast-forward stop, a failed `pr.sh create`), `NEEDS_SPEC` (untested hotspots only, each
      a `## Spec gaps` line keeping today's `task - file:lines - how it could break - test case to
@@ -141,10 +152,11 @@ returns `needs_spec` naming both, and does not pick one. (respec 1)
      Acceptance criteria item n in place and each `criterion: new: <text>` line appends one, both
      tagged `(rework N)`. Findings, the Scope update, passed tips, the lint step, and the text-only
      and rebase kinds stay as they are.
-   - Rules (respec 1): the missing-output bullet ("whose summary has no verdict") becomes: for the
-     eight block-writing agents, a report that `verdict.py <agent> <report>` rejects (exit 3) is
-     handled like a missing report, rerun once as today; the manager runs that call alone in its own
-     Bash call, and an exit 2 or failed call goes under Needs you. Every other agent keeps the
+   - Rules (respec 1, respec 5): the missing-output bullet ("whose summary has no verdict") becomes:
+     for the eight block-writing agents, a report that `verdict.py <agent> <report>` rejects (exit 3)
+     is handled like a missing report, rerun once as today; the manager runs that call as
+     `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verdict.py" <agent> <report>`, alone in its own Bash
+     call (the Call shape form), and an exit 2 or failed call goes under Needs you. Every other agent keeps the
      missing-output rule only.
 6. **`pipelines/standalone.md`** ticket stage: "When the ticket agent reports the item as over ~400
    lines or needing a design" and the Sibling paths bullet read the ticket agent's `NEEDS_DESIGN`.
@@ -203,6 +215,14 @@ The gate table's transitions are unchanged; only where the manager reads the ver
   another writes one `fail:` line per task and Required-fixes items only under the stale-test task's
   `### <task id>` heading; manage.md's Rework for that task copies only that group's items, without
   the group heading, under `### Required fixes`.
+- [ ] (respec 5) Scenario: a suite FAIL where one task has a stale-test and a spec-gap failure and a
+  second task has an impl-defect and an environmental failure writes `fail: <first> spec-gap` with no
+  group for the first task, and `fail: <second> impl-defect` with a group holding an item for the
+  impl-defect failure only; both tasks' failures keep their own classes in the per-failure list.
+  manage.md sends the first task to `needs_spec` with both of its failures as findings and reworks
+  the second from its group. `agents/suite.md` states the class order spec-gap, impl-defect,
+  stale-test, environmental, and no other statement of the suite's `fail:` key gives a different
+  order or allows a second line per task.
 - [ ] (respec 1) Scenario: tech-lead stopped by a non-fast-forward rejection after pushing one update
   PR and one new branch ends with `verdict: NEEDS_HUMAN_REVIEW` and one `pr:` line (for the update
   only), and its report text lists both pushed branches with their SHAs and the update's body state;
@@ -237,6 +257,10 @@ The gate table's transitions are unchanged; only where the manager reads the ver
   in the integrated test file and returns `needs_spec` naming any that is missing. This ticket adds
   no script and no test of prompt wording (CLAUDE.md); the implementer's report lists each statement
   changed in Scope items 3, 4, and 5 with its file and section.
+- [ ] (respec 5) Every `verdict.py` call the change writes (the common.md self-check and manage.md
+  Rules) has the Call shape of manage.md Plugin script calls: `python3` followed by the quoted
+  `"${CLAUDE_PLUGIN_ROOT}/scripts/verdict.py"`, so no statement of the call disagrees with the shape
+  the allow rules match.
 - [ ] Existing tests pass unchanged (`commands.unit`, `commands.acceptance`).
 - [ ] `CHANGELOG.md` `## Unreleased` has an entry describing the block, sections, and self-check.
 - [ ] No INVARIANTS.md regressions: no step adds a PR open, un-draft, or merge path; plugin files are
@@ -269,3 +293,9 @@ none
 - Gate 5: a hotspot case ENG-151 has no fixture for; the headless allow-rule assumption was unlisted; the ticket agent's overlap outcome fit no word.
 - Changed: Unverified assumptions; Scope 3 widens `NEEDS_DESIGN` to "no ticket written" (overlap included); the hotspot criterion.
 - No branch work exists yet.
+
+## Re-spec 5 - 2026-11-27
+
+- Review 8: no class precedence for a suite task with failures of more than one class while verdict.py allows one `fail:` per task; the self-check and Rules `verdict.py` call was unquoted, against manage.md's Call shape [mechanical].
+- Changed: Scope 2 suite bullet (order spec-gap, impl-defect, stale-test, environmental; group items and re-spec findings for the lower classes; suite.md and manage.md Re-spec route sites); Scope 1 Self-check and Scope 5 Rules give the quoted call; two new criteria.
+- Branch work at ca85b97 stands; the rework edits `agents/suite.md` Report back, manage.md Re-spec route's suite findings, and the two `verdict.py` call lines in `references/common.md` and manage.md Rules.

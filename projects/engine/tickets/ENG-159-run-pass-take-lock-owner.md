@@ -42,3 +42,15 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-11-27 (review)
+
+### Findings
+
+- `tests/acceptance/test_run_pass.py:947-952` (`test_session_lock_refused`): the test's `returncode == 1`, `"lock held" in reason`, and `calls() == []` assertions have no failing break of their own (the only recorded break, the base owner line, fails the first with `10 != 1`). The criterion's "session's lock is still held afterwards" clause is asserted nowhere, though it is failable: at the base the pass re-acquires then releases the session's lock, so `lock.sh status` is empty afterwards.
+
+### Required fixes
+
+- [ ] `tests/acceptance/test_run_pass.py:947-952`: add back the still-held assertion (`lock.sh status <project>` non-empty, owner is the session id) and record that the base owner line fails it, with the `returncode` assertion not reached first (separate assertion order or a separate test); or
+- [ ] `tests/acceptance/test_run_pass.py:947-952`: record a break for the `lock held` assertion that fails only it (for example, change the `LockHeld` reason prefix in `scripts/run-pass.py`); and
+- [ ] `tests/acceptance/test_run_pass.py:947-952`: record a break for `calls() == []`, or delete the assertion if none exists, since `returncode == 1` and the refusal reason already pin the refusal.
