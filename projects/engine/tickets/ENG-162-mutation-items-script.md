@@ -87,3 +87,15 @@ none
 - [x] `tests/acceptance/test_mutation_items.py:186` (not-a-worktree row): run and record break: line 24 `exit 1` -> `exit 0` (returncode 1 -> 0).
 - [x] `tests/acceptance/test_mutation_items.py:191` (stdout `""` on exit 1): record break: drop `>&2` on line 25 (stdout goes from `""` to the `does not resolve` message for the `no-such-ref` row).
 - [x] Rewrite the implementer's Mutation checks record in the table format (item `file:line`, break `file:line` and change, failing assertion `file:line`) against the script's output, after the first two fixes land.
+
+## Rework 2 - 2026-11-27 (review)
+
+Gate bounced: review (report ENG-162-review-8), tip 9e5d0c5992604c33545962bf8a5903b3ccba2e06. Earlier gates passed that tip's ancestors only; none passed this tip beyond review.
+
+Findings:
+- `scripts/mutation-items.sh:42` (used at `:123`): `ESCAPED` omits the backtick, so `\`` inside a JS/TS template literal closes it early; later items are dropped and lines inside the literal are reported (probe: `a \` b` literal drops a real `expect(2);`).
+
+Required fixes:
+- [ ] Replace `ESCAPED` with a per-language escape set (js: backtick, `"`, `'`; py: triple quotes, `"`, `'`; go: `"`, `'`; sh: `"`, `'`, backtick) and test the quote against it at `:123`.
+- [ ] Add a `RECOGNIZED` row `("js escaped backtick in template literal", "s.test.ts", "const s = `a \\` b\nexpect(1);\n`;\nexpect(2);\n", [(4, "assertion")])`; it must fail when the backtick is removed from the JS escape set.
+- [ ] Record that break in the implementer's mutation table against the new row.
