@@ -177,3 +177,12 @@ Batch gate step 4 after the change: record the pushed heads. A stack with open P
 - Underspecified: the `update-push` and `fixed` rows were fixed skips whose correctness rested on an untested prose order. Calling the script for callers that always skip would raise a denial handoff for nothing, and the CHANGELOG said nothing changes until `allow.sh` is re-run. The read order when a skip rule fires, the `--in-flight` scope, a partial rebase-agent abort, and the user-requested rebase were not stated.
 - Changed: the script now decides the start for `update-push` and `fixed` too. It takes the whole walk list from Rebases' recorded tips and checks every entry's recorded head, so a start formed before Rebases, or with a stale head, cannot pass, and tests cover it. Batch gate step 4 makes no start of its own for a stack whose push runs Rebases, and FIXED restarts through the script. Auto-merge makes no call, so every denial is a needed start. Skips are decided before the graph is read, with test rows for it. `--in-flight` and the children passed after an abort are defined, the user-requested rebase is `direct`, and the CHANGELOG and `upgrade.md` cost wording are fixed.
 - Branch work: none exists; the ticket was never implemented.
+
+## Rework 1 - 2026-11-28 (review, text)
+
+Findings: `commands/manage.md:250-252` and `scripts/pass-context.sh:15-17` say every Rebases step ends in its babysitting step, but the Babysitting step makes no call for the Auto-merge and base-behind callers.
+
+### Required fixes
+
+- [ ] (text) `commands/manage.md`: replace `(each routes a push, a babysitter FIXED, a merge whose open PRs are not yet rebased, a standalone PR behind the base, or a rebase an owner answer or the user directs, and ends in its babysitting step)` with `(each routes a push, a babysitter FIXED, a merge whose open PRs are not yet rebased, a standalone PR behind the base, or a rebase an owner answer or the user directs; the push, FIXED, and directed ones end in its babysitting step)`.
+- [ ] (text) `scripts/pass-context.sh` header: replace `(each one routes a push, a babysitter FIXED, a merge, a standalone PR behind the base, or a rebase an owner answer or the user directs, and ends in its babysitting step)` with `(each one routes a push, a babysitter FIXED, a merge, a standalone PR behind the base, or a rebase an owner answer or the user directs; the push, FIXED, and directed ones end in its babysitting step)`. Keep the `#   ` comment wrapping (about 100 columns).

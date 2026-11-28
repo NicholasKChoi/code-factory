@@ -118,7 +118,7 @@ files and design/M4.md Owner decisions, not from today's code):
 5. **`templates/ticket.md`** history comment for `## Rework N`: its "Body: Findings with file:line, ..."
    sentence becomes untrue for a driver-written section; it names the driver-written body (`Source:`
    line and Required fixes, no Findings). It documents a section form existing ticket files never
-   hold, so no migration or `stateVersion` bump (ENG-154 moves it to 11 for `passDriver`).
+   hold, so no migration or `stateVersion` bump (ENG-154 moves it to 12 for `passDriver`).
 6. **`commands/manage.md` Mode `status`**: lists the handoff lines (`driver-handoff.py list`, read
    only) with the other open human-stops.
 7. **`commands/manage.md` Mode `drive` intro and Fresh-session loop**: Mode `drive`'s sentence that
@@ -144,7 +144,7 @@ except `tests/acceptance/test_allow_coverage.py`, which scans prompt calls and n
 covers the new manage.md calls. Every pre-existing test keeps its assertions.
 
 **Out of scope:** `scripts/run-pass.py`, `scripts/verdict.py`, `scripts/drive-loop.sh`,
-`scripts/drive-cost.py`, `templates/REPO.md` and migration 011, the agents' report format (ENG-150 to
+`scripts/drive-cost.py`, `templates/REPO.md` and migration 012, the agents' report format (ENG-150 to
 ENG-154, ENG-156); `scripts/next.sh` (a handoff is routed by the fallback session of the pass that wrote
 it); routing the handoff in `milestone`, `debug`, `retro`, `discover`, or `babysit`; setting
 `passDriver: script` on this repo (Phase 4 of plans/M4-session.md).

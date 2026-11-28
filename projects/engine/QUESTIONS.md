@@ -64,21 +64,35 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q171
+next: Q173
 
-## Q170: Backlog: stop auto-merge counting a CI workflow that never ran as passed (issue #236)?
+## Q171: Auto-merge: should the plugin keep its own list of checks that must pass? Yes: one bug-fix PR
 kind: decision
 blocks: backlog
-options: A) Standalone bug: a defect fix | B) Standalone chore: no visible change | C) Debug: cause unknown | D) Milestone: new REPO.md field and migration, one design pass first | E) Docs only | F) Drop
-recommendation: D: needs a new REPO.md field, a migration, and a design choice
-research: ../../discovery/standalone-2026-11-28-1.md
+options: A) Own list per repo: filled from the last merged PR; a missing check waits | B) Use GitHub required checks: unavailable on your private repos | C) Guess from main's checks each time: no setting; deploy jobs can stall it | D) Drop: keep today's gate; this was caught by hand once
+recommendation: A: the only one that works on your private repos and catches a CI run that never started
+research: reports/triage-research-6.md
 priority: standard
-thread: 1576364287121690849
-answered: 2026-11-28T22:48Z discord
+thread: 1576374088421740765
 
-You decide how to fix this; nothing else waits on it.
-- Auto-merge with requireChecks can merge a PR whose CI never started: ci-wait.sh only watches checks that exist, so a Vercel-only check counted as passed.
-- A real fix needs a new REPO.md field (autoMerge.requiredChecks) and a migration, plus a design call on what 'required' means.
+You decide whether the plugin owns this check (your Q170 reply); the fix for issue #236 waits on it.
+- It is not GitHub's required-checks setting. GitHub refuses that on schools and code-factory (private, Free plan: "Upgrade to GitHub Pro"), and your repos merge with the admin bypass anyway. The gap is the plugin's own wait, which passes once every check that showed up has passed: https://github.com/NicholasKChoi/code-factory/blob/0793c9f07b3ed89747bb7819f3acb08c6c21e63b/scripts/ci-wait.sh#L12
+- On schools PR #40 only Vercel showed up; the ci run never started, and the PR would have merged untested.
+- A: each repo's settings get a list of checks that must pass (schools: ci and Vercel; code-factory: check), filled in automatically by the settings upgrade. A missing one counts as still running, so the PR waits and is retried next pass. A wrong name stalls merges, which is safe and shows in the log. On A it is filed as a medium bug fix, one PR, no design pass.
+- B would also miss a check that never started (an open GitHub CLI bug), so it needs A's code anyway.
 
 ### Answer
-This is specifically about GitHub required checks. Idk if we want to tie that into the plugin. Do some research and figure it out
+
+## Q172: Rebase PR #244 (ENG-167) by hand: conflicts with main in init.md, upgrade.md, allow.sh
+kind: handoff
+blocks: ENG-167 (Rebased PR restarts babysitting)
+options: A) Done | B) Not now
+recommendation: A: after the rebase the PR's CI runs and it auto-merges
+priority: standard
+thread: 1576384085906169937
+
+PR #244 (ENG-167, restart babysitting after a rebase) conflicts with main since ENG-154 merged: commands/init.md, commands/upgrade.md, scripts/allow.sh. Its CI never started because of the conflict, so it cannot auto-merge.
+- Run: rebase branch eng-167-rebased-pr-restarts-babysitting onto origin/main in a terminal in the code repo, resolve those three files (keep both run-pass.py and babysit-start.sh allow rules and list entries), and push with lease.
+- Waits on it: ENG-167 only. Everything else proceeds.
+
+### Answer
