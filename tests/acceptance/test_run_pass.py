@@ -979,6 +979,81 @@ def load_module():
     return mod
 
 
+FIXED_CLOCK = """
+import datetime, importlib.util, sys
+spec = importlib.util.spec_from_file_location("run_pass", sys.argv[1])
+mod = importlib.util.module_from_spec(spec)
+sys.modules["run_pass"] = mod
+spec.loader.exec_module(mod)
+fixed = datetime.datetime(2026, 11, 28, 10, 15, 30)
+mod.Pass.now = lambda self, fmt="%H:%M": fixed.strftime(fmt)
+sys.exit(mod.main(sys.argv[2:]))
+"""
+
+
+class LogNameTest(RunPassCase):
+    STAMP = "20261128-101530"
+
+    def setUp(self):
+        super().setUp()
+        self.row(status="draft", risk="low")
+        self.reports = os.path.join(self.s.project, "reports")
+        os.makedirs(self.reports, exist_ok=True)
+        self.wrapper = os.path.join(self.s.root, "fixed_clock.py")
+        self.write(self.wrapper, FIXED_CLOCK)
+
+    def run_fixed(self):
+        self.commit_state()
+        self.write(os.path.join(self.stub_dir, "table.json"), json.dumps(self.table))
+        p = subprocess.run([sys.executable, self.wrapper, SCRIPT, self.s.project],
+                           env=dict(self.s.env, STUB_DIR=self.stub_dir), capture_output=True, text=True, timeout=180)
+        self.out, self.err = p.stdout, p.stderr
+        return p
+
+    def taken(self, *names):
+        for name in names:
+            self.write(os.path.join(self.reports, name), f"taken {name}\n")
+
+    def test_name_has_seconds(self):
+        self.run_driver()
+        self.assertEqual(len(self.run_logs()), 1)
+        self.assertRegex(self.run_logs()[0], r"^run-\d{8}-\d{6}\.md$")
+
+    def test_taken_name_is_not_appended_to(self):
+        self.taken(f"run-{self.STAMP}.md")
+        p = self.run_fixed()
+        self.assertEqual(p.returncode, 10, self.out + self.err)
+        self.assertEqual(self.read(os.path.join(self.reports, f"run-{self.STAMP}.md")),
+                         f"taken run-{self.STAMP}.md\n")
+        self.assertEqual(self.run_logs(), [f"run-{self.STAMP}.md", f"run-{self.STAMP}_01.md"])
+        self.assertTrue(self.read(os.path.join(self.reports, f"run-{self.STAMP}_01.md")).startswith("mode: run"))
+
+    def test_taken_suffix_moves_to_the_next(self):
+        self.taken(f"run-{self.STAMP}.md", f"run-{self.STAMP}_01.md")
+        p = self.run_fixed()
+        self.assertEqual(p.returncode, 10, self.out + self.err)
+        self.assertEqual(self.read(os.path.join(self.reports, f"run-{self.STAMP}_01.md")),
+                         f"taken run-{self.STAMP}_01.md\n")
+        self.assertTrue(self.read(os.path.join(self.reports, f"run-{self.STAMP}_02.md")).startswith("mode: run"))
+
+    def test_every_name_taken_is_a_driver_error(self):
+        names = [f"run-{self.STAMP}.md"] + [f"run-{self.STAMP}_{n:02d}.md" for n in range(1, 100)]
+        self.taken(*names)
+        p = self.run_fixed()
+        self.assertEqual(p.returncode, 1, self.out + self.err)
+        self.assertEqual(self.field("result"), "error")
+        self.assertIn("driver error", self.field("reason"))
+        self.assertEqual(self.run_logs(), sorted(names))
+        for name in names:
+            self.assertEqual(self.read(os.path.join(self.reports, name)), f"taken {name}\n")
+
+    def test_names_sort_by_second_then_counter(self):
+        m = load_module()
+        plain, suffixed, later = m.log_name(self.STAMP), m.log_name(self.STAMP, 1), m.log_name("20261128-101531")
+        self.assertEqual(sorted([later, suffixed, plain]), [plain, suffixed, later])
+        self.assertEqual(m.log_name(self.STAMP, 12), f"run-{self.STAMP}_12.md")
+
+
 class ConfigTest(RunPassCase):
     def test_models_forms(self):
         self.row(status="draft")
