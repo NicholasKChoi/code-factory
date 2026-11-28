@@ -100,6 +100,10 @@ judge under the item it names.
    Do not check whether a test criterion's setup can fail; the implementer picks a setup that fails
    and review enforces it. Flag a test criterion only when its case already holds at the base, so
    no setup could make it fail.
+   A Chore whose Scope changes rendered output, a message, owner-visible script output, or a
+   pre-existing assertion is a gap naming the Type it should be: Feature for a milestone ticket, Bug
+   for a standalone ticket that corrects wrong behavior. For a standalone ticket that adds new
+   behavior the gap is marked `owner`. Every other such gap is unmarked, never `mechanical`.
 14. **No throwaway work.** The ticket does not rewrite or extend code that another open ticket in
    TASK-GRAPH.md or the milestone design removes or replaces. Overlap is a gap; propose merging the
    tickets or doing the removal first.
