@@ -76,6 +76,9 @@ RECOGNIZED = [
         (3, "test"), (8, "row"), (9, "row"), (12, "assertion"), (13, "assertion"), (14, "assertion"),
         (15, "assertion"), (18, "row")]),
     ("shell test dir", "tests/a.bats", BATS, [(1, "test"), (2, "assertion")]),
+    ("python double triple-quoted string", "tests/test_s.py", 'X = """\nassert 1\n"""\n', []),
+    ("python single triple-quoted string", "tests/test_s.py", "X = '''\nassert 1\n'''\n", []),
+    ("js template literal", "s.test.ts", "const s = `\nexpect(1);\n`;\n", []),
 ]
 
 BASE_JS = """it('old', () => {
@@ -123,8 +126,16 @@ class MutationItemsTest(ScratchCase):
     def test_committed_work_is_read_against_the_base(self):
         base = self.s.git("rev-parse", "HEAD")
         self.committed("a.test.ts", TWO_TESTS)
-        self.assertEqual(self.items(base)[0], "a.test.ts:1 test it('a', () => {")
+        self.assertEqual(self.items(base), ["a.test.ts:1 test it('a', () => {", "a.test.ts:2 assertion expect(1).toBe(1);", "a.test.ts:4 test it('b', () => {", "a.test.ts:5 assertion expect(2).toBe(2);"])
         self.assertEqual(self.items("HEAD"), [])
+
+    def test_base_changes_after_the_fork_are_not_items(self):
+        self.committed("a.test.ts", BASE_JS)
+        self.s.git("branch", "feature")
+        self.committed("a.test.ts", BASE_JS.replace("toBe(0)", "toBe(9)"))
+        self.s.git("checkout", "-q", "feature")
+        self.assertNotEqual(self.s.git("rev-parse", "main"), self.s.git("merge-base", "main", "HEAD"))
+        self.assertEqual(self.items("main"), [])
 
     def test_lines_are_new_side_numbers_of_the_added_lines(self):
         self.committed("a.test.ts", BASE_JS)

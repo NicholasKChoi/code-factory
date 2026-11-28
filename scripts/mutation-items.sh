@@ -7,22 +7,24 @@
 #   line   new-side line number
 #   kind   test | row | assertion
 #   text   the source line, trimmed
-# The items come from `git diff -U0 <base>` (committed, staged, and unstaged changes) plus every
-# untracked, non-ignored file, which is read in full. Only test files are read: `*.test.*` and `*.spec.*`
+# The items come from `git diff -U0` against the merge-base of <base> and HEAD (committed, staged, and
+# unstaged changes) plus every untracked, non-ignored file, which is read in full. Only test files are read: `*.test.*` and `*.spec.*`
 # (JS/TS), `test_*.py` and `*_test.py`, `*_test.go`, and under a `tests/`, `test/`, or `__tests__/`
 # directory any `.py` (Python) or `.sh`/`.bats` (shell) file. Another file under such a directory is named
 # on stderr as skipped and the exit stays 0.
 # A line the diff only moves or re-indents is not an item: an added line whose trimmed text equals a
 # removed line of the same file is dropped, one removed line pairing with one added line at most.
+# A line inside a Python triple-quoted string or a JS/TS template literal is not an item.
 # Prints nothing and exits 0 when the diff adds no item.
-# Exits: 0 success; 1 <checkout> is not a git work tree, <base> does not resolve, or a git command failed
-# (nothing on stdout); 2 usage, including an empty argument.
+# Exits: 0 success; 1 <checkout> is not a git work tree, <base> does not resolve, <base> and HEAD have no
+# merge-base, or a git command failed (nothing on stdout); 2 usage, including an empty argument.
 set -euo pipefail
 
 [[ $# -eq 2 && -n $1 && -n $2 ]] || { echo "usage: mutation-items.sh <checkout> <base>" >&2; exit 2; }
 
 top=$(git -C "$1" rev-parse --show-toplevel 2>/dev/null) || { echo "mutation-items.sh: $1 is not a git work tree" >&2; exit 1; }
 sha=$(git -C "$top" rev-parse --verify --quiet --end-of-options "$2^{commit}") || { echo "mutation-items.sh: $2 does not resolve" >&2; exit 1; }
+sha=$(git -C "$top" merge-base "$sha" HEAD) || { echo "mutation-items.sh: no merge-base of $2 and HEAD" >&2; exit 1; }
 
 exec python3 -I - "$top" "$sha" <<'PY'
 import os
@@ -33,32 +35,33 @@ from collections import Counter, namedtuple
 
 top, base = sys.argv[1], sys.argv[2]
 
-Lang = namedtuple("Lang", "patterns table row row_depth closer_ends comment")
+Lang = namedtuple("Lang", "patterns table row row_depth closer_ends comment quotes multiline")
 
 JS_EXT = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".mts", ".cts"}
 TEST_DIRS = {"tests", "test", "__tests__"}
-STRING = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|`[^`]*`')
+ESCAPED = {'"', "'", '"""', "'''"}
 
 LANGS = {
     "js": Lang(
         [("test", re.compile(r"^(?:it|test)(?:\.(?:only|skip|todo|fails|concurrent|each))*[(`]")),
          ("assertion", re.compile(r"^(?:await\s+)?expect(?:\.\w+)?\("))],
-        re.compile(r"\.each\s*\("), re.compile(r"^[\[{]"), 2, True, re.compile(r"//.*$")),
+        re.compile(r"\.each\s*\("), re.compile(r"^[\[{]"), 2, True, "//", ("`", '"', "'"), {"`"}),
     "py": Lang(
         [("row", re.compile(r"\bparametrize\(|\bparameterized\.expand\(|\bself\.subTest\(")),
          ("test", re.compile(r"^(?:async\s+)?def\s+test_")),
          ("assertion", re.compile(r"^assert\b|\bself\.assert\w*\("))],
         re.compile(r"\bparametrize\(|\bparameterized\.expand\("),
-        re.compile(r"^(?:[(\[{]|pytest\.param\()"), 2, True, re.compile(r"#.*$")),
+        re.compile(r"^(?:[(\[{]|pytest\.param\()"), 2, True, "#",
+        ('"""', "'''", '"', "'"), {'"""', "'''"}),
     "go": Lang(
         [("test", re.compile(r"^func\s+(?:\(\w+\s+\*?\w+\)\s+)?Test\w*\(")),
          ("assertion", re.compile(r"\bt\.(?:Error|Errorf|Fatal|Fatalf|Fail|FailNow)\(|^(?:require|assert)\.\w+\("))],
         re.compile(r"^(?!func\b).*(?::=|=|\bvar\b).*(?:\[\]|\bmap\[[^\]]*\])\s*(?:struct\b|\*?[\w.]+)\s*\{\s*$"),
-        re.compile(r'^(?:\{|"[^"]*"\s*:\s*\{)'), 1, False, re.compile(r"//.*$")),
+        re.compile(r'^(?:\{|"[^"]*"\s*:\s*\{)'), 1, False, "//", ("`", '"', "'"), set()),
     "sh": Lang(
         [("test", re.compile(r"^@test\b")),
          ("assertion", re.compile(r"^assert\w*\b"))],
-        None, None, 0, False, re.compile(r"#.*$")),
+        None, None, 0, False, "#", ('"', "'", "`"), set()),
 }
 
 
@@ -111,17 +114,46 @@ def parse_diff(text):
     return files
 
 
+def scan(spec, text, quote):
+    """(text with strings and the trailing comment blanked, the multi-line string left open or None)."""
+    code = []
+    i = 0
+    while i < len(text):
+        if quote:
+            if quote in ESCAPED and text[i] == "\\":
+                i += 2
+            elif text.startswith(quote, i):
+                code.append('""')
+                i, quote = i + len(quote), None
+            else:
+                i += 1
+        elif text.startswith(spec.comment, i):
+            break
+        else:
+            quote = next((q for q in spec.quotes if text.startswith(q, i)), None)
+            if quote:
+                i += len(quote)
+            else:
+                code.append(text[i])
+                i += 1
+    return "".join(code), quote if quote in spec.multiline else None
+
+
 def classify(lang, lines):
     """line number -> kind for every recognized line of a whole file."""
     spec = LANGS[lang]
     kinds = {}
     depth = 0
     in_table = False
+    quote = None
     for number, raw in enumerate(lines, 1):
         text = raw.strip()
-        code = spec.comment.sub("", STRING.sub('""', text))
+        inside_string = quote is not None
+        code, quote = scan(spec, text, quote)
         started_at = depth
-        if in_table and depth == spec.row_depth and spec.row.match(text):
+        if inside_string:
+            pass
+        elif in_table and depth == spec.row_depth and spec.row.match(text):
             kinds[number] = "row"
         else:
             for kind, pattern in spec.patterns:
