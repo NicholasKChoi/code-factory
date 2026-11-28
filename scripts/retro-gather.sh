@@ -58,7 +58,7 @@
 #     3  the pin cannot be taken (the state dir is not the root of a git repo, or has no HEAD)
 #     4  interrupted by INT or TERM; every collector was stopped
 #   No process it started outlives it: each source runs in its own process group, killed after the
-#   source exits and on an interrupt.
+#   source has written its result (before it is reaped) and on an interrupt.
 #
 # Usage: retro-gather.sh record <PROJECT_DIR> <bundle dir>
 #   Sets <PROJECT_DIR>/checkpoint.json retro.lastRun to today's local date and retro.sha to the
