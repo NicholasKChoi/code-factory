@@ -21,7 +21,8 @@ the stdout block with `changed: no`. Launches, writes, and locks nothing.
 Lock: with CODE_FACTORY_DRIVE_PASS=1 it runs under the caller's lock and takes none. Otherwise
 `lock.sh acquire <PROJECT_DIR> run` (refused: exit 1, `reason: lock held: <HELD line>`), renewed every
 max(1, CODE_FACTORY_LOCK_LEASE // 3) seconds (lease default 60) from a thread, released on every exit.
-Owner: CODE_FACTORY_LOCK_OWNER, else CLAUDE_CODE_SESSION_ID, else `run-pass-<pid>` (exported). Phases
+Owner: CODE_FACTORY_LOCK_OWNER, else `run-pass-<pid>` (exported); never the session id, so a managing
+session's own lock is refused, not shared and released. Phases
 are recorded with `lock.sh phase` (failures ignored).
 
 Config: REPO.md (FACTORY_DIR) host, repo, baseBranch, pushState, worktreeRoot, models, choreBudget
@@ -1175,7 +1176,7 @@ class Pass:
     def take_lock(self):
         if self.env.get("CODE_FACTORY_DRIVE_PASS") == "1" or self.dry_run:
             return
-        owner = self.env.get("CODE_FACTORY_LOCK_OWNER") or self.env.get("CLAUDE_CODE_SESSION_ID")
+        owner = self.env.get("CODE_FACTORY_LOCK_OWNER")
         if not owner:
             owner = f"run-pass-{os.getpid()}"
             self.env["CODE_FACTORY_LOCK_OWNER"] = owner
