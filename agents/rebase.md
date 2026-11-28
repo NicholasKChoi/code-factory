@@ -75,12 +75,12 @@ uncertain: `git rebase --abort`, leave it unpushed, report it.
    `REPO.md`; `-f`, not `-F`, so the branch name is sent as a string).
 2. **Stack footer**: recompute it from the current topology for every PR in the stack. The marker text
    in `<!-- <stackMarker> -->` is `stackMarker` from `$PROJECT_DIR/PROJECT.md`; read that one field for
-   this step (common.md skips the rest of PROJECT.md for rebase, and REPO.md has no such field). Replace only the
-   block from `<!-- <stackMarker> -->` to the end of the body: read the current body with
-   `gh pr view <n> --json body --jq .body`, replace that block (append it if the marker is missing),
-   write the result to a temp file, apply with
-   `gh api --hostname <host> -X PATCH repos/<repo>/pulls/<n> -F body=@<file>`. Bare `#<n>` entries
-   only.
+   this step (common.md skips the rest of PROJECT.md for rebase, and REPO.md has no such field). Write
+   only the footer block to a file, starting with `<!-- <stackMarker> -->`, and never a full body. Apply
+   it with `bash ${CLAUDE_PLUGIN_ROOT}/scripts/pr.sh footer <host>/<repo> <n> <stackMarker> <file>`. The
+   script reads the PR body, keeps everything above the marker, replaces from the marker to the end
+   (appends the block if the marker is missing), and sends no update when the read fails; on a
+   `failed:` line or a non-zero exit, record it in the report and go on. Bare `#<n>` entries only.
 
 Never touch the base branch or branches outside the stack. Never run builds; CI validates.
 

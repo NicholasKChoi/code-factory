@@ -4,6 +4,7 @@
 # Usage: pr.sh title <project-dir> <id>...
 #        pr.sh create <host/owner/repo> <project-dir> <base> <branch> <id>...
 #        pr.sh body <host/owner/repo> <project-dir> <pr> <body-file> <head-sha> [<id>...]
+#        pr.sh footer <host/owner/repo> <pr> <marker> <footer-file>
 #   <project-dir>  holds TASK-GRAPH.md and the ticket files its `ticket` cells name
 #   <id>...        the PR's tickets (graph ids)
 #
@@ -22,10 +23,19 @@
 #   `body #<pr> failed: <first stderr line>; saved <path>`; when next.sh exits non-zero or prints no
 #   path, saves nothing and prints `body #<pr> failed: <first stderr line>; unsaved (next.sh exit <c>)`.
 #   The title is never saved; a later rewrite sets it.
-# Exit 0: done. 1: the gh call failed (create), or a ticket could not be read (title/create/body;
-#   one stdout line `failed: <why>`, no gh call). 3: PATCH failed, body saved. 4: PATCH failed,
-#   nothing saved. 2: usage error (argument count, a non-numeric pr, a bad sha, a missing project dir
-#   or body file), with a stderr message and no gh call.
+# footer: reads the PR body with `gh pr view <pr> --json body --jq .body` (dropping the one newline jq
+#   adds), keeps every character before the first `<!-- <marker> -->` (the marker is matched as plain
+#   text), replaces from that comment to the end with the contents of <footer-file> (appended when the
+#   body has no marker; an empty body gives the footer alone), checks the file it will send still
+#   begins with the old text above the marker, and PATCHes it as `-F body=@<file>`. Prints
+#   `footer #<pr> rewritten`. A failed read, a failed check, or a failed PATCH prints one line
+#   `failed: <why>`, and the first two send no PATCH, so a footer is never sent as the whole body.
+#   <footer-file> must contain `<!-- <marker> -->`, which an empty file does not.
+# Exit 0: done. 1: the gh call failed (create, or footer's read or PATCH), a ticket could not be read
+#   (title/create/body), or footer's check failed (one stdout line `failed: <why>`; for a read or
+#   check failure no PATCH). 3: PATCH failed, body saved. 4: PATCH failed, nothing saved. 2: usage
+#   error (argument count, a non-numeric pr, a bad sha, a missing project dir or body file, an empty
+#   marker, a missing, empty, or marker-less footer file), with a stderr message and no gh call.
 set -uo pipefail
 
 here=$(dirname "${BASH_SOURCE[0]}")
@@ -35,6 +45,7 @@ usage() {
   echo "usage: pr.sh title <project-dir> <id>..." >&2
   echo "       pr.sh create <host/owner/repo> <project-dir> <base> <branch> <id>..." >&2
   echo "       pr.sh body <host/owner/repo> <project-dir> <pr> <body-file> <head-sha> [<id>...]" >&2
+  echo "       pr.sh footer <host/owner/repo> <pr> <marker> <footer-file>" >&2
   exit 2
 }
 
@@ -48,9 +59,15 @@ case $cmd in
     [[ $pr =~ ^[1-9][0-9]*$ ]] || usage "pr is not a number: $pr"
     [[ $sha =~ ^[0-9a-f]{40}$ ]] || usage "head-sha is not a full SHA: $sha"
     [[ -f $file ]] || usage "no body file: $file" ;;
+  footer)
+    (($# == 5)) || usage
+    repo=$2 pr=$3 marker=$4 file=$5; project=
+    [[ $pr =~ ^[1-9][0-9]*$ ]] || usage "pr is not a number: $pr"
+    [[ -n $marker ]] || usage "empty marker"
+    grep -qF -e "<!-- $marker -->" "$file" || usage "footer file is missing or lacks <!-- $marker -->: $file" ;;
   *) usage ;;
 esac
-[[ -d $project ]] || usage "no project dir: $project"
+[[ $cmd == footer || -d $project ]] || usage "no project dir: $project"
 ids=("$@")
 
 pr_title() {
@@ -111,6 +128,41 @@ if [[ $cmd == create ]]; then
 fi
 
 host=${repo%%/*} slug=${repo#*/}
+
+if [[ $cmd == footer ]]; then
+  tmp=$(mktemp -d) || { echo "failed: mktemp"; exit 1; }
+  trap 'rm -rf "$tmp"' EXIT
+  if ! gh pr view "$pr" --repo "$repo" --json body --jq .body > "$tmp/old" 2> "$tmp/err"; then
+    echo "failed: gh pr view: $(first_line "$(cat "$tmp/err")")"
+    exit 1
+  fi
+  keep=$(python3 - "$tmp/old" "$file" "<!-- $marker -->" "$tmp/new" <<'PY'
+import sys
+
+old_path, footer_path, marker, new_path = sys.argv[1:]
+old = open(old_path, "rb").read()
+if old.endswith(b"\n"):
+    old = old[:-1]
+footer = open(footer_path, "rb").read()
+at = old.find(marker.encode())
+if at < 0:
+    at = len(old)
+open(new_path, "wb").write(old[:at] + footer)
+print(at)
+PY
+  ) || { echo "failed: could not splice the footer"; exit 1; }
+  if ((keep > 0)) && ! head -c "$keep" "$tmp/old" | cmp -s -n "$keep" - "$tmp/new"; then
+    echo "failed: new body does not begin with the old text above the marker"
+    exit 1
+  fi
+  if ! err=$(gh api --hostname "$host" -X PATCH "repos/$slug/pulls/$pr" -F "body=@$tmp/new" 2>&1 >/dev/null); then
+    echo "failed: gh api: $(first_line "${err:-gh api exited non-zero}")"
+    exit 1
+  fi
+  echo "footer #$pr rewritten"
+  exit 0
+fi
+
 args=(api --hostname "$host" -X PATCH "repos/$slug/pulls/$pr" -F "body=@$file")
 if ((${#ids[@]})); then
   title=$(pr_title "${ids[@]}" 2>&1) || { echo "$title"; exit 1; }
