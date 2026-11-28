@@ -81,7 +81,9 @@ threshold breach, or a criterion n past the list, is a `return` item and nothing
 gate gets the tip in passed tips; the heading's gate runs in full; after a text-only rework review
 runs in delta from bounced tip. A later `## Re-spec` heading, or no Source line, gives full runs.
 
-Run log reports/run-<YYYYMMDD-HHMM>.md, created at the first change: `mode: run (driver)`,
+Run log reports/run-<YYYYMMDD-HHMMSS>.md, created no-clobber at the first change, with a two-digit
+`_01` to `_99` suffix when the name is taken (past `_99` a driver error, nothing overwritten):
+`mode: run (driver)`,
 `questionBoard: <v>`, the `graph.sh list status` lines, then `HH:MM <line>` events, last `ended HH:MM
 <ok|handoff|error>`. Handoff reports/driver-handoff.md, written once at the end: `h<k> <id> <kind>
 <agent|-> <report|-> <word|-> <why>`, kind return|error|state|ci|auto-merge. End: commit the changed
@@ -141,6 +143,20 @@ class NeedsManager(Exception):
 
 class DriverError(Exception):
     pass
+
+
+def log_name(stamp, n=0):
+    return f"run-{stamp}.md" if n == 0 else f"run-{stamp}_{n:02d}.md"
+
+
+def create_log(reports, stamp):
+    for n in range(100):
+        path = os.path.join(reports, log_name(stamp, n))
+        try:
+            return path, open(path, "x", encoding="utf-8")
+        except FileExistsError:
+            continue
+    raise DriverError(f"every run log name for {stamp} is taken")
 
 
 # ---- config readers ----
@@ -452,12 +468,12 @@ class Pass:
     def mark_dirty(self):
         if self.dirty or self.dry_run:
             return
-        self.dirty = True
         reports = os.path.join(self.project, "reports")
         os.makedirs(reports, exist_ok=True)
-        self.log_path = os.path.join(reports, f"run-{self.now('%Y%m%d-%H%M')}.md")
+        self.log_path, f = create_log(reports, self.now("%Y%m%d-%H%M%S"))
+        self.dirty = True
         status = self.start_status
-        with open(self.log_path, "a", encoding="utf-8") as f:
+        with f:
             f.write(f"mode: run (driver)\nquestionBoard: {self.cfg.get('questionBoard', 'false')}\n")
             f.write(status if status.endswith("\n") or not status else status + "\n")
             for line in self.log_buffer:
