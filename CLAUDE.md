@@ -8,6 +8,14 @@
 - Check a changed script with `bash -n` and `shellcheck -S warning` (CI runs both), then run it in a
   scratch repo under `$TMPDIR` before committing. A script with cases in `tests/acceptance/` is also
   checked by `commands.acceptance` (`python3 -m unittest discover -s tests/acceptance`).
+- An acceptance test that starts a background process owns its teardown. Register a cleanup
+  (`addCleanup`, or the case's own `stop`) that kills the process's whole process group, not only the
+  recorded wrapper pid: the wrapper's child can outlive a signal to the wrapper alone, and its loop keeps
+  running after `ScratchCase` (`tests/acceptance/fixture.py`) removes the scratch dir it runs in. Let the
+  group kill tolerate a group that is already gone, then assert the process is gone so a survivor fails
+  the test instead of leaking. `BotCase.stop` in `tests/acceptance/test_question_bot_stale.py` is the
+  example: it kills each recorded wrapper's group with `os.killpg`, ignores `ProcessLookupError`, and
+  asserts the bot's lock is free.
 - When a change alters a `REPO.md` field or section format, grep `agents/` and `commands/` for every
   reader of it and update them in the same commit.
 - When a change alters a `REPO.md` field, a state file format, or the state dir layout, add a
