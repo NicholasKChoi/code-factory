@@ -41,7 +41,7 @@ Pass no `--source`; it defaults to `session`. Show stdout as the reply, and act 
   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start --respect-manual "$PROJECT_DIR/QUESTIONS.md"`.
   On exit 0 with a stdout line starting `skipped:`, nothing started: the project's `questionBot: manual`
   leaves starting the bot to the owner, or a running `start --only` bot serves another board (the line
-  names it). Say which and that the drive request waits for the owner's bot, or is served once the owner
+  names it). Say which and that the drive request waits for the owner's bot, or is served from the next start without `--only` once the owner
   ends the `--only` run with a plain `start` or `stop`; it is success. Do not show the `control.py`
   stdout (the owner's bot serves the request). On any other exit 0 say
   the bot starts the drive. On a non-zero exit show its message, then stdout, which carries the fallback for a

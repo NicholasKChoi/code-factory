@@ -558,7 +558,7 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
   sets `questionBot: manual`, it prints a skip line and exits 0: the owner runs the bot, and the skip
   is success (no `issue:`, nothing under Needs you). It also leaves a running `question-bot.sh start --only`
   bot alone: when that bot serves another board, it registers this one and prints a `skipped:` line
-  that names the served board, exits 0, and is success likewise (the board's items post once the owner
+  that names the served board, exits 0, and is success likewise (the board's items post from the next start without `--only` once the owner
   ends the `--only` run with a plain `start` or `stop`). When its output holds a `normal-shell:` line (exit
   4: the bot runs as a systemd service this session cannot reach), put the command after that line
   under Needs you, to run from a shell outside Claude Code (Mode `drive`, Handoffs files it), and log

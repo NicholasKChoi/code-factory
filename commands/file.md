@@ -47,7 +47,7 @@ Show `control.py` stdout as the reply, and act on its exit:
   On exit 0 with a stdout line starting `skipped:`, nothing started: the project's `questionBot: manual`
   leaves starting the bot to the owner, or a running `start --only` bot serves another board (the line
   names it). Say the item is filed, which of the two it was, and that the drive request waits for the
-  owner's bot, or is served once the owner ends the `--only` run with a plain `start` or `stop`; it is
+  owner's bot, or is served from the next start without `--only` once the owner ends the `--only` run with a plain `start` or `stop`; it is
   success. Do not show the `control.py` stdout (the owner's bot serves the request). On any other
   exit 0 say the item is filed and the bot starts the drive. On a non-zero exit show its message, then
   stdout, which carries the fallback for a normal shell. When `QUESTIONS.md` does not exist, do not run `question-bot.sh`

@@ -291,7 +291,7 @@ case ${1:-} in
         if [[ $serving == "$b" ]]; then
           echo "running (pid $(bot_pid || echo '?')), 1 board(s)"
         else
-          echo "skipped: the bot serves only $serving (start --only), so $b is served once a plain question-bot.sh start or stop ends the --only run"
+          echo "skipped: the bot serves only $serving (start --only); a plain question-bot.sh start or stop ends the --only run, and $b is served from the next start without --only"
         fi
         exit 0
       fi
