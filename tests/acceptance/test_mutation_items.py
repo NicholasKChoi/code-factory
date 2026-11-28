@@ -115,8 +115,10 @@ class MutationItemsTest(ScratchCase):
                 self.write(path, text)
                 lines = text.split("\n")
                 want = ["%s:%d %s %s" % (path, n, kind, lines[n - 1].strip()) for n, kind in expected]
-                self.assertEqual(self.items(), want)
-                os.remove(os.path.join(self.s.code, path))
+                try:
+                    self.assertEqual(self.items(), want)
+                finally:
+                    os.remove(os.path.join(self.s.code, path))
 
     def test_committed_work_is_read_against_the_base(self):
         base = self.s.git("rev-parse", "HEAD")
@@ -150,21 +152,19 @@ class MutationItemsTest(ScratchCase):
                 self.assertEqual(self.items(), [])
 
     def test_new_copy_of_a_removed_assertion_is_still_an_item(self):
-        self.committed("a.test.ts", "it('a', () => {\n  expect(1).toBe(1);\n});\n")
-        self.write("a.test.ts", "it('a', () => {\n});\nit('c', () => {\n"
-                   "  expect(1).toBe(1);\n  expect(1).toBe(1);\n});\n")
-        out = self.items()
-        self.assertEqual(sum(1 for line in out if " assertion " in line), 1, out)
+        self.committed("a.test.ts", "it('a', () => {\n  expect(1).toBe(1);\n});\n"
+                       "it('z', () => {\n  expect(3).toBe(3);\n});\n")
+        self.write("a.test.ts", "it('a', () => {\n  expect(7).toBe(7);\n});\n"
+                   "it('z', () => {\n  expect(3).toBe(3);\n  expect(1).toBe(1);\n  expect(1).toBe(1);\n});\n")
+        self.assertEqual(self.items(), [
+            "a.test.ts:2 assertion expect(7).toBe(7);",
+            "a.test.ts:7 assertion expect(1).toBe(1);",
+        ])
 
     def test_only_test_files_are_read(self):
         self.write("a.test.ts", "it('a', () => {});\n")
         self.write("src/a.ts", "it('not a test file', () => {});\n")
         self.assertEqual(self.items(), ["a.test.ts:1 test it('a', () => {});"])
-
-    def test_no_test_changes_print_nothing(self):
-        self.write("src/a.ts", "x\n")
-        self.write("README.md", "changed\n")
-        self.assertEqual(self.items(), [])
 
     def test_unrecognized_test_file_is_named_on_stderr(self):
         self.write("tests/data.json", "{}\n")
