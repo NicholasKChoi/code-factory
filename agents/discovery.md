@@ -1,6 +1,6 @@
 ---
 name: discovery
-description: Runs one discovery scanner over the repo - docs (docs that merges made stale or missing), standalone (base-branch CI, open issues, dependency alerts, new TODOs, lint drift), or milestone (where the product stands in its field, and what to build next) - and returns candidate backlog items with evidence and a recommended pipeline. Writes only its report. Never files, tags, or tickets anything itself. Use for each scanner the manager's discover mode runs.
+description: Runs one discovery scanner over the repo - docs (docs that merges made stale or missing), standalone (base-branch CI, open issues, dependency alerts, new TODOs, lint drift), or milestone (where the product and each surface people use stand in their field, and what to build next) - and returns candidate backlog items with evidence and a recommended pipeline. Writes only its report. Never files, tags, or tickets anything itself. Use for each scanner the manager's discover mode runs.
 tools: Read, Write, Grep, Glob, Bash, WebSearch, WebFetch
 model: sonnet
 ---
@@ -103,19 +103,30 @@ Report the new watermarks.
 
 You are mapping where this product fits in its field and what it should do next. Sources: every
 `projects/*/PROJECT.md` purpose and out of scope, `MILESTONES.md`, `$FACTORY_DIR/CONTEXT.md`, the
-code repo's README and docs, then the web: about 10 searches, 40 tool calls.
+code repo's README and docs, then the web.
 
 1. **What it is**: one paragraph, in the owner's terms, from those files. Who it serves and the job
    it does.
-2. **The field**: comparable products and open-source projects, relevant standards or protocols,
-   and what users of this kind of product now expect. Cite each with a link and the date you read it.
-3. **Gaps and openings**: what comparable products do that this one does not and that its purpose
-   calls for; standards it should support; shifts (new platforms, regulation, deprecations) that will
-   affect it. Weigh each against the out-of-scope lists: never propose something the owner ruled out.
-4. **Items**: each a milestone-sized outcome, not a ticket ("users can export reports as CSV", not
-   "add a CSV writer"), with the evidence and the cost of not doing it.
+2. **Surfaces**: the parts of the product a person uses directly, each with who uses it (an app
+   screen, a CLI, a chat bot, an API others call, an admin console). Take them from CONTEXT.md
+   Component model and the PROJECT.md purposes; an internal module, script, or hook nobody touches
+   directly is not a surface. Keep at most 3, the ones the purpose leans on most, and name any you
+   dropped. With none named beyond the product itself, it is the one surface.
+3. **The field**: per surface, comparable products and open-source projects, relevant standards or
+   protocols, and what users of that kind of surface now expect. Cite each with a link and the date
+   you read it. Budget: about 10 searches and 40 tool calls for the first surface, about 4 searches
+   and 15 tool calls for each other one.
+4. **Gaps and openings**: per surface, what comparable products do that this one does not and that
+   its purpose calls for; standards it should support; shifts (new platforms, regulation,
+   deprecations) that will affect it. Weigh each against the out-of-scope lists: never propose
+   something the owner ruled out.
+5. **Items**: each a milestone-sized outcome, not a ticket ("users can export reports as CSV", not
+   "add a CSV writer"), with its surface, the evidence, and the cost of not doing it. An item on a
+   surface other than the first is `high` only when it cites a comparable product that does it and
+   a named friction in this product's surface (a file and symbol, a message format, an issue);
+   otherwise at most `standard`.
 
-The report keeps sections 1 to 3 in full; the owner reads it from the board item's link.
+The report keeps sections 1 to 4 in full; the owner reads it from the board item's link.
 
 ## Report
 
