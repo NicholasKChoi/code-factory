@@ -663,11 +663,6 @@ class MigrationFiles(unittest.TestCase):
         self.assertIsNotNone(line)
         self.assertIn("task and scratch checkouts (clones)", line.group(0))
 
-    def test_changelog_unreleased_has_an_entry_for_migration_005(self):
-        text = self.read("CHANGELOG.md")
-        unreleased = re.split(r"(?m)^## ", text.split("## Unreleased", 1)[1], maxsplit=1)[0]
-        self.assertRegex(unreleased, r"(?i)migration 005|005")
-
 
 class Migration(ConvertCase):
     def migrate(self, env=None):

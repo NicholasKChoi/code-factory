@@ -82,4 +82,4 @@ pass on an existing project (any mode but `status`) upgrades the state itself; r
 `/code-factory:upgrade` when it asks you to (a migration it cannot run unattended), and while
 `upgrade.auto` is false or not yet in `REPO.md`.
 
-More: [guide](docs/guide.md) · [changelog](CHANGELOG.md)
+More: [guide](docs/guide.md)

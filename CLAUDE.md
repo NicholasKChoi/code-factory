@@ -13,7 +13,6 @@
 - When a change alters a `REPO.md` field, a state file format, or the state dir layout, add a
   migration in `migrations/` and bump `stateVersion` in `templates/REPO.md` (commands/upgrade.md,
   Writing a migration).
-- Add each change to `## Unreleased` in `CHANGELOG.md`.
 - Never write a test that asserts wording in a command, agent, or pipeline file. When a prompt step is
   mechanical enough to need a test (file bookkeeping, a fixed decision table, a command sequence),
   move it into a script under `scripts/` with a header that states its contract, test the script,
