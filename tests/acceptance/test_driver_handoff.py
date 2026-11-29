@@ -130,6 +130,7 @@ class DoneTest(HandoffCase):
         os.remove(self.path)
         done = self.done("h1")
         self.assertEqual(done.returncode, 1)
+        self.assertFalse(os.path.exists(self.path))
 
     def test_rerun_of_a_retired_key_is_a_no_op(self):
         self.write(RETURN, ERROR, STATE)
