@@ -64,24 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q173
-
-## Q171: Auto-merge: should the plugin keep its own list of checks that must pass? Yes: one bug-fix PR
-kind: decision
-blocks: backlog
-options: A) Own list per repo: filled from the last merged PR; a missing check waits | B) Use GitHub required checks: unavailable on your private repos | C) Guess from main's checks each time: no setting; deploy jobs can stall it | D) Drop: keep today's gate; this was caught by hand once
-recommendation: A: the only one that works on your private repos and catches a CI run that never started
-research: reports/triage-research-6.md
-priority: standard
-thread: 1576374088421740765
-
-You decide whether the plugin owns this check (your Q170 reply); the fix for issue #236 waits on it.
-- It is not GitHub's required-checks setting. GitHub refuses that on schools and code-factory (private, Free plan: "Upgrade to GitHub Pro"), and your repos merge with the admin bypass anyway. The gap is the plugin's own wait, which passes once every check that showed up has passed: https://github.com/NicholasKChoi/code-factory/blob/0793c9f07b3ed89747bb7819f3acb08c6c21e63b/scripts/ci-wait.sh#L12
-- On schools PR #40 only Vercel showed up; the ci run never started, and the PR would have merged untested.
-- A: each repo's settings get a list of checks that must pass (schools: ci and Vercel; code-factory: check), filled in automatically by the settings upgrade. A missing one counts as still running, so the PR waits and is retried next pass. A wrong name stalls merges, which is safe and shows in the log. On A it is filed as a medium bug fix, one PR, no design pass.
-- B would also miss a check that never started (an open GitHub CLI bug), so it needs A's code anyway.
-
-### Answer
+next: Q174
 
 ## Q172: Rebase PR #244 (ENG-167) by hand: conflicts with main in init.md, upgrade.md, allow.sh
 kind: handoff
@@ -94,5 +77,17 @@ thread: 1576384085906169937
 PR #244 (ENG-167, restart babysitting after a rebase) conflicts with main since ENG-154 merged: commands/init.md, commands/upgrade.md, scripts/allow.sh. Its CI never started because of the conflict, so it cannot auto-merge.
 - Run: rebase branch eng-167-rebased-pr-restarts-babysitting onto origin/main in a terminal in the code repo, resolve those three files (keep both run-pass.py and babysit-start.sh allow rules and list entries), and push with lease.
 - Waits on it: ENG-167 only. Everything else proceeds.
+
+### Answer
+
+## Q173: Rebase PR #239 (ENG-172) by hand: conflicts with main in init.md
+kind: handoff
+blocks: ENG-172 (Parallelize the retro gather in a script)
+options: A) Done | B) Not now
+recommendation: A: nothing else proceeds on this PR until rebased
+thread: 1576384373517721663
+
+PR #239 (ENG-172, retro gather script) conflicts with main in commands/init.md; rebase.sh could not resolve it. Same shape as Q172.
+- run in the code repo: git rebase origin/main on eng-172-retro-gather-script, resolve init.md, force-push
 
 ### Answer

@@ -6,8 +6,8 @@
 - **Priority**: high
 - **Risk**: high
 - **Invariants**: Rules agree across agents; Merging stays gated; Plugin paths stay portable; State upgrades are never skipped
-- **Unverified assumptions**: Claude Code's `Bash(python3 <plugin root>/scripts/driver-handoff.py *)` allow rule matches the single-command call shape manage.md uses, as it does for `ticket-lint.py` (`test_allow_coverage.py` checks the rule exists, not Claude Code's matcher)
-- **LOC estimate**: 180 (new `scripts/driver-handoff.py` ~100; prose ~80 over `commands/manage.md`, `templates/ticket.md` comment, `docs/guide.md`, allow lists; tests excluded)
+- **Unverified assumptions**: Claude Code's `Bash(python3 <plugin root>/scripts/driver-handoff.py *)` allow rule matches the single-command call shape manage.md uses, as it does for `ticket-lint.py` (`test_allow_coverage.py` checks the rule exists, not Claude Code's matcher); `gh pr view <n> --json state` reports `OPEN` for an open PR and `MERGED` or `CLOSED` otherwise, as `run-pass.py`'s prescan already relies on
+- **LOC estimate**: 200 (new `scripts/driver-handoff.py` ~100; prose ~100 over `commands/manage.md`, `templates/ticket.md` comment, `docs/guide.md`, allow lists; tests excluded)
 - **Depends on**: ENG-154
 - **On merge**: CONTEXT.md Key surfaces: add "`scripts/driver-handoff.py` (`list`, `done`): validates and retires the lines of `reports/driver-handoff.md`, called by manage.md Driver handoff"
 - **Source**: design/M4.md Contracts "Handoff file", "REPO.md field", Owner decisions (h) to (j); Modules `commands/manage.md`, `docs/guide.md`; plans/M4.md outline F
@@ -22,8 +22,8 @@ documents the `passDriver: script` opt-in (ENG-154) in manage.md and the guide.
 
 ## Scope
 
-End state of the dependencies this ticket builds on (not yet integrated; take it from their ticket
-files and design/M4.md Owner decisions, not from today's code):
+The dependencies this ticket builds on are integrated; read their code at `origin/main`
+(`scripts/run-pass.py`, `scripts/verdict.py`, `scripts/drive-loop.sh`). What they provide:
 - ENG-150: every gate agent ends its report with the `## Verdict` block; a Required-fixes item that
   changes a criterion is `criterion: <n>: <text>` or `criterion: new: <text>` (design decision (h)).
 - ENG-152 Scope 10 and decision (h): a driver-written Rework is `## Rework N - <date> (<gate>[, text])`,
@@ -37,10 +37,15 @@ files and design/M4.md Owner decisions, not from today's code):
   return); `<report>` is relative to `PROJECT_DIR`; `<why>` is the rest of the line, non-empty. Kinds:
   `return` (an agent returned and the driver routed nothing; agent, report, and word set), `error`
   (a launch failed twice, a lint, `checkout.sh`, or merge error, or a driver exception), `state` (a row
-  left for the manager's usual flow), `ci` (agent `babysitter`, word the `ci-wait.sh` exit, why `#<n>`),
-  `auto-merge` (why `#<n>`). ENG-153 Scope 3: after a batch tech-lead `OPENED` whose `pr:` lines do not
-  cover every row, the driver records the rows that did open (`in_review`, `openPRs`) and then writes one
-  `return` line for the batch.
+  left for the manager's usual flow; a usage-limit `state` line can leave its row `in_progress`, because
+  `run-pass.py` `prepare_impl` sets `in_progress` before the implementer launch that the limit then
+  skips, stops, or leaves in flight, see `finish` and the end of `run`), `ci` (agent `babysitter`, word
+  the `ci-wait.sh` exit, why `#<n>`; `ci_wait` writes it only when the wait did not exit 0),
+  `auto-merge` (why `#<n>`; `on_tech_lead` writes it after `ci_wait` whenever `maxMergeRisk` is set, so
+  one PR can carry both a `ci` and an `auto-merge` line). For a suite `fail: spec-gap`, `on_suite` sets
+  the row `needs_spec` before it writes the `return` line. ENG-153 Scope 3: after a batch tech-lead
+  `OPENED` whose `pr:` lines do not cover every row, the driver records the rows that did open
+  (`in_review`, `openPRs`) and then writes one `return` line for the batch.
 - ENG-154: REPO.md `passDriver: session | script`; `drive-loop.sh` runs the new `run-pass.py` for `pick: run`
   outside `--lean`, writes `HH:MM agent: <agent> <id> session=<sid> cost=<usd> model=<m>` lines and the
   pass line with `session=driver`, runs a `drive once` session in the same pass number on exit 10, and
@@ -55,7 +60,10 @@ files and design/M4.md Owner decisions, not from today's code):
      `babysitter`, or an agent the driver launches (spec-gate, ticket, implementer, docs, review,
      acceptance-test, suite, tech-lead); a non-empty why; and the per-kind rules: `return` has agent,
      report, and word all other than `-`; `ci` has agent `babysitter` and a why `#<digits>`;
-     `auto-merge` has a why `#<digits>`. It does not require the report file to exist. Exits: 0 lines
+     `auto-merge` has a why `#<digits>`. An empty field among the first six (two spaces in a row before
+     the why) is malformed; spaces inside the why, also two in a row, are kept as written. The header
+     states that rule as the code applies it (its current "Any empty field (two spaces in a row) is
+     malformed" sentence claims more than the code checks). It does not require the report file to exist. Exits: 0 lines
      printed and none malformed; 1 no handoff file (prints nothing); 3 at least one malformed line
      (valid ones still printed); 2 usage.
    - `driver-handoff.py done <PROJECT_DIR> <key>`: removes the line(s) whose first field is `<key>`,
@@ -71,8 +79,10 @@ files and design/M4.md Owner decisions, not from today's code):
    and its header list names the script. Every list of the base group names it: `commands/init.md`
    Permissions (base, always) and `commands/upgrade.md` Permissions check (the always-looked-up list,
    the no-flag list, and a "what the missing rule costs" clause: without it the manager's Driver
-   handoff calls are denied). Rule for those lists: each names every script `allow.sh` writes without
-   a flag, including the ones ENG-151 and ENG-154 add. `manage.md` Plugin script calls needs no edit
+   handoff calls are denied). Rule for those lists: each gains the new `driver-handoff.py` and keeps every
+   script it names at the base; base-group scripts a list already omits at the base (upgrade.md's
+   lookup list omits several older ones, such as `graph.sh` and `lock.sh`) stay out of scope, so no
+   other lookup or missing-rule cost is added. `manage.md` Plugin script calls needs no edit
    (its base-group wording names no script).
 3. **`commands/manage.md` Load state, new `### Driver handoff`** (after `### Files`):
    - When: in `run`, and in every `drive` pass before its `next.sh` pick, under the lock, right after
@@ -85,26 +95,47 @@ files and design/M4.md Owner decisions, not from today's code):
      `issue:`, Needs you, route nothing. A denied call follows Plugin script calls, Denied call.
    - Routing by kind, one routing per line (a batch line is one batch return, never one per row):
      - `return`: route the report as if `<agent>` had just returned it, per Gate order and that gate's
-       routing (Rework in place, Re-spec route, Batch gate, Rules), reading its verdict block. The driver
-       changed nothing for that return, so the routing starts from the return, with one exception: for a
-       batch tech-lead line, rows the driver already set `in_review` are not routed again; only rows
-       still `tested` are.
+       routing (Rework in place, Re-spec route, Batch gate, Rules), reading its verdict block. The
+       routing starts from the return, with two exceptions where the driver already made a state change:
+       for a suite `fail: spec-gap` line the row is already `needs_spec`, which the routing's own
+       `needs_spec` step finds made; for a batch tech-lead line, rows the driver already set `in_review`
+       (with their `openPRs` entries) are not routed again, and only rows still `tested` are.
      - `error`: the driver's rerun is already made, so Rules' second-failure branch applies: `issue:`
        naming the line's why, and the item under Needs you; no relaunch.
-     - `state`: nothing beyond retiring it; the row's status puts it in the usual flow.
-     - `ci`: Mode `babysit` for PR `#<n>` (the foreground CI wait in a drive pass, then the babysitter).
-     - `auto-merge`: Batch gate step 5 for PR `#<n>` (Auto-merge, unchanged).
+     - `state`: read the row's status (`graph.sh get <id>`). A row in any status but `in_progress`:
+       nothing beyond retiring the line; its status puts it in the usual flow. A row still
+       `in_progress` (the driver set it before an implementer launch the usage limit skipped, stopped,
+       or left in flight, and no gate routes `in_progress`): relaunch the implementer as Gate order does
+       for a `ready` or `rework` row, on the row's recorded branch, so it resumes on the existing branch
+       and checkout as a `blocked` task's implementer does, and route its return per Gate order.
+     - `ci` and `auto-merge` first check that PR `#<n>` is still live: the row is `in_review`,
+       `checkpoint.json` `openPRs` holds `<n>`, and `gh pr view <n> --json state` reports `OPEN`. When
+       any fails (the PR merged or closed, or the row moved on, for example after an earlier `ci` line's
+       babysit merged it or sent it to rework), retire the line with no routing and log why. A failed
+       `gh pr view` call: `issue:`, keep the line for the next pass, and go on to the next line.
+       - `ci`: Mode `babysit` for PR `#<n>` (the foreground CI wait in a drive pass, then the babysitter).
+       - `auto-merge`: Batch gate step 5 for PR `#<n>` (Auto-merge, unchanged).
      Log one run-log line per handoff line naming the key, id, kind, and the routing.
    - When `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/driver-handoff.py" done "$PROJECT_DIR" <key>` runs,
-     per kind, so a pass that stops partway never routes a line twice:
+     per kind, so a pass that stops partway loses no line and repeats only a step that is safe to repeat:
      - `return`, `error`: as soon as the routing has recorded its state change (graph row, ticket,
        board item, or Needs you item) and before any agent launch it starts. A stop before `done`
        repeats only a state write the next routing finds already made.
-     - `state`, `ci`, `auto-merge`: first, before the routing does anything (they record no state of
-       their own, and a repeat could launch a second babysitter or merge attempt). A stop after `done`
-       loses only the prompt: the row is `in_review` with its `openPRs` entry, so the usual babysit and
-       Auto-merge qualification passes over open PRs still find it, and Auto-merge's own preconditions
-       (PR open, head equal to `openPRs.<n>.headSha`, checks evidence) run unchanged before any merge.
+     - `state` whose row is not `in_progress`, and a `ci` or `auto-merge` line the liveness check
+       retires: first, before anything else; they route nothing.
+     - `state` whose row is `in_progress`: after the relaunched implementer's return is routed (the row
+       has left `in_progress`). A stop before `done` leaves the line, and the next pass finds the row
+       either still `in_progress` (it relaunches, the step the stop cut short) or moved on (it retires
+       the line only).
+     - `ci`, `auto-merge` past the liveness check: after the routing ends for that PR this pass: for
+       `ci`, babysit has ended (GREEN and any merge it makes, an exit 124, a denied call, or an ESCALATE,
+       retired before the implementer launch an ESCALATE with a scoped defect starts); for
+       `auto-merge`, the merge outcome is recorded (a merge reconciled, a decline logged, or the PR
+       listed under Needs you as not qualifying). A stop before `done` repeats the routing in the next
+       pass, which is safe: the liveness check retires a line whose PR merged or whose row left
+       `in_review`, a repeated CI wait judges the current head, the babysitter's persisted `rerunTally`
+       bounds its reruns, and Auto-merge's qualification and head pin run again before any merge. A
+       repeat may launch a second babysitter on a PR that is still red, which is accepted.
      The next pass's `list` holds only the lines not yet retired. Exit 1: `issue:` and go on. Any other non-zero exit or a denied call: `issue:`, Needs you,
      and route no further line this pass.
    - The file's deletion lands in the pass's state commit (Commits).
@@ -171,16 +202,23 @@ flowchart TD
   end
   subgraph act
     LS -- "exit 0/3: each line:" --> K{"kind"}
-    K -- "return" --> RT["gate routing as if agent returned<br/>(batch tech-lead: only rows still tested)"]
+    K -- "return" --> RT["gate routing as if agent returned<br/>(suite spec-gap: needs_spec already set;<br/>batch tech-lead: only rows still tested)"]
     K -- "error" --> ER["issue + Needs you, no relaunch"]
-    K -- "state" --> NO["nothing"]
-    K -- "ci / auto-merge" --> BA["babysit / Batch gate step 5"]
+    K -- "state" --> SS{"row in_progress?"}
+    SS -- "no" --> NO["nothing"]
+    SS -- "yes" --> IM["relaunch implementer on its branch;<br/>route its return"]
+    K -- "ci / auto-merge" --> LV{"row in_review, openPRs has n,<br/>PR OPEN?"}
+    LV -- "no" --> NO
+    LV -- "yes" --> BA["babysit / Batch gate step 5"]
     LS -- "exit 3" --> NY["issue + Needs you; malformed lines stay"]
     LS -- "exit 1" --> PK
   end
   subgraph record
-    RT & ER & NO & BA --> SC["state change recorded"] --> DN["driver-handoff.py done key"]
-    DN -- "0 or 1" --> NX["launches the routing starts; next line"]
+    RT & ER --> SC["state change recorded"] --> DN["driver-handoff.py done key"]
+    NO --> DN
+    IM -- "row left in_progress" --> DN
+    BA -- "babysit ended / merge outcome recorded" --> DN
+    DN -- "0 or 1" --> NX["launches the return/error routing starts; next line"]
     DN -- "other / denied" --> ST["issue + Needs you; no further line"]
     NX --> PK["next.sh pick (drive) / reconcile (run)"]
   end
@@ -194,8 +232,11 @@ flowchart TD
 - [ ] Rerun safety: with three lines, `done` of the middle key then `list` prints the first and third lines only, in order; a second `done` of the same key exits 1 and leaves the file byte-identical. A test fails if the second `done` changes the file or a retired line is listed again. (respec 1)
 - [ ] A `done` whose rewrite fails exits non-zero other than 1 and leaves the handoff file's content unchanged; a test fails if the file is truncated or deleted on that path.
 - [ ] Usage errors (no subcommand, unknown subcommand, missing argument) exit 2 for both subcommands.
-- [ ] `scripts/allow.sh` with no flag writes the `driver-handoff.py` rule, and `tests/acceptance/test_allow_coverage.py` passes with manage.md's new calls; the `init.md` and `upgrade.md` base-group lists name every no-flag script `allow.sh` writes.
-- [ ] manage.md Driver handoff states: when it runs (`run`, and each `drive` pass before its pick, after the run log opens), what each `list` and `done` exit and a denied call do, the routing of each of the five kinds (a batch line routed once, a batch tech-lead `return` routing only rows still `tested`, an `error` line as the rerun already made), `done` called per kind as item 3 says (`return`/`error` after the state change and before any launch; `state`/`ci`/`auto-merge` first, with the reason a lost line is recovered by the open-PR passes and Auto-merge's own preconditions), and the deletion landing in the state commit. (respec 1)
+- [ ] `scripts/allow.sh` with no flag writes the `driver-handoff.py` rule, and `tests/acceptance/test_allow_coverage.py` passes with manage.md's new calls; the `init.md` base-group list and `upgrade.md`'s always-looked-up and no-flag lists name `driver-handoff.py`, upgrade.md states what its missing rule costs, and every script those lists name at the base is still named (scripts they omit at the base are not this ticket's to add). (respec 3)
+- [ ] A `list` test pins the empty-field rule: a line whose why holds two spaces in a row, inside it or at its start, prints as `line:` with the line as written, and a line with two spaces in a row before the why prints `malformed:`; a test fails if spaces in the why make the line malformed or an empty earlier field is accepted. The script's header states that rule as the code applies it. (respec 3)
+- [ ] manage.md Driver handoff states: when it runs (`run`, and each `drive` pass before its pick, after the run log opens), what each `list` and `done` exit and a denied call do, the routing of each of the five kinds (a batch line routed once; a `return` starting from the return except where the driver already made a state change: a suite `fail: spec-gap` row already `needs_spec`, and a batch tech-lead line routing only rows still `tested`; an `error` line as the rerun already made), and the deletion landing in the state commit. (respec 3)
+- [ ] manage.md Driver handoff routes a `state` line by its row's status: a row still `in_progress` gets the implementer relaunched on its recorded branch, as Gate order does for `ready`/`rework`, with the line retired only after that return is routed; a row in any other status gets nothing beyond retiring the line, first. A reader of manage.md finds no `in_progress` row a usage-limit `state` line leaves with no step that moves it. (respec 3)
+- [ ] manage.md Driver handoff checks a `ci` or `auto-merge` line's PR is live (row `in_review`, an `openPRs` entry, PR `OPEN`) before routing it, retires a line that fails the check with no routing, keeps the line on a failed `gh pr view`, and retires a routed line only after its babysit ends or its merge outcome is recorded (before any implementer launch an ESCALATE starts), stating why a repeat after a stop is safe (the liveness check, the current-head CI wait, the persisted `rerunTally`, Auto-merge's qualification and head pin). No statement says a lost `ci` or `auto-merge` line is recovered by the Open-PR pass. (respec 3)
 - [ ] manage.md Rework in place states that the manager adds no Findings to, and does not redo the Acceptance criteria edits of, a Rework `run-pass.py` wrote, and the `templates/ticket.md` history comment names the driver-written body. (respec 1)
 - [ ] manage.md Mode `drive` intro, Fresh-session loop, and Mode `status`, and `docs/guide.md` (Flow intro, `LOOP` row, drive-loop paragraph), describe the `passDriver: script` behavior of items 7 and 8; no statement in `docs/guide.md` or manage.md says every drive-loop pass is a `drive once` session without the `passDriver` condition.
 - [ ] No INVARIANTS.md regressions: every statement of the handoff routing agrees across `agents/`, `commands/`, `pipelines/`, `references/`; no new path opens, un-drafts, or merges a PR outside tech-lead and Auto-merge; plugin files are named `${CLAUDE_PLUGIN_ROOT}/...`. (respec 1)
@@ -219,3 +260,9 @@ none
 - Gate 3: `done` timing per kind was ambiguous (a stop could lose a babysit or repeat a merge attempt); the Mode `drive` intro sentence was a missed stale doc.
 - Changed: Scope 3 states `done` timing per kind and why each is safe; Scope 7 and its criterion add the Mode `drive` intro; Scope 8 adds `verdict.py` to the guide's `GATES` and `BATCH` rows (ENG-151 gate 4 note).
 - No branch work exists yet.
+
+## Re-spec 3 - 2026-11-28
+
+- Underspecified (review 6): `done`-first for `ci`/`auto-merge` relied on an Open-PR pass that never covers milestone rows; a usage-limit `state` line can leave its row `in_progress`, which no gate routes; the `return` sentence missed the suite `fail: spec-gap` row the driver already set `needs_spec`; Scope 2's "every no-flag script" rule reached older scripts upgrade.md omits at the base; the script header overstated the empty-field rule.
+- Changed: `ci`/`auto-merge` lines get a PR liveness check and are retired after their routing ends; a `state` line on an `in_progress` row relaunches the implementer and is retired after its return is routed; the `return` bullet names both driver-made changes; criterion 7 covers only `driver-handoff.py` in the lists; a new criterion pins the empty-field rule and the header text.
+- Branch work at f98572e stands (script, tests, allow lists, guide, template, Rework in place, Mode `drive`/`status`); the rework edits manage.md Driver handoff's `return`, `state`, `ci`, `auto-merge`, and `done` timing text, the script header, and adds the empty-field test.
