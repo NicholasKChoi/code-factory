@@ -22,7 +22,8 @@
 #      log ends with the loop total.
 # Every session starts in run_claude, without the loop's lock descriptor: with --plugin-dir when
 # code-factory is not an installed plugin, --strict-mcp-config with an empty --mcp-config, every
-# other enabled plugin disabled through --settings, and env CODE_FACTORY_DRIVE_PASS=1, CODE_FACTORY_DRIVE_STREAM (the stream file),
+# other enabled plugin disabled and the agent-cap-guard.sh PreToolUse hook registered for the Agent
+# tool, both through one --settings value, and env CODE_FACTORY_DRIVE_PASS=1, CODE_FACTORY_DRIVE_STREAM (the stream file),
 # CODE_FACTORY_DRIVE_CONTEXT_CAP (the cap, 0 when off), and ENABLE_CLAUDEAI_MCP_SERVERS=false. A
 # session whose init event still lists a plugin other than code-factory and builtins, or an MCP
 # server, gets an `issue:` line. Before each session the loop removes the cap marker <stream>.cap
@@ -80,7 +81,8 @@
 # and loop-start discovery run sessions. The driver runs from the code repo without the loop's lock
 # descriptor, its stdout and stderr in the stream file, with env CODE_FACTORY_DRIVE_PASS=1, the loop's
 # CODE_FACTORY_LOCK_OWNER, ENABLE_CLAUDEAI_MCP_SERVERS=false, and CODE_FACTORY_DRIVE_CLAUDE_ARGS, a JSON
-# array of the plugin, MCP, and settings flags run_claude gives a session (only the driver gets it).
+# array of the plugin and MCP flags run_claude gives a session, plus its --settings flag when another
+# plugin is enabled, holding only the map that disables it, never the hook (only the driver gets it).
 # On every driver exit the loop first logs each `agent: ...` line the driver printed as
 # `HH:MM agent: ...`, in its order, and adds the driver's `cost:` (`-` when missing or not a number) to
 # the total. Exit 10 (needs-manager) then logs `driver: needs-manager (<reason>), cost <usd>; ...` and
@@ -239,6 +241,13 @@ if [[ -n $other_plugins && $other_plugins != '{"enabledPlugins": {}}' ]]; then
   settings_args=(--settings "$other_plugins")
 fi
 mcp_args=(--strict-mcp-config --mcp-config '{"mcpServers":{}}')
+session_settings=$(python3 -c '
+import json, shlex, sys
+settings = json.loads(sys.argv[1] or "{}")
+guard = "bash " + shlex.quote(sys.argv[2] + "/scripts/agent-cap-guard.sh")
+settings["hooks"] = {"PreToolUse": [{"matcher": "Agent", "hooks": [{"type": "command", "command": guard}]}]}
+print(json.dumps(settings))
+' "${settings_args[1]:-}" "$plugin_root")
 driver_args=$(python3 -c 'import json, sys; print(json.dumps(sys.argv[1:]))' "${plugin_args[@]}" \
   "${mcp_args[@]}" "${settings_args[@]}")
 printf '# drive loop: %s (model %s, plugin %s, context cap %s)\n\n' "$slug" "$model" \
@@ -257,7 +266,7 @@ run_claude() {
   rc=0
   CODE_FACTORY_DRIVE_PASS=1 CODE_FACTORY_DRIVE_STREAM="$stream" CODE_FACTORY_DRIVE_CONTEXT_CAP="$cap" \
     ENABLE_CLAUDEAI_MCP_SERVERS=false \
-    "$claude" -p "$1" --model "$model" "${plugin_args[@]}" "${mcp_args[@]}" "${settings_args[@]}" \
+    "$claude" -p "$1" --model "$model" "${plugin_args[@]}" "${mcp_args[@]}" --settings "$session_settings" \
     --output-format stream-json --verbose 9>&- > "$stream" 2>&1 || rc=$?
 }
 

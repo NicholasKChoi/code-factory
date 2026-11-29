@@ -970,7 +970,7 @@ FOREIGN = {"id": "foreign@market", "enabled": True}
 FOREIGN_OFF = {"id": "idle@market", "enabled": False}
 OURS = {"id": "code-factory@x", "enabled": True}
 
-# name, plugin list stdout, its exit code, --settings enabledPlugins map (None: no --settings),
+# name, plugin list stdout, its exit code, --settings enabledPlugins map (None: the session's --settings holds only the hook, the driver gets no --settings),
 # whether the code-factory install serves the command (no --plugin-dir)
 PLUGIN_LIST_CASES = [
     ("enabled foreign plugin is disabled", json.dumps([FOREIGN, FOREIGN_OFF, OURS]), 0,
@@ -980,6 +980,24 @@ PLUGIN_LIST_CASES = [
     ("plugin list fails", json.dumps([FOREIGN, OURS]), 1, None, False),
     ("plugin list prints non-JSON", "not json", 0, None, False),
 ]
+
+
+def session_hooks():
+    guard = os.path.join(PLUGIN_ROOT, "scripts", "agent-cap-guard.sh")
+    return {"PreToolUse": [{"matcher": "Agent", "hooks": [{"type": "command", "command": "bash " + guard}]}]}
+
+
+def without_hook(argv):
+    """The session's flags with the hook registration dropped from --settings, as the driver gets them."""
+    argv = list(argv)
+    at = argv.index("--settings")
+    settings = json.loads(argv[at + 1])
+    del settings["hooks"]
+    if settings:
+        argv[at + 1] = json.dumps(settings)
+    else:
+        del argv[at:at + 2]
+    return argv
 
 
 class SessionLaunchTest(unittest.TestCase):
@@ -997,8 +1015,9 @@ class SessionLaunchTest(unittest.TestCase):
                 argv, env = sessions[0]["argv"], sessions[0]["env"]
                 self.assertIn("--strict-mcp-config", argv)
                 self.assertEqual(json.loads(flag_value(argv, "--mcp-config")), {"mcpServers": {}})
-                settings = flag_value(argv, "--settings")
-                self.assertEqual(json.loads(settings)["enabledPlugins"] if settings else None, disabled)
+                settings = json.loads(flag_value(argv, "--settings"))
+                self.assertEqual(settings.get("enabledPlugins"), disabled)
+                self.assertEqual(settings["hooks"], session_hooks())
                 self.assertEqual(flag_value(argv, "--plugin-dir"), None if installed else PLUGIN_ROOT)
                 self.assertIn("plugin %s," % ("installed" if installed else PLUGIN_ROOT), header(lines))
                 self.assertEqual(env, {
@@ -1739,7 +1758,7 @@ class PassDriverTest(unittest.TestCase):
                 for flag, width in (("-p", 2), ("--model", 2), ("--output-format", 2), ("--verbose", 1)):
                     at = argv.index(flag)
                     del argv[at:at + width]
-                self.assertEqual(args, argv)
+                self.assertEqual(args, without_hook(argv))
                 self.assertIsNone(session["claude_args_env"])
 
     def test_driver_holds_no_loop_lock_descriptor(self):
