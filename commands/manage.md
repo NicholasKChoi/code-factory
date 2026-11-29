@@ -2028,7 +2028,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/checks-evidence.sh" <host>/<repo> <PR> <reco
 ```
 
 with the recorded head from `openPRs.<PR>.headSha`. The script polls every 30 s, so the interval above
-does not apply. Exit 124 (still pending at the bound) ends babysitting of that PR for this pass, on the
+does not apply. Exit 124 (checks, or a required check, still pending or absent at the bound) ends babysitting of that PR for this pass, on the
 first wait or any restart: record no GREEN and launch no babysitter. Nothing new re-checks the PR, which is
 accepted: a later open-PR pass, or a `merge` pick once a `checks-pending` decline line stands for
 the PR (Mode: `merge`), checks it again only when `autoMerge.maxMergeRisk` is set and `requireChecks`
