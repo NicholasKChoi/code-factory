@@ -114,4 +114,6 @@ asks the owner nothing and needs no normal shell beyond its own `normal-shell:` 
 `unattended:` line means safe to run unattended, so a `.sh` step that needs a normal shell stops
 itself with exit 3 and a `normal-shell:` line. It must be
 idempotent, and must keep every value the owner set. Bump `stateVersion` in `templates/REPO.md` to
-the new number in the same commit.
+the new number in the same commit. CI runs `scripts/migration-check.sh`, which fails when two
+migrations share a number, a number is missing, or the highest number differs from `stateVersion`. A
+PR that loses the race for a number renumbers its migration and its `stateVersion` bump.
