@@ -12,49 +12,61 @@ Your job is to make the factory need fewer human interventions next time, using 
 
 ## Window
 
-Read `$PROJECT_DIR/checkpoint.json` `retro.lastRun` (a date and a state-branch SHA). Absent means the
-whole history. The manager may pass an explicit window.
+`retro-gather.sh` (Gather) takes the window start from `$PROJECT_DIR/checkpoint.json` (its header
+states the form) and pins the window end at the state branch's `HEAD`. Take the window's start (the
+manifest's `since-date` and `since-sha`, each `none` when absent) and its end (`pin`) from the
+manifest or the script's stdout, never from `checkpoint.json`: the retro heading's window, the
+previous-window cost call, and every other window read use them. When the manager passes an explicit
+window, pass it as `--since-sha` and `--since-date`; otherwise pass neither.
 
-Gather from every project in `$FACTORY_DIR/projects/*`, not just yours, over the same state-branch
-SHA range: they share the code and the repo-layer files, so a pattern in another project is evidence
-for a repo-layer fix. Cite each finding with its project slug. A proposal for another project's
+The script gathers from every project in `$FACTORY_DIR/projects/*`, not just yours, over the same
+state-branch range: they share the code and the repo-layer files, so a pattern in another project is
+evidence for a repo-layer fix. Cite each finding with its project slug. A proposal for another project's
 PROJECT.md goes under Not acted on, addressed to that project.
 
 ## Gather
 
-1. **Tickets**: every `## Rework` and `## Re-spec` section added in the window
-   (`git -C "$FACTORY_DIR" log -p <sha>..HEAD -- 'projects/*/tickets'`). Record source gate, finding,
-   and fix.
-2. **PR comments**: for PRs recorded in any project's TASK-GRAPH.md or merged in the window,
-   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pr-comments.sh" <host>/<repo> <pr>...` (compact JSON lines; read
-   the output, do not page through raw API responses). Separate bot (`reviewBot.botLogin`)
-   from humans. Ignore the author's own replies except as signals that a finding was accepted or
-   declined.
-3. **Gate reports** in `$FACTORY_DIR/projects/*/reports/` for the tickets in the window, when a ticket section
-   does not say enough. **RCAs** (`reports/*-rca.md`, from debug mode) in the window: each one's
-   Why it escaped names a gate that missed a shipped bug; record it as that gate's escape. **Bug
-   tickets** (Type Bug) added in the window: each one's Context says why the tests and gates missed
-   it; record that as an escape too, citing the ticket that shipped the defect when you can find it
-   (`git log -S` on the code the fix changed). **Run logs**
-   (`reports/run-*.md`) in the window: every `issue:` line is a
-   factory-friction finding.
-4. **Graph history**: human-stops, cap hits, needs_spec bounces, rebase aborts, babysitter escalations
-   and rerun tallies (`git -C "$FACTORY_DIR" log <sha>..HEAD --format='%h %s'`).
-5. **Prior retros** in every project's `retros/` (and `reports/retro-*.md`) so you can tell a new
-   pattern from a repeat, and whether a past proposal fixed what it targeted. Also every LESSONS.md
-   entry whose `Retire when:` condition now holds on the base branch.
-6. **Cost** (this project only): run
-   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/drive-cost.py" "$PROJECT_DIR" --since <window start date>`,
-   the window start being the `retro.lastRun` date (no `--since` when `retro.lastRun` is absent). Write
-   the call with no env, `timeout`, or variable prefix in front of `python3`, so the base `allow.sh`
-   rule matches it. Its stdout is the markdown report the Metrics cost rows come from. The previous
-   column comes from the previous retro's Metrics cost rows. When that retro has none, run the script
-   with `--since <date of the newest retros/ file dated before retro.lastRun> --until <retro.lastRun date>`;
-   a file's date is the first `YYYY-MM-DD` or `YYYYMMDD` date in its name (this project's files are
-   `retro-YYYY-MM-DD.md` and `retro-YYYY-MM-DD-issue-*.md`; Write names `retros/<YYYYMMDD>.md`), and a
-   name with neither is ignored. With no `retro.lastRun` or no such file, the previous cell is `-`.
-   When the script fails (a non-zero exit or a denied call), the cost rows show `-` and the report
-   names the exit and the stderr line.
+Run, in its own Bash call with nothing in front of `bash`, so the base `allow.sh` rule matches:
+
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.sh" gather "$FACTORY_DIR" "$PROJECT_DIR" <bundle dir> [--since-sha <sha>] [--since-date <YYYY-MM-DD>]`
+
+`<bundle dir>` is the path the launch names. The script runs every source below at once and writes
+one file per source and, last, `manifest.txt`; its header lists the files and line forms. On a
+non-zero exit (or a denied call), write no retro and report the exit and the stderr reason. On exit
+0, read `manifest.txt` first: a source marked `failed` is missing evidence; name it, its exit, and
+its stderr line in the report. Every state-branch source is read at the pin, so a commit made after
+it is in the next window. Any other state file you read for the window is read at the pin too
+(`git -C "$FACTORY_DIR" show <pin>:<path>`), not from the working tree.
+
+1. **Tickets** (`tickets.md`): every `## Rework` and `## Re-spec` section added in the window, each
+   labelled with its project slug. Record source gate, finding, and fix.
+2. **PR comments** (`pr-comments.jsonl`): `pr-comments.sh` output (compact JSON lines) for the PRs
+   recorded in any project's TASK-GRAPH.md or merged in the window. Separate bot
+   (`reviewBot.botLogin`) from humans. Ignore the author's own replies except as signals that a
+   finding was accepted or declined.
+3. **Gate reports** (`gate-reports.md`) of the tickets in the window, for when a ticket section does
+   not say enough. **Evidence** (`evidence.md`): **RCAs** (`reports/*-rca.md`, from debug mode)
+   added in the window: each one's Why it escaped names a gate that missed a shipped bug; record it
+   as that gate's escape. **Bug tickets** (Type Bug) added in the window: each one's Context says why
+   the tests and gates missed it; record that as an escape too, citing the ticket that shipped the
+   defect when you can find it (`git log -S` on the code the fix changed). **Run-log `issue:` lines**
+   (`reports/run-*.md`) added in the window: each one is a factory-friction finding.
+4. **Graph history** (`graph-history.txt`): human-stops, cap hits, needs_spec bounces, rebase aborts,
+   babysitter escalations and rerun tallies.
+5. **Prior retros** (`priors.md`), every project's `retros/` and `reports/retro-*.md`, so you can tell
+   a new pattern from a repeat, and whether a past proposal fixed what it targeted. It also holds
+   every LESSONS.md entry with a `Retire when:` line; judge which ones now hold on the base branch.
+6. **Cost** (`cost.md`, this project only): the `drive-cost.py` report for the window, with
+   `--since` the manifest's `since-date` (none when it is `none`); the Metrics cost rows come from
+   it. The previous column comes from the previous retro's Metrics cost rows. When that retro has
+   none, run
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/drive-cost.py" "$PROJECT_DIR" --since <date of the newest retros/ file dated before since-date> --until <since-date>`,
+   written with no env, `timeout`, or variable prefix in front of `python3`, so the base `allow.sh`
+   rule matches it; a file's date is the first `YYYY-MM-DD` or `YYYYMMDD` date in its name (this
+   project's files are `retro-YYYY-MM-DD.md` and `retro-YYYY-MM-DD-issue-*.md`; Write names
+   `retros/<YYYYMMDD>.md`), and a name with neither is ignored. With `since-date` `none` or no such
+   file, the previous cell is `-`. When the cost source is `failed` in the manifest (or that call
+   fails or is denied), the cost rows show `-` and the report names the exit and the stderr line.
 
 ## Analyze
 
@@ -134,7 +146,7 @@ linter already enforces.
 `$PROJECT_DIR/retros/<YYYYMMDD>.md`:
 
 ```markdown
-# Retro <date> (<window>)
+# Retro <date> (<since-date or since-sha, or "whole history"> to <pin>)
 
 ## Metrics
 | metric | this window | previous |
@@ -165,6 +177,6 @@ Proposal (engine): Issue draft: <title>
 
 ## Report back
 
-The report path, the metrics table, and the proposals as a numbered list (layer, confidence, then the
-file and a one-line edit, or for engine the issue title).
-Do not edit any file other than the report.
+The report path, the window end (the pin SHA), the metrics table, and the proposals as a numbered
+list (layer, confidence, then the file and a one-line edit, or for engine the issue title).
+Do not edit any file other than the report; the bundle dir is written only by `retro-gather.sh`.
