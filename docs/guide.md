@@ -69,7 +69,8 @@ in a drive) when a required one is left pending.
 ### Flow
 
 Boxes in orange need you at a terminal; blue ones reach you on Discord; the rest run headless, in
-fresh `claude -p` passes that `scripts/drive-loop.sh` starts.
+fresh passes that `scripts/drive-loop.sh` starts: a `claude -p` session, or, for a `run` pass when
+`REPO.md` sets `passDriver: script`, `scripts/run-pass.py`.
 
 ```mermaid
 flowchart TD
@@ -138,7 +139,7 @@ Paths are from the plugin root. A command or pipeline file is followed by the ag
 | `RETRO` | `pipelines/retro.md`, `agents/retro.md` | `retro-gather.sh` (runs `pr-comments.sh` and `drive-cost.py`), `drive-cost.py` |
 | `SLASH` | `bot/slash.py` | `control.py` (`file`, `drive`, `status`); `/code-factory:file` and `/code-factory:drive` (`commands/file.md`, `commands/drive.md`) call it from a session |
 | `BOARD`, `CRON`, `HAND` | the bot, `bot/run.py` (modules below); a handoff is a board item the manager files (`commands/manage.md`, Mode `drive`, Handoffs) | `question-bot.sh` starts the bot |
-| `LOOP` | `drive-loop.sh`, which starts each `claude -p` pass of `commands/manage.md` | `lock.sh`, `next.sh`, `pass-context.sh`, `discovery.sh` (`due`, at loop start) |
+| `LOOP` | `drive-loop.sh`, which starts each `claude -p` pass of `commands/manage.md`; with `passDriver: script`, a `run` pass of a loop without `--lean` runs `run-pass.py` instead (its agents still run as `claude -p --agent` sessions, with no manager session around them), and a driver exit of needs-manager falls back to the usual `drive once` session for that pass | `lock.sh`, `next.sh`, `pass-context.sh`, `discovery.sh` (`due`, at loop start), `run-pass.py` |
 | `NEXT` | `commands/manage.md` (Mode `next`) | `next.sh`, which runs `discovery.sh due` outside a drive-loop session |
 | `DISC` | `pipelines/discovery.md`, `agents/discovery.md` | `discovery.sh` (`due`, `record`, `uncovered`) |
 | `TRI` | `commands/manage.md` (Backlog intake, Triage) | none |
@@ -449,7 +450,9 @@ question. Once the cause is confirmed it writes the fix ticket from the RCA.
 To keep a project moving without a terminal, add `driveOnAnswer: true`. Each answer, and each bot start, then starts
 `scripts/drive-loop.sh` (a boot start waits the same one-minute debounce before its first pass), which
 runs fresh headless Sonnet `drive once` passes until one changes
-nothing (manage.md, Fresh-session loop). Each pass loads only code-factory and Claude Code's builtin
+nothing (manage.md, Fresh-session loop). `passDriver` in `REPO.md` (default `session`, read once at
+loop start) set to `script` makes a `run` pass of a loop without `--lean` run `scripts/run-pass.py`
+instead; `--lean` passes, every other pick, and loop-start discovery stay sessions. Each pass loads only code-factory and Claude Code's builtin
 plugins: no MCP servers or claude.ai connectors, and every other plugin disabled for that session. A
 pass also stops at a context
 cap, `120000` tokens by default (`CODE_FACTORY_DRIVE_CONTEXT_CAP`, `0` turns it off): before each
