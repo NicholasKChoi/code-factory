@@ -5,6 +5,10 @@ on:
   push:
     branches: [main]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -22,5 +26,20 @@ jobs:
         run: python3 -m pip install -r bot/requirements.txt
       - name: Unit tests
         run: python3 -m unittest discover -s bot/tests
-      - name: Acceptance tests
-        run: python3 -m unittest discover -s tests/acceptance
+
+  acceptance:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Acceptance tests (shard ${{ matrix.shard }})
+        run: |
+          modules=$(python3 scripts/ci-shard.py ${{ strategy.job-index }} ${{ strategy.job-total }})
+          if [ -z "$modules" ]; then exit 0; fi
+          PYTHONPATH=tests/acceptance python3 -m unittest $modules
