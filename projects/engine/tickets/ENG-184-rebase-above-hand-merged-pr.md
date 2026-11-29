@@ -69,3 +69,18 @@ none
 - Underspecified: the reconcile criterion's worked input merged the middle PR of a stack, which Scope sends to Needs you because its base is not `baseBranch`.
 - Changed: the worked input is now the bottom PR of a three-PR stack (middle PR retargeted, middle and top rebased), plus a second input where a middle-PR merge goes under Needs you; Scope's non-`baseBranch` case now names that case and rules out the retarget too.
 - Branch work: no branch exists yet; the rest of Scope stands.
+
+## Rework 1 - 2026-11-28 (review)
+
+### Findings
+
+See reports/ENG-184-review-6.md: manage.md double-rebase wording (1033), babysitting list (252), test name (test_pr.py:306).
+
+Bounced at tip 2983fdf; no other gate had passed it.
+
+### Required fixes
+
+- [ ] commands/manage.md:1033 - (text) Replace "A row that turns `integrated` in this pass, including one merged by hand on GitHub, whose PR has open PRs above it: run Rebases, the reconcile caller. A row already `integrated` before the pass gets no call, so Auto-merge's own reconcile of a PR it merged (which turns the row first) is not repeated here." with exactly:
+  "A row that turns `integrated` in this pass, including one merged by hand on GitHub, whose PR has open PRs above it: run Rebases, the reconcile caller. A row already `integrated` before the pass gets no call. Auto-merge's reconcile of a PR it merged (Auto-merge exit 0) makes no reconcile call either, since its own Auto-merge caller rebases the PRs above."
+- [ ] commands/manage.md:252 - (text) Replace "the push, FIXED, and directed ones end in its babysitting step" with exactly "the push, FIXED, reconciled-merge, and directed ones end in its babysitting step".
+- [ ] tests/acceptance/test_pr.py:306 - Rename `test_a_branch_with_shell_and_flag_characters_is_one_argument` to `test_a_branch_with_shell_characters_is_one_argument`; body unchanged.

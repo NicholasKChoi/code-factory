@@ -27,6 +27,6 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-178 | Drive resumes after an interactive manager releases | none | none | | high | | | | | needs_spec | | | tickets/ENG-178-drive-resume-after-interactive.md |
 | ENG-181 | requireChecks must not pass a workflow that never ran | none | none | scripts | high | | | eng-181-requirechecks-unrun-workflow | 534ed38228cdea411540c3a8d1f103e9a8e00a0c | in_review | 1 | 253 | tickets/ENG-181-requirechecks-unrun-workflow.md |
 | ENG-180 | Board follow-up posts in the same Discord thread | none | none | bot | high | | | eng-180-board-followup-same-thread | e065efb4276ead02b43a1b0643b67926fb05cde2 | tested | 1 | | tickets/ENG-180-board-followup-same-thread.md |
-| ENG-183 | Allow rules single source | none | none | | standard | | | | | spec_ready | | | tickets/ENG-183-allow-rules-single-source.md |
-| ENG-184 | Rebase above a hand-merged PR | none | none | | standard | | | | | needs_spec | | | tickets/ENG-184-rebase-above-hand-merged-pr.md |
-| ENG-185 | Standalone PR base check | none | none | | standard | | | | | needs_spec | | | tickets/ENG-185-standalone-pr-base-check.md |
+| ENG-183 | Allow rules single source | none | none | | standard | | | eng-183-allow-rules-single-source | d3296c27a8814ce5f51ebaacf15796142add25e1 | needs_review | | | tickets/ENG-183-allow-rules-single-source.md |
+| ENG-184 | Rebase above a hand-merged PR | none | none | | standard | | | eng-184-rebase-above-hand-merged-pr | 7d5c8ed72377e882510f305a288e2695293957a1 | needs_review | 1 | | tickets/ENG-184-rebase-above-hand-merged-pr.md |
+| ENG-185 | Standalone PR base check | none | none | | standard | | | eng-185-standalone-pr-base-check | 163485c005b3b6916cfbd19e638ef4447df119ca | tested | | | tickets/ENG-185-standalone-pr-base-check.md |

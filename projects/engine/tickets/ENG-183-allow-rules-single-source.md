@@ -47,3 +47,15 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-11-28 (review, text)
+
+### Findings
+
+See reports/ENG-183-review-4.md: commands/upgrade.md:71 list runs into the lock bullet.
+
+Bounced at tip 65d0357; no other gate had passed it.
+
+### Required fixes
+
+- [ ] commands/upgrade.md:71 - (text) Between the `- `retro-gather.sh`: ...` line and the `- A live manager lock whose `repo` is this repo: ...` line, insert one blank line followed by this exact line: "From the `lock.sh status` output, which prints one JSON line per live lock:" Leave the lock bullet's text unchanged.

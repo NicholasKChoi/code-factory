@@ -73,12 +73,14 @@ options: A) Fix A: question id in button id (recommended) | B) Fix B: remove old
 recommendation: A: keeps old messages working and refuses stale taps
 research: reports/batch-ENG-180-ENG-180-tech-lead-2.md
 thread: 1576458499007844446
+answered: 2026-11-29T04:51Z discord
 
 ENG-180's PR was not opened: tech-lead found a late tap on an old option button in a handed-over thread records the follow-up's answer for that letter (bot/sync.py:225-232, bot/discord_transport.py:157-172).
 - Fix A: put the question id in the button id and refuse a press for an item that no longer owns the thread
 - Fix B: remove the old buttons when the thread passes to the follow-up
 
 ### Answer
+A) Fix A: question id in button id (recommended)
 
 ## Q177: ENG-175 #251: rebase conflict in commands/init.md
 kind: handoff
