@@ -140,7 +140,7 @@ Paths are from the plugin root. A command or pipeline file is followed by the ag
 | `BOARD`, `CRON`, `HAND` | the bot, `bot/run.py` (modules below); a handoff is a board item the manager files (`commands/manage.md`, Mode `drive`, Handoffs) | `question-bot.sh` starts the bot |
 | `LOOP` | `drive-loop.sh`, which starts each `claude -p` pass of `commands/manage.md` | `lock.sh`, `next.sh`, `pass-context.sh`, `discovery.sh` (`due`, at loop start) |
 | `NEXT` | `commands/manage.md` (Mode `next`) | `next.sh`, which runs `discovery.sh due` outside a drive-loop session |
-| `DISC` | `pipelines/discovery.md`, `agents/discovery.md` | `discovery.sh` (`due`, `record`, `uncovered`) |
+| `DISC` | `pipelines/discovery.md`, `agents/discovery.md` | `discovery.sh` (`due`, `base`, `record`, `uncovered`) |
 | `TRI` | `commands/manage.md` (Backlog intake, Triage) | none |
 | `SA` | `pipelines/standalone.md` and `pipelines/docs.md`: `agents/ticket.md` writes the ticket | `ticket-lint.py`, `checkout.sh` |
 | `DBG` | `pipelines/debug.md`, `agents/debugger.md` | `checkout.sh`, `push.sh` |

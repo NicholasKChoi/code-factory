@@ -21,7 +21,8 @@ Each is its own call, `bash "${CLAUDE_PLUGIN_ROOT}/scripts/discovery.sh" <subcom
 
 ```
 due $FACTORY_DIR                         # prints each due scanner; exit 0 when any is due, 1 when none
-record $FACTORY_DIR <scanner> [key=value ...]   # stamps the run time and base SHA, plus watermarks
+base $FACTORY_DIR                        # prints the local origin/<baseBranch> SHA, no fetch; exit 1 when none resolves
+record $FACTORY_DIR <scanner> [--sha <rev>] [key=value ...]   # stamps the run time and <rev>'s full SHA (default: the current base), plus watermarks
 uncovered $FACTORY_DIR [<above>]           # open issues above <above> no backlog line, ticket, or board item names
 ```
 
@@ -31,7 +32,12 @@ uncovered $FACTORY_DIR [<above>]           # open issues above <above> no backlo
 scanners at its start, in one `discover` session, and its passes never pick it. With a scanner
 named, run only that one, due or not.
 
-1. Launch one `code-factory:discovery` per due scanner, in parallel, each with `FACTORY_DIR`, your
+1. Capture the base SHA once with `discovery.sh base $FACTORY_DIR`, before launching any scanner (when
+   it exits 1, skip `--sha` in step 3). Scanners are not given it and keep reading the moving
+   `origin/<baseBranch>`. A scanner that reads past the captured SHA is safe: the stamp is then only an
+   earlier bound, so the next `docs` run rescans the overlap and never skips a commit. Stamping the
+   ref as read at record time would skip commits that landed while the scanner ran.
+   Launch one `code-factory:discovery` per due scanner, in parallel, each with `FACTORY_DIR`, your
    `PROJECT_DIR` (the lint-drift check makes its scratch under it), its scanner, its `discovery.json`
    entry (last run, base SHA, watermarks), `REPO.md` `discovery.maxItems` (default 5 when unset;
    `none` or `0` passes as `none`, no cap), `askSlots` (the project's `$B free` when `questionBoard`
@@ -53,7 +59,7 @@ named, run only that one, due or not.
    recommends for the `milestone` pipeline (an issue proposing new behavior, say) is checked against
    `autoFile.milestone`, not its own scanner's list. The rest go in untagged, with the scanner's
    recommendation, so the triage question carries it.
-3. `discovery.sh record $FACTORY_DIR <scanner> <watermarks the scanner reported>`, for each scanner that
+3. `discovery.sh record $FACTORY_DIR <scanner> --sha <the SHA from step 1> <watermarks the scanner reported>`, for each scanner that
    returned a report, including one that found nothing. A scanner that failed is not recorded, so
    it stays due: the next pass that picks `discover` retries it, or in a drive loop the next loop
    start.
