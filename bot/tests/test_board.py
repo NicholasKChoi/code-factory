@@ -150,6 +150,24 @@ class Edit(unittest.TestCase):
         self.assertNotIn("thread", q7.fields)
         self.assertEqual(list(q7.fields), ["kind", "blocks", "research"])
 
+    def test_followup_takes_one_question_id_and_sits_before_thread(self):
+        b = board.parse(SAMPLE)
+        qid = board.add(b, "Net of what?", {"thread": "333", "followup": "Q118", "kind": "decision"})
+        board.set_fields(b, "Q7", {"followup": "Q6"})
+        out = board.parse(b.render())
+        self.assertEqual(list(out.get(qid).fields.items()),
+                         [("kind", "decision"), ("followup", "Q118"), ("thread", "333")])
+        self.assertEqual(list(out.get("Q7").fields), ["kind", "blocks", "followup", "thread"])
+        board.set_fields(out, "Q7", {"followup": ""})
+        self.assertNotIn("followup", out.get("Q7").fields)
+        for bad in ("118", "Q118 ", "q118", "Q", "Q1,Q2", "Q1x"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    board.add(b, "Again?", {"followup": bad})
+                with self.assertRaises(ValueError):
+                    board.set_fields(b, "Q6", {"followup": bad})
+        self.assertNotIn("followup", b.get("Q6").fields)
+
     def test_newline_in_field_is_refused(self):
         b = board.parse(SAMPLE)
         with self.assertRaises(ValueError):

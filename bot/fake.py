@@ -28,6 +28,7 @@ class FakeTransport:
         self.out = out or (lambda line: None)
         self.ids = itertools.count(1001)
         self.posts = {}      # thread id -> item question
+        self.into = []       # (thread id, item id) for each question posted into an existing thread
         self.replies = []    # (thread id, text)
         self.closed = []     # (thread id, text)
         self.deleted = []    # thread ids
@@ -36,10 +37,20 @@ class FakeTransport:
     async def post(self, item):
         thread = str(next(self.ids))
         self.posts[thread] = item.question
+        self.show(thread, item)
+        return thread
+
+    async def post_into(self, thread, item):
+        if thread in self.deleted:
+            return False
+        self.into.append((thread, item.id))
+        self.show(thread, item)
+        return True
+
+    def show(self, thread, item):
         buttons = " ".join(f"[{k}]" for k, _ in options(item))
         self.out(f"post {thread}: {item.id}: {item.question} | blocks: "
                  f"{item.fields.get('blocks', '')} {buttons}")
-        return thread
 
     async def reply(self, thread, text):
         self.replies.append((thread, text))

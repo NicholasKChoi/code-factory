@@ -250,6 +250,207 @@ class SyncTest(unittest.IsolatedAsyncioTestCase):
         await self.sync.reconcile()
         self.assertEqual((self.t.posts, self.sync.threads), ({}, {"555": qid}))
 
+    async def answered(self):
+        """An item posted in thread 1001 and answered there."""
+        qid = self.add()
+        await self.sync.reconcile()
+        await self.sync.handle(Answer("1001", "net", "owner"))
+        self.assertTrue(self.item(qid).answer)
+        return qid
+
+    def delete(self, qid):
+        board.update(self.path, lambda b: board.delete(b, qid))
+
+    def fresh(self):
+        self.tearDown()
+        self.setUp()
+
+    async def test_followup_is_posted_into_the_followed_items_thread(self):
+        qa = await self.answered()
+        qb = self.add("Net of what?", followup=qa)
+        await self.sync.reconcile()
+        self.assertEqual(list(self.t.posts), ["1001"])
+        self.assertEqual(self.t.into, [("1001", qb)])
+        self.assertEqual(self.item(qb).fields.get("thread"), "1001")
+        self.assertEqual(self.sync.threads, {"1001": qb})
+
+    async def test_deleting_the_followed_item_keeps_the_thread_open(self):
+        for order in ("reconciled before the delete", "deleted before the reconcile"):
+            with self.subTest(order):
+                self.fresh()
+                qa = await self.answered()
+                qb = self.add("Net of what?", followup=qa)
+                if order == "reconciled before the delete":
+                    await self.sync.reconcile()
+                self.delete(qa)
+                await self.sync.reconcile()
+                await self.sync.reconcile()
+                self.assertEqual(list(self.t.posts), ["1001"])
+                self.assertEqual(self.t.closed, [])
+
+    async def test_followup_of_an_item_closed_or_never_posted_gets_a_new_thread(self):
+        async def closed():
+            qa = await self.answered()
+            self.delete(qa)
+            await self.sync.reconcile()
+            self.assertEqual(self.t.closed, [("1001", f"{qa} is closed.")])
+            self.assertIn("1001", self.sync.closed)
+            return qa
+
+        async def never_posted():
+            self.add("Other?")
+            qa = self.add()
+            board.update(self.path, lambda b: board.set_answer(b, qa, "net", "terminal"))
+            await self.sync.reconcile()
+            self.assertEqual(list(self.t.posts), ["1001"])
+            return qa
+
+        async def gone_outside_the_bot():
+            qa = await self.answered()
+            self.t.deleted.append("1001")
+            return qa
+
+        async def unknown():
+            await self.answered()
+            return "Q99"
+        # case, how the followed item stands, the new thread's id
+        for name, setup, thread in [("closed", closed, "1002"), ("never posted", never_posted, "1002"),
+                                    ("thread gone", gone_outside_the_bot, "1002"),
+                                    ("unknown id", unknown, "1002")]:
+            with self.subTest(name):
+                self.fresh()
+                self.sync.delete_after = 3600
+                qa = await setup()
+                qb = self.add("Net of what?", followup=qa)
+                await self.sync.reconcile()
+                self.assertEqual(self.t.into, [])
+                self.assertEqual(self.item(qb).fields["thread"], thread)
+                self.assertEqual(self.sync.threads.get(thread), qb)
+
+    async def test_reply_in_a_reused_thread_answers_the_followup(self):
+        qa = await self.answered()
+        qb = self.add("Net of what?", followup=qa)
+        await self.sync.reconcile()
+        await self.sync.handle(Answer("1001", "of tax", "owner"))
+        self.assertEqual((self.item(qa).answer, self.item(qb).answer), ("net", "of tax"))
+
+    async def test_last_followup_in_a_chain_closes_the_thread_once(self):
+        qa = await self.answered()
+        qb = self.add("Net of what?", followup=qa)
+        await self.sync.reconcile()
+        await self.sync.handle(Answer("1001", "of tax", "owner"))
+        qc = self.add("Which tax?", followup=qb)
+        await self.sync.reconcile()
+        self.delete(qa)
+        self.delete(qb)
+        await self.sync.reconcile()
+        self.assertEqual((self.t.into, self.t.closed, self.sync.threads),
+                         ([("1001", qb), ("1001", qc)], [], {"1001": qc}))
+        self.delete(qc)
+        await self.sync.reconcile()
+        await self.sync.reconcile()
+        self.assertEqual(self.t.closed, [("1001", f"{qc} is closed.")])
+
+    async def test_restart_neither_reposts_a_followup_nor_loses_its_missed_reply(self):
+        qa = await self.answered()
+        qb = self.add("Net of what?", followup=qa)
+        await self.sync.reconcile()
+        later = FakeTransport()
+        later.ids = iter(range(2001, 3000))
+        later.pending = [Answer("1001", "of tax", "owner")]
+        await self.new_sync(later).start()
+        self.assertEqual((later.posts, later.into), ({}, []))
+        self.assertEqual((self.item(qa).answer, self.item(qb).answer), ("net", "of tax"))
+
+    async def test_followup_of_a_settled_thread_is_announced_when_answered_outside(self):
+        qa = self.add()
+        await self.sync.reconcile()
+        board.update(self.path, lambda b: board.set_answer(b, qa, "net", "terminal"))
+        await self.sync.reconcile()
+        self.assertEqual(len(self.t.closed), 1)
+        qb = self.add("Net of what?", followup=qa)
+        await self.sync.reconcile()
+        self.assertEqual(self.t.into, [("1001", qb)])
+        board.update(self.path, lambda b: board.set_answer(b, qb, "net", "terminal"))
+        await self.sync.reconcile()
+        self.assertEqual(self.t.closed[1:], [("1001", f"{qb} was answered outside Discord:\n> net")])
+
+    async def test_followed_item_answered_outside_stays_quiet_after_the_rebind(self):
+        qa = self.add()
+        await self.sync.reconcile()
+        board.update(self.path, lambda b: board.set_answer(b, qa, "net", "terminal"))
+        await self.sync.reconcile()
+        self.add("Net of what?", followup=qa)
+        for _ in range(3):
+            await self.sync.reconcile()
+        self.assertEqual(self.t.closed, [("1001", f"{qa} was answered outside Discord:\n> net")])
+        self.assertEqual(self.new_sync(self.t).settled, {})
+
+    async def test_second_followup_of_one_item_gets_its_own_thread(self):
+        for when in ("same reconcile", "later reconcile"):
+            with self.subTest(when):
+                self.fresh()
+                qa = await self.answered()
+                qb = self.add("Net of what?", followup=qa)
+                if when == "later reconcile":
+                    await self.sync.reconcile()
+                qc = self.add("Rounded how?", followup=qa)
+                await self.sync.reconcile()
+                self.assertEqual(self.t.into, [("1001", qb)])
+                self.assertEqual(self.sync.threads, {"1001": qb, "1002": qc})
+
+    async def test_thread_owner_comes_from_the_board_not_the_state_file(self):
+        # file order, what the state file maps thread 1001 to
+        for first, state in [("followup", "followed"), ("followup", None),
+                             ("followed", "followed"), ("followed", None)]:
+            with self.subTest(first=first, state=state):
+                self.fresh()
+                if first == "followed":
+                    followed = self.add(thread="1001")
+                    followup = self.add("Net of what?", followup=followed, thread="1001")
+                else:
+                    followup = self.add("Net of what?", followup="Q2", thread="1001")
+                    followed = self.add(thread="1001")
+                if state:
+                    with open(self.state, "w") as f:
+                        f.write('{"open": {"1001": "%s"}, "closed": {}, "settled": {}}' % followed)
+                later = FakeTransport()
+                later.pending = [Answer("1001", "of tax", "owner")]
+                sync = self.new_sync(later)
+                await sync.start()
+                self.assertEqual((later.posts, later.into), ({}, []))
+                self.assertEqual(sync.threads, {"1001": followup})
+                self.assertEqual((self.item(followup).answer, self.item(followed).answer),
+                                 ("of tax", ""))
+
+    async def test_followup_withdrawn_while_posting_leaves_the_thread_to_its_owner(self):
+        for settled in (False, True):
+            with self.subTest(settled=settled):
+                self.fresh()
+                if settled:
+                    qa = self.add()
+                    await self.sync.reconcile()
+                    board.update(self.path, lambda b: board.set_answer(b, qa, "net", "terminal"))
+                    await self.sync.reconcile()
+                else:
+                    qa = await self.answered()
+                closes = len(self.t.closed)
+                post_into = self.t.post_into
+
+                async def racing_post_into(thread, item):
+                    self.delete(item.id)
+                    return await post_into(thread, item)
+                self.t.post_into = racing_post_into
+                qb = self.add("Net of what?", followup=qa)
+                await self.sync.reconcile()
+                self.assertEqual(self.sync.threads, {"1001": qa})
+                notice = ("1001", f"{qb} was withdrawn.")
+                self.assertEqual(self.t.closed[closes:], [notice] if settled else [])
+                self.assertEqual(notice in self.t.replies, not settled)
+                self.delete(qa)
+                await self.sync.reconcile()
+                self.assertEqual(self.t.closed[-1], ("1001", f"{qa} is closed."))
+
     async def test_watch_reacts_to_board_edits(self):
         task = asyncio.create_task(self.sync.watch(0.05))
         await asyncio.sleep(0.1)

@@ -231,6 +231,29 @@ class DiscordTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(thread.archived)
         self.assertEqual(thread.sent[-1][0], f"{qid} is closed.")
 
+    async def test_followup_reopens_the_archived_thread_and_asks_there(self):
+        qa, thread = await self.posted()
+        board.update(self.path, lambda b: board.set_answer(b, qa, "A", "terminal"))
+        await self.sync.reconcile()
+        self.assertTrue(thread.archived)
+        threads = len(self.client.channels)
+        qb = self.add(options="A) gross | B) net", followup=qa)
+        await self.sync.reconcile()
+        self.assertFalse(thread.archived)
+        text, view = thread.sent[-1]
+        self.assertTrue(text.startswith(f"<@{OWNER}> **sim {qb}: Which rule?**"), text)
+        self.assertEqual([u.id for u in thread.mentions.users], [int(OWNER)])
+        self.assertEqual([b.custom_id for b in view.children], [BUTTON + "A", BUTTON + "B"])
+        self.assertEqual((len(self.client.channels), thread.name), (threads, f"sim {qa}: Which rule?"))
+
+    async def test_followup_of_a_vanished_thread_opens_a_new_one(self):
+        qa, thread = await self.posted()
+        self.client.channels[thread.id] = None  # deleted outside the bot; fetch_channel finds nothing
+        qb = self.add(followup=qa)
+        await self.sync.reconcile()
+        opened = self.client.channels.get(int(self.item(qb).fields["thread"]))
+        self.assertEqual(getattr(opened, "name", None), f"sim {qb}: Which rule?")
+
     async def test_delete_removes_the_thread_and_tolerates_missing_permission(self):
         qid, thread = await self.posted()
         await self.sync.transport.delete(str(thread.id))

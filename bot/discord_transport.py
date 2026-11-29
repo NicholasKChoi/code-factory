@@ -66,13 +66,26 @@ class DiscordTransport:
         thread = await parent.create_thread(name=f"{self.label} {item.id}: {item.question}"[:100],
                                             type=discord.ChannelType.public_thread,
                                             auto_archive_duration=10080)
+        await self.ask(thread, item)
+        return str(thread.id)
+
+    async def post_into(self, thread, item):
+        try:
+            t = await self.channel(thread)
+        except discord.NotFound:
+            return False
+        if t.archived:
+            await t.edit(archived=False)
+        await self.ask(t, item)
+        return True
+
+    async def ask(self, thread, item):
         # A new thread notifies nobody: only its members hear of its messages. Mentioning the owner
         # adds them to the thread and pings them, whatever their channel notification settings.
         await thread.send(f"<@{self.owner}> " + render(item, self.label),
                           view=buttons(item) if options(item) else None,
                           allowed_mentions=discord.AllowedMentions(
                               everyone=False, roles=False, users=[discord.Object(id=self.owner)]))
-        return str(thread.id)
 
     async def reply(self, thread, text):
         await (await self.channel(thread)).send(text)

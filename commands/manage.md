@@ -698,7 +698,11 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
   debugger's numbered steps. Each item stands alone on a phone
   (the template's rules). Skip a question `$B list` already shows open or queued for the same task
   or milestone. Log `needs-you: Q<n> <question>`, and name each new `Q<n>` with its question in one
-  chat line, so an owner at the terminal can answer there too.
+  chat line, so an owner at the terminal can answer there too. When routing an owner answer files a
+  follow-up question to the owner, add it with `followup=<id of the answered item>` before you
+  `$B delete` the answered item: the bot posts it in that item's Discord thread and keeps the thread
+  open. The bot reconciles on every board write, so a delete it reconciles first closes the thread and
+  the follow-up gets a new one.
 - **`run`, `drive`, `babysit`, `merge`**: never stop for a question. The tasks it blocks wait; keep working
   on everything else. A pass whose remaining work all waits on the board, open or queued, is
   drained; list each open `Q<n>` under Needs you, and the queued count in one line.
@@ -715,7 +719,8 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
   arrives while you hold the lock starts no pass of its own, so an item you skip here waits. If one
   unblocks work, do that work before ending; never report an item open that the list shows answered.
 - **At the start of every mode, and of every turn that resumes one**, `$B list`. For each `answered` item, `$B get <id>`, route the answer
-  per Owner answers, then `$B delete <id>`, which closes its thread. Log `answer: Q<n> -> <where it
+  per Owner answers, then `$B delete <id>`, which closes its thread unless a follow-up filed with
+  `followup=<id>` took it over (Filing). Log `answer: Q<n> -> <where it
   went>`.
 - Delete an open item that no longer applies (its task was discarded or the question was answered
   another way).
