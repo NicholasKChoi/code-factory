@@ -209,11 +209,14 @@ async def take_request(project, covered):
     if wait:
         log.debug("drive request for %s waits: %s", project, wait)
         return
+    # Renamed before the read: a request replaced by name after a read would be removed unread.
+    taken = f"{path}.{os.getpid()}.taken"
     try:
-        with open(path, errors="replace") as f:
+        os.rename(path, taken)
+        with open(taken, errors="replace") as f:
             text = f.read()
-        os.remove(path)
-    except FileNotFoundError:  # taken between the check and the read or remove
+        os.remove(taken)
+    except FileNotFoundError:  # taken between the check and the rename
         return
     source = request_source(text)
     if covered:

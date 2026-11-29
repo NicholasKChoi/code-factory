@@ -758,6 +758,51 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
                                  [(os.path.dirname(b), "drive request via drive-loop" if i < 3 else
                                    "drive request via unknown", flags)])
 
+    async def test_a_full_request_landing_during_the_take_of_a_lean_one_is_kept(self):
+        b = self.board("landing")
+        project = os.path.dirname(b)
+        lean = "at=2026-11-18T17:02:11-0800\nsource=drive-loop\nlean=yes\n"
+        full = "at=2026-11-18T17:03:00-0800\nsource=Discord\n"
+        path = self.request(b, lean)
+        name = os.path.basename(path)
+
+        def requests():
+            return sorted(n for n in os.listdir(os.path.dirname(path)) if n.startswith(name))
+        with open(path) as f:
+            self.assertEqual(f.read(), lean)
+        self.assertEqual(requests(), [name])
+        real_open = open
+
+        class LandAfterRead:
+            def __init__(self, f):
+                self.f = f
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return self.f.__exit__(*exc)
+
+            def read(self):
+                text = self.f.read()
+                with real_open(path + ".landing", "w") as g:
+                    g.write(full)
+                os.replace(path + ".landing", path)
+                return text
+
+        def open_landing(file, *args, **kwargs):
+            f = real_open(file, *args, **kwargs)
+            return LandAfterRead(f) if str(file).startswith(path) else f
+        with mock.patch("builtins.open", open_landing):
+            await run.take_request(project, covered=False)
+        self.assertEqual([s[2] for s in self.starts], [("--from-answer", "--lean")])
+        self.assertEqual(requests(), [name])
+        with open(path) as f:
+            self.assertEqual(f.read(), full)
+        await run.take_request(project, covered=False)
+        self.assertEqual([s[2] for s in self.starts], [("--from-answer", "--lean"), ("--from-answer",)])
+        self.assertEqual(requests(), [])
+
     async def test_a_request_that_vanishes_before_the_remove_starts_nothing(self):
         a = self.board("a")
         self.request(a)

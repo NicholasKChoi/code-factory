@@ -520,9 +520,9 @@ debugger, or retro runs), and `standard` and `high` rows and tickets. It lists e
 Needs you as Deferred (lean). A lean drive ends as drained, starting no session, when nothing a lean pass can do remains: no
 low-risk work, no `(standalone bug)`, `(standalone chore)`, or `(docs)` item in BACKLOG.md, no due
 discovery scanner (outside a drive loop), no answered board item, no open PR, no PR due a merge retry,
-and no untagged backlog item while the board has a free slot (manage.md, Lean). A lean drive that stops for, or meets, an
-interactive manager resumes lean: its drive request carries `lean=yes`, and the bot starts it with
-`--lean`. A full request (left by an answer or `/drive`) waiting at the same time wins, and the drive
+and no untagged backlog item while the board has a free slot (manage.md, Lean). A lean drive that stops for an interactive
+session waiting for the lock, or that the bot starts while an interactive manager holds the project,
+resumes lean: its drive request carries `lean=yes`, and the bot starts it with `--lean`. A full request (left by an answer or `/drive`) waiting at the same time wins, and the drive
 resumes in full.
 
 `bot/fake.py` runs the same sync loop in a terminal,
