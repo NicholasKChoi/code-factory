@@ -1,6 +1,6 @@
 # code-factory
 
-- This is a private repo (`NicholasKChoi/code-factory`) with one maintainer.
+- This is a public repo (`NicholasKChoi/code-factory`) with one maintainer.
 - Work directly on `main`: commit there and push to `origin/main`. No feature branches or PRs.
 - Stage with `git add -u` or explicit paths, never `git add -A`. The sandbox mounts `/dev/null`
   placeholders over dotfiles in the repo (`.bashrc`, `.gitconfig`, `.claude/settings.json`, ...), and
