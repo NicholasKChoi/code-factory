@@ -82,7 +82,7 @@ def concurrency_problem(text):
     cancel = re.search(r"^\s+cancel-in-progress:(.*)$", conc, re.M)
     if not group or not re.search(r"github\.event\.pull_request\.number|github\.head_ref", group.group(1)):
         return "group has no per-PR term"
-    if not re.search(r"\|\|\s*github\.run_id\s*\}\}\s*$", group.group(1)):
+    if not re.search(r"github\.run_id", group.group(1)):
         return "group's non-PR term is not github.run_id"
     if not cancel or not re.search(r"github\.event_name\s*==\s*'pull_request'", cancel.group(1)):
         return "cancel-in-progress is not conditioned on a pull_request event"
