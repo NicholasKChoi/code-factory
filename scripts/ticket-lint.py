@@ -42,7 +42,7 @@ Also with --graph only (no --spec needed):
   sibling-overlap  warning: the ticket's Scope paths (before `**Out of scope:**`) share a file with another
                  ticket file in the same directory whose id has a graph row with a status outside
                  integrated, superseded, and discarded, and neither ticket's Depends on reaches the other,
-                 directly or through other tickets' Depends on fields. Each pair is reported once per run.
+                 directly or through other tickets' Depends on fields. Each pair is reported once per shared file per run.
 Whether or not --spec is given, a Bug's Context needs a line starting `Docs:` (rule `docs`, warning when missing), and
 `Docs: none` needs text after `none` naming the docs item to file (a warning when it has none).
 REPO.md (--repo-md, else the one in the state dir above the ticket's projects/<slug>/tickets/) gives
