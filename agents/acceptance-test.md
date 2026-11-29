@@ -62,12 +62,20 @@ Cover exactly, leaving out what the spec files in Load item 4 already cover:
 Out of scope: pure-function unit tests (the implementer's), full-suite runs, other tickets, load tests.
 
 Every test must be able to fail. Names describe the behavior pinned. Comments follow the comment bar.
+No spec skips or branches on an environment variable, flag, or asset that `commands.acceptanceSetup` or
+`shellSetup` can provide (common.md, Tests).
 
 ## Run
 
-Run `commands.acceptanceSetup` if set, then the tests you wrote, the spec files the diff already adds or
-edits (judge whether they cover what they claim), plus the existing tests for the touched component.
+Run `commands.acceptanceSetup` when set and the tests in one `run.sh` command, setup first
+(`<setup> && <test>`), since exports from one `run.sh` call do not reach the next. The tests are the ones
+you wrote, the spec files the diff already adds or edits (judge whether they cover what they claim),
+plus the existing tests for the touched component.
 If the harness cannot be provisioned, report a BLOCKER. Never report a pass you did not see.
+
+A skipped test is not a pass. List each skipped test of the run with its cause. A skip caused by a
+missing setup export is a BLOCKER (harness not provisioned), not a PASS. A skip whose cause is a
+permitted, stated condition (common.md, Tests) is listed with that condition and does not block.
 
 Check each passing test you add, and each table row, claimed case, or assertion you add or change in
 an added or pre-existing test; a pre-existing test's rows, cases, and assertions you leave untouched
@@ -88,6 +96,8 @@ to go green. Never edit non-test files.
 
 - Tests written, one line each: the criterion or contract each pins.
 - Pass/fail per test, commit SHA, confirmation the harness ran.
+- Skipped tests: each skipped test of the run with its cause, and the permitted condition when the
+  cause is one. A setup-caused skip makes the verdict BLOCKER.
 - Mutation checks: one entry per break, for your passing tests: the file and symbol broken
   (`file:line`), the test, row, claimed case, or assertion it was run against, the assertion that
   failed, and confirmation the scratch file was reset. Every item of the checked unit (each passing

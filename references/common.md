@@ -138,8 +138,9 @@ move between checkouts by local fetch and stay off origin until tech-lead pushes
 - Only acceptance-test runs `commands.acceptance` across the suite, or browser and end-to-end tests.
   Two exceptions. A task that builds or changes the acceptance harness: the implementer runs it once
   and records the result, and review checks that record. An acceptance spec file the implementer added
-  or edited: the implementer runs `commands.acceptanceSetup` when set, then that file alone under
-  `timeout` with a single-file invocation derived from `commands.acceptance` and an existing spec,
+  or edited: the implementer runs that file alone under `timeout` with a single-file invocation derived
+  from `commands.acceptance` and an existing spec, in one `run.sh` command with `commands.acceptanceSetup`
+  (when set) first, since exports from one `run.sh` call do not reach the next,
   mutation-checks it, and on a Bug ticket runs it at the base; review checks that record. Review's UI
   inspection (review.md) loads pages; it runs no test files.
 - Before reporting, confirm nothing you started still runs or listens on a port.
@@ -194,6 +195,12 @@ A test of a visual state (hidden, disabled, selected, active, error) asserts wha
 computed style, visibility, or the rendered text. A class, attribute, or prop that is meant to cause
 the state is not enough on its own, since the test passes even when no style applies.
 
+An acceptance or unit test never skips, or takes a different path, on an environment variable, flag,
+or asset that `REPO.md` `commands.acceptanceSetup` or `commands.shellSetup` can set or provide. The
+setup runs before the test, so a test that needs it fails loudly when it is absent. A skip is allowed
+only for a condition no factory config can set (an OS the code does not support, for example), and it
+states that condition. A skipped test is not a pass.
+
 Write each test once. Cases that differ only in input and expected value are rows in one table
 (`it.each`, `test.each`, `pytest.mark.parametrize`, a Go table test), not copied blocks. Setup shared
 by three or more tests goes in a fixture or builder helper in the test file, or in the package's
@@ -221,8 +228,10 @@ A mutation check never edits the task checkout. It runs in a scratch checkout of
    explicit paths (never `-A`). The commit stays in the scratch and is never fetched back.
 3. Provision the scratch with the repo's own dependency install (the package manager's lockfile install,
    plus anything `REPO.md` `## Tooling gaps` names), `commands.codegen` when set so gitignored generated
-   files the tests need exist, and `commands.acceptanceSetup` when set and an acceptance spec is under
-   check. Run every command in the scratch through `run.sh <scratch>`. Never link to, point at, or write
+   files the tests need exist. Run every command in the scratch through `run.sh <scratch>`. When an
+   acceptance spec is under check and `commands.acceptanceSetup` is set, each break's test run is one
+   `run.sh <scratch>` command, setup first (`<setup> && <test>`), since exports from one call do not
+   reach the next. Never link to, point at, or write
    into the task checkout's installed dependencies. A non-zero `scratch` exit, or dependencies or a
    harness that cannot be provisioned there, is reported in the role's own blocked verdict (`blocked` for
    the implementer, BLOCKER for acceptance-test) with the script's message or the failing command and

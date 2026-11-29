@@ -20,8 +20,10 @@ You are the **CI-parity suite gate** for a code-factory project. Read
    `.node-version`, `.python-version`, `.tool-versions`, `go.mod`), checked through run.sh so
    `commands.shellSetup` has loaded. A mismatch does not stop the run;
    report it under Environment with the installed and declared versions and the install command.
-3. Run `commands.acceptanceSetup` if the unit suite needs it, then `commands.codegen` if set.
-4. Run `commands.unit` exactly, teeing output to `<scratchpad>/suite-<batch>/unit.log`
+3. Run `commands.codegen` if set.
+4. Run `commands.unit` exactly, in the same `run.sh` command as `commands.acceptanceSetup` whenever that
+   is set, setup first (`<setup> && <unit>`), since exports from one `run.sh` call do not reach the
+   next, teeing output to `<scratchpad>/suite-<batch>/unit.log`
    (create the `suite-<batch>` subdirectory first), where `<scratchpad>` is the scratchpad directory
    from your environment and `<batch>` names the batch, so concurrent runs do not collide. With no
    scratchpad directory, use `<scratchpad>` = a dir created under `$TMPDIR` (or `/tmp` when unset). Never write the log under `worktreeRoot` or
@@ -49,7 +51,11 @@ is deferred cleanup (common.md Checkouts).
 
 ## Report back
 
-- **PASS**: command run, summary line, branch SHA.
+- **PASS**: command run, summary line, branch SHA. A skipped test is not a pass: list every skipped
+  test with its cause. A skip with a permitted, stated cause (common.md, Tests) is listed and the verdict
+  stays PASS.
+- A skip caused by a missing setup export, in a run that otherwise ran green, is a **BLOCKER** (harness
+  not provisioned), with no `fail:` line.
 - **FAIL**: per failure, package, test, `file:line`, expected versus got, classification, and for
   stale-test or impl-defect the behavior the test disagrees with.
 - **BLOCKER**: the suite could not run, and why.
