@@ -12,7 +12,7 @@ from fixture import PLUGIN_ROOT, TIMEOUT
 BOT = os.path.join(PLUGIN_ROOT, "bot")
 sys.path.insert(0, BOT)
 from fake import FakeTransport  # noqa: E402
-from sync import Sync  # noqa: E402
+from sync import Answer, Sync  # noqa: E402
 
 
 class FollowupBoard(unittest.TestCase):
@@ -89,6 +89,20 @@ class FollowupBoard(unittest.TestCase):
         self.assertEqual(self.board("delete", qb).returncode, 0)
         self.reconcile()
         self.assertEqual(self.transport.closed, [("1001", f"{qb} is closed.")])
+
+    def test_reply_and_stale_button_in_the_handed_over_thread_reach_only_the_followup(self):
+        qa = self.add("Net or gross?", "options=A) net | B) gross")
+        self.reconcile()
+        qb = self.add("Net of what?", f"followup={qa}", "options=A) tax | B) fees")
+        self.assertEqual(self.board("delete", qa).returncode, 0)
+        self.reconcile()
+        self.assertEqual(self.transport.into, [("1001", qb)])
+        asyncio.run(self.sync.handle(Answer("1001", "", "owner", option="B", question=qa)))
+        self.assertEqual(self.board("get", qb).stdout.split("--- answer")[1].strip(), "")
+        self.assertEqual(self.transport.replies, [("1001", f"{qa} is closed; tap an option on {qb} instead.")])
+        asyncio.run(self.sync.handle(Answer("1001", "", "owner", option="B", question=qb)))
+        self.assertIn("B) fees", self.board("get", qb).stdout.split("--- answer")[1])
+        self.assertEqual(self.transport.replies[-1], ("1001", f"Recorded for {qb}."))
 
     def test_delete_reconciled_before_add_gives_the_followup_a_new_thread(self):
         qa = self.answered_item()
