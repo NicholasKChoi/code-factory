@@ -67,6 +67,7 @@ class DecidedCase(ScratchCase):
         self.write("TASK-GRAPH.md", GRAPH_HEAD + row("ENG-1", "M1") + row("ENG-2", "none")
                    + row("ENG-3", "M9"))
         self.write("ARCHIVE.md", GRAPH_HEAD + row("ENG-4", "M1"))
+        self.write("design/none.md", DESIGN)
 
     def write(self, name, text):
         path = os.path.join(self.p, name)
@@ -124,6 +125,8 @@ class Blocks(DecidedCase):
                    + item("Q3", "listed", "ENG-9, ENG-175 (other title)", "yes too"))
         answered = [x for x in self.lines("ENG-175") if x.startswith("answered\t")]
         self.assertEqual(answered, ["answered\tQ2\tglossed -> yes", "answered\tQ3\tlisted -> yes too"])
+        shorter = [x for x in self.lines("ENG-17") if x.startswith("answered\t")]
+        self.assertEqual(shorter, ["answered\tQ1\tnear -> no"])
 
 
 class Exits(DecidedCase):
