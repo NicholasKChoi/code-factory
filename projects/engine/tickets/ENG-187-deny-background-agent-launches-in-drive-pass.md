@@ -25,11 +25,11 @@ Docs: `commands/manage.md` Files (the drive-pass foreground paragraph), `docs/gu
 ## Scope
 
 - Add `scripts/agent-foreground-guard.sh`: a `PreToolUse` hook command for the `Agent` tool. It reads the hook JSON on stdin and denies the launch unless `tool_input.run_in_background` is explicitly false, printing a `PreToolUse` deny decision whose reason tells the model to relaunch the same agent with `run_in_background` false (and, for agents that may run in parallel, together in one message). A launch with the flag false is allowed. Fail open like ENG-186's hook: empty or non-JSON stdin, or a payload without `tool_input`, allows the launch. The header states the contract (stdin, stdout, exit codes, and that the hook applies to every `subagent_type`, unlike the cap hook, because a background agent of any type outlives the pass). The script is a separate file, not a branch inside ENG-186's `scripts/agent-cap-guard.sh`, so the cap hook keeps its single purpose.
-- In `scripts/drive-loop.sh`, add this command to the `PreToolUse` `Agent` hooks that ENG-186 registers in the `--settings` value of `run_claude` and of the script driver's `CODE_FACTORY_DRIVE_CLAUDE_ARGS` (command `bash` on `$plugin_root/scripts/agent-foreground-guard.sh`), so both hooks run on every launch. Update the header comment of `drive-loop.sh` that lists the session flags.
+- In `scripts/drive-loop.sh`, add this command to the `PreToolUse` `Agent` hooks that ENG-186 registers in the `--settings` value of `run_claude` (command `bash` on `$plugin_root/scripts/agent-foreground-guard.sh`), so both hooks run on every launch of a pass session. The script driver is not touched (see Out of scope). Update the header comment of `drive-loop.sh` that lists the session flags.
 - Docs made untrue: `commands/manage.md` Files says only that no agent is launched in the background and does not say a hook enforces it; `docs/guide.md` drive loop paragraph likewise. Add that a loop session denies a background launch. Leave the `drive-loop.sh` `issue:` line for an unfinished background agent as is (it still covers an agent started some other way).
-- Tests: new `tests/acceptance/test_agent_foreground_guard.py` in the shape of ENG-186's `tests/acceptance/test_agent_cap_guard.py` (script as a subprocess). The tests that ENG-186 edits to pin the `--settings` value and the driver args get the new expected value (examples: `SessionLaunchTest.test_session_flags_and_env` and the driver case that builds `want` in `tests/acceptance/test_drive_loop.py`); any other test keeps its assertion. The implementer lists every test it edits.
+- Tests: new `tests/acceptance/test_agent_foreground_guard.py` in the shape of ENG-186's `tests/acceptance/test_agent_cap_guard.py` (script as a subprocess). Existing tests that pin the `run_claude` `--settings` value (example: `SessionLaunchTest.test_session_flags_and_env` in `tests/acceptance/test_drive_loop.py`) get the new expected value; any other test, including the driver-args test, keeps its assertion. The implementer lists every test it edits.
 
-**Out of scope:** killing or detaching the `claude -p` process when the result event arrives (issue #240 option 2); changing the `unfinished_agents` accounting or its `issue:` line; changing the cap hook's rules or `scripts/agent-cap-guard.sh`; denying background shell commands (the CI wait); an interactive-session hook; a `run-pass.py` change.
+**Out of scope:** killing or detaching the `claude -p` process when the result event arrives (issue #240 option 2); changing the `unfinished_agents` accounting or its `issue:` line; changing the cap hook's rules or `scripts/agent-cap-guard.sh`; denying background shell commands (the CI wait); an interactive-session hook; the script driver (`run_driver`, `scripts/run-pass.py`, `CODE_FACTORY_DRIVE_CLAUDE_ARGS`), which ENG-186 deliberately leaves unenforced: each agent there is its own top-level `claude -p` session with no `Agent` tool call to intercept, so driver enforcement is a separate design filed as its own backlog item.
 
 ## Diagrams
 
@@ -46,11 +46,17 @@ flowchart LR
 - [ ] Regression test (fails at the base, where `scripts/agent-foreground-guard.sh` does not exist and a background launch goes through): a hook payload with `run_in_background` true, and one with the flag absent, each print a deny decision whose reason says to relaunch in the foreground; a payload with the flag false prints no deny.
 - [ ] The decision does not depend on `subagent_type`: a test over several types (a code-factory agent with and without the `code-factory:` prefix, and a non-code-factory type) denies a background launch of each. A test fails if the hook denies only a fixed agent set.
 - [ ] Fail open: empty stdin, non-JSON stdin, and a payload without `tool_input` each exit 0 with no deny decision.
-- [ ] `scripts/drive-loop.sh` passes every session, and the script driver's `CODE_FACTORY_DRIVE_CLAUDE_ARGS`, a `--settings` value whose `Agent` `PreToolUse` hooks include this script's path alongside ENG-186's cap hook, also when no other plugin is enabled. A drive-loop test fails if either carries only one of the two.
-- [ ] Existing tests that pin the `--settings` value or the driver args get the new expected value; no other test assertion is edited. `commands.lint` and `commands.acceptance` pass.
+- [ ] (respec 1) `scripts/drive-loop.sh` passes every `run_claude` session a `--settings` value whose `Agent` `PreToolUse` hooks include this script's path alongside ENG-186's cap hook, also when no other plugin is enabled. A drive-loop test fails if the value carries only one of the two.
+- [ ] (respec 1) Existing tests that pin the `run_claude` `--settings` value get the new expected value; the driver-args test is unchanged; no other test assertion is edited. `commands.lint` and `commands.acceptance` pass.
 - [ ] The docs named in Scope state that a loop session denies a background agent launch; no doc claims the foreground rule is kept by the manager's own care alone.
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
 
 none
+
+## Re-spec 1 - 2026-11-29
+
+- Underspecified: Scope, a criterion, and the Tests bullet put this hook into the script driver's `CODE_FACTORY_DRIVE_CLAUDE_ARGS`, but owner answer Q181 (option B) leaves the driver unenforced in ENG-186.
+- Changed: hook registration, criteria, and Tests now cover `run_claude` only (respec 1); the driver is listed in Out of scope with the same reason.
+- Existing branch work: none (no branch yet).

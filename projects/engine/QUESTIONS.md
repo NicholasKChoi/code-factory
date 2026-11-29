@@ -64,22 +64,19 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q182
+next: Q183
 
-## Q181: ENG-186: enforce the cap in the script driver too?
+## Q182: ENG-178 follow-up: tag the lost-request-on-crash item?
 kind: decision
-blocks: ENG-186 (Enforce the context cap with an Agent PreToolUse hook), ENG-187 (Deny background agent launches in a drive pass)
-options: A) Session path only: drop the driver change, note it is unenforced | B) Also the driver: separate design, new ticket
-recommendation: A: the driver has no Agent tool calls to intercept
-research: reports/ENG-186-spec-gate-3.md
-priority: standard
-thread: 1576697899998388234
-answered: 2026-11-29T20:47Z terminal
+blocks: BACKLOG
+options: A) Standalone bug, medium | B) Standalone chore | C) Debug: cause unknown | D) Milestone | E) Docs | F) Drop
+recommendation: A: a crash loses an owner request, a behavior the owner sees
+priority: low
+thread: 1576727381329055756
 
-ENG-186 adds a hook that enforces the context cap on Agent launches. Spec-gate found the script driver (run-pass.py) launches each agent as its own top-level claude -p session, not through the Agent tool, and exports no cap env vars, so the hook would never fire there.
-- Option A limits the hook to the claude -p session path (run_claude). Small and honest.
-- Option B also enforces in the script driver; that is a separate design (needs a different mechanism).
-- ENG-187 (deny background agents) builds on the same plumbing and follows the answer.
+ENG-178's implementer left an untagged follow-up in the backlog.
+- bot/run.py take_request renames a request to <path>.<pid>.taken before reading; a bot crash between the rename and the remove leaves a .taken file and loses that request (before the change it stayed at its path).
+- Also: RequestLoopTest methods cannot be selected by dotted name.
+- Recommendation: a bug, since a crash loses an owner request; low frequency, so medium priority.
 
 ### Answer
-B) Also the driver: separate design, new ticket
