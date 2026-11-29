@@ -72,6 +72,8 @@ What each missing rule costs, one entry per line:
 - `retro-gather.sh`: the retro agent's `gather` call and the retro pipeline's `record` call each stop for the owner's approval.
 - `ticket-deps.py`: the standalone and docs ticket stage's dependency call is denied in a drive pass, so a new ticket gets no `Depends on` from files other open tasks touch.
 - `driver-handoff.py`: the manager's Driver handoff calls are denied in a drive pass, so the handoff file stays and every later driver pass falls back to a session.
+
+From the `lock.sh status` output, which prints one JSON line per live lock:
 - A live manager lock whose `repo` is this repo: name its project, mode, and phase, and stop; a
   migration under a running manager can lose its writes. Go on only when the owner says it is gone.
 
