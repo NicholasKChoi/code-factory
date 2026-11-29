@@ -286,6 +286,47 @@ class RulesTest(VerdictCase):
                 f"## Verdict\nverdict: REQUEST_CHANGES\n{TIP}\ntext-only: yes\n")
 
 
+MUTATION_HEAD = "## Mutation checks\n\nat abc 0123\n\n| item | break | failing line |\n|---|---|:--:|\n"
+NEEDS_REVIEW = "## Verdict\nverdict: needs_review\ntip: abc1234\n"
+
+
+class MutationChecksTest(VerdictCase):
+    def report(self, rows, head=MUTATION_HEAD, verdict=NEEDS_REVIEW):
+        return PREFIX + head + "".join(f"| a.py:1 | b.py:2 flip | {c} |\n" for c in rows) + "\n" + verdict
+
+    def test_empty_none_or_gap_last_cell_is_unparsed_naming_the_row(self):
+        for cell in ("", "none", "None", "gap", "GAP", "none.", "gap."):
+            with self.subTest(cell=cell):
+                self.bad("implementer", self.report(["a.py:9", cell]), f"| a.py:1 | b.py:2 flip | {cell} |".strip())
+
+    def test_allowed_last_cells(self):
+        for cell in ("a.py:9", "n/a", "gap: no assertion can fail", "none of them"):
+            with self.subTest(cell=cell):
+                self.ok("implementer", self.report([cell]))
+
+    def test_the_last_cell_decides_not_an_earlier_one(self):
+        body = PREFIX + MUTATION_HEAD + "| none | gap | a.py:9 |\n\n" + NEEDS_REVIEW
+        self.ok("implementer", body)
+        self.bad("implementer", PREFIX + MUTATION_HEAD + "| a.py:1 | b.py:2 | none |\n\n" + NEEDS_REVIEW, "a.py:1")
+
+    def test_section_without_a_table_is_not_checked(self):
+        self.ok("implementer", PREFIX + "## Mutation checks\n\nnone run (rename only)\n\n" + NEEDS_REVIEW)
+
+    def test_a_row_outside_the_section_is_not_checked(self):
+        other = "## Notes\n\n| a | b |\n|---|---|\n| x | none |\n\n"
+        self.ok("implementer", PREFIX + other + MUTATION_HEAD + "| a.py:1 | b | c.py:3 |\n\n" + NEEDS_REVIEW)
+        self.ok("implementer", PREFIX + MUTATION_HEAD + "| a.py:1 | b | c.py:3 |\n\n## Notes\n\n| x | none |\n\n" + NEEDS_REVIEW)
+
+    def test_other_verdict_words_and_the_docs_agent_are_not_checked(self):
+        for word in ("bounced", "needs_spec", "blocked"):
+            with self.subTest(word=word):
+                self.ok("implementer", self.report(["none"], verdict=f"## Verdict\nverdict: {word}\nreason: r\n"))
+        self.ok("docs", self.report(["none", ""]))
+
+    def test_header_and_separator_rows_are_not_data_rows(self):
+        self.ok("implementer", PREFIX + "## Mutation checks\n\n| item | gap |\n|:---|---:|\n| a.py:1 | b.py:2 |\n\n" + NEEDS_REVIEW)
+
+
 class CliTest(VerdictCase):
     def test_usage(self):
         self.assertEqual(self.cli("review").returncode, 2)

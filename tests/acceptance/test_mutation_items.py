@@ -100,10 +100,18 @@ it('b', () => {
 class MutationItemsTest(ScratchCase):
     with_state = False
 
-    def items(self, base="HEAD"):
+    def output(self, base="HEAD"):
         done = self.s.run(SCRIPT, self.s.code, base)
         self.assertEqual(done.returncode, 0, done.stderr)
         return done.stdout.splitlines()
+
+    def items(self, base="HEAD"):
+        return self.output(base)[1:]
+
+    def stamp(self, base="HEAD"):
+        first = self.output(base)[0].split(" ")
+        self.assertEqual((len(first), first[0]), (3, "at"))
+        return first[2]
 
     def write(self, path, text):
         full = os.path.join(self.s.code, path)
@@ -183,8 +191,61 @@ class MutationItemsTest(ScratchCase):
         self.write("tests/data.json", "{}\n")
         done = self.s.run(SCRIPT, self.s.code, "HEAD")
         self.assertEqual(done.returncode, 0)
-        self.assertEqual(done.stdout, "")
+        self.assertEqual(len(done.stdout.splitlines()), 1)
         self.assertIn("tests/data.json", done.stderr)
+
+    def test_at_line_comes_first_with_head_and_also_without_items(self):
+        head = self.s.git("rev-parse", "HEAD")
+        self.assertRegex(self.output()[0], "^at %s [0-9a-f]{16}$" % head)
+        self.assertEqual(len(self.output()), 1)
+        self.write("a.test.ts", "it('a', () => {});\n")
+        self.assertEqual(self.items(), ["a.test.ts:1 test it('a', () => {});"])
+
+    def test_hash_is_the_same_once_the_test_file_state_is_committed(self):
+        base = self.s.git("rev-parse", "HEAD")
+        self.committed("a.test.ts", BASE_JS)
+        head = self.s.git("rev-parse", "HEAD")
+        edited = BASE_JS.replace("toBe(0)", "toBe(5)")
+        cases = {
+            "unstaged edit": lambda: self.write("a.test.ts", edited),
+            "staged edit": lambda: (self.write("a.test.ts", edited), self.s.git("add", "a.test.ts")),
+            "untracked file": lambda: self.write("b.test.ts", TWO_TESTS),
+        }
+        for label, make in cases.items():
+            with self.subTest(state=label):
+                self.s.git("reset", "-q", "--hard", head)
+                self.s.git("clean", "-qfd")
+                make()
+                loose = self.stamp(base)
+                self.s.git("add", "-A")
+                self.s.git("commit", "-q", "-m", label)
+                self.assertEqual(self.stamp(base), loose)
+
+    def test_deleted_test_file_is_part_of_the_hash(self):
+        self.committed("a.test.ts", BASE_JS)
+        self.committed("b.test.ts", TWO_TESTS)
+        base = self.s.git("rev-parse", "HEAD")
+        before = self.stamp(base)
+        self.s.git("rm", "-q", "a.test.ts")
+        one = self.stamp(base)
+        self.assertNotEqual(one, before)
+        os.remove(os.path.join(self.s.code, "b.test.ts"))
+        self.assertNotEqual(self.stamp(base), one)
+
+    def test_hash_follows_the_test_file_state_only(self):
+        base = self.s.git("rev-parse", "HEAD")
+        self.committed("a.test.ts", BASE_JS)
+        start = self.stamp(base)
+        self.assertEqual(self.stamp(base), start)
+        self.write("src/a.ts", "x\n")
+        self.assertEqual(self.stamp(base), start)
+        self.write("a.test.ts", BASE_JS.replace("toBe(0)", "toBe(5)"))
+        edited = self.stamp(base)
+        self.assertNotEqual(edited, start)
+        self.s.git("commit", "-q", "-a", "--amend", "--no-edit")
+        self.assertEqual(self.stamp(base), edited)
+        self.write("b.test.ts", TWO_TESTS)
+        self.assertNotEqual(self.stamp(base), edited)
 
     def test_usage_errors(self):
         for args in ((), (self.s.code,), ("", "HEAD"), (self.s.code, ""), (self.s.code, "HEAD", "x")):

@@ -2,7 +2,13 @@
 # Lists the test items a work tree adds or changes against a base, so the implementer's mutation record
 # can hold one row per item and review can check the record against the same list.
 # Usage: mutation-items.sh <checkout> <base>
-# Output: one line per item, `file:line kind text`, in diff order then untracked files, lines ascending.
+# Output: first an `at <sha> <hash>` line, then one line per item, `file:line kind text`, in diff order
+#   then untracked files, lines ascending.
+#   sha    HEAD of the work tree
+#   hash   16 hex digits over the final state of every test file that differs from the merge-base:
+#          the sorted (path, content) pairs, a deleted file as its path with a deletion marker. It does
+#          not depend on whether that state is committed, staged, or loose, and a non-test file never
+#          changes it, so a record built from an earlier run is stale when the hash differs.
 #   file   path from the work tree's top level
 #   line   new-side line number
 #   kind   test | row | assertion
@@ -15,7 +21,7 @@
 # A line the diff only moves or re-indents is not an item: an added line whose trimmed text equals a
 # removed line of the same file is dropped, one removed line pairing with one added line at most.
 # A line inside a Python triple-quoted string or a JS/TS template literal is not an item.
-# Prints nothing and exits 0 when the diff adds no item.
+# Prints only the `at` line and exits 0 when the diff adds no item.
 # Exits: 0 success; 1 <checkout> is not a git work tree, <base> does not resolve, <base> and HEAD have no
 # merge-base, or a git command failed (nothing on stdout); 2 usage, including an empty argument.
 set -euo pipefail
@@ -27,6 +33,7 @@ sha=$(git -C "$top" rev-parse --verify --quiet --end-of-options "$2^{commit}") |
 sha=$(git -C "$top" merge-base "$sha" HEAD) || { echo "mutation-items.sh: no merge-base of $2 and HEAD" >&2; exit 1; }
 
 exec python3 -I - "$top" "$sha" <<'PY'
+import hashlib
 import os
 import re
 import subprocess
@@ -192,6 +199,27 @@ for path in untracked:
     except OSError:
         sys.stderr.write("mutation-items.sh: skipped %s: unreadable\n" % path)
 
+
+
+def state_hash(paths):
+    digest = hashlib.sha256()
+    for path in sorted(p for p in paths if language(p) is not None):
+        try:
+            with open(os.path.join(top, path), "rb") as f:
+                body = hashlib.sha256(f.read()).hexdigest()
+        except FileNotFoundError:
+            body = "deleted"
+        except OSError:
+            sys.stderr.write("mutation-items.sh: cannot read %s\n" % path)
+            sys.exit(1)
+        digest.update(path.encode() + b"\0" + body.encode() + b"\n")
+    return digest.hexdigest()[:16]
+
+
+changed = [p for p in git("diff", "--name-only", "-z", "--no-color", "--no-ext-diff", "--no-renames",
+                          base).split("\0") if p]
+at_line = "at %s %s" % (git("rev-parse", "HEAD").strip(), state_hash(changed + untracked))
+
 out = []
 for path, (removed, added) in changes.items():
     lang = language(path)
@@ -208,6 +236,5 @@ for path, (removed, added) in changes.items():
     for number, text in unpaired(removed, added):
         if number in kinds:
             out.append("%s:%d %s %s" % (path, number, kinds[number], text))
-if out:
-    print("\n".join(out))
+print("\n".join([at_line] + out))
 PY

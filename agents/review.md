@@ -101,7 +101,14 @@ re-ran: a failing break in any of them matches an item, unless that item's test 
 was run against changed after it was recorded. Run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.sh
 <task checkout> <base>` on the range you review (the delta range in delta mode, where it covers the items
 the delta adds or changes and the newest implementer report must hold their rows) and check the records'
-tables against its output instead of walking the diff. An item the script prints with no row, a row
+tables against its output instead of walking the diff. Run it over the ticket's full range (the task
+base, also in delta mode, since the hash covers the whole range) and compare its `at` hash with the one
+quoted in the newest implementer report's Mutation checks; the newest report suffices because its hash
+covers the whole range, so it also vouches for the rows of earlier reports. A difference is one blocking
+`test` finding, "stale record", and the rows are not checked line by line. When an earlier
+acceptance-test report of the ticket exists, its commits changed test files after the implementer's
+record, so the hash cannot match: skip the hash comparison, raise no "stale record" finding, and keep the
+row-by-row check of the implementer's rows. Otherwise (equal hashes, or the comparison skipped), an item the script prints with no row, a row
 that is empty, or a row whose failing `file:line` is not the item's own (a setup error, a timeout,
 another row, or another assertion) is a blocking `test` finding. Run no mutation for this check.
 

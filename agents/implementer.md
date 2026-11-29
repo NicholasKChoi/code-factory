@@ -144,12 +144,17 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
   For a prose-only Bug: the scenario, the base prose quoted with its file and the base SHA, and the
   changed prose quoted; review files a `test` finding for a missing record or base prose that already
   gives the right behavior.
-- Mutation checks: a table with one row per item `mutation-items.sh` prints for the task (checkout
-  against the base, run after your last edit), plus a row for each case a test's name claims. Each row
-  carries the item `file:line`, the break (`file:line` and the change), the `file:line` of the assertion
-  that failed, and for a stated choice the alternative you substituted. The failing line must be the
-  item's own: a break that fails an earlier assertion, a setup error, a timeout, or another row leaves
-  the item's row empty, and an empty row is rewritten or deleted before you report, so no row is empty.
+- Mutation checks, under a `## Mutation checks` heading: quote the `at <sha> <hash>` line of the
+  `mutation-items.sh` run the table was built from, then a table with one row per item that run prints
+  for the task (checkout against the base), plus a row for each case a test's name claims. Before
+  handoff run `mutation-items.sh` again at the final tip; when its hash differs from the quoted one, a
+  test file changed since, so rebuild the table and re-run the breaks for every item whose line or text
+  changed. Each row carries the item `file:line`, the break (`file:line` and the change), for a stated
+  choice the alternative you substituted (a column before the last, or in the break cell), and last the
+  `file:line` of the assertion that failed. The failing line must be the item's own: a break that fails
+  an earlier assertion, a setup error, a timeout, or another row leaves the item's row without one. A
+  row's failing-line cell is never empty, `none`, or `gap`; such a row is rewritten or deleted before
+  you report, never handed off as a stated gap.
   Say the checks ran in the `mutate-<id>` scratch, give the `tree-record.sh` output (status listing and
   content hash) taken before and after and that the two match, and name the provisioning commands run in
   the scratch.
