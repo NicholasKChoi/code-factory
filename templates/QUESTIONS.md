@@ -32,8 +32,8 @@ drafts repro items. Write every item to these rules:
 - **Decided so far**: the research agent calls `scripts/decided.sh` for the item's `blocks` ids and
   puts at most 3 `Decided so far:` lines in the body, each what the owner already settled about the
   same ticket or milestone, in the owner's terms with no ids, picking only entries that bear on the
-  question. Nothing relevant, or `blocks` names no id: no lines, no call. A non-zero exit from the
-  script does not stop the draft.
+  question. Nothing relevant: no lines. `blocks` names no id: no call and no lines. A non-zero exit
+  from the script does not stop the draft.
 - **Answerable as is**: the owner never has to open a file. The research report is for later
   reading. At most three findings, each with its numbers; Discord cuts a message near 1900
   characters.
