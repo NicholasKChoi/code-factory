@@ -14,7 +14,8 @@
 # one is `pass`; any `fail`, `cancel`, or `skipping` entry fails the run; no entry or a `pending` one
 # keeps polling.
 # Exit 0: the watch passed and every required name is satisfied.
-# Exit 1: a required check failed, was cancelled or skipped, or its --json read failed (stderr names it).
+# Exit 1: a required check failed, was cancelled or skipped, or its --json read failed (stderr names it);
+#   the watch's own exit 1 (a check failed) also passes through as 1.
 # Exit 2: usage error; no gh call.
 # Exit 5: required-checks.sh could not read autoMerge.requiredChecks (its stderr says why); no gh call.
 # Exit 124: --bound reached; stderr names each required name still absent or pending.
