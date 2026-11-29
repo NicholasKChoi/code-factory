@@ -30,3 +30,4 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-183 | Allow rules single source | none | none | | standard | | | eng-183-allow-rules-single-source | d3296c27a8814ce5f51ebaacf15796142add25e1 | in_review | | 256 | tickets/ENG-183-allow-rules-single-source.md |
 | ENG-184 | Rebase above a hand-merged PR | none | none | | standard | | | eng-184-rebase-above-hand-merged-pr | 7d5c8ed72377e882510f305a288e2695293957a1 | in_review | 1 | 255 | tickets/ENG-184-rebase-above-hand-merged-pr.md |
 | ENG-185 | Standalone PR base check | none | none | | standard | | | eng-185-standalone-pr-base-check | 163485c005b3b6916cfbd19e638ef4447df119ca | in_review | | 254 | tickets/ENG-185-standalone-pr-base-check.md |
+| ENG-186 | Enforce the context cap with an Agent PreToolUse hook | none | none | | standard | | | | | draft | | | tickets/ENG-186-enforce-context-cap-with-agent-hook.md |
