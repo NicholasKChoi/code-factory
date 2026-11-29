@@ -85,6 +85,7 @@ kind: handoff
 blocks: ENG-175 (Board items carry Decided so far lines)
 options: A) Done | B) Not now
 recommendation: A: resolve, then the next pass re-checks
+thread: 1576458749038821396
 
 Base-behind rebase of PR #251 (ENG-175, board decided-so-far) hit a conflict in commands/init.md. Nothing was pushed.
 - Resolve by hand: rebase eng-175-board-decided-so-far onto origin/main in a terminal in the code repo and force-push with lease.
