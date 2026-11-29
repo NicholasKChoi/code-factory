@@ -70,6 +70,8 @@ class RequiredChecksTest(unittest.TestCase):
             ("nested flow item", repo_md("  requiredChecks: [[ci]]\n"), "[[ci]]"),
             ("map", repo_md("  requiredChecks: {ci: true}\n"), "{ci: true}"),
             ("block map item", repo_md("  requiredChecks:\n    name: ci\n"), "name: ci"),
+            ("block item at the key's indent", repo_md("  requiredChecks:\n  - ci\n"), "- ci"),
+            ("tab-indented block item", repo_md("  requiredChecks:\n\t- ci\n"), "- ci"),
             ("autoMerge with a value", HEAD + "autoMerge: {requiredChecks: [ci]}\n---\n", "autoMerge: {"),
             ("missing REPO.md", None, "REPO.md"),
         ]

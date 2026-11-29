@@ -8,7 +8,9 @@
 #   requiredChecks: [ci, "e2e / chrome"]    a flow list
 #   requiredChecks:                         a bare key, then more-indented `- <name>` lines up to the
 #     - ci                                  next line indented two spaces or less (comment-only lines
-#     - 'e2e / chrome'                      are skipped; a bare key with no items is the empty list)
+#     - 'e2e / chrome'                      are skipped; a bare key with no items is the empty list;
+#                                           a `- ` item indented two spaces or less, by spaces or a
+#                                           tab, is a config error)
 # An item is a plain word (no spaces, commas, quotes, colons, brackets, or braces) or a single- or
 # double-quoted non-empty string, which may hold spaces and commas. An absent key or absent `autoMerge`
 # block is the empty list.
@@ -80,6 +82,8 @@ def block(lines):
             continue
         indent = len(line) - len(line.lstrip(" "))
         if indent <= 2:
+            if line.lstrip().startswith("-"):
+                fail(line.strip())
             break
         text = strip_comment(line)
         if not text or text.startswith("#"):
