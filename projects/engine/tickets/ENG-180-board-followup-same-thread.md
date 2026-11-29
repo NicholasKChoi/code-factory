@@ -92,3 +92,45 @@ none
 
 - [x] bot/tests/test_sync.py:366 - Add `async def settled(self)` beside `answered`. It adds an item, reconciles, records `board.set_answer(b, qa, "net", "terminal")` through `board.update`, reconciles, and returns the id. Replace the repeated four-line setup at `:366-369`, `:379-382` and `:431-434` with `qa = await self.settled()`. Keep the answer "net" and change no assertion.
 - [x] bot/tests/test_sync.py:269 - Add `async def reused(self)` beside `answered`. It runs `qa = await self.answered()`, `qb = self.add("Net of what?", followup=qa)` and `await self.sync.reconcile()`, and returns `(qa, qb)`. Replace the repeated setup at `:269-271`, `:331-333`, `:338-340` and `:355-357` with `qa, qb = await self.reused()`. Change no assertion.
+
+## Rework 2 - 2026-11-28 (owner)
+
+Owner answered Q176 with Fix A (tech-lead blocker: a late tap on an old option button in a handed-over thread records the follow-up's answer for that letter).
+
+### Findings
+
+- bot/sync.py:225-232 and bot/discord_transport.py:157-172: `Sync.handle` resolves a press by thread only and maps the letter through the follow-up's options, so a tap on the earlier item's old button answers the wrong item or is silently lost.
+
+### Required fixes
+
+- [x] bot/discord_transport.py (`buttons()`, `on_interaction`) - put the question id in the button `custom_id` as `cfq:<Qid>:<letter>`, still accepting the old `cfq:<letter>` form (no id), and carry the id on the `Answer` the press produces.
+- [x] bot/sync.py (`Sync.handle`) - refuse a press whose question id is not the thread's current owner: record nothing and reply that the earlier item is closed and to tap an option on the current one (name both ids). A press with no id behaves as before.
+- [x] bot/tests/test_discord.py and bot/tests/test_sync.py - add a test that presses the earlier item's button after the thread is rebound to the follow-up and asserts the follow-up's answer is unchanged and the refusal reply is sent; add a test that the legacy `cfq:<letter>` id still answers the thread's current item.
+
+## Rework 3 - 2026-11-28 (review)
+
+### Findings
+
+- bot/tests/test_sync.py:283-461: about 40 items have no valid mutation record at the tip (commit e065efb rewrote `Sync.post` and `Sync.followed` after the implementer-5 record).
+- bot/sync.py:4: module docstring contradicts Rework 2's refusal.
+
+### Required fixes
+
+- [x] bot/tests/test_sync.py:283 - In a `mutate-ENG-180` scratch at the tip, re-run against the current `Sync.post` and `Sync.followed` (rewritten in e065efb after the implementer-5 record) the implementer-5 breaks for the items below. Breaks to re-run:
+  - `followed` returns None
+  - `followed` defaults to the newest thread
+  - `followed` requires the named item on the board
+  - skip `post_into`
+  - ignore the `post_into` result
+  - skip the board write
+  - skip the rebind
+  - the rebind keeps `settled`
+  - rebind before the board write
+  - the reuse path posts "<old> is closed."
+  - the new-thread path skips the mapping
+  - withdrawn notice always through `reply` / always through `close`
+  - drop the withdrawn notice
+
+  Items: test_sync.py:283 test, :285, :286, :287, :288, :290 test and both :292 rows, :301, :302, :333 rows "never posted"/"thread gone"/"unknown id", :340, :341, :343 test, :346, :359 test, :367, :374 test, :380, :383 test, :388, :391, :399, :403 row "same reconcile", :411, :412, :438 test, both :440 rows, :455, :457, :458. Record one row per item, with its current failing `file:line`, in the new implementer report.
+- [x] bot/sync.py:4 - (text) replace `each owner reply or button press becomes the item's answer through
+  board.set_answer.` with `each owner reply or button press becomes the answer of the item that owns its thread, through board.set_answer, except a press on a button an earlier item left in the thread, which is refused.`
