@@ -6,7 +6,7 @@
 - **Priority**: medium
 - **Risk**: high
 - **Invariants**: Merging stays gated; State upgrades are never skipped; Rules agree across agents; Plugin paths stay portable
-- **Unverified assumptions**: `gh pr checks <pr> --repo <repo> --json name,workflow,bucket` is available in the supported `gh` versions (the sandbox has 2.45.0) and prints one entry per check run and status context of the head, with `bucket` one of `pass`, `fail`, `pending`, `skipping`, `cancel` and `workflow` the Actions workflow name (empty for a status context); a workflow that has not started has no entry; `gh pr checks --json` still prints its JSON on stdout when it exits non-zero because a check failed or is pending; a head with no checks at all is reported by `--json` as an empty list or a no-checks error, not as a passing result; a re-run check may appear as more than one entry with the same name; `gh pr checks --watch --fail-fast` exits 0 once the checks present settle green, even when a configured workflow has not yet started
+- **Unverified assumptions**: `gh pr checks <pr> --repo <repo> --json name,workflow,bucket` is available in the supported `gh` versions (the sandbox has 2.45.0) and prints one entry per check run and status context of the head, with `bucket` one of `pass`, `fail`, `pending`, `skipping`, `cancel` and `workflow` the Actions workflow name (empty for a status context); a workflow that has not started has no entry; `gh pr checks --json` still prints its JSON on stdout when it exits non-zero because a check failed or is pending; a head with no checks at all is reported by `--json` as an empty list or a no-checks error, not as a passing result; a re-run check may appear as more than one entry with the same name; `gh pr checks --watch --fail-fast` exits 0 once the checks present settle green, even when a configured workflow has not yet started; `gh pr checks` (with `--watch`, and with `--json` when it prints no JSON) reports a head with no checks by a stderr message containing `no checks reported` (gh 2.45: `no checks reported on the '<branch>' branch`), which `ci-wait.sh` matches to tell "no checks yet" from a failure
 - **LOC estimate**: 220 (new scripts/required-checks.sh parse ~50; scripts/ci-wait.sh options, required-name polling and bound ~60; scripts/checks-evidence.sh factory derivation, shortcut rule and pass-through ~20; scripts/run-pass.py call and config-exit item ~10; the new migration ~45; template field and prose callers)
 - **Depends on**: none
 - **On merge**: none
@@ -83,3 +83,13 @@ none
 - Underspecified: a hardcoded migration number colliding with ENG-180, existing tests pinning `stateVersion`, the bucket and duplicate rules, the list parse and its pass-through living in prose, no ceiling on the interactive babysit wait, the `--require` argument position, and the stale `run-pass.py` docstring.
 - Changed: the list is no longer passed as `--require` arguments; a new `required-checks.sh` parses REPO.md, `ci-wait.sh` takes a required `--factory` and an optional `--bound`, `checks-evidence.sh` derives the factory from the project dir, a malformed value is a config exit (fail closed), and the migration is numbered at implementation time; every criterion but the last is new or rewritten.
 - No branch work exists yet; nothing to keep.
+
+## Rework 1 - 2026-11-28 (review)
+
+### Findings
+
+- scripts/required-checks.sh:82: a bare `requiredChecks:` key followed by a list item at the key's own indent, or a tab-indented item, reads as the empty list (exit 0), so the required check is never enforced.
+
+### Required fixes
+
+- [x] scripts/required-checks.sh:82 - In `block()`, when the line that ends the block (non-blank, indent at most 2) starts with `-` after `lstrip()`, call `fail(line.strip())` instead of `break`, so a block item at the key's indent or a tab-indented item exits 5 instead of reading as the empty list. Update the header at lines 9-11 to say a `- ` item indented two spaces or less is a config error. In `tests/acceptance/test_required_checks.py` `test_malformed_values_exit_the_config_code`, add rows `("block item at the key's indent", repo_md("  requiredChecks:\n  - ci\n"), "- ci")` and `("tab-indented block item", repo_md("  requiredChecks:\n\t- ci\n"), "- ci")`. Record the break (revert to a plain `break`) in the mutation table.

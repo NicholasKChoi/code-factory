@@ -64,16 +64,4 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q175
-
-## Q173: Rebase PR #239 (ENG-172) by hand: conflicts with main in init.md
-kind: handoff
-blocks: ENG-172 (Parallelize the retro gather in a script)
-options: A) Done | B) Not now
-recommendation: A: nothing else proceeds on this PR until rebased
-thread: 1576384373517721663
-
-PR #239 (ENG-172, retro gather script) conflicts with main in commands/init.md; rebase.sh could not resolve it. Same shape as Q172.
-- run in the code repo: git rebase origin/main on eng-172-retro-gather-script, resolve init.md, force-push
-
-### Answer
+next: Q176

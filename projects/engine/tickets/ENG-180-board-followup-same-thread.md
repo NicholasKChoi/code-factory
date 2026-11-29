@@ -6,7 +6,7 @@
 - **Priority**: medium
 - **Risk**: high
 - **Invariants**: State upgrades are never skipped (the board format gains a field); No owner answer is lost (bot/** paths; replies in a reused thread must still reach the right item); Rules agree across agents (manage.md and the template state the same field rule); Merging stays gated and Plugin paths stay portable (manage.md is edited; the added line touches neither)
-- **Unverified assumptions**: a message sent to an archived public Discord thread by the bot reopens it, or `edit(archived=False)` on it succeeds, so a follow-up can be posted into a thread the bot already archived; a thread the bot archived earlier is still fetchable by `fetch_channel` until it is deleted
+- **Unverified assumptions**: a message sent to an archived public Discord thread by the bot reopens it, or `edit(archived=False)` on it succeeds, so a follow-up can be posted into a thread the bot already archived; a thread the bot archived earlier is still fetchable by `fetch_channel` until it is deleted; a fetched `discord.Thread` reports `archived` (faked by `FakeThread.archived` in `bot/tests/test_discord.py`), and `fetch_channel` raises `discord.NotFound` for a thread deleted outside the bot, so the follow-up falls back to a new thread (faked by `FakeClient.fetch_channel`)
 - **LOC estimate**: 190 (bot/sync.py thread ownership, reuse path, and withdrawn branch ~80, bot/discord_transport.py in-thread post ~20, bot/fake.py ~10, bot/board.py field validation ~10, migration ~45, template and prose lines)
 - **Depends on**: none
 - **On merge**: none
@@ -80,3 +80,15 @@ none
 - Underspecified: the migration number (collides with a sibling ticket), the manager's add/delete order, which item owns a thread several live items carry (settle, restart mapping, two follow-ups of one item), the withdrawn branch and crash windows on the reuse path, and one manage.md statement of the close rule.
 - Changed: Scope states a thread-ownership rule resolved from the board before posting, the reuse path's order of operations and withdrawn and crash behavior, add-before-delete in manage.md, the manage.md close clause, and a migration numbered at implementation time; criteria 2, 8 to 11, 13 and 14 are new or rewritten.
 - Branch work: none exists yet.
+
+## Rework 1 - 2026-11-28 (review)
+
+### Findings
+
+- bot/tests/test_sync.py:366, :379, :431 repeat the same four-line settled setup.
+- bot/tests/test_sync.py:269, :331, :338, :355 repeat the same three-line follow-up setup.
+
+### Required fixes
+
+- [x] bot/tests/test_sync.py:366 - Add `async def settled(self)` beside `answered`. It adds an item, reconciles, records `board.set_answer(b, qa, "net", "terminal")` through `board.update`, reconciles, and returns the id. Replace the repeated four-line setup at `:366-369`, `:379-382` and `:431-434` with `qa = await self.settled()`. Keep the answer "net" and change no assertion.
+- [x] bot/tests/test_sync.py:269 - Add `async def reused(self)` beside `answered`. It runs `qa = await self.answered()`, `qb = self.add("Net of what?", followup=qa)` and `await self.sync.reconcile()`, and returns `(qa, qb)`. Replace the repeated setup at `:269-271`, `:331-333`, `:338-340` and `:355-357` with `qa, qb = await self.reused()`. Change no assertion.
