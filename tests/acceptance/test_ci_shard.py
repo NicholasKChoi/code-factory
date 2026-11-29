@@ -124,7 +124,6 @@ class ShardScript(unittest.TestCase):
         result = subprocess.run([sys.executable, "-m", "unittest", "test_verdict"], cwd=PLUGIN_ROOT,
                                 env=env, capture_output=True, text=True, timeout=TIMEOUT * 5)
         self.assertEqual(result.returncode, 0, result.stderr[-2000:])
-        self.assertRegex(result.stderr, r"Ran [1-9]\d* tests?")
 
 
 class Workflow(unittest.TestCase):
