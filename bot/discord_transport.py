@@ -10,7 +10,7 @@ import discord
 
 from sync import Answer, options
 
-BUTTON = "cfq:"  # custom_id prefix; the option letter follows
+BUTTON = "cfq:"  # custom_id prefix; "<question id>:<option letter>" follows
 TEXT_MAX = 1900  # Discord caps a message at 2000 characters
 FILE_MAX = 8 * 1024 * 1024  # larger attachments are noted, not saved
 log = logging.getLogger("code-factory-bot")
@@ -47,7 +47,8 @@ def buttons(item):
     rec = item.fields.get("recommendation", "")[:1]
     for k, v in options(item)[:25]:
         style = discord.ButtonStyle.primary if k == rec else discord.ButtonStyle.secondary
-        view.add_item(discord.ui.Button(label=f"{k}) {v}"[:80], style=style, custom_id=BUTTON + k))
+        view.add_item(discord.ui.Button(label=f"{k}) {v}"[:80], style=style,
+                                        custom_id=f"{BUTTON}{item.id}:{k}"))
     return view
 
 
@@ -167,6 +168,7 @@ class Router:
             await interaction.response.defer()
         except discord.NotFound:  # expired: Discord shows "didn't respond", but the answer still counts
             log.warning("button press expired before it was acknowledged; recording it anyway")
+        question, _, letter = cid[len(BUTTON):].rpartition(":")  # older buttons carry no id
         if sync := self.owner_of(str(interaction.channel.id)):
             await sync.handle(Answer(str(interaction.channel.id), "", str(interaction.user.id),
-                                     option=cid[len(BUTTON):]))
+                                     option=letter, question=question or None))

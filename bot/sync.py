@@ -33,6 +33,7 @@ class Answer:
     text: str
     author: str
     option: str | None = None  # option letter when the owner pressed a button
+    question: str | None = None  # item id a pressed button carries; None on buttons without one
     files: list = field(default_factory=list)  # (filename, bytes) the owner attached
 
 
@@ -225,6 +226,10 @@ class Sync:
             qid = self.threads.get(answer.thread)
             if qid is None:
                 await self.transport.reply(answer.thread, "This thread has no open question.")
+                return
+            if answer.question and answer.question != qid:  # a button left from an earlier item
+                await self.transport.reply(
+                    answer.thread, f"{answer.question} is closed; tap an option on {qid} instead.")
                 return
             text = answer.text
             item = self.read().get(qid)

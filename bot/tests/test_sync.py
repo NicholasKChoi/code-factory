@@ -266,10 +266,10 @@ class SyncTest(unittest.IsolatedAsyncioTestCase):
         await self.sync.reconcile()
         return qa
 
-    async def reused(self):
+    async def reused(self, **fields):
         """An answered item and its follow-up, reconciled into the same thread."""
         qa = await self.answered()
-        qb = self.add("Net of what?", followup=qa)
+        qb = self.add("Net of what?", followup=qa, **fields)
         await self.sync.reconcile()
         return qa, qb
 
@@ -344,6 +344,17 @@ class SyncTest(unittest.IsolatedAsyncioTestCase):
         qa, qb = await self.reused()
         await self.sync.handle(Answer("1001", "of tax", "owner"))
         self.assertEqual((self.item(qa).answer, self.item(qb).answer), ("net", "of tax"))
+
+    async def test_press_on_the_followed_items_button_is_refused(self):
+        qa, qb = await self.reused(options="A) of tax | B) of fees")
+        await self.sync.handle(Answer("1001", "", "owner", option="A", question=qa))
+        self.assertEqual(self.t.replies[-1], ("1001", f"{qa} is closed; tap an option on {qb} instead."))
+        self.assertEqual((self.item(qa).answer, self.item(qb).answer, self.notified), ("net", "", [qa]))
+
+    async def test_press_without_a_question_id_answers_the_threads_current_item(self):
+        qa, qb = await self.reused(options="A) of tax | B) of fees")
+        await self.sync.handle(Answer("1001", "", "owner", option="B"))
+        self.assertEqual((self.item(qa).answer, self.item(qb).answer), ("net", "B) of fees"))
 
     async def test_last_followup_in_a_chain_closes_the_thread_once(self):
         qa, qb = await self.reused()
