@@ -143,17 +143,21 @@ def write_alive(boards):
         raise
 
 
+def request_field(text, name):
+    """The stripped value of the name= line of a drive request, or an empty string."""
+    fields = dict(line.partition("=")[::2] for line in text.splitlines())
+    return fields.get(name, "").strip()
+
+
 def request_source(text):
     """The source= value of a drive request, or unknown, for the log line."""
-    fields = dict(line.partition("=")[::2] for line in text.splitlines())
-    return fields.get("source", "").strip() or "unknown"
+    return request_field(text, "source") or "unknown"
 
 
 def request_lean(text):
     """Whether a drive request asks for a --lean drive (a lean=yes line, which drive-loop.sh --lean
     writes)."""
-    fields = dict(line.partition("=")[::2] for line in text.splitlines())
-    return fields.get("lean", "").strip() == "yes"
+    return request_field(text, "lean") == "yes"
 
 
 async def lock_sh(*args):
