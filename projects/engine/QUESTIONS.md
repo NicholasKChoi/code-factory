@@ -64,7 +64,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q177
+next: Q178
 
 ## Q176: ENG-180: fix late-button mis-answer before PR?
 kind: handoff
@@ -77,5 +77,17 @@ thread: 1576458499007844446
 ENG-180's PR was not opened: tech-lead found a late tap on an old option button in a handed-over thread records the follow-up's answer for that letter (bot/sync.py:225-232, bot/discord_transport.py:157-172).
 - Fix A: put the question id in the button id and refuse a press for an item that no longer owns the thread
 - Fix B: remove the old buttons when the thread passes to the follow-up
+
+### Answer
+
+## Q177: ENG-175 #251: rebase conflict in commands/init.md
+kind: handoff
+blocks: ENG-175 (Board items carry Decided so far lines)
+options: A) Done | B) Not now
+recommendation: A: resolve, then the next pass re-checks
+
+Base-behind rebase of PR #251 (ENG-175, board decided-so-far) hit a conflict in commands/init.md. Nothing was pushed.
+- Resolve by hand: rebase eng-175-board-decided-so-far onto origin/main in a terminal in the code repo and force-push with lease.
+- Waits on this: #251 only; other work proceeds.
 
 ### Answer
