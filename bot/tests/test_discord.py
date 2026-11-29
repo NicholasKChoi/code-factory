@@ -4,6 +4,7 @@ import functools
 import inspect
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -33,6 +34,9 @@ setUpModule = isolate
 TEMPLATE = os.path.join(os.path.dirname(__file__), "..", "..", "templates", "QUESTIONS.md")
 GRAPH_TEMPLATE = os.path.join(os.path.dirname(__file__), "..", "..", "templates", "TASK-GRAPH.md")
 CONTROL = os.path.join(os.path.dirname(__file__), "..", "..", "scripts", "control.py")
+LOCK_SH = os.path.join(os.path.dirname(__file__), "..", "..", "scripts", "lock.sh")
+INTERACTIVE = {"CLAUDE_CODE_SESSION_ID": "bob"}
+LOOP_HOLDER = {"CODE_FACTORY_LOCK_OWNER": "drive-x"}
 CHANNEL, OWNER, ME = 500, "42", 7
 
 
@@ -759,6 +763,106 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(self.started(), [project])
                 with open(intake.alive_path()) as f:
                     self.assertEqual(f.read(), os.path.realpath(os.path.dirname(a)) + "\n")
+
+    def lock(self, *args, holder):
+        """Runs lock.sh in the test's state dir as holder (an owner env)."""
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("CODE_FACTORY_LOCK_OWNER", "CLAUDE_CODE_SESSION_ID", "CODE_FACTORY_DRIVE_PASS")}
+        done = subprocess.run(["bash", LOCK_SH, *args], env={**env, **holder}, capture_output=True,
+                              text=True, timeout=30)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    @staticmethod
+    def yield_path(project):
+        return intake.drive_request_path(project).removesuffix(".request") + ".yield"
+
+    def unblock(self, project, how, holder):
+        if how == "release":
+            self.lock("release", project, holder=holder)
+        elif how == "lapse":
+            path = os.path.join(intake.state_dir(), os.path.basename(
+                intake.drive_request_path(project)).replace("drive-", "manager-").replace(".request", ".json"))
+            with open(path) as f:
+                record = json.load(f)
+            record["renewedEpoch"] = 0
+            with open(path, "w") as f:
+                json.dump(record, f)
+        else:
+            os.remove(self.yield_path(project))
+
+    async def test_a_request_waits_while_an_interactive_manager_holds_or_waits_for_the_lock(self):
+        # name, manager lock holder (None: free), live yield request, what ends the wait (None: no wait)
+        for name, holder, waiting, how in [
+            ("interactive holder that releases", INTERACTIVE, False, "release"),
+            ("interactive holder whose lease lapses", INTERACTIVE, False, "lapse"),
+            ("yield request with the lock free", None, True, "yield ends"),
+            ("yield request with a drive-loop holder", LOOP_HOLDER, True, "yield ends"),
+            ("drive-loop holder without a yield request", LOOP_HOLDER, False, None),
+        ]:
+            with self.subTest(name):
+                b = self.board(name.replace(" ", "-"))
+                project = os.path.dirname(b)
+                if holder:
+                    self.lock("acquire", project, "retro", holder=holder)
+                if waiting:
+                    open(self.yield_path(project), "w").close()
+                path = self.request(b)
+                self.starts.clear()
+                with self.assertNoLogs("code-factory-bot", "WARNING"):
+                    await self.run_loop([b], sweeps=3)
+                    if how:
+                        self.assertEqual(self.starts, [])
+                        self.assertTrue(os.path.isfile(path))
+                        self.unblock(project, how, holder)
+                        await self.after(self.sweeps + 2)
+                self.assertEqual(self.started(), [project])
+                self.assertFalse(os.path.lexists(path))
+
+    async def test_a_failed_lock_read_does_not_hold_the_request_back(self):
+        # name, lock.sh status stdout and exit, lock.sh yield-requested exit
+        for name, out, status_rc, yield_rc in [
+            ("status exits 1", "", 1, 3),
+            ("status prints a line that is not JSON", "HELD interactive\n", 0, 3),
+            ("status prints JSON that is not a lock record", "[1]\n", 0, 3),
+            ("yield-requested exits 2", "", 0, 2),
+        ]:
+            with self.subTest(name):
+                stub = os.path.join(self.dir, "lock-stub.sh")
+                with open(stub, "w") as f:
+                    f.write(f'case $1 in\n  status) printf %s {shlex.quote(out)}; exit {status_rc} ;;\n'
+                            f'  yield-requested) exit {yield_rc} ;;\nesac\nexit 99\n')
+                b = self.board(f"f{status_rc}{yield_rc}{len(out)}")
+                path = self.request(b)
+                self.starts.clear()
+                with mock.patch.object(run, "LOCK", stub), self.assertLogs("code-factory-bot", "WARNING"):
+                    await self.run_loop([b], sweeps=2)
+                    await self.stop_loop()
+                self.assertEqual(self.started(), [os.path.dirname(b)])
+                self.assertFalse(os.path.lexists(path))
+
+    async def test_the_drive_resumes_once_the_interactive_holder_releases(self):
+        """The bot half of the bot-to-loop chain, joined to the loop half (DeferredDriveTest in
+        tests/acceptance/test_drive_loop.py) at the request path: the stub start stands in for the
+        loop's exit at a held interactive lock, which leaves the request at that path again."""
+        b = self.board("chain")
+        project = os.path.dirname(b)
+        path = self.request(b)
+        starts = []
+
+        async def loop_meets_the_holder(project, why, *flags):
+            starts.append(project)
+            if len(starts) == 1:
+                self.lock("acquire", project, "retro", holder=INTERACTIVE)
+                self.request(b, "at=2026-11-18T17:02:11-0800\nsource=drive-loop\n")
+        with mock.patch.object(run, "start_drive", loop_meets_the_holder):
+            await self.run_loop([b], sweeps=4)
+            self.assertEqual(starts, [project])
+            self.assertTrue(os.path.isfile(path))
+            self.lock("release", project, holder=INTERACTIVE)
+            await self.after(self.sweeps + 2)
+            await self.stop_loop()
+        self.assertEqual(starts, [project, project])
+        self.assertFalse(os.path.lexists(path))
 
     def test_write_alive_lists_resolved_dirs_atomically_and_control_sees_them(self):
         a, b = self.board("a"), self.board("b")
