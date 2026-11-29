@@ -310,3 +310,11 @@ none
 - Underspecified (spec-gate 8): the `ci`/`auto-merge` liveness check, the `state` routing on row status, and the `done` timing had only reviewer-read manage.md criteria on a `high` ticket, so no test failed when the decision broke.
 - Changed: new read-only `driver-handoff.py route <PROJECT_DIR> <key> [<pr state>]` prints `route:`, `relaunch:`, or `retire:` per line, with table tests for the state and liveness cases and its exits; manage.md calls it after `gh pr view` instead of stating the checks; the `done` ordering is named as prose, bounded by the `route` retire and `done` idempotence tests; a live `ci` line re-runs the CI wait; a reused-key `done` test and header sentence are added.
 - Branch work at f98572e stands (`list`, `done`, their tests, allow lists, guide, template, Rework in place, Mode `drive`/`status`); the rework adds `route` and its tests and rewrites manage.md Driver handoff per Re-spec 3 and 4.
+
+## Rework 1 - 2026-11-28 (review)
+
+Findings: review-12 at tip 0fc8d6f: `tests/acceptance/test_driver_handoff.py:130-132` lost the no-file `done` absence assertion (criterion 3 unchanged).
+
+### Required fixes
+
+- [x] tests/acceptance/test_driver_handoff.py:132 - After `self.assertEqual(done.returncode, 1)`, add `self.assertFalse(os.path.exists(self.path))`, so the no-file `done` case checks that the file stays absent, as criterion 3 requires. Mutation-check it with `scripts/driver-handoff.py:200` changed to create the file (`open(path, "a").close()`) before `return 1`, and record that row in the implementer report.

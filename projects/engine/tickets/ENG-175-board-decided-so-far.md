@@ -74,3 +74,12 @@ none
 - Underspecified: the design source named `## Owner decisions`, which holds still-open choices; the docs sites named a guide statement that does not exist; the `board.py` import path, the glossed `blocks` tokenization, and an item with no `blocks` ids were left to guess.
 - Changed: the design source is `## Defaults` with a stated entry rule and Owner decisions excluded (criteria 1-2, Diagram); Scope Docs names the guide's research row, Discord section, and the prose under Files behind the boxes, with README unchanged (criterion 8); Scope states the `../bot` import and the comma-then-first-token rule (criterion 3) and the skip on empty `blocks` (criterion 7).
 - No branch work exists yet; nothing to keep or discard.
+
+## Rework 1 - 2026-11-28 (review)
+
+Findings: review-6 at tip 2bf8241: the implementer's mutation record does not match `mutation-items.sh`; `templates/QUESTIONS.md:35` contradicts `agents/research.md` (criterion 7).
+
+### Required fixes
+
+- [ ] tests/acceptance/test_decided.py:83 - Re-run the mutation breaks against the final test file and record one row per item that `mutation-items.sh` prints, each with the item's own failing line: 83; 104 (ARCHIVE.md not read fails here, not at 105); 112 rows `ENG-3` (missing design file exits 1, which fails 83 inside the row), `ENG-99` and `backlog` (when no row matches, `milestone_of` returns the last data row's milestone, ARCHIVE's `M1`: `[]` becomes 3 design lines at 113); 127 (raw glossed value; only first comma part); 135/136 every row including `()` (drop the `$# -ge 2` check: exit 1, not 2); 142 and 143. Rewrite or delete any row no break fails, keeping one none, one unknown-id and one missing-file case for criterion 2.
+- [ ] templates/QUESTIONS.md:35 - (text) Replace "Nothing relevant, or `blocks` names no id: no lines, no call. A non-zero exit from the script does not stop the draft." with "Nothing relevant: no lines. `blocks` names no id: no call and no lines. A non-zero exit from the script does not stop the draft."
