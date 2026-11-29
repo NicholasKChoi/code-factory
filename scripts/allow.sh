@@ -5,7 +5,7 @@
 # Usage: allow.sh [--with-run] [--with-prs] [--with-merge] [--with-network] [--user] [repo-dir]
 #   Always allowed: the plugin's bookkeeping scripts (graph, locate, ci-wait, checks-evidence,
 #   merge-message, stale-body, pr-comments, lock, checkout, ticket-lint, ticket-deps, control, serve stop and
-#   status, next, fold-knowledge, discovery, simplify-proof, tree-record, mutation-items, batch-risk, question-bot start, pull-main,
+#   status, next, fold-knowledge, discovery, decided, simplify-proof, tree-record, mutation-items, batch-risk, question-bot start, pull-main,
 #   pass-context, code-repo, babysit-start, drive-cost, verdict, run-pass, retro-gather, driver-handoff, and the auto-upgrade's read-only state-version and upgrade-plan) and
 #   Read/Write/Edit inside the factory state dir.
 #   --with-run also allows run.sh and serve.sh start, which run any command string they are given:
@@ -63,6 +63,7 @@ rules=(
   "Bash(bash $scripts/next.sh *)"
   "Bash(bash $scripts/fold-knowledge.sh *)"
   "Bash(bash $scripts/discovery.sh *)"
+  "Bash(bash $scripts/decided.sh *)"
   "Bash(bash $scripts/simplify-proof.sh *)"
   "Bash(bash $scripts/tree-record.sh *)"
   "Bash(bash $scripts/mutation-items.sh *)"

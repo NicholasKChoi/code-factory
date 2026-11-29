@@ -35,7 +35,7 @@ across `<code repo>/.claude/settings.local.json` and `~/.claude/settings.json`; 
 current rule: the exact `permissions.allow` entry `allow.sh` would write for the script now, with the
 current `${CLAUDE_PLUGIN_ROOT}` resolved. An entry for the same script name under another path (an older
 install or plugin location) is reported missing. Always look up
-`next.sh`, `pull-main.sh`, `fold-knowledge.sh`, `discovery.sh`, `simplify-proof.sh`, `batch-risk.sh`, `pass-context.sh`, `code-repo.sh`, `babysit-start.sh`, `drive-cost.py`, `verdict.py`, `run-pass.py`, `retro-gather.sh`, `driver-handoff.py`, `question-bot.sh start` (the current rule is
+`next.sh`, `pull-main.sh`, `fold-knowledge.sh`, `discovery.sh`, `decided.sh`, `simplify-proof.sh`, `batch-risk.sh`, `pass-context.sh`, `code-repo.sh`, `babysit-start.sh`, `drive-cost.py`, `verdict.py`, `run-pass.py`, `retro-gather.sh`, `driver-handoff.py`, `question-bot.sh start` (the current rule is
 the `start` entry; an entry for `question-bot.sh stop` or any other form does not count, since
 only `start` is allowed), `stale-body.sh`, `pr.sh`, `push.sh`, and `rebase.sh`. When `REPO.md` `autoMerge.maxMergeRisk` is set, also look up
 rules for `merge.sh`, `checks-evidence.sh`, and `merge-message.sh`; when `maxMergeRisk` is empty but `babysit` is
@@ -44,7 +44,7 @@ true, look up `checks-evidence.sh` alone (babysit's drive-pass CI wait calls it)
 command for all of them, for the owner to run in a normal shell or with `! `:
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh" [--with-prs] [--with-merge] [--user] "$(git rev-parse --show-toplevel)"`
 The flags are the union of what the missing rules need, each at most once: none for `next.sh`,
-`pull-main.sh`, `fold-knowledge.sh`, `discovery.sh`, `simplify-proof.sh`, `batch-risk.sh`, `pass-context.sh`, `code-repo.sh`, `babysit-start.sh`, `drive-cost.py`, `verdict.py`, `run-pass.py`, `retro-gather.sh`, `driver-handoff.py`, `question-bot.sh start`, `stale-body.sh`, `checks-evidence.sh`, or `merge-message.sh` (`allow.sh`
+`pull-main.sh`, `fold-knowledge.sh`, `discovery.sh`, `decided.sh`, `simplify-proof.sh`, `batch-risk.sh`, `pass-context.sh`, `code-repo.sh`, `babysit-start.sh`, `drive-cost.py`, `verdict.py`, `run-pass.py`, `retro-gather.sh`, `driver-handoff.py`, `question-bot.sh start`, `stale-body.sh`, `checks-evidence.sh`, or `merge-message.sh` (`allow.sh`
 grants these without a flag); `--with-prs` when `push.sh`, `pr.sh`, or `rebase.sh` is missing; `--with-prs --with-merge` when
 the `merge.sh` rule is missing. So a gap of only `checks-evidence.sh` or `merge-message.sh` prints plain `allow.sh`.
 `[--user]` stays as shown (init.md Permissions explains the scope and flags and recommends
@@ -55,7 +55,7 @@ What each missing rule costs: without the `merge.sh` rule every auto-merge in a 
 without the `checks-evidence.sh` rule the auto-merge's checks-evidence call and babysit's drive-pass CI wait are denied; without the
 `merge-message.sh` rule the auto-merge's preparation call is denied; without the
 `next.sh`, `fold-knowledge.sh`, `discovery.sh`, or `question-bot.sh start` rule the drive pass's call
-to that script is denied; without the `simplify-proof.sh` rule the batch gate's proof-check call
+to that script is denied; without the `decided.sh` rule the research agent's call is denied and its board items carry no `Decided so far` lines; without the `simplify-proof.sh` rule the batch gate's proof-check call
 is denied; without the `batch-risk.sh` rule the batch gate's risk call is denied and the gate treats
 every member as `high` (manage.md Batch gate); without the `push.sh` rule the push of a task branch is denied; without the `pr.sh` rule
 tech-lead cannot open a PR or set its body; without the `rebase.sh` rule the manager's stack rebase and its rebase of a standalone PR behind the base are denied; without the `stale-body.sh` rule every stale-body check is denied; without the `pull-main.sh` rule the reconcile's

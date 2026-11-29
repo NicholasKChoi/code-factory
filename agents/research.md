@@ -49,6 +49,15 @@ most about 6 like entries. Translate the source's ids and code names into what t
 pays. Then reread each draft as the owner would: on a phone, never having seen the repo. If they
 could not tap an answer without opening a file, rewrite it.
 
+For each drafted item, call `bash "${CLAUDE_PLUGIN_ROOT}/scripts/decided.sh" "$PROJECT_DIR" <the item's blocks ids>`
+as a bare call in its own Bash call. It prints what the owner already decided about those tickets or
+milestones (`source`, `scope`, `text` per line). Put at most 3 `Decided so far:` lines in the item's
+body, choosing the entries that bear on this question, each a plain-language sentence in the owner's
+terms with no ids. An item whose output holds nothing relevant gets none. An item whose `blocks` names
+no id skips the call and gets none. On a non-zero exit, draft the item without them and name the exit
+in your report. The call runs at every depth, `frame` included, and does not count against the
+depth's tool-call budget.
+
 When a drafted item (body, options, or recommendation) cites a line or range of a file in the code
 repo, write the citation as a bare URL the owner can tap, not Markdown link syntax (the board text
 does not promise to render it): `https://<REPO.md host>/<REPO.md repo>/blob/<full commit sha>/<path>#L<line>`
