@@ -2,7 +2,7 @@ import os
 import shlex
 import stat
 
-from test_merge_message import REPO, MergeMessageCase
+from test_merge_message import GRAPH_HEADER, REPO, MergeMessageCase
 
 SHA = "c" * 40
 
@@ -76,6 +76,47 @@ class CreateTest(PrCase):
         self.gh(code=1)
         done = self.s.run(self.script, "create", REPO, self.s.project, "main", "eng-1", "ENG-1")
         self.assertEqual((done.returncode, done.stdout.strip()), (1, "failed: gh pr create: boom"))
+
+    def rows(self, *specs):
+        """specs: (id, milestone, branch); a ticket file per id, rows written in order."""
+        with open(os.path.join(self.s.project, "TASK-GRAPH.md"), "w") as f:
+            f.write("# Task graph\n\n" + GRAPH_HEADER)
+            for tid, milestone, branch in specs:
+                rel = f"tickets/{tid}.md"
+                with open(os.path.join(self.s.project, rel), "w") as t:
+                    t.write(f"# {tid}: t\n\n- **Type**: Bug\n")
+                f.write(f"| {tid} | x | {milestone} | | commands | standard | | | {branch} | | "
+                        f"in_review | 0 | | {rel} |\n")
+
+    def create(self, base, *ids):
+        return self.s.run(self.script, "create", REPO, self.s.project, base, "eng-9", *ids)
+
+    def test_standalone_pr_on_another_rows_branch_is_refused(self):
+        self.rows(("ENG-1", "none", "eng-1"), ("ENG-2", "none", "eng-2"))
+        self.gh()
+        done = self.create("eng-1", "ENG-2")
+        self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+        self.assertIn("eng-1", done.stderr)
+        self.assertEqual(self.gh_calls(), [])
+
+    def test_batch_with_one_standalone_id_refuses_the_stacked_base(self):
+        self.rows(("ENG-1", "M1", "eng-1"), ("ENG-2", "M1", "eng-2"), ("ENG-3", "none", "eng-3"))
+        self.gh()
+        done = self.create("eng-1", "ENG-2", "ENG-3")
+        self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+        self.assertIn("eng-1", done.stderr)
+        self.assertEqual(self.gh_calls(), [])
+
+    def test_base_branch_and_milestone_ids_still_open(self):
+        self.rows(("ENG-1", "M1", "eng-1"), ("ENG-2", "M1", "eng-2"), ("ENG-3", "none", "eng-3"))
+        self.gh()
+        for case, base, ids in (("standalone on the base branch", "main", ("ENG-3",)),
+                                ("milestone on a dependency branch", "eng-1", ("ENG-2",))):
+            with self.subTest(case=case):
+                done = self.create(base, *ids)
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                self.assertEqual(self.args()[-1][self.args()[-1].index("--base") + 1], base)
+        self.assertEqual(len(self.args()), 2)
 
 
 class BodyTest(PrCase):

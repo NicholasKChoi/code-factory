@@ -1670,7 +1670,8 @@ help either.
    Then exactly one `code-factory:tech-lead` with the batch as `<first id>-<last id>` (its
    scratch is `tech-lead-<first id>-<last id>`), the task-to-branch-to-base list with each task
    marked new or update (an update with its PR number) and each base-only branch below them marked
-   `**base** (open PR #<n>, not pushed)`, and each batch member's risk. Launch it on the step 1
+   `**base** (open PR #<n>, not pushed)`, and each batch member's risk. A standalone task's base
+   entry is `baseBranch`, never another task's branch; `pr.sh create` refuses a stacked one. Launch it on the step 1
    `tech-lead:` model, after any `REPO.md` `models` override (it runs its reduced check when every
    member is `low`). The word and each PR's head come from the report's verdict block: one
    `pr: <task id> <number> <head sha> new|update` line per PR it pushed. The branches it pushed

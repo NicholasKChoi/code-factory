@@ -14,7 +14,9 @@
 #   order on a tie): its `# <id>: <title>` heading with the id and colon removed. The title carries
 #   no ticket id, milestone id, or `#<n>` beyond what the ticket title itself says.
 # create: `gh pr create --draft --base <base> --head <branch> --title <title> --body ""` and prints
-#   `created #<n> <url>`.
+#   `created #<n> <url>`. A standalone PR (any given id has milestone `none`) bases on the base branch:
+#   when <base> equals the `branch` cell of any graph row, it prints a stderr message naming <base>
+#   and exits 2 with no gh call. A milestone id with any base is not checked.
 # body: `gh api -X PATCH repos/<owner>/<repo>/pulls/<pr> -F body=@<body-file>`, plus
 #   `-f title=<title>` (a raw string field) when ids are given (an update, so a change in ticket
 #   types reaches the title). Prints `body #<pr> rewritten`. When the PATCH fails, saves the body to
@@ -36,7 +38,8 @@
 #   (title/create/body), or footer's check failed (one stdout line `failed: <why>`; for a read or
 #   check failure no PATCH). 3: PATCH failed, body saved. 4: PATCH failed, nothing saved. 2: usage
 #   error (argument count, a non-numeric pr, a bad sha, a missing project dir or body file, an empty
-#   marker, a missing, empty, or marker-less footer file), with a stderr message and no gh call.
+#   marker, a missing, empty, or marker-less footer file) or create's refusal of a standalone PR
+#   stacked on a graph row's branch, with a stderr message and no gh call.
 set -uo pipefail
 
 here=$(dirname "${BASH_SOURCE[0]}")
@@ -116,7 +119,32 @@ if [[ $cmd == title ]]; then
   exit 0
 fi
 
+stacked_standalone() {
+  python3 - "$project" "$base" "$@" <<'PY'
+import os, sys
+
+project, base, ids = sys.argv[1], sys.argv[2], sys.argv[3:]
+lines = open(os.path.join(project, "TASK-GRAPH.md")).read().splitlines()
+header = next((l for l in lines if l.startswith("| id |")), "")
+cols = [c.strip() for c in header.strip().strip("|").split("|")]
+rows = [cells for cells in ([c.strip() for c in l.strip().strip("|").split("|")]
+                            for l in lines if l.startswith("|"))
+        if len(cells) == len(cols) and cells[0] != "id" and not set(cells[0]) <= {"-"}]
+standalone = any(r[0] in ids and r[cols.index("milestone")] == "none" for r in rows)
+if standalone and base and any(r[cols.index("branch")] == base for r in rows):
+    print("1")
+PY
+}
+
 if [[ $cmd == create ]]; then
+  if ! refused=$(stacked_standalone "${ids[@]}" 2>&1) || [[ -n $refused && $refused != 1 ]]; then
+    echo "failed: cannot read the task graph: $(first_line "$refused")"
+    exit 1
+  fi
+  if [[ $refused == 1 ]]; then
+    echo "pr.sh: refused base $base: a standalone PR bases on the base branch, not another task's branch" >&2
+    exit 2
+  fi
   title=$(pr_title "${ids[@]}" 2>&1) || { echo "$title"; exit 1; }
   if ! out=$(gh pr create --repo "$repo" --draft --base "$base" --head "$branch" \
       --title "$title" --body "" 2>&1); then
