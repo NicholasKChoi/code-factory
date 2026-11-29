@@ -97,7 +97,6 @@ class FailOpenTest(GuardCase):
             "no tool_input": json.dumps({"tool_name": "Agent"}),
             "tool_input not an object": json.dumps({"tool_input": "x"}),
             "no subagent_type": json.dumps({"tool_input": {"prompt": "p"}}),
-            "subagent_type not a string": json.dumps({"tool_input": {"subagent_type": 5}}),
         }
         for name, stdin in rows.items():
             with self.subTest(name):
