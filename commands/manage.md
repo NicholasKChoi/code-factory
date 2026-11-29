@@ -250,7 +250,8 @@ Never check between the agents of one Batch gate (simplify, suite, tech-lead, an
 babysitting start, Auto-merge, and Rebases that follow), at a Rebases step (each routes a push, a
 babysitter FIXED, a merge whose open PRs are not yet rebased, a standalone PR behind the base, or a
 rebase an owner answer or the user directs; the push, FIXED, and directed ones end in its babysitting step), between an owner question's research
-and its filing, or between an agent's return and its routing; the script has no unit for those
+and its filing, or between an agent's return and its routing, a Driver handoff line's routing
+included (routing a handoff line is routing a return); the script has no unit for those
 points. Outside a drive-loop session, make no call. On its exit: 0 (`off` or `ok`), continue; 3
 (`over <tokens> <cap>`), launch nothing more, log `cap: context <tokens> of <cap>`, and end through
 the Final summary order with the terminal condition **context cap**, every row keeping its current
@@ -262,6 +263,109 @@ ignore them. The agent's `lint` run catches those errors.
 
 All state lives in files. If this session's context grows large, tell the user they can `/clear` and
 rerun the same mode; it resumes from `TASK-GRAPH.md` and `checkpoint.json`.
+
+### Driver handoff
+
+The pass driver (`${CLAUDE_PLUGIN_ROOT}/scripts/run-pass.py`, Fresh-session loop) writes
+`$PROJECT_DIR/reports/driver-handoff.md` for each item it met off its fast path after it began
+changing state, and exits 10 at its prescan
+while that file exists, so every later driver pass falls back to a session until the lines are
+routed. Route it in `run`, and in every `drive` pass before its `next` step 2 pick, under the lock,
+right after the mode opens its run log (Run log) and before any other mode work. No other mode
+routes it; `status` lists it. First, on its own:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/driver-handoff.py" list "$PROJECT_DIR"
+```
+
+Each `line:` it prints is `h<k> <id> <kind> <agent|-> <report|-> <word|-> <why>`: a key unique in
+the file, a task id (or `<first id>-<last id>` for a batch-level item), the kind, the agent, its
+report (relative to `$PROJECT_DIR`), its verdict word or exit, and the reason.
+
+- Exit 1: no handoff file; nothing to do.
+- Exit 0 or 3: route each `line:` in order, as below. Exit 3 also logs an `issue:` and puts the
+  `malformed: <line number> <text>` lines under Needs you (a handoff item in a drive pass with the
+  board, Mode: `drive`, Handoffs). The file keeps them, so the driver keeps exiting 10 until the owner
+  fixes them.
+- Exit 2 or any other: log an `issue:` naming the exit and the script's message, put it under Needs
+  you, and route nothing. A denied call follows Plugin script calls, Denied call.
+
+Per `line:`, first the decision, on its own:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/driver-handoff.py" route "$PROJECT_DIR" <key> [<pr state>]
+```
+
+For a `ci` or `auto-merge` line, first run `gh pr view <n> --repo <host>/<repo> --json state` for
+the why's `#<n>` and pass its `state` field (`OPEN`, `MERGED`, or `CLOSED`) as `<pr state>`; when
+that `gh` call fails, log an
+`issue:`, keep the line for the next pass, and go on to the next line. Pass no `<pr state>` for the
+other kinds. Act on what `route` prints; the checks behind it are the script's, not restated here:
+
+- `retire: <key> <reason>`: retire the line (`done`, below) with no routing, and log the reason.
+- `relaunch: <key> <id>` or `route: <key> <kind> [#<n>]`: the routing below for the line's kind.
+- Exit 1 (the line is gone): log an `issue:` and go on to the next line.
+- Exit 2, 4, any other, or a denied call: log an `issue:` naming the exit and the script's message,
+  put it under Needs you, keep the line, and go on to the next line.
+
+Routing by kind, one routing per line (a batch line is one batch return, never one per row):
+
+- `return`: route the report as if `<agent>` had just returned it, per Gate order and that gate's
+  routing (Rework in place, Re-spec route, Batch gate, Rules), reading its verdict block. The routing
+  starts from the return, with two exceptions where the driver already made a state change: for a
+  suite `fail: spec-gap` line the row is already `needs_spec`, which the routing's own `needs_spec`
+  step finds made; for a batch tech-lead line, rows the driver already set `in_review` (with their
+  `openPRs` entries) are not routed again, and only rows still `tested` are.
+- `error`: the driver already made its rerun, so Rules' second-failure branch applies: an `issue:`
+  naming the line's why, and the item under Needs you; no relaunch.
+- `state` (`route` printed `relaunch:`; the driver set the row `in_progress` before an implementer
+  launch the usage limit skipped, stopped, or left in flight, and no gate takes `in_progress` in):
+  launch the implementer as Gate order does for a `ready` or `rework` row, on the row's recorded
+  branch, so it resumes on the existing branch and checkout as a `blocked` task's implementer does
+  (Checkouts), and route its return per Gate order.
+- `ci` (`route` printed `route: <key> ci #<n>`): Mode `babysit` for PR `#<n>`, its CI wait included (in
+  a drive pass, the foreground wait, then the babysitter). The wait runs again rather than trusting
+  the line's word, which judged the head the driver waited on; the PR's head may have moved since.
+- `auto-merge` (`route` printed `route: <key> auto-merge #<n>`): Batch gate step 5 for PR `#<n>`
+  (Auto-merge, unchanged).
+
+Log one line per handoff line, `handoff <key> <id> <kind>: <routing>` (for a retired line, the
+reason `route` printed). Retire each line with, on its own:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/driver-handoff.py" done "$PROJECT_DIR" <key>
+```
+
+When it runs, per kind, so a pass that stops partway loses no line and repeats only a step that is
+safe to repeat:
+
+- A line `route` printed `retire:` for: first, before anything else; it routes nothing.
+- `return`, `error`: as soon as the routing has recorded its state change (graph row, ticket, board
+  item, or Needs you item) and before any agent launch it starts. A stop before `done` repeats only a
+  state write the next pass's routing finds already made.
+- `state` (`relaunch:`): after the relaunched implementer's return is routed (the row has left
+  `in_progress`). A stop before `done` leaves the line, and the next pass's `route` finds the row
+  either still `in_progress` (it relaunches, the step the stop cut short) or moved on (it retires the
+  line only).
+- `ci`, `auto-merge` (`route:`): after the routing ends for that PR this pass. For `ci`, babysit has
+  ended: GREEN and any merge it makes, an exit 124, a denied call, or an ESCALATE (retired before the
+  implementer launch an ESCALATE with a scoped defect starts). For `auto-merge`, the merge outcome is
+  recorded: a merge reconciled, a decline logged, or the PR listed under Needs you as not qualifying.
+  A stop before `done` repeats the routing in the next pass: `route` retires a line whose PR merged
+  or closed or whose row left `in_review`, a repeated CI wait judges the current head, the
+  babysitter's persisted `rerunTally` bounds its reruns, and Auto-merge's qualification and head pin
+  run again before any merge. A repeat may launch a second babysitter on a PR that is still red,
+  which is accepted.
+
+This timing of `done` against the launches a routing starts stays prose, since no script sees the
+manager's launches. What bounds a wrong order is tested code: a repeat after a stop meets `route`
+again, which retires a `state` line whose row left `in_progress` and a `ci` or `auto-merge` line
+whose PR is no longer live, and a second `done` of a key is a no-op.
+
+The next pass's `list` holds only the lines not yet retired. `done` exit 0: go on. Exit 1 (no such
+line or no file): log an `issue:` and go on. Any other non-zero exit or a denied call: log an
+`issue:`, put it under Needs you, start no launch of that line's routing, and route no further line
+this pass. The last `done` deletes the file; the deletion lands in the pass's state commit (Commits).
 
 ## Pipelines
 
@@ -830,6 +934,14 @@ For a defect in the same unit of work:
    Every gate that had already passed the task runs in delta mode: pass it the tip it passed, and it
    checks only the change since then.
 
+A Rework section the pass driver (`run-pass.py`) wrote has a `Source: reports/<file>; passed tips:
+<gate>=<sha>, ...|none; bounced tip: <sha>` line and `### Required fixes` with the report's items, and
+no Findings; the driver already rewrote each changed Acceptance criteria item in place (or appended
+it), tagged `(rework N)`, and left Scope alone. Add no Findings to it, and do not redo its Acceptance
+criteria edits. Its `Source:` line is step 1's record of the gate that bounced the task (the
+heading's gate), the tips earlier gates passed, and the tip it bounced (the delta base after a
+text-only rework). A Rework the manager writes keeps step 1 as it stands.
+
 Two kinds of rework leave `reworkCount` alone; the heading suffix marks them:
 
 - **Text-only**, `## Rework N - <date> (<gate>, text)`: every blocking finding is marked `(text)`
@@ -1021,7 +1133,8 @@ slug (New project).
 
 ## Mode: `run`
 
-One pass over every gate, in this order, launching each gate's eligible tasks in parallel:
+After the Driver handoff (Load state), one pass over every gate, in this order, launching each gate's
+eligible tasks in parallel:
 
 0. Reconcile, so the ready set reflects PRs merged since the last pass:
    1. **Tickets to rows**: add a `draft` row for any ticket without one.
@@ -1087,7 +1200,8 @@ Route every return per the gate table. Then report and return to the user.
 ## Mode: `drive`
 
 Repeat drive passes without returning until a terminal condition. If `babysit` is true, start babysitting (below) for each batch that opens or updates PRs (for a stack whose update push runs Rebases, through the Rebases babysitting step), without blocking on it, except in a pass run with `CODE_FACTORY_DRIVE_PASS=1` (each `drive-loop.sh` pass), where the CI wait runs in the foreground (Mode `babysit`); an interactive or single-session `drive`, and a `drive once` typed in an interactive session, do not set it and wait in the background. `drive once` runs a single pass and returns;
-`drive-loop.sh` runs each pass that way.
+`drive-loop.sh` runs each pass that way, except a `run` pick under `REPO.md` `passDriver: script`
+outside `--lean`, which the pass driver runs with no manager session (Fresh-session loop).
 
 A **drive pass** is `next` step 2's pick, run as that mode with backlog intake once per pass (Backlog
 intake, terminal picks included), unless the pipeline stage the pick
@@ -1224,7 +1338,7 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
 `drive` keeps one session, so its context grows pass by pass. `scripts/drive-loop.sh <PROJECT_DIR>`
 (`--lean` for `drive once lean` passes, Lean)
 instead runs each pass as a new headless `drive once` session (`claude -p`, Sonnet by default), since all
-state lives in files. It stops after a pass that changes none of the graph, the board, BACKLOG.md,
+state lives in files, except under the pass driver below. It stops after a pass that changes none of the graph, the board, BACKLOG.md,
 `discovery.json`, the tickets, the RCAs (`reports/*-rca.md`), the stale-body files
 (`reports/pr-*-stale-body-*.md`), and `checkpoint.json` `milestone`, at a cap of
 20 passes, and logs each pass's session, cost, running cost total, context peak, and headline, then the
@@ -1255,6 +1369,19 @@ ending the loop. With `driveOnAnswer: true` too, the question bot starts the loo
 answers, and for each such project when the bot starts. It waits a minute so answers sent together
 share a pass. An answer that arrives while a loop runs queues one more pass, including one that arrives as the loop ends.
 A loop ends before its next pass when an interactive session is waiting for the lock (`acquire --wait`).
+
+**Pass driver** (`REPO.md` `passDriver: script`; the default `session` runs every pass as a `drive
+once` session): a pass of a loop without `--lean` whose `next.sh` pick is `run` runs
+`${CLAUDE_PLUGIN_ROOT}/scripts/run-pass.py` with no manager session. It walks the fast path of the
+gates (spec check, implementer, review, acceptance-test, and a Batch gate of one new row that does not
+stack), each agent its own headless session, and hands everything else to `reports/driver-handoff.md`.
+The loop logs one `agent: <agent> <id> session=<sid> cost=<usd> model=<m>` line per agent session,
+then, unless the driver exits 10, the pass line with `session=driver`; it judges `changed` by its own fingerprint of the state, not
+the driver's output. A driver exit 10 (needs-manager: its prescan found work off the fast path, or it
+wrote the handoff file) starts a `drive once` session in the same pass number, which routes the
+handoff at load (Driver handoff). A driver `reason: usage-limit` result takes the loop's usage-limit
+wait; any other error is a failed pass. Every other pick, every `--lean` pass, and loop-start
+discovery run sessions.
 
 Keep every stage a pipeline marks `interactive` (a new project, retro), and, without the
 board, starting a milestone in an interactive session; they need judgment the routing table does
@@ -1839,7 +1966,10 @@ Run the debug pipeline (`${CLAUDE_PLUGIN_ROOT}/pipelines/debug.md`) on `<bug>`: 
 
 ## Mode: `status`
 
-Read-only: graph table, ready set, standalone rows, backlog items by pipeline tag and untagged, open human-stops, milestone
+Read-only: graph table, ready set, standalone rows, backlog items by pipeline tag and untagged, open human-stops (with
+them, every `line:` and `malformed:` line that
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/driver-handoff.py" list "$PROJECT_DIR"` prints; it only
+reads, and `status` routes and retires none), milestone
 coverage, a milestone pipeline in
 progress (`checkpoint.json` `milestone`: its stage and the `Q<n>` it waits on), retire-eligible rows,
 retro due, and each discovery scanner's last run (`discovery.json`) and whether it is due

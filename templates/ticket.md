@@ -81,7 +81,10 @@
 ## Rework N - <YYYY-MM-DD> (<gate>)          or (<gate>, text) for a text-only rework
    N is the count of Rework sections + 1 (independent of reworkCount). <gate> is one of review,
    acceptance-test, suite, tech-lead, babysit, owner, rebase. Body: Findings with file:line, the
-   branch tip each earlier gate passed, and a `- [ ]` Required-fixes checklist.
+   branch tip each earlier gate passed, and a `- [ ]` Required-fixes checklist. A section the pass
+   driver (${CLAUDE_PLUGIN_ROOT}/scripts/run-pass.py) writes has no Findings: its body is a `Source: reports/<file>;
+   passed tips: <gate>=<sha>, ...|none; bounced tip: <sha>` line and `### Required fixes` with the
+   report's items.
 
 ## Re-spec N - <YYYY-MM-DD>
    N is the count of Re-spec sections + 1. At most three bullets: what was underspecified, what

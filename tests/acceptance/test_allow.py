@@ -120,5 +120,12 @@ class RunPassAllowTest(ScratchCase):
         self.assertIn(rule, out)
 
 
+class DriverHandoffAllowTest(ScratchCase):
+    def test_plain_allow_adds_the_driver_handoff_rule(self):
+        rule = "Bash(python3 %s/scripts/driver-handoff.py *)" % os.path.realpath(PLUGIN_ROOT)
+        out = self.s.run("scripts/allow.sh", self.s.code, check=True).stdout
+        self.assertIn(rule, out)
+
+
 if __name__ == "__main__":
     unittest.main()
