@@ -21,11 +21,20 @@ class ChecksEvidenceCase(ScratchCase):
         self.calls = os.path.join(self.s.root, "gh-calls")
         self.reports = os.path.join(self.s.project, "reports")
         os.makedirs(self.reports)
+        self.required("[]")
 
-    def stub_gh(self, head=A, view_code=0, checks=1):
+    def required(self, value):
+        """Writes REPO.md autoMerge.requiredChecks under the factory the project dir sits in."""
+        with open(os.path.join(self.s.factory, "REPO.md"), "w") as f:
+            f.write(f"---\nautoMerge:\n  maxMergeRisk: high\n  requiredChecks: {value}\n---\n")
+
+    def stub_gh(self, head=A, view_code=0, checks=1, entries=None):
         """A gh that answers `pr view` with head and `pr checks` with exit checks (HANG: sleeps),
-        appending each call's subcommand to self.calls."""
+        appending each call's subcommand to self.calls. With entries, `pr checks --json` prints them."""
         checks_body = "exec sleep 30" if checks == HANG else f"exit {checks}"
+        if entries is not None:
+            checks_body = (f'if [[ " $* " == *" --json "* ]]; then printf "%s\\n" {shlex.quote(json.dumps(entries))}; '
+                           f"exit 8; fi; {checks_body}")
         path = os.path.join(self.s.root, "bin", "gh")
         with open(path, "w") as f:
             f.write("#!/usr/bin/env bash\n"
@@ -158,6 +167,45 @@ class ChecksEvidenceDecisionTest(ChecksEvidenceCase):
                 done = self.evidence("12", A)
                 self.assertNotEqual(done.returncode, 0, done.stdout)
                 self.assertEqual(self.gh_calls(), ["pr view"])
+
+
+class RequiredChecksEvidenceTest(ChecksEvidenceCase):
+    def test_absent_required_check_is_not_qualified_at_the_bound(self):
+        self.required("[ci, e2e]")
+        self.write_run_log("#12 babysit: started")
+        self.stub_gh(head=A, checks=0, entries=[{"name": "vercel", "workflow": "", "bucket": "pass"},
+                                                {"name": "e2e", "workflow": "", "bucket": "pass"}])
+        done = self.evidence("12", A, "2")
+        self.assertEqual(done.returncode, 124, done.stdout + done.stderr)
+        self.assert_pin("12", A, done.stdout, False)
+        self.assertIn("required checks absent or pending after 2s: ci)", done.stdout)
+        self.assertEqual(len(done.stdout.splitlines()), 1, done.stdout)
+
+    def test_logged_green_does_not_shortcut_a_required_check(self):
+        self.write_run_log(f"#12 babysit: GREEN at {A}")
+        for value, code, checked in (("[ci]", 124, True), ("[]", 0, False)):
+            with self.subTest(value):
+                if os.path.exists(self.calls):
+                    os.remove(self.calls)
+                self.required(value)
+                self.stub_gh(head=A, checks=0, entries=[{"name": "vercel", "workflow": "", "bucket": "pass"}])
+                done = self.evidence("12", A, "2")
+                self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+                self.assertEqual("pr checks" in self.gh_calls(), checked, self.gh_calls())
+
+    def test_malformed_required_checks_exit_5_before_any_gh_call(self):
+        self.write_run_log(f"#12 babysit: GREEN at {A}")
+        for name, write in (("scalar", lambda: self.required("ci")),
+                            ("no REPO.md", lambda: os.remove(os.path.join(self.s.factory, "REPO.md")))):
+            with self.subTest(name):
+                write()
+                self.stub_gh(head=A, checks=0)
+                done = self.evidence("12", A)
+                self.assertEqual(done.returncode, 5, done.stdout + done.stderr)
+                self.assertNotIn("qualified at", done.stdout)
+                self.assertIn("autoMerge.requiredChecks", done.stdout)
+                self.assertIn("autoMerge.requiredChecks", done.stderr)
+                self.assertEqual(self.gh_calls(), [])
 
 
 class ChecksEvidenceUsageTest(ChecksEvidenceCase):
