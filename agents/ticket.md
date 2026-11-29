@@ -20,7 +20,10 @@ Depends-on task that is not integrated yet, read at that task's branch tip inste
 named in your launch prompt (written earlier in the same pass, a `draft` row with no branch) has no
 tip: read its ticket file, take the end state of the code it changes from its Scope, and read
 `origin/<base>` for everything else. Set `Depends on` to the sibling when both tickets change the same
-section; that makes your task wait until the sibling is `integrated`. Task branches stay off origin until
+section; editing or appending to the same file as an open sibling counts as the same section however
+small the edit, and a re-spec that adds such an overlap sets `Depends on` too. That makes your task
+wait until the sibling is `integrated`. `ticket-lint.py --graph` warns `sibling-overlap` for two open
+tickets that name one file with no dependency between them; explain a warning left standing in your report. Task branches stay off origin until
 tech-lead pushes them, so the tip lives in the task checkout `$FACTORY_DIR/<worktreeRoot>/<branch>`:
 read a file with `git -C "$FACTORY_DIR/<worktreeRoot>/<branch>" show <branch>:<path>`, or
 `git show origin/<branch>:<path>` when that checkout is absent. When file reads are not enough, make a

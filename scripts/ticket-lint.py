@@ -38,6 +38,11 @@ code at <ref> (e.g. origin/main) in the git repo <code repo>:
   open-question  warning: Open questions is not `none`; confirm none decides main-path behavior.
   docs           error (Type: Bug): a backticked token on the Context's `Docs:` line that names a file
                  is not at <ref>; headings, tokens with spaces, and extension-less tokens are skipped.
+Also with --graph only (no --spec needed):
+  sibling-overlap  warning: the ticket's Scope paths (before `**Out of scope:**`) share a file with another
+                 ticket file in the same directory whose id has a graph row with a status outside
+                 integrated, superseded, and discarded, and neither ticket's Depends on reaches the other,
+                 directly or through other tickets' Depends on fields. Each pair is reported once per run.
 Whether or not --spec is given, a Bug's Context needs a line starting `Docs:` (rule `docs`, warning when missing), and
 `Docs: none` needs text after `none` naming the docs item to file (a warning when it has none).
 REPO.md (--repo-md, else the one in the state dir above the ticket's projects/<slug>/tickets/) gives
@@ -66,6 +71,7 @@ TAG_RE = re.compile(r"\((rework|respec) (\d+)\)")
 class Report:
     def __init__(self):
         self.errors = 0
+        self.overlaps = set()
 
     def __call__(self, path, line, rule, msg, warn=False):
         if not warn:
@@ -136,6 +142,49 @@ def scope_paths(lines):
         if " " not in tok and ("/" in tok or re.search(r"\.\w+$", tok)):
             paths.append(tok)
     return paths
+
+
+def depends_on(path):
+    """Ids named on the Depends on header field of a ticket file."""
+    prefix = ticket_id(path).split("-")[0]
+    for l in blank_comments(open(path).read()).split("\n"):
+        m = FIELD_RE.match(l)
+        if m and m.group(1) == "Depends on":
+            return set(re.findall(r"\b%s-\d+\b" % re.escape(prefix), m.group(2)))
+    return set()
+
+
+def reaches(deps, start, goal):
+    seen, todo = set(), [start]
+    while todo:
+        cur = todo.pop()
+        if cur == goal:
+            return True
+        if cur not in seen:
+            seen.add(cur)
+            todo.extend(deps.get(cur, ()))
+    return False
+
+
+def sibling_overlap(path, lines, rep, graph):
+    mine = ticket_id(path)
+    shared_dir = os.path.dirname(os.path.abspath(path))
+    files = {ticket_id(f): os.path.join(shared_dir, f) for f in sorted(os.listdir(shared_dir))
+             if f.endswith(".md")}
+    deps = {i: depends_on(f) for i, f in files.items()}
+    paths = set(scope_paths(lines))
+    for sib, f in files.items():
+        row = graph.get(sib)
+        if sib == mine or row is None or row.get("status") in DONE:
+            continue
+        if reaches(deps, mine, sib) or reaches(deps, sib, mine):
+            continue
+        for shared in sorted(paths & set(scope_paths(blank_comments(open(f).read()).split("\n")))):
+            if (frozenset((mine, sib)), shared) not in rep.overlaps:
+                rep.overlaps.add((frozenset((mine, sib)), shared))
+                rep(path, 1, "sibling-overlap", f"{mine} and {sib} both name `{shared}` in Scope and "
+                    "neither depends on the other; set Depends on, or say in the report why they can run "
+                    "in parallel", warn=True)
 
 
 def find_invariants(path, explicit):
@@ -458,6 +507,9 @@ def lint(path, rep, graph, invariants=None, spec=None):
             if re.search(r"(?i)\b(resolved|answered|decided)\b", text):
                 rep(path, oq_line, "open-questions", "an answer is recorded in Open questions; "
                     "fold it into Scope and Acceptance criteria and delete the question")
+
+    if graph is not None and not template:
+        sibling_overlap(path, lines, rep, graph)
 
     if spec and not template:
         repo, ref, repo_md = spec
