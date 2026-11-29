@@ -7,7 +7,7 @@
 - **Risk**: standard
 - **Invariants**: Merging stays gated; Rules agree across agents; Plugin paths stay portable
 - **Unverified assumptions**: none
-- **LOC estimate**: 15 (two lint calls in `scripts/run-pass.py` gain `--graph`, a warning log on a clean exit)
+- **LOC estimate**: 20 (two lint calls in `scripts/run-pass.py` gain `--graph`, a warning log on a clean exit, the risk check moves ahead of the lint in `on_ticket`)
 - **Depends on**: ENG-194
 - **On merge**: none
 - **Source**: follow-up of ENG-194
@@ -25,9 +25,9 @@ Docs: `docs/guide.md` LOOP
 ## Scope
 
 - `scripts/run-pass.py`: the lint call in `on_ticket` and the one after a Rework section is written pass `--graph` with the project's TASK-GRAPH.md, as the spec-check call does and as `commands/manage.md` does for the same two steps (end state after ENG-194).
-- Same file: when either lint call exits 0 and prints warnings, log them with the driver's `log` so a `sibling-overlap` warning is visible in the pass log; a warning never blocks.
-- `on_ticket` keeps reporting a Risk change by the ticket agent as the existing risk-change return handoff. With `--graph`, the lint reports a Risk that disagrees with the graph row as an error; that error must not replace the risk-change handoff.
-- Search covered: `scripts/`, `commands/`, `agents/`, `pipelines/`, `references/`, `docs/`, `README.md` for `ticket-lint.py` calls. The only graph-less calls left are those two in `run-pass.py` (`commands/manage.md` is fixed by ENG-194); `docs/guide.md` LOOP only names the script and stays true.
+- Same file: when either lint call exits 0, each stdout line that contains `: warning: ` (the lint's `file:line: warning: rule: message` form) is logged through the driver's `log`, so a `sibling-overlap` warning is visible in the pass log; other stdout lines of a clean exit are not logged, and a warning never blocks.
+- `on_ticket`: the check of the report's `risk` key against the graph row runs before the lint. When they differ, the existing risk-change return handoff is returned and the lint is not run for that ticket this pass, so no `ticket-lint` error handoff is written for it; the next pass's spec check lints the ticket after the row is settled. When they match, the lint runs as above and any error yields the `ticket-lint` error handoff (including a ticket file whose Risk disagrees with the row it reported).
+- Search covered: `scripts/`, `commands/`, `agents/`, `pipelines/`, `references/`, `docs/`, `README.md` for `ticket-lint.py` calls. The only graph-less calls left are those two in `run-pass.py` (`commands/manage.md` is fixed by ENG-194); `docs/guide.md` LOOP only names the script and stays true. Neither the `run-pass.py` module docstring nor `commands/manage.md` states the order of the risk check and the lint after a ticket agent, so the reorder makes no doc untrue. No existing test pins that order (`test_risk_drift_hands_off` lints a ticket file whose Risk matches the row, so it passes either order; the new risk test needs the file Risk to disagree with the row).
 - Tests: in `tests/acceptance/test_run_pass.py` (its `fake_plugin` helper), cases for both lint calls. Every existing test keeps its assertions, including the ticket risk-change test and the lint-failure-after-rework test.
 
 **Out of scope:** the spec-check lint call (already passes `--graph`); changing `ticket-lint.py`; printing warnings in handoffs.
@@ -40,11 +40,18 @@ Single-component change outside the core control loop; no diagram required.
 
 - [ ] After a ticket agent returns `WRITTEN`, the driver's lint call passes `--graph` with the project's TASK-GRAPH.md. A test with a fake `ticket-lint.py` that fails unless it receives that argument fails at the base.
 - [ ] After a Rework section is appended, the driver's lint call passes `--graph` likewise. A test with the same fake covers it and fails at the base.
-- [ ] A ticket agent that returns a Risk different from the graph row still yields the risk-change handoff, not a `ticket-lint` error handoff, with the real `ticket-lint.py` and a ticket file whose Risk disagrees with the row. A test covers it.
-- [ ] A lint that exits 0 and prints a warning logs that warning and the pass continues; a test fails if the warning is dropped or if it blocks.
+- [ ] (respec 1) A ticket agent whose report's `risk` differs from the graph row yields the risk-change return handoff and no `ticket-lint` error handoff, with the real `ticket-lint.py` and a ticket file whose Risk disagrees with the row and that also carries an unrelated lint error. A test covers it and fails if the lint runs first.
+- [ ] (respec 1) A ticket agent whose report's `risk` matches the row but whose ticket file fails the lint yields the `ticket-lint` error handoff. A test covers it and fails if a lint error is dropped after the reordering.
+- [ ] (respec 1) For each of the two lint calls, a lint that exits 0 and prints a `warning:` line has that warning's message text in the pass log (the driver's stderr stream the existing tests read), and the pass continues as on a clean lint; a test per call fails if the warning is dropped or if it blocks.
 - [ ] Pre-existing tests keep their assertions.
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
 
 none
+
+## Re-spec 1 - 2026-11-29
+
+- Underspecified: how the risk-change handoff wins over the `--graph` Risk lint error in `on_ticket`, and which lint stdout lines count as warnings to log.
+- Changed: the report-vs-row risk check runs before the lint and skips it on a mismatch (criteria 3 and 4); only `: warning: ` stdout lines of a clean exit are logged, asserted in the pass log for both calls (criterion 5).
+- No branch work exists yet.

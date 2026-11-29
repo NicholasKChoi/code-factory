@@ -32,6 +32,7 @@ ENG-184 (not yet integrated) edits the same Rebases section (the reconcile calle
 - `agents/rebase.md`: a new input case for the base-behind conflict (a single standalone PR, rebase.sh exit 3, nothing pushed): run the Cascade for that one child onto `origin/<baseBranch>`, taking its old parent tip as the whole-stack case does. For this case "resolve only to match the parent's own resolution" has no parent resolution to match, so state the rule: resolve only conflicts that are mechanical (resolvable with no judgment about behavior, such as adjacent edits, import or list ordering, whitespace, or a regenerable file), minimally; anything semantic or uncertain: `git rebase --abort`, push nothing, report it as aborted with the conflict class and the files. Push only with `--force-with-lease` through `push.sh`, as in the Cascade. Skip the stack-footer Bookkeeping for a single PR with no stack. Update the front-matter `description`, which lists only stack conflicts, base mismatches, and after-Auto-merge bookkeeping, and Report back so an abort of the standalone PR is distinguishable to the manager from a pushed one.
 - `agents/implementer.md`: a corrective pass whose newest Rework is `(rebase)` from a base-behind conflict: merge `origin/<baseBranch>` into the branch in the task checkout (never rebase, never force-push), resolve, fix, and test as usual; the merge commit stays on top of `origin/<branch>` for tech-lead's plain push. Add it where the corrective pass is described, not as a new section.
 - `docs/guide.md`: the `PR` row says Rebases' standalone case and `agents/rebase.md` stop only for stack conflicts; update it so a conflicting standalone PR is resolved by the rebase agent when mechanical and by an implementer rework otherwise. `README.md`, `commands/init.md` (permissions text), and `commands/upgrade.md` describe `rebase.sh` by purpose only and say nothing about who resolves a conflict; they stay as they are.
+- `docs/guide.md` (respec 1): the agents table row for `rebase` says the agent "finishes a stack rebase that `scripts/rebase.sh` stopped (a conflict or a base mismatch) or could not run"; that becomes untrue once the agent also resolves a standalone PR's base-behind conflict. Update the row to cover it too.
 - Existing tests: none depend on the prose; `tests/acceptance/test_rebase.py` keeps every assertion (no `rebase.sh` behavior changes).
 
 **Out of scope:** `rebase.sh` behavior or exit codes; stack children (milestone tasks); a conflict on a PR whose row is not `milestone=none` and `in_review`; the rebase agent resolving a conflict it cannot call mechanical; Auto-merge changes; any new script.
@@ -62,10 +63,16 @@ All criteria are review-checked text (prompt prose; no script changes), under th
 - [ ] Scenario C, escalation and cap: the implementer reports `bounced`, `blocked`, or `needs_spec` on that rework, or the task already has two `(rebase)` reworks. The corrected prose puts it under Needs you (the only owner-facing outcomes of this path), and no statement in `commands/manage.md`, `agents/rebase.md`, `agents/implementer.md`, or `docs/guide.md` still says a base-behind conflict stays with the owner or that an implementer never receives a conflicting base-behind standalone PR.
 - [ ] Scenario D, unchanged exits: `rebase.sh` exit 0, 1, 4, or another exit from the base-behind caller is handled as before (exit 0 re-sync and own-commit check; the rest under Needs you), and a stack child's conflict still launches the agent through the existing Cascade rules with its footer Bookkeeping.
 - [ ] The statements of the rule "a branch with an open PR is never rebased by an implementer; only `rebase.sh` and the rebase agent force-push" (`commands/manage.md` Rework in place Rebase kind, `commands/manage.md` Rebases last paragraph, `agents/implementer.md`) agree with the new route: the implementer merges, never rebases or force-pushes.
-- [ ] `docs/guide.md` `PR` row and the `rebase` agent's front-matter `description` describe the standalone conflict handling; no doc in `docs/`, `README.md`, `commands/`, or `agents/` states that a standalone conflict always goes to the owner.
+- [ ] (respec 1) `docs/guide.md` `PR` row, the `docs/guide.md` agents-table `rebase` row, and the `rebase` agent's front-matter `description` describe the standalone conflict handling; no doc in `docs/`, `README.md`, `commands/`, or `agents/` states that a standalone conflict always goes to the owner.
 - [ ] Pre-existing `tests/acceptance/test_rebase.py` assertions are unchanged and pass.
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
 
 none
+
+## Re-spec 1 - 2026-11-29
+
+- Underspecified: Scope named only the guide `PR` row, leaving the agents-table `rebase` row stale (spec-gate-2, mechanical).
+- Changed: Scope lists the `rebase` row; the docs criterion covers it.
+- Existing branch work: none yet; nothing else changes.
