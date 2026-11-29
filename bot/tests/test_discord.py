@@ -740,6 +740,24 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual([s[:2] for s in self.starts],
                                  [(os.path.dirname(b), "drive request via unknown")])
 
+    async def test_a_lean_request_starts_a_lean_drive_and_any_other_a_full_one(self):
+        # request content, flags the drive starts with
+        for i, (content, flags) in enumerate([
+            ("at=2026-11-18T17:02:11-0800\nsource=drive-loop\nlean=yes\n", ("--from-answer", "--lean")),
+            ("at=2026-11-18T17:02:11-0800\nsource=drive-loop\n", ("--from-answer",)),
+            ("at=2026-11-18T17:02:11-0800\nsource=drive-loop\nlean=no\n", ("--from-answer",)),
+            ("garbage lean yes\n", ("--from-answer",)),
+            (b"\xff\xfelean=yes\x00", ("--from-answer",)),
+        ]):
+            with self.subTest(content=content):
+                b = self.board(f"lean{i}")
+                self.request(b, content)
+                self.starts.clear()
+                await self.run_loop([b])
+                self.assertEqual([s[:3] for s in self.starts],
+                                 [(os.path.dirname(b), "drive request via drive-loop" if i < 3 else
+                                   "drive request via unknown", flags)])
+
     async def test_a_request_that_vanishes_before_the_remove_starts_nothing(self):
         a = self.board("a")
         self.request(a)

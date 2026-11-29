@@ -297,7 +297,8 @@ One manager runs per project. `scripts/lock.sh` holds a lease lock for it, with 
 `/code-factory:manage` takes the lock in every mode but `status`, and `drive-loop.sh` holds it across
 its passes. From an interactive run, `acquire --wait` waits for a running drive to hand the lock
 over: it asks the drive to stop after its current pass, then takes the lock. The stopped drive
-leaves a drive request, from which the question bot starts it again once the lock is released. Against an interactive
+leaves a drive request, from which the question bot starts it again once the lock is released: a `--lean` drive
+resumes lean unless a full request (an answer or `/drive`) is waiting too. Against an interactive
 holder, or from a drive pass, it stops on `HELD` at once like `acquire`.
 
 `/code-factory:managers` (`commands/managers.md`) prints one row per live lock: slug, repo, kind
@@ -519,7 +520,10 @@ debugger, or retro runs), and `standard` and `high` rows and tickets. It lists e
 Needs you as Deferred (lean). A lean drive ends as drained, starting no session, when nothing a lean pass can do remains: no
 low-risk work, no `(standalone bug)`, `(standalone chore)`, or `(docs)` item in BACKLOG.md, no due
 discovery scanner (outside a drive loop), no answered board item, no open PR, no PR due a merge retry,
-and no untagged backlog item while the board has a free slot (manage.md, Lean).
+and no untagged backlog item while the board has a free slot (manage.md, Lean). A lean drive that stops for, or meets, an
+interactive manager resumes lean: its drive request carries `lean=yes`, and the bot starts it with
+`--lean`. A full request (left by an answer or `/drive`) waiting at the same time wins, and the drive
+resumes in full.
 
 `bot/fake.py` runs the same sync loop in a terminal,
 with no Discord.

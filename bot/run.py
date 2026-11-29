@@ -15,7 +15,8 @@ Slash commands /bug, /chore, /docs, /drive, and /status run scripts/control.py o
 answer for such a project, and for each drive request control.py or drive-loop.sh leaves. Every
 REQUEST_CHECK seconds it rewrites its bot.alive heartbeat, which control.py reads to tell whether a
 bot serves a project, and takes the served projects' drive requests; a request waits in place while
-an interactive manager holds the project's manager lock or waits for it.
+an interactive manager holds the project's manager lock or waits for it, and one with a lean=yes line
+starts a --lean drive.
 scripts/question-bot.sh runs it in the background.
 """
 import asyncio
@@ -143,9 +144,16 @@ def write_alive(boards):
 
 
 def request_source(text):
-    """The source= value of a drive request, or unknown; the request's content is only logged."""
+    """The source= value of a drive request, or unknown, for the log line."""
     fields = dict(line.partition("=")[::2] for line in text.splitlines())
     return fields.get("source", "").strip() or "unknown"
+
+
+def request_lean(text):
+    """Whether a drive request asks for a --lean drive (a lean=yes line, which drive-loop.sh --lean
+    writes)."""
+    fields = dict(line.partition("=")[::2] for line in text.splitlines())
+    return fields.get("lean", "").strip() == "yes"
 
 
 async def lock_sh(*args):
@@ -191,7 +199,7 @@ async def interactive_wait(project):
 
 async def take_request(project, covered):
     """Unless an interactive manager holds or waits for the project's lock, removes the project's
-    drive request, if any, then starts a drive for it unless covered."""
+    drive request, if any, then starts a drive for it unless covered, lean when it has lean=yes."""
     path = intake.drive_request_path(project)
     if not os.path.lexists(path):
         return
@@ -203,14 +211,16 @@ async def take_request(project, covered):
         return
     try:
         with open(path, errors="replace") as f:
-            source = request_source(f.read())
+            text = f.read()
         os.remove(path)
     except FileNotFoundError:  # taken between the check and the read or remove
         return
+    source = request_source(text)
     if covered:
         log.info("drive request for %s (via %s) covered by boot drive", project, source)
         return
-    await start_drive(project, f"drive request via {source}", "--from-answer")
+    await start_drive(project, f"drive request via {source}", "--from-answer",
+                      *(["--lean"] if request_lean(text) else []))
 
 
 async def request_loop(boards, booted, interval=REQUEST_CHECK):

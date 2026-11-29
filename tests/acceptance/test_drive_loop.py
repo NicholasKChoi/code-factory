@@ -514,16 +514,23 @@ def request_path(s):
         return intake.drive_request_path(s.project)
 
 
-# Stands in for mv on the loop's PATH. A move onto the drive request first records whether the loop's
-# flock and the project's manager lock are free at that moment, the moment the request first exists.
-# With SWEEP_ONCE set, the first such move is followed by a request sweep that ignores the locks: it
-# removes the request and starts a --from-answer loop, as a bot that spends the request would.
-MV_SHIM = """#!/usr/bin/env bash
+# Stands in for mv and ln on the loop's PATH. A move or link onto the drive request first records
+# whether the loop's flock and the project's manager lock are free at that moment, the moment the
+# request first exists. With LAND_FIRST set, a request with that content is written just before the
+# real command, as control.py landing one at that moment would; with FAIL_REQUEST set, the command
+# fails without touching the request. With SWEEP_ONCE set, the first such write is followed by a
+# request sweep that ignores the locks: it removes the request and starts a --from-answer loop, as a
+# bot that spends the request would.
+WRITE_SHIM = """#!/usr/bin/env bash
+real=REAL_$(basename "$0" | tr a-z A-Z)
+real=${!real}
 if [[ ${*: -1} == "$WATCH_REQUEST" ]]; then
   flock -n "$WATCH_FLOCK" true && f=free || f=held
   [[ -z $(bash "$WATCH_LOCK_SH" status "$WATCH_PROJECT") ]] && m=free || m=held
   echo "flock=$f manager=$m" >> "$WATCH_LOG"
-  "$REAL_MV" "$@" || exit
+  [[ -n ${FAIL_REQUEST:-} ]] && exit 1
+  [[ -n ${LAND_FIRST:-} ]] && printf %s "$LAND_FIRST" > "$WATCH_REQUEST"
+  "$real" "$@" || exit
   if [[ -n ${SWEEP_ONCE:-} && ! -e $SWEEP_ONCE ]]; then
     : > "$SWEEP_ONCE"
     rm -f "$WATCH_REQUEST"
@@ -532,7 +539,7 @@ if [[ ${*: -1} == "$WATCH_REQUEST" ]]; then
   fi
   exit 0
 fi
-exec "$REAL_MV" "$@"
+exec "$real" "$@"
 """
 
 
@@ -549,16 +556,18 @@ class DeferredDriveTest(unittest.TestCase):
     def scratch(self):
         s = Scratch()
         self.addCleanup(s.cleanup)
-        shim = os.path.join(s.root, "bin", "mv")
-        with open(shim, "w") as f:
-            f.write(MV_SHIM)
-        os.chmod(shim, os.stat(shim).st_mode | stat.S_IXUSR)
+        for name in ("mv", "ln"):
+            shim = os.path.join(s.root, "bin", name)
+            with open(shim, "w") as f:
+                f.write(WRITE_SHIM)
+            os.chmod(shim, os.stat(shim).st_mode | stat.S_IXUSR)
         return s
 
     @staticmethod
     def env(s):
         return {
             "REAL_MV": shutil.which("mv"),
+            "REAL_LN": shutil.which("ln"),
             "WATCH_REQUEST": request_path(s),
             "WATCH_FLOCK": state_file(s, "lock"),
             "WATCH_LOCK_SH": os.path.join(PLUGIN_ROOT, "scripts", "lock.sh"),
@@ -649,6 +658,84 @@ class DeferredDriveTest(unittest.TestCase):
                              [[0, "loop already running for test; queued one more pass\n"]])
         self.assertTrue(os.path.exists(os.path.join(s.root, "swept")), "the sweep ran")
         self.assertTrue(os.path.exists(request_path(s)))
+
+    EXITS = ("held interactive lock", "yield before pass 1", "yield before pass 2")
+
+    def end_at(self, s, exit, flags=(), **env):
+        """Runs a loop with flags to one of EXITS and returns the finished process."""
+        steps = [CHANGED]
+        if exit == "held interactive lock":
+            self.hold(s, {"CLAUDE_CODE_SESSION_ID": "bob"})
+            flags = ("--from-answer", *flags)
+        elif exit == "yield before pass 1":
+            os.makedirs(os.path.dirname(state_file(s, "yield")), exist_ok=True)
+            open(state_file(s, "yield"), "w").close()
+        else:
+            steps = [{**CHANGED, "yield_age": 0}, UNCHANGED]
+            # An answered item, so next.sh lean has a pick and a lean loop runs pass 1.
+            with open(os.path.join(s.project, "QUESTIONS.md"), "w") as f:
+                f.write("\n\nnext: Q2\n\n## Q1: q\nkind: decision\nanswered: 2026-11-18T00:00Z test\n\n"
+                        "### Answer\nyes\n")
+        return DriveLoopTest.start(s, steps, flags, **self.env(s), **env)
+
+    @staticmethod
+    def own_request(lean):
+        return (r"^at=\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d{4}\nsource=drive-loop\n"
+                + ("lean=yes\n" if lean else "") + "$")
+
+    def read_request(self, s):
+        self.assertEqual(self.requests(s), [os.path.basename(request_path(s))])
+        with open(request_path(s)) as f:
+            return f.read()
+
+    def test_a_lean_loop_leaves_a_lean_request(self):
+        for exit in self.EXITS:
+            for flags in ((), ("--lean",)):
+                with self.subTest(exit=exit, flags=flags):
+                    s = self.scratch()
+                    done = self.end_at(s, exit, flags)
+                    self.assertEqual(done.returncode, 0, done.stderr)
+                    self.assertEqual(YieldTest.passes_run(s), 1 if exit == "yield before pass 2" else 0)
+                    self.assertRegex(self.read_request(s), self.own_request(bool(flags)))
+
+    def test_a_full_request_is_never_downgraded(self):
+        full = "at=2026-11-18T17:02:11-0800\nsource=Discord\n"
+        lean = "at=2026-11-18T17:02:11-0800\nsource=drive-loop\nlean=yes\n"
+        # exit, loop flags, request there before the loop, request landing just before the write,
+        # content after (None: the loop's own full request)
+        for exit, flags, before, lands, after in [
+            ("held interactive lock", ("--lean",), full, None, full),
+            ("yield before pass 1", ("--lean",), full, None, full),
+            ("yield before pass 2", ("--lean",), None, full, full),
+            ("held interactive lock", (), lean, None, None),
+            ("yield before pass 1", (), lean, None, None),
+            ("yield before pass 2", (), None, lean, None),
+        ]:
+            with self.subTest(exit=exit, flags=flags, before=before, lands=lands):
+                s = self.scratch()
+                if before:
+                    os.makedirs(os.path.dirname(request_path(s)), exist_ok=True)
+                    with open(request_path(s), "w") as f:
+                        f.write(before)
+                done = self.end_at(s, exit, flags, LAND_FIRST=lands)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(len(self.watched(s)), 1, "the loop wrote its request")
+                if after:
+                    self.assertEqual(self.read_request(s), after)
+                else:
+                    self.assertRegex(self.read_request(s), self.own_request(False))
+
+    def test_a_failed_request_write_is_reported(self):
+        for exit in self.EXITS:
+            for flags in ((), ("--lean",)):
+                with self.subTest(exit=exit, flags=flags):
+                    s = self.scratch()
+                    done = self.end_at(s, exit, flags, FAIL_REQUEST="1")
+                    self.assertEqual(len(self.watched(s)), 1, "the loop tried to write its request")
+                    self.assertEqual(done.returncode, 1, done.stdout)
+                    self.assertIn("drive-loop.sh: could not write the drive request %s; the drive will not "
+                                  "resume from it" % request_path(s), done.stderr.splitlines())
+                    self.assertEqual(self.requests(s), [])
 
 
 class LoopLockTest(unittest.TestCase):

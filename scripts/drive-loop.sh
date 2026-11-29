@@ -65,10 +65,14 @@
 # for this loop's lock) ends the loop before its next pass, or before its first, with exit 0; the
 # running pass and any retry or usage-limit sleep finish first. The loop does not restart for a
 # queued answer; it leaves a drive request instead.
-# Drive request: the file control.py leaves (<state>/drive-<key>.request, here with source=drive-loop),
-# replaced atomically, from which the question bot starts the loop again once no interactive manager
-# holds or waits for the lock. The loop writes it only after it has released its flock and, at a
-# yield stop, the manager lock, so no start after the write finds this loop's flock held.
+# Drive request: the file control.py leaves (<state>/drive-<key>.request, here with source=drive-loop,
+# plus lean=yes from a --lean loop), from which the question bot starts the loop again, with --lean
+# for lean=yes, once no interactive manager holds or waits for the lock. A request without lean=yes
+# is a full drive and wins: a loop without --lean replaces any request atomically, and a --lean loop
+# creates one only where none exists (a hard link), leaving one already there as it is. The loop
+# writes it only after it has released its flock and, at a yield stop, the manager lock, so no start
+# after the write finds this loop's flock held. A write that fails prints a stderr line naming the
+# request path and exits 1.
 # Pass driver: the loop reads `passDriver` once, at start, from the front matter of the factory's
 # REPO.md (a trailing `# comment` and surrounding whitespace dropped). With the value `script`, a pass
 # of a loop without --lean whose next.sh pick is `run` runs `python3 scripts/run-pass.py <PROJECT_DIR>`
@@ -134,13 +138,20 @@ stream=$state/drive-$key.out    # the current pass's stream-json output
 marker=$stream.cap              # written by pass-context.sh check when the session reached the cap
 
 leave_request() {
-  local tmp
-  tmp=$(mktemp "$state/.drive-request-XXXXXX") || return 1
-  if printf 'at=%s\nsource=drive-loop\n' "$(date +%Y-%m-%dT%H:%M:%S%z)" > "$tmp" &&
-    mv -f "$tmp" "$state/drive-$key.request"; then
-    return 0
+  local request=$state/drive-$key.request tmp=""
+  if tmp=$(mktemp "$state/.drive-request-XXXXXX") &&
+    printf 'at=%s\nsource=drive-loop\n%s' "$(date +%Y-%m-%dT%H:%M:%S%z)" "${lean:+lean=yes$'\n'}" > "$tmp"; then
+    if [[ -z $lean ]] && mv -f "$tmp" "$request"; then
+      return 0
+    fi
+    # A lean request never replaces one already there: ln fails rather than overwrite.
+    if [[ -n $lean ]] && { ln "$tmp" "$request" 2>/dev/null || [[ -e $request || -L $request ]]; }; then
+      rm -f "$tmp"
+      return 0
+    fi
   fi
-  rm -f "$tmp"
+  [[ -n $tmp ]] && rm -f "$tmp"
+  echo "drive-loop.sh: could not write the drive request $request; the drive will not resume from it" >&2
   return 1
 }
 
@@ -163,7 +174,7 @@ lock_sh=$plugin_root/scripts/lock.sh
 if ! held=$(bash "$lock_sh" acquire "$project" drive-loop); then
   if $from_answer && [[ $held == "HELD interactive "* ]]; then
     exec 9>&-
-    leave_request
+    leave_request || exit 1
     echo "an interactive manager holds $slug; the drive is deferred until it releases the lock: ${held#HELD }"
     exit 0
   fi
@@ -671,7 +682,7 @@ if (( yielded || (status == 0 && n <= max) )); then
   trap - EXIT
   exec 9>&-
   if (( yielded )); then
-    leave_request
+    leave_request || exit 1
   elif [[ -f $rerun ]]; then
     echo "an answer arrived as the loop ended; starting again"
     exec bash "${BASH_SOURCE[0]}" ${lean:+--lean} "$project"
