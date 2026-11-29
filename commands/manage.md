@@ -1175,9 +1175,13 @@ eligible tasks in parallel:
    1. **Tickets to rows**: add a `draft` row for any ticket without one.
    2. **Merges**: `git fetch --no-auto-maintenance -q origin <baseBranch>`. If the base tip equals
       `checkpoint.json` `lastBaseSha`, no PR can have merged; only check for un-drafted PRs with one `gh pr list` call.
-      Otherwise one batched `gh pr list --json number,state,isDraft,mergedAt,headRefName,mergeStateStatus`
+      Otherwise one batched `gh pr list --json number,state,isDraft,mergedAt,headRefName,baseRefName,mergeStateStatus`
       for the tracked PRs. Merged → `integrated` and remove its `openPRs` entry (`headSha`, `rerunTally`) from
-      `checkpoint.json`, then apply the ticket's `On merge` items and retire lessons (On merge).
+      `checkpoint.json` (first keeping `headSha` as the old tip for the reconcile Rebases call below), then apply the ticket's `On merge` items and retire lessons (On merge).
+      A row that turns `integrated` in this pass, including one merged by hand on GitHub, whose PR has
+      open PRs above it: run Rebases, the reconcile caller. A row already `integrated` before the pass
+      gets no call, so Auto-merge's own reconcile of a PR it merged (which turns the row first) is not
+      repeated here.
       For each PR the read reports merged, also run
       `bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.sh" clean "$PROJECT_DIR" <n>`, which removes
       a merge-body file an interrupted Auto-merge left. A non-zero `clean` exit logs an `issue:` line
@@ -1897,7 +1901,7 @@ or your own `rebase.sh` call (Rebases) is denied, do the same for that script.
 ### Rebases
 
 When a branch under an open stack moves, including by a tech-lead update push, rebase the open PRs
-above it, bottom-up (the children); when a standalone or docs PR falls behind or conflicts with
+above it, bottom-up (the children), and when a merge `run` step 0.2 discovers (also one made by hand on GitHub) leaves open PRs above the merged PR; when a standalone or docs PR falls behind or conflicts with
 `baseBranch` (reconcile's Behind PRs), rebase that one PR onto it. Run the script first, in the foreground with a Bash tool timeout
 of 600000 ms (it pushes each child through `push.sh`, whose timeout is 30 s per attempt):
 
@@ -1916,6 +1920,18 @@ child, the output lines, and the exit codes. Per caller:
   `headSha` as it stood before the FIXED SHA was recorded.
 - Auto-merge exit 0 (`merged #<n> at <pin>`): `<parent>` is `baseBranch`, `<old tip>` is `<pin>`, and
   `--merged` names the merged PR's branch.
+- reconcile (`run` step 0.2, a row that turned `integrated` in this pass, including a PR merged by
+  hand on GitHub): `<parent>` is `baseBranch`, `--merged` names the merged PR's branch, and `<old tip>`
+  is that PR's `openPRs.<PR>.headSha` as it stood before 0.2 removed its entry. The children are the
+  open PRs bottom-up: the PR based on the merged branch, or on `baseBranch` where GitHub already
+  re-pointed it, whose graph row depends on the merged row, then each PR based on the one below. Cases:
+  - no open PR above it: no call;
+  - the merged PR's `baseRefName` was not `baseBranch` (a middle or top PR of a stack merged into the
+    branch of the PR below it): put the stack under Needs you (a handoff item in a drive pass), with
+    no `pr.sh base` and no `rebase.sh` call;
+  - `headSha` absent: launch `code-factory:rebase` for the whole stack as the other callers do;
+  - otherwise the retarget step, then `rebase.sh --merged`. It is a direct caller of the babysitting
+    step.
 - base-behind (`run` step 0.5, Behind PRs): `<parent>` is `baseBranch`, `<old tip>` is `fork`, and the
   one child is the PR's branch, in the second form above. The script resolves `fork` to the merge base
   after its own fetch and refuses, before any push, a PR not reading `DIRTY` or `BEHIND` or whose
@@ -1932,6 +1948,12 @@ child, the output lines, and the exit codes. Per caller:
   (its phase label is `rebase #41-#43`, as for every Rebases run): `<parent>`, `<old tip>`, and the
   children are the moved branch, its tip before the move, and the open PRs above it. It is the
   `direct` caller of the babysitting step.
+
+**Retarget step**, before the `rebase.sh` call on the Auto-merge and reconcile callers (both pass
+`--merged`): run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pr.sh" base <host>/<repo> <lowest child PR> <baseBranch>`
+for the lowest child. A failed call (`failed:` line or non-zero exit) logs an `issue:` line and the
+run goes on, since the rebase does not depend on it. `--merged` accepts either base for the lowest
+child, so a child GitHub already re-pointed prints `unchanged`.
 
 Do not run the script when there are no children (an Auto-merge of a PR with nothing open above it).
 When the old tip is unknown (`headSha` absent for the moved PR on the update-push or babysitter path,
@@ -1956,8 +1978,9 @@ rebase agent on any exit:
 The other callers, by exit:
 
 - 0: every child is rebased and pushed; launch no agent, except on the Auto-merge path, where the
-  stack lost a rung: launch `code-factory:rebase` for Bookkeeping only, with the printed tips as the
-  stack's current heads. The babysitting step (below) follows for the callers that make its call.
+  stack lost a rung (the Auto-merge and reconcile callers): launch `code-factory:rebase` for Bookkeeping
+  only (footers; the base retarget is the script call above), with the printed tips as the stack's
+  current heads. The babysitting step (below) follows for the callers that make its call.
 - 3 (conflict): launch `code-factory:rebase` with the script's output, for the branch it stopped at and
   the unprocessed branches above it.
 - 4 (base mismatch, nothing pushed): launch `code-factory:rebase` with the script's output, for the
@@ -1967,7 +1990,7 @@ The other callers, by exit:
 - a permission denial of the call: the permission paragraph at the end of Auto-merge.
 
 Every agent launch here comes after the script returned, so its scratch is gone before the agent makes
-its own. Pass the agent the parent branch, the old tip, the merged branch on the Auto-merge path, and
+its own. Pass the agent the parent branch, the old tip, the merged branch on the Auto-merge and reconcile paths, and
 the children, with the script's output when it ran. Record each tip the agent reports as its PR's
 `headSha`. A branch with an open PR the rebase agent aborted goes to the human, or to a
 `(rebase)` rework only when the fix is a new commit on top of `origin/<branch>` (Rework in place).
@@ -1975,7 +1998,8 @@ the children, with the script's output when it ran. Record each tip the agent re
 **Babysitting step**: the tech-lead update push, babysitter FIXED, and `direct` callers end the
 Rebases step with one call, after its last record of tips (the script's `pushed` lines on every exit,
 then the tips the rebase agent reports when one was launched). The Auto-merge caller makes no call,
-since its exit 0 bullet already waits on the next PR's checks; nor does base-behind, whose
+since its exit 0 bullet already waits on the next PR's checks; the reconcile caller is a `direct`
+call, since the children's pushed heads need a wait nothing else starts; nor does base-behind, whose
 `milestone=none` row the open-PR pass re-checks.
 
 ```bash
@@ -1989,7 +2013,7 @@ recorded for it:
   passed. Always called, even when no child was recorded, since the pushed PRs still need their walk.
 - `fixed`: the FIXED PR at its FIXED SHA, then the children passed. Always called, as for
   `update-push`.
-- `direct`: the children passed. Called only when at least one child was recorded; when none was, the
+- `direct`: the children passed (the reconcile caller included). Called only when at least one child was recorded; when none was, the
   stack's lowest child was not rebased, it is with the human, and nothing starts.
 
 The children passed are each child whose new tip this run recorded, bottom-up, up to the first child

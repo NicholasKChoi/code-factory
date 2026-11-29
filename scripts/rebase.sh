@@ -14,7 +14,8 @@
 #                  form, one PR with no PR below or above it; no --merged)
 #   --expect <tip> required with `fork` and accepted only with it (7 to 40 hex digits): the commit
 #                  origin/<child> must be at step 1's fetch
-#   --merged <merged>  the Auto-merge path: <merged> is the branch that was just merged into <parent>
+#   --merged <merged>  <merged> is the branch that was just merged into <parent>, by Auto-merge or by
+#                  hand on GitHub (a merge the manager's reconcile discovers)
 #   <child>...     the open-PR branches above, bottom-up
 #
 # Steps, in order:
