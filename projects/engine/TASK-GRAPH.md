@@ -20,8 +20,8 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-173 | Document acceptance harness teardown rule | none | none | | low | ENG-170 | | eng-173-document-acceptance-teardown-rule | 818db06b9b8ac09d4759d7e898d8a919c6e0ff75 | integrated | | 245 | tickets/ENG-173-document-acceptance-teardown-rule.md |
 | ENG-172 | Parallelize the retro gather in a script | none | none | | high | | | eng-172-retro-gather-script | 44b8169848bee5b68a578f001e7d033deab4c632 | in_review | 1 | 239 | tickets/ENG-172-retro-gather-script.md |
 | ENG-171 | Merge pass retries open PRs that qualify | none | none | | high | | | eng-171-merge-pass-retries-open-prs | cf935dcb6a5d1e9382383cb364e7ba41cd656711 | in_review | | 238 | tickets/ENG-171-merge-pass-retries-open-prs.md |
-| ENG-179 | Ticket agent: doc-comment search and failing-case rule | none | none | | standard | | | | | draft | | | tickets/ENG-179-ticket-agent-doc-search-and-test-case.md |
-| ENG-176 | Discovery record stamps the scanned base SHA | none | none | | standard | | | | | draft | | | tickets/ENG-176-discovery-record-scanned-sha.md |
-| ENG-177 | Shard acceptance suite in CI and cancel superseded runs | none | none | | standard | | | | | draft | | | tickets/ENG-177-cut-ci-time.md |
-| ENG-175 | Board items carry Decided so far lines | none | none | | standard | | | | | draft | | | tickets/ENG-175-board-decided-so-far.md |
-| ENG-178 | Drive resumes after an interactive manager releases | none | none | | high | | | | | draft | | | tickets/ENG-178-drive-resume-after-interactive.md |
+| ENG-179 | Ticket agent: doc-comment search and failing-case rule | none | none | | standard | | | | | ready | | | tickets/ENG-179-ticket-agent-doc-search-and-test-case.md |
+| ENG-176 | Discovery record stamps the scanned base SHA | none | none | | standard | | | | | needs_spec | | | tickets/ENG-176-discovery-record-scanned-sha.md |
+| ENG-177 | Shard acceptance suite in CI and cancel superseded runs | none | none | | standard | | | | | needs_spec | | | tickets/ENG-177-cut-ci-time.md |
+| ENG-175 | Board items carry Decided so far lines | none | none | | standard | | | | | needs_spec | | | tickets/ENG-175-board-decided-so-far.md |
+| ENG-178 | Drive resumes after an interactive manager releases | none | none | | high | | | | | needs_spec | | | tickets/ENG-178-drive-resume-after-interactive.md |
