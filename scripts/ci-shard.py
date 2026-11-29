@@ -24,10 +24,8 @@ def parse(argv):
         index, count = int(argv[0]), int(argv[1])
     except ValueError:
         raise ValueError("index and count must be integers: %r %r" % (argv[0], argv[1]))
-    if count < 1:
-        raise ValueError("count must be at least 1: %d" % count)
     if not 0 <= index < count:
-        raise ValueError("index must be in 0..%d: %d" % (count - 1, index))
+        raise ValueError("need 0 <= index < count, got index %d count %d" % (index, count))
     return index, count
 
 

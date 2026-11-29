@@ -137,13 +137,11 @@ class Workflow(unittest.TestCase):
         literal_count = self.text.replace("${{ strategy.job-total }}", "6")
         literal_index = self.text.replace("${{ strategy.job-index }}", "0")
         no_call = self.text.replace("ci-shard.py", "other.py")
+        no_matrix = self.text.replace("matrix:", "other:")
         for label, text in (("literal count", literal_count), ("literal index", literal_index),
-                            ("no call", no_call)):
+                            ("no call", no_call), ("no matrix", no_matrix)):
             with self.subTest(label):
                 self.assertIsNotNone(shard_call_problem(text))
-
-    def test_shard_call_needs_a_matrix_job(self):
-        self.assertIsNotNone(shard_call_problem(self.text.replace("matrix:", "other:")))
 
     def test_concurrency_cancels_only_superseded_pull_requests(self):
         self.assertIsNone(concurrency_problem(self.text))
