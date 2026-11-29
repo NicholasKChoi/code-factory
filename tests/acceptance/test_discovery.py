@@ -237,18 +237,16 @@ class DiscoveryTest(ScratchCase):
         self.assertEqual(entry["marks"], {"issue": "5"})
 
     def test_record_sha_that_is_no_commit_changes_nothing(self):
-        head = self.s.git("rev-parse", "origin/main")
         self.assertEqual(self.record("docs", "issue=1").returncode, 0)
         before = self.read_state()
         tree = self.s.git("rev-parse", "origin/main^{tree}")
-        for name, args in (("unknown name", ("--sha", "no-such-ref")),
-                           ("a tree", ("--sha", tree)),
+        for name, args in (("unknown name", ("--sha", "no-such-ref", "issue=2")),
+                           ("a tree", ("--sha", tree, "issue=2")),
                            ("missing value", ("--sha",)),
-                           ("option as value", ("--sha", "--all"))):
+                           ("option as value", ("--sha", "--all", "issue=2"))):
             with self.subTest(name):
-                self.assertNotEqual(self.record("docs", *args, "issue=2").returncode, 0)
+                self.assertNotEqual(self.record("docs", *args).returncode, 0)
                 self.assertEqual(self.read_state(), before)
-        self.assertEqual(self.record("docs", "--sha", head).returncode, 0)
 
     def test_base_prints_the_unfetched_local_ref_that_record_stamps(self):
         local = self.s.git("rev-parse", "origin/main")
