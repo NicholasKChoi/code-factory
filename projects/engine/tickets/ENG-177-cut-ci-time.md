@@ -6,28 +6,29 @@
 - **Priority**: medium
 - **Risk**: standard
 - **Invariants**: Merging stays gated
-- **Unverified assumptions**: GitHub Actions `concurrency` with `cancel-in-progress` cancels an earlier run of the same group when a newer one starts, and a `strategy.matrix` job reports one check per shard; unit tests cannot exercise either
+- **Unverified assumptions**: GitHub Actions `concurrency` with `cancel-in-progress` cancels an earlier run of the same group when a newer one starts, and a `cancel-in-progress` expression that is false for `push` events never cancels a `main` run; for a one-dimension `strategy.matrix`, `strategy.job-index` is the job's 0-based position and `strategy.job-total` the number of matrix jobs; a matrix job reports one check per shard; unit tests cannot exercise any of these
 - **LOC estimate**: 50 (new `scripts/ci-shard.py` about 35 lines of logic; `.github/workflows/ci.yml` about 15 lines)
 - **Depends on**: none
-- **On merge**: none
+- **On merge**: REPO.md "## CI behavior": state that acceptance runs as parallel shards in its own matrix job, separate from the lint and unit job, and drop the "(about 1 minute)" timing
 - **Source**: BACKLOG.md item "Cut CI time" (owner via session, 2026-11-28), workflow part only
 
 ## Context
 
-CI runs the 45 acceptance files serially in one `unittest discover` step, about 532 s of a 9.5 min run, and every superseded PR head keeps running. This ticket cuts wall time by running the acceptance files in parallel shards and cancelling superseded runs; it changes no test and no behavior of any plugin script.
+CI runs the acceptance files (about 45) serially in one `unittest discover` step, which takes most of the run, and every superseded PR head keeps running. This ticket cuts wall time by running the acceptance files in parallel shards and cancelling superseded PR runs; it changes no test and no behavior of any plugin script.
 
 ## Scope
 
 This is a Chore: no behavior the owner sees changes, and no pre-existing test assertion is edited.
 
-- New `scripts/ci-shard.py` (stdlib only): `ci-shard.py <index> <count>` prints the acceptance test module names of shard `index` (0-based) of `count`, one per line. It lists `tests/acceptance/test_*.py` sorted by name and assigns by position modulo `count`, so a new test file lands in a shard with no workflow edit. Header states the contract and exit codes; a non-integer, negative, zero-count, or out-of-range argument exits non-zero with a message on stderr. A shard may be empty when `count` exceeds the file count.
+- New `scripts/ci-shard.py` (stdlib only): `ci-shard.py <index> <count>` prints the acceptance test module names of shard `index` (0-based) of `count`, one per line. It lists `tests/acceptance/test_*.py` sorted by name and assigns by position modulo `count`, so a new test file lands in a shard with no workflow edit. Header states the contract and exit codes; a non-integer, negative, zero-count, or out-of-range argument exits non-zero with a message on stderr. A shard may be empty when `count` exceeds the file count. Only the workflow calls it; no prompt calls it, so no `allow.sh` rule is needed.
 - `.github/workflows/ci.yml`:
-  - add a workflow-level `concurrency` group keyed on the workflow and the PR ref (or the ref for pushes to `main`) with `cancel-in-progress` true for pull requests only, so a push to `main` is never cancelled;
-  - split the acceptance step into its own matrix job over shard indexes that runs the new `scripts/ci-shard.py` and passes its output to `python3 -m unittest` run the way `commands.acceptance` runs discovery (modules importable as `discover -s tests/acceptance` imports them, including `fixture`); `fail-fast` false so every failing shard reports;
-  - keep lint, bot dependency install, and bot unit tests in the existing job, which no longer runs the acceptance suite;
-  - the matrix job needs only checkout and Python setup (it does not install bot dependencies unless a test needs them: the implementer checks).
-- New `tests/acceptance/test_ci_shard.py` on `fixture.py`'s style, covering the script.
-- Docs: `CLAUDE.md` and `docs/guide.md` quote `commands.acceptance` and the unit command; those stay true (`REPO.md` `commands.acceptance` is unchanged, a local run is still one discover). Search found no other doc describing the CI steps.
+  - add a workflow-level `concurrency` whose group is keyed on the workflow and a per-PR value (the ref for pushes to `main`), and whose `cancel-in-progress` is an expression true only when the event is `pull_request`, so a push to `main` is never cancelled;
+  - split the acceptance step into its own matrix job. The matrix's list of shard values is the only place the shard count is written (respec 1): the new `scripts/ci-shard.py` call takes its index and count from the strategy context (`strategy.job-index`, `strategy.job-total`), never a literal count. It passes the script's output to `python3 -m unittest` run the way `commands.acceptance` runs discovery (modules importable as `discover -s tests/acceptance` imports them, including `fixture`); `fail-fast` false so every failing shard reports;
+  - keep lint, bot dependency install, and bot unit tests in the existing `check` job, which no longer runs the acceptance suite;
+  - the matrix job needs only checkout and Python setup (no acceptance file needs the discord.py library; `test_question_bot_stale.py` uses a fake venv python).
+- New `tests/acceptance/test_ci_shard.py` on `fixture.py`'s style, covering the script and the workflow properties below. It reads `ci.yml` as text with the stdlib (line and regex matching over the file); it adds no YAML library, since plugin tests and scripts are stdlib only.
+- Docs: `CLAUDE.md` and `docs/guide.md` quote `commands.acceptance` and the unit command; those stay true (`REPO.md` `commands.acceptance` is unchanged, a local run is still one discover). `REPO.md` `## CI behavior` says CI runs lint, unit, and acceptance with a timing; that becomes untrue. REPO.md lives on the state branch, so the implementer does not edit it; it is the `On merge` entry. No other doc (searched: the docs, README, CLAUDE.md, agents, commands, pipelines, references, and templates directories at `origin/main`) names `ci.yml` or its steps.
+- Tests: no existing test reads `ci.yml` or depends on the acceptance step layout (searched the acceptance and bot test directories).
 
 **Out of scope:** profiling or speeding up individual tests, balancing shards by measured duration, caching pip, dropping redundant steps, changing `REPO.md` commands, and branch-protection settings.
 
@@ -41,12 +42,19 @@ Single-component change outside the core control loop; no diagram required.
 - [ ] A file added to `tests/acceptance` appears in exactly one shard without any edit to the workflow or script; a test adds a file in a scratch copy and checks it.
 - [ ] Invalid arguments (non-integer, negative index, zero count, index >= count, missing arguments) exit non-zero and print nothing on stdout; each case is a test row.
 - [ ] A shard's listed names are valid input to the unittest invocation the workflow uses: a test runs one real listed module through that invocation form and it passes.
-- [ ] The workflow runs the acceptance suite as a matrix job whose shard indexes cover `0..count-1` of the count `ci-shard.py` is called with; a test (or the lint step) parses `ci.yml` and fails when the matrix values and the count passed to the script disagree.
-- [ ] A new push to a PR cancels that PR's in-progress run; a push to `main` does not cancel another run (verified on the PR's own runs; implementer records the run links).
-- [ ] The full CI run on the PR passes with every shard green and the acceptance wall time well below the serial 532 s; the implementer records per-shard durations in the report (a measured result, not pinned in docs).
+- [ ] (respec 1) The shard count is defined once in `ci.yml`: a stdlib text test over the workflow finds the shard script called with its index and count taken from the matrix strategy context, and fails when the call passes a literal number for either argument or when no matrix job calls the script.
+- [ ] (respec 1) A stdlib text test over `ci.yml` finds a workflow-level `concurrency` block whose group includes a per-PR term and whose `cancel-in-progress` is conditioned on the event being a pull request; it fails when `cancel-in-progress` is an unconditional `true` or the group has no per-PR term.
+- [ ] A new push to a PR cancels that PR's in-progress run; a push to `main` does not cancel another run (live confirmation of the unverified assumptions, on the PR's own runs; the implementer records the run links).
+- [ ] (respec 1) The full CI run on the PR passes with every shard green, and the slowest shard's duration is lower than the serial acceptance step's duration on the latest base run; the implementer records both durations with links to both runs (a measured result, not pinned in docs).
 - [ ] Pre-existing tests keep their assertions.
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
 
 none
+
+## Re-spec 1 - 2026-11-28
+
+- Underspecified: criterion 5 required parsing YAML that no stdlib tool reads and compared two copies of the shard count; the concurrency config had no testable criterion; the timing criterion was vague against a stale figure; REPO.md `## CI behavior` was missed as a doc the change makes untrue.
+- Changed: the shard count now lives only in the matrix list (script call reads `strategy.job-index`/`job-total`), with a stdlib text test; added a text test for the concurrency group and `cancel-in-progress` condition; timing is now slowest shard below the base serial step; REPO.md CI behavior goes under `On merge`; Context drops the stale counts.
+- Branch work: none exists yet.

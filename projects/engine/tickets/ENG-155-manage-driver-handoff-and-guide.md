@@ -6,10 +6,10 @@
 - **Priority**: high
 - **Risk**: high
 - **Invariants**: Rules agree across agents; Merging stays gated; Plugin paths stay portable; State upgrades are never skipped
-- **Unverified assumptions**: Claude Code's `Bash(python3 <plugin root>/scripts/driver-handoff.py *)` allow rule matches the single-command call shape manage.md uses, as it does for `ticket-lint.py` (`test_allow_coverage.py` checks the rule exists, not Claude Code's matcher); `gh pr view <n> --json state` reports `OPEN` for an open PR and `MERGED` or `CLOSED` otherwise, as `run-pass.py`'s prescan already relies on
-- **LOC estimate**: 200 (new `scripts/driver-handoff.py` ~100; prose ~100 over `commands/manage.md`, `templates/ticket.md` comment, `docs/guide.md`, allow lists; tests excluded)
+- **Unverified assumptions**: Claude Code's `Bash(python3 <plugin root>/scripts/driver-handoff.py *)` allow rule matches the single-command call shape manage.md uses, as it does for `ticket-lint.py` (`test_allow_coverage.py` checks the rule exists, not Claude Code's matcher); `gh pr view <n> --json state` reports `OPEN` for an open PR and `MERGED` or `CLOSED` otherwise, as `run-pass.py`'s prescan already relies on (the manager passes that state to `driver-handoff.py route`, whose tests pass it as an argument)
+- **LOC estimate**: 260 (new `scripts/driver-handoff.py` ~160 with `list`, `done`, `route`; prose ~100 over `commands/manage.md`, `templates/ticket.md` comment, `docs/guide.md`, allow lists; tests excluded)
 - **Depends on**: ENG-154
-- **On merge**: CONTEXT.md Key surfaces: add "`scripts/driver-handoff.py` (`list`, `done`): validates and retires the lines of `reports/driver-handoff.md`, called by manage.md Driver handoff"
+- **On merge**: CONTEXT.md Key surfaces: add "`scripts/driver-handoff.py` (`list`, `done`, `route`): validates, routes by kind and liveness, and retires the lines of `reports/driver-handoff.md`, called by manage.md Driver handoff"
 - **Source**: design/M4.md Contracts "Handoff file", "REPO.md field", Owner decisions (h) to (j); Modules `commands/manage.md`, `docs/guide.md`; plans/M4.md outline F
 
 ## Context
@@ -71,6 +71,27 @@ The dependencies this ticket builds on are integrated; read their code at `origi
      temp file in `reports/` renamed over the original, so a failure leaves the file as it was. Exits:
      0 removed; 1 no handoff file or no line with that key (file unchanged), so a second `done` of the
      same key is a no-op; 2 usage; any other non-zero exit for a failed write or delete (file unchanged).
+     The header says that `done` also removes a later line reusing the key, which `list` reports as
+     malformed.
+   - `driver-handoff.py route <PROJECT_DIR> <key> [<pr state>]` (read only; changes no file): the
+     routing decision for one line, so the manager's state, liveness, and kind decisions live in
+     tested code rather than prose. It finds the line `list` would print as `line:` whose key is
+     `<key>`, and prints exactly one line:
+     - `route: <key> <kind>` for a `return` or `error` line;
+     - for a `state` line, the row's status read from `<PROJECT_DIR>/TASK-GRAPH.md` (through
+       `graph.sh get <id>` beside the script, so the table parsing stays in one place):
+       `relaunch: <key> <id>` when the status is `in_progress`, and `retire: <key> <reason>` naming
+       the status otherwise;
+     - for a `ci` or `auto-merge` line, `<pr state>` is required (the `state` field `gh pr view <n>
+       --json state` reports, which the manager passes). The PR `#<n>` of the why is live when the
+       row's status is `in_review`, `<PROJECT_DIR>/checkpoint.json` `openPRs` holds the key `<n>`,
+       and `<pr state>` is `OPEN`. Live: `route: <key> <kind> #<n>`. Not live: `retire: <key>
+       <reason>` naming a check that failed.
+     Exits: 0 one line printed; 1 no handoff file or no valid line with that key (prints nothing);
+     2 usage (including a missing `<pr state>` for a `ci` or `auto-merge` line, or one given for
+     another kind); 4 the handoff file, TASK-GRAPH.md, or checkpoint.json cannot be read or parsed, or
+     the line's id has no graph row (one stderr line). The header states the outputs and exits. The
+     reason texts are the implementer's.
    - New `tests/acceptance/test_driver_handoff.py` on `tests/acceptance/fixture.py`, following
      `tests/acceptance/test_lock.py` (table cases over one script's exit codes). The failed-write case
      injects the failure without a read-only directory (the suite may run as root), for example by
@@ -82,7 +103,7 @@ The dependencies this ticket builds on are integrated; read their code at `origi
    handoff calls are denied). Rule for those lists: each gains the new `driver-handoff.py` and keeps every
    script it names at the base; base-group scripts a list already omits at the base (upgrade.md's
    lookup list omits several older ones, such as `graph.sh` and `lock.sh`) stay out of scope, so no
-   other lookup or missing-rule cost is added. `manage.md` Plugin script calls needs no edit
+   other lookup or missing-rule cost is added. The one rule covers all three subcommands. `manage.md` Plugin script calls needs no edit
    (its base-group wording names no script).
 3. **`commands/manage.md` Load state, new `### Driver handoff`** (after `### Files`):
    - When: in `run`, and in every `drive` pass before its `next.sh` pick, under the lock, right after
@@ -93,6 +114,15 @@ The dependencies this ticket builds on are integrated; read their code at `origi
      puts the `malformed:` lines under Needs you (a handoff item in a drive pass with the board); the
      file keeps them, so the driver keeps exiting 10 until the owner fixes them. Exit 2 or any other:
      `issue:`, Needs you, route nothing. A denied call follows Plugin script calls, Denied call.
+   - Per `line:`, first the decision, on its own call:
+     `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/driver-handoff.py" route "$PROJECT_DIR" <key> [<pr state>]`.
+     For a `ci` or `auto-merge` line the manager first runs `gh pr view <n> --json state` (with
+     `--repo` per common.md) and passes the state it reports; a failed `gh` call: `issue:`, keep the
+     line for the next pass, and go on to the next line. The manager acts on `route`'s output and does
+     not restate its checks in prose: `retire:` retires the line (`done`) with no routing and logs the
+     reason; `relaunch:` and `route:` take the routing below. `route` exit 1 (the line is gone):
+     `issue:` and go on; exit 2, 4, any other, or a denied call: `issue:`, Needs you, keep the line,
+     and go on to the next line.
    - Routing by kind, one routing per line (a batch line is one batch return, never one per row):
      - `return`: route the report as if `<agent>` had just returned it, per Gate order and that gate's
        routing (Rework in place, Re-spec route, Batch gate, Rules), reading its verdict block. The
@@ -102,18 +132,18 @@ The dependencies this ticket builds on are integrated; read their code at `origi
        (with their `openPRs` entries) are not routed again, and only rows still `tested` are.
      - `error`: the driver's rerun is already made, so Rules' second-failure branch applies: `issue:`
        naming the line's why, and the item under Needs you; no relaunch.
-     - `state`: read the row's status (`graph.sh get <id>`). A row in any status but `in_progress`:
-       nothing beyond retiring the line; its status puts it in the usual flow. A row still
-       `in_progress` (the driver set it before an implementer launch the usage limit skipped, stopped,
-       or left in flight, and no gate routes `in_progress`): relaunch the implementer as Gate order does
-       for a `ready` or `rework` row, on the row's recorded branch, so it resumes on the existing branch
-       and checkout as a `blocked` task's implementer does, and route its return per Gate order.
-     - `ci` and `auto-merge` first check that PR `#<n>` is still live: the row is `in_review`,
-       `checkpoint.json` `openPRs` holds `<n>`, and `gh pr view <n> --json state` reports `OPEN`. When
-       any fails (the PR merged or closed, or the row moved on, for example after an earlier `ci` line's
-       babysit merged it or sent it to rework), retire the line with no routing and log why. A failed
-       `gh pr view` call: `issue:`, keep the line for the next pass, and go on to the next line.
-       - `ci`: Mode `babysit` for PR `#<n>` (the foreground CI wait in a drive pass, then the babysitter).
+     - `state` (`route` printed `relaunch:`, the row still `in_progress`: the driver set it before an
+       implementer launch the usage limit skipped, stopped, or left in flight, and no gate routes
+       `in_progress`): relaunch the implementer as Gate order does for a `ready` or `rework` row, on
+       the row's recorded branch, so it resumes on the existing branch and checkout as a `blocked`
+       task's implementer does, and route its return per Gate order. A `state` line on any other
+       status gets `retire:`; its status puts it in the usual flow.
+     - `ci` and `auto-merge` (`route` printed `route:`, the PR live; a merged or closed PR, or a row
+       that moved on, for example after an earlier `ci` line's babysit merged it or sent it to rework,
+       gets `retire:`):
+       - `ci`: Mode `babysit` for PR `#<n>`, its CI wait included (the foreground wait in a drive
+         pass, then the babysitter). The wait runs again rather than trusting the line's word, which
+         judged the head the driver waited on; the PR's head may have moved since.
        - `auto-merge`: Batch gate step 5 for PR `#<n>` (Auto-merge, unchanged).
      Log one run-log line per handoff line naming the key, id, kind, and the routing.
    - When `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/driver-handoff.py" done "$PROJECT_DIR" <key>` runs,
@@ -121,8 +151,7 @@ The dependencies this ticket builds on are integrated; read their code at `origi
      - `return`, `error`: as soon as the routing has recorded its state change (graph row, ticket,
        board item, or Needs you item) and before any agent launch it starts. A stop before `done`
        repeats only a state write the next routing finds already made.
-     - `state` whose row is not `in_progress`, and a `ci` or `auto-merge` line the liveness check
-       retires: first, before anything else; they route nothing.
+     - a line `route` printed `retire:` for: first, before anything else; it routes nothing.
      - `state` whose row is `in_progress`: after the relaunched implementer's return is routed (the row
        has left `in_progress`). A stop before `done` leaves the line, and the next pass finds the row
        either still `in_progress` (it relaunches, the step the stop cut short) or moved on (it retires
@@ -136,6 +165,10 @@ The dependencies this ticket builds on are integrated; read their code at `origi
        `in_review`, a repeated CI wait judges the current head, the babysitter's persisted `rerunTally`
        bounds its reruns, and Auto-merge's qualification and head pin run again before any merge. A
        repeat may launch a second babysitter on a PR that is still red, which is accepted.
+     This timing of `done` against the launches a routing starts stays prose: no script sees the
+     manager's launches. What bounds a wrong order is tested code: a repeat after a stop meets
+     `route` again, which retires a `state` line whose row left `in_progress` and a `ci` or
+     `auto-merge` line whose PR is no longer live, and a second `done` of a key is a no-op.
      The next pass's `list` holds only the lines not yet retired. Exit 1: `issue:` and go on. Any other non-zero exit or a denied call: `issue:`, Needs you,
      and route no further line this pass.
    - The file's deletion lands in the pass's state commit (Commits).
@@ -192,6 +225,8 @@ flowchart LR
   DL -- "drive once, same pass" --> MG["manage.md session"]
   HF -- "driver-handoff.py list (read)" --> MG
   MG -- "driver-handoff.py done key (retire)" --> HF
+  HF -- "driver-handoff.py route key (read)" --> MG
+  TG[("TASK-GRAPH.md, checkpoint.json")] -- "row status, openPRs (read by route)" --> MG
   MG -- "route by kind: gate routing, babysit, Auto-merge, Needs you" --> AG["agents / PRs"]
 ```
 
@@ -201,15 +236,14 @@ flowchart TD
     L["lock, Files, run log opened"] --> LS["driver-handoff.py list"]
   end
   subgraph act
-    LS -- "exit 0/3: each line:" --> K{"kind"}
-    K -- "return" --> RT["gate routing as if agent returned<br/>(suite spec-gap: needs_spec already set;<br/>batch tech-lead: only rows still tested)"]
-    K -- "error" --> ER["issue + Needs you, no relaunch"]
-    K -- "state" --> SS{"row in_progress?"}
-    SS -- "no" --> NO["nothing"]
-    SS -- "yes" --> IM["relaunch implementer on its branch;<br/>route its return"]
-    K -- "ci / auto-merge" --> LV{"row in_review, openPRs has n,<br/>PR OPEN?"}
-    LV -- "no" --> NO
-    LV -- "yes" --> BA["babysit / Batch gate step 5"]
+    LS -- "exit 0/3: each line:" --> GH["ci / auto-merge only: gh pr view state"]
+    GH --> RO{"driver-handoff.py route key [state]"}
+    RO -- "route: return" --> RT["gate routing as if agent returned<br/>(suite spec-gap: needs_spec already set;<br/>batch tech-lead: only rows still tested)"]
+    RO -- "route: error" --> ER["issue + Needs you, no relaunch"]
+    RO -- "retire: (state row not in_progress,<br/>PR not live)" --> NO["nothing"]
+    RO -- "relaunch: (state row in_progress)" --> IM["relaunch implementer on its branch;<br/>route its return"]
+    RO -- "route: ci / auto-merge (PR live)" --> BA["babysit with CI wait / Batch gate step 5"]
+    RO -- "exit 2/4/denied" --> KP["issue + Needs you; line kept; next line"]
     LS -- "exit 3" --> NY["issue + Needs you; malformed lines stay"]
     LS -- "exit 1" --> PK
   end
@@ -235,8 +269,12 @@ flowchart TD
 - [ ] `scripts/allow.sh` with no flag writes the `driver-handoff.py` rule, and `tests/acceptance/test_allow_coverage.py` passes with manage.md's new calls; the `init.md` base-group list and `upgrade.md`'s always-looked-up and no-flag lists name `driver-handoff.py`, upgrade.md states what its missing rule costs, and every script those lists name at the base is still named (scripts they omit at the base are not this ticket's to add). (respec 3)
 - [ ] A `list` test pins the empty-field rule: a line whose why holds two spaces in a row, inside it or at its start, prints as `line:` with the line as written, and a line with two spaces in a row before the why prints `malformed:`; a test fails if spaces in the why make the line malformed or an empty earlier field is accepted. The script's header states that rule as the code applies it. (respec 3)
 - [ ] manage.md Driver handoff states: when it runs (`run`, and each `drive` pass before its pick, after the run log opens), what each `list` and `done` exit and a denied call do, the routing of each of the five kinds (a batch line routed once; a `return` starting from the return except where the driver already made a state change: a suite `fail: spec-gap` row already `needs_spec`, and a batch tech-lead line routing only rows still `tested`; an `error` line as the rerun already made), and the deletion landing in the state commit. (respec 3)
-- [ ] manage.md Driver handoff routes a `state` line by its row's status: a row still `in_progress` gets the implementer relaunched on its recorded branch, as Gate order does for `ready`/`rework`, with the line retired only after that return is routed; a row in any other status gets nothing beyond retiring the line, first. A reader of manage.md finds no `in_progress` row a usage-limit `state` line leaves with no step that moves it. (respec 3)
-- [ ] manage.md Driver handoff checks a `ci` or `auto-merge` line's PR is live (row `in_review`, an `openPRs` entry, PR `OPEN`) before routing it, retires a line that fails the check with no routing, keeps the line on a failed `gh pr view`, and retires a routed line only after its babysit ends or its merge outcome is recorded (before any implementer launch an ESCALATE starts), stating why a repeat after a stop is safe (the liveness check, the current-head CI wait, the persisted `rerunTally`, Auto-merge's qualification and head pin). No statement says a lost `ci` or `auto-merge` line is recovered by the Open-PR pass. (respec 3)
+- [ ] `test_driver_handoff.py` covers `route`'s `state` decision as table cases over a scratch TASK-GRAPH.md: a `state` line whose row is `in_progress` prints `relaunch:` with its key and id, and one whose row is in another status (for example `ready`, `rework`, `tested`) prints `retire:`; `return` and `error` lines print `route:` with their kind. A test fails if an `in_progress` row is retired (the row would be stranded, since no gate routes `in_progress`) or a row in another status is relaunched. (respec 4)
+- [ ] `test_driver_handoff.py` covers `route`'s `ci` and `auto-merge` liveness as table cases, each for both kinds: a live PR (row `in_review`, `openPRs` holds the why's number, state `OPEN`) prints `route:` with the kind and `#<n>`; a `MERGED` PR, a `CLOSED` PR, a row moved off `in_review`, and an `openPRs` with no entry for `<n>` (another PR's entry present) each print `retire:`. A test fails if any of the four non-live cases prints `route:` (an Auto-merge on a merged, closed, or moved-on PR) or the live case prints `retire:`. (respec 4)
+- [ ] `route` exits are tested: no file or a key with no valid line (a key only a malformed line holds included) exits 1 with no output; a `ci` or `auto-merge` line with no PR state, or a `return` line given one, exits 2; a `state` line whose id has no graph row, and an unparsable checkpoint.json, exit 4; and after every case the handoff file, TASK-GRAPH.md, and checkpoint.json are byte-identical. (respec 4)
+- [ ] manage.md Driver handoff calls `driver-handoff.py route` for each `line:` (after `gh pr view` for a `ci` or `auto-merge` line, keeping the line when that call fails) and acts on its output: `retire:` retires the line first with no routing, `relaunch:` relaunches the implementer on the row's recorded branch as Gate order does for `ready`/`rework` and retires the line after that return is routed, `route:` takes the kind's routing; it states what each `route` exit and a denied call do, and states none of `route`'s state or liveness checks as its own rule. A live `ci` line runs Mode `babysit` with its CI wait on the current head. No statement says a lost `ci` or `auto-merge` line is recovered by the Open-PR pass. (respec 4)
+- [ ] manage.md Driver handoff states the `done` timing per kind (a `return` or `error` line after its state change and before any launch; a `retire:` line first; a relaunched `state` line after the implementer return is routed; a routed `ci` or `auto-merge` line after its babysit ends or its merge outcome is recorded, before any implementer launch an ESCALATE starts) and says that this ordering stays prose. What a test sees for the repeat a wrong order causes: a second `done` of a key exits 1 and leaves the file byte-identical (the rerun-safety criterion), and `route` prints `retire:` for a stale line, a `state` row that left `in_progress` or a PR no longer live (the two `route` table criteria). (respec 4)
+- [ ] A `done` test covers a key reused by a later, malformed line: `done` of that key removes both lines and `list` then prints neither; the script header says `done` removes the reused-key line. (respec 4)
 - [ ] manage.md Rework in place states that the manager adds no Findings to, and does not redo the Acceptance criteria edits of, a Rework `run-pass.py` wrote, and the `templates/ticket.md` history comment names the driver-written body. (respec 1)
 - [ ] manage.md Mode `drive` intro, Fresh-session loop, and Mode `status`, and `docs/guide.md` (Flow intro, `LOOP` row, drive-loop paragraph), describe the `passDriver: script` behavior of items 7 and 8; no statement in `docs/guide.md` or manage.md says every drive-loop pass is a `drive once` session without the `passDriver` condition.
 - [ ] No INVARIANTS.md regressions: every statement of the handoff routing agrees across `agents/`, `commands/`, `pipelines/`, `references/`; no new path opens, un-drafts, or merges a PR outside tech-lead and Auto-merge; plugin files are named `${CLAUDE_PLUGIN_ROOT}/...`. (respec 1)
@@ -266,3 +304,9 @@ none
 - Underspecified (review 6): `done`-first for `ci`/`auto-merge` relied on an Open-PR pass that never covers milestone rows; a usage-limit `state` line can leave its row `in_progress`, which no gate routes; the `return` sentence missed the suite `fail: spec-gap` row the driver already set `needs_spec`; Scope 2's "every no-flag script" rule reached older scripts upgrade.md omits at the base; the script header overstated the empty-field rule.
 - Changed: `ci`/`auto-merge` lines get a PR liveness check and are retired after their routing ends; a `state` line on an `in_progress` row relaunches the implementer and is retired after its return is routed; the `return` bullet names both driver-made changes; criterion 7 covers only `driver-handoff.py` in the lists; a new criterion pins the empty-field rule and the header text.
 - Branch work at f98572e stands (script, tests, allow lists, guide, template, Rework in place, Mode `drive`/`status`); the rework edits manage.md Driver handoff's `return`, `state`, `ci`, `auto-merge`, and `done` timing text, the script header, and adds the empty-field test.
+
+## Re-spec 4 - 2026-11-28
+
+- Underspecified (spec-gate 8): the `ci`/`auto-merge` liveness check, the `state` routing on row status, and the `done` timing had only reviewer-read manage.md criteria on a `high` ticket, so no test failed when the decision broke.
+- Changed: new read-only `driver-handoff.py route <PROJECT_DIR> <key> [<pr state>]` prints `route:`, `relaunch:`, or `retire:` per line, with table tests for the state and liveness cases and its exits; manage.md calls it after `gh pr view` instead of stating the checks; the `done` ordering is named as prose, bounded by the `route` retire and `done` idempotence tests; a live `ci` line re-runs the CI wait; a reused-key `done` test and header sentence are added.
+- Branch work at f98572e stands (`list`, `done`, their tests, allow lists, guide, template, Rework in place, Mode `drive`/`status`); the rework adds `route` and its tests and rewrites manage.md Driver handoff per Re-spec 3 and 4.

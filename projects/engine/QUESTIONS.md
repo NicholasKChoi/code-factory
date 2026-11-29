@@ -66,22 +66,6 @@ An example, one of three items split from a backlog triage:
 
 next: Q175
 
-## Q172: Rebase PR #244 (ENG-167) by hand: conflicts with main in init.md, upgrade.md, allow.sh
-kind: handoff
-blocks: ENG-167 (Rebased PR restarts babysitting)
-options: A) Done | B) Not now
-recommendation: A: after the rebase the PR's CI runs and it auto-merges
-priority: standard
-thread: 1576384085906169937
-answered: 2026-11-29T00:14Z discord
-
-PR #244 (ENG-167, restart babysitting after a rebase) conflicts with main since ENG-154 merged: commands/init.md, commands/upgrade.md, scripts/allow.sh. Its CI never started because of the conflict, so it cannot auto-merge.
-- Run: rebase branch eng-167-rebased-pr-restarts-babysitting onto origin/main in a terminal in the code repo, resolve those three files (keep both run-pass.py and babysit-start.sh allow rules and list entries), and push with lease.
-- Waits on it: ENG-167 only. Everything else proceeds.
-
-### Answer
-A) Done
-
 ## Q173: Rebase PR #239 (ENG-172) by hand: conflicts with main in init.md
 kind: handoff
 blocks: ENG-172 (Parallelize the retro gather in a script)
