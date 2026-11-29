@@ -50,3 +50,13 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-11-29 (review)
+
+Findings: ENG-197-review-4 at tip efac280; code correct, all criteria pass; three mutation-record rows missing.
+
+### Required fixes
+
+- [x] tests/acceptance/test_migration_check.py:55 - Run a break that fails this assertion first and add its row to the Mutation checks. Example: in scripts/migration-check.sh:24, print one `duplicate migration number 002: <file>` line per file; len(lines) goes from 1 to 2 for both rows.
+- [x] tests/acceptance/test_migration_check.py:74 - Run a break that keeps rc 1 but adds a line and add its row. Example: loop the contiguity check at scripts/migration-check.sh:27 up to max(highest, version); for the `stateVersion: 4` row, lines go from 1 to 2 (an added `missing migration number 004`).
+- [x] tests/acceptance/test_migration_check.py:75 - Run the rejected alternative and add its row: report a version above the highest as missing migrations (loop to version at :27, drop the mismatch violation at :37-38). For the `stateVersion: 4` row the output is `["missing migration number 004"]`, which fails at :75.

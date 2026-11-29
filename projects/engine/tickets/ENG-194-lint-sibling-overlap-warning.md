@@ -57,3 +57,11 @@ none
 - Underspecified: the Tests line named an existing test file that never passes `--graph`, and criterion 3 was circular.
 - Changed: Tests line states the rule only; criterion 3 names the status cases and the open-status control.
 - Branch work: none yet; nothing to preserve.
+
+## Rework 1 - 2026-11-29 (review, text)
+
+Findings: review-6 at tip a62bdfa; one text finding, every criterion otherwise passed.
+
+### Required fixes
+
+- [ ] scripts/ticket-lint.py:45 - (text) replace "Each pair is reported once per run." with "Each pair is reported once per shared file per run."

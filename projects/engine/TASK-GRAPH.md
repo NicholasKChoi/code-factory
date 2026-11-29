@@ -35,10 +35,10 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-188 | Document the script pass driver in the guide | none | none | | low | | | eng-188-guide-document-pass-driver-script | b00bdeac81f82485321c44afb5b3567bee917d2c | in_review | | 266 | tickets/ENG-188-guide-document-pass-driver-script.md |
 | ENG-190 | Babysit GREEN re-judged under requiredChecks; init names workflow by path | none | none | | high | ENG-181 | | | | spec_ready | | | tickets/ENG-190-babysit-green-skipped-required-check.md |
 | ENG-191 | take_request crash keeps the request; dotted test selection | none | none | | high | ENG-178 | | | | spec_ready | | | tickets/ENG-191-take-request-crash-keeps-request.md |
-| ENG-192 | Tie mutation record to test-file state | none | none | | standard | | | | | needs_spec | | | tickets/ENG-192-tie-mutation-record-to-test-file-state.md |
-| ENG-193 | No env-var skips in acceptance specs | none | none | | standard | | | | | needs_spec | | | tickets/ENG-193-no-env-skip-in-acceptance-specs.md |
-| ENG-194 | Lint sibling-overlap warning | none | none | | standard | | | | | spec_ready | | | tickets/ENG-194-lint-sibling-overlap-warning.md |
+| ENG-192 | Tie mutation record to test-file state | none | none | | standard | | | | | spec_ready | | | tickets/ENG-192-tie-mutation-record-to-test-file-state.md |
+| ENG-193 | No env-var skips in acceptance specs | none | none | | standard | | | | | spec_ready | | | tickets/ENG-193-no-env-skip-in-acceptance-specs.md |
+| ENG-194 | Lint sibling-overlap warning | none | none | | standard | | | eng-194-lint-sibling-overlap-warning | 3e68ca47f7a8fb7b9a3977082bf047751efffc74 | reviewed | | | tickets/ENG-194-lint-sibling-overlap-warning.md |
 | ENG-195 | Retro due check by sha, not date | none | none | | high | | | | | needs_spec | | | tickets/ENG-195-retro-due-check.md |
-| ENG-196 | Chore tag follows the Chore test | none | none | | standard | | | | | draft | | | tickets/ENG-196-chore-tag-follows-chore-test.md |
-| ENG-197 | Migration number check in CI | none | none | | standard | | | | | spec_ready | | | tickets/ENG-197-migration-number-check.md |
+| ENG-196 | Chore tag follows the Chore test | none | none | | standard | | | | | spec_ready | | | tickets/ENG-196-chore-tag-follows-chore-test.md |
+| ENG-197 | Migration number check in CI | none | none | | standard | | | eng-197-migration-number-check | efac2806ad8ca7d6ad7ef92b0f3a7b52ca245f74 | reviewed | 1 | | tickets/ENG-197-migration-number-check.md |
 | ENG-198 | Resolve conflicting base-behind standalone PRs | none | none | | standard | ENG-184 | | | | needs_spec | | | tickets/ENG-198-standalone-behind-conflict-resolve.md |
