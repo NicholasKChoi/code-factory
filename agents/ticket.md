@@ -153,6 +153,9 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
   and behaviors it changes (README, design docs, usage text, comments at the seam). Scope names each
   doc and the statement that becomes untrue, not the replacement sentence; the implementer writes it
   against the code it builds.
+- Each test criterion names a case the base gets wrong: the behavior it asserts does not already hold
+  at the base. Check this when you write the criterion, so spec-gate item 13's "case already holds at
+  the base" flag cannot fire. The criterion leaves the test's setup to the implementer.
 - Search the unit and acceptance tests for what the change alters (a default, a testid, storage key,
   exported function, route, message, or layout or size property) and for behavior they assert is
   absent that the change adds. When the change adds a member to a set (a key of an exported object, a
@@ -267,7 +270,9 @@ what you changed. A `standard` or `high` ticket skips this self-check; spec-gate
 Every ticket of every risk, in both modes, first gets the searches behind spec-gate's items 2, 11 and 17:
 search the unit and acceptance tests for what the change alters, the docs and comments it makes untrue, and
 every statement of a rule an exception touches, as real searches over `agents/`, `commands/`, `pipelines/`,
-`references/`, `docs/`, `README.md`, and the tests. List every site found in Scope, as a rule or the full list
+`references/`, `docs/`, `README.md`, and the tests. The search for docs and comments the change makes
+untrue also covers the code repo's own source files (doc comments, docstrings, header comments at the
+seam, usage text) that name what the change alters. List every site found in Scope, as a rule or the full list
 of sites; "grep and fix each" is not a Scope line. For a `low` ticket this listing is how items 2, 11 and 17
 of the self-check are met. In Re-spec mode, when a finding names one site of a pattern, search the whole
 pattern and fold in every site, not only the named one.
