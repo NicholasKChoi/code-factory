@@ -27,6 +27,9 @@ report and counts as cut for the watermark rules below. Fewer, well-evidenced it
 ones; none is a fine result. Each item: a one-line title, the evidence (file and symbol, a run URL,
 an issue number, a source link), the recommended pipeline (`standalone bug`, `standalone chore`,
 `debug`, `milestone`, `docs`) and Priority, a confidence, and why it matters in one sentence.
+A `standalone chore` changes nothing the owner or a user sees (rendered output, copy, a message,
+owner-visible script output) and no pre-existing test assertion; a small new visible behavior is
+`milestone`, never `standalone chore`.
 
 Confidence says how sure you are that the item is real work and that its pipeline is right; the
 manager files `high` (and, per `REPO.md` `discovery.autoFile`, some `standard`) items without asking

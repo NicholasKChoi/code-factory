@@ -125,7 +125,8 @@ practices the repo lacks that would have prevented a pattern, and propose adding
 `Why:` with the evidence, `Paths:` with the globs it applies to (omit only for a repo-wide rule), and
 `Retire when:` with the merge or change that makes it untrue or unneeded (a ticket id, a config
 change, a lint rule landing). Pair a lesson against existing code with a backlog item to fix the
-existing instances. An INVARIANTS.md or spec-checklist.md proposal also gives `Paths:`.
+existing instances, tagged by the Triage rule in `commands/manage.md` (a fix for visible wrong behavior
+is `(standalone bug)`, not `(standalone chore)`). An INVARIANTS.md or spec-checklist.md proposal also gives `Paths:`.
 
 Give each proposal a confidence:
 
