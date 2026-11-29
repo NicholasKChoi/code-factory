@@ -181,7 +181,7 @@ class UsageTest(CiWaitCase):
                            ("unknown option", [REPO, "12", "--factory", f, "--watch", "1"]),
                            ("positional after options", [REPO, "12", "--factory", f, "30"]),
                            ("too many positionals", [REPO, "12", "30", "4", "--factory", f]),
-                           ("one positional", [REPO, "--factory", f]),
+                           ("empty pr", [REPO, "", "--factory", f]),
                            ("zero interval", [REPO, "12", "0", "--factory", f]),
                            ("non-numeric bound", [REPO, "12", "--factory", f, "--bound", "1m"])]:
             with self.subTest(name):
