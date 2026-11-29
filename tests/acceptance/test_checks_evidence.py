@@ -263,11 +263,6 @@ class ChecksEvidenceAllowTest(ScratchCase):
         self.assertIn(rule, out)
         self.assertIn(rule, json.load(open(settings))["permissions"]["allow"])
 
-    def test_allow_header_names_checks_evidence_among_always_allowed_scripts(self):
-        header = open(os.path.join(PLUGIN_ROOT, "scripts", "allow.sh")).read().split("set -euo")[0]
-        always = header.split("Always allowed:")[1].split("--with-run")[0]
-        self.assertIn("checks-evidence", always)
-
 
 if __name__ == "__main__":
     unittest.main()

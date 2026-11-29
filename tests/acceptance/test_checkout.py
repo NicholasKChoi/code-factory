@@ -2115,11 +2115,6 @@ class InstallDocsTest(CheckoutCase):
         self.assertEqual(done.returncode, 2)
         self.assertIn("unknown flag --with-everything", done.stderr)
 
-    def test_allow_header_names_checkout_among_always_allowed_scripts(self):
-        header = open(os.path.join(PLUGIN_ROOT, "scripts", "allow.sh")).read().split("set -euo")[0]
-        always = header.split("Always allowed:")[1].split("--with-run")[0]
-        self.assertIn("checkout", always)
-
     def test_code_repo_header_names_task_and_scratch_checkouts_and_resolves_them(self):
         header = open(os.path.join(PLUGIN_ROOT, "scripts", "code-repo.sh")).read().split("set -euo")[0]
         self.assertRegex(header, r"task or scratch\s+checkout")

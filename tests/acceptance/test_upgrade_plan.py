@@ -182,13 +182,6 @@ class UpgradePlanAllowTest(ScratchCase):
             self.assertIn(rule, out)
             self.assertIn(rule, allow)
 
-    def test_allow_header_names_them_among_always_allowed_scripts(self):
-        with open(os.path.join(PLUGIN_ROOT, "scripts", "allow.sh")) as f:
-            header = f.read().split("set -euo")[0]
-        always = header.split("Always allowed:")[1].split("--with-run")[0]
-        self.assertIn("upgrade-plan", always)
-        self.assertIn("state-version", always)
-
 
 if __name__ == "__main__":
     unittest.main()

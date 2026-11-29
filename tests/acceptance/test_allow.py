@@ -113,6 +113,59 @@ class AllowNetworkTest(ScratchCase):
             self.assertIn("/scripts/%s " % script, allow)
 
 
+class AllowPrintTest(ScratchCase):
+    FLAG_SETS = ((), ("--with-prs",), ("--with-merge",), ("--with-run",),
+                 ("--with-run", "--with-prs", "--with-merge"))
+
+    def setUp(self):
+        super().setUp()
+        self.settings = os.path.join(self.s.code, ".claude", "settings.local.json")
+        self.home = os.path.join(self.s.root, "home")
+        os.mkdir(self.home)
+        self.user_settings = os.path.join(self.home, ".claude", "settings.json")
+
+    def run_allow(self, *args):
+        return self.s.run("scripts/allow.sh", *args, self.s.code, env={"HOME": self.home}, check=True)
+
+    def test_print_lists_exactly_the_rules_a_normal_run_adds(self):
+        for flags in self.FLAG_SETS:
+            with self.subTest(flags=flags):
+                printed = self.run_allow("--print", *flags).stdout.splitlines()
+                if os.path.exists(self.settings):
+                    os.remove(self.settings)
+                added = self.run_allow(*flags).stdout.splitlines()[1:]
+                self.assertGreater(len(printed), 30)
+                self.assertEqual(printed, [line[2:] for line in added])
+                with open(self.settings) as f:
+                    self.assertEqual(printed, json.load(f)["permissions"]["allow"])
+
+    def test_print_writes_no_settings_file_or_directory(self):
+        for flags in ((), ("--user",), ("--user", "--with-network")):
+            with self.subTest(flags=flags):
+                done = self.run_allow("--print", *flags)
+                self.assertNotIn("added", done.stdout)
+                self.assertFalse(os.path.exists(self.settings))
+                self.assertFalse(os.path.exists(os.path.dirname(self.user_settings)))
+
+    def test_print_leaves_an_existing_file_untouched_and_still_prints_present_rules(self):
+        self.run_allow()
+        self.run_allow("--user")
+        for path in (self.settings, self.user_settings):
+            with open(path, "rb") as f:
+                before = f.read()
+            for flags in ((), ("--user",)):
+                with self.subTest(path=path, flags=flags):
+                    done = self.run_allow("--print", *flags)
+                    self.assertGreater(len(done.stdout.splitlines()), 30)
+                    with open(path, "rb") as f:
+                        self.assertEqual(f.read(), before)
+
+    def test_print_does_not_change_unknown_flag_handling(self):
+        done = self.s.run("scripts/allow.sh", "--print", "--with-everything", self.s.code)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("allow.sh: unknown flag --with-everything", done.stderr)
+
+
 class RunPassAllowTest(ScratchCase):
     def test_plain_allow_adds_the_run_pass_rule(self):
         rule = "Bash(python3 %s/scripts/run-pass.py *)" % os.path.realpath(PLUGIN_ROOT)
