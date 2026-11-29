@@ -258,6 +258,21 @@ class SyncTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(self.item(qid).answer)
         return qid
 
+    async def settled(self):
+        """An item posted in thread 1001 and answered outside Discord."""
+        qa = self.add()
+        await self.sync.reconcile()
+        board.update(self.path, lambda b: board.set_answer(b, qa, "net", "terminal"))
+        await self.sync.reconcile()
+        return qa
+
+    async def reused(self):
+        """An answered item and its follow-up, reconciled into the same thread."""
+        qa = await self.answered()
+        qb = self.add("Net of what?", followup=qa)
+        await self.sync.reconcile()
+        return qa, qb
+
     def delete(self, qid):
         board.update(self.path, lambda b: board.delete(b, qid))
 
@@ -266,9 +281,7 @@ class SyncTest(unittest.IsolatedAsyncioTestCase):
         self.setUp()
 
     async def test_followup_is_posted_into_the_followed_items_thread(self):
-        qa = await self.answered()
-        qb = self.add("Net of what?", followup=qa)
-        await self.sync.reconcile()
+        qa, qb = await self.reused()
         self.assertEqual(list(self.t.posts), ["1001"])
         self.assertEqual(self.t.into, [("1001", qb)])
         self.assertEqual(self.item(qb).fields.get("thread"), "1001")
@@ -328,16 +341,12 @@ class SyncTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(self.sync.threads.get(thread), qb)
 
     async def test_reply_in_a_reused_thread_answers_the_followup(self):
-        qa = await self.answered()
-        qb = self.add("Net of what?", followup=qa)
-        await self.sync.reconcile()
+        qa, qb = await self.reused()
         await self.sync.handle(Answer("1001", "of tax", "owner"))
         self.assertEqual((self.item(qa).answer, self.item(qb).answer), ("net", "of tax"))
 
     async def test_last_followup_in_a_chain_closes_the_thread_once(self):
-        qa = await self.answered()
-        qb = self.add("Net of what?", followup=qa)
-        await self.sync.reconcile()
+        qa, qb = await self.reused()
         await self.sync.handle(Answer("1001", "of tax", "owner"))
         qc = self.add("Which tax?", followup=qb)
         await self.sync.reconcile()
@@ -352,9 +361,7 @@ class SyncTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.t.closed, [("1001", f"{qc} is closed.")])
 
     async def test_restart_neither_reposts_a_followup_nor_loses_its_missed_reply(self):
-        qa = await self.answered()
-        qb = self.add("Net of what?", followup=qa)
-        await self.sync.reconcile()
+        qa, qb = await self.reused()
         later = FakeTransport()
         later.ids = iter(range(2001, 3000))
         later.pending = [Answer("1001", "of tax", "owner")]
@@ -363,10 +370,7 @@ class SyncTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((self.item(qa).answer, self.item(qb).answer), ("net", "of tax"))
 
     async def test_followup_of_a_settled_thread_is_announced_when_answered_outside(self):
-        qa = self.add()
-        await self.sync.reconcile()
-        board.update(self.path, lambda b: board.set_answer(b, qa, "net", "terminal"))
-        await self.sync.reconcile()
+        qa = await self.settled()
         self.assertEqual(len(self.t.closed), 1)
         qb = self.add("Net of what?", followup=qa)
         await self.sync.reconcile()
@@ -376,10 +380,7 @@ class SyncTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.t.closed[1:], [("1001", f"{qb} was answered outside Discord:\n> net")])
 
     async def test_followed_item_answered_outside_stays_quiet_after_the_rebind(self):
-        qa = self.add()
-        await self.sync.reconcile()
-        board.update(self.path, lambda b: board.set_answer(b, qa, "net", "terminal"))
-        await self.sync.reconcile()
+        qa = await self.settled()
         self.add("Net of what?", followup=qa)
         for _ in range(3):
             await self.sync.reconcile()
@@ -428,10 +429,7 @@ class SyncTest(unittest.IsolatedAsyncioTestCase):
             with self.subTest(settled=settled):
                 self.fresh()
                 if settled:
-                    qa = self.add()
-                    await self.sync.reconcile()
-                    board.update(self.path, lambda b: board.set_answer(b, qa, "net", "terminal"))
-                    await self.sync.reconcile()
+                    qa = await self.settled()
                 else:
                     qa = await self.answered()
                 closes = len(self.t.closed)
