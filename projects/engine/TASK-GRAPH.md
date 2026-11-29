@@ -25,3 +25,5 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-177 | Shard acceptance suite in CI and cancel superseded runs | none | none | | standard | | | eng-177-cut-ci-time | 2b7e41a5b81568218704cb7623dde69dafd1004e | needs_spec | | | tickets/ENG-177-cut-ci-time.md |
 | ENG-175 | Board items carry Decided so far lines | none | none | | standard | | | eng-175-board-decided-so-far | 42ce9bbccff047a0c9b8b0ba27ce3e1c94264fdf | needs_review | 1 | | tickets/ENG-175-board-decided-so-far.md |
 | ENG-178 | Drive resumes after an interactive manager releases | none | none | | high | | | | | needs_spec | | | tickets/ENG-178-drive-resume-after-interactive.md |
+| ENG-181 | requireChecks must not pass a workflow that never ran | none | none | scripts | high | | | | | needs_spec | | | tickets/ENG-181-requirechecks-unrun-workflow.md |
+| ENG-180 | Board follow-up posts in the same Discord thread | none | none | bot | high | | | | | needs_spec | | | tickets/ENG-180-board-followup-same-thread.md |
