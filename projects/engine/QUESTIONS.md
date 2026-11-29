@@ -64,4 +64,18 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q176
+next: Q177
+
+## Q176: ENG-180: fix late-button mis-answer before PR?
+kind: handoff
+blocks: ENG-180 (Board follow-up posts in the same Discord thread)
+options: A) Fix A: question id in button id (recommended) | B) Fix B: remove old buttons | C) Ship as is, follow-up already filed
+recommendation: A: keeps old messages working and refuses stale taps
+research: reports/batch-ENG-180-ENG-180-tech-lead-2.md
+thread: 1576458499007844446
+
+ENG-180's PR was not opened: tech-lead found a late tap on an old option button in a handed-over thread records the follow-up's answer for that letter (bot/sync.py:225-232, bot/discord_transport.py:157-172).
+- Fix A: put the question id in the button id and refuse a press for an item that no longer owns the thread
+- Fix B: remove the old buttons when the thread passes to the follow-up
+
+### Answer
