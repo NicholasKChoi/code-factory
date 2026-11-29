@@ -1,0 +1,77 @@
+# ENG-191: Keep a drive request across a bot crash in take_request, and make RequestLoopTest selectable by name
+
+- **Type**: Bug
+- **Component**: bot
+- **Milestone**: none
+- **Priority**: medium
+- **Risk**: high
+  <!-- strongModelTriggers: changes behavior the "No owner answer is lost" invariant guards (a drive request is the work an answer unblocks), and the order of rename, read, remove, and start in a sweep. No criticalPaths entry. -->
+- **Invariants**: No owner answer is lost (`bot/**`: a drive request spent by a crash is the answer's work dropped); Rules agree across agents (none of `agents/`, `commands/`, `pipelines/`, `references/` states the request's crash behavior); Merging stays gated (the change starts no PR step); Plugin paths stay portable (no prompt edited)
+- **Unverified assumptions**: none
+- **LOC estimate**: 40 (`bot/run.py` `take_request` and the recovery of a leftover taken file, about 30; the test class's per-test wrapper binding about 10; tests and docstrings excluded)
+- **Depends on**: ENG-178
+- **On merge**: none
+- **Source**: BACKLOG.md item "[follow-up ENG-178] `bot/run.py` `take_request` renames the request to `<path>.<pid>.taken` ..."; reports/ENG-178-implementer-13.md
+
+## Context
+
+ENG-178 made `take_request` rename a drive request to `<path>.<pid>.taken` before reading it, so a request replaced by name during the read is not removed unread. A bot that dies between the rename and the `os.remove` leaves the `.taken` file, which nothing reads, so the request is lost; before ENG-178 the same crash left it at its path to be taken on the next start. Separately, `python3 -m unittest test_discord.RequestLoopTest.<test>` errors instead of running the test.
+
+### Cause
+
+`bot/run.py` `take_request` (end state from ENG-178): the rename moves the only copy of the request to a name that no sweep ever looks at (`request_loop` reads only `intake.drive_request_path`), and only the same call removes it, so a crash in that window has no recovery path. `bot/tests/test_discord.py` `RequestLoopTest.__init__` replaces each async test method on the instance with a plain function (`setattr(self, methodName, self.quiescent(body))`), not a bound method; the loader, resolving a dotted `Class.method` name, sees an instance attribute that is a plain function, falls through to calling the class's function with no `self`, and raises `TypeError: ... missing 1 required positional argument: 'self'`. Discovery with `-k` builds each instance through a different path and works, which is why the suite never failed.
+
+### Evidence
+
+Reproduced at the ENG-178 tip: `python3 -m unittest test_discord.RequestLoopTest.test_an_unserved_request_is_left_alone` in `bot/tests` raises the `TypeError` above, with or without `discord` installed, while `discover -k <name>` runs the test. No test places a leftover taken file or starts a test by dotted name, and the ENG-178 tests kill nothing mid-take, so neither defect was caught.
+
+### Ruled out
+
+The rename itself is needed: reading then removing by name can delete a newer request that replaced the path between the two calls (ENG-178's lean-versus-full precedence), so the fix keeps the rename-before-read order and adds recovery rather than going back to read-then-remove.
+
+Docs: `docs/guide.md` Answering questions from Discord (the drive request paragraphs)
+
+## Scope
+
+- `bot/run.py` `take_request` and `request_loop`: a `<request path>.<pid>.taken` file left by a bot process that is no longer running is not lost. On a sweep, before taking the project's request at its path, the bot recovers such a leftover for a served project so that its request is acted on exactly as a request at the path would be (the same interactive-hold and yield checks, the `covered` rule, the `lean=yes` read, removal before the start). Rules the implementer works the mechanism around:
+  - A taken file whose pid is this bot process, or any live process, is left alone: it is a take in progress.
+  - When a request is also present at the path (a newer one landed after the crash), the newer request is not overwritten or downgraded: a full request is not replaced by a leftover lean one, and a leftover full request is not lost behind a newer lean one; the existing precedence (a request without `lean=yes` is a full drive and supersedes a lean one) decides. Not more than one drive starts for the two.
+  - When the take must wait (interactive manager holds the lock, yield request live), the leftover stays recoverable (it, or the request restored from it, survives to a later sweep).
+  - An unserved project's leftover is not touched, as an unserved project's request is not.
+  - A leftover that cannot be read or restored is logged and does not stop the sweep for other projects.
+- `bot/tests/test_discord.py` `RequestLoopTest.__init__`: bind each wrapped async test method to the instance as a method, so a dotted-name run resolves it. Every other test class that wraps methods on the instance the same way gets the same fix (the search of `bot/tests` and `tests` found only `RequestLoopTest`).
+- Docs made untrue: the `bot/run.py` module docstring and `request_loop` / `take_request` docstrings state when a request is taken and removed; they gain the recovery rule. The `docs/guide.md` drive request paragraphs state that the bot picks a request up within seconds; they need a sentence only if the recovery is owner-visible there, otherwise unedited (search of `docs/`, `README.md`, `commands/`, `agents/` for `.taken` found nothing).
+- Tests (rule): a test of the changed behavior gets the new expected value; any other existing `RequestLoopTest` case keeps its assertions. New cases in `bot/tests/test_discord.py` (`RequestLoopTest`) for the recovery and the dotted-name selection.
+
+**Out of scope:** reverting the rename-before-read; a crash after the request is removed but before the drive starts (the request is dropped by design: it starts at most once); `scripts/drive-loop.sh`, `control.py`, and `lock.sh`.
+
+## Diagrams
+
+```mermaid
+stateDiagram-v2
+    [*] --> Pending: request at path
+    Pending --> Waiting: interactive holds or yield live (stays at path)
+    Waiting --> Pending: later sweep
+    Pending --> Taken: rename to path.pid.taken
+    Taken --> Removed: read, then remove
+    Taken --> Leftover: bot dies here
+    Leftover --> Taken: later sweep, pid not running (recovered)
+    Removed --> Started: start_drive once
+    Removed --> [*]: start failure drops it (as today)
+    Started --> [*]
+```
+
+## Acceptance criteria
+
+- [ ] A `.taken` file for a project's drive request, named for a pid that is not running, is acted on by the next sweep: the drive for that project starts exactly once with the flags its content calls for (`--from-answer`, plus `--lean` for `lean=yes`), and no taken file or request remains afterwards. A test fails at the base, where the leftover is never read.
+- [ ] A leftover whose pid is a running process (the test uses the test process's own pid) is not started or removed by a sweep.
+- [ ] With a leftover and a newer request both present, one sweep starts at most one drive and the precedence decides the flags: a full request beats a lean one in either role (leftover full with newer lean starts full; leftover lean with newer full starts full). A test fails if either direction downgrades to lean or starts two drives.
+- [ ] A leftover for a project whose request must wait (an interactive manager holds the lock, or a yield request is live) starts nothing, and a later sweep, once the hold ends, starts the drive once; a test fails if the leftover is deleted while waiting.
+- [ ] A leftover for a project the bot does not serve is left in place.
+- [ ] A leftover that cannot be read is logged at error level and the sweep still takes another project's request.
+- [ ] Selecting a `RequestLoopTest` method by dotted name (`python3 -m unittest test_discord.RequestLoopTest.<method>`, run from `bot/tests`) runs the test and exits 0 where it exits non-zero at the base, whether or not `discord` is installed; a test runs that command as a subprocess for one method. Existing tests keep their assertions.
+- [ ] No INVARIANTS.md regressions
+
+## Open questions
+
+none

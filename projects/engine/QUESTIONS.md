@@ -64,4 +64,28 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q183
+next: Q185
+
+## Q183: Rebase conflicting PRs #251,#253,#254,#255,#256 onto main
+kind: handoff
+blocks: ENG-175 (Board items carry Decided so far lines), ENG-181 (requireChecks must not pass a workflow that never ran), ENG-185 (Standalone PR base check), ENG-184 (Rebase above a hand-merged PR), ENG-183 (Allow rules single source)
+options: A) Done | B) Not now
+recommendation: A: they wait on you; other work proceeds
+thread: 1576733734760226856
+
+Rebase onto main conflicts and the tool cannot resolve them.
+- #251 #256: conflict in commands/init.md; #253 #254 #255: conflict in docs/guide.md
+- Rebase each by hand in the code repo, or tell me to close/re-ticket them
+
+### Answer
+
+## Q184: Close #266 and discard ENG-188?
+kind: handoff
+blocks: ENG-188 (Document the script pass driver in the guide)
+options: A) Done (closed) | B) Not now
+recommendation: A: nothing is lost
+thread: 1576733737587056832
+
+Main (87de979) already states #266's content and the PR conflicts.
+
+### Answer
