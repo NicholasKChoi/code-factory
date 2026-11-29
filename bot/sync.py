@@ -1,8 +1,9 @@
 """Keeps a QUESTIONS.md board and a chat transport in step.
 
 The board is the source of truth. Each item without a thread gets posted; each thread no live item
-holds gets closed; each owner reply or button press becomes the item's answer through
-board.set_answer. An item with `followup: Q<n>` is posted into the thread Q<n> owns, when it owns an
+holds gets closed; each owner reply or button press becomes the answer of the item that owns its
+thread, through board.set_answer, except a press on a button an earlier item left in the thread,
+which is refused. An item with `followup: Q<n>` is posted into the thread Q<n> owns, when it owns an
 open one, and takes that thread over, so deleting Q<n> does not close it; a thread closes once no
 live item holds it. A transport only moves messages: Discord in production, FakeTransport in tests and
 the terminal driver (fake.py). An item answered outside Discord (in the terminal, or by editing the
