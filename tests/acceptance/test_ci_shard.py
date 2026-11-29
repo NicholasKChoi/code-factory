@@ -1,4 +1,7 @@
+import contextlib
 import glob
+import importlib.util
+import io
 import os
 import re
 import shutil
@@ -23,6 +26,17 @@ def names(index, count, script=SCRIPT):
     result = shard(index, count, script)
     assert result.returncode == 0, result.stderr
     return result.stdout.split()
+
+
+def in_process_names(index, count):
+    spec = importlib.util.spec_from_file_location("ci_shard", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        code = module.main([str(index), str(count)])
+    assert code == 0, code
+    return out.getvalue().split()
 
 
 def modules(directory):
@@ -68,6 +82,8 @@ def concurrency_problem(text):
     cancel = re.search(r"^\s+cancel-in-progress:(.*)$", conc, re.M)
     if not group or not re.search(r"github\.event\.pull_request\.number|github\.head_ref", group.group(1)):
         return "group has no per-PR term"
+    if not re.search(r"\|\|\s*github\.run_id\s*\}\}\s*$", group.group(1)):
+        return "group's non-PR term is not github.run_id"
     if not cancel or not re.search(r"github\.event_name\s*==\s*'pull_request'", cancel.group(1)):
         return "cancel-in-progress is not conditioned on a pull_request event"
     return None
@@ -79,7 +95,7 @@ class ShardScript(unittest.TestCase):
         self.assertGreater(len(every), 10)
         for count in range(1, len(every) + 3):
             with self.subTest(count=count):
-                listed = [n for i in range(count) for n in names(i, count)]
+                listed = [n for i in range(count) for n in in_process_names(i, count)]
                 self.assertEqual(sorted(listed), every)
 
     def test_added_file_lands_in_exactly_one_shard(self):
@@ -146,9 +162,10 @@ class Workflow(unittest.TestCase):
         self.assertIsNone(concurrency_problem(self.text))
         unconditional = self.text.replace("${{ github.event_name == 'pull_request' }}", "true")
         no_pr_term = self.text.replace("github.event.pull_request.number || ", "")
+        ref_term = self.text.replace("|| github.run_id", "|| github.ref")
         no_block = self.text.replace("concurrency:", "other:")
         for label, text in (("unconditional", unconditional), ("no per-PR term", no_pr_term),
-                            ("no block", no_block)):
+                            ("ref as non-PR term", ref_term), ("no block", no_block)):
             with self.subTest(label):
                 self.assertIsNotNone(concurrency_problem(text))
 

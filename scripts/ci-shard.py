@@ -3,7 +3,7 @@
 
 Usage: ci-shard.py <index> <count>
 
-Lists tests/acceptance/test_*.py beside this script's repo, sorted by name, and prints the module
+Lists tests/acceptance/test_*.py in the repo that holds this script, sorted by name, and prints the module
 names (no directory, no .py) at positions index, index+count, index+2*count, ... one per line, so a new
 test file joins a shard with no other edit. A shard is empty when count exceeds the file count.
 
