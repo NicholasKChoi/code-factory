@@ -156,26 +156,25 @@ class Sync:
     def followed(self, item):
         """The open thread the item named in followup owns, or None."""
         named = item.fields.get("followup")
-        return next((t for t, q in self.threads.items() if named and q == named), None)
+        return next((t for t, q in self.threads.items() if q == named), None) if named else None
 
     async def post(self, item):
-        if (thread := self.followed(item)) and await self.transport.post_into(thread, item):
-            try:
-                board.update(self.path, lambda b: board.set_fields(b, item.id, {"thread": thread}))
-            except KeyError:  # deleted while posting; the thread stays with its owner
-                notice = self.transport.close if thread in self.settled else self.transport.reply
-                await notice(thread, f"{item.id} was withdrawn.")
-                return
-            self.threads[thread] = item.id
-            self.settled.pop(thread, None)
-            return
-        thread = await self.transport.post(item)
+        thread = self.followed(item)
+        reused = bool(thread) and await self.transport.post_into(thread, item)
+        if not reused:
+            thread = await self.transport.post(item)
         try:
             board.update(self.path, lambda b: board.set_fields(b, item.id, {"thread": thread}))
         except KeyError:  # deleted while posting
-            await self.close(thread, f"{item.id} was withdrawn.")
+            if not reused:
+                await self.close(thread, f"{item.id} was withdrawn.")
+            else:  # the thread stays with its owner
+                notice = self.transport.close if thread in self.settled else self.transport.reply
+                await notice(thread, f"{item.id} was withdrawn.")
             return
         self.threads[thread] = item.id
+        if reused:
+            self.settled.pop(thread, None)
 
     async def reconcile(self):
         async with self.lock:
