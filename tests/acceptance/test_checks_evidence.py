@@ -198,6 +198,8 @@ class RequiredChecksEvidenceTest(ChecksEvidenceCase):
         for name, write in (("scalar", lambda: self.required("ci")),
                             ("no REPO.md", lambda: os.remove(os.path.join(self.s.factory, "REPO.md")))):
             with self.subTest(name):
+                if os.path.exists(self.calls):
+                    os.remove(self.calls)
                 write()
                 self.stub_gh(head=A, checks=0)
                 done = self.evidence("12", A)

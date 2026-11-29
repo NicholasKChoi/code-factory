@@ -75,9 +75,9 @@ class RequiredChecksMigration(unittest.TestCase):
                 self.assertEqual(self.read(), lines[:at] + FIELD + lines[at:])
 
     def test_existing_value_is_kept(self):
-        for value in ("[]", "[ci, \"e2e / chrome\"]   # ours", "\n    - ci"):
+        for value in (" []", " [ci, \"e2e / chrome\"]   # ours", "\n    - ci"):
             with self.subTest(value):
-                kept = [line.replace("  requireChecks: true", f"  requireChecks: true\n  requiredChecks: {value}")
+                kept = [line.replace("  requireChecks: true", f"  requireChecks: true\n  requiredChecks:{value}")
                         for line in BEFORE]
                 self.write(kept)
                 out = self.migrate()
