@@ -65,18 +65,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q183
-
-## Q182: ENG-178 follow-up: tag the lost-request-on-crash item?
-kind: decision
-blocks: BACKLOG
-options: A) Standalone bug, medium | B) Standalone chore | C) Debug: cause unknown | D) Milestone | E) Docs | F) Drop
-recommendation: A: a crash loses an owner request, a behavior the owner sees
-priority: low
-thread: 1576727381329055756
-
-ENG-178's implementer left an untagged follow-up in the backlog.
-- bot/run.py take_request renames a request to <path>.<pid>.taken before reading; a bot crash between the rename and the remove leaves a .taken file and loses that request (before the change it stayed at its path).
-- Also: RequestLoopTest methods cannot be selected by dotted name.
-- Recommendation: a bug, since a crash loses an owner request; low frequency, so medium priority.
-
-### Answer
