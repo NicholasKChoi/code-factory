@@ -8,7 +8,8 @@
 #   hash   16 hex digits over the final state of every test file that differs from the merge-base:
 #          the sorted (path, content) pairs, a deleted file as its path with a deletion marker. It does
 #          not depend on whether that state is committed, staged, or loose, and a non-test file never
-#          changes it, so a record built from an earlier run is stale when the hash differs.
+#          changes it, so a record built from an earlier run is stale when the hash differs. A
+#          directory (a submodule, a directory symlink) counts as its HEAD, link target, or a marker.
 #   file   path from the work tree's top level
 #   line   new-side line number
 #   kind   test | row | assertion
@@ -23,7 +24,8 @@
 # A line inside a Python triple-quoted string or a JS/TS template literal is not an item.
 # Prints only the `at` line and exits 0 when the diff adds no item.
 # Exits: 0 success; 1 <checkout> is not a git work tree, <base> does not resolve, <base> and HEAD have no
-# merge-base, or a git command failed (nothing on stdout); 2 usage, including an empty argument.
+# merge-base, a git command failed, or a changed regular test file cannot be read (nothing on stdout);
+# 2 usage, including an empty argument.
 set -euo pipefail
 
 [[ $# -eq 2 && -n $1 && -n $2 ]] || { echo "usage: mutation-items.sh <checkout> <base>" >&2; exit 2; }
@@ -201,9 +203,25 @@ for path in untracked:
 
 
 
+def directory_state(full):
+    if os.path.islink(full):
+        return "symlink " + os.readlink(full)
+    # An uninitialized submodule dir is not its own top level, and rev-parse there would report the
+    # outer repo's HEAD, which moves on every commit.
+    done = subprocess.run(["git", "-C", full, "rev-parse", "--show-toplevel", "HEAD"], capture_output=True)
+    lines = done.stdout.decode("utf-8", "replace").split()
+    if done.returncode == 0 and len(lines) == 2 and os.path.realpath(lines[0]) == os.path.realpath(full):
+        return "repo " + lines[1]
+    return "directory"
+
+
 def state_hash(paths):
     digest = hashlib.sha256()
-    for path in sorted(p for p in paths if language(p) is not None):
+    for path in sorted({p.rstrip("/") for p in paths if language(p) is not None}):
+        full = os.path.join(top, path)
+        if os.path.isdir(full):
+            digest.update(path.encode() + b"\0" + directory_state(full).encode() + b"\n")
+            continue
         try:
             with open(os.path.join(top, path), "rb") as f:
                 body = hashlib.sha256(f.read()).hexdigest()

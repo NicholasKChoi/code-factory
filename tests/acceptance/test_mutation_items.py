@@ -247,6 +247,19 @@ class MutationItemsTest(ScratchCase):
         self.write("b.test.ts", TWO_TESTS)
         self.assertNotEqual(self.stamp(base), edited)
 
+    def test_submodule_under_a_test_dir_is_hashed_by_its_head(self):
+        base = self.s.git("rev-parse", "HEAD")
+        sub = os.path.join(self.s.code, "tests", "sub")
+        os.makedirs(sub)
+        self.s.git("init", "-q", cwd=sub)
+        self.s.commit(sub, "x.txt", "x\n", "sub")
+        loose = self.stamp(base)
+        self.s.git("add", "tests/sub")
+        self.s.git("commit", "-q", "-m", "add submodule")
+        self.assertEqual(self.stamp(base), loose)
+        self.s.commit(sub, "x.txt", "y\n", "sub moves")
+        self.assertNotEqual(self.stamp(base), loose)
+
     def test_usage_errors(self):
         for args in ((), (self.s.code,), ("", "HEAD"), (self.s.code, ""), (self.s.code, "HEAD", "x")):
             with self.subTest(args=args):
