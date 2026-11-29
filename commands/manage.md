@@ -248,7 +248,8 @@ call for that unit:
 
 Never check between the agents of one Batch gate (simplify, suite, tech-lead, and the push,
 babysitting start, Auto-merge, and Rebases that follow), at a Rebases step (each routes a push, a
-babysitter FIXED, a merge whose open PRs are not yet rebased, or a standalone PR behind the base), between an owner question's research
+babysitter FIXED, a merge whose open PRs are not yet rebased, a standalone PR behind the base, or a
+rebase an owner answer or the user directs; the push, FIXED, and directed ones end in its babysitting step), between an owner question's research
 and its filing, or between an agent's return and its routing; the script has no unit for those
 points. Outside a drive-loop session, make no call. On its exit: 0 (`off` or `ok`), continue; 3
 (`over <tokens> <cap>`), launch nothing more, log `cap: context <tokens> of <cap>`, and end through
@@ -1085,7 +1086,7 @@ Route every return per the gate table. Then report and return to the user.
 
 ## Mode: `drive`
 
-Repeat drive passes without returning until a terminal condition. If `babysit` is true, start babysitting (below) for each batch that opens or updates PRs, without blocking on it, except in a pass run with `CODE_FACTORY_DRIVE_PASS=1` (each `drive-loop.sh` pass), where the CI wait runs in the foreground (Mode `babysit`); an interactive or single-session `drive`, and a `drive once` typed in an interactive session, do not set it and wait in the background. `drive once` runs a single pass and returns;
+Repeat drive passes without returning until a terminal condition. If `babysit` is true, start babysitting (below) for each batch that opens or updates PRs (for a stack whose update push runs Rebases, through the Rebases babysitting step), without blocking on it, except in a pass run with `CODE_FACTORY_DRIVE_PASS=1` (each `drive-loop.sh` pass), where the CI wait runs in the foreground (Mode `babysit`); an interactive or single-session `drive`, and a `drive once` typed in an interactive session, do not set it and wait in the background. `drive once` runs a single pass and returns;
 `drive-loop.sh` runs each pass that way.
 
 A **drive pass** is `next` step 2's pick, run as that mode with backlog intake once per pass (Backlog
@@ -1441,18 +1442,24 @@ help either.
    (Record origin's tip) and each update's body state (Stale PR body) come from the report text
    above the block. `verdict: OPENED` (no
    blockers) → record each `pr:` line's head (never a base-only branch, which is not pushed) as its PR's `headSha` (below), first keeping the value it replaces as the old tip Rebases passes, record a PR on the row only for
-   `new` lines, set `in_review`, and if `babysit` is true start babysitting once per stack, at the
-   lowest PR the run pushed (new or update), on its pushed head; Mode `babysit` walks up from there,
-   so CI is awaited on each pushed head above it (in a pass run with `CODE_FACTORY_DRIVE_PASS=1`, in the foreground, as Mode `babysit` states). When an update push moved a branch that has open
-   PRs above it outside the batch, rebase them (Rebases). `verdict: NEEDS_HUMAN_REVIEW` for blockers
+   `new` lines, and set `in_review`. Then, per stack: when an update push moved a branch that has
+   open PRs above it outside the batch, rebase them (Rebases, the tech-lead update push caller) and
+   make no babysitting start here; the Rebases babysitting step makes the stack's start, with the
+   stack's pushed PRs first in its walk list. Otherwise, if `babysit` is true, start babysitting once
+   per stack, at the lowest PR the run pushed (new or update), on its pushed head; Mode `babysit`
+   walks up from there, so CI is awaited on each pushed head above it (in a pass run with
+   `CODE_FACTORY_DRIVE_PASS=1`, in the foreground, as Mode `babysit` states). `verdict: NEEDS_HUMAN_REVIEW` for blockers
    or hotspots found before pushing (no `pr:` lines) →
    human-stop: the tasks stay `tested` and nothing is pushed, so an update PR stays at its old
    head. A non-fast-forward rejection (`verdict: NEEDS_HUMAN_REVIEW` after a push) is a human-stop
    too, but tech-lead has already pushed the
    branches below it and lists each with its SHA, and each pushed update with its body rewritten or
    its rewrite failed: record each `update` `pr:` line's head as its PR's
-   `headSha` (keeping the value it replaces for Rebases, as above), set those tasks `in_review`, start babysitting at the lowest of them (Mode `babysit` says how it waits) if `babysit` is
-   true, and rebase the open PRs above it (Rebases); each update whose rewrite failed with a saved
+   `headSha` (keeping the value it replaces for Rebases, as above) and set those tasks `in_review`.
+   When open PRs are above them, rebase those PRs (Rebases, the tech-lead update push caller) and make
+   no babysitting start here; the Rebases babysitting step makes the start, with these pushed PRs
+   first in its walk list. Otherwise start babysitting at the lowest of them (Mode `babysit` says how
+   it waits) if `babysit` is true. Each update whose rewrite failed with a saved
    file or not saved goes through Stale PR body (below) when tech-lead returns; a pushed new branch has no PR yet and stays
    `tested`. Both stops cover batch members only: a task skipped in step 1 is already `in_review`
    and stays so.
@@ -1659,9 +1666,14 @@ child, the output lines, and the exit codes. Per caller:
   (`git -C <task checkout> rev-parse <branch>`) and write the printed SHA literally into the
   `rebase.sh` call (no command substitution, Plugin script calls). The script refuses an expected tip
   that is not `origin/<branch>` as it fetched it, so a local commit origin lacks is never overwritten.
+- any other Rebases run, such as one an owner answer directs or one the user asks for in a session
+  (its phase label is `rebase #41-#43`, as for every Rebases run): `<parent>`, `<old tip>`, and the
+  children are the moved branch, its tip before the move, and the open PRs above it. It is the
+  `direct` caller of the babysitting step.
 
 Do not run the script when there are no children (an Auto-merge of a PR with nothing open above it).
-When the old tip is unknown (`headSha` absent for the moved PR on the update-push or babysitter path),
+When the old tip is unknown (`headSha` absent for the moved PR on the update-push or babysitter path,
+or not known on the `direct` path),
 do not run it either: launch `code-factory:rebase` for the whole stack with the moved branch, its new
 tip, and the children.
 
@@ -1683,7 +1695,7 @@ The other callers, by exit:
 
 - 0: every child is rebased and pushed; launch no agent, except on the Auto-merge path, where the
   stack lost a rung: launch `code-factory:rebase` for Bookkeeping only, with the printed tips as the
-  stack's current heads.
+  stack's current heads. The babysitting step (below) follows for the callers that make its call.
 - 3 (conflict): launch `code-factory:rebase` with the script's output, for the branch it stopped at and
   the unprocessed branches above it.
 - 4 (base mismatch, nothing pushed): launch `code-factory:rebase` with the script's output, for the
@@ -1698,6 +1710,56 @@ the children, with the script's output when it ran. Record each tip the agent re
 `headSha`. A branch with an open PR the rebase agent aborted goes to the human, or to a
 `(rebase)` rework only when the fix is a new commit on top of `origin/<branch>` (Rework in place).
 
+**Babysitting step**: the tech-lead update push, babysitter FIXED, and `direct` callers end the
+Rebases step with one call, after its last record of tips (the script's `pushed` lines on every exit,
+then the tips the rebase agent reports when one was launched). The Auto-merge caller makes no call,
+since its exit 0 bullet already waits on the next PR's checks; nor does base-behind, whose
+`milestone=none` row the open-PR pass re-checks.
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/babysit-start.sh" "$PROJECT_DIR" <caller> [--in-flight <PR>]... <branch>=<sha>...
+```
+
+Its header is the contract. Each branch of the walk list appears once, bottom-up, with the last tip
+recorded for it:
+
+- `update-push`: the PRs of the stack that tech-lead pushed, at their pushed heads, then the children
+  passed. Always called, even when no child was recorded, since the pushed PRs still need their walk.
+- `fixed`: the FIXED PR at its FIXED SHA, then the children passed. Always called, as for
+  `update-push`.
+- `direct`: the children passed. Called only when at least one child was recorded; when none was, the
+  stack's lowest child was not rebased, it is with the human, and nothing starts.
+
+The children passed are each child whose new tip this run recorded, bottom-up, up to the first child
+that was not rebased (one the script left unprocessed, or the agent aborted or reported no tip for);
+no child above that one is passed. `rebase.sh` and the rebase agent both go bottom-up and stop at the
+first failure, so the children passed are an unbroken run from the bottom of the children.
+
+`--in-flight`, with `direct` only: each PR of the same stack (the moved branch, a PR below it, or a
+rebased child) whose babysitting started in this session and whose walk has not ended, the same
+notion as open-PR pass step 2 and `run` step 0.5. Such a walk reaches the children: the top child is
+the top of the stack (`rebase.sh`'s stack check refuses an open PR based on it), so the walk has not
+moved past them; outside a drive pass its wait is `ci-wait.sh` on the PR, which Auto-merge counts as
+judging the PR's current head; and each GREEN merges only through Auto-merge, pinned to the recorded
+`headSha`. A drive pass has no walk in flight during a `direct` Rebases run, so it passes none.
+
+By exit:
+
+- 0 with `start #<PR> <branch> <sha>`: start Mode `babysit`'s wait at that PR on that head (for
+  `fixed`, the FIXED PR's restarted wait), with the same call Mode `babysit` uses for every start: in
+  a pass run with `CODE_FACTORY_DRIVE_PASS=1`, the foreground `checks-evidence.sh` call, never a
+  background command. The walk moves up the stack from there, and its GREEN merges only through
+  Auto-merge, under its conditions and Head pin (the recorded `headSha`, which the script checked
+  against each tip passed).
+- 0 with `skip: <reason>`: start nothing.
+- 1, 2, or 3: log an `issue:` line with the output, start nothing, and list the walk list's PRs under
+  Needs you (a handoff item in a drive pass). For `fixed`, this ends babysitting of the FIXED PR and
+  the PRs above it for this pass.
+- a permission denial of the call: handle it per Plugin script calls, Denied call (the handoff names
+  `allow.sh` when the rule is absent), log an `issue:`, and start nothing; for `fixed`, end
+  babysitting as for exit 1. Every denial is a start the walk needed, since only the callers whose
+  start the script decides make the call.
+
 ## Mode: `babysit <PR>`
 
 When `REPO.md` `babysit` is false, the factory starts no babysitting on its own after a push, so
@@ -1706,7 +1768,8 @@ CI failures reach the owner through GitHub. Auto-merge's checks step still waits
 name.
 
 No model runs while CI is in flight. Every start of the CI wait in this mode (the first, each restart
-after a babysitter verdict, and the restart from an update push) is the same call, chosen by where it runs.
+after a babysitter verdict, the restart from an update push, and the start a Rebases babysitting step
+prints) is the same call, chosen by where it runs.
 
 Outside a pass run with `CODE_FACTORY_DRIVE_PASS=1` (an interactive or single-session `drive`, or a `drive once` typed in an interactive session), wait with a background shell command, which notifies you when it exits:
 
@@ -1746,10 +1809,13 @@ When the wait exits:
   - GREEN: as above (the failure had already been retried, or there were no checks).
   - PENDING, RERAN, FIXED: persist the tally or log the fix and new SHA (FIXED: record it as
     `openPRs.<PR>.headSha`, keeping the value it replaces as the old tip for Rebases when open PRs
-    are above it), then start the wait again (the same call as above).
+    are above it), then start the wait again (the same call as above). FIXED with open PRs above the
+    PR: run Rebases (the babysitter FIXED caller) instead, and restart the wait only through its
+    babysitting step's `start`, never directly.
   - ESCALATE with a scoped defect tied to the diff: append a `## Rework N` with the failing check, set the
     task `in_review → rework`, relaunch the implementer. The fix reaches the PR only through a
-    tech-lead update push (Batch gate); restart babysitting from that push, on the pushed head.
+    tech-lead update push (Batch gate); babysitting restarts from that push, on the pushed head, as
+    Batch gate step 4 starts it (through the Rebases babysitting step when the push runs Rebases).
   - ESCALATE otherwise: stop and surface it to the user.
 
 On GREEN, with `autoMerge.maxMergeRisk` set, merge the PR, pinned per Auto-merge (Head pin), if it
