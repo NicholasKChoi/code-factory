@@ -81,6 +81,11 @@ class NumberingTest(MigrationCheckCase):
         os.remove(os.path.join(self.templates, "REPO.md"))
         self.assertIn("missing", self.fails()[0])
 
+    def test_numbers_with_leading_zeros_08_and_09_are_read_as_base_10(self):
+        self.tree([f"{n:03d}-m.sh" for n in range(1, 11)])
+        done = self.run_check()
+        self.assertEqual((done.returncode, done.stdout), (0, ""), done.stderr)
+
     def test_the_repos_own_tree_passes(self):
         done = subprocess.run(["bash", os.path.join(PLUGIN_ROOT, "scripts", "migration-check.sh")],
                               env=self.s.env, capture_output=True, text=True, timeout=TIMEOUT)
