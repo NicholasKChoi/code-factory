@@ -290,37 +290,77 @@ report (relative to `$PROJECT_DIR`), its verdict word or exit, and the reason.
 - Exit 2 or any other: log an `issue:` naming the exit and the script's message, put it under Needs
   you, and route nothing. A denied call follows Plugin script calls, Denied call.
 
+Per `line:`, first the decision, on its own:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/driver-handoff.py" route "$PROJECT_DIR" <key> [<pr state>]
+```
+
+For a `ci` or `auto-merge` line, first run `gh pr view <n> --repo <host>/<repo> --json state` for
+the why's `#<n>` and pass its `state` field (`OPEN`, `MERGED`, or `CLOSED`) as `<pr state>`; when
+that `gh` call fails, log an
+`issue:`, keep the line for the next pass, and go on to the next line. Pass no `<pr state>` for the
+other kinds. Act on what `route` prints; the checks behind it are the script's, not restated here:
+
+- `retire: <key> <reason>`: retire the line (`done`, below) with no routing, and log the reason.
+- `relaunch: <key> <id>` or `route: <key> <kind> [#<n>]`: the routing below for the line's kind.
+- Exit 1 (the line is gone): log an `issue:` and go on to the next line.
+- Exit 2, 4, any other, or a denied call: log an `issue:` naming the exit and the script's message,
+  put it under Needs you, keep the line, and go on to the next line.
+
 Routing by kind, one routing per line (a batch line is one batch return, never one per row):
 
 - `return`: route the report as if `<agent>` had just returned it, per Gate order and that gate's
-  routing (Rework in place, Re-spec route, Batch gate, Rules), reading its verdict block. The driver
-  changed nothing for that return, so the routing starts from the return, with one exception: for a
-  batch tech-lead line, rows the driver already set `in_review` (with their `openPRs` entries) are not
-  routed again; only rows still `tested` are.
+  routing (Rework in place, Re-spec route, Batch gate, Rules), reading its verdict block. The routing
+  starts from the return, with two exceptions where the driver already made a state change: for a
+  suite `fail: spec-gap` line the row is already `needs_spec`, which the routing's own `needs_spec`
+  step finds made; for a batch tech-lead line, rows the driver already set `in_review` (with their
+  `openPRs` entries) are not routed again, and only rows still `tested` are.
 - `error`: the driver already made its rerun, so Rules' second-failure branch applies: an `issue:`
   naming the line's why, and the item under Needs you; no relaunch.
-- `state`: nothing beyond retiring the line; the row's status puts it in the usual flow.
-- `ci`: Mode `babysit` for PR `#<n>` (in a drive pass, the foreground CI wait, then the babysitter).
-- `auto-merge`: Batch gate step 5 for PR `#<n>` (Auto-merge, unchanged).
+- `state` (`route` printed `relaunch:`; the driver set the row `in_progress` before an implementer
+  launch the usage limit skipped, stopped, or left in flight, and no gate takes `in_progress` in):
+  launch the implementer as Gate order does for a `ready` or `rework` row, on the row's recorded
+  branch, so it resumes on the existing branch and checkout as a `blocked` task's implementer does
+  (Checkouts), and route its return per Gate order.
+- `ci` (`route` printed `route: <key> ci #<n>`): Mode `babysit` for PR `#<n>`, its CI wait included (in
+  a drive pass, the foreground wait, then the babysitter). The wait runs again rather than trusting
+  the line's word, which judged the head the driver waited on; the PR's head may have moved since.
+- `auto-merge` (`route` printed `route: <key> auto-merge #<n>`): Batch gate step 5 for PR `#<n>`
+  (Auto-merge, unchanged).
 
-Log one line per handoff line, `handoff <key> <id> <kind>: <routing>`. Retire each line with, on its
-own:
+Log one line per handoff line, `handoff <key> <id> <kind>: <routing>` (for a retired line, the
+reason `route` printed). Retire each line with, on its own:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/driver-handoff.py" done "$PROJECT_DIR" <key>
 ```
 
-When it runs depends on the kind, so a pass that stops partway never routes a line twice:
+When it runs, per kind, so a pass that stops partway loses no line and repeats only a step that is
+safe to repeat:
 
+- A line `route` printed `retire:` for: first, before anything else; it routes nothing.
 - `return`, `error`: as soon as the routing has recorded its state change (graph row, ticket, board
   item, or Needs you item) and before any agent launch it starts. A stop before `done` repeats only a
   state write the next pass's routing finds already made.
-- `state`, `ci`, `auto-merge`: first, before the routing does anything. They record no state of their
-  own, and a repeat could launch a second babysitter or merge attempt. A stop after `done` loses only
-  the prompt: a `state` row's status already puts it in the usual flow, and a `ci` or `auto-merge`
-  row is `in_review` with its `openPRs` entry, so the passes over open PRs (the Open-PR pass, with
-  Auto-merge's checks-evidence CI wait) still find it, and Auto-merge's own preconditions (PR open, head equal to
-  `openPRs.<n>.headSha`, checks evidence) run unchanged before any merge.
+- `state` (`relaunch:`): after the relaunched implementer's return is routed (the row has left
+  `in_progress`). A stop before `done` leaves the line, and the next pass's `route` finds the row
+  either still `in_progress` (it relaunches, the step the stop cut short) or moved on (it retires the
+  line only).
+- `ci`, `auto-merge` (`route:`): after the routing ends for that PR this pass. For `ci`, babysit has
+  ended: GREEN and any merge it makes, an exit 124, a denied call, or an ESCALATE (retired before the
+  implementer launch an ESCALATE with a scoped defect starts). For `auto-merge`, the merge outcome is
+  recorded: a merge reconciled, a decline logged, or the PR listed under Needs you as not qualifying.
+  A stop before `done` repeats the routing in the next pass: `route` retires a line whose PR merged
+  or closed or whose row left `in_review`, a repeated CI wait judges the current head, the
+  babysitter's persisted `rerunTally` bounds its reruns, and Auto-merge's qualification and head pin
+  run again before any merge. A repeat may launch a second babysitter on a PR that is still red,
+  which is accepted.
+
+This timing of `done` against the launches a routing starts stays prose, since no script sees the
+manager's launches. What bounds a wrong order is tested code: a repeat after a stop meets `route`
+again, which retires a `state` line whose row left `in_progress` and a `ci` or `auto-merge` line
+whose PR is no longer live, and a second `done` of a key is a no-op.
 
 The next pass's `list` holds only the lines not yet retired. `done` exit 0: go on. Exit 1 (no such
 line or no file): log an `issue:` and go on. Any other non-zero exit or a denied call: log an

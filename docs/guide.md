@@ -139,7 +139,7 @@ Paths are from the plugin root. A command or pipeline file is followed by the ag
 | `RETRO` | `pipelines/retro.md`, `agents/retro.md` | `retro-gather.sh` (runs `pr-comments.sh` and `drive-cost.py`), `drive-cost.py` |
 | `SLASH` | `bot/slash.py` | `control.py` (`file`, `drive`, `status`); `/code-factory:file` and `/code-factory:drive` (`commands/file.md`, `commands/drive.md`) call it from a session |
 | `BOARD`, `CRON`, `HAND` | the bot, `bot/run.py` (modules below); a handoff is a board item the manager files (`commands/manage.md`, Mode `drive`, Handoffs) | `question-bot.sh` starts the bot |
-| `LOOP` | `drive-loop.sh`, which starts each `claude -p` pass of `commands/manage.md`, or, for a `run` pick under `passDriver: script` outside `--lean`, runs `run-pass.py` (the pass driver) with no manager session | `lock.sh`, `next.sh`, `pass-context.sh`, `discovery.sh` (`due`, at loop start), `run-pass.py`, which calls `graph.sh`, `next.sh`, `lock.sh`, `checkout.sh`, `verdict.py`, `ticket-lint.py`, `code-repo.sh`, `batch-risk.sh`, `ci-wait.sh`, `stale-body.sh`, and `push.sh` (the state branch); the manager retires its handoff with `driver-handoff.py` |
+| `LOOP` | `drive-loop.sh`, which starts each `claude -p` pass of `commands/manage.md`, or, for a `run` pick under `passDriver: script` outside `--lean`, runs `run-pass.py` (the pass driver) with no manager session | `lock.sh`, `next.sh`, `pass-context.sh`, `discovery.sh` (`due`, at loop start), `run-pass.py`, which calls `graph.sh`, `next.sh`, `lock.sh`, `checkout.sh`, `verdict.py`, `ticket-lint.py`, `code-repo.sh`, `batch-risk.sh`, `ci-wait.sh`, `stale-body.sh`, and `push.sh` (the state branch); the manager routes and retires its handoff with `driver-handoff.py` |
 | `NEXT` | `commands/manage.md` (Mode `next`) | `next.sh`, which runs `discovery.sh due` outside a drive-loop session |
 | `DISC` | `pipelines/discovery.md`, `agents/discovery.md` | `discovery.sh` (`due`, `record`, `uncovered`) |
 | `TRI` | `commands/manage.md` (Backlog intake, Triage) | none |
@@ -494,8 +494,12 @@ CI wait when babysitting is on). It reads each agent's verdict from the block it
 sets the graph rows, writes the run log, commits the state, and builds the headline from the moves.
 Anything it cannot route (an owner gap, a BLOCKER, a failed launch, a CI wait that did not end green, a PR to auto-merge)
 goes to `reports/driver-handoff.md`, one line each, and the pass falls back to a `drive once`
-session in the same pass number. That session routes each line at load as if the agent had just
-returned (manage.md, Driver handoff) and retires it with `scripts/driver-handoff.py`. A driver that
+session in the same pass number. That session routes each line at load (manage.md, Driver handoff),
+taking each line's decision from `scripts/driver-handoff.py route`: a returned report is routed as if
+the agent had just returned it, a row the driver left `in_progress` gets its implementer relaunched,
+and a CI or auto-merge line whose PR is no longer live (open, its row `in_review`, and recorded in
+`checkpoint.json` `openPRs`) is retired unrouted. It retires
+each line with `driver-handoff.py done`. A driver that
 hits the usage limit takes the loop's usage-limit wait, as a session does. `scripts/drive-cost.py`
 charges each `agent:` line's session to that agent and ticket, so a driver pass adds no manager
 cost.
