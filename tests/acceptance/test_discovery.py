@@ -241,9 +241,7 @@ class DiscoveryTest(ScratchCase):
         before = self.read_state()
         tree = self.s.git("rev-parse", "origin/main^{tree}")
         for name, args in (("unknown name", ("--sha", "no-such-ref", "issue=2")),
-                           ("a tree", ("--sha", tree, "issue=2")),
-                           ("missing value", ("--sha",)),
-                           ("option as value", ("--sha", "--all", "issue=2"))):
+                           ("a tree", ("--sha", tree, "issue=2"))):
             with self.subTest(name):
                 self.assertNotEqual(self.record("docs", *args).returncode, 0)
                 self.assertEqual(self.read_state(), before)

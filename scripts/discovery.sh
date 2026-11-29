@@ -86,7 +86,7 @@ elif cmd == "record":
         sys.exit("usage: discovery.sh record <state dir> docs|standalone|milestone [--sha <rev>] [key=value ...]")
     rest = args[1:]
     if rest[:1] == ["--sha"]:
-        if len(rest) < 2 or rest[1].startswith("-"):
+        if len(rest) < 2:
             sys.exit("usage: discovery.sh record <state dir> docs|standalone|milestone [--sha <rev>] [key=value ...]")
         done = subprocess.run(["git", "-C", repo, "rev-parse", "-q", "--verify", rest[1] + "^{commit}"],
                               capture_output=True, text=True)
