@@ -34,13 +34,15 @@ Docs: `docs/guide.md` Answering questions from Discord (the drive request paragr
 ## Scope
 
 - `bot/run.py` `take_request` and `request_loop`: a `<request path>.<pid>.taken` file left by a bot process that is no longer running is not lost. On a sweep, before taking the project's request at its path, the bot recovers such a leftover for a served project so that its request is acted on exactly as a request at the path would be (the same interactive-hold and yield checks, the `covered` rule, the `lean=yes` read, removal before the start). Rules the implementer works the mechanism around:
-  - A taken file whose pid is this bot process, or any live process, is left alone: it is a take in progress.
+  - A taken file whose pid is this bot process, or any live process, is left alone: it is a take in progress. A pid the bot cannot signal (`PermissionError` from `os.kill(pid, 0)`) counts as live. A filename whose pid part does not parse as a pid (for example `request.abc.taken`) is not treated as a leftover: it is skipped (logged), and the sweep goes on.
+  - The claim of a leftover is atomic: the recoverer renames it to a taken name of its own pid before reading it, so two bots recovering one leftover cannot both act on it; a recovered file that the recoverer itself leaves by dying is a leftover named for the recoverer's pid and is recovered the same way.
+  - After a sweep (and a following one) in either precedence direction, no taken file or request remains and one drive was started.
   - When a request is also present at the path (a newer one landed after the crash), the newer request is not overwritten or downgraded: a full request is not replaced by a leftover lean one, and a leftover full request is not lost behind a newer lean one; the existing precedence (a request without `lean=yes` is a full drive and supersedes a lean one) decides. Not more than one drive starts for the two.
   - When the take must wait (interactive manager holds the lock, yield request live), the leftover stays recoverable (it, or the request restored from it, survives to a later sweep).
   - An unserved project's leftover is not touched, as an unserved project's request is not.
   - A leftover that cannot be read or restored is logged and does not stop the sweep for other projects.
 - `bot/tests/test_discord.py` `RequestLoopTest.__init__`: bind each wrapped async test method to the instance as a method, so a dotted-name run resolves it. Every other test class that wraps methods on the instance the same way gets the same fix (the search of `bot/tests` and `tests` found only `RequestLoopTest`).
-- Docs made untrue: the `bot/run.py` module docstring and `request_loop` / `take_request` docstrings state when a request is taken and removed; they gain the recovery rule. The `docs/guide.md` drive request paragraphs state that the bot picks a request up within seconds; they need a sentence only if the recovery is owner-visible there, otherwise unedited (search of `docs/`, `README.md`, `commands/`, `agents/` for `.taken` found nothing).
+- Docs made untrue: the `bot/run.py` module docstring and `request_loop` / `take_request` docstrings state when a request is taken and removed; they gain the recovery rule. The `docs/guide.md` drive request paragraphs state that the bot picks a request up within seconds; `docs/guide.md` lines for the drive request paragraph gain one sentence that a request taken by a bot that dies mid-take is picked up again on a later sweep (search of `docs/`, `README.md`, `commands/`, `agents/` for `.taken` found nothing).
 - Tests (rule): a test of the changed behavior gets the new expected value; any other existing `RequestLoopTest` case keeps its assertions. New cases in `bot/tests/test_discord.py` (`RequestLoopTest`) for the recovery and the dotted-name selection.
 
 **Out of scope:** reverting the rename-before-read; a crash after the request is removed but before the drive starts (the request is dropped by design: it starts at most once); `scripts/drive-loop.sh`, `control.py`, and `lock.sh`.
@@ -67,11 +69,21 @@ stateDiagram-v2
 - [ ] A leftover whose pid is a running process (the test uses the test process's own pid) is not started or removed by a sweep.
 - [ ] With a leftover and a newer request both present, one sweep starts at most one drive and the precedence decides the flags: a full request beats a lean one in either role (leftover full with newer lean starts full; leftover lean with newer full starts full). A test fails if either direction downgrades to lean or starts two drives.
 - [ ] A leftover for a project whose request must wait (an interactive manager holds the lock, or a yield request is live) starts nothing, and a later sweep, once the hold ends, starts the drive once; a test fails if the leftover is deleted while waiting.
+- [ ] (respec 1) After the sweep and a following sweep, in each direction (leftover lean with newer full; leftover full with newer lean), no taken file or request remains and the drive count is 1; a test fails if the losing one survives and starts a second drive. A leftover that is still waiting (previous criterion) survives byte-identical or as a restored request.
+- [ ] (respec 1) A leftover whose pid the bot cannot signal (`os.kill` raises `PermissionError`) is left alone as live; a test fails if it is recovered.
+- [ ] (respec 1) A taken file whose name does not parse as a pid is not started or removed, and the sweep still takes another project's request; a test fails if it stops the sweep.
+- [ ] (respec 1) Two concurrent recoveries of one leftover start one drive; a test fails if both act on it. A crash during recovery (the recovered file is a leftover named for the recoverer's pid, whose process is gone) is recovered by a later sweep and starts one drive.
 - [ ] A leftover for a project the bot does not serve is left in place.
 - [ ] A leftover that cannot be read is logged at error level and the sweep still takes another project's request.
-- [ ] Selecting a `RequestLoopTest` method by dotted name (`python3 -m unittest test_discord.RequestLoopTest.<method>`, run from `bot/tests`) runs the test and exits 0 where it exits non-zero at the base, whether or not `discord` is installed; a test runs that command as a subprocess for one method. Existing tests keep their assertions.
+- [ ] Selecting a `RequestLoopTest` method by dotted name (`python3 -m unittest test_discord.RequestLoopTest.<method>`, run from `bot/tests`) runs the test and exits 0 where it exits non-zero at the base; a test runs that command as a subprocess for one method, with `discord` importable (the dotted-name failure does not depend on the import). Existing tests keep their assertions. (respec 1)
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
 
 none
+
+## Re-spec 1 - 2026-11-29
+
+- Underspecified: end state after a precedence-resolved recovery, the pid-liveness edge cases and claim atomicity, the guide.md decision, and the `discord` clause of the subprocess criterion.
+- Changed: Scope bullets for unsignalable and malformed pids, atomic claim, and the end state; the guide.md sentence is now required; criteria added; the subprocess criterion drops the without-`discord` clause.
+- Branch work: none yet (ticket not started).

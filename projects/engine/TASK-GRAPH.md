@@ -30,12 +30,15 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-183 | Allow rules single source | none | none | | standard | | | eng-183-allow-rules-single-source | d3296c27a8814ce5f51ebaacf15796142add25e1 | in_review | | 256 | tickets/ENG-183-allow-rules-single-source.md |
 | ENG-184 | Rebase above a hand-merged PR | none | none | | standard | | | eng-184-rebase-above-hand-merged-pr | 7d5c8ed72377e882510f305a288e2695293957a1 | in_review | 1 | 255 | tickets/ENG-184-rebase-above-hand-merged-pr.md |
 | ENG-185 | Standalone PR base check | none | none | | standard | | | eng-185-standalone-pr-base-check | 163485c005b3b6916cfbd19e638ef4447df119ca | in_review | | 254 | tickets/ENG-185-standalone-pr-base-check.md |
-| ENG-186 | Enforce the context cap with an Agent PreToolUse hook | none | none | | standard | | | | | spec_ready | | | tickets/ENG-186-enforce-context-cap-with-agent-hook.md |
+| ENG-186 | Enforce the context cap with an Agent PreToolUse hook | none | none | | standard | | | eng-186-enforce-context-cap-with-agent-hook | e5ac205e615f2d29036261ec6d518a7cd0c2b5a1 | needs_spec | | | tickets/ENG-186-enforce-context-cap-with-agent-hook.md |
 | ENG-187 | Deny background agent launches in a drive pass | none | none | | standard | ENG-186 | | | | spec_ready | | | tickets/ENG-187-deny-background-agent-launches-in-drive-pass.md |
 | ENG-188 | Document the script pass driver in the guide | none | none | | low | | | eng-188-guide-document-pass-driver-script | b00bdeac81f82485321c44afb5b3567bee917d2c | in_review | | 266 | tickets/ENG-188-guide-document-pass-driver-script.md |
-| ENG-190 | Babysit GREEN re-judged under requiredChecks; init names workflow by path | none | none | | high | ENG-181 | | | | needs_spec | | | tickets/ENG-190-babysit-green-skipped-required-check.md |
-| ENG-191 | take_request crash keeps the request; dotted test selection | none | none | | high | ENG-178 | | | | needs_spec | | | tickets/ENG-191-take-request-crash-keeps-request.md |
+| ENG-190 | Babysit GREEN re-judged under requiredChecks; init names workflow by path | none | none | | high | ENG-181 | | | | spec_ready | | | tickets/ENG-190-babysit-green-skipped-required-check.md |
+| ENG-191 | take_request crash keeps the request; dotted test selection | none | none | | high | ENG-178 | | | | spec_ready | | | tickets/ENG-191-take-request-crash-keeps-request.md |
 | ENG-192 | Tie mutation record to test-file state | none | none | | standard | | | | | needs_spec | | | tickets/ENG-192-tie-mutation-record-to-test-file-state.md |
 | ENG-193 | No env-var skips in acceptance specs | none | none | | standard | | | | | needs_spec | | | tickets/ENG-193-no-env-skip-in-acceptance-specs.md |
-| ENG-194 | Lint sibling-overlap warning | none | none | | standard | | | | | needs_spec | | | tickets/ENG-194-lint-sibling-overlap-warning.md |
-| ENG-195 | Retro due check by sha, not date | none | none | | high | | | | | draft | | | tickets/ENG-195-retro-due-check.md |
+| ENG-194 | Lint sibling-overlap warning | none | none | | standard | | | | | spec_ready | | | tickets/ENG-194-lint-sibling-overlap-warning.md |
+| ENG-195 | Retro due check by sha, not date | none | none | | high | | | | | needs_spec | | | tickets/ENG-195-retro-due-check.md |
+| ENG-196 | Chore tag follows the Chore test | none | none | | standard | | | | | draft | | | tickets/ENG-196-chore-tag-follows-chore-test.md |
+| ENG-197 | Migration number check in CI | none | none | | standard | | | | | spec_ready | | | tickets/ENG-197-migration-number-check.md |
+| ENG-198 | Resolve conflicting base-behind standalone PRs | none | none | | standard | ENG-184 | | | | needs_spec | | | tickets/ENG-198-standalone-behind-conflict-resolve.md |
