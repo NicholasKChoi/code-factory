@@ -249,7 +249,7 @@ call for that unit:
 Never check between the agents of one Batch gate (simplify, suite, tech-lead, and the push,
 babysitting start, Auto-merge, and Rebases that follow), at a Rebases step (each routes a push, a
 babysitter FIXED, a merge whose open PRs are not yet rebased, a standalone PR behind the base, or a
-rebase an owner answer or the user directs; the push, FIXED, and directed ones end in its babysitting step), between an owner question's research
+rebase an owner answer or the user directs; the push, FIXED, reconciled-merge, and directed ones end in its babysitting step), between an owner question's research
 and its filing, or between an agent's return and its routing, a Driver handoff line's routing
 included (routing a handoff line is routing a return); the script has no unit for those
 points. Outside a drive-loop session, make no call. On its exit: 0 (`off` or `ok`), continue; 3
@@ -1180,8 +1180,7 @@ eligible tasks in parallel:
       `checkpoint.json` (first keeping `headSha` as the old tip for the reconcile Rebases call below), then apply the ticket's `On merge` items and retire lessons (On merge).
       A row that turns `integrated` in this pass, including one merged by hand on GitHub, whose PR has
       open PRs above it: run Rebases, the reconcile caller. A row already `integrated` before the pass
-      gets no call, so Auto-merge's own reconcile of a PR it merged (which turns the row first) is not
-      repeated here.
+      gets no call. Auto-merge's reconcile of a PR it merged (Auto-merge exit 0) makes no reconcile call either, since its own Auto-merge caller rebases the PRs above.
       For each PR the read reports merged, also run
       `bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.sh" clean "$PROJECT_DIR" <n>`, which removes
       a merge-body file an interrupted Auto-merge left. A non-zero `clean` exit logs an `issue:` line

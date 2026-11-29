@@ -344,7 +344,7 @@ class BaseTest(PrCase):
                 self.assertEqual(self.base_run(*argv)[0], 2)
         self.assertEqual(self.gh_calls(), [])
 
-    def test_a_branch_with_shell_and_flag_characters_is_one_argument(self):
+    def test_a_branch_with_shell_characters_is_one_argument(self):
         self.gh_base()
         branch = "feat/$(x);`y`&z'q'#1"
         self.assertEqual(self.base_run(REPO, "57", branch)[0], 0)
