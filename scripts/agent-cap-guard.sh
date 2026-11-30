@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # A Claude Code PreToolUse hook command for the `Agent` tool: denies the launch of an agent that starts
 # a new unit of work once the drive-loop pass's context is over its cap. drive-loop.sh registers it
-# for every pass session, so the Context cap checkpoints do not rest on the manager remembering them.
+# for every pass session, so an over-cap launch of an agent it denies (below) does not rest on the
+# manager remembering the Context cap checkpoints.
 # Usage: agent-cap-guard.sh   (the hook JSON on stdin)
 # Stdin: the hook payload; only tool_input.subagent_type is read.
 # Agents denied over the cap, with or without the `code-factory:` prefix: implementer, review,
