@@ -63,3 +63,23 @@ Single-component change outside the core control loop; no diagram required.
 - The `util.py` / `./util.py` fix from the spec-gate gap was already in place (Re-spec 1); the remaining overlap was ENG-200, which also edits `scripts/ticket-lint.py` (its header and `main`).
 - Set Depends on ENG-200 so this waits for it to integrate; the Scope edits to `sibling_overlap` and the header docstring are read against ENG-200's end state.
 - No branch work exists to preserve.
+
+## Rework 1 - 2026-11-29 (review)
+
+Source: reports/ENG-203-review-7.md; passed tips: none; bounced tip: b10fa1c5d58d3cc30bb743fdb6497c5cda9bb996
+
+### Required fixes
+
+- [ ] scripts/ticket-lint.py:185 - Change the condition to `if name and ("/" in tok or (stem and ext in FILE_EXTENSIONS)):` so a token with a `/` and a non-empty last segment (`deploy/Dockerfile`) counts as a file. Make `test_bare_real_file_name_still_warns` a table `test_real_file_names_still_warn` with the rows `README.md` and `deploy/Dockerfile`; each row pairs the token in both Scopes and asserts `len(out) == 1`. The `deploy/Dockerfile` row gives 0 at this tip and 1 after the fix, and it fails when the condition goes back to `... and stem != ""`.
+- [ ] scripts/ticket-lint.py:45-51 - (text) Replace the `sibling-overlap` paragraph with exactly:
+  ```
+    sibling-overlap  warning: the ticket's Scope paths (before `**Out of scope:**`; only file names count:
+                   a token with a `/` and a non-empty last segment, or a bare name with a non-empty stem
+                   ending in a known file extension, and none with `<`, `>`, `*`, or `$`) share a file with
+                   another ticket file in the same directory whose id has a graph row with a status outside
+                   integrated, superseded, and discarded, and neither ticket's Depends on reaches the other,
+                   directly or through other tickets' Depends on fields. One file named with and without its
+                   directory (`allow.sh`, `scripts/allow.sh`, `./allow.sh`) counts once; two different
+                   directories do not match. Each pair is reported once per shared file per run.
+  ```
+- [ ] tests/acceptance/test_ticket_lint_siblings.py:150 - Re-run the mutation record at the new tip and record the four placeholder, glob, and dot-only row breaks with their failing line, `test_ticket_lint_siblings.py:150` (the assertion), not 148 (the `subTest` line).
