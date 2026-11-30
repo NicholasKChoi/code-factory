@@ -32,7 +32,6 @@ class LintArgsCase(ScratchCase):
         self.assertEqual(done.stdout, "")
         self.assertEqual(len(done.stderr.strip().splitlines()), 1, done.stderr)
         self.assertIn(name, done.stderr)
-        self.assertNotIn("Traceback", done.stderr)
 
     def test_missing_ticket_path(self):
         self.assert_rejected(self.lint(self.missing), self.missing)

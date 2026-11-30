@@ -5,8 +5,9 @@ Usage: ticket-lint.py [--graph <TASK-GRAPH.md>] [--invariants <INVARIANTS.md>]
                       [--spec <code repo> <ref> [--repo-md <REPO.md>]] <ticket.md | tickets-dir>...
 
 Prints `file:line: rule: message` per problem and exits 1 when any error is found (warnings alone
-exit 0). Exit 2 is usage: no path, a flag without its value, or an argument that is not a readable
-UTF-8 file (a ticket path may also be a directory); it prints one stderr line and no lint output.
+exit 0). Exit 2 is usage. With no path it prints this help to stderr. A flag without its value, or a
+ticket path or --graph, --invariants, or --repo-md value that is not a readable UTF-8 file (a ticket
+path may also be a directory), prints one stderr line and no lint output.
 With --graph, Risk must match the ticket's graph row, and when a directory is given,
 tickets whose row is integrated, superseded, or discarded (or has no row) are skipped, and
 Milestone must match the row (a Feature, or a Chore in a milestone, must cover a criterion there).
