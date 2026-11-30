@@ -2,12 +2,9 @@
 # Merges code-factory's permission allow rules into <repo>/.claude/settings.local.json (or, with
 # --user, ~/.claude/settings.json), so spawned agents' routine calls and headless drive passes never
 # stop for the owner's approval.
-# Usage: allow.sh [--with-run] [--with-prs] [--with-merge] [--with-network] [--user] [repo-dir]
-#   Always allowed: the plugin's bookkeeping scripts (graph, locate, ci-wait, checks-evidence,
-#   merge-message, stale-body, pr-comments, lock, checkout, ticket-lint, ticket-deps, control, serve stop and
-#   status, next, fold-knowledge, discovery, decided, simplify-proof, tree-record, mutation-items, batch-risk, question-bot start, pull-main,
-#   pass-context, code-repo, babysit-start, drive-cost, verdict, run-pass, retro-gather, driver-handoff, and the auto-upgrade's read-only state-version and upgrade-plan) and
-#   Read/Write/Edit inside the factory state dir.
+# Usage: allow.sh [--with-run] [--with-prs] [--with-merge] [--with-network] [--user] [--print] [repo-dir]
+#   The base group, always allowed, is the `rules=(...)` array below: the plugin's bookkeeping scripts
+#   and Read/Write/Edit inside the factory state dir. `--print` lists it.
 #   --with-run also allows run.sh and serve.sh start, which run any command string they are given:
 #   that is broad, so it is opt-in.
 #   --with-prs allows pr.sh, which the tech-lead gate uses to open draft PRs and set their bodies, push.sh,
@@ -23,12 +20,15 @@
 #   when sandbox, sandbox.network, or sandbox.network.allowedDomains holds a value of the wrong type.
 #   --user writes the user-level settings, which apply in every repo, instead of the repo's own
 #   untracked settings.local.json. The state-dir rules still name this repo's state dir.
+#   --print prints every rule the run would grant, one per line, whether or not a settings file holds
+#   it, and writes nothing: no settings file, no directory, no `added` line. --with-network adds no rule
+#   and --user changes no output, so neither affects it.
 # Flags come before repo-dir, in any order. Existing settings are kept; rules already present are
 # not duplicated. Prints `<settings>: added N rule(s)` and the rules it added, then, with
 # --with-network, `<settings>: added N domain(s) to sandbox.network.allowedDomains` and the domains.
 set -euo pipefail
 
-with_run=false with_prs=false with_merge=false with_network=false user=false
+with_run=false with_prs=false with_merge=false with_network=false user=false print=false
 while [[ ${1:-} == --* ]]; do
   case $1 in
     --with-run) with_run=true ;;
@@ -36,6 +36,7 @@ while [[ ${1:-} == --* ]]; do
     --with-merge) with_merge=true ;;
     --with-network) with_network=true ;;
     --user) user=true ;;
+    --print) print=true ;;
     *) echo "allow.sh: unknown flag $1" >&2; exit 2 ;;
   esac
   shift
@@ -92,6 +93,10 @@ if $with_prs; then
   rules+=("Bash(bash $scripts/pr.sh *)" "Bash(bash $scripts/push.sh *)" "Bash(bash $scripts/rebase.sh *)")
 fi
 if $with_merge; then rules+=("Bash(bash $scripts/merge.sh *)"); fi
+if $print; then
+  printf '%s\n' "${rules[@]}"
+  exit 0
+fi
 network_hosts=(
   api.anthropic.com
   api.github.com

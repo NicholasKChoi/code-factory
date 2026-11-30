@@ -416,8 +416,6 @@ class MergeMessageAllowTest(ScratchCase):
         out = self.s.run("scripts/allow.sh", self.s.code, check=True).stdout
         self.assertIn(rule, out)
         self.assertIn(rule, json.load(open(settings))["permissions"]["allow"])
-        header = open(os.path.join(PLUGIN_ROOT, "scripts", "allow.sh")).read().split("set -euo")[0]
-        self.assertIn("merge-message", header.split("Always allowed:")[1].split("--with-run")[0])
 
 
 if __name__ == "__main__":

@@ -94,13 +94,7 @@ each came from:
   no workflows, record a warning: no GitHub Actions workflows found, so no PR has checks, and PRs
   never auto-merge while `requireChecks` is true. Offer setting `requireChecks` false or keeping it.
   `requireChecks` stays true until the owner answers in the Confirm reply. With CI, or with
-  `maxMergeRisk` empty, show no warning. `requireChecks` alone waits only on the checks that exist on a
-  PR head, so a workflow that never started does not block a merge: when merging is enabled and CI
-  detection finds workflows, offer `requiredChecks` filled with their workflow names as GitHub reports
-  them in a check's `workflow` field: the `name:` of each workflow file, else its repo-relative path
-  (`.github/workflows/<file>`), since a bare file name never matches. Their checks must then be
-  present and passing on the head.
-  Default: `requiredChecks: []` (only the checks that exist).
+  `maxMergeRisk` empty, show no warning.
 - `models`: leave `{}`. It overrides the manager's model per agent and risk (manage.md "Risk and
   model choice"); the owner sets it to experiment.
 - `questionResearch`: ask the user how much research the factory should do on each decision question
@@ -154,8 +148,7 @@ Write `$FACTORY_DIR/REPO.md` and `$FACTORY_DIR/BACKLOG.md`. Copy `LESSONS.md`, `
 missing, filling CONTEXT.md's Component model and Design docs from the stack and areas above
 (invariants come from the owner in `/code-factory:manage <slug>`). Write `vercel.json` if Preview
 deploys below calls for it. In your reply, print the frontmatter with the source of each value, every field left
-empty, any `autoMerge` no-CI warning with the `requireChecks` choice, the `requiredChecks` offer with
-the workflow names found, the full review checklist, and
+empty, any `autoMerge` no-CI warning with the `requireChecks` choice, the full review checklist, and
 the backlog. Then ask the user to confirm or correct. Never ask
 for confirmation in a question dialog alone; the dialog hides your reply.
 
@@ -183,9 +176,7 @@ The owner installs the allow rules; init asks two things, then prints the comman
 1. **Scope**: `A) This repo only` (`.claude/settings.local.json`, untracked; recommended) or
    `B) User level` (`~/.claude/settings.json`, every repo; adds `--user`).
 2. **Rule groups**, each a flag:
-   - base, always: the read-only and bookkeeping scripts, `next.sh`, `fold-knowledge.sh`,
-     `merge-message.sh` (Auto-merge's commit message), `stale-body.sh`, `discovery.sh`, `decided.sh`, `simplify-proof.sh`,
-     `batch-risk.sh`, `question-bot.sh start`, `pull-main.sh`, `pass-context.sh`, `code-repo.sh`, `babysit-start.sh`, `drive-cost.py`, `verdict.py`, `run-pass.py`, `retro-gather.sh`, `driver-handoff.py`, `ticket-deps.py`, and the state dir's files.
+   - base, always: the scripts `allow.sh`'s base group grants (`allow.sh --print` lists them) and the state dir's files.
    - `--with-run`: `run.sh` and `serve.sh start`, which run any command string. It removes most
      prompts (toolchain and dev-server calls) but is broad; ask, never recommend it unasked.
    - `--with-prs`: `pr.sh`, which the tech-lead gate needs to open draft PRs and set their bodies, `push.sh`,

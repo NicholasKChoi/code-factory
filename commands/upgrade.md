@@ -34,44 +34,46 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" status
 across `<code repo>/.claude/settings.local.json` and `~/.claude/settings.json`; a rule counts only when it is the
 current rule: the exact `permissions.allow` entry `allow.sh` would write for the script now, with the
 current `${CLAUDE_PLUGIN_ROOT}` resolved. An entry for the same script name under another path (an older
-install or plugin location) is reported missing. Always look up
-`next.sh`, `pull-main.sh`, `fold-knowledge.sh`, `discovery.sh`, `decided.sh`, `simplify-proof.sh`, `batch-risk.sh`, `pass-context.sh`, `code-repo.sh`, `babysit-start.sh`, `drive-cost.py`, `verdict.py`, `run-pass.py`, `retro-gather.sh`, `driver-handoff.py`, `question-bot.sh start` (the current rule is
-the `start` entry; an entry for `question-bot.sh stop` or any other form does not count, since
-only `start` is allowed), `stale-body.sh`, `pr.sh`, `push.sh`, and `rebase.sh`. When `REPO.md` `autoMerge.maxMergeRisk` is set, also look up
-rules for `merge.sh`, `checks-evidence.sh`, and `merge-message.sh`; when `maxMergeRisk` is empty but `babysit` is
-true, look up `checks-evidence.sh` alone (babysit's drive-pass CI wait calls it); with `maxMergeRisk` empty and
-`babysit` false those three lookups are skipped. The other lookups always run. Name every rule listed in neither file, by script, then print one
+install or plugin location) is reported missing. Look up every rule `allow.sh --with-prs --print` prints (the base group and the `--with-prs` group), plus
+the `--with-merge` group's when `REPO.md` `autoMerge.maxMergeRisk` is set. With `maxMergeRisk` empty, skip
+the `merge-message.sh` lookup, and skip `checks-evidence.sh` too unless `babysit` is true (babysit's
+drive-pass CI wait calls it). `question-bot.sh start`'s current rule is the `start` entry; an entry for
+`question-bot.sh stop` or any other form does not count, since only `start` is allowed.
+Name every rule listed in neither file, by script, then print one
 command for all of them, for the owner to run in a normal shell or with `! `:
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh" [--with-prs] [--with-merge] [--user] "$(git rev-parse --show-toplevel)"`
-The flags are the union of what the missing rules need, each at most once: none for `next.sh`,
-`pull-main.sh`, `fold-knowledge.sh`, `discovery.sh`, `decided.sh`, `simplify-proof.sh`, `batch-risk.sh`, `pass-context.sh`, `code-repo.sh`, `babysit-start.sh`, `drive-cost.py`, `verdict.py`, `run-pass.py`, `retro-gather.sh`, `driver-handoff.py`, `question-bot.sh start`, `stale-body.sh`, `checks-evidence.sh`, or `merge-message.sh` (`allow.sh`
-grants these without a flag); `--with-prs` when `push.sh`, `pr.sh`, or `rebase.sh` is missing; `--with-prs --with-merge` when
-the `merge.sh` rule is missing. So a gap of only `checks-evidence.sh` or `merge-message.sh` prints plain `allow.sh`.
+The flags are the union of what the missing rules need, each at most once: none for a base-group rule
+(`allow.sh` grants it without a flag); `--with-prs` for a rule in the `--with-prs` group; `--with-prs --with-merge` for a rule in the
+`--with-merge` group. So a gap of
+only `checks-evidence.sh` or `merge-message.sh` prints plain `allow.sh`.
 `[--user]` stays as shown (init.md Permissions explains the scope and flags and recommends
 `--with-prs`). `push.sh` is the broad rule: it passes any argument to `git push`, so it can force-push
 or delete a branch; `rebase.sh` force-pushes the open PRs of a stack and a standalone PR that fell behind the base; the owner can decline both by omitting `--with-prs`. The `checks-evidence.sh` lookup
 fires whatever `requireChecks` is, since `allow.sh` is idempotent and re-running it is harmless.
-What each missing rule costs: without the `merge.sh` rule every auto-merge in a drive pass is denied;
-without the `checks-evidence.sh` rule the auto-merge's checks-evidence call and babysit's drive-pass CI wait are denied; without the
-`merge-message.sh` rule the auto-merge's preparation call is denied; without the
-`next.sh`, `fold-knowledge.sh`, `discovery.sh`, or `question-bot.sh start` rule the drive pass's call
-to that script is denied; without the `decided.sh` rule the research agent's call is denied and its board items carry no `Decided so far` lines; without the `simplify-proof.sh` rule the batch gate's proof-check call
-is denied; without the `batch-risk.sh` rule the batch gate's risk call is denied and the gate treats
-every member as `high` (manage.md Batch gate); without the `push.sh` rule the push of a task branch is denied; without the `pr.sh` rule
-tech-lead cannot open a PR or set its body; without the `rebase.sh` rule the manager's stack rebase and its rebase of a standalone PR behind the base are denied; without the `stale-body.sh` rule every stale-body check is denied; without the `pull-main.sh` rule the reconcile's
-pull call is denied; without the `pass-context.sh` rule every context-cap check in a drive pass is denied,
-so the pass logs an `issue:` and runs past the cap; without the `code-repo.sh` rule the nested call in the
-`ticket-lint.py --spec` lint of spec-gate, the ticket agent, and manage.md's low-risk spec check is denied in a
-drive pass; without the `verdict.py` rule every gate agent's verdict check is denied in a drive pass;
-without the `babysit-start.sh` rule the babysitting start after an update push or FIXED push that
-rebased PRs above it, and after a `direct` Rebases run, is denied, so nothing starts there;
-without the `drive-cost.py` rule an interactive retro's cost call stops for the owner's approval;
-without the `run-pass.py` rule an interactive call of the pass driver stops for the owner's approval;
-without the `retro-gather.sh` rule the retro agent's `gather` call and the retro pipeline's `record`
-call each stop for the owner's approval;
-without the `ticket-deps.py` rule the standalone and docs ticket stage's dependency call is denied in a drive pass, so a new ticket gets no `Depends on` from files other open tasks touch;
-without the `driver-handoff.py` rule the manager's Driver handoff calls are denied in a drive pass, so
-the handoff file stays and every later driver pass falls back to a session.
+What each missing rule costs, one entry per line:
+- `merge.sh`: every auto-merge in a drive pass is denied.
+- `checks-evidence.sh`: the auto-merge's checks-evidence call and babysit's drive-pass CI wait are denied.
+- `merge-message.sh`: the auto-merge's preparation call is denied.
+- `next.sh`, `fold-knowledge.sh`, `discovery.sh`, or `question-bot.sh start`: the drive pass's call to that script is denied.
+- `decided.sh`: the research agent's call is denied and its board items carry no `Decided so far` lines.
+- `simplify-proof.sh`: the batch gate's proof-check call is denied.
+- `batch-risk.sh`: the batch gate's risk call is denied and the gate treats every member as `high` (manage.md Batch gate).
+- `push.sh`: the push of a task branch is denied.
+- `pr.sh`: tech-lead cannot open a PR or set its body.
+- `rebase.sh`: the manager's stack rebase and its rebase of a standalone PR behind the base are denied.
+- `stale-body.sh`: every stale-body check is denied.
+- `pull-main.sh`: the reconcile's pull call is denied.
+- `pass-context.sh`: every context-cap check in a drive pass is denied, so the pass logs an `issue:` and runs past the cap.
+- `code-repo.sh`: the nested call in the `ticket-lint.py --spec` lint of spec-gate, the ticket agent, and manage.md's low-risk spec check is denied in a drive pass.
+- `verdict.py`: every gate agent's verdict check is denied in a drive pass.
+- `babysit-start.sh`: the babysitting start after an update push or FIXED push that rebased PRs above it, and after a `direct` Rebases run, is denied, so nothing starts there.
+- `drive-cost.py`: an interactive retro's cost call stops for the owner's approval.
+- `run-pass.py`: an interactive call of the pass driver stops for the owner's approval.
+- `retro-gather.sh`: the retro agent's `gather` call and the retro pipeline's `record` call each stop for the owner's approval.
+- `ticket-deps.py`: the standalone and docs ticket stage's dependency call is denied in a drive pass, so a new ticket gets no `Depends on` from files other open tasks touch.
+- `driver-handoff.py`: the manager's Driver handoff calls are denied in a drive pass, so the handoff file stays and every later driver pass falls back to a session.
+
+From the `lock.sh status` output, which prints one JSON line per live lock:
 - A live manager lock whose `repo` is this repo: name its project, mode, and phase, and stop; a
   migration under a running manager can lose its writes. Go on only when the owner says it is gone.
 
