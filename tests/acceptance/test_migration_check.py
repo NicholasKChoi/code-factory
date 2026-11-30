@@ -65,6 +65,16 @@ class NumberingTest(MigrationCheckCase):
         self.tree(["002-b.sh", "003-c.sh"])
         self.assertEqual(self.fails(), ["missing migration number 001"])
 
+    def test_a_000_migration_fails_naming_it_whatever_its_extension_or_company(self):
+        for names in (["000-z.sh", "001-a.sh"], ["000-z.md", "001-a.sh"], ["000-z.sh"]):
+            with self.subTest(names=names):
+                for old in os.listdir(self.migrations):
+                    os.remove(os.path.join(self.migrations, old))
+                self.tree(names)
+                lines = self.fails()
+                self.assertEqual(len(lines), 1, lines)
+                self.assertIn(names[0], lines[0])
+
     def test_a_stateversion_off_the_highest_number_fails_in_both_directions(self):
         for version in ("stateVersion: 4", "stateVersion: 2"):
             with self.subTest(version=version):
