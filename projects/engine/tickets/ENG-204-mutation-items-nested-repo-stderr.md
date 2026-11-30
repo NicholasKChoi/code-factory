@@ -38,7 +38,7 @@ Single-component change outside the core control loop; no diagram required.
 
 - [ ] With an untracked nested repo under `tests/`, the script exits 0 and writes no `unreadable` line on stderr; a test fails at the base, where that line appears.
 - [ ] With an untracked directory symlink under `tests/`, the script exits 0, writes no `unreadable` line, and the `at` hash changes when the link is repointed at a different path (respec 1).
-- [ ] An untracked regular file that cannot be read still writes its `skipped <path>: unreadable` line and exits 0; a test fails if the skip is widened to every `OSError`.
+- [ ] An untracked unreadable regular file that is not a recognized test file (for example `notes.txt` at the top level) still writes its `skipped <path>: unreadable` line and exits 0; a test fails if the skip is widened to every `OSError`. An unreadable test file keeps exiting 1 (`state_hash` cannot read it, as the header documents) and is out of scope. The test must make the read fail in a way that also works when the suite runs as root, or skip then. (respec 2)
 - [ ] The hash for an initialized nested repo changes when that repo's HEAD moves, and the hash for an uninitialized submodule dir does not change when the outer repo commits; a test covers each case. The initialized-repo half already holds at the base, so its test is a pin, not a regression test.
 - [ ] With an uninitialized submodule dir (a committed gitlink with an empty directory, which reaches the hash through the tracked-change path, not the untracked loop) the script exits 0 and writes no `unreadable` line; the `skipped <path>: unrecognized test file kind` line is out of scope and is not asserted either way. (respec 1)
 - [ ] Pre-existing tests keep their assertions
@@ -53,3 +53,24 @@ none
 - Underspecified: stderr expectation for the uninitialized submodule, the symlink hash wording, and a LOC estimate naming a doc edit Scope rules out.
 - Changed: added the submodule criterion, reworded criterion 2 to repointing, dropped the guide from the LOC estimate, corrected the Context claim about existing tests.
 - Branch work: none yet.
+
+## Re-spec 2 - 2026-11-29
+
+- Underspecified: criterion 3 did not name the file kind; an unreadable test file exits 1.
+- Changed: criterion 3 names a non-test untracked file, puts the unreadable test file out of scope, and notes the root caveat.
+- Branch work: none yet.
+
+## Rework 1 - 2026-11-29 (review, text)
+
+Source: reports/ENG-204-review-8.md; bounced tip: 0f90789b48f6261e1a4459c0a7e2dd3c726a5efe
+
+### Findings
+
+- scripts/mutation-items.sh:22 - the header sentence says an untracked directory "still counts in `hash`", but only test-like paths are hashed.
+
+### Required fixes
+
+- [ ] scripts/mutation-items.sh:21 - (text) replace header lines 21-22 with:
+  # on stderr as skipped and the exit stays 0. An untracked file that cannot be read is named on stderr as
+  # skipped too; an untracked directory (a nested repo, a directory symlink) is not, and counts in `hash`
+  # when it is named like a test file or sits under a `tests/`, `test/`, or `__tests__/` directory.
