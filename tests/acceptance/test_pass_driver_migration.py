@@ -1,4 +1,5 @@
 """migrations/012-pass-driver.sh adds `passDriver: session` to a REPO.md that lacks it."""
+import glob
 import os
 import re
 import shutil
@@ -114,14 +115,15 @@ class PassDriverMigration(unittest.TestCase):
         done = subprocess.run(["bash", os.path.join(PLUGIN_ROOT, "scripts", "state-version.sh"), self.state],
                               capture_output=True, text=True, timeout=TIMEOUT)
         self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
-        self.assertEqual(done.stdout.splitlines()[1:], ["%s optional" % os.path.realpath(MIGRATION)])
+        self.assertEqual(done.stdout.splitlines()[1:2], ["%s optional" % os.path.realpath(MIGRATION)])
         with open(MIGRATION) as f:
             head = [line.strip("# \n") for line in f.readlines()[:5]]
         self.assertIn("required: no", head)
         self.assertIn("unattended: yes", head)
         with open(TEMPLATE) as f:
             template = f.read()
-        self.assertRegex(template, r"(?m)^stateVersion: 12\b")
+        numbers = [int(os.path.basename(f)[:3]) for f in glob.glob(os.path.join(PLUGIN_ROOT, "migrations", "[0-9][0-9][0-9]-*"))]
+        self.assertEqual(int(re.search(r"(?m)^stateVersion:\s*(\d+)", template).group(1)), max(numbers))
         self.assertRegex(template, r"(?m)^passDriver: session\b")
 
 

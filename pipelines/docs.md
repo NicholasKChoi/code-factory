@@ -23,7 +23,7 @@ ticket (filed per `pipelines/standalone.md` `## ticket`, which also covers a re-
 `run` step 0 does this with the standalone items: launch `code-factory:ticket` with the
 item (Type Docs, Milestone `none`, Risk `low` unless the doc is one CONTEXT.md names as
 authoritative for a contract, which makes it `standard`), add the row with the graph script
-(`milestone=none criteria=none status=draft`, plus `dependsOn=<sibling id>` per Depends on below), and
+(`milestone=none criteria=none status=draft`, plus `dependsOn=<the ticket file's Depends on ids>` per Depends on below), and
 remove the item from BACKLOG.md.
 
 Launch order: the ticket stage launches ticket agents in this order, not all together. This is the
@@ -40,8 +40,14 @@ exception to `manage.md`'s rule to launch parallel agents together in one messag
 - Sibling paths: the launch prompt names only sibling tickets that got a row (a sibling reported too
   big or needing a design has its ticket file deleted and is not passed), so a later ticket can only
   name in `Depends on` a sibling that has a row.
-- Depends on: when the ticket a later agent writes names a sibling in `Depends on`, add its row with
-  `dependsOn=<sibling id>`.
+- Depends on: after the ticket agent returns a ticket, before the row is added, run
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ticket-deps.py" "$PROJECT_DIR/TASK-GRAPH.md" <ticket file>`. It
+  adds to the ticket file's `Depends on` every row not yet `integrated`, `superseded`, or `discarded`
+  (from an earlier pass too) whose ticket Scope, or open PR's changed files, shares a file with the
+  ticket's Scope, and prints each addition. The row's `dependsOn` is the ticket file's `Depends on`
+  after the call, so a sibling the agent named and an id the script added both land. Files listed in
+  `REPO.md` `hubFiles` are skipped: their conflicts are mechanical and left to the rebase agent. The
+  `sibling-overlap` lint stays as the check for what the script cannot see (a re-spec).
 
 A docs ticket names each doc it touches and, for each, the code it describes (`file:symbol`) and
 the claims that are wrong or missing. When the item turns out to need a decision no code states
