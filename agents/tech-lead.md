@@ -128,6 +128,9 @@ its old head. "no PRs opened" covers that.
    (host and repo from `REPO.md`). It sets the PR title (below), opens the draft, and prints
    `created #<n> <url>`; on exit 1 report its `failed:` line with `verdict: NEEDS_HUMAN_REVIEW`
    and open nothing above that task.
+   A standalone task's base is `baseBranch`, never another task's branch; `pr.sh create` refuses
+   a standalone PR whose base is a graph row's branch with exit 2 and a stderr message, which you
+   report like any failed `create`: `verdict: NEEDS_HUMAN_REVIEW` with the script's message.
    An update task gets no `pr.sh create`; it keeps its PR. A new task never stacks on a
    base-only branch (the manager batches it only when its dependencies are in the batch or
    integrated).
