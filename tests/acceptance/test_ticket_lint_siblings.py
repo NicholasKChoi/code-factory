@@ -105,3 +105,52 @@ class SiblingOverlapTest(ScratchCase):
         self.assertEqual(code, 0)
         self.assertEqual(len(out), 1)
         self.assertIn("src/other.py", out[0])
+
+    def pair(self, scope_one, scope_two):
+        one = self.ticket(1, scope=scope_one)
+        two = self.ticket(2, scope=scope_two)
+        return one, two
+
+    def test_code_names_share_no_file(self):
+        for name in ("sys.path", "0.3"):
+            with self.subTest(name):
+                one, two = self.pair(f"- `{name}`: edit", f"- `{name}`: edit")
+                self.assertEqual(self.lint(one)[1], [])
+        one, two = self.pair("- `sys.path`: edit\n- `src/util.py`: edit", "- `sys.path`: edit\n- `src/util.py`: edit")
+        out = self.lint(one)[1]
+        self.assertEqual(len(out), 1, out)
+
+    def test_bare_name_matches_the_same_name_with_a_directory_in_both_directions(self):
+        one, two = self.pair("- `allow.sh`: edit", "- `scripts/allow.sh`: edit")
+        for target in (one, two):
+            with self.subTest(target):
+                out = self.lint(target)[1]
+                self.assertEqual(len(out), 1, out)
+                self.assertIn("`scripts/allow.sh`", out[0])
+                self.assertIn("T-001", out[0])
+                self.assertIn("T-002", out[0])
+
+    def test_leading_dot_slash_is_the_same_file_and_other_directories_are_not(self):
+        one, two = self.pair("- `util.py`: edit", "- `./util.py`: edit")
+        self.assertEqual(len(self.lint(one)[1]), 1)
+        one, two = self.pair("- `./a/util.py`: edit", "- `a/util.py`: edit")
+        self.assertEqual(len(self.lint(one)[1]), 1)
+        one, two = self.pair("- `a/util.py`: edit", "- `b/util.py`: edit")
+        self.assertEqual(self.lint(one)[1], [])
+
+    def test_bare_real_file_name_still_warns(self):
+        one, two = self.pair("- `README.md`: edit", "- `README.md`: edit")
+        out = self.lint(one)[1]
+        self.assertEqual(len(out), 1, out)
+
+    def test_placeholder_glob_and_dot_only_tokens_do_not_count(self):
+        for token in ("docs/<id>.md", "src/*.py", ".git", ".md"):
+            with self.subTest(token):
+                one, two = self.pair(f"- `{token}`: edit", f"- `{token}`: edit")
+                self.assertEqual(self.lint(one)[1], [])
+
+    def test_one_file_in_two_forms_and_another_file_give_one_warning_each(self):
+        one, two = self.pair("- `allow.sh`: edit\n- `scripts/allow.sh`: edit\n- `src/util.py`: edit",
+                             "- `./scripts/allow.sh`: edit\n- `allow.sh`: edit\n- `src/util.py`: edit")
+        out = self.lint(one, two)[1]
+        self.assertEqual(len(out), 2, out)
