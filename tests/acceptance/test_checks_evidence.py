@@ -193,6 +193,19 @@ class RequiredChecksEvidenceTest(ChecksEvidenceCase):
                 self.assertEqual(done.returncode, code, done.stdout + done.stderr)
                 self.assertEqual("pr checks" in self.gh_calls(), checked, self.gh_calls())
 
+    def test_logged_green_does_not_qualify_a_skipped_required_check(self):
+        self.write_run_log(f"#12 babysit: GREEN at {A}")
+        for value, code, checked in (("[ci]", 1, True), ("[]", 0, False)):
+            with self.subTest(value):
+                if os.path.exists(self.calls):
+                    os.remove(self.calls)
+                self.required(value)
+                self.stub_gh(head=A, checks=0, entries=[{"name": "ci", "workflow": "", "bucket": "skipping"}])
+                done = self.evidence("12", A, "2")
+                self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+                self.assertEqual("pr checks" in self.gh_calls(), checked, self.gh_calls())
+                self.assert_pin("12", A, done.stdout, code == 0)
+
     def test_malformed_required_checks_exit_5_before_any_gh_call(self):
         self.write_run_log(f"#12 babysit: GREEN at {A}")
         for name, write in (("scalar", lambda: self.required("ci")),

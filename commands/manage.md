@@ -1375,7 +1375,8 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
 2. **Skip in-flight babysitting**: within a single-session `drive`, a candidate whose babysitting
    started earlier in this session and has not returned its verdict is skipped, with
    `open-pr: #<n> skipped (babysit in flight)` logged; babysit's own GREEN merges it under
-   Auto-merge. A pass run with `CODE_FACTORY_DRIVE_PASS=1` (each `drive-loop.sh` pass) is a new session, so it skips none.
+   Auto-merge (a babysitter GREEN only after its `checks-evidence.sh` call exits 0 with
+   `requireChecks` true, Mode `babysit`, On GREEN). A pass run with `CODE_FACTORY_DRIVE_PASS=1` (each `drive-loop.sh` pass) is a new session, so it skips none.
    When the pass reached this `retro` through Mode `merge` (`then: continue`), it starts here, after
    the reconcile and intake Mode `merge` ran, and skips steps 2 to 5 for every PR Mode `merge` step 3
    considered this pass, logging `open-pr: #<n> skipped (merge considered)`, so no PR gets a second
@@ -1727,7 +1728,8 @@ log; the script appends its lines there.
   `stale-body.sh check <host>/<repo> "$PROJECT_DIR" <log> <n>...` for the PRs it reported failed.
 - **Batch gate entry**, before step 1: `stale-body.sh check <host>/<repo> "$PROJECT_DIR" <log>`, which
   checks every PR with an item.
-- **Auto-merge** considering a PR, babysit GREEN included: `stale-body.sh check <host>/<repo>
+- **Auto-merge** considering a PR, babysit GREEN included (a babysitter GREEN merges only once its
+  `checks-evidence.sh` call meets the checks condition, Mode `babysit`, On GREEN): `stale-body.sh check <host>/<repo>
   "$PROJECT_DIR" <log> <n>`. An `open #<n> stale-body` line in its output fails the `stale-body`
   condition; `open #<n> unsaved` fails `gate`.
 - **Final summary**, after the closing board check and before Needs you is built:
@@ -1741,7 +1743,9 @@ or a later tech-lead update rewrites the body; the manager does not start one fo
 
 ### Auto-merge
 
-Three callers consider PRs here: Batch gate step 5 (the PRs that batch opened), babysit GREEN, and
+Three callers consider PRs here: Batch gate step 5 (the PRs that batch opened), babysit GREEN (a
+babysitter's GREEN verdict first re-judged by `checks-evidence.sh` with `requireChecks` true, Mode
+`babysit`, On GREEN), and
 the open-PR pass (Mode: `drive`) for open standalone and docs PRs before a drive's terminal `retro`,
 whose steps 2 to 5 Mode `merge` also runs for the PRs `next.sh` names (only with `maxMergeRisk` set;
 the pass skips the step otherwise).
@@ -1757,8 +1761,10 @@ when all of these hold:
 - no stale-body file exists for it after its `stale-body.sh check` (Stale PR body, Batch gate);
 - every PR below it in the stack is merged;
 - with `requireChecks` true, one of these judged its current head and passed: `ci-wait.sh` exited 0; in a
-  drive pass (`CODE_FACTORY_DRIVE_PASS=1`), babysit's foreground `checks-evidence.sh` call exited 0; or,
-  for the open-PR pass, its own step 3 `checks-evidence.sh` call exited 0 (step 3 decides it alone).
+  drive pass (`CODE_FACTORY_DRIVE_PASS=1`), babysit's foreground `checks-evidence.sh` call exited 0;
+  after a babysitter GREEN verdict, babysit's `checks-evidence.sh` call on that GREEN exited 0 (Mode
+  `babysit`, On GREEN; the verdict itself is never evidence); or, for the open-PR pass, its own step 3
+  `checks-evidence.sh` call exited 0 (step 3 decides it alone).
   Exit 0 covers the checks that exist on the head; with `autoMerge.requiredChecks` set, it also means
   every required check (matched whole by check or workflow name) was present and passed, a logged GREEN
   does not shortcut it, and a required check still absent at the bound is exit 124.
@@ -1798,8 +1804,9 @@ preparation or `gh pr ready` ran no merge, and the PR keeps its state.
   never from another call or a later read;
 - Batch gate step 5 and babysit GREEN, whatever `requireChecks` is: the recorded
   `openPRs.<PR>.headSha` (Recorded PR head, Batch gate); babysit fills it per Recorded PR head when
-  absent, before its first CI wait. It stays the pin even when the wait passed on a
-  newer head; GitHub then refuses the merge, which is a failed merge;
+  absent, before its first CI wait. It stays the pin even when the wait, or the `checks-evidence.sh`
+  call on a babysitter GREEN (whose `qualified at` head is never the pin here), passed on a newer
+  head; GitHub then refuses the merge, which is a failed merge;
 - open-PR pass with `requireChecks` false: the recorded `openPRs.<PR>.headSha`, filled per Recorded
   PR head when absent, read before the conditions are judged.
 
@@ -1831,8 +1838,8 @@ that moment, no caller reads it as a human-stop or an open `needs-you:` line, an
 Auto-merge consideration of the PR re-checks the conditions. Any other `needs-you:` line on the PR (a
 human-stop, an open stale-body line, an owner decision) still blocks it.
 
-`<reason>` starts with one class label, then any detail (for the open-PR pass, the
-`checks-evidence.sh` output line). There is one class per unmet condition or checks-evidence outcome,
+`<reason>` starts with one class label, then any detail (for the open-PR pass and babysit's call on a
+babysitter GREEN, the `checks-evidence.sh` output line). There is one class per unmet condition or checks-evidence outcome,
 plus `merge-failed`, last, for a merge or its `gh pr ready` that ran after every condition held and
 failed, or whose commit message could not be prepared after every condition held. When several
 apply, the class is the first in this order, which follows the conditions above:
@@ -1982,7 +1989,8 @@ notion as open-PR pass step 2 and `run` step 0.5. Such a walk reaches the childr
 the top of the stack (`rebase.sh`'s stack check refuses an open PR based on it), so the walk has not
 moved past them; outside a drive pass its wait is `ci-wait.sh` on the PR, which Auto-merge counts as
 judging the PR's current head; and each GREEN merges only through Auto-merge, pinned to the recorded
-`headSha`. A drive pass has no walk in flight during a `direct` Rebases run, so it passes none.
+`headSha`, a babysitter GREEN only after its own `checks-evidence.sh` call with `requireChecks` true
+(Mode `babysit`, On GREEN). A drive pass has no walk in flight during a `direct` Rebases run, so it passes none.
 
 By exit:
 
@@ -1991,7 +1999,8 @@ By exit:
   a pass run with `CODE_FACTORY_DRIVE_PASS=1`, the foreground `checks-evidence.sh` call, never a
   background command. The walk moves up the stack from there, and its GREEN merges only through
   Auto-merge, under its conditions and Head pin (the recorded `headSha`, which the script checked
-  against each tip passed).
+  against each tip passed); a babysitter GREEN first gets its `checks-evidence.sh` call with
+  `requireChecks` true (Mode `babysit`, On GREEN).
 - 0 with `skip: <reason>`: start nothing.
 - 1, 2, or 3: log an `issue:` line with the output, start nothing, and list the walk list's PRs under
   Needs you (a handoff item in a drive pass). For `fixed`, this ends babysitting of the FIXED PR and
@@ -2051,12 +2060,15 @@ Auto-merge does: log an `issue:` and add the handoff item Plugin script calls, D
 
 When the wait exits:
 
-- Exit 0: GREEN. Record it in the run log as `#<PR> babysit: GREEN at <SHA>`, with the PR's
-  recorded head (`openPRs.<PR>.headSha`), and move to the next PR up the stack.
+- Exit 0: GREEN, and the wait's exit 0 is itself checks evidence. Record it in the run log as
+  `#<PR> babysit: GREEN at <SHA>`, with the PR's recorded head (`openPRs.<PR>.headSha`), handle it
+  per On GREEN (below), and move to the next PR up the stack.
 - Anything else (any exit but 0, 5, and 124): launch one `code-factory:babysitter` with `FACTORY_DIR`,
   `PROJECT_DIR`, the PR, the expected head SHA (`checkpoint.json` `openPRs.<PR>.headSha`, Batch
   gate), and `checkpoint.json` `openPRs.<PR>.rerunTally`. On its verdict:
-  - GREEN: as above (the failure had already been retried, or there were no checks).
+  - GREEN: record it as above (the failure had already been retried, or there were no checks), but
+    it is not itself checks evidence: with `requireChecks` true, On GREEN (below) judges the head
+    with `checks-evidence.sh` before any merge.
   - PENDING, RERAN, FIXED: persist the tally or log the fix and new SHA (FIXED: record it as
     `openPRs.<PR>.headSha`, keeping the value it replaces as the old tip for Rebases when open PRs
     are above it), then start the wait again (the same call as above). FIXED with open PRs above the
@@ -2070,7 +2082,26 @@ When the wait exits:
 
 On GREEN, with `autoMerge.maxMergeRisk` set, merge the PR, pinned per Auto-merge (Head pin), if it
 qualifies under Auto-merge, or log its decline per Auto-merge (Decline line) if it does not or
-`merge.sh run` declines it. Never merge or un-draft outside Auto-merge.
+`merge.sh run` declines it. Never merge or un-draft outside Auto-merge. Its checks condition, with
+`requireChecks` true, comes from where the GREEN came from:
+
+- the wait's exit 0: that exit is the evidence.
+- a `code-factory:babysitter` GREEN verdict (the wait exited non-zero): the verdict is not evidence,
+  since the babysitter reads `gh pr checks` without `autoMerge.requiredChecks` and can return GREEN
+  for a required check that was skipped or failed. In or outside a drive pass, after the GREEN line is
+  logged and before any `merge.sh run`, always make the foreground call open-PR pass step 3 makes,
+  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/checks-evidence.sh" <host>/<repo> <PR> <recorded head> "$PROJECT_DIR"`,
+  with the recorded head from `openPRs.<PR>.headSha`, at its default 300 s bound with the Bash tool
+  timeout above it (6 minutes). The script decides whether the logged GREEN counts (only with
+  `autoMerge.requiredChecks` empty, at an unmoved head) and otherwise runs `ci-wait.sh`. Exit 0 meets
+  the checks condition. Any non-zero exit means the PR does not qualify: log its decline under the
+  Decline line class for that exit, with the call's output line as the detail; exit 5 is also
+  handled as open-PR pass step 3 handles it (an `issue:` and a handoff item), and a denied call as
+  the denied `checks-evidence.sh` call above.
+
+With `requireChecks` false, no call is made, and a GREEN of either kind merges when the other
+conditions hold. A PR declined on GREEN ends the walk's work on it, and the walk moves up the stack
+as after any PR that does not qualify (whose PRs above then fail the `stack` condition).
 
 ## Mode: `retro`
 
