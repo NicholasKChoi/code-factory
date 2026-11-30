@@ -18,4 +18,3 @@
 
 
 - (milestone) Enforce the context cap and the no-background-agent rule in the script driver too: `scripts/run-pass.py` launches each agent as its own top-level `claude -p --agent code-factory:<agent>` session (no Agent tool call for the ENG-186/ENG-187 hooks to intercept) and `run_driver` in `scripts/drive-loop.sh` exports no `CODE_FACTORY_DRIVE_STREAM` or `CODE_FACTORY_DRIVE_CONTEXT_CAP`; needs a design for a different mechanism. Source: owner board answer Q181 (option B), 2026-11-29. Report: projects/engine/reports/ENG-186-spec-gate-3.md
-- (standalone chore) Priority: medium. GitHub issue #263: ticket-lint `review-only` exception is read too widely; data in a source file is runnable. Wording fix in `scripts/ticket-lint.py` and `agents/ticket.md`. Source: discovery standalone 2026-11-29, high. Report: discovery/standalone-2026-11-29-3.md

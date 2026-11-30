@@ -48,3 +48,4 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-202 | Make the migration number check reject a 000 migration | none | none | | standard | ENG-197 | | | | spec_ready | | | tickets/ENG-202-migration-check-rejects-000.md |
 | ENG-203 | Lint sibling-overlap matches real files only | none | none | | standard | | | | | spec_ready | | | tickets/ENG-203-lint-sibling-overlap-path-matching.md |
 | ENG-204 | Mutation items stays quiet on nested repo dirs | none | none | | standard | | | | | needs_spec | | | tickets/ENG-204-mutation-items-nested-repo-stderr.md |
+| ENG-205 | ticket-lint review-only: data in a source file is runnable | none | none | | standard | ENG-203,ENG-179,ENG-196 | | | | spec_ready | | | tickets/ENG-205-review-only-data-is-runnable.md |
