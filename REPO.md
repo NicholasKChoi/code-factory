@@ -132,8 +132,8 @@ prAuthor: "@me"
 
 ## CI behavior
 
-`.github/workflows/ci.yml` runs lint (`bash -n`, `py_compile`, `shellcheck -S warning`), unit, and
-acceptance (about 1 minute); CI fails when shellcheck is missing. The runner's git is newer than the
+`.github/workflows/ci.yml` runs lint (`bash -n`, `py_compile`, `shellcheck -S warning`) and unit in one
+job, and acceptance as parallel shards in its own matrix job; CI fails when shellcheck is missing. The runner's git is newer than the
 sandbox's 2.43: since git 2.48 a fetch creates `refs/remotes/origin/HEAD`, so a test that lists a clone's
 refs filters to the refs it pins. The owner still works directly on `main` (CLAUDE.md); factory tickets
 go through PRs.

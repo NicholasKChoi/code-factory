@@ -18,3 +18,4 @@
 
 
 - (milestone) Enforce the context cap and the no-background-agent rule in the script driver too: `scripts/run-pass.py` launches each agent as its own top-level `claude -p --agent code-factory:<agent>` session (no Agent tool call for the ENG-186/ENG-187 hooks to intercept) and `run_driver` in `scripts/drive-loop.sh` exports no `CODE_FACTORY_DRIVE_STREAM` or `CODE_FACTORY_DRIVE_CONTEXT_CAP`; needs a design for a different mechanism. Source: owner board answer Q181 (option B), 2026-11-29. Report: projects/engine/reports/ENG-186-spec-gate-3.md
+- [follow-up ENG-191] (standalone bug) bot/run.py pid_running: an OS-reused pid makes a dead bot's .taken leftover look live, so it waits until that process exits.

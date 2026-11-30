@@ -7,7 +7,7 @@
 - **Risk**: high
   <!-- strongModelTriggers: changes behavior the "No owner answer is lost" invariant guards (a drive request is the work an answer unblocks), and the order of rename, read, remove, and start in a sweep. No criticalPaths entry. -->
 - **Invariants**: No owner answer is lost (`bot/**`: a drive request spent by a crash is the answer's work dropped); Rules agree across agents (none of `agents/`, `commands/`, `pipelines/`, `references/` states the request's crash behavior); Merging stays gated (the change starts no PR step); Plugin paths stay portable (no prompt edited)
-- **Unverified assumptions**: none
+- **Unverified assumptions**: `os.kill(pid, 0)` raises `PermissionError` (EPERM) for a running process the bot's user cannot signal (`RequestLoopTest.test_a_leftover_of_a_running_process_is_left_alone` fakes it with a patched `os.kill`)
 - **LOC estimate**: 40 (`bot/run.py` `take_request` and the recovery of a leftover taken file, about 30; the test class's per-test wrapper binding about 10; tests and docstrings excluded)
 - **Depends on**: ENG-178
 - **On merge**: none
