@@ -41,6 +41,8 @@ Each item has this shape:
     options: A) <option>: <tradeoff> | B) <option>: <tradeoff>
     recommendation: <option letter>: <one line why>
     research: <report path relative to PROJECT_DIR>
+    followup: Q<m>                    (optional; the item this one continues: the bot posts this item
+                                      in Q<m>'s thread and keeps the thread open until this item closes)
     thread: <Discord thread id; bot only>
     answered: <UTC time> <source>
 
