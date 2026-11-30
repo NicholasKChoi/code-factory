@@ -80,11 +80,17 @@ states a choice, one break is the rejected alternative as a working implementati
 Tests). Run the breaks in the `mutate-<id>` scratch, never in the task checkout (common.md, Tests).
 
 The mutation rule and the Bug regression-at-base paragraph below apply to an acceptance spec file you
-added or edited, the same as to a unit test. Run one with `commands.acceptanceSetup` first when set,
-then that spec file alone, under `timeout`, using the harness's single-file invocation derived from
-`commands.acceptance` and the nearest existing spec. Never run the whole `commands.acceptance` suite;
-that run is acceptance-test's. When no single-file invocation can be derived, or the harness cannot be
-provisioned, that spec is a blocker: report it as `blocked` for that spec, never skip it silently.
+added or edited, the same as to a unit test. Run one as a single `run.sh` command with
+`commands.acceptanceSetup` first when set, then that spec file alone (`<setup> && <test>`), under
+`timeout`, using the harness's single-file invocation derived from `commands.acceptance` and the
+nearest existing spec; exports from one `run.sh` call do not reach the next. Never run the whole
+`commands.acceptance` suite; that run is acceptance-test's. A spec never skips or branches on what the
+setup provides (common.md, Tests). When no single-file invocation can be derived, or the harness
+cannot be provisioned, that spec is a blocker: report it as `blocked` for that spec, never skip it
+silently. A skipped result is not a pass: when the skip's cause is a missing setup export (a
+`commands.acceptanceSetup` or `commands.shellSetup` value the spec needs), or is unstated or unknown,
+report `blocked`; a skip with a permitted, stated
+condition is reported as skipped with that condition, not `blocked`.
 
 On a Bug ticket, also run the regression test the ticket names against the base, in a scratch
 checkout: `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" regress-<id> <base>`,
