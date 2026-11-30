@@ -63,3 +63,12 @@ none
 - Underspecified: the hash was defined over diff text plus untracked content, so the same test-file state hashed differently before and after committing.
 - Changed: Scope hash definition (final sorted path and content, deletions included), new criterion for equality across commit, Scope note on newest-vs-all implementer reports in review.md.
 - Stands: no branch work yet.
+
+## Rework 1 - 2026-11-29 (review)
+
+Findings: scripts/mutation-items.sh:207-214 `state_hash` opens directory paths (a submodule gitlink or directory symlink under a test dir) and exits 1 where the base script exits 0.
+Review passed tip 09637ec6e18db7b120c15a9f7e447db77173c4ff; no other gate had passed it.
+
+### Required fixes
+
+- [x] scripts/mutation-items.sh:207-214 - In `state_hash`, do not `open()` a path that is a directory (a submodule gitlink or a directory symlink under a test dir). Hash it by its state instead, for example the path plus `git -C <path> rev-parse HEAD`, or the path plus a `directory` marker. Keep exit 1 only for an unreadable regular file and list that cause in the header's `Exits:` line. Add a test_mutation_items.py case: a diff that adds a submodule under `tests/` exits 0 with an `at` first line. It fails today with exit 1 and `cannot read tests/<path>`.

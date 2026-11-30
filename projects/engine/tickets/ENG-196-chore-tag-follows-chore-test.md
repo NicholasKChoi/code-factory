@@ -44,3 +44,11 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-11-29 (review, text)
+
+Findings: agents/discovery.md:83 still says `milestone` for one that adds behavior or needs a design, which disagrees with the narrowed Triage rule (criterion 4).
+
+### Required fixes
+
+- [x] agents/discovery.md:83 - (text) replace "  rules (manage.md Backlog intake); `milestone` for one that adds behavior or needs a design. When" with "  rules (manage.md Backlog intake); `milestone` for one that adds visible behavior, however small, or needs a design. When"
