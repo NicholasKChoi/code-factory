@@ -1073,9 +1073,10 @@ and its work waits, unchanged, for a pass without `lean`.
   `drive-loop.sh --lean` starts no session on it.
 - **Rows**: only rows whose confirmed risk (after the `strongModelTriggers` and `criticalPaths`
   check) is `low` enter a gate; every other row keeps its status. Reconcile (`run` step 0) still runs
-  over every row and PR. Its only agent launch is the Rebases base-behind caller's rebase agent, made
-  for any row when that agent's model resolves to `sonnet` or `haiku`; when it resolves to `opus`
-  the launch is deferred (logged as in Report) and the call's `behind:` line gets result `deferred`,
+  over every row and PR. Its agent launches are the Rebases rebase agent's, from the reconcile caller
+  (`run` step 0.2) and the base-behind caller (step 0.5). A lean pass makes the base-behind caller's
+  launch for any row when that agent's model resolves to `sonnet` or `haiku`; when it resolves to
+  `opus` the launch is deferred (logged as in Report) and the call's `behind:` line gets result `deferred`,
   so the next pass without `lean` calls the PR again at the same base tip. A non-`low` row that
   reconcile sets to `rework` (a `(rebase)` rework, Rebases) keeps that status and waits for a full
   pass.
