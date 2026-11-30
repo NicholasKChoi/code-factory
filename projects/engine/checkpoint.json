@@ -1,9 +1,5 @@
 {
   "openPRs": {
-    "238": {
-      "headSha": "cf935dcb6a5d1e9382383cb364e7ba41cd656711",
-      "rerunTally": 0
-    },
     "251": {
       "headSha": "e007217c98cb34af3285eca8b75f9ea13f31c0c3",
       "rerunTally": 0
@@ -54,18 +50,6 @@
     },
     "268": {
       "headSha": "9115f80356dff3c2bf73029762062fc6adebc9b9",
-      "rerunTally": 0
-    },
-    "273": {
-      "headSha": "168db43b0604bfcd2e8180d671ea8e4a5da87447",
-      "rerunTally": 0
-    },
-    "271": {
-      "headSha": "989f0f42dd2cfcfcd9ba4c0b89216bae5684a76e",
-      "rerunTally": 0
-    },
-    "272": {
-      "headSha": "9c16c546fde7cc3d3d86fde7fbdf47dd3108c65a",
       "rerunTally": 0
     }
   },
