@@ -157,7 +157,10 @@ mode but `status`.
 Two scripts serve every agent rather than one box. `run.sh <dir> "<command>"` runs a `REPO.md`
 `commands.*` entry in a checkout with `commands.shellSetup` loaded, so the implementer, review, and
 suite gates call it instead of chaining setup themselves. `serve.sh` starts, checks, and stops a dev
-server for review's UI inspection (`agents/review.md`).
+server for review's UI inspection (`agents/review.md`). The research agent, which drafts items for
+every box that asks the owner, calls `decided.sh <PROJECT_DIR> <id>...`: it prints the project's
+`PROJECT.md` Decisions, the `## Defaults` of the ticket's or milestone's design, and answered board
+items that block those ids, and the agent picks up to 3 for the item.
 
 The bot's modules, all under `bot/`:
 
@@ -287,7 +290,7 @@ first, except in a drive loop, which runs them once at its start and whose passe
 | rebase | finishes a stack rebase that `scripts/rebase.sh` stopped (a conflict or a base mismatch) or could not run, and repairs PR bases, footers, or native stack links |
 | retro | history mining and improvement proposals |
 | discovery | one scheduled scanner (docs, standalone, or milestone) proposing backlog items with evidence |
-| research | options and a recommendation for one owner question, at the `REPO.md` `questionResearch` depth |
+| research | options and a recommendation for one owner question, at the `REPO.md` `questionResearch` depth; a drafted board item also carries up to 3 `Decided so far` lines, the owner's earlier decisions on the same ticket or milestone, picked from the output of `decided.sh` |
 | debugger | one pass of `debug` on a bug with an unknown cause: hypotheses, failing tests, diagnostic `debug/<id>` preview branches, owner repro steps via the board |
 
 ### Manager locks and the footer label
@@ -324,7 +327,9 @@ With `questionBoard: true` in a project's `PROJECT.md`, every manager mode puts 
 `QUESTIONS.md` instead of asking with polls, and a bot mirrors each one to a Discord thread. An
 answer typed in the terminal, or written into `QUESTIONS.md` by hand, counts too: the bot quotes it
 in the item's thread and archives the thread, so your phone stops showing it as open. Tap an option or
-reply in the thread; the next manager pass applies the answer.
+reply in the thread; the next manager pass applies the answer. An item carries up to 3
+`Decided so far` lines: what you already decided about the same ticket or milestone, so you are not
+asked to settle it twice or against yourself.
 
 `maxOpenQuestions` in `PROJECT.md` (default 5) caps how many items are open at once. Past it,
 `board.py` stores a new question as queued and the bot posts it only when you answer or the manager
