@@ -6,7 +6,7 @@ host: github.com                  # gh host: github.com or a GitHub Enterprise S
 repo: owner/name                  # gh repo slug
 baseBranch: main
 stateBranch: code-factory-state   # orphan branch holding factory state (this file's branch)
-stateVersion: 13                  # last migration applied; set by init, /code-factory:upgrade, and auto-upgrade
+stateVersion: 14                  # last migration applied; set by init, /code-factory:upgrade, and auto-upgrade
 pushState: true                   # push the state branch after each commit so teammates share it
 worktreeRoot: worktrees           # task and scratch checkouts (clones), relative to the state dir (gitignored there)
 upgrade:
@@ -86,7 +86,9 @@ humanReviewSignal: undraft        # how a human marks a PR reviewed: undraft | a
 autoMerge:
   maxMergeRisk: ""                # low | medium | high: the manager merges PRs whose tech-lead merge
                                   #   risk is at or below this; empty: the factory never merges
-  requireChecks: true             # wait for every PR check to pass before merging
+  requireChecks: true             # wait for the checks that exist on the PR head to pass before merging
+  requiredChecks: []              # names of checks or workflows that must be present and passing on
+                                  #   the head; empty requires only the checks that exist
   method: squash                  # squash | merge | rebase
   admin: false                    # pass --admin to bypass branch protection (solo repos)
 choreBudget: 2                    # standalone chores start only while fewer open PRs than this wait on a

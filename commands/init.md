@@ -94,7 +94,11 @@ each came from:
   no workflows, record a warning: no GitHub Actions workflows found, so no PR has checks, and PRs
   never auto-merge while `requireChecks` is true. Offer setting `requireChecks` false or keeping it.
   `requireChecks` stays true until the owner answers in the Confirm reply. With CI, or with
-  `maxMergeRisk` empty, show no warning.
+  `maxMergeRisk` empty, show no warning. `requireChecks` alone waits only on the checks that exist on a
+  PR head, so a workflow that never started does not block a merge: when merging is enabled and CI
+  detection finds workflows, offer `requiredChecks` filled with their workflow names (the `name:` of
+  each workflow file, else its file name), whose checks must then be present and passing on the head.
+  Default: `requiredChecks: []` (only the checks that exist).
 - `models`: leave `{}`. It overrides the manager's model per agent and risk (manage.md "Risk and
   model choice"); the owner sets it to experiment.
 - `questionResearch`: ask the user how much research the factory should do on each decision question
@@ -148,7 +152,8 @@ Write `$FACTORY_DIR/REPO.md` and `$FACTORY_DIR/BACKLOG.md`. Copy `LESSONS.md`, `
 missing, filling CONTEXT.md's Component model and Design docs from the stack and areas above
 (invariants come from the owner in `/code-factory:manage <slug>`). Write `vercel.json` if Preview
 deploys below calls for it. In your reply, print the frontmatter with the source of each value, every field left
-empty, any `autoMerge` no-CI warning with the `requireChecks` choice, the full review checklist, and
+empty, any `autoMerge` no-CI warning with the `requireChecks` choice, the `requiredChecks` offer with
+the workflow names found, the full review checklist, and
 the backlog. Then ask the user to confirm or correct. Never ask
 for confirmation in a question dialog alone; the dialog hides your reply.
 

@@ -1394,11 +1394,16 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
      with the recorded head from `openPRs.<PR>.headSha` (`""` when none). The script judges the PR's
      current head on GitHub, accepts a logged babysit GREEN only at that head when it equals the
      recorded head, and otherwise runs `ci-wait.sh` under the bound, whatever `babysit` is. Exit 0
-     meets the condition. Every other exit (1 no current head or a failed or missing check, 124
-     checks still pending at the bound, any other a failed or missing check) means the PR does not
-     qualify this pass, and a later pass checks it again. Its one output line is the detail of the
-     step 5 decline reason; on exit 0, the SHA after `qualified at` in that line is the merge pin
-     (Auto-merge, Head pin).
+     meets the condition. With `autoMerge.requiredChecks` set, exit 0 also means every required
+     check was present on the head and passed, a logged GREEN does not shortcut it, and a required
+     check still absent or pending at the bound is exit 124. Every other exit (1 no current head or a
+     failed or missing check, 124 checks or a required check still pending or absent at the bound, any
+     other a failed or missing check) means the PR does not qualify this pass, and a later pass checks
+     it again. Exit 5 is the config exit (`autoMerge.requiredChecks` unreadable or malformed), not a CI
+     failure: log an `issue:` naming the value as an owner mistake to fix in REPO.md, and add a handoff
+     item (Needs you outside a drive pass); the PR does not qualify. Its one output line is the detail
+     of the step 5 decline reason; on exit 0, the SHA after `qualified at` in that line is the merge
+     pin (Auto-merge, Head pin).
 
      With `requireChecks` false the pass does not call the script, and the pin is the recorded head
      (Auto-merge, Head pin).
@@ -1752,6 +1757,9 @@ when all of these hold:
 - with `requireChecks` true, one of these judged its current head and passed: `ci-wait.sh` exited 0; in a
   drive pass (`CODE_FACTORY_DRIVE_PASS=1`), babysit's foreground `checks-evidence.sh` call exited 0; or,
   for the open-PR pass, its own step 3 `checks-evidence.sh` call exited 0 (step 3 decides it alone).
+  Exit 0 covers the checks that exist on the head; with `autoMerge.requiredChecks` set, it also means
+  every required check (matched whole by check or workflow name) was present and passed, a logged GREEN
+  does not shortcut it, and a required check still absent at the bound is exit 124.
 
 Merge bottom-up. For each qualified PR, run
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge.sh" run <host>/<repo> <n> "$PROJECT_DIR" <method> <pin> <admin> '<trailer>'`,
@@ -1833,9 +1841,11 @@ apply, the class is the first in this order, which follows the conditions above:
 - `stack`: a PR below it in the stack is unmerged;
 - `no-head`: no current head (the PR view failed; `checks-evidence.sh` exit 1 with a `no current
   head` line);
-- `checks-pending`: checks still pending at the bound (`ci-wait.sh` or `checks-evidence.sh` exit 124);
-- `checks-failed`: a check failed or is missing, or the check call errored (any other non-zero
-  `ci-wait.sh` exit, whatever the code);
+- `checks-pending`: checks, or a required check (`autoMerge.requiredChecks`), still pending or absent
+  at the bound (`ci-wait.sh` or `checks-evidence.sh` exit 124);
+- `checks-failed`: a check failed or is missing, a required check failed, was cancelled, or was
+  skipped, `autoMerge.requiredChecks` is unreadable (the config exit 5), or the check call errored (any
+  other non-zero `ci-wait.sh` or `checks-evidence.sh` exit, whatever the code);
 - `merge-failed`: `merge.sh run` exited 3 (its preparation, `gh pr ready`, or `gh pr merge` failed);
   the detail is what the script printed after `merge-failed: `.
 
@@ -1993,7 +2003,7 @@ By exit:
 
 When `REPO.md` `babysit` is false, the factory starts no babysitting on its own after a push, so
 CI failures reach the owner through GitHub. Auto-merge's checks step still waits on CI
-(open-PR pass step 3, with `requireChecks` true). This mode still runs when the user asks for it by
+(open-PR pass step 3, with `requireChecks` true, and on each `autoMerge.requiredChecks` name). This mode still runs when the user asks for it by
 name.
 
 No model runs while CI is in flight. Every start of the CI wait in this mode (the first, each restart
@@ -2003,10 +2013,13 @@ prints) is the same call, chosen by where it runs.
 Outside a pass run with `CODE_FACTORY_DRIVE_PASS=1` (an interactive or single-session `drive`, or a `drive once` typed in an interactive session), wait with a background shell command, which notifies you when it exits:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/ci-wait.sh" <host>/<repo> <PR> <interval>   # run_in_background
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/ci-wait.sh" <host>/<repo> <PR> <interval> --factory "$FACTORY_DIR" --bound 3600   # run_in_background
 ```
 
-Match the interval to CI duration (default 60s).
+Match the interval to CI duration (default 60s). The bound is the driver's `CODE_FACTORY_DRIVER_CI_TIMEOUT`
+default, so both background CI waits share one ceiling. Exit 124 (checks, or a required check, still
+pending or absent at the bound) ends babysitting of that PR for this pass, as the drive-pass wait's 124
+below does: record no GREEN and launch no babysitter.
 
 In a drive pass (`CODE_FACTORY_DRIVE_PASS=1`), `claude -p` ends the session when the pass ends its turn
 and kills a background shell command still running, so the wait is never a background command. Run it in
@@ -2018,12 +2031,17 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/checks-evidence.sh" <host>/<repo> <PR> <reco
 ```
 
 with the recorded head from `openPRs.<PR>.headSha`. The script polls every 30 s, so the interval above
-does not apply. Exit 124 (still pending at the bound) ends babysitting of that PR for this pass, on the
+does not apply. Exit 124 (checks, or a required check, still pending or absent at the bound) ends babysitting of that PR for this pass, on the
 first wait or any restart: record no GREEN and launch no babysitter. Nothing new re-checks the PR, which is
 accepted: a later open-PR pass, or a `merge` pick once a `checks-pending` decline line stands for
 the PR (Mode: `merge`), checks it again only when `autoMerge.maxMergeRisk` is set and `requireChecks`
 is true; otherwise no later pass waits on its CI, and a failure after the bound reaches the owner through
-GitHub, as with `babysit` false. Exit 0 is GREEN, and any other non-zero exit is the failure case below.
+GitHub, as with `babysit` false. Exit 0 is GREEN, and any other non-zero exit but 5 is the failure case below.
+
+From either call, exit 5 is the config exit (`autoMerge.requiredChecks` in REPO.md unreadable or
+malformed), not a CI failure: launch no babysitter, record no GREEN, log an `issue:` naming the
+malformed value as an owner mistake to fix in REPO.md, and add a handoff item (Needs you outside a drive
+pass); the PR does not qualify, and babysitting of it ends for this pass.
 
 If the permission check denies the `checks-evidence.sh` call (no exit code), handle it as the end of
 Auto-merge does: log an `issue:` and add the handoff item Plugin script calls, Denied call, gives for it. Then end babysitting for this pass: record no GREEN, launch no babysitter, and make no further
@@ -2033,7 +2051,7 @@ When the wait exits:
 
 - Exit 0: GREEN. Record it in the run log as `#<PR> babysit: GREEN at <SHA>`, with the PR's
   recorded head (`openPRs.<PR>.headSha`), and move to the next PR up the stack.
-- Anything else (in a pass run with `CODE_FACTORY_DRIVE_PASS=1`, any exit but 0 and 124): launch one `code-factory:babysitter` with `FACTORY_DIR`,
+- Anything else (any exit but 0, 5, and 124): launch one `code-factory:babysitter` with `FACTORY_DIR`,
   `PROJECT_DIR`, the PR, the expected head SHA (`checkpoint.json` `openPRs.<PR>.headSha`, Batch
   gate), and `checkpoint.json` `openPRs.<PR>.rerunTally`. On its verdict:
   - GREEN: as above (the failure had already been retried, or there were no checks).

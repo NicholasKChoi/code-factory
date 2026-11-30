@@ -1130,6 +1130,7 @@ class BatchGateTest(FakePluginCase):
         os.chmod(stub, 0o755)
         self.checkpoint2({"retro": {"lastRun": "2026-11-01", "sha": "abc1234"}})
         self.commit_state("2-space checkpoint")
+        self.assertRegex(self.read(os.path.join(self.s.factory, "REPO.md")), r"(?m)^  requiredChecks: \[\]")
 
     def tearDown(self):
         log = os.path.join(self.stub_dir, "gh.log")
@@ -1554,6 +1555,26 @@ class BatchGateTest(FakePluginCase):
         pid = int(self.read(os.path.join(self.stub_dir, "gh-checks.pid")))
         with self.assertRaises(ProcessLookupError):
             os.kill(pid, 0)
+
+    def test_ci_wait_gets_the_factory_and_its_config_exit_is_an_error_item(self):
+        for rid, code, item in (("ENG-1", 0, None),
+                                ("ENG-2", 5, r"^h1 ENG-2 error - - 5 #301: autoMerge\.requiredChecks "),
+                                ("ENG-3", 8, r"^h1 ENG-3 ci babysitter - 8 #301$")):
+            with self.case([rid], code):
+                script = self.fake_plugin("ci-wait.sh", '#!/usr/bin/env bash\n'
+                                          f'printf "%s\\n" "$@" > "$STUB_DIR/ci-wait-args"\nexit {code}\n')
+                self.make_tested(rid)
+                self.pass_suite()
+                self.opened_reply(rid)
+                p = self.run_driver(script=script)
+                self.assertEqual(self.logged("ci-wait-args"), ["github.com/owner/name", "301", "--factory", self.s.factory])
+                if item is None:
+                    self.assertEqual(p.returncode, 0, self.out + self.err)
+                    self.assertIn("ci 301: green", self.err)
+                else:
+                    self.assertEqual(p.returncode, 10, self.out + self.err)
+                    self.assertEqual(len(self.handoff()), 1, self.handoff())
+                    self.assertRegex(self.handoff()[0], item)
 
     def test_no_babysit_and_auto_merge(self):
         path = os.path.join(self.s.factory, "REPO.md")

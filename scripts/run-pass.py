@@ -26,7 +26,8 @@ session's own lock is refused, not shared and released. Phases
 are recorded with `lock.sh phase` (failures ignored).
 
 Config: REPO.md (FACTORY_DIR) host, repo, baseBranch, pushState, worktreeRoot, models, choreBudget
-(default 2), babysit, and autoMerge's two-space-indented maxMergeRisk (empty or absent is unset); PROJECT.md reworkCap, respecThreshold, branchPrefix, questionBoard. Each is a column-0
+(default 2), babysit, and autoMerge's two-space-indented maxMergeRisk (empty or absent is unset;
+autoMerge.requiredChecks is read by ci-wait.sh through required-checks.sh, not here); PROJECT.md reworkCap, respecThreshold, branchPrefix, questionBoard. Each is a column-0
 `key: value` line of the frontmatter (the whole file when it has none); text from ` #` on is dropped;
 one pair of surrounding quotes is stripped. `models` is a flow map `{}` / `{agent: model | {tier:
 model, ...}, ...}` (one nesting level, tier low|standard|high), or `models:` then lines indented two
@@ -87,8 +88,10 @@ branchTip; then (1) checkpoint.json openPRs.<n> = {"headSha": <sha>} (2-space JS
 (2) row in_review pr=<n> branchTip=<sha>, (3) `checkout.sh task` must print <sha>. A failed check or
 step is an `error` item (plus `issue:` for a step) and stops the rest. Any other pr: line, or no line
 for the row, is a `return`; other words are a `return`. Then, with REPO.md babysit true, `ci-wait.sh
-<host>/<repo> <n>` in its own process group, killed after CODE_FACTORY_DRIVER_CI_TIMEOUT seconds
-(default 3600; exit 124): 0 logs `ci <n>: green`, else a `ci` item (agent babysitter, word the exit).
+<host>/<repo> <n> --factory FACTORY_DIR` in its own process group, killed after
+CODE_FACTORY_DRIVER_CI_TIMEOUT seconds (default 3600; exit 124): 0 logs `ci <n>: green`; its config exit
+5 (autoMerge.requiredChecks unreadable) is an `error` item naming autoMerge.requiredChecks and launches
+no babysitter; any other exit is a `ci` item (agent babysitter, word the exit).
 With autoMerge.maxMergeRisk set, an `auto-merge` item. The driver never un-drafts or merges.
 Rows with a dependsOn not integrated in stages 2 and 3, and a rework row with a pr, are `state` items.
 
@@ -144,6 +147,7 @@ KNOWN = ("draft", "needs_spec", "spec_ready", "ready", "rework", "needs_review",
 RETIRED = ("integrated", "superseded", "discarded")
 TIERS = ("low", "standard", "high")
 GATE_ORDER = ("review", "acceptance-test", "suite")
+CI_WAIT_CONFIG = 5  # ci-wait.sh: autoMerge.requiredChecks unreadable
 TAG = re.compile(r"\((milestone|standalone bug|standalone chore|debug|docs)\)")
 LIMIT = re.compile(r"hit your [^\"]*limit", re.I)
 LIMIT_RESET = re.compile(r"resets [^\"(\\]*", re.I)
@@ -1334,7 +1338,8 @@ class Pass:
             return
         timeout = int(self.env.get("CODE_FACTORY_DRIVER_CI_TIMEOUT") or 3600)
         self.phase(f"ci wait #{n}")
-        p = subprocess.Popen(["bash", self.script("ci-wait.sh"), self.gh_repo(), n], cwd=self.factory, env=self.env,
+        p = subprocess.Popen(["bash", self.script("ci-wait.sh"), self.gh_repo(), n, "--factory", self.factory],
+                             cwd=self.factory, env=self.env,
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              start_new_session=True)
         try:
@@ -1348,6 +1353,8 @@ class Pass:
             rc = 124
         if rc == 0:
             self.log(f"ci {n}: green")
+        elif rc == CI_WAIT_CONFIG:
+            self.add_handoff(rid, "error", "-", "-", str(rc), f"#{n}: autoMerge.requiredChecks unreadable (ci-wait.sh)")
         else:
             self.add_handoff(rid, "ci", "babysitter", "-", str(rc), f"#{n}")
 
