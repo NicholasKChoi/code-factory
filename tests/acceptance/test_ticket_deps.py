@@ -145,3 +145,23 @@ class TicketDepsTest(ScratchCase):
                                       capture_output=True, text=True, timeout=TIMEOUT)
                 self.assertEqual(done.returncode, 1)
                 self.assertIn("ticket-deps.py:", done.stderr)
+
+    def test_a_second_run_on_the_same_ticket_adds_nothing(self):
+        self.row("ENG-1", "- `src/a.py`: edit")
+        rel = self.ticket("ENG-9", "- `src/a.py`: edit")
+        argv = [sys.executable, SCRIPT, os.path.join(self.s.project, "TASK-GRAPH.md"),
+                os.path.join(self.s.project, rel)]
+        outs = [subprocess.run(argv, env=self.s.env, capture_output=True, text=True, timeout=TIMEOUT)
+                for _ in range(2)]
+        self.assertIn("depends on ENG-1", outs[0].stdout)
+        self.assertEqual((outs[1].returncode, outs[1].stdout), (0, ""))
+
+    def test_a_row_that_already_depends_on_the_ticket_is_not_added(self):
+        self.row("ENG-1", "- `src/a.py`: edit", deps="ENG-9")
+        self.assertEqual(self.run_deps(), ("none", ""))
+
+    def test_a_pr_cell_written_with_a_hash_is_looked_up_by_number(self):
+        self.stub_gh({7: ["src/a.py"]})
+        self.row("ENG-1", "- `src/other.py`: edit", pr="#7")
+        field, out = self.run_deps()
+        self.assertEqual((field, out.splitlines()), ("ENG-1", ["ENG-9 depends on ENG-1: src/a.py (from PR 7)"]))
