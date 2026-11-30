@@ -427,7 +427,8 @@ adds a tagged `BACKLOG.md` item (`(standalone bug)`, `(standalone chore)`, `(doc
 drive loop already runs, that loop takes one more pass. The bot picks up a drive request within
 seconds and starts `drive-loop.sh`, which tickets the work and runs it through the gates. While an
 interactive manager holds the project, or waits for its lock, the bot leaves the request in place and
-starts the drive once that manager releases the lock (or its lease lapses). `/status`
+starts the drive once that manager releases the lock (or its lease lapses). A request a bot was
+taking when it died is picked up again on a later sweep. `/status`
 shows the manager holding the project, task counts, ready tickets, open board items, and the last
 drive. Every command runs `scripts/control.py` and posts its reply in the channel. Only
 `DISCORD_OWNER_ID` can use them. A bot installed before these commands existed needs reinstalling

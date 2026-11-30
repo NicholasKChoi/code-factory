@@ -11,6 +11,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
 from unittest import mock
 from types import SimpleNamespace as NS
@@ -37,6 +38,8 @@ CONTROL = os.path.join(os.path.dirname(__file__), "..", "..", "scripts", "contro
 LOCK_SH = os.path.join(os.path.dirname(__file__), "..", "..", "scripts", "lock.sh")
 INTERACTIVE = {"CLAUDE_CODE_SESSION_ID": "bob"}
 LOOP_HOLDER = {"CODE_FACTORY_LOCK_OWNER": "drive-x"}
+FULL_REQUEST = "at=2026-11-18T17:03:00-0800\nsource=Discord\n"
+LEAN_REQUEST = "at=2026-11-18T17:02:11-0800\nsource=drive-loop\nlean=yes\n"
 CHANNEL, OWNER, ME = 500, "42", 7
 
 
@@ -558,7 +561,8 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
         super().__init__(methodName)
         body = getattr(self, methodName)
         if inspect.iscoroutinefunction(body):
-            setattr(self, methodName, self.quiescent(body))
+            # Bound, so the loader resolving a dotted Class.method name accepts the instance.
+            setattr(self, methodName, types.MethodType(self.quiescent(body), self))
 
     def setUp(self):
         self.dir = tempfile.mkdtemp()
@@ -590,7 +594,7 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
         """Wraps an async test body so the loop is stopped and every spawned drive has exited in the
         body's own event-loop run; a later turn would sweep again and spawn more."""
         @functools.wraps(body)
-        async def wrapped(*args, **kwargs):
+        async def wrapped(_self, *args, **kwargs):
             try:
                 return await body(*args, **kwargs)
             finally:
@@ -926,6 +930,198 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
             await self.stop_loop()
         self.assertEqual(starts, [project, project])
         self.assertFalse(os.path.lexists(path))
+
+    @staticmethod
+    def dead_pid():
+        proc = subprocess.Popen(["true"])
+        proc.wait()
+        return proc.pid
+
+    def leftover(self, board, pid, content=FULL_REQUEST):
+        """Writes a taken file of the board's drive request, as a bot of that pid leaves it."""
+        path = f"{intake.drive_request_path(os.path.dirname(board))}.{pid}.taken"
+        if content is None:
+            os.mkdir(path)
+        else:
+            with open(path, "w") as f:
+                f.write(content)
+        return path
+
+    @staticmethod
+    def contents(path):
+        """The text of the file at path, or None when there is none."""
+        try:
+            with open(path) as f:
+                return f.read()
+        except FileNotFoundError:
+            return None
+
+    @staticmethod
+    def request_files(board):
+        """The board's drive request and every taken file of it."""
+        path = intake.drive_request_path(os.path.dirname(board))
+        return sorted(n for n in os.listdir(os.path.dirname(path)) if n.startswith(os.path.basename(path)))
+
+    def other_bot(self, project, mode):
+        """Runs take_request for the project in a separate process, as a second bot would; its
+        starts go to a file, returned as one line of flags each. Mode die exits at the first open of a
+        taken file, as a bot killed mid-take."""
+        called = os.path.join(self.dir, "other-called")
+        script = (
+            "import asyncio, os, sys\n"
+            f"sys.path.insert(0, {os.path.dirname(os.path.abspath(run.__file__))!r})\n"
+            "import run\n"
+            "async def start(project, why, *flags):\n"
+            f"    with open({called!r}, 'a') as f:\n"
+            "        f.write(' '.join(flags) + '\\n')\n"
+            "run.start_drive = start\n"
+            "def dying(file, *args, **kwargs):\n"
+            "    if str(file).endswith('.taken'):\n"
+            "        os._exit(9)\n"
+            "    return open(file, *args, **kwargs)\n"
+            f"if {mode!r} == 'die':\n"
+            "    run.open = dying\n"
+            f"asyncio.run(run.take_request({project!r}, False))\n")
+        done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 9 if mode == "die" else 0, done.stderr)
+        if not os.path.exists(called):
+            return []
+        with open(called) as f:
+            return f.read().splitlines()
+
+    async def test_a_leftover_of_a_dead_bot_starts_its_drive_once(self):
+        for content, flags in [(FULL_REQUEST, ("--from-answer",)), (LEAN_REQUEST, ("--from-answer", "--lean"))]:
+            with self.subTest(flags=flags):
+                b = self.board(f"dead{len(flags)}")
+                self.leftover(b, self.dead_pid(), content)
+                self.starts.clear()
+                await self.run_loop([b], sweeps=3)
+                self.assertEqual([s[:3] for s in self.starts],
+                                 [(os.path.dirname(b), f"drive request via {run.request_source(content)}",
+                                   flags)])
+                self.assertEqual(self.request_files(b), [])
+
+    async def test_a_leftover_of_a_running_process_is_left_alone(self):
+        real_kill = os.kill
+        for case in ("this test process", "a pid the bot cannot signal"):
+            with self.subTest(case):
+                b = self.board(case.replace(" ", "-"))
+                pid = os.getpid() if case == "this test process" else self.dead_pid()
+
+                def kill(target, sig):
+                    if target == pid and case != "this test process":
+                        raise PermissionError(1, "Operation not permitted")
+                    return real_kill(target, sig)
+                path = self.leftover(b, pid)
+                self.starts.clear()
+                with mock.patch.object(run.os, "kill", kill):
+                    await self.run_loop([b], sweeps=2)
+                    await self.stop_loop()
+                self.assertEqual(self.contents(path), FULL_REQUEST)
+                self.assertEqual(self.starts, [])
+
+    async def test_a_leftover_and_a_newer_request_start_one_full_drive(self):
+        for left, newer in [(LEAN_REQUEST, FULL_REQUEST), (FULL_REQUEST, LEAN_REQUEST)]:
+            with self.subTest(leftover_lean=left == LEAN_REQUEST):
+                b = self.board(f"both-{left == LEAN_REQUEST}")
+                self.leftover(b, self.dead_pid(), left)
+                self.request(b, newer)
+                self.starts.clear()
+                await self.run_loop([b], sweeps=3)
+                self.assertEqual([s[1:3] for s in self.starts], [("drive request via Discord", ("--from-answer",))])
+                self.assertEqual(self.request_files(b), [])
+
+    async def test_a_waiting_leftover_survives_until_the_hold_ends(self):
+        for how in ("release", "yield ends"):
+            with self.subTest(how):
+                b = self.board(how.replace(" ", "-"))
+                project = os.path.dirname(b)
+                if how == "release":
+                    self.lock("acquire", project, "retro", holder=INTERACTIVE)
+                else:
+                    open(self.yield_path(project), "w").close()
+                path = self.leftover(b, self.dead_pid())
+                self.starts.clear()
+                await self.run_loop([b], sweeps=3)
+                self.assertEqual(self.starts, [])
+                self.assertIn(FULL_REQUEST, [self.contents(path),
+                                             self.contents(intake.drive_request_path(project))])
+                self.unblock(project, how, INTERACTIVE)
+                await self.after(self.sweeps + 2)
+                self.assertEqual(self.started(), [project])
+                self.assertEqual(self.request_files(b), [])
+
+    async def test_a_taken_file_not_named_for_a_pid_is_skipped(self):
+        for pid in ("abc", "99999999999999999999"):
+            with self.subTest(pid=pid):
+                a, other = self.board(f"bad-{len(pid)}"), self.board(f"other-{len(pid)}")
+                path = self.leftover(a, pid)
+                self.request(a)
+                self.request(other)
+                self.starts.clear()
+                with self.assertLogs("code-factory-bot", "WARNING"):
+                    await self.run_loop([a, other], sweeps=2)
+                    await self.stop_loop()
+                self.assertEqual(self.started(), [os.path.dirname(a), os.path.dirname(other)])
+                self.assertEqual(self.contents(path), FULL_REQUEST)
+
+    async def test_an_unserved_projects_leftover_is_left_in_place(self):
+        a, other = self.board("a"), self.board("other")
+        path = self.leftover(other, self.dead_pid())
+        await self.run_loop([a], sweeps=2)
+        self.assertEqual(self.contents(path), FULL_REQUEST)
+
+    async def test_an_unreadable_leftover_is_logged_and_the_sweep_goes_on(self):
+        for case in ("a directory", "a file without read permission"):
+            with self.subTest(case):
+                bad, good = self.board(f"bad-{len(case)}"), self.board(f"good-{len(case)}")
+                path = self.leftover(bad, self.dead_pid(), None if case == "a directory" else FULL_REQUEST)
+                if case != "a directory":
+                    os.chmod(path, 0)
+                self.request(bad)
+                self.request(good)
+                self.starts.clear()
+                with self.assertLogs("code-factory-bot", "ERROR"):
+                    await self.run_loop([bad, good], sweeps=2)
+                    await self.stop_loop()
+                self.assertEqual(self.started(), [os.path.dirname(bad), os.path.dirname(good)])
+                self.assertTrue(os.path.lexists(path))
+
+    async def test_concurrent_recoveries_of_one_leftover_start_one_drive(self):
+        b = self.board("race")
+        project = os.path.dirname(b)
+        self.leftover(b, self.dead_pid())
+        other_starts = []
+        real_open = open
+
+        def open_racing(file, *args, **kwargs):
+            f = real_open(file, *args, **kwargs)
+            if str(file).endswith(".taken") and not other_starts:
+                other_starts.append(self.other_bot(project, "take"))
+            return f
+        with mock.patch.object(run, "open", open_racing, create=True):
+            await run.take_request(project, covered=False)
+        self.assertEqual(len(other_starts), 1, "the second bot never ran mid-take")
+        self.assertEqual(len(self.starts) + len(other_starts[0]), 1)
+        self.assertEqual(self.request_files(b), [])
+
+    async def test_a_bot_killed_mid_recovery_leaves_a_leftover_a_later_sweep_takes(self):
+        b = self.board("killed")
+        project = os.path.dirname(b)
+        first = self.leftover(b, self.dead_pid(), LEAN_REQUEST)
+        self.other_bot(project, "die")
+        files = self.request_files(b)
+        self.assertEqual(len(files), 1)
+        self.assertNotEqual(files[0], os.path.basename(first))
+        await self.run_loop([b], sweeps=2)
+        self.assertEqual([s[2] for s in self.starts], [("--from-answer", "--lean")])
+        self.assertEqual(self.request_files(b), [])
+
+    def test_a_method_runs_by_dotted_name(self):
+        done = subprocess.run(
+            [sys.executable, "-m", "unittest", "test_discord.RequestLoopTest.test_an_unserved_request_is_left_alone"],
+            cwd=os.path.dirname(os.path.abspath(__file__)), capture_output=True, text=True, timeout=120)
+        self.assertEqual(done.returncode, 0, done.stderr)
 
     def test_write_alive_lists_resolved_dirs_atomically_and_control_sees_them(self):
         a, b = self.board("a"), self.board("b")
