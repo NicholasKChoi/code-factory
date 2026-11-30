@@ -258,6 +258,14 @@ the Final summary order with the terminal condition **context cap**, every row k
 status for the next pass to resume; 1, 2, or a denied call, continue, logging one `issue:` line per
 pass that names the exit or the denial.
 
+A loop session also has a launch hook, `agent-cap-guard.sh`, that denies
+an `Agent` launch of implementer, review, acceptance-test, spec-gate, designer, planner, docs, or
+debugger while the context is over the cap. It sees only the agent's name, so it can deny at a point
+where you make no check (between an agent's return and its routing); it denies only agents whose
+denial there leaves state a later pass resumes, so ticket launches are never denied and rest on
+`check ticket-stage`. A denial carries the same instruction as exit 3: launch nothing more, log the
+`cap:` line, and end with the terminal condition **context cap**.
+
 LSP diagnostics that arrive after an agent's edit in a checkout are not yours to act on or relay;
 ignore them. The agent's `lint` run catches those errors.
 
