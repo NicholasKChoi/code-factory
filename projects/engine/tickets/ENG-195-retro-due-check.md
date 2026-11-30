@@ -130,3 +130,23 @@ none
 - Underspecified: the board-item deletion and the stop on a non-zero `trigger` were prose only, untested at a high-risk hotspot; the migration number was left open against ENG-180's stale 013.
 - Changed: `retro-gather.sh handoff` deletes the item via `board.py delete` itself, only on `clear`, with tests on the board file after `clear`, every `keep`, and exit 1; the prose only calls it and stops on a non-zero exit, relying on the tested `trigger` contract; the migration number follows main at implement time (015+).
 - Existing branch work: none (not started).
+
+## Rework 1 - 2026-11-30 (review)
+
+### Findings
+- commands/manage.md:1369-1370: says an answered retro handoff is not deleted, contradicting manage.md:1384 and Question board (every answered item is deleted after routing).
+- commands/manage.md:1382-1384: "the script is the only deleter" conflicts with the answer-route delete the paragraph keeps.
+- tests/acceptance/test_board_retro_migration.py:85: asserts template stateVersion equals 16; breaks at the next bump.
+
+### Required fixes
+- [x] commands/manage.md:1369 - (text) replace "On an answer, or once its condition clears (`stateVersion` is current), delete it; the retro handoff is the exception below." with: "On an answer, or once its condition clears (`stateVersion` is current), delete it; for a retro handoff the condition is the exception below."
+- [x] commands/manage.md:1382 - (text) replace "The script is the only deleter of a retro handoff: never `$B delete` it from this paragraph, and never take the retro having run, or a `retro.lastRun` existing, as its condition clearing. An owner answer on it still routes as any answer does (Question board)." with: "Until the owner answers it, the script is the only deleter of a retro handoff: never `$B delete` it from this paragraph or as an item that no longer applies (Question board), and never take the retro having run, or a `retro.lastRun` existing, as its condition clearing. An owner answer on it still routes, and the answered item is then deleted, as any answer is (Question board)."
+- [x] tests/acceptance/test_board_retro_migration.py:85 - assert `assertGreaterEqual(<template stateVersion>, number)` as test_required_checks_migration.py:110 does, rename the test to `test_template_is_at_least_this_migration_and_it_is_listed_pending_one_below`, and update the Mutation checks row for :85. The `templates/REPO.md:9` `stateVersion: 15` break must still fail it (15 < 16).
+
+## Rework 2 - 2026-11-30 (review, text)
+
+### Findings
+- templates/QUESTIONS.md:31-34: Handoffs rule says the manager keeps or clears the retro handoff only by `retro-gather.sh handoff`, contradicting lines 3-5 (every answered item is deleted after routing) and the corrected commands/manage.md.
+
+### Required fixes
+- [x] templates/QUESTIONS.md:31 - (text) replace "The handoff that asks for the milestone-close retro also carries `retro: <milestone id>`; the manager keeps or clears it only by `retro-gather.sh handoff`, which deletes it once every integration of that milestone is covered by the recorded retro." with: "The handoff that asks for the milestone-close retro also carries `retro: <milestone id>`; until the owner answers it, the manager keeps or clears it only by `retro-gather.sh handoff`, which deletes it once every integration of that milestone is covered by the recorded retro. An answer on it is routed and the item then deleted, as any answered item is."

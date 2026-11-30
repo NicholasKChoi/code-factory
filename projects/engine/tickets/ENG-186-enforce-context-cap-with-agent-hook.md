@@ -92,3 +92,16 @@ none
 - Underspecified: Scope put `ticket` in the deny set and promised no ending-unsafe point is cut, but the hook sees only `subagent_type`, and the debug CONFIRMED ticket launch is a no-check routing point whose denial strands a `confirmed` RCA; sweeping the other agents found the CONFIRMED step's later spec-gate launch also left the debug branch and the RCA `Ticket` line behind on a denial.
 - Changed: `ticket` dropped from the deny set (review 9 option a) with the rule "every denial leaves resumable state"; `pipelines/debug.md` CONFIRMED cleanup moved before spec-gate; manage.md and header wording no longer claim the checkpoint rules are untouched; criteria 2, 3 (new), and the docs criterion (respec 3).
 - Existing branch work: `drive-loop.sh`, its tests, and the fail-open, sub-agent, cap-off, and driver-args work stand; the guard's `ticket` case entry, its header, the denied/allowed test tables, and the manage.md paragraph change; the `pipelines/debug.md` edit is new.
+
+## Rework 1 - 2026-11-30 (review, text)
+
+### Findings
+- commands/manage.md:261: names `${CLAUDE_PLUGIN_ROOT}/scripts/agent-cap-guard.sh`; `tests/acceptance/test_allow_coverage.py:235` fails on a plugin-path mention with no allow rule or exemption.
+- scripts/agent-cap-guard.sh:3-4: header says the Context cap checkpoints do not rest on the manager remembering them, false for the unenforced `ticket-stage`, `batch-gate`, `babysit`.
+
+### Required fixes
+- [x] commands/manage.md:261 - (text) Replace `A loop session also has a launch hook, \`${CLAUDE_PLUGIN_ROOT}/scripts/agent-cap-guard.sh\`, that denies` with `A loop session also has a launch hook, \`agent-cap-guard.sh\`, that denies`.
+- [x] scripts/agent-cap-guard.sh:3-4 - (text) Replace the lines `# a new unit of work once the drive-loop pass's context is over its cap. drive-loop.sh registers it` and `# for every pass session, so the Context cap checkpoints do not rest on the manager remembering them.` with these three lines:
+  `# a new unit of work once the drive-loop pass's context is over its cap. drive-loop.sh registers it`
+  `# for every pass session, so an over-cap launch of an agent it denies (below) does not rest on the`
+  `# manager remembering the Context cap checkpoints.`
