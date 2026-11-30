@@ -16,7 +16,8 @@ answer for such a project, and for each drive request control.py or drive-loop.s
 REQUEST_CHECK seconds it rewrites its bot.alive heartbeat, which control.py reads to tell whether a
 bot serves a project, and takes the served projects' drive requests; a request waits in place while
 an interactive manager holds the project's manager lock or waits for it, and one with a lean=yes line
-starts a --lean drive.
+starts a --lean drive. A request is renamed to <request>.<pid>.taken while it is read; one a bot that
+died left under that name is taken again on a later sweep.
 scripts/question-bot.sh runs it in the background.
 """
 import asyncio
@@ -201,27 +202,103 @@ async def interactive_wait(project):
     return None
 
 
+TAKEN = ".taken"
+PID_LIMIT = 2 ** 31  # os.kill raises OverflowError past a C int
+
+
+def pid_running(pid):
+    """Whether pid names a running process; one this user cannot signal counts as running."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        pass
+    return True
+
+
+def leftovers(path):
+    """The taken files of the drive request at path whose pid is not running: requests a bot took
+    and died before removing."""
+    folder, prefix = os.path.split(path)
+    prefix += "."
+    found = []
+    for name in sorted(os.listdir(folder)):
+        if not (name.startswith(prefix) and name.endswith(TAKEN)):
+            continue
+        pid = name[len(prefix):-len(TAKEN)]
+        if not (pid.isascii() and pid.isdigit() and 0 < int(pid) < PID_LIMIT):
+            log.warning("skipping %s: not named for a pid", name)
+            continue
+        if not pid_running(int(pid)):
+            found.append(os.path.join(folder, name))
+    return found
+
+
+def take(path, taken):
+    """Renames the request at path to taken, then reads and removes it; None when it is gone. One
+    that cannot be read is put back at path, unless a file is there now, and the error raised."""
+    try:
+        os.rename(path, taken)
+        with open(taken, errors="replace") as f:
+            text = f.read()
+        os.remove(taken)
+    except FileNotFoundError:  # taken by another sweep or bot first
+        return None
+    except OSError:
+        # Not os.rename, which would replace a request that landed at path meanwhile.
+        try:
+            os.link(taken, path)
+            os.remove(taken)
+        except OSError:
+            log.exception("drive request not put back at %s; it stays at %s", path, taken)
+        raise
+    return text
+
+
+def recover(leftover, taken):
+    """Takes a leftover as take does; one that cannot be read is logged and skipped."""
+    if not os.path.isfile(leftover):
+        if os.path.lexists(leftover):
+            log.error("drive request leftover is not a regular file: %s", leftover)
+        return None
+    try:
+        text = take(leftover, taken)
+    except OSError:
+        log.exception("drive request leftover not read: %s", leftover)
+        return None
+    if text is not None:
+        log.info("recovered drive request %s", leftover)
+    return text
+
+
 async def take_request(project, covered):
     """Unless an interactive manager holds or waits for the project's lock, removes the project's
-    drive request, if any, then starts a drive for it unless covered, lean when it has lean=yes."""
+    drive request, if any, and each taken file a dead bot left of it, then starts one drive for them
+    unless covered: full when any of them lacks lean=yes, else lean."""
     path = intake.drive_request_path(project)
-    if not os.path.lexists(path):
+    dead = leftovers(path)
+    if not dead and not os.path.lexists(path):
         return
-    if not os.path.isfile(path):
+    if os.path.lexists(path) and not os.path.isfile(path):
         raise OSError(f"drive request is not a regular file: {path}")
     wait = await interactive_wait(project)
     if wait:
         log.debug("drive request for %s waits: %s", project, wait)
         return
     # Renamed before the read: a request replaced by name after a read would be removed unread.
-    taken = f"{path}.{os.getpid()}.taken"
+    # A leftover is renamed to this pid's name too, so two bots recovering it cannot both read it.
+    taken = f"{path}.{os.getpid()}{TAKEN}"
     try:
-        os.rename(path, taken)
-        with open(taken, errors="replace") as f:
-            text = f.read()
-        os.remove(taken)
-    except FileNotFoundError:  # taken between the check and the rename
+        texts = [take(path, taken)]
+    except OSError:
+        log.exception("drive request not read: %s", path)
+        texts = []
+    texts += [recover(leftover, taken) for leftover in dead]
+    texts = [t for t in texts if t is not None]
+    if not texts:
         return
+    text = next((t for t in texts if not request_lean(t)), texts[0])
     source = request_source(text)
     if covered:
         log.info("drive request for %s (via %s) covered by boot drive", project, source)
@@ -234,7 +311,8 @@ async def request_loop(boards, booted, interval=REQUEST_CHECK):
     """Forever: rewrites bot.alive, takes each served project's drive request, then sleeps interval.
     A request stays in place while an interactive manager holds or waits for the project's manager
     lock; once taken, it is removed before its drive starts, so it starts at most once and a failed
-    start drops it. booted (the dirs start_boot_drives started) applies to the first sweep only."""
+    start drops it. A request a dead bot took but did not remove is taken with it, and the two start
+    one drive. booted (the dirs start_boot_drives started) applies to the first sweep only."""
     first = True
     while True:
         try:
