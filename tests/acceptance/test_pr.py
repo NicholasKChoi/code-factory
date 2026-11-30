@@ -284,3 +284,68 @@ class FooterTest(PrCase):
         self.assertEqual(self.footer_run().returncode, 0)
         with open(self.sent, "rb") as f:
             self.assertEqual(f.read(), (text + FOOTER).encode())
+
+
+class BaseTest(PrCase):
+    def gh_base(self, current="eng-1-parent", view_code=0, patch_code=0):
+        bin_gh = os.path.join(self.s.root, "bin", "gh")
+        with open(bin_gh, "w") as f:
+            f.write("#!/usr/bin/env bash\n"
+                    f"printf '%s\\x1f' \"$@\" >> {shlex.quote(self.calls)}; echo >> {shlex.quote(self.calls)}\n"
+                    "if [ \"$1\" = pr ]; then\n"
+                    f"  [ {view_code} = 0 ] || {{ echo 'view boom' >&2; exit {view_code}; }}\n"
+                    f"  echo {shlex.quote(current)}; exit 0\n"
+                    "fi\n"
+                    f"[ {patch_code} = 0 ] || {{ echo 'patch boom' >&2; exit {patch_code}; }}\n")
+        os.chmod(bin_gh, os.stat(bin_gh).st_mode | stat.S_IXUSR)
+
+    def base_run(self, *argv):
+        done = self.s.run(self.script, "base", *argv)
+        return done.returncode, done.stdout.strip()
+
+    def patches(self):
+        return [c for c in self.args() if "PATCH" in c]
+
+    def test_retargets_a_pr_whose_base_is_the_merged_branch(self):
+        self.gh_base()
+        self.assertEqual(self.base_run(REPO, "57", "main"), (0, "base #57 set to main"))
+        self.assertEqual(self.args()[0], ["pr", "view", "57", "--repo", REPO, "--json",
+                                          "baseRefName", "--jq", ".baseRefName"])
+        self.assertEqual(self.patches(), [["api", "--hostname", "github.com", "-X", "PATCH",
+                                           "repos/owner/repo/pulls/57", "-f", "base=main"]])
+
+    def test_a_pr_already_on_the_target_sends_no_patch(self):
+        self.gh_base(current="main")
+        self.assertEqual(self.base_run(REPO, "57", "main"), (0, "base #57 unchanged"))
+        self.assertEqual(self.patches(), [])
+
+    def test_failed_read_sends_no_patch(self):
+        self.gh_base(view_code=1)
+        self.assertEqual(self.base_run(REPO, "57", "main"), (1, "failed: gh pr view: view boom"))
+        self.assertEqual(self.patches(), [])
+
+    def test_failed_patch_is_reported(self):
+        self.gh_base(patch_code=1)
+        self.assertEqual(self.base_run(REPO, "57", "main"), (1, "failed: gh api: patch boom"))
+
+    def test_usage_errors_make_no_gh_call(self):
+        self.gh_base()
+        rows = (
+            ("non-numeric pr", (REPO, "x7", "main")),
+            ("zero pr", (REPO, "0", "main")),
+            ("branch starting with a dash", (REPO, "57", "-main")),
+            ("branch git rejects", (REPO, "57", "a..b")),
+            ("empty branch", (REPO, "57", "")),
+            ("too few arguments", (REPO, "57")),
+            ("too many arguments", (REPO, "57", "main", "extra")),
+        )
+        for case, argv in rows:
+            with self.subTest(case=case):
+                self.assertEqual(self.base_run(*argv)[0], 2)
+        self.assertEqual(self.gh_calls(), [])
+
+    def test_a_branch_with_shell_characters_is_one_argument(self):
+        self.gh_base()
+        branch = "feat/$(x);`y`&z'q'#1"
+        self.assertEqual(self.base_run(REPO, "57", branch)[0], 0)
+        self.assertEqual(self.patches()[0][-2:], ["-f", f"base={branch}"])

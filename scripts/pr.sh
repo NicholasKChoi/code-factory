@@ -5,6 +5,7 @@
 #        pr.sh create <host/owner/repo> <project-dir> <base> <branch> <id>...
 #        pr.sh body <host/owner/repo> <project-dir> <pr> <body-file> <head-sha> [<id>...]
 #        pr.sh footer <host/owner/repo> <pr> <marker> <footer-file>
+#        pr.sh base <host/owner/repo> <pr> <base>
 #   <project-dir>  holds TASK-GRAPH.md and the ticket files its `ticket` cells name
 #   <id>...        the PR's tickets (graph ids)
 #
@@ -34,12 +35,17 @@
 #   `failed: <why>`, and the first two send no PATCH, so a failed read never sends the footer as the
 #   whole body.
 #   <footer-file> must contain `<!-- <marker> -->`, which an empty file does not.
-# Exit 0: done. 1: the gh call failed (create, or footer's read or PATCH), a ticket could not be read
+# base: reads the PR's current base with `gh pr view <pr> --json baseRefName --jq .baseRefName`. When
+#   it already equals <base>, sends no PATCH and prints `base #<pr> unchanged`. Otherwise PATCHes
+#   `-f base=<base>` (a raw string field) and prints `base #<pr> set to <base>`. A failed read or
+#   PATCH prints one line `failed: <why>` and exits 1; a failed read sends no PATCH.
+#   <base> must be a branch name `git check-ref-format --branch` accepts and not start with `-`.
+# Exit 0: done. 1: the gh call failed (create, or footer's or base's read or PATCH), a ticket could not be read
 #   (title/create/body), or footer's check failed (one stdout line `failed: <why>`; for a read or
 #   check failure no PATCH). 3: PATCH failed, body saved. 4: PATCH failed, nothing saved. 2: usage
 #   error (argument count, a non-numeric pr, a bad sha, a missing project dir or body file, an empty
-#   marker, a missing, empty, or marker-less footer file) or create's refusal of a standalone PR
-#   stacked on a graph row's branch, with a stderr message and no gh call.
+#   marker, a missing, empty, or marker-less footer file, an invalid base branch name) or create's
+#   refusal of a standalone PR stacked on a graph row's branch, with a stderr message and no gh call.
 set -uo pipefail
 
 here=$(dirname "${BASH_SOURCE[0]}")
@@ -50,6 +56,7 @@ usage() {
   echo "       pr.sh create <host/owner/repo> <project-dir> <base> <branch> <id>..." >&2
   echo "       pr.sh body <host/owner/repo> <project-dir> <pr> <body-file> <head-sha> [<id>...]" >&2
   echo "       pr.sh footer <host/owner/repo> <pr> <marker> <footer-file>" >&2
+  echo "       pr.sh base <host/owner/repo> <pr> <base>" >&2
   exit 2
 }
 
@@ -69,9 +76,15 @@ case $cmd in
     [[ $pr =~ ^[1-9][0-9]*$ ]] || usage "pr is not a number: $pr"
     [[ -n $marker ]] || usage "empty marker"
     grep -qF -e "<!-- $marker -->" "$file" || usage "footer file is missing or lacks <!-- $marker -->: $file" ;;
+  base)
+    (($# == 4)) || usage
+    repo=$2 pr=$3 base=$4; project=
+    [[ $pr =~ ^[1-9][0-9]*$ ]] || usage "pr is not a number: $pr"
+    [[ $base != -* ]] && git check-ref-format --branch "$base" >/dev/null 2>&1 \
+      || usage "not a usable branch name: $base" ;;
   *) usage ;;
 esac
-[[ $cmd == footer || -d $project ]] || usage "no project dir: $project"
+[[ $cmd == footer || $cmd == base || -d $project ]] || usage "no project dir: $project"
 ids=("$@")
 
 pr_title() {
@@ -157,6 +170,23 @@ if [[ $cmd == create ]]; then
 fi
 
 host=${repo%%/*} slug=${repo#*/}
+
+if [[ $cmd == base ]]; then
+  if ! cur=$(gh pr view "$pr" --repo "$repo" --json baseRefName --jq .baseRefName 2>&1); then
+    echo "failed: gh pr view: $(first_line "${cur:-gh pr view exited non-zero}")"
+    exit 1
+  fi
+  if [[ $cur == "$base" ]]; then
+    echo "base #$pr unchanged"
+    exit 0
+  fi
+  if ! err=$(gh api --hostname "$host" -X PATCH "repos/$slug/pulls/$pr" -f "base=$base" 2>&1 >/dev/null); then
+    echo "failed: gh api: $(first_line "${err:-gh api exited non-zero}")"
+    exit 1
+  fi
+  echo "base #$pr set to $base"
+  exit 0
+fi
 
 if [[ $cmd == footer ]]; then
   tmp=$(mktemp -d) || { echo "failed: mktemp"; exit 1; }

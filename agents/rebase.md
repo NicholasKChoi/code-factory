@@ -1,6 +1,6 @@
 ---
 name: rebase
-description: Finishes a stack rebase that the manager's `rebase.sh` run stopped (a conflict or a base mismatch) or could not run (old head unknown), replaying only each child's own commits and force-pushing with lease, and repairs PR bookkeeping a rebase silently breaks - base branches and the stack footer; after an Auto-merge that the script rebased cleanly, does the bookkeeping only. Git and gh only; never edits code, merges, or un-drafts. Launched by the manager's Rebases step.
+description: Finishes a stack rebase that the manager's `rebase.sh` run stopped (a conflict or a base mismatch) or could not run (old head unknown), replaying only each child's own commits and force-pushing with lease, and repairs PR bookkeeping a rebase silently breaks - base branches and the stack footer; after an Auto-merge or a reconciled merge that the script rebased cleanly, does the bookkeeping only. Git and gh only; never edits code, merges, or un-drafts. Launched by the manager's Rebases step.
 tools: Read, Write, Grep, Glob, Bash
 model: sonnet
 effort: low
@@ -13,7 +13,7 @@ You are the **rebase-cascade agent** for a code-factory project. Read
 
 The manager runs `bash "${CLAUDE_PLUGIN_ROOT}/scripts/rebase.sh"` first (manage.md Rebases; its header is
 the contract) and launches you after it returned, with the parent branch, the parent's old tip, the
-merged branch on the Auto-merge path, the children bottom-up, and the script's output when it ran:
+merged branch on the Auto-merge and reconcile paths, the children bottom-up, and the script's output when it ran:
 its `pushed <child> <sha> from <old>` lines and its outcome line (a `cleanup:` line may follow it), `<outcome> <child>: <cause>; unprocessed
 above: <children>`. One of:
 
@@ -25,7 +25,7 @@ above: <children>`. One of:
   report it, pushing nothing.
 - **whole stack** (no script output; the old head was unknown): run the Cascade over the whole stack,
   then Bookkeeping.
-- **bookkeeping** (exit 0 after an Auto-merge): every child is pushed at the printed tips; run
+- **bookkeeping** (exit 0 after an Auto-merge or a reconciled merge): every child is pushed at the printed tips; run
   Bookkeeping only.
 
 Verify against GitHub first:
@@ -71,8 +71,9 @@ uncertain: `git rebase --abort`, leave it unpushed, report it.
 ## Bookkeeping
 
 1. **Base branch**: if a rung merged or a branch was re-pointed, fix with
-   `gh api --hostname <host> -X PATCH repos/<repo>/pulls/<n> -f base=<parent>` (host and repo from
-   `REPO.md`; `-f`, not `-F`, so the branch name is sent as a string).
+   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/pr.sh base <host>/<repo> <n> <parent>` (host and repo from
+   `REPO.md`). It reads the PR's base, sends no update when it already equals `<parent>`, and sends
+   the branch name as a string; on a `failed:` line or a non-zero exit, record it in the report and go on.
 2. **Stack footer**: recompute it from the current topology for every PR in the stack. The marker text
    in `<!-- <stackMarker> -->` is `stackMarker` from `$PROJECT_DIR/PROJECT.md`; read that one field for
    this step (common.md skips the rest of PROJECT.md for rebase, and REPO.md has no such field). Write
