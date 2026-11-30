@@ -6,10 +6,10 @@
 # line) has no `followup:` line, inserts the template's lines before its `thread:` line, else at the
 # block's end, and prints which per project. A board without the block, or whose block already has a
 # `followup:` line, is left byte-identical. Items and the `next:` line are never touched. Exit 0.
-# Usage: 013-board-followup.sh <state-dir>
+# Usage: 015-board-followup.sh <state-dir>
 set -euo pipefail
 if (( $# != 1 )); then
-  echo "usage: 013-board-followup.sh <state-dir>" >&2
+  echo "usage: 015-board-followup.sh <state-dir>" >&2
   exit 2
 fi
 python3 - "$1" <<'PY'

@@ -1,4 +1,4 @@
-"""migrations/013-board-followup.sh documents `followup` in each board's item-shape block."""
+"""migrations/015-board-followup.sh documents `followup` in each board's item-shape block."""
 import os
 import re
 import shutil
@@ -8,7 +8,7 @@ import unittest
 
 from fixture import PLUGIN_ROOT, TIMEOUT
 
-MIGRATION = os.path.join(PLUGIN_ROOT, "migrations", "013-board-followup.sh")
+MIGRATION = os.path.join(PLUGIN_ROOT, "migrations", "015-board-followup.sh")
 
 
 def template_lines():
@@ -24,7 +24,7 @@ ITEM = ["## Q4: Net or gross?\n", "kind: decision\n", "thread: 1001\n", "\n", "#
 
 class BoardFollowupMigration(unittest.TestCase):
     def setUp(self):
-        self.state = tempfile.mkdtemp(prefix="cf-migration-013-")
+        self.state = tempfile.mkdtemp(prefix="cf-migration-015-")
         self.addCleanup(shutil.rmtree, self.state, ignore_errors=True)
 
     def write(self, name, lines):
