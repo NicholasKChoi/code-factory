@@ -150,3 +150,86 @@ class MergeDeclineTest(MergeMessageCase):
                 self.assertEqual(done.returncode, 2)
                 self.assertIn(f"unknown class: {cls}", done.stderr)
                 self.assertEqual(done.stdout, "")
+
+
+class MergeDeclineHeadTest(MergeMessageCase):
+    """The trailing head argument, the dropped head-ending detail, and the repeat rule's head check."""
+
+    log = MergeDeclineTest.log
+
+    def setUp(self):
+        super().setUp()
+        self.script = "scripts/merge.sh"
+
+    def lines(self, cls, detail="", *head):
+        done = self.s.run(self.script, "decline", self.s.project, "12", cls, detail, *head)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout.splitlines()
+
+    def fresh_log(self, *lines):
+        for name in os.listdir(self.reports):
+            if name.startswith("run-"):
+                os.remove(os.path.join(self.reports, name))
+        if lines:
+            self.log("run-20261128-0900.md", *lines)
+
+    def test_a_head_ends_the_line(self):
+        self.assertEqual(self.lines("risk", "medium > low", PIN[:7]),
+                         ["needs-you: #12 not auto-merged: risk medium > low head " + PIN[:7]])
+        self.assertEqual(self.lines("checks-pending", "", PIN),
+                         ["needs-you: #12 not auto-merged: checks-pending head " + PIN])
+        self.assertEqual(self.lines("gate", "x", ""), ["needs-you: #12 not auto-merged: gate x"])
+
+    def test_a_head_that_is_not_7_to_40_hex_digits_is_a_usage_error(self):
+        for head in ("xyz1234", "abc12", "a" * 41, "ABCDEF1", "abc 1234"):
+            with self.subTest(head):
+                done = self.s.run(self.script, "decline", self.s.project, "12", "risk", "x", head)
+                self.assertEqual((done.returncode, done.stdout), (2, ""))
+                self.assertIn("bad head", done.stderr)
+
+    def test_head_moved_detail_is_kept(self):
+        detail = "gh pr merge: mismatch; head moved from %s to %s" % (PIN, OTHER)
+        self.assertEqual(self.lines("merge-failed", detail),
+                         ["needs-you: #12 not auto-merged: merge-failed " + detail])
+
+    def test_a_detail_ending_in_a_head_is_dropped_with_an_issue_line(self):
+        for detail in ("x head deadbee", "head " + OTHER, "x head deadbee  "):
+            for head in ((), (PIN,)):
+                with self.subTest(detail=detail, head=head):
+                    self.fresh_log()
+                    want = self.lines("risk", "", *head)
+                    got = self.lines("risk", detail, *head)
+                    self.assertEqual(got[0], want[0])
+                    self.assertEqual(len(got), 2, got)
+                    self.assertRegex(got[1], r"^issue: #12 .*detail dropped")
+        self.fresh_log("09:01 needs-you: #12 not auto-merged: checks-pending x")
+        got = self.lines("checks-pending", "x head deadbee")
+        self.assertRegex("\n".join(got), r"\Aissue: #12 [^\n]*detail dropped[^\n]*\Z")
+
+    def test_a_detail_with_a_head_not_at_its_end_is_kept(self):
+        for detail in ("head deadbee moved", "xhead deadbee", "head deadbe"):
+            with self.subTest(detail):
+                self.assertEqual(self.lines("risk", detail), ["needs-you: #12 not auto-merged: risk " + detail])
+
+    def test_repeat_rule_compares_heads_for_final_classes_only(self):
+        # class, latest line's reason, head argument (None: none), prints
+        rows = []
+        for cls in ("stack", "no-head", "checks-pending", "checks-failed", "merge-failed"):
+            rows += [(cls, cls + " x head " + PIN, OTHER, False), (cls, cls + " x", OTHER, False)]
+        for cls in ("risk", "gate", "stale-body"):
+            rows += [
+                (cls, cls + " x head " + PIN, OTHER, True),
+                (cls, cls + " x", OTHER, True),
+                (cls, cls + " x head " + PIN, PIN, False),
+                (cls, cls + " x head " + PIN[:7], PIN, False),
+                (cls, cls + " x head " + PIN, PIN[:7], False),
+                (cls, cls + " x head " + PIN, None, False),
+                (cls, cls + " x", None, False),
+            ]
+        for cls, reason, head, prints in rows:
+            with self.subTest(reason=reason, head=head):
+                self.fresh_log("09:01 needs-you: #12 not auto-merged: " + reason)
+                got = self.lines(cls, "y", *(() if head is None else (head,)))
+                self.assertEqual(got != [], prints, got)
+                if prints:
+                    self.assertTrue(got[0].endswith(" head " + head), got)

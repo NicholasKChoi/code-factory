@@ -415,6 +415,31 @@ class WaitPickTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(s.root, "counter")), "no claude session ran")
 
 
+class MergePickTest(unittest.TestCase):
+    """An unforced `merge` pick is run like `run`: a pass that changes nothing ends the loop."""
+
+    def test_unchanged_pass_on_a_merge_pick_ends_the_loop(self):
+        s = Scratch()
+        self.addCleanup(s.cleanup)
+        s.add_row(id="ENG-001", title="t", milestone="none", status="in_review", pr="232")
+        os.makedirs(os.path.join(s.project, "reports"))
+        with open(os.path.join(s.project, "reports", "run-20261128-090000.md"), "w") as f:
+            f.write("09:01 needs-you: #232 not auto-merged: checks-pending still pending\n")
+        path = os.path.join(s.factory, "REPO.md")
+        with open(path) as f:
+            text = f.read()
+        with open(path, "w") as f:
+            f.write(re.sub(r"(?m)^(  maxMergeRisk:).*$", r"\1 high", text, count=1))
+        discovery_off(s)
+        done = s.run("scripts/next.sh", s.project, env={"CODE_FACTORY_DRIVE_PASS": "1"})
+        got = dict(line.split(": ", 1) for line in done.stdout.splitlines())
+        self.assertEqual((got.get("pick"), got.get("forced")), ("merge", "no"), done.stdout + done.stderr)
+        code, lines, _ = DriveLoopTest.drive(self, s, [UNCHANGED, UNCHANGED])
+        self.assertEqual(lines_with(lines, "skipped next.sh pick"), [])
+        self.assertEqual(code, 0, lines)
+        self.assertEqual(re.findall(r" pass \d+: .* changed=(\w+) ", "\n".join(lines)), ["no"])
+
+
 class YieldTest(unittest.TestCase):
     """A live yield request from a waiting `lock.sh acquire --wait` ends the loop between passes."""
 
