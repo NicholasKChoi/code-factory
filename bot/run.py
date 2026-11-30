@@ -12,13 +12,16 @@ lives under ~/.local/state/code-factory/ ($XDG_STATE_HOME), outside the repos.
 
 Slash commands /bug, /chore, /docs, /drive, and /status run scripts/control.py on a served project
 (bot/slash.py). The bot starts drive loops: at startup for each project with driveOnAnswer, on an
-answer for such a project, and for each drive request control.py leaves. Every REQUEST_CHECK
-seconds it rewrites its bot.alive heartbeat, which control.py reads to tell whether a bot serves a
-project, and takes the served projects' drive requests.
+answer for such a project, and for each drive request control.py or drive-loop.sh leaves. Every
+REQUEST_CHECK seconds it rewrites its bot.alive heartbeat, which control.py reads to tell whether a
+bot serves a project, and takes the served projects' drive requests; a request waits in place while
+an interactive manager holds the project's manager lock or waits for it, and one with a lean=yes line
+starts a --lean drive.
 scripts/question-bot.sh runs it in the background.
 """
 import asyncio
 import hashlib
+import json
 import logging
 import os
 import sys
@@ -36,7 +39,9 @@ ENV_DEFAULT = "~/.config/code-factory/discord.env"
 STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME") or "~/.local/state", "code-factory")
 log = logging.getLogger("code-factory-bot")
 DRIVE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "drive-loop.sh")
+LOCK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "lock.sh")
 REQUEST_CHECK = 5  # seconds between sweeps for drive requests
+LOCK_READ_TIMEOUT = 30  # seconds; lock.sh waits on a mutex other callers hold only briefly
 
 
 def load_env(path):
@@ -138,35 +143,98 @@ def write_alive(boards):
         raise
 
 
-def request_source(text):
-    """The source= value of a drive request, or unknown; the request's content is only logged."""
+def request_field(text, name):
+    """The stripped value of the name= line of a drive request, or an empty string."""
     fields = dict(line.partition("=")[::2] for line in text.splitlines())
-    return fields.get("source", "").strip() or "unknown"
+    return fields.get(name, "").strip()
+
+
+def request_source(text):
+    """The source= value of a drive request, or unknown, for the log line."""
+    return request_field(text, "source") or "unknown"
+
+
+def request_lean(text):
+    """Whether a drive request asks for a --lean drive (a lean=yes line, which drive-loop.sh --lean
+    writes)."""
+    return request_field(text, "lean") == "yes"
+
+
+async def lock_sh(*args):
+    """Runs lock.sh with args; returns its exit code, stdout, and stderr."""
+    proc = await asyncio.create_subprocess_exec("bash", LOCK, *args, stdout=asyncio.subprocess.PIPE,
+                                                stderr=asyncio.subprocess.PIPE)
+    try:
+        out, err = await asyncio.wait_for(proc.communicate(), LOCK_READ_TIMEOUT)
+    except asyncio.TimeoutError:
+        proc.kill()
+        await proc.wait()
+        raise
+    return proc.returncode, out.decode(errors="replace"), err.decode(errors="replace").strip()
+
+
+async def interactive_wait(project):
+    """Why the project's drive must wait: a live interactive manager holds its manager lock, or a
+    live yield request says an interactive session waits for it; None when neither holds. A read
+    that fails is logged and does not make it wait, since drive-loop.sh leaves the request again
+    when it meets an interactive holder or yields."""
+    try:
+        code, out, err = await lock_sh("status", project)
+        if code != 0:
+            raise ValueError(err or f"exit {code}")
+        locks = [json.loads(line) for line in out.splitlines() if line.strip()]
+        if not all(isinstance(lock, dict) for lock in locks):
+            raise ValueError(f"not a lock record: {out.strip()}")
+        if locks and locks[0].get("kind") == "interactive":
+            return "an interactive manager holds the lock"
+    except (OSError, ValueError, asyncio.TimeoutError) as e:
+        log.warning("lock.sh status failed for %s (%s); the drive request is not held back", project, e)
+    try:
+        code, _, err = await lock_sh("yield-requested", project)
+    except (OSError, asyncio.TimeoutError) as e:
+        code, err = None, str(e)
+    if code == 0:
+        return "an interactive session waits for the lock"
+    if code != 3:
+        log.warning("lock.sh yield-requested failed for %s (exit %s: %s); the drive request is not "
+                    "held back", project, code, err)
+    return None
 
 
 async def take_request(project, covered):
-    """Removes the project's drive request, if any, then starts a drive for it unless covered."""
+    """Unless an interactive manager holds or waits for the project's lock, removes the project's
+    drive request, if any, then starts a drive for it unless covered, lean when it has lean=yes."""
     path = intake.drive_request_path(project)
     if not os.path.lexists(path):
         return
     if not os.path.isfile(path):
         raise OSError(f"drive request is not a regular file: {path}")
-    try:
-        with open(path, errors="replace") as f:
-            source = request_source(f.read())
-        os.remove(path)
-    except FileNotFoundError:  # taken between the check and the read or remove
+    wait = await interactive_wait(project)
+    if wait:
+        log.debug("drive request for %s waits: %s", project, wait)
         return
+    # Renamed before the read: a request replaced by name after a read would be removed unread.
+    taken = f"{path}.{os.getpid()}.taken"
+    try:
+        os.rename(path, taken)
+        with open(taken, errors="replace") as f:
+            text = f.read()
+        os.remove(taken)
+    except FileNotFoundError:  # taken between the check and the rename
+        return
+    source = request_source(text)
     if covered:
         log.info("drive request for %s (via %s) covered by boot drive", project, source)
         return
-    await start_drive(project, f"drive request via {source}", "--from-answer")
+    await start_drive(project, f"drive request via {source}", "--from-answer",
+                      *(["--lean"] if request_lean(text) else []))
 
 
 async def request_loop(boards, booted, interval=REQUEST_CHECK):
     """Forever: rewrites bot.alive, takes each served project's drive request, then sleeps interval.
-    A request is removed before its drive starts, so it starts at most once and a failed start drops
-    it. booted (the dirs start_boot_drives started) applies to the first sweep only."""
+    A request stays in place while an interactive manager holds or waits for the project's manager
+    lock; once taken, it is removed before its drive starts, so it starts at most once and a failed
+    start drops it. booted (the dirs start_boot_drives started) applies to the first sweep only."""
     first = True
     while True:
         try:

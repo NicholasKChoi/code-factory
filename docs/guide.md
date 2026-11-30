@@ -296,7 +296,9 @@ One manager runs per project. `scripts/lock.sh` holds a lease lock for it, with 
 `acquire`, `phase`, `release`, `status`, `renew`, `end`, and `yield-requested`.
 `/code-factory:manage` takes the lock in every mode but `status`, and `drive-loop.sh` holds it across
 its passes. From an interactive run, `acquire --wait` waits for a running drive to hand the lock
-over: it asks the drive to stop after its current pass, then takes the lock. Against an interactive
+over: it asks the drive to stop after its current pass, then takes the lock. The stopped drive
+leaves a drive request, from which the question bot starts it again once the lock is released: a `--lean` drive
+resumes lean unless a full request (an answer or `/drive`) is waiting too. Against an interactive
 holder, or from a drive pass, it stops on `HELD` at once like `acquire`.
 
 `/code-factory:managers` (`commands/managers.md`) prints one row per live lock: slug, repo, kind
@@ -418,7 +420,9 @@ adds a tagged `BACKLOG.md` item (`(standalone bug)`, `(standalone chore)`, `(doc
 `driveOnAnswer` also leaves a drive request. `/drive` leaves a drive request whatever
 `driveOnAnswer` says; it is refused while an interactive manager holds the project, and when a
 drive loop already runs, that loop takes one more pass. The bot picks up a drive request within
-seconds and starts `drive-loop.sh`, which tickets the work and runs it through the gates. `/status`
+seconds and starts `drive-loop.sh`, which tickets the work and runs it through the gates. While an
+interactive manager holds the project, or waits for its lock, the bot leaves the request in place and
+starts the drive once that manager releases the lock (or its lease lapses). `/status`
 shows the manager holding the project, task counts, ready tickets, open board items, and the last
 drive. Every command runs `scripts/control.py` and posts its reply in the channel. Only
 `DISCORD_OWNER_ID` can use them. A bot installed before these commands existed needs reinstalling
@@ -464,8 +468,10 @@ or a risk, gate, or stale-body decline after a new push) makes it print `pick: m
 that pass retries the merge before it goes on. Before its first pass the loop runs any
 due discovery scanners once, in one `manage discover` session; a loop of another project of the
 same repo that already holds the repo's discovery lock makes it skip them. The loop also ends before its next pass when an interactive session is waiting for
-the manager lock (`lock.sh acquire --wait`), without restarting for an answer queued meanwhile; that
-answer waits for the next start. A pass does the active milestone's next step, so a drive
+the manager lock (`lock.sh acquire --wait`). It then releases its locks and leaves a drive request,
+so the drive, with any answer queued meanwhile, resumes once that session releases the lock. An
+answer that starts a loop while an interactive manager holds the project leaves a drive request the
+same way. A pass does the active milestone's next step, so a drive
 carries a milestone through design, planning, tickets, and the gates, filing its questions on the
 board. When the last milestone has closed and its retro has run, a `(milestone)` backlog item starts
 the next one: the pass writes its `MILESTONES.md` section and files its exit criteria for your
@@ -514,7 +520,10 @@ debugger, or retro runs), and `standard` and `high` rows and tickets. It lists e
 Needs you as Deferred (lean). A lean drive ends as drained, starting no session, when nothing a lean pass can do remains: no
 low-risk work, no `(standalone bug)`, `(standalone chore)`, or `(docs)` item in BACKLOG.md, no due
 discovery scanner (outside a drive loop), no answered board item, no open PR, no PR due a merge retry,
-and no untagged backlog item while the board has a free slot (manage.md, Lean).
+and no untagged backlog item while the board has a free slot (manage.md, Lean). A lean drive that stops for an interactive
+session waiting for the lock, or that the bot starts while an interactive manager holds the project,
+resumes lean: its drive request carries `lean=yes`, and the bot starts it with `--lean`. A full request (left by an answer or `/drive`) waiting at the same time wins, and the drive
+resumes in full.
 
 `bot/fake.py` runs the same sync loop in a terminal,
 with no Discord.
