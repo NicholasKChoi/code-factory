@@ -22,8 +22,8 @@
 #      log ends with the loop total.
 # Every session starts in run_claude, without the loop's lock descriptor: with --plugin-dir when
 # code-factory is not an installed plugin, --strict-mcp-config with an empty --mcp-config, every
-# other enabled plugin disabled and the agent-cap-guard.sh PreToolUse hook registered for the Agent
-# tool, both through one --settings value, and env CODE_FACTORY_DRIVE_PASS=1, CODE_FACTORY_DRIVE_STREAM (the stream file),
+# other enabled plugin disabled and the agent-cap-guard.sh and agent-foreground-guard.sh PreToolUse
+# hooks registered for the Agent tool, all through one --settings value, and env CODE_FACTORY_DRIVE_PASS=1, CODE_FACTORY_DRIVE_STREAM (the stream file),
 # CODE_FACTORY_DRIVE_CONTEXT_CAP (the cap, 0 when off), and ENABLE_CLAUDEAI_MCP_SERVERS=false. A
 # session whose init event still lists a plugin other than code-factory and builtins, or an MCP
 # server, gets an `issue:` line. Before each session the loop removes the cap marker <stream>.cap
@@ -244,8 +244,10 @@ mcp_args=(--strict-mcp-config --mcp-config '{"mcpServers":{}}')
 session_settings=$(python3 -c '
 import json, shlex, sys
 settings = json.loads(sys.argv[1] or "{}")
-guard = "bash " + shlex.quote(sys.argv[2] + "/scripts/agent-cap-guard.sh")
-settings["hooks"] = {"PreToolUse": [{"matcher": "Agent", "hooks": [{"type": "command", "command": guard}]}]}
+guards = ["bash " + shlex.quote(sys.argv[2] + "/scripts/" + name)
+          for name in ("agent-cap-guard.sh", "agent-foreground-guard.sh")]
+settings["hooks"] = {"PreToolUse": [{"matcher": "Agent",
+                                     "hooks": [{"type": "command", "command": g} for g in guards]}]}
 print(json.dumps(settings))
 ' "${settings_args[1]:-}" "$plugin_root")
 driver_args=$(python3 -c 'import json, sys; print(json.dumps(sys.argv[1:]))' "${plugin_args[@]}" \

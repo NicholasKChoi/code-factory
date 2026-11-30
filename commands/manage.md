@@ -221,7 +221,8 @@ In a drive pass (`CODE_FACTORY_DRIVE_PASS=1`), `claude -p` ends the session when
 turn, and kills an agent still running in the background about 10 minutes later, losing its work. So
 in a drive pass no agent is launched in the background: launch every agent in the foreground, and
 launch agents that may run in parallel together in one message, which returns when all of them have
-returned. A gate or task that becomes ready while such a group runs waits for the next group. The
+returned. A `drive-loop.sh` session denies an `Agent` launch whose `run_in_background` is not false,
+so set it false on every launch. A gate or task that becomes ready while such a group runs waits for the next group. The
 ticket stage is the exception to launching parallel agents together: its agents launch in the
 same-file order `pipelines/standalone.md` and `pipelines/docs.md` state, each group holding the items
 that order lets start at that point. Never end the pass's turn while an agent is still running.

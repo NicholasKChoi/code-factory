@@ -983,8 +983,9 @@ PLUGIN_LIST_CASES = [
 
 
 def session_hooks():
-    guard = os.path.join(PLUGIN_ROOT, "scripts", "agent-cap-guard.sh")
-    return {"PreToolUse": [{"matcher": "Agent", "hooks": [{"type": "command", "command": "bash " + guard}]}]}
+    guards = ["bash " + os.path.join(PLUGIN_ROOT, "scripts", name)
+              for name in ("agent-cap-guard.sh", "agent-foreground-guard.sh")]
+    return {"PreToolUse": [{"matcher": "Agent", "hooks": [{"type": "command", "command": g} for g in guards]}]}
 
 
 def without_hook(argv):

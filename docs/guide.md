@@ -492,7 +492,7 @@ is not installed, so no wrapper is needed. A failed pass stops the loop and is l
 `reports/drive-<time>.md`, which records each pass's cost, its context peak, and a `cap:` line for a
 pass that ended at the cap, then the loop total; a driver pass adds an `agent:` line per agent
 session before its pass line. A pass runs its agents
-in the foreground; a pass that still ends with an agent running in the background (which `claude -p`
+in the foreground, and its session denies an agent launch that is not explicitly foreground; a pass that still ends with an agent running in the background (which `claude -p`
 kills about 10 minutes after the pass ends) gets an `issue:` line with the unfinished count and the
 agents' descriptions, and when the pass otherwise succeeded the loop runs the next pass at once,
 within its pass cap. You can also start it by
