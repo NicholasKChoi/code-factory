@@ -152,6 +152,11 @@ class SpecLintTest(ScratchCase):
                 self.assertEqual(out.count("warning: review-only"), 1, out)
                 self.assertIn(f"T-001-title.md:{self.criterion_line(text)}: warning: review-only", out)
 
+    def test_review_only_message_says_data_in_a_source_file_is_runnable(self):
+        out = self.lint(criteria="- [ ] the list covers every real-world entry; checked by review")[1]
+        self.assertIn("data held in a source file (a list, a table, a set) is runnable and needs a test", out)
+        self.assertIn("Scope fix the set's size and boundary cases", out)
+
     def test_review_mention_without_review_proof_does_not_warn(self):
         for text in ("the report records a mutation and review rejects a missing record",
                      "`test_x` fails when the flag is set; review is not involved"):

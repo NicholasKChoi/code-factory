@@ -45,7 +45,10 @@ judge under the item it names.
    can execute) is met by a test, the build, the typecheck, or lint; one that only a reviewer reading
    the diff can meet is a gap at every risk, and a claim that such code is absent is rewritten as the
    behavior a test sees when it is present. A criterion on text no test can run (a prompt, a doc, a
-   template, a prose-only Bug's prose) may be reviewer-confirmed. Flag vague ones and propose a
+   template, a prose-only Bug's prose) may be reviewer-confirmed. Data held in a source file (a
+   list, a table, a set) is runnable: a test that loads it proves it, and a criterion claiming such
+   a set is complete ("covers every X") without Scope fixing the set's size and boundary cases is a
+   gap. Flag vague ones and propose a
    rewrite. Each search, diff, or test criterion holds in the
    end state Scope requires; one that forbids what Scope adds or keeps is a gap. A search criterion
    over code, including one that asserts code is removed, is a gap: removal is proven by a test or

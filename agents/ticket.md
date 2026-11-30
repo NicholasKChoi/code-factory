@@ -140,7 +140,10 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
     execute) is proven by a test, the build, the typecheck, or lint, never by a reviewer reading the
     diff. A claim that such code is absent becomes the behavior that would differ if it were present,
     with a test that fails then. A criterion on text no test can run (an agent, command, or pipeline
-    prompt, a doc, a template, a prose-only Bug's prose) keeps its review-checked form: a prose-only
+    prompt, a doc, a template, a prose-only Bug's prose) keeps its review-checked form. Data held in
+    a source file (a list, a table, a set) is runnable, so a test that loads it proves it; a
+    criterion claiming such a set is complete ("covers every X") has Scope fix the set's size and
+    boundary cases so a test can assert them. A prose-only
     Bug takes the input-scenario criterion of the Explore bullet, and a Docs ticket names each claim
     review reads against the code. The carve-out does not cover logic the "Logic a reviewer would
     have to check by eye" bullet moves into a script on a `high` ticket.
