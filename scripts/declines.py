@@ -10,6 +10,9 @@ latest(project, pr) -> Decline(cls, head) or None
   hex digits of a ` head <hex>` that ends the right-stripped line, else None; hex elsewhere in the
   line (`head moved from <a> to <b>`) never counts.
 
+seen(project, pr) -> whether any run log line is a decline or `resolved:` line for the PR (the
+  lines `latest` reads), so False means Auto-merge never considered it.
+
 carried_head(text) -> the head a line ending in `text` would carry, or None (the rule above).
 
 prints(latest, cls, head) -> whether a new decline of `cls` (head: hex or None) is logged.
@@ -59,6 +62,16 @@ def latest(project, pr):
                     cls = tokens[0] if tokens and tokens[0] in CLASSES else ""
                     found = Decline(cls, carried_head(line))
     return found
+
+
+def seen(project, pr):
+    line = re.compile(r"needs-you: #%s not auto-merged:|resolved: PR #%s \S+ \((merged|closed)\)"
+                      % (re.escape(pr), re.escape(pr)))
+    for path in glob.glob(os.path.join(project, "reports", "run-*.md")):
+        with open(path, errors="replace") as f:
+            if any(line.search(text) for text in f):
+                return True
+    return False
 
 
 def same_commit(a, b):

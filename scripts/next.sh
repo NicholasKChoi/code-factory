@@ -16,14 +16,16 @@
 # `continue` means none of these rules matched: the pass goes on with step 2 from "No active
 # milestone". A `milestone` record whose step is not a stage 0-4 name is stale and ignored; the
 # reason says so.
-# `merge` (forced: no; plain and lean) comes after the standalone (plain) or low-risk (lean) `run`
-# picks and before every later pick (lean's pass-for `run`, `drained`, the blocked milestone's
-# pick, `wait`, `continue`), which it names on `then:`. Its candidates are TASK-GRAPH.md rows with
+# `merge` (forced: no; plain and lean) comes after the forced standalone (plain) or low-risk (lean)
+# `run` picks (a tagged item, a re-specced row) and before every later pick (the unforced `run` for
+# a row in a gate status, lean's pass-for `run`, `drained`, the blocked milestone's pick, `wait`,
+# `continue`), which it names on `then:`. Its candidates are TASK-GRAPH.md rows with
 # milestone `none`, status `in_review` or `awaiting_merge`, and a `pr` cell that is a positive
 # integer. One fires when declines.py `fires` holds for the PR's latest decline line in
 # reports/run-*.md and its recorded head, `checkpoint.json` `openPRs.<pr>.headSha` (none when
 # `openPRs` or the entry is not an object, or `headSha` is not a string of 7 to 40 lowercase hex
-# digits). Only when one fires is REPO.md read: no file, no column-0 `autoMerge:` frontmatter line,
+# digits), or when no run log holds a decline or `resolved:` line for the PR at all (declines.py
+# `seen`): a PR Auto-merge never considered, named `#<pr> unconsidered`. Only when one fires is REPO.md read: no file, no column-0 `autoMerge:` frontmatter line,
 # no indented `maxMergeRisk:` under it, or an empty or `""` value turns the rule off; `low`,
 # `medium`, or `high` (one pair of quotes allowed, a ` #` comment dropped) turns it on; `why:` names
 # each firing PR and its decline class.
@@ -239,7 +241,9 @@ elif "debug" in items:
 if due_rc == "0":
     out("discover", "discovery due: %s" % " ".join(due.split()), True)
 
-# 5. Standalone work: tagged backlog items, or standalone rows a gate can take.
+# 5. Standalone work: tagged backlog items, or standalone rows a gate can take (the latter picked
+# after the merge rule computes, below, so a firing merge candidate comes first).
+ready_why = None
 tagged = [t for t in items if t in ("standalone bug", "standalone chore", "docs")]
 if tagged:
     out("run", "%d tagged standalone/docs item(s) in BACKLOG.md" % len(tagged), True)
@@ -268,8 +272,8 @@ if "status" in cols and "milestone" in cols:
         out("run", "re-specced row(s) awaiting spec-gate: %s" % ", ".join(regate), True)
     ready = [r[0] for r in standalone if r[st] in ELIGIBLE]
     if ready:
-        out("run", "%s row(s) in a gate status: %s"
-            % ("low-risk" if lean else "standalone", ", ".join(ready)), False)
+        ready_why = "%s row(s) in a gate status: %s" % ("low-risk" if lean else "standalone",
+                                                         ", ".join(ready))
 
 
 def recorded_head(pr):
@@ -314,6 +318,8 @@ if "status" in cols and "milestone" in cols and "pr" in cols:
             last = declines.latest(project, r[pc])
             if declines.fires(last, recorded_head(r[pc])):
                 retry.append("#%s %s" % (r[pc], last.cls))
+            elif last is None and not declines.seen(project, r[pc]):
+                retry.append("#%s unconsidered" % r[pc])
 if retry and not max_merge_risk():
     retry = []
 
@@ -325,6 +331,8 @@ def rest(pick, why):
     out(pick, why, False)
 
 
+if ready_why:
+    rest("run", ready_why)
 moving = movers()
 if lean and moving:
     rest("run", "lean: no low-risk work; pass for %s" % "; ".join(moving))

@@ -553,6 +553,10 @@ class MergePickTest(ScratchCase):
             ("retryable with openPRs not an object", self.declined("checks-pending x"), "in_review", ["232"]),
             ("retryable with a malformed entry", self.declined("merge-failed x"), "in_review", {"232": "x"}),
             ("retryable with a bad headSha", self.declined("stack x"), "in_review", {"232": {"headSha": 7}}),
+            ("no decline line", None, "in_review", {"232": {"headSha": B}}),
+            ("no decline line, no checkpoint", None, "in_review", None),
+            ("no decline line, awaiting_merge row", None, "awaiting_merge", None),
+            ("only another PR's decline", self.declined("checks-failed x", pr="2320"), "in_review", None),
         ]
         for name, line, status, heads in rows:
             with self.subTest(name):
@@ -583,8 +587,8 @@ class MergePickTest(ScratchCase):
             ("checks-failed", self.declined("checks-failed x head " + A), {}, {"232": {"headSha": B}}),
             ("no-head", self.declined("no-head x head " + A), {}, {"232": {"headSha": B}}),
             ("unreadable class", self.declined("flaky x head " + A), {}, {"232": {"headSha": B}}),
-            ("no decline line", None, {}, {"232": {"headSha": B}}),
-            ("another PR's decline", self.declined("checks-pending x", pr="2320"), {}, None),
+            ("another PR's decline", [self.declined("checks-failed x"), self.declined("checks-pending x", pr="2320")],
+             {}, None),
             ("resolved merged", [self.declined("checks-pending x"), "resolved: PR #232 ENG-001 (merged)"], {}, None),
             ("resolved closed", [self.declined("stack x"), "resolved: PR #232 ENG-001 (closed)"], {}, None),
             ("later non-firing class", [self.declined("checks-pending x"), self.declined("checks-failed y")],
@@ -654,16 +658,13 @@ class MergePickTest(ScratchCase):
         def tagged():
             self.backlog("- (standalone chore) tidy\n")
 
-        def gate_row():
-            self.s.add_row(id="ENG-002", title="t", milestone="none", status="ready")
-
         def due():
             NextTest.scanner_on(self, "standalone")
 
         def live_milestone():
             self.checkpoint({"milestone": {"id": "M2", "step": "2 plan", "waiting": []}})
 
-        for name, setup, want in [("tagged item", tagged, ("run", "yes")), ("gate-eligible row", gate_row, ("run", "no")),
+        for name, setup, want in [("tagged item", tagged, ("run", "yes")),
                                   ("due scanner", due, ("discover", "yes")),
                                   ("live milestone record", live_milestone, ("milestone M2", "no"))]:
             with self.subTest(name):
@@ -677,6 +678,26 @@ class MergePickTest(ScratchCase):
                 got = self.pick()
                 self.assertEqual((got["pick"], got["forced"]), want, got)
                 self.assertNotIn("then", got)
+
+    def test_merge_comes_before_a_gate_status_run(self):
+        # A ready row waiting on the very PRs a merge would land must not starve the merge.
+        self.candidate(self.declined("checks-pending x"))
+        self.s.add_row(id="ENG-002", title="t", milestone="none", status="spec_ready")
+        got = self.pick()
+        self.assert_merge(got, "232")
+        self.assertEqual(got["then"], "run")
+        self.risk("")
+        off = self.pick()
+        self.assertEqual((off["pick"], off["forced"]), ("run", "no"), off)
+        self.assertNotIn("then", off)
+
+    def test_unconsidered_pr_is_named_and_stops_firing_once_declined_final(self):
+        self.candidate(None, heads={"232": {"headSha": B}})
+        got = self.pick()
+        self.assert_merge(got, "232")
+        self.assertIn("#232 unconsidered", got["why"])
+        self.log(self.declined("risk high > medium head " + B))
+        self.assertEqual(self.pick()["pick"], "continue")
 
     def test_then_is_the_pick_with_the_rule_off(self):
         def blocked(extra=None):

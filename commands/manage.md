@@ -1109,10 +1109,13 @@ pipeline has any.
    - With `autoMerge.maxMergeRisk` set, a standalone row (`milestone=none`) `in_review` or
      `awaiting_merge` whose PR's latest decline line (Auto-merge, Decline line) can change on a
      retry: `checks-pending`, `merge-failed`, or `stack`, or `risk`, `gate`, or `stale-body`
-     carrying a head that is not the recorded `openPRs.<PR>.headSha` (`scripts/next.sh` header):
-     `merge` (Mode: `merge`), `forced: no`, `why:` naming each such PR. It comes after the rules
-     above and before every pick the script makes after them (the blocked milestone's pick, `wait`,
-     `continue`, and lean's pass-for `run` and `drained`), and the script prints a fourth line,
+     carrying a head that is not the recorded `openPRs.<PR>.headSha`, or whose PR no run log names
+     in a decline or `resolved:` line at all (`unconsidered`: a pass ended before Auto-merge judged
+     it) (`scripts/next.sh` header): `merge` (Mode: `merge`), `forced: no`, `why:` naming each such
+     PR. It comes after the forced `run` picks above (a tagged item, a re-specced row) and before
+     every other pick the script makes (the `run` for a row in a gate-eligible status, the blocked
+     milestone's pick, `wait`, `continue`, and lean's pass-for `run` and `drained`), so ready rows
+     waiting on unmerged PRs never starve the merge that frees them; the script prints a fourth line,
      `then: <pick>`, the pick the same state gives without this rule. Mode `merge` goes on with it.
    - No active milestone: take no lock, say so, point the owner at `/code-factory:manage <new slug>` or
      adding a milestone to `MILESTONES.md`, and stop. A `next` that took its `next` lock for an
