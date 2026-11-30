@@ -283,7 +283,7 @@ async def take_request(project, covered):
     # Renamed before the read: a request replaced by name after a read would be removed unread.
     # A leftover is renamed to this pid's name too, so two bots recovering it cannot both read it.
     taken = f"{path}.{os.getpid()}{TAKEN}"
-    texts = [*(recover(leftover, taken) for leftover in dead), take(path, taken)]
+    texts = [take(path, taken), *(recover(leftover, taken) for leftover in dead)]
     texts = [t for t in texts if t is not None]
     if not texts:
         return
