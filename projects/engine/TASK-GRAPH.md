@@ -49,3 +49,4 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-203 | Lint sibling-overlap matches real files only | none | none | | standard | | | eng-203-lint-sibling-overlap-path-matching | e5136e57be4a99b4e15a3a06d1ba5009856feacb | in_review | 1 | 274 | tickets/ENG-203-lint-sibling-overlap-path-matching.md |
 | ENG-204 | Mutation items stays quiet on nested repo dirs | none | none | | standard | | | | | needs_spec | | | tickets/ENG-204-mutation-items-nested-repo-stderr.md |
 | ENG-205 | ticket-lint review-only: data in a source file is runnable | none | none | | standard | ENG-203,ENG-179,ENG-196 | | | | spec_ready | | | tickets/ENG-205-review-only-data-is-runnable.md |
+| ENG-206 | Bump GitHub Actions to Node 24 releases | none | none | | low | ENG-177,ENG-197 | | | | spec_ready | | | tickets/ENG-206-ci-node24-actions.md |
