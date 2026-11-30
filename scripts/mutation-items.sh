@@ -2,7 +2,14 @@
 # Lists the test items a work tree adds or changes against a base, so the implementer's mutation record
 # can hold one row per item and review can check the record against the same list.
 # Usage: mutation-items.sh <checkout> <base>
-# Output: one line per item, `file:line kind text`, in diff order then untracked files, lines ascending.
+# Output: first an `at <sha> <hash>` line, then one line per item, `file:line kind text`, in diff order
+#   then untracked files, lines ascending.
+#   sha    HEAD of the work tree
+#   hash   16 hex digits over the final state of every test file that differs from the merge-base:
+#          the sorted (path, content) pairs, a deleted file as its path with a deletion marker. It does
+#          not depend on whether that state is committed, staged, or loose, and a non-test file never
+#          changes it, so a record built from an earlier run is stale when the hash differs. A
+#          directory (a submodule, a directory symlink) counts as its HEAD, link target, or a marker.
 #   file   path from the work tree's top level
 #   line   new-side line number
 #   kind   test | row | assertion
@@ -15,9 +22,10 @@
 # A line the diff only moves or re-indents is not an item: an added line whose trimmed text equals a
 # removed line of the same file is dropped, one removed line pairing with one added line at most.
 # A line inside a Python triple-quoted string or a JS/TS template literal is not an item.
-# Prints nothing and exits 0 when the diff adds no item.
+# Prints only the `at` line and exits 0 when the diff adds no item.
 # Exits: 0 success; 1 <checkout> is not a git work tree, <base> does not resolve, <base> and HEAD have no
-# merge-base, or a git command failed (nothing on stdout); 2 usage, including an empty argument.
+# merge-base, a git command failed, or a changed regular test file cannot be read (nothing on stdout);
+# 2 usage, including an empty argument.
 set -euo pipefail
 
 [[ $# -eq 2 && -n $1 && -n $2 ]] || { echo "usage: mutation-items.sh <checkout> <base>" >&2; exit 2; }
@@ -27,6 +35,7 @@ sha=$(git -C "$top" rev-parse --verify --quiet --end-of-options "$2^{commit}") |
 sha=$(git -C "$top" merge-base "$sha" HEAD) || { echo "mutation-items.sh: no merge-base of $2 and HEAD" >&2; exit 1; }
 
 exec python3 -I - "$top" "$sha" <<'PY'
+import hashlib
 import os
 import re
 import subprocess
@@ -192,6 +201,43 @@ for path in untracked:
     except OSError:
         sys.stderr.write("mutation-items.sh: skipped %s: unreadable\n" % path)
 
+
+
+def directory_state(full):
+    if os.path.islink(full):
+        return "symlink " + os.readlink(full)
+    # An uninitialized submodule dir is not its own top level, and rev-parse there would report the
+    # outer repo's HEAD, which moves on every commit.
+    done = subprocess.run(["git", "-C", full, "rev-parse", "--show-toplevel", "HEAD"], capture_output=True)
+    lines = done.stdout.decode("utf-8", "replace").split()
+    if done.returncode == 0 and len(lines) == 2 and os.path.realpath(lines[0]) == os.path.realpath(full):
+        return "repo " + lines[1]
+    return "directory"
+
+
+def state_hash(paths):
+    digest = hashlib.sha256()
+    for path in sorted({p.rstrip("/") for p in paths if language(p) is not None}):
+        full = os.path.join(top, path)
+        if os.path.isdir(full):
+            digest.update(path.encode() + b"\0" + directory_state(full).encode() + b"\n")
+            continue
+        try:
+            with open(os.path.join(top, path), "rb") as f:
+                body = hashlib.sha256(f.read()).hexdigest()
+        except FileNotFoundError:
+            body = "deleted"
+        except OSError:
+            sys.stderr.write("mutation-items.sh: cannot read %s\n" % path)
+            sys.exit(1)
+        digest.update(path.encode() + b"\0" + body.encode() + b"\n")
+    return digest.hexdigest()[:16]
+
+
+changed = [p for p in git("diff", "--name-only", "-z", "--no-color", "--no-ext-diff", "--no-renames",
+                          base).split("\0") if p]
+at_line = "at %s %s" % (git("rev-parse", "HEAD").strip(), state_hash(changed + untracked))
+
 out = []
 for path, (removed, added) in changes.items():
     lang = language(path)
@@ -208,6 +254,5 @@ for path, (removed, added) in changes.items():
     for number, text in unpaired(removed, added):
         if number in kinds:
             out.append("%s:%d %s %s" % (path, number, kinds[number], text))
-if out:
-    print("\n".join(out))
+print("\n".join([at_line] + out))
 PY

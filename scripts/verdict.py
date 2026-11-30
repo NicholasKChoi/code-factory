@@ -41,6 +41,10 @@ one item, "gaps" = a Spec gaps section with at least one item):
     section.
   ticket: WRITTEN needs `ticket`, `risk` (low|standard|high), `questions` (non-negative integer).
   implementer, docs: needs_review needs `tip`; every other word needs `reason`.
+  implementer only: a needs_review report's `## Mutation checks` section may hold a markdown table; the
+    last cell of each data row (not the header, the `|---|` separator, or a row outside that section) is
+    not empty and not `none` or `gap` (case-insensitive, trimmed, a trailing period ignored; `n/a` and
+    text such as `gap: reason` pass). A section with no table is not checked. The reason names the row.
   review: APPROVE, REQUEST_CHANGES, NEEDS_SPEC need `tip`. REQUEST_CHANGES needs fixes and
     `text-only` (yes|no): yes = every not-done fix contains `(text)`, no = at least one not-done fix
     does not. `text-only` only with REQUEST_CHANGES. NEEDS_SPEC needs gaps.
@@ -86,6 +90,8 @@ REPEATABLE = {"pr", "fail"}
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 KEY_LINE = re.compile(r"^([a-z][a-z-]*): (.*)$")
 FIX_START = re.compile(r"^- \[([ x])\] ")
+TABLE_CELL_SPLIT = re.compile(r"(?<!\\)\|")
+SEPARATOR_CELL = re.compile(r"^:?-+:?$")
 CRITERION = re.compile(r"^criterion: (?:([1-9][0-9]*)|new): (.*)$")
 GROUP = re.compile(r"^### (\S+)\s*$")
 FAIL_VALUE = re.compile(r"^(\S+) (stale-test|impl-defect|spec-gap|environmental)$")
@@ -120,6 +126,7 @@ class Verdict:
     pairs: list = field(default_factory=list)
     has_gaps_section: bool = False
     groups: dict = field(default_factory=dict)
+    mutation_rows: list = field(default_factory=list)
 
 
 def fence_map(lines):
@@ -228,6 +235,21 @@ def gaps_summary(gaps):
     return f"{len(gaps)} owner={owner} mechanical={mech}"
 
 
+def table_cells(line):
+    inner = line.strip()[1:]
+    if inner.endswith("|"):
+        inner = inner[:-1]
+    return [c.strip() for c in TABLE_CELL_SPLIT.split(inner)]
+
+
+def parse_mutation_rows(lines, fenced):
+    """[(row text, last cell)] of every data row of the markdown tables in a section body."""
+    rows = [table_cells(l) if not f and l.strip().startswith("|") else None for l, f in zip(lines, fenced)]
+    separators = [r is not None and all(SEPARATOR_CELL.match(c) for c in r) for r in rows]
+    return [(lines[i].strip(), r[-1]) for i, r in enumerate(rows)
+            if r is not None and not separators[i] and not (i + 1 < len(rows) and separators[i + 1])]
+
+
 def parse_text(text, agent):
     if agent not in WORDS:
         raise ValueError(f"unknown agent: {agent}")
@@ -290,7 +312,13 @@ def parse_text(text, agent):
         start, end = sections["## Spec gaps"]
         gaps = parse_gaps(lines[start:end], fenced[start:end])
 
-    v = Verdict(word, keys, lists, fixes, gaps, pairs, "## Spec gaps" in sections, groups)
+    mutation_rows = []
+    for n, (i, h) in enumerate(before):
+        if h == "## Mutation checks":
+            end = before[n + 1][0] if n + 1 < len(before) else vi
+            mutation_rows += parse_mutation_rows(lines[i + 1:end], fenced[i + 1:end])
+
+    v = Verdict(word, keys, lists, fixes, gaps, pairs, "## Spec gaps" in sections, groups, mutation_rows)
     check_rules(v, agent)
     return v
 
@@ -337,6 +365,10 @@ def rule_ticket(v):
 def rule_implementer(v, agent="implementer"):
     if v.word == "needs_review":
         need("tip" in v.keys, f"{agent}: needs_review requires key tip")
+        if agent == "implementer":
+            for row, cell in v.mutation_rows:
+                need(cell.rstrip(".").lower() not in ("", "none", "gap"),
+                     f"{agent}: Mutation checks row has an empty, none, or gap failing-line cell: {row}")
     else:
         need("reason" in v.keys, f"{agent}: {v.word} requires key reason")
 
