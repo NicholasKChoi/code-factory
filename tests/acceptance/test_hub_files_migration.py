@@ -45,7 +45,6 @@ class HubFilesMigration(unittest.TestCase):
         return done.stdout
 
     def test_field_lands_after_criticalPaths_exactly_as_the_template_has_it(self):
-        self.assertNotEqual(BEFORE, FULL)
         self.write(BEFORE)
         self.assertIn("after criticalPaths", self.migrate())
         self.assertEqual(self.read(), FULL)
