@@ -22,6 +22,8 @@ jobs:
           for f in scripts/*.sh migrations/*.sh; do bash -n "$f" || exit 1; done
           shellcheck -S warning scripts/*.sh migrations/*.sh
           python3 -m py_compile bot/*.py scripts/*.py tests/acceptance/*.py
+      - name: Migration numbers
+        run: bash scripts/migration-check.sh
       - name: Install bot dependencies
         run: python3 -m pip install -r bot/requirements.txt
       - name: Unit tests
