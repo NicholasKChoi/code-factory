@@ -72,3 +72,17 @@ none
 - Underspecified: "existing tests keep their assertions" missed the literal `stateVersion: 12` pin in `tests/acceptance/test_pass_driver_migration.py`, and the `hubFiles` syntax and parser were unstated.
 - Changed: Scope states the `hubFiles: []` syntax (as `criticalPaths`) and reuse of a generalized `read_critical_paths`; the stateVersion pin becomes the highest-migration rule; criteria for `hubFiles` parsing, the pin, and `test_allow_coverage.py` added.
 - No branch work exists yet.
+
+## Rework 1 - 2026-11-29 (review)
+
+Source: reports/ENG-199-review-6.md; passed tips: none; bounced tip: 0355f78e1b117b327897b2c1db7cf8a6176f5c62
+
+### Findings
+
+- docs/guide.md:146 wording; test_hub_files_migration.py:56 and test_ticket_deps.py:78 lack failing mutation or base-run records.
+
+### Required fixes
+
+- [ ] docs/guide.md:146 - (text) Replace the `SA` row's middle cell with exactly: "`pipelines/standalone.md` and `pipelines/docs.md`: `agents/ticket.md` writes the ticket; the manager then runs `ticket-deps.py`, which adds to its `Depends on` every row not `integrated`, `superseded`, or `discarded` (ticket Scope, or the open PR's files) that shares a file with it, except `REPO.md` `hubFiles`, whose conflicts are left to the rebase agent; the row's `dependsOn` is that field". Leave the tools column as it is.
+- [ ] tests/acceptance/test_hub_files_migration.py:56 - In the `mutate-ENG-199` scratch, change `migrations/013-hub-files.sh:53` to `lines[end:end] = ["hubFiles: none\n"] + FIELD[1:]` and record the failure at hub:56 (line 2 changes from `hubFiles: []` to `hubFiles: none`). Restate every `hub:` row of the Mutation checks table at the current line numbers (44, 49, 50, 54-57, 63, 65, 70, 74, 78, 82, 85, 86, 91, 92), each with a failing `file:line` on its own item.
+- [ ] tests/acceptance/test_ticket_deps.py:78 - Run `test_a_row_whose_ticket_scope_shares_a_file_is_added` at base `bb628173` (the branch's test file copied into a scratch) and record the result. Add the base-behavior mutation: `scripts/ticket-deps.py` `main` (line 84) returns 0 at once, leaving the ticket untouched. Record that it fails at td:78 (field `ENG-1` before, `none` after).

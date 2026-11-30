@@ -55,3 +55,15 @@ none
 - Underspecified: how the risk-change handoff wins over the `--graph` Risk lint error in `on_ticket`, and which lint stdout lines count as warnings to log.
 - Changed: the report-vs-row risk check runs before the lint and skips it on a mismatch (criteria 3 and 4); only `: warning: ` stdout lines of a clean exit are logged, asserted in the pass log for both calls (criterion 5).
 - No branch work exists yet.
+
+## Rework 1 - 2026-11-29 (review)
+
+Source: reports/ENG-201-review-6.md; passed tips: none; bounced tip: 4057bf95b51e692712fc1e08881aa7fe74e2fac0
+
+### Findings
+
+- tests/acceptance/test_run_pass.py:835,853,874,890: four added tests repeat the same three-line re-spec setup with no helper.
+
+### Required fixes
+
+- [ ] tests/acceptance/test_run_pass.py:835 - Add a `FakePluginCase` helper (e.g. `respec_written(self, risk="standard", **ticket)`: `self.row(status="draft")`, then `self.ticket(**ticket)` when given, then `self.reply("spec-gate", needs_spec("x [mechanical]"))` and `self.reply("ticket", WRITTEN.format(risk=risk))`). Use it in the four tests at 835, 853, 874, and 890 in place of their repeated setup, and keep every assertion. Then re-run `mutation-items.sh` and refresh the Mutation checks rows and `at` hash for the moved items.

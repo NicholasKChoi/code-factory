@@ -49,3 +49,40 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-11-29 (review)
+
+Source: reports/ENG-200-review-4.md; bounced tip: b7ee53a546772348649fe8ca7f3b813a02c33d33
+
+### Findings
+
+- scripts/ticket-lint.py:8-9 header says every exit 2 prints one stderr line; no-path prints the help text.
+- tests/acceptance/test_ticket_lint_args.py:32-35,60,64,65: assertions with no recorded failing break; :35 cannot fail alone.
+
+### Required fixes
+
+
+- [x] scripts/ticket-lint.py:8 - (text) Replace the header text from "Exit 2 is usage:" through "no lint output." (lines 8-9) with exactly:
+  "Exit 2 is usage. With no path it prints this help to stderr. A flag without its value, or a
+  ticket path or --graph, --invariants, or --repo-md value that is not a readable UTF-8 file (a ticket
+  path may also be a directory), prints one stderr line and no lint output."
+- [x] tests/acceptance/test_ticket_lint_args.py:32 - Record a failing break on :32. Per-path check inside the lint loop instead of before it (drop `("path", p)` from `checks`, and return 2 in the loop on `unreadable(p, True)` before `lint(p)`). `test_one_bad_argument_lints_nothing` stdout goes from empty to the bad file's section errors.
+- [x] tests/acceptance/test_ticket_lint_args.py:33 - Record a failing break on :33. Print a second stderr line in the reject path (ticket-lint.py:566); the line count goes from 1 to 2.
+- [x] tests/acceptance/test_ticket_lint_args.py:34 - Record a failing break on :34. Drop `{arg}` from the `unreadable` messages (ticket-lint.py:531,533); stderr no longer names the path.
+- [x] tests/acceptance/test_ticket_lint_args.py:60 - Record a failing break on :60. Make `unreadable` reject every non-directory path; `lint(self.ok)` goes from exit 0 to 2.
+- [x] tests/acceptance/test_ticket_lint_args.py:64 - Record a failing break on :64. Make `unreadable` reject a readable file with no `## ` heading; `notes.md` goes from exit 1 to 2.
+- [x] tests/acceptance/test_ticket_lint_args.py:65 - Record a failing break on :65. Send `Report` output to stderr; the exit stays 1 and stdout loses `: section:`.
+- [x] tests/acceptance/test_ticket_lint_args.py:35 - Delete `self.assertNotIn("Traceback", done.stderr)`. It cannot fail on its own: an uncaught traceback fails :31 (exit 1), and a printed one fails :33 (three or more lines).
+
+
+## Rework 2 - 2026-11-29 (review)
+
+Source: reports/ENG-200-review-6.md; passed tips: none; bounced tip: 989f0f42dd2cfcfcd9ba4c0b89216bae5684a76e
+
+### Findings
+
+- tests/acceptance/test_ticket_lint_args.py:46-47: the `--spec` subTest of `test_flag_without_value` has no break on record that fails it.
+
+### Required fixes
+
+- [ ] tests/acceptance/test_ticket_lint_args.py:47 - Record a failing break for the `--spec` subTest row of `test_flag_without_value`, replacing the "covered by the :48 break" claim (that break still rejects `ok --spec`). Break: change scripts/ticket-lint.py:549 `if i + n >= len(argv):` to `if n == 1 and i + n >= len(argv):`. `ok --spec` then goes from exit 2 to exit 0, and :31 fails (`0 != 2`) in the `flag=--spec` subTest.
