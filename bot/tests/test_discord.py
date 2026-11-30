@@ -1087,15 +1087,16 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(self.started(), [os.path.dirname(bad), os.path.dirname(good)])
                 self.assertTrue(os.path.lexists(path))
 
-    async def test_a_request_that_cannot_be_read_leaves_the_leftovers_for_a_later_sweep(self):
+    async def test_a_request_that_cannot_be_read_stays_at_its_path_and_the_leftovers_are_still_taken(self):
         b = self.board("unreadable-request")
         self.leftover(b, self.dead_pid(), LEAN_REQUEST)
-        self.request(b)
-        os.chmod(intake.drive_request_path(os.path.dirname(b)), 0)
+        path = self.request(b)
+        os.chmod(path, 0)
         self.starts.clear()
         await self.run_loop([b], sweeps=2)
         await self.stop_loop()
         self.assertEqual([s[2] for s in self.starts], [("--from-answer", "--lean")])
+        self.assertEqual(self.request_files(b), [os.path.basename(path)])
 
     async def test_concurrent_recoveries_of_one_leftover_start_one_drive(self):
         b = self.board("race")

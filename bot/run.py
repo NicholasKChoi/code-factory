@@ -21,7 +21,6 @@ died left under that name is taken again on a later sweep.
 scripts/question-bot.sh runs it in the background.
 """
 import asyncio
-import contextlib
 import hashlib
 import json
 import logging
@@ -237,7 +236,8 @@ def leftovers(path):
 
 
 def take(path, taken):
-    """Renames the request at path to taken, then reads and removes it; None when it is gone."""
+    """Renames the request at path to taken, then reads and removes it; None when it is gone. One
+    that cannot be read is put back at path, unless a file is there now, and the error raised."""
     try:
         os.rename(path, taken)
         with open(taken, errors="replace") as f:
@@ -245,11 +245,19 @@ def take(path, taken):
         os.remove(taken)
     except FileNotFoundError:  # taken by another sweep or bot first
         return None
+    except OSError:
+        # Not os.rename, which would replace a request that landed at path meanwhile.
+        try:
+            os.link(taken, path)
+            os.remove(taken)
+        except OSError:
+            log.exception("drive request not put back at %s; it stays at %s", path, taken)
+        raise
     return text
 
 
 def recover(leftover, taken):
-    """Takes a leftover as take does; one that cannot be read is logged, put back, and skipped."""
+    """Takes a leftover as take does; one that cannot be read is logged and skipped."""
     if not os.path.isfile(leftover):
         if os.path.lexists(leftover):
             log.error("drive request leftover is not a regular file: %s", leftover)
@@ -258,8 +266,6 @@ def recover(leftover, taken):
         text = take(leftover, taken)
     except OSError:
         log.exception("drive request leftover not read: %s", leftover)
-        with contextlib.suppress(OSError):
-            os.rename(taken, leftover)
         return None
     if text is not None:
         log.info("recovered drive request %s", leftover)
@@ -283,7 +289,12 @@ async def take_request(project, covered):
     # Renamed before the read: a request replaced by name after a read would be removed unread.
     # A leftover is renamed to this pid's name too, so two bots recovering it cannot both read it.
     taken = f"{path}.{os.getpid()}{TAKEN}"
-    texts = [take(path, taken), *(recover(leftover, taken) for leftover in dead)]
+    try:
+        texts = [take(path, taken)]
+    except OSError:
+        log.exception("drive request not read: %s", path)
+        texts = []
+    texts += [recover(leftover, taken) for leftover in dead]
     texts = [t for t in texts if t is not None]
     if not texts:
         return
