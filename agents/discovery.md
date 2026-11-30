@@ -27,6 +27,9 @@ report and counts as cut for the watermark rules below. Fewer, well-evidenced it
 ones; none is a fine result. Each item: a one-line title, the evidence (file and symbol, a run URL,
 an issue number, a source link), the recommended pipeline (`standalone bug`, `standalone chore`,
 `debug`, `milestone`, `docs`) and Priority, a confidence, and why it matters in one sentence.
+A `standalone chore` changes nothing the owner or a user sees (rendered output, copy, a message,
+owner-visible script output) and no pre-existing test assertion; a small new visible behavior is
+`milestone`, never `standalone chore`.
 
 Confidence says how sure you are that the item is real work and that its pipeline is right; the
 manager files `high` (and, per `REPO.md` `discovery.autoFile`, some `standard`) items without asking
@@ -77,7 +80,7 @@ with the file and the evidence; later runs only look at what is new.
   is not work (a question, a duplicate of another open issue, or work a merged ticket already did;
   name it and the reason in your report, and for done work say the issue can be closed). Title each
   item with `GitHub issue #<n>` so the backlog line names it. Recommend a pipeline per the triage
-  rules (manage.md Backlog intake); `milestone` for one that adds behavior or needs a design. When
+  rules (manage.md Backlog intake); `milestone` for one that adds visible behavior, however small, or needs a design. When
   the script exits non-zero, skip this check, say so with its message, and report the `issue`
   watermark unchanged. Otherwise the watermark you report is the highest open issue number when
   every listed issue was reported or named as not work; when `maxItems` or `askSlots` cuts listed issues, it is one

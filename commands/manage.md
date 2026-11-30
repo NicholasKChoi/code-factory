@@ -434,8 +434,10 @@ writes them) arrive tagged and uncommitted: commit them with the next state comm
 **Triage**: each untagged item gets one owner question,
 `A) standalone bug | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop`,
 with a recommendation: a bug when behavior the owner sees is wrong and the cause is plain, debug when the
-cause is unknown (above all a bug seen only in a deployed environment), a chore when no visible
-behavior changes, milestone when it adds behavior or needs a design, docs when only a doc is missing or wrong. A or B also recommends a
+cause is unknown (above all a bug seen only in a deployed environment), a chore only when nothing the
+owner or a user sees changes (rendered output, copy, a message, owner-visible script output) and no
+pre-existing test assertion changes, milestone when it adds visible behavior however small or needs a
+design, docs when only a doc is missing or wrong. A or B also recommends a
 Priority (ticket template). Intake (below) asks them. An answer A to E writes its tag at the start of
 the bullet (A or B adds `Priority: <p>` after it); F deletes the item. The item's pipeline then pulls
 it: standalone and docs at the next `run`, debug at the next `next`, milestone at its stages 0 and 2.
