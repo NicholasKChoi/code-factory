@@ -824,6 +824,13 @@ class FakePluginCase(RunPassCase):
         self.assertEqual(p.returncode, 10)
         self.assertTrue(self.state_clean())
 
+    def respec_written(self, risk="standard", **ticket):
+        self.row(status="draft")
+        if ticket:
+            self.ticket(risk=risk, **ticket)
+        self.reply("spec-gate", needs_spec("x [mechanical]"))
+        self.reply("ticket", WRITTEN.format(risk=risk))
+
     def graph_lint(self, tail=""):
         graph = os.path.join(self.s.project, "TASK-GRAPH.md")
         return self.fake_plugin("ticket-lint.py", "import os, sys\n"
@@ -834,9 +841,7 @@ class FakePluginCase(RunPassCase):
 
     def test_lint_after_ticket_gets_graph(self):
         script = self.graph_lint()
-        self.row(status="draft")
-        self.reply("spec-gate", needs_spec("x [mechanical]"))
-        self.reply("ticket", WRITTEN.format(risk="standard"))
+        self.respec_written()
         p = self.run_driver(script=script)
         self.assertEqual(p.returncode, 0, self.out + self.err)
         self.assertIn("re-specced; next pass gates it", self.err)
@@ -853,9 +858,7 @@ class FakePluginCase(RunPassCase):
     def test_warning_after_ticket_is_logged(self):
         script = self.graph_lint("print('t.md:9: warning: sibling-overlap: shares a.py with ENG-9')\n"
                                  "print('summary line without the marker')\n")
-        self.row(status="draft")
-        self.reply("spec-gate", needs_spec("x [mechanical]"))
-        self.reply("ticket", WRITTEN.format(risk="standard"))
+        self.respec_written()
         p = self.run_driver(script=script)
         self.assertEqual(p.returncode, 0, self.out + self.err)
         self.assertRegex(self.err, r"(?m) t\.md:9: warning: sibling-overlap: shares a\.py with ENG-9$")
@@ -872,10 +875,7 @@ class FakePluginCase(RunPassCase):
         self.assertSet("ENG-7", "rework")
 
     def test_ticket_risk_change_wins_over_lint_error(self):
-        self.row(status="draft")
-        self.ticket(risk="high", ttype="Bogus")
-        self.reply("spec-gate", needs_spec("x [mechanical]"))
-        self.reply("ticket", WRITTEN.format(risk="high"))
+        self.respec_written(risk="high", ttype="Bogus")
         lint = subprocess.run([sys.executable, os.path.join(PLUGIN_ROOT, "scripts", "ticket-lint.py"), "--graph",
                                os.path.join(self.s.project, "TASK-GRAPH.md"),
                                os.path.join(self.s.project, self.get()["ticket"])], capture_output=True, text=True)
@@ -888,10 +888,7 @@ class FakePluginCase(RunPassCase):
         self.assertRegex(lines[0], r"^h1 ENG-7 return ticket \S+ WRITTEN risk standard -> high$")
 
     def test_ticket_lint_error_with_matching_risk_hands_off(self):
-        self.row(status="draft")
-        self.ticket(ttype="Bogus")
-        self.reply("spec-gate", needs_spec("x [mechanical]"))
-        self.reply("ticket", WRITTEN.format(risk="standard"))
+        self.respec_written(ttype="Bogus")
         p = self.run_driver()
         self.assertEqual(p.returncode, 10, self.out + self.err)
         lines = self.handoff()
