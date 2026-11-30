@@ -1,0 +1,2 @@
+PR #255 rebased onto origin/main 9d5eec9, force-pushed with lease. New head c8f828d5 (2 own commits). PR base main.
+Conflicts: docs/guide.md PR row (kept #254's "refuses a standalone PR stacked on another task's branch" plus this PR's wording and `base`), scripts/pr.sh header (exit-2 line merged: invalid base name and create refusal). Verified: bash -n, shellcheck -S warning, migration-check.sh, test_pr.py (26 OK), test_rebase*.py (24 OK). No footer change (standalone).
