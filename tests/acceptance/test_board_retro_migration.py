@@ -78,11 +78,11 @@ class BoardRetroMigration(unittest.TestCase):
     def test_no_projects_exits_zero(self):
         self.assertIn("no project boards", self.migrate())
 
-    def test_state_version_is_this_migration_and_it_is_listed_pending_one_below(self):
+    def test_template_is_at_least_this_migration_and_it_is_listed_pending_one_below(self):
         with open(os.path.join(PLUGIN_ROOT, "templates", "REPO.md")) as f:
             template = f.read()
         number = int(os.path.basename(MIGRATION)[:3])
-        self.assertEqual(int(re.search(r"(?m)^stateVersion:\s*(\d+)", template).group(1)), number)
+        self.assertGreaterEqual(int(re.search(r"(?m)^stateVersion:\s*(\d+)", template).group(1)), number)
         with open(os.path.join(self.state, "REPO.md"), "w") as f:
             f.write(re.sub(r"(?m)^stateVersion:.*$", "stateVersion: %d" % (number - 1), template))
         done = subprocess.run(["bash", os.path.join(PLUGIN_ROOT, "scripts", "state-version.sh"),

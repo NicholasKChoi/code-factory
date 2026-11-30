@@ -1367,7 +1367,7 @@ decline listed under Needs you only from a line an earlier session's run log hol
 "everything under Needs you" here. A decline is filed only at Final summary step 4, so a single-session
 `drive` files a decline its first pass logged at the session's end. Skip one `$B list` already shows
 open for the same action. On an answer, or once its condition clears (`stateVersion` is current),
-delete it; the retro handoff is the exception below.
+delete it; for a retro handoff the condition is the exception below.
 
 The retro handoff (a terminal `retro` pick) is filed with `blocks=<m>` and `retro=<m>`, `<m>` the
 milestone token of the trigger's `retro: yes` line. At Final summary step 4, before filing, call for
@@ -1379,9 +1379,11 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.sh" handoff "$PROJECT_DIR" <ite
 
 and act on its line and nothing else: `handoff: clear <item id>: ... deleted` means the script deleted
 the item; `handoff: keep <item id>: ...` leaves it (an item without a `retro` field, any other handoff,
-always gets `keep`). The script is the only deleter of a retro handoff: never `$B delete` it from
-this paragraph, and never take the retro having run, or a `retro.lastRun` existing, as its condition
-clearing. An owner answer on it still routes as any answer does (Question board). A non-zero exit or a
+always gets `keep`). Until the owner answers it, the script is the only deleter of a retro handoff:
+never `$B delete` it from this paragraph or as an item that no longer applies (Question board), and
+never take the retro having run, or a `retro.lastRun` existing, as its condition clearing. An owner
+answer on it still routes, and the answered item is then deleted, as any answer is (Question board). A
+non-zero exit or a
 denied call stops the pass: no further call is made, the script's message (or the denied call, Plugin
 script calls, Denied call) goes under Needs you, and the Final summary order goes on with the filing.
 
