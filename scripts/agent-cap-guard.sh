@@ -4,11 +4,18 @@
 # for every pass session, so the Context cap checkpoints do not rest on the manager remembering them.
 # Usage: agent-cap-guard.sh   (the hook JSON on stdin)
 # Stdin: the hook payload; only tool_input.subagent_type is read.
-# Agents checked, with or without the `code-factory:` prefix: implementer, review, acceptance-test,
-#   spec-gate, designer, planner, ticket, docs, debugger. Every other subagent_type is allowed
-#   without a check, so a Batch gate that began under the cap finishes and no ending-unsafe point is
-#   cut. Deliberately not enforced: the `batch-gate` and `babysit` first launches (suite, tech-lead,
-#   babysitter) and anything a skill launches.
+# Agents denied over the cap, with or without the `code-factory:` prefix: implementer, review,
+#   acceptance-test, spec-gate, designer, planner, docs, debugger. The rule that picks them: every
+#   launch of the agent, when denied and the pass ended, leaves state a later pass resumes (a graph
+#   row's status, an RCA's investigating or waiting Status, an answered board item deleted only after
+#   its routing, the milestone step record). The hook sees only subagent_type, so it denies wherever
+#   the launch falls, including a point where the manager makes no check (between an agent's return
+#   and its routing). Every other subagent_type is allowed, so a Batch gate that began under the cap
+#   finishes.
+#   Deliberately not enforced: ticket launches (the debug CONFIRMED launch routes a debugger return
+#   after the RCA Status is `confirmed`, and a pass ended there strands that RCA, so ticket rests on
+#   the manager's `check ticket-stage`), the `batch-gate` and `babysit` first launches (suite,
+#   tech-lead, babysitter), and anything a skill launches.
 # The measurement is `pass-context.sh check gate`, with this process's env (CODE_FACTORY_DRIVE_STREAM,
 #   CODE_FACTORY_DRIVE_CONTEXT_CAP); its over result also writes the stream's `.cap` marker.
 # Stdout: on over, one JSON line, a PreToolUse decision with permissionDecision deny whose reason
@@ -31,7 +38,7 @@ if isinstance(name, str):
 ' 2>/dev/null) || exit 0
 
 case $agent in
-  implementer | review | acceptance-test | spec-gate | designer | planner | ticket | docs | debugger) ;;
+  implementer | review | acceptance-test | spec-gate | designer | planner | docs | debugger) ;;
   *) exit 0 ;;
 esac
 

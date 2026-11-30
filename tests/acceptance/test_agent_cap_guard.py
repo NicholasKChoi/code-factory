@@ -7,9 +7,9 @@ from fixture import PLUGIN_ROOT, ScratchCase
 from test_pass_context import CAP, OLD_MARKER, sub_agent, top
 
 SCRIPT = "scripts/agent-cap-guard.sh"
-START_OF_UNIT = ("implementer", "review", "acceptance-test", "spec-gate", "designer", "planner", "ticket",
-                 "docs", "debugger")
-ALWAYS_ALLOWED = ("suite", "tech-lead", "babysitter", "rebase", "research", "discovery", "retro",
+START_OF_UNIT = ("implementer", "review", "acceptance-test", "spec-gate", "designer", "planner", "docs",
+                 "debugger")
+ALWAYS_ALLOWED = ("ticket", "suite", "tech-lead", "babysitter", "rebase", "research", "discovery", "retro",
                   "general-purpose", "code-factory-x:implementer", "implementers", "Implementer")
 
 
@@ -65,7 +65,7 @@ class DecisionTest(GuardCase):
 
     def test_other_agents_are_allowed_over_the_cap(self):
         path = self.stream(top(130000))
-        for agent in ALWAYS_ALLOWED + tuple("code-factory:" + a for a in ALWAYS_ALLOWED[:7]):
+        for agent in ALWAYS_ALLOWED + tuple("code-factory:" + a for a in ALWAYS_ALLOWED[:8]):
             with self.subTest(agent):
                 self.assert_allowed(self.guard(payload(agent), path))
         self.assertEqual(self.marker(path), OLD_MARKER)
