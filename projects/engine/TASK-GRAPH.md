@@ -50,3 +50,4 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-204 | Mutation items stays quiet on nested repo dirs | none | none | | standard | | | | | needs_spec | | | tickets/ENG-204-mutation-items-nested-repo-stderr.md |
 | ENG-205 | ticket-lint review-only: data in a source file is runnable | none | none | | standard | ENG-203,ENG-179,ENG-196 | | eng-205-review-only-data-is-runnable | 119cd2d0841df708970bd06c724b4c87b3fce7b2 | tested | | | tickets/ENG-205-review-only-data-is-runnable.md |
 | ENG-206 | Bump GitHub Actions to Node 24 releases | none | none | | low | ENG-177,ENG-197 | | | | spec_ready | | | tickets/ENG-206-ci-node24-actions.md |
+| ENG-207 | Taken leftover survives OS pid reuse | none | none | | high | ENG-191,ENG-180,ENG-183,ENG-184,ENG-185,ENG-186,ENG-187,ENG-190,ENG-193,ENG-195,ENG-198 | | | | draft | | | tickets/ENG-207-taken-leftover-pid-reuse.md |
