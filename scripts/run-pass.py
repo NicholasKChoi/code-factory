@@ -904,18 +904,27 @@ class Pass:
         self.follow.append({"agent": "ticket", "id": rid, "row": r, "model": model, "over": over,
                             "extra": {"findings": ln["report"]}, "on_result": self.on_ticket})
 
+    def lint_ticket(self, r):
+        p = self.sh(["python3", self.script("ticket-lint.py"), "--graph", self.graph_path, self.ticket_path(r)],
+                    check=False)
+        if p.returncode == 0:
+            for line in p.stdout.splitlines():
+                if ": warning: " in line:
+                    self.log(line)
+        return p
+
     def on_ticket(self, ln, v):
         rid, r = ln["id"], ln["row"]
         if v.word != "WRITTEN":
             self.add_handoff(rid, "return", "ticket", ln["report"], v.word, f"ticket {v.word}")
             return
-        p = self.sh(["python3", self.script("ticket-lint.py"), self.ticket_path(r)], check=False)
+        if v.keys.get("risk") != r["risk"]:
+            self.add_handoff(rid, "return", "ticket", ln["report"], v.word, f"risk {r['risk']} -> {v.keys.get('risk')}")
+            return
+        p = self.lint_ticket(r)
         if p.returncode != 0:
             first = (p.stdout.strip() or p.stderr.strip()).split("\n")[0]
             self.add_handoff(rid, "error", "ticket", ln["report"], v.word, f"ticket-lint: {first}")
-            return
-        if v.keys.get("risk") != r["risk"]:
-            self.add_handoff(rid, "return", "ticket", ln["report"], v.word, f"risk {r['risk']} -> {v.keys.get('risk')}")
             return
         self.log(f"spec check {rid}: re-specced; next pass gates it")
         self.changed = True
@@ -1136,7 +1145,7 @@ class Pass:
         src = f"Source: reports/{os.path.basename(ln['report'])}; passed tips: {plist}; bounced tip: {bounced}"
         section = "\n".join([head, src, "", "### Required fixes"] + [f.text for f in open_fixes])
         self.write_ticket(r, body + "\n\n" + section + "\n")
-        p = self.sh(["python3", self.script("ticket-lint.py"), self.ticket_path(r)], check=False)
+        p = self.lint_ticket(r)
         if p.returncode != 0:
             first = (p.stdout.strip() or p.stderr.strip()).split("\n")[0]
             self.add_handoff(rid, "error", gate, ln["report"], v.word, f"ticket-lint after Rework {n}: {first}")

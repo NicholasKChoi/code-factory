@@ -824,6 +824,76 @@ class FakePluginCase(RunPassCase):
         self.assertEqual(p.returncode, 10)
         self.assertTrue(self.state_clean())
 
+    def respec_written(self, risk="standard", **ticket):
+        self.row(status="draft")
+        if ticket:
+            self.ticket(risk=risk, **ticket)
+        self.reply("spec-gate", needs_spec("x [mechanical]"))
+        self.reply("ticket", WRITTEN.format(risk=risk))
+
+    def graph_lint(self, tail=""):
+        graph = os.path.join(self.s.project, "TASK-GRAPH.md")
+        return self.fake_plugin("ticket-lint.py", "import os, sys\n"
+                                "a = sys.argv\n"
+                                "i = a.index('--graph') if '--graph' in a else -1\n"
+                                f"ok = i >= 0 and os.path.realpath(a[i + 1]) == os.path.realpath({graph!r})\n"
+                                "if not ok:\n    print('t.md:1: fake: no --graph')\n    sys.exit(1)\n" + tail)
+
+    def test_lint_after_ticket_gets_graph(self):
+        script = self.graph_lint()
+        self.respec_written()
+        p = self.run_driver(script=script)
+        self.assertEqual(p.returncode, 0, self.out + self.err)
+        self.assertIn("re-specced; next pass gates it", self.err)
+
+    def test_lint_after_rework_gets_graph(self):
+        script = self.graph_lint()
+        self.built_row(reworkCount="0")
+        self.reply("review", request_changes(["- [ ] a.py:1 - fix"]))
+        self.run_driver(script=script)
+        self.assertIn("## Rework 1 - ", self.ticket_of())
+        self.assertEqual(self.handoff(), [])
+        self.assertSet("ENG-7", "rework")
+
+    def test_warning_after_ticket_is_logged(self):
+        script = self.graph_lint("print('t.md:9: warning: sibling-overlap: shares a.py with ENG-9')\n"
+                                 "print('summary line without the marker')\n")
+        self.respec_written()
+        p = self.run_driver(script=script)
+        self.assertEqual(p.returncode, 0, self.out + self.err)
+        self.assertRegex(self.err, r"(?m) t\.md:9: warning: sibling-overlap: shares a\.py with ENG-9$")
+        self.assertNotIn("summary line without the marker", self.err)
+        self.assertIn("re-specced; next pass gates it", self.err)
+
+    def test_warning_after_rework_is_logged(self):
+        script = self.graph_lint("print('t.md:9: warning: sibling-overlap: shares a.py with ENG-9')\n")
+        self.built_row(reworkCount="0")
+        self.reply("review", request_changes(["- [ ] a.py:1 - fix"]))
+        self.run_driver(script=script)
+        self.assertRegex(self.err, r"(?m) t\.md:9: warning: sibling-overlap: shares a\.py with ENG-9$")
+        self.assertEqual(self.handoff(), [])
+        self.assertSet("ENG-7", "rework")
+
+    def test_ticket_risk_change_wins_over_lint_error(self):
+        self.respec_written(risk="high", ttype="Bogus")
+        lint = subprocess.run([sys.executable, os.path.join(PLUGIN_ROOT, "scripts", "ticket-lint.py"), "--graph",
+                               os.path.join(self.s.project, "TASK-GRAPH.md"),
+                               os.path.join(self.s.project, self.get()["ticket"])], capture_output=True, text=True)
+        self.assertIn(": risk: Risk 'high' disagrees with the graph row", lint.stdout)
+        self.assertIn("Type is 'Bogus'", lint.stdout)
+        p = self.run_driver()
+        self.assertEqual(p.returncode, 10, self.out + self.err)
+        lines = self.handoff()
+        self.assertEqual(len(lines), 1)
+        self.assertRegex(lines[0], r"^h1 ENG-7 return ticket \S+ WRITTEN risk standard -> high$")
+
+    def test_ticket_lint_error_with_matching_risk_hands_off(self):
+        self.respec_written(ttype="Bogus")
+        p = self.run_driver()
+        self.assertEqual(p.returncode, 10, self.out + self.err)
+        lines = self.handoff()
+        self.assertRegex(lines[0], r"^h1 ENG-7 error ticket \S+ WRITTEN ticket-lint: ")
+
     def test_graph_failure(self):
         script = self.fake_plugin("graph.sh", '#!/usr/bin/env bash\n'
                                   'if [[ " $* " == *" status=needs_review "* ]]; then exit 1; fi\n'
