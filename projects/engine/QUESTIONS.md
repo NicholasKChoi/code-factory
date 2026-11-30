@@ -66,4 +66,29 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q185
+next: Q187
+
+## Q185: ENG-186 follow-up: cap wording (1 nit)
+kind: decision
+blocks: none
+options: A) Drop it: wording only | B) Tag it standalone chore
+recommendation: A: wording only, nothing breaks
+priority: low
+thread: 1577096847686766793
+
+Follow-up from ENG-186, 1 item, a nit: manage.md and pass-context.sh wording about where a pass may stop at the context cap. No behavior is wrong.
+
+### Answer
+
+## Q186: ENG-195 follow-up: lost owner answer (1 defect)
+kind: decision
+blocks: none
+options: A) Tag standalone bug | B) Drop it | C) Debug first
+recommendation: A: cause and fix are plain
+priority: low
+thread: 1577096851285606611
+
+Follow-up from ENG-195, 1 item, a defect: scripts/retro-gather.sh reads a board item, then deletes it in a separate call. An owner answer recorded in between is deleted with it, so the answer is lost.
+- Fix: make board.py delete refuse an answered item.
+
+### Answer
