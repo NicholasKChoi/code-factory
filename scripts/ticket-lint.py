@@ -42,10 +42,14 @@ code at <ref> (e.g. origin/main) in the git repo <code repo>:
   docs           error (Type: Bug): a backticked token on the Context's `Docs:` line that names a file
                  is not at <ref>; headings, tokens with spaces, and extension-less tokens are skipped.
 Also with --graph only (no --spec needed):
-  sibling-overlap  warning: the ticket's Scope paths (before `**Out of scope:**`) share a file with another
-                 ticket file in the same directory whose id has a graph row with a status outside
+  sibling-overlap  warning: the ticket's Scope paths (before `**Out of scope:**`; only file names count:
+                 a token with a `/` and a non-empty last segment, or a bare name with a non-empty stem
+                 ending in a known file extension, and none with `<`, `>`, `*`, or `$`) share a file with
+                 another ticket file in the same directory whose id has a graph row with a status outside
                  integrated, superseded, and discarded, and neither ticket's Depends on reaches the other,
-                 directly or through other tickets' Depends on fields. Each pair is reported once per shared file per run.
+                 directly or through other tickets' Depends on fields. One file named with and without its
+                 directory (`allow.sh`, `scripts/allow.sh`, `./allow.sh`) counts once; two different
+                 directories do not match. Each pair is reported once per shared file per run.
 Whether or not --spec is given, a Bug's Context needs a line starting `Docs:` (rule `docs`, warning when missing), and
 `Docs: none` needs text after `none` naming the docs item to file (a warning when it has none).
 REPO.md (--repo-md, else the one in the state dir above the ticket's projects/<slug>/tickets/) gives
@@ -61,6 +65,7 @@ FIELDS = ["Type", "Component", "Milestone", "Priority", "Risk", "Invariants",
 SECTIONS = ["Context", "Scope", "Diagrams", "Acceptance criteria", "Open questions"]
 GATES = {"review", "acceptance-test", "suite", "tech-lead", "babysit", "owner", "rebase"}
 DONE = {"integrated", "superseded", "discarded"}
+FILE_EXTENSIONS = {"md", "sh", "py", "json", "yml", "yaml", "toml", "txt", "cfg", "ini", "js", "ts", "html", "css"}
 TYPES = {"Feature", "Bug", "Chore", "Docs"}
 LEGACY_TYPES = {"Task", "Sub-task"}
 LEGACY_MILESTONE = "Milestone / criteria"
@@ -169,20 +174,44 @@ def reaches(deps, start, goal):
     return False
 
 
+def scope_files(lines):
+    """Scope paths that name a file, without a leading `./`."""
+    files = set()
+    for tok in scope_paths(lines):
+        if re.search(r"[<>*$]", tok):
+            continue
+        tok = tok[2:] if tok.startswith("./") else tok
+        name = tok.rsplit("/", 1)[-1]
+        stem, _, ext = name.rpartition(".")
+        if name and ("/" in tok or (stem and ext in FILE_EXTENSIONS)):
+            files.add(tok)
+    return files
+
+
+def shared_files(mine, theirs):
+    """One name per file both sets name, with its directory when either form has one."""
+    found = set()
+    for a in mine:
+        for b in theirs:
+            if a == b or ("/" not in a and a == b.rsplit("/", 1)[-1]) or ("/" not in b and b == a.rsplit("/", 1)[-1]):
+                found.add(max(a, b, key=lambda t: t.count("/")))
+    return {f for f in found if "/" in f or not any(o != f and o.endswith("/" + f) for o in found)}
+
+
 def sibling_overlap(path, lines, rep, graph):
     mine = ticket_id(path)
     shared_dir = os.path.dirname(os.path.abspath(path))
     files = {ticket_id(f): os.path.join(shared_dir, f) for f in sorted(os.listdir(shared_dir))
              if f.endswith(".md")}
     deps = {i: depends_on(f) for i, f in files.items()}
-    paths = set(scope_paths(lines))
+    paths = scope_files(lines)
     for sib, f in files.items():
         row = graph.get(sib)
         if sib == mine or row is None or row.get("status") in DONE:
             continue
         if reaches(deps, mine, sib) or reaches(deps, sib, mine):
             continue
-        for shared in sorted(paths & set(scope_paths(blank_comments(open(f).read()).split("\n")))):
+        for shared in sorted(shared_files(paths, scope_files(blank_comments(open(f).read()).split("\n")))):
             if (frozenset((mine, sib)), shared) not in rep.overlaps:
                 rep.overlaps.add((frozenset((mine, sib)), shared))
                 rep(path, 1, "sibling-overlap", f"{mine} and {sib} both name `{shared}` in Scope and "
