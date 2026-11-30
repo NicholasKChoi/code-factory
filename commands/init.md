@@ -96,8 +96,10 @@ each came from:
   `requireChecks` stays true until the owner answers in the Confirm reply. With CI, or with
   `maxMergeRisk` empty, show no warning. `requireChecks` alone waits only on the checks that exist on a
   PR head, so a workflow that never started does not block a merge: when merging is enabled and CI
-  detection finds workflows, offer `requiredChecks` filled with their workflow names (the `name:` of
-  each workflow file, else its file name), whose checks must then be present and passing on the head.
+  detection finds workflows, offer `requiredChecks` filled with their workflow names as GitHub reports
+  them in a check's `workflow` field: the `name:` of each workflow file, else its repo-relative path
+  (`.github/workflows/<file>`), since a bare file name never matches. Their checks must then be
+  present and passing on the head.
   Default: `requiredChecks: []` (only the checks that exist).
 - `models`: leave `{}`. It overrides the manager's model per agent and risk (manage.md "Risk and
   model choice"); the owner sets it to experiment.

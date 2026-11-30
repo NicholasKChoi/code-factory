@@ -286,7 +286,7 @@ first, except in a drive loop, which runs them once at its start and whose passe
 | acceptance-test | harness tests for the acceptance criteria |
 | suite | full CI-parity unit suite |
 | tech-lead | human-review decision; opens stacked draft PRs, or pushes a reworked branch to its open PR |
-| babysitter | classifies a red CI run: rerun a flake, push a mechanical fix, or escalate (off with `babysit: false`; Auto-merge with `requireChecks` still waits on CI). The wait passes on the checks that exist; only a name in `autoMerge.requiredChecks` must also be present, so a head missing a required check does not qualify |
+| babysitter | classifies a red CI run: rerun a flake, push a mechanical fix, or escalate (off with `babysit: false`; Auto-merge with `requireChecks` still waits on CI). The wait passes on the checks that exist; only a name in `autoMerge.requiredChecks` must also be present, so a head missing a required check does not qualify. A babysitter GREEN does not stand in for a required check that was skipped or failed: with `requireChecks` true, the manager re-judges the head with `checks-evidence.sh` before merging |
 | rebase | finishes a stack rebase that `scripts/rebase.sh` stopped (a conflict or a base mismatch) or could not run, and repairs PR bases, footers, or native stack links |
 | retro | history mining and improvement proposals |
 | discovery | one scheduled scanner (docs, standalone, or milestone) proposing backlog items with evidence |
