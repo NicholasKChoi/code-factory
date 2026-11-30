@@ -206,6 +206,55 @@ class DiscoveryTest(ScratchCase):
         self.assertEqual(self.read_state()["standalone"]["marks"], {"issue": "9", "note": "a=b"})
         self.assertNotIn("docs", self.read_state())
 
+    def fetch_origin(self):
+        self.s.git("fetch", "-q", "origin", "main")
+
+    def test_docs_recorded_at_a_scanned_sha_is_due_once_the_base_moved_past_it(self):
+        self.only("docs")
+        scanned = self.s.git("rev-parse", "origin/main")
+        self.advance_origin("during-scan")
+        self.fetch_origin()
+        self.assertNotEqual(self.s.git("rev-parse", "origin/main"), scanned)
+        self.assertEqual(self.record("docs", "--sha", scanned).returncode, 0)
+        self.assertEqual(self.read_state()["docs"]["sha"], scanned)
+        self.backdate("docs")
+        self.assertEqual(self.due(), (0, ["docs"]))
+
+    def test_record_sha_stores_the_full_commit_sha_of_an_abbreviation_or_ref_name(self):
+        head = self.s.git("rev-parse", "origin/main")
+        for name, rev in (("abbreviation", head[:10]), ("ref name", "origin/main")):
+            with self.subTest(name):
+                self.assertEqual(self.record("standalone", "--sha", rev).returncode, 0)
+                self.assertEqual(self.read_state()["standalone"]["sha"], head)
+
+    def test_record_sha_with_marks_stores_both(self):
+        head = self.s.git("rev-parse", "origin/main")
+        self.advance_origin("later")
+        self.fetch_origin()
+        self.assertEqual(self.record("standalone", "--sha", head, "issue=5").returncode, 0)
+        entry = self.read_state()["standalone"]
+        self.assertEqual(entry["sha"], head)
+        self.assertEqual(entry["marks"], {"issue": "5"})
+
+    def test_record_sha_that_is_no_commit_changes_nothing(self):
+        self.assertEqual(self.record("docs", "issue=1").returncode, 0)
+        before = self.read_state()
+        tree = self.s.git("rev-parse", "origin/main^{tree}")
+        for name, args in (("unknown name", ("--sha", "no-such-ref", "issue=2")),
+                           ("a tree", ("--sha", tree, "issue=2"))):
+            with self.subTest(name):
+                self.assertNotEqual(self.record("docs", *args).returncode, 0)
+                self.assertEqual(self.read_state(), before)
+
+    def test_base_prints_the_unfetched_local_ref_that_record_stamps(self):
+        local = self.s.git("rev-parse", "origin/main")
+        self.advance_origin("unfetched")
+        done = self.s.run("scripts/discovery.sh", "base", self.s.factory)
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, local))
+        self.assertEqual(self.s.git("rev-parse", "origin/main"), local)
+        self.assertEqual(self.record("docs").returncode, 0)
+        self.assertEqual(self.read_state()["docs"]["sha"], local)
+
     def test_record_rejects_bad_input_without_writing_state(self):
         for name, args in (("unknown scanner", ("bogus",)),
                            ("mark without =", ("docs", "issue"))):

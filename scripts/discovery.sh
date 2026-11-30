@@ -2,9 +2,14 @@
 # Schedules discovery scanners (pipelines/discovery.md) per repo, from REPO.md `discovery` and
 # <state dir>/discovery.json.
 # Usage: discovery.sh due <state dir>      prints each due scanner; exit 0 when any is due, 1 when none
-#        discovery.sh record <state dir> <scanner> [key=value ...]
-#                                          stamps the scanner's run time and base SHA, and merges
-#                                          the watermarks given
+#        discovery.sh record <state dir> <scanner> [--sha <rev>] [key=value ...]
+#                                          stamps the scanner's run time and a base SHA, and merges
+#                                          the watermarks given. The SHA is the full commit SHA
+#                                          <rev> resolves to (exit 1, nothing written, when it is
+#                                          no commit), else the current origin/<baseBranch>
+#        discovery.sh base <state dir>     prints the SHA `record` stamps without --sha (the local
+#                                          origin/<baseBranch>, else the local base branch; no
+#                                          fetch); exit 1, nothing printed, when none resolves
 #        discovery.sh uncovered <state dir> [<above>]
 #                                          prints each open GitHub issue number (above <above>,
 #                                          default 0), ascending, one per line, that no BACKLOG.md
@@ -15,8 +20,8 @@
 # also due before its interval when an open issue is numbered above its `issue` watermark.
 set -euo pipefail
 
-cmd=${1:?usage: discovery.sh due|record|uncovered <state dir> ...}
-dir=${2:?usage: discovery.sh due|record|uncovered <state dir> ...}
+cmd=${1:?usage: discovery.sh due|record|base|uncovered <state dir> ...}
+dir=${2:?usage: discovery.sh due|record|base|uncovered <state dir> ...}
 repo=$(bash "$(dirname "${BASH_SOURCE[0]}")/code-repo.sh" "$dir")
 base=$(sed -n 's/^baseBranch:[[:space:]]*\([^[:space:]#]*\).*/\1/p' "$dir/REPO.md" | head -1)
 base=${base:-main}
@@ -78,18 +83,32 @@ if cmd == "due":
     sys.exit(0 if due else 1)
 elif cmd == "record":
     if not args or args[0] not in ("docs", "standalone", "milestone"):
-        sys.exit("usage: discovery.sh record <state dir> docs|standalone|milestone [key=value ...]")
+        sys.exit("usage: discovery.sh record <state dir> docs|standalone|milestone [--sha <rev>] [key=value ...]")
+    rest = args[1:]
+    if rest[:1] == ["--sha"]:
+        if len(rest) < 2:
+            sys.exit("usage: discovery.sh record <state dir> docs|standalone|milestone [--sha <rev>] [key=value ...]")
+        done = subprocess.run(["git", "-C", repo, "rev-parse", "-q", "--verify", rest[1] + "^{commit}"],
+                              capture_output=True, text=True)
+        if done.returncode != 0 or not done.stdout.strip():
+            sys.exit("not a commit: " + rest[1])
+        sha, rest = done.stdout.strip(), rest[2:]
+    for kv in rest:
+        if not kv.partition("=")[1]:
+            sys.exit("not key=value: " + kv)
     entry = state.setdefault(args[0], {})
     entry.update(at=int(time.time()), date=time.strftime("%Y-%m-%dT%H:%M:%S%z"), sha=sha)
-    for kv in args[1:]:
-        k, sep, v = kv.partition("=")
-        if not sep:
-            sys.exit("not key=value: " + kv)
+    for kv in rest:
+        k, _, v = kv.partition("=")
         entry.setdefault("marks", {})[k] = v
     with open(path + ".tmp", "w") as f:
         json.dump(state, f, indent=2, sort_keys=True)
         f.write("\n")
     os.replace(path + ".tmp", path)
+elif cmd == "base":
+    if not sha:
+        sys.exit(1)
+    print(sha)
 elif cmd == "uncovered":
     try:
         above = int(args[0]) if args else 0
