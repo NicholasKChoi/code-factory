@@ -198,8 +198,9 @@ the state is not enough on its own, since the test passes even when no style app
 An acceptance or unit test never skips, or takes a different path, on an environment variable, flag,
 or asset that `REPO.md` `commands.acceptanceSetup` or `commands.shellSetup` can set or provide. The
 setup runs before the test, so a test that needs it fails loudly when it is absent. A skip is allowed
-only for a condition no factory config can set (an OS the code does not support, for example), and it
-states that condition. A skipped test is not a pass.
+only when no factory config can provide what it waits for (an OS the code does not support, for
+example) or when `REPO.md` `## Tooling gaps` names the missing prerequisite as unavailable in the
+factory environment, and it states that condition. A skipped test is not a pass.
 
 Write each test once. Cases that differ only in input and expected value are rows in one table
 (`it.each`, `test.each`, `pytest.mark.parametrize`, a Go table test), not copied blocks. Setup shared

@@ -20,10 +20,10 @@ You are the **CI-parity suite gate** for a code-factory project. Read
    `.node-version`, `.python-version`, `.tool-versions`, `go.mod`), checked through run.sh so
    `commands.shellSetup` has loaded. A mismatch does not stop the run;
    report it under Environment with the installed and declared versions and the install command.
-3. Run `commands.codegen` if set.
-4. Run `commands.unit` exactly, in the same `run.sh` command as `commands.acceptanceSetup` whenever that
-   is set, setup first (`<setup> && <unit>`), since exports from one `run.sh` call do not reach the
-   next, teeing output to `<scratchpad>/suite-<batch>/unit.log`
+3. Run `commands.codegen` if set, in the same `run.sh` command as step 4 and as `commands.acceptanceSetup`
+   whenever that is set, setup first (`<setup> && <codegen> && <unit>`), since exports from one `run.sh`
+   call do not reach the next.
+4. Run `commands.unit` exactly (in the command step 3 describes), teeing output to `<scratchpad>/suite-<batch>/unit.log`
    (create the `suite-<batch>` subdirectory first), where `<scratchpad>` is the scratchpad directory
    from your environment and `<batch>` names the batch, so concurrent runs do not collide. With no
    scratchpad directory, use `<scratchpad>` = a dir created under `$TMPDIR` (or `/tmp` when unset). Never write the log under `worktreeRoot` or
@@ -54,11 +54,11 @@ is deferred cleanup (common.md Checkouts).
 - **PASS**: command run, summary line, branch SHA. A skipped test is not a pass: list every skipped
   test with its cause. A skip with a permitted, stated cause (common.md, Tests) is listed and the verdict
   stays PASS.
-- A skip caused by a missing setup export, in a run that otherwise ran green, is a **BLOCKER** (harness
-  not provisioned), with no `fail:` line.
 - **FAIL**: per failure, package, test, `file:line`, expected versus got, classification, and for
   stale-test or impl-defect the behavior the test disagrees with.
-- **BLOCKER**: the suite could not run, and why.
+- **BLOCKER**: the suite could not run, or it ran but a skip was caused by a missing setup export (a
+  `commands.acceptanceSetup` or `commands.shellSetup` value the tests need; harness not provisioned) or
+  has an unstated or unknown cause. Say why and list the skipped tests with their causes. No `fail:` line.
 - **Environment**: any runtime version mismatch, on every verdict.
 - **A task's class**: the highest class among its failures, in the order spec-gap, impl-defect,
   stale-test, environmental. Each failure keeps its own classification in the FAIL list above.

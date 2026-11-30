@@ -87,8 +87,9 @@ nearest existing spec; exports from one `run.sh` call do not reach the next. Nev
 `commands.acceptance` suite; that run is acceptance-test's. A spec never skips or branches on what the
 setup provides (common.md, Tests). When no single-file invocation can be derived, or the harness
 cannot be provisioned, that spec is a blocker: report it as `blocked` for that spec, never skip it
-silently. A skipped result is not a pass: when the skip's cause is a missing setup export, or no
-permitted condition is stated (common.md, Tests), report `blocked`; a skip with a permitted, stated
+silently. A skipped result is not a pass: when the skip's cause is a missing setup export (a
+`commands.acceptanceSetup` or `commands.shellSetup` value the spec needs), or is unstated or unknown,
+report `blocked`; a skip with a permitted, stated
 condition is reported as skipped with that condition, not `blocked`.
 
 On a Bug ticket, also run the regression test the ticket names against the base, in a scratch
