@@ -948,7 +948,9 @@ For a defect in the same unit of work:
    findings as above.
 2. Set `rework` (`graph.sh` refuses it until step 1's Rework section, with an unticked Required-fixes item,
    is appended), bump `reworkCount` (not for the two kinds below), relaunch the implementer on the
-   same branch.
+   same branch. The base-behind route (Rebases) only sets the status here and launches nothing: its
+   implementer (or docs agent) runs at the next gate step, `run` step 2 of the same pass when the pass
+   reaches it.
 3. After the implementer, the rework re-enters at review. The gate that bounced the task runs in full,
    except after a text-only rework.
    Every gate that had already passed the task runs in delta mode: pass it the tip it passed, and it
@@ -1064,13 +1066,19 @@ and its work waits, unchanged, for a pass without `lean`.
   prints `pick: drained` only when no answered board item, no open PR (`checkpoint.json`
   `openPRs`), and no untagged backlog item while the board has a free slot remains; otherwise it
   prints `pick: run` (`why:` names what remains), so reconcile, answer routing, and triage still
-  run. Lean takes the merge rule too, since reconcile and Auto-merge launch no model agent (Rows):
+  run. Lean takes the merge rule too, since reconcile launches at most the rebase agent, which a lean
+  pass defers when its model resolves to `opus` (Rows), and Auto-merge launches no model agent:
   while a candidate fires it prints `pick: merge` (Mode: `merge`) in place of either, with
   `then: run` or `then: drained`, so it never prints `pick: drained` then. `drained` ends the pass as Drained (Mode: `drive`); in a `drive` it is terminal, and
   `drive-loop.sh --lean` starts no session on it.
 - **Rows**: only rows whose confirmed risk (after the `strongModelTriggers` and `criticalPaths`
   check) is `low` enter a gate; every other row keeps its status. Reconcile (`run` step 0) still runs
-  over every row and PR, since it launches no agent.
+  over every row and PR. Its only agent launch is the Rebases base-behind caller's rebase agent, made
+  for any row when that agent's model resolves to `sonnet` or `haiku`; when it resolves to `opus`
+  the launch is deferred (logged as in Report) and the call's `behind:` line gets result `deferred`,
+  so the next pass without `lean` calls the PR again at the same base tip. A non-`low` row that
+  reconcile sets to `rework` (a `(rebase)` rework, Rebases) keeps that status and waits for a full
+  pass.
 - **Tickets**: backlog intake and the ticket stage run (a new ticket is `sonnet`). A ticket that
   comes out `standard` or `high` stays `draft` for a full pass. A re-spec on `opus` is deferred.
 - **Gates on a low row**: the lint spec check, implementer, review, suite, babysitter, and rebase run on
@@ -1215,10 +1223,12 @@ eligible tasks in parallel:
       Rebases base-behind caller. A PR whose babysitting started in this session and has not
       returned is skipped; that skip only removes a PR from the selection.
       This selection is a pre-filter: `rebase.sh` checks the row and the merge state itself. Log each
-      call's result as `behind: #<n> exit <code> at <base tip>`; a PR whose latest `behind:` line in
-      the project's run logs (`reports/run-*.md`) has a non-zero exit at the current base tip is not
-      called again, so a PR the script could not rebase is tried again only after the base moves
-      again.
+      call's result, once its outcome is known, as `behind: #<n> <call> <result> at <base tip>`
+      (`<call>` and `<result>` as Rebases states them). A PR whose latest `behind:` line in the
+      project's run logs (`reports/run-*.md`) has result `failed` at the current base tip is not
+      called again, so a PR the call could not bring up to date is tried again only after the base
+      moves again; a `pushed`, `aborted`, or `deferred` result never blocks a call. A line without a
+      result field (written by an older pass) blocks when its exit is non-zero.
 
    Then run backlog intake (Backlog intake), then the standalone
    pipeline's ticket stage (`${CLAUDE_PLUGIN_ROOT}/pipelines/standalone.md`) for every
@@ -1267,13 +1277,14 @@ Steps, under phases `reconcile` and `open-pr #<n>`:
    move, 0.4 leaves `lastBaseSha` as it is. 0.5 Behind PRs then runs every `merge` pass with its own
    selection unchanged: open, `DIRTY` or `BEHIND`, row `milestone=none` and `in_review` (an
    `awaiting_merge` row is never rebased; `rebase.sh` refuses it), the babysit-in-flight skip, and
-   the `behind:` dedupe at the current base tip. A PR reading `UNKNOWN` is not rebased this pass.
+   the `behind:` dedupe at the current base tip (only a `failed` result blocks). A PR reading `UNKNOWN` is not rebased this pass.
    Mode `merge` adds no selection of its own.
 2. **Intake** (Backlog intake), once.
 3. **Retry**: Open-PR pass steps 2 to 5 (Mode: `drive`) over the PRs `why:` names that are still
    open after the reconcile, with that pass's evidence rules. Run no gate and launch no agent beyond
-   what the Rebases base-behind caller launches (the rebase agent on a conflict). Each decline is logged per Auto-merge
-   (Decline line), with the PR's recorded head.
+   what the Rebases base-behind caller launches (the rebase agent, in its conflict and merge cases). A
+   `(rebase)` rework that caller sets is not run in this step: it waits for a later gate pass. Each
+   decline is logged per Auto-merge (Decline line), with the PR's recorded head.
 4. **Go on** with the pick `then:` names, as `next` step 3 would for it (the lock acquire only
    updates the mode name; in a drive the drive lock stays); `continue` goes on from "No active
    milestone". Reconcile and intake already ran this pass, so the mode reached does neither again: a
@@ -1390,7 +1401,8 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
 
 1. **Reconcile**: `run` step 0, 0.1 to 0.5, exactly as `run` does it, over every tracked PR. A
    milestone PR found merged is recorded as in any `run`; that starts no milestone stage and runs no
-   gate.
+   gate. A `(rebase)` rework that reconcile's base-behind caller sets (Rebases) is not run here: its
+   implementer or docs agent waits for a later pass that runs gates.
 2. **Skip in-flight babysitting**: within a single-session `drive`, a candidate whose babysitting
    started earlier in this session and has not returned its verdict is skipped, with
    `open-pr: #<n> skipped (babysit in flight)` logged; babysit's own GREEN merges it under
@@ -1943,9 +1955,19 @@ child, the output lines, and the exit codes. Per caller:
   `references/common.md` Checkouts when the checkout existed, so a tip a babysitter FIXED push left
   only on origin is taken in. A non-zero exit or a failed check logs an `issue:` line, lists the task
   under Needs you, and makes no `rebase.sh` call for it. Then read the tip in its own Bash call
-  (`git -C <task checkout> rev-parse <branch>`) and write the printed SHA literally into the
-  `rebase.sh` call (no command substitution, Plugin script calls). The script refuses an expected tip
-  that is not `origin/<branch>` as it fetched it, so a local commit origin lacks is never overwritten.
+  (`git -C <task checkout> rev-parse <branch>`) and, before any `rebase.sh` call, check the branch's
+  own history in one plain Bash call (`git -C <task checkout> rev-list --merges origin/<baseBranch>..<branch>`
+  prints a SHA per merge commit among the commits of `<branch>` not on `origin/<baseBranch>`). A
+  failed read logs an `issue:` line, lists the task under Needs you, and makes no call, as for a
+  failed `checkout.sh task`.
+  - **Merge form**, when the history holds a merge commit: make no `rebase.sh` call, since a linear
+    replay drops the merge and re-raises the conflict it resolved. Launch `code-factory:rebase` in
+    its base-behind merge case with `baseBranch`, the branch, and the tip just read as the expected
+    tip. The outcomes below apply, except that a pushed merge is a fast-forward of the PR's branch,
+    pushed without force.
+  - **Fork form**, when it holds none: write the printed SHA literally into the `rebase.sh` call (no
+    command substitution, Plugin script calls). The script refuses an expected tip that is not
+    `origin/<branch>` as it fetched it, so a local commit origin lacks is never overwritten.
 - any other Rebases run, such as one an owner answer directs or one the user asks for in a session
   (its phase label is `rebase #41-#43`, as for every Rebases run): `<parent>`, `<old tip>`, and the
   children are the moved branch, its tip before the move, and the open PRs above it. It is the
@@ -1965,7 +1987,7 @@ tip, and the children.
 
 Record each `pushed <child> <sha> from <old>` line's `<sha>` as that PR's `openPRs.<PR>.headSha` on
 every exit, before any launch. The base-behind caller handles its exits on its own and launches the
-rebase agent only on exit 3:
+rebase agent only on exit 3 and in the merge form:
 
 - 0: run `checkout.sh task` on the task again, with the pre-call record and own-commit check; a
   non-zero exit or a failed check logs an `issue:` line with the message and lists it under Needs you
@@ -1975,27 +1997,39 @@ rebase agent only on exit 3:
   true its checks on the new head gate the merge.
 - 1, 4, or any other exit: put the script's output under Needs you (a handoff item in a drive
   pass).
-- 3 (conflict, nothing pushed): launch `code-factory:rebase` for the one PR with `baseBranch` as the
-  parent, the PR's branch as the child, and the script's output. No old tip is passed (the fork form
-  never printed it as a SHA); the agent derives it as for a whole-stack launch. Then by outcome:
-  - Pushed (the agent resolved a mechanical conflict and pushed with `--force-with-lease`): record the
+- 3 (conflict, nothing pushed), and the merge form: launch `code-factory:rebase` for the one PR with
+  `baseBranch` as the parent, the PR's branch as the child, and the script's output (none in the merge
+  form, which also passes the expected tip). No old tip is passed (the fork form never printed it as
+  a SHA); the agent derives it as for a whole-stack launch. A lean pass launches it for any row when
+  the agent's model resolves to `sonnet` or `haiku`, and defers it when it resolves to `opus`
+  (Lean), logging `lean: deferred` and a `deferred` result. Then by outcome:
+  - Pushed (the agent resolved a mechanical conflict and pushed with `--force-with-lease`, or merged
+    the base without force in the merge form): record the
     reported tip as the PR's `headSha`, then handle it as exit 0 (re-sync the task with the pre-call
     record and own-commit check; the row stays `in_review`, no gate re-run, no babysitting start).
-  - Aborted (a semantic or uncertain conflict, nothing pushed): set the task to a `(rebase)` rework
-    through the Rework steps (Rework in place), for a Docs ticket as for any other row, launching the
-    agent the Gate order `ready, rework` row names (the implementer, or `code-factory:docs` for a Docs
-    ticket). Its Required fixes say to merge `origin/<baseBranch>` into the branch as a merge commit,
-    resolve the conflicts, fix what the base change broke, and run the tests. The rework re-enters at
-    review and ends in tech-lead's plain update push, so nothing is force-pushed. It is no
-    human-stop and no Needs you item, and `reworkCount` is unchanged; the third `(rebase)` rework of a
-    task is the cap's human-stop. Needs you only when the implementer or docs agent reports `bounced`,
-    `blocked`, or `needs_spec` (handled as for any rework) or that cap is reached.
-  - Failed, or no outcome for the PR (no tip, no abort): put the script's output and the agent's
-    report under Needs you, as for the other exits.
+  - Aborted (a semantic or uncertain conflict, nothing pushed for the PR): append a `(rebase)` Rework
+    (Rework in place step 1) and set the row to `rework` with `reworkCount` unchanged, for a Docs
+    ticket as for any other row, and launch no agent here. The agent the Gate order `ready, rework`
+    row names (the implementer, or `code-factory:docs` for a Docs ticket) runs at a gate step: `run`
+    step 2 of the same pass when the pass reaches it, else the next pass that runs gates. Its Required
+    fixes say to merge `origin/<baseBranch>` into the branch as a merge commit, resolve the
+    conflicts, fix what the base change broke, and run the tests. The rework re-enters at review and
+    ends in tech-lead's plain update push, so nothing is force-pushed. It is no human-stop and no
+    Needs you item; the third `(rebase)` rework of a task is the cap's human-stop. Needs you only when
+    the implementer or docs agent reports `bounced`, `blocked`, or `needs_spec` (handled as for any
+    rework) or that cap is reached.
+  - Failed, or no outcome for the PR (no tip, no abort): put the script's output (when `rebase.sh`
+    ran) and the agent's report under Needs you, as for the other exits.
 
-  The `behind:` log line records `rebase.sh`'s exit code as before, so a PR whose latest line at the
-  current base tip is non-zero is not called again at that tip; a task in `rework` is not
-  `in_review`, so step 0.5 does not select it.
+  The `behind:` log line, one per base-behind call, is written once the call's outcome is known (after
+  the agent returns, when one launched): `behind: #<n> <call> <result> at <base tip>`. `<call>` is
+  `exit <code>` for a `rebase.sh` call, or `merge` for the merge form. `<result>` is `pushed` (exit 0,
+  or the agent pushed), `aborted` (the agent aborted and the `(rebase)` rework was set), `deferred`
+  (a lean pass deferred the agent launch), or `failed` (exit 1, 4, or any other exit, or the agent
+  failed or reported no outcome). Only a `failed` result at the current base tip stops step 0.5
+  from calling the PR again at that tip (the PR number and the base tip are the dedupe key); an
+  aborted PR is in `rework`, so step 0.5 does not select it anyway. A line without a result field
+  keeps its older meaning: it blocks when its exit is non-zero.
 - a permission denial of the call: the permission paragraph at the end of Auto-merge.
 
 The other callers, by exit:
