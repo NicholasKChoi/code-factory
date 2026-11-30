@@ -43,12 +43,13 @@ code at <ref> (e.g. origin/main) in the git repo <code repo>:
                  is not at <ref>; headings, tokens with spaces, and extension-less tokens are skipped.
 Also with --graph only (no --spec needed):
   sibling-overlap  warning: the ticket's Scope paths (before `**Out of scope:**`; only file names count:
-                 a token with a `/`, or a bare name ending in a known file extension, and none with
-                 `<`, `>`, `*`, or `$`) share a file with another
-                 ticket file in the same directory whose id has a graph row with a status outside
+                 a token with a `/` and a non-empty last segment, or a bare name with a non-empty stem
+                 ending in a known file extension, and none with `<`, `>`, `*`, or `$`) share a file with
+                 another ticket file in the same directory whose id has a graph row with a status outside
                  integrated, superseded, and discarded, and neither ticket's Depends on reaches the other,
-                 directly or through other tickets' Depends on fields. One file named with and without its directory
-                 (`allow.sh`, `scripts/allow.sh`, `./allow.sh`) counts once; two different directories do not match. Each pair is reported once per shared file per run.
+                 directly or through other tickets' Depends on fields. One file named with and without its
+                 directory (`allow.sh`, `scripts/allow.sh`, `./allow.sh`) counts once; two different
+                 directories do not match. Each pair is reported once per shared file per run.
 Whether or not --spec is given, a Bug's Context needs a line starting `Docs:` (rule `docs`, warning when missing), and
 `Docs: none` needs text after `none` naming the docs item to file (a warning when it has none).
 REPO.md (--repo-md, else the one in the state dir above the ticket's projects/<slug>/tickets/) gives
@@ -182,7 +183,7 @@ def scope_files(lines):
         tok = tok[2:] if tok.startswith("./") else tok
         name = tok.rsplit("/", 1)[-1]
         stem, _, ext = name.rpartition(".")
-        if name and ("/" in tok or ext in FILE_EXTENSIONS) and stem != "":
+        if name and ("/" in tok or (stem and ext in FILE_EXTENSIONS)):
             files.add(tok)
     return files
 

@@ -138,10 +138,12 @@ class SiblingOverlapTest(ScratchCase):
         one, two = self.pair("- `a/util.py`: edit", "- `b/util.py`: edit")
         self.assertEqual(self.lint(one)[1], [])
 
-    def test_bare_real_file_name_still_warns(self):
-        one, two = self.pair("- `README.md`: edit", "- `README.md`: edit")
-        out = self.lint(one)[1]
-        self.assertEqual(len(out), 1, out)
+    def test_real_file_names_still_warn(self):
+        for token in ("README.md", "deploy/Dockerfile"):
+            with self.subTest(token):
+                one, two = self.pair(f"- `{token}`: edit", f"- `{token}`: edit")
+                out = self.lint(one)[1]
+                self.assertEqual(len(out), 1, out)
 
     def test_placeholder_glob_and_dot_only_tokens_do_not_count(self):
         for token in ("docs/<id>.md", "src/*.py", ".git", ".md"):
