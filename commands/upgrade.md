@@ -69,6 +69,7 @@ without the `drive-cost.py` rule an interactive retro's cost call stops for the 
 without the `run-pass.py` rule an interactive call of the pass driver stops for the owner's approval;
 without the `retro-gather.sh` rule the retro agent's `gather` call and the retro pipeline's `record`
 call each stop for the owner's approval;
+without the `ticket-deps.py` rule the standalone and docs ticket stage's dependency call is denied in a drive pass, so a new ticket gets no `Depends on` from files other open tasks touch;
 without the `driver-handoff.py` rule the manager's Driver handoff calls are denied in a drive pass, so
 the handoff file stays and every later driver pass falls back to a session.
 - A live manager lock whose `repo` is this repo: name its project, mode, and phase, and stop; a

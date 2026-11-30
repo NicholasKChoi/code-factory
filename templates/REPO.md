@@ -6,7 +6,7 @@ host: github.com                  # gh host: github.com or a GitHub Enterprise S
 repo: owner/name                  # gh repo slug
 baseBranch: main
 stateBranch: code-factory-state   # orphan branch holding factory state (this file's branch)
-stateVersion: 12                  # last migration applied; set by init, /code-factory:upgrade, and auto-upgrade
+stateVersion: 13                  # last migration applied; set by init, /code-factory:upgrade, and auto-upgrade
 pushState: true                   # push the state branch after each commit so teammates share it
 worktreeRoot: worktrees           # task and scratch checkouts (clones), relative to the state dir (gitignored there)
 upgrade:
@@ -59,6 +59,11 @@ criticalPaths: []                 # code whose change makes a ticket high risk (
                                   # - path: "src/engine/loop.ts"
                                   #   symbols: [tick, schedule]
                                   #   why: event loop; ordering decides every result
+
+hubFiles: []                      # repo files many tickets edit (a doc index, a registry): the ticket stage
+                                  #   adds no dependsOn for a file listed here, since its conflicts are
+                                  #   mechanical and the rebase agent resolves them. Bare path strings.
+                                  # - docs/guide.md
 
 babysit: true                     # watch CI on opened PRs, rerun flakes, push mechanical fixes;
                                   #   false turns off the babysitter and the post-push watch;

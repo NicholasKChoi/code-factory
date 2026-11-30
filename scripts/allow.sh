@@ -4,7 +4,7 @@
 # stop for the owner's approval.
 # Usage: allow.sh [--with-run] [--with-prs] [--with-merge] [--with-network] [--user] [repo-dir]
 #   Always allowed: the plugin's bookkeeping scripts (graph, locate, ci-wait, checks-evidence,
-#   merge-message, stale-body, pr-comments, lock, checkout, ticket-lint, control, serve stop and
+#   merge-message, stale-body, pr-comments, lock, checkout, ticket-lint, ticket-deps, control, serve stop and
 #   status, next, fold-knowledge, discovery, simplify-proof, tree-record, mutation-items, batch-risk, question-bot start, pull-main,
 #   pass-context, code-repo, babysit-start, drive-cost, verdict, run-pass, retro-gather, driver-handoff, and the auto-upgrade's read-only state-version and upgrade-plan) and
 #   Read/Write/Edit inside the factory state dir.
@@ -74,6 +74,7 @@ rules=(
   "Bash(bash $scripts/babysit-start.sh *)"
   "Bash(bash $scripts/retro-gather.sh *)"
   "Bash(python3 $scripts/ticket-lint.py *)"
+  "Bash(python3 $scripts/ticket-deps.py *)"
   "Bash(python3 $scripts/control.py *)"
   "Bash(python3 $scripts/drive-cost.py *)"
   "Bash(python3 $scripts/verdict.py *)"

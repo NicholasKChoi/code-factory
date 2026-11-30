@@ -206,11 +206,11 @@ def find_state_file(path, name, explicit):
     return found if os.path.isfile(found) else None
 
 
-def read_critical_paths(path):
-    """[(path, [symbols])] from REPO.md criticalPaths (a list of `- path:` entries or bare strings)."""
+def read_critical_paths(path, field="criticalPaths"):
+    """[(path, [symbols])] from the REPO.md list `field` (`- path:` entries or bare strings)."""
     entries, inside = [], False
     for line in open(path):
-        if re.match(r"^criticalPaths:", line):
+        if re.match(r"^%s:" % re.escape(field), line):
             inside = True
             if re.search(r"\[\s*\]", line):
                 return []
