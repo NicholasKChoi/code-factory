@@ -1,0 +1,24 @@
+# ENG-207 spec-gate report 2
+
+Ticket: `/home/choin/git/code-factory/.claude/code-factory/projects/engine/tickets/ENG-207-taken-leftover-pid-reuse.md`. Read at `origin/main`, which already holds ENG-191 as commit 691e430.
+
+Lint: `ticket-lint.py` exit 0, no errors or warnings.
+
+## Notes
+
+- Grounding holds. `pid_running`, `leftovers`, `take_request`, `recover`, `take`, `request_loop`, the module docstring and `RequestLoopTest` all exist at `origin/main`. `docs/guide.md` has no `.taken` or pid text, and the ticket's "if it states the pid rule" covers that.
+- The Depends-on list names ENG-187 and ENG-198, which are in progress, and ENG-195, which is only reviewed. They look unrelated to `bot/run.py`. If they are there only for overlap, nothing is needed. If not, they block the ticket for no reason.
+- The ENG-191 existing tests (`bot/tests/test_discord.py` `RequestLoopTest`) keep passing if the pid-only form is handled as before. I checked them: the dead-pid cases, the unsignalable-pid case, the running-process case and the not-a-pid-name case use pid-only names.
+- Unverified assumptions is right to list the start identity. It lists the faked lookup only, which gap 2 below covers.
+
+## Spec gaps
+
+- Scope, Docs and test sites - `tests/acceptance/test_take_request.py` is not named. It places leftovers by the name `<request>.<pid>.taken` (`leftover()`), runs the real bot in a subprocess, and has the cases "a leftover of a running process is left alone" (sleeper pid and pid 1), "a bot killed mid-take loses nothing" and "two bots recovering one leftover". The ticket's parenthetical says a search found `.taken` only in `bot/run.py` and its tests, and that is false for this file. An implementer would not know whether its setup follows the name change or whether it is the place for real-process cases. Proposed fix: add the file to Scope under the same rule as `RequestLoopTest` (existing assertions kept, setup follows the name shape), correct the parenthetical, and say where the real-process cases from gap 2 go. [mechanical]
+- Acceptance criteria - every criterion rests on a patched lookup, and no criterion requires the real identity lookup to be tested. The Linux `/proc/<pid>/stat` start time is the field after the `)` that closes the comm field. A comm with a space or `)` in it, parsed wrongly, would make a live bot's take look dead. That would have a second bot read and remove the same request, and starts and deletes a request twice, which a revert does not undo. This is the hotspot behind the invariant "No owner answer is lost", and the faked tests cannot see it. Proposed fix: add a criterion that the real lookup, with no patch, returns an equal identity on two reads of one running process, returns different identities for two different live processes, and still parses a process whose name holds a space and a `)` (a test runs a copy of the interpreter or `sleep` under such a name). Also add one unfaked test with two real processes: a leftover whose identity part is another process's identity, on the pid of a live `sleep`, is recovered.
+- Acceptance criterion 4 - "with the pid-reuse case in both roles" does not say which two roles. It could mean the first taker's pid and the recoverer's pid, or the original leftover and the recoverer's own leftover, and the implementer must guess which cases to build. Proposed fix: name the cases. For example: (a) the recoverer's own taken file is left by a recoverer that died, and its pid is now held by a process with a different identity, so the next sweep recovers it; (b) the same file with the same-identity process still running is left alone.
+- Scope, `take_request` - the case where the bot cannot read its own start identity when it builds the taken name is not stated. The rule only covers a running pid whose identity cannot be read in `leftovers`. The implementer must guess between writing the pid-only form, writing an empty identity part, and failing the take. Proposed fix: state the rule (for example, the taken name falls back to the pid-only form, which every reader treats as live while the pid runs) and add that case to criterion 3.
+- Scope, name format - the shape of the identity part and what "does not parse" means for it are open. The Linux value is an integer. The `ps -o lstart=` fallback contains spaces and colons, and a `.` or `/` in the name breaks the `<request>.<pid>.<identity>.taken` split. A malformed identity part is said to be skipped and logged, but nothing says which parts are valid. Proposed fix: require the identity part to be one filename-safe segment with no `.`, built the same way on every platform, and require that a taken name with a malformed identity part is skipped and logged, with a test on one such name.
+
+## Verdict
+verdict: NEEDS_SPEC
+gaps: 5 owner=0 mechanical=1
