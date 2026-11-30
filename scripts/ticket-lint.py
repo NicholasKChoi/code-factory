@@ -5,7 +5,9 @@ Usage: ticket-lint.py [--graph <TASK-GRAPH.md>] [--invariants <INVARIANTS.md>]
                       [--spec <code repo> <ref> [--repo-md <REPO.md>]] <ticket.md | tickets-dir>...
 
 Prints `file:line: rule: message` per problem and exits 1 when any error is found (warnings alone
-exit 0). With --graph, Risk must match the ticket's graph row, and when a directory is given,
+exit 0). Exit 2 is usage: no path, a flag without its value, or an argument that is not a readable
+UTF-8 file (a ticket path may also be a directory); it prints one stderr line and no lint output.
+With --graph, Risk must match the ticket's graph row, and when a directory is given,
 tickets whose row is integrated, superseded, or discarded (or has no row) are skipped, and
 Milestone must match the row (a Feature, or a Chore in a milestone, must cover a criterion there).
 With INVARIANTS.md (--invariants, else the one in the state dir above the ticket's
@@ -517,23 +519,53 @@ def lint(path, rep, graph, invariants=None, spec=None):
                     (repo, ref, find_state_file(path, "REPO.md", repo_md)))
 
 
+def unreadable(arg, allow_dir):
+    """Reason `arg` cannot be read as a text file (or listed, when a directory is allowed), else None."""
+    try:
+        if allow_dir and os.path.isdir(arg):
+            os.listdir(arg)
+        else:
+            with open(arg, encoding="utf-8") as f:
+                f.read()
+    except UnicodeDecodeError:
+        return f"{arg}: not valid UTF-8 text"
+    except OSError as e:
+        return f"{arg}: {e.strerror}"
+    return None
+
+
 def main(argv):
-    graph, invariants, paths, spec, repo_md = None, None, [], None, None
-    it = iter(argv)
-    for a in it:
-        if a == "--graph":
-            graph = read_graph(next(it))
-        elif a == "--invariants":
-            invariants = next(it)
-        elif a == "--spec":
-            spec = (next(it), next(it))
-        elif a == "--repo-md":
-            repo_md = next(it)
-        elif a in ("-h", "--help"):
+    paths = []
+    flags = {"--graph": 1, "--invariants": 1, "--spec": 2, "--repo-md": 1}
+    vals = {}
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a in ("-h", "--help"):
             print(__doc__.strip())
             return 0
+        if a in flags:
+            n = flags[a]
+            if i + n >= len(argv):
+                print(f"ticket-lint: {a} needs a value", file=sys.stderr)
+                return 2
+            vals[a] = argv[i + 1:i + 1 + n]
+            i += n
         else:
             paths.append(a)
+        i += 1
+    graph_path = vals.get("--graph", [None])[0]
+    invariants = vals.get("--invariants", [None])[0]
+    repo_md = vals.get("--repo-md", [None])[0]
+    spec = tuple(vals["--spec"]) if "--spec" in vals else None
+    checks = [(flag, v[0]) for flag, v in vals.items() if flag != "--spec"]
+    checks += [("path", p) for p in paths]
+    for kind, arg in checks:
+        why = unreadable(arg, kind == "path")
+        if why:
+            print(f"ticket-lint: {why}" + (f" ({kind})" if kind != "path" else ""), file=sys.stderr)
+            return 2
+    graph = read_graph(graph_path) if graph_path else None
     if not paths:
         print(__doc__.strip(), file=sys.stderr)
         return 2
