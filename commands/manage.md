@@ -969,12 +969,15 @@ Two kinds of rework leave `reworkCount` alone; the heading suffix marks them:
   fixes. Afterwards review runs in delta mode from the tip it
   bounced, and acceptance-test is skipped unless a changed line is user-facing text a test asserts.
 - **Rebase**, `## Rework N - <date> (rebase)`: caused only by rebasing onto a sibling (a merge
-  conflict, or a test made stale by the sibling's change, with no defect in this task's own diff).
-  A branch with an open PR that only fell behind the base or a sibling goes through Rebases, never
-  to an implementer. On a branch with an open PR this kind is only a fix the implementer commits on
-  top of `origin/<branch>` as it stands (a test the sibling's change made stale), which tech-lead's
-  plain update push carries; the implementer never rebases a branch with an open PR. A branch with no
-  open PR may still be rebased in its rework. Only `rebase.sh` and the rebase agent force-push.
+  conflict, or a test made stale by the sibling's change, with no defect in this task's own diff), or
+  by a base-behind conflict the rebase agent aborted on a standalone or docs PR (Rebases). A branch
+  with an open PR that only fell behind the base or a sibling goes through Rebases first. On a branch
+  with an open PR this kind is only a new commit on top of `origin/<branch>` as it stands, which
+  tech-lead's plain update push carries: a fix for a test the sibling's change made stale, or, for the
+  aborted base-behind conflict, a merge of `origin/<baseBranch>` into the branch, run by the
+  implementer or, for a Docs ticket, the docs agent. They never rebase or force-push a branch with an
+  open PR. A branch with no open PR may still be rebased in its rework. Only `rebase.sh` and the
+  rebase agent force-push.
 
 Cut a new ticket only for a distinct unit of work: another component, or a fix large enough to be its
 own chunk.
@@ -1269,7 +1272,7 @@ Steps, under phases `reconcile` and `open-pr #<n>`:
 2. **Intake** (Backlog intake), once.
 3. **Retry**: Open-PR pass steps 2 to 5 (Mode: `drive`) over the PRs `why:` names that are still
    open after the reconcile, with that pass's evidence rules. Run no gate and launch no agent beyond
-   what the Rebases base-behind caller launches (none). Each decline is logged per Auto-merge
+   what the Rebases base-behind caller launches (the rebase agent on a conflict). Each decline is logged per Auto-merge
    (Decline line), with the PR's recorded head.
 4. **Go on** with the pick `then:` names, as `next` step 3 would for it (the lock acquire only
    updates the mode name; in a drive the drive lock stays); `continue` goes on from "No active
@@ -1961,8 +1964,8 @@ do not run it either: launch `code-factory:rebase` for the whole stack with the 
 tip, and the children.
 
 Record each `pushed <child> <sha> from <old>` line's `<sha>` as that PR's `openPRs.<PR>.headSha` on
-every exit, before any launch. The base-behind caller handles its exits on its own and launches no
-rebase agent on any exit:
+every exit, before any launch. The base-behind caller handles its exits on its own and launches the
+rebase agent only on exit 3:
 
 - 0: run `checkout.sh task` on the task again, with the pre-call record and own-commit check; a
   non-zero exit or a failed check logs an `issue:` line with the message and lists it under Needs you
@@ -1970,8 +1973,29 @@ rebase agent on any exit:
   gate, or `reworkCount` change. A clean base-behind rebase re-runs no gate: the PR's next Auto-merge
   consideration judges it at the new head under the unchanged conditions, so with `requireChecks`
   true its checks on the new head gate the merge.
-- 1, 3, 4, or any other exit: put the script's output under Needs you (a handoff item in a drive
-  pass). A conflict (3) stays with the owner.
+- 1, 4, or any other exit: put the script's output under Needs you (a handoff item in a drive
+  pass).
+- 3 (conflict, nothing pushed): launch `code-factory:rebase` for the one PR with `baseBranch` as the
+  parent, the PR's branch as the child, and the script's output. No old tip is passed (the fork form
+  never printed it as a SHA); the agent derives it as for a whole-stack launch. Then by outcome:
+  - Pushed (the agent resolved a mechanical conflict and pushed with `--force-with-lease`): record the
+    reported tip as the PR's `headSha`, then handle it as exit 0 (re-sync the task with the pre-call
+    record and own-commit check; the row stays `in_review`, no gate re-run, no babysitting start).
+  - Aborted (a semantic or uncertain conflict, nothing pushed): set the task to a `(rebase)` rework
+    through the Rework steps (Rework in place), for a Docs ticket as for any other row, launching the
+    agent the Gate order `ready, rework` row names (the implementer, or `code-factory:docs` for a Docs
+    ticket). Its Required fixes say to merge `origin/<baseBranch>` into the branch as a merge commit,
+    resolve the conflicts, fix what the base change broke, and run the tests. The rework re-enters at
+    review and ends in tech-lead's plain update push, so nothing is force-pushed. It is no
+    human-stop and no Needs you item, and `reworkCount` is unchanged; the third `(rebase)` rework of a
+    task is the cap's human-stop. Needs you only when the implementer or docs agent reports `bounced`,
+    `blocked`, or `needs_spec` (handled as for any rework) or that cap is reached.
+  - Failed, or no outcome for the PR (no tip, no abort): put the script's output and the agent's
+    report under Needs you, as for the other exits.
+
+  The `behind:` log line records `rebase.sh`'s exit code as before, so a PR whose latest line at the
+  current base tip is non-zero is not called again at that tip; a task in `rework` is not
+  `in_review`, so step 0.5 does not select it.
 - a permission denial of the call: the permission paragraph at the end of Auto-merge.
 
 The other callers, by exit:
@@ -1991,8 +2015,10 @@ The other callers, by exit:
 Every agent launch here comes after the script returned, so its scratch is gone before the agent makes
 its own. Pass the agent the parent branch, the old tip, the merged branch on the Auto-merge and reconcile paths, and
 the children, with the script's output when it ran. Record each tip the agent reports as its PR's
-`headSha`. A branch with an open PR the rebase agent aborted goes to the human, or to a
-`(rebase)` rework only when the fix is a new commit on top of `origin/<branch>` (Rework in place).
+`headSha`. A stack child with an open PR the rebase agent aborted goes to the human, or to a
+`(rebase)` rework only when the fix is a new commit on top of `origin/<branch>` (Rework in place). A
+standalone or docs PR it aborted on a base-behind conflict goes to a `(rebase)` rework whose fix is a
+merge of `origin/<baseBranch>` into the branch (the base-behind exit 3 bullet).
 
 **Babysitting step**: the tech-lead update push, babysitter FIXED, and `direct` callers end the
 Rebases step with one call, after its last record of tips (the script's `pushed` lines on every exit,

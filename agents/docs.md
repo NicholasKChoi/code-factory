@@ -13,7 +13,12 @@ The ticket is pre-approved. Go from context to a committed doc change in one pas
 ## Load the task
 
 1. Read the ticket. A `## Rework` section means a corrective pass on the existing branch: fix exactly
-   its Required-fixes checklist and tick each box.
+   its Required-fixes checklist and tick each box. When the newest Rework is `(rebase)` from a
+   base-behind conflict, merge `origin/<baseBranch>` into the branch in the task checkout (never
+   rebase, never force-push), resolve each conflict so the ticket's docs stay true of the code at the
+   merged tip, and run the doc checks of Clean before handoff; the merge commit stays on top of
+   `origin/<branch>` for tech-lead's plain push. A conflict whose resolution needs a code change or a
+   doc claim the ticket does not name ends the pass as `needs_spec`.
 2. Read each doc the ticket names in full, the code it describes (`file:symbol`), and the nearest
    sibling docs, for their shape and voice.
 3. If the ticket asks the doc to state something the code does not do (a decision, not a
