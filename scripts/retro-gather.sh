@@ -685,9 +685,9 @@ def transitions(project, milestone):
     commits = [line.split()[:2] for line in log.splitlines() if line.strip()]
     revs = sorted({rev for c in commits for rev in c} | {"HEAD"})
     texts = dict(zip(revs, blobs(root, ["%s:%s" % (rev, rel) for rev in revs])))
+    parsed = {rev: graph_rows(text) for rev, text in texts.items()}
     found = [c[0] for c in commits
-             if became_integrated(milestone, graph_rows(texts[c[0]]),
-                                  graph_rows(texts[c[1]]) if len(c) > 1 else {})]
+             if became_integrated(milestone, parsed[c[0]], parsed[c[1]] if len(c) > 1 else {})]
     try:
         with open(os.path.join(root, rel)) as f:
             working = f.read()
@@ -695,7 +695,7 @@ def transitions(project, milestone):
         working = None
     except OSError as e:
         raise Undecided("%s: cannot read %s: %s" % (root, rel, e))
-    if became_integrated(milestone, graph_rows(working), graph_rows(texts["HEAD"])):
+    if became_integrated(milestone, graph_rows(working), parsed["HEAD"]):
         found.append("working tree")
     return root, found
 
