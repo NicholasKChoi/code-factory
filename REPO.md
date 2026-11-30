@@ -6,7 +6,7 @@ host: github.com                  # gh host: github.com or a GitHub Enterprise S
 repo: NicholasKChoi/code-factory   # gh repo slug
 baseBranch: main
 stateBranch: code-factory-state   # orphan branch holding factory state (this file's branch)
-stateVersion: 13                  # last migration applied; set by init and /code-factory:upgrade
+stateVersion: 14                  # last migration applied; set by init and /code-factory:upgrade
 pushState: true                   # push the state branch after each commit so teammates share it
 worktreeRoot: worktrees           # task worktrees, relative to the state dir (gitignored there)
 upgrade:
@@ -104,6 +104,8 @@ autoMerge:
   maxMergeRisk: high              # low | medium | high: the manager merges PRs whose tech-lead merge
                                   #   risk is at or below this; empty: the factory never merges
   requireChecks: true             # wait for every PR check to pass before merging
+  requiredChecks: []              # names of checks or workflows that must be present and passing on
+                                  #   the head; empty requires only the checks that exist
   method: squash                  # squash | merge | rebase
   admin: true                     # pass --admin to bypass branch protection (solo repos)
 choreBudget: 2                    # standalone chores start only while fewer open PRs than this wait on a
