@@ -78,8 +78,8 @@ before any project exists and pass no `PROJECT_DIR`, so the `standalone` scanner
 check and says so in its report.
 
 Milestone items add scope, so `triage.auto` never tags them; only `autoFile.milestone` can, and it
-defaults to none. A `(milestone)` item starts the next milestone once the last one has closed and its
-retro has run (manage.md Mode: `next`), so `autoFile.milestone: [high]` lets a high-confidence idea
+defaults to none. A `(milestone)` item starts the next milestone once the last one has closed and
+`retro-gather.sh trigger` no longer prints `retro: yes` for it (manage.md Mode: `next`), so `autoFile.milestone: [high]` lets a high-confidence idea
 start one with no triage question. It still reaches the owner: stage 0 files the drafted criteria
 for confirmation before any design or ticket work. Each milestone item links the scanner's report, which holds the landscape and
 the case for it.

@@ -47,7 +47,8 @@ such a PR whose latest Auto-merge decline can change on a retry (manage.md Mode:
 4. Record the window end: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.sh" record "$PROJECT_DIR" <bundle dir>`
    (one bare call, no prefix). It sets `checkpoint.json` `retro.lastRun` to today and `retro.sha` to
    the pin the gather took, so commits made after the pin, the Apply stage's included, fall in the
-   next window. Then commit. On a non-zero exit, still commit the Apply stage's edits (BACKLOG items,
+   next window. `retro-gather.sh due` and `trigger` compare by commit order against `retro.sha`: a
+   milestone whose every integration is at or before it is no longer due. Then commit. On a non-zero exit, still commit the Apply stage's edits (BACKLOG items,
    state-dir edits) with `checkpoint.json` unchanged, and tell the owner in chat the script's reason
    and that the retro window did not advance; when the bundle dir is gone (a session restart), say
    to rerun the retro.

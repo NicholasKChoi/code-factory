@@ -28,7 +28,10 @@ drafts repro items. Write every item to these rules:
   skip and what is left unverified.
 - **Handoffs**: a `handoff` item asks the owner to run something a headless drive cannot (a retro,
   an upgrade, a command outside the sandbox). The title is the action; the body gives the exact
-  command and where to run it, what waits on it, and what proceeds without it.
+  command and where to run it, what waits on it, and what proceeds without it. The handoff that asks
+  for the milestone-close retro also carries `retro: <milestone id>`; the manager keeps or clears it
+  only by `retro-gather.sh handoff`, which deletes it once every integration of that milestone is
+  covered by the recorded retro.
 - **Decided so far**: the research agent calls `scripts/decided.sh` for the item's `blocks` ids and
   puts at most 3 `Decided so far:` lines in the body, each what the owner already settled about the
   same ticket or milestone, in the owner's terms with no ids, picking only entries that bear on the
@@ -50,6 +53,7 @@ Each item has this shape:
     queued: yes                       (board.py only: over PROJECT.md maxOpenQuestions, not posted yet)
     followup: Q<m>                    (optional; the item this one continues: the bot posts this item
                                       in Q<m>'s thread and keeps the thread open until this item closes)
+    retro: <milestone id>             (manager only, on the milestone-close retro handoff; not glossed)
     thread: <Discord thread id; bot only>
     answered: <UTC time> <source>
 

@@ -542,9 +542,9 @@ step writes is in the commit:
 1. The closing board check (Question board).
 2. `stale-body.sh sweep` (Stale PR body, Batch gate).
 3. Build the message from the run log, not from memory, so it covers every pass of the session.
-4. In a drive pass with `questionBoard` true, file the handoff items (Mode: `drive`, Handoffs) for the
-   message's Needs you list, skipping any the closing board check routed or `$B list` shows open.
-   Log `needs-you: Q<n> <question>` for each, then amend the message to name each filed item's
+4. In a drive pass with `questionBoard` true, first make the `retro-gather.sh handoff` calls (Mode:
+   `drive`, Handoffs), then file the handoff items for the message's Needs you list, skipping any
+   the closing board check routed or `$B list` shows open. Log `needs-you: Q<n> <question>` for each, then amend the message to name each filed item's
    `Q<n>`. Other modes, and `questionBoard` false, skip this step. A filing that fails is logged as
    an `issue:` line before `ended`, the message gets the Factory issues bullet as for a failed commit
    below, and the item stays under Needs you without a `Q<n>`.
@@ -1127,16 +1127,28 @@ pipeline has any.
    - No active milestone: take no lock, say so, point the owner at `/code-factory:manage <new slug>` or
      adding a milestone to `MILESTONES.md`, and stop. A `next` that took its `next` lock for an
      auto-upgrade (Load state) runs `lock.sh release` before it stops.
+   - **Retro trigger**: call, on its own (Plugin script calls), once per pass:
+
+     ```bash
+     bash "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.sh" trigger "$PROJECT_DIR"
+     ```
+
+     It decides both `retro` branches below, including which milestone each checks, from the state
+     files and the state branch's history, never from dates (its header is the contract). Exit 0
+     prints one line: `retro: yes <m> opening <reason>`, `retro: yes <m> closing <reason>`, or
+     `retro: no <reason>`; log it. A non-zero exit (1 undecided, 2 usage) or a denied call stops the
+     pass like "No active milestone" does, with the script's message (or the denied call, Plugin
+     script calls, Denied call) under Needs you; it never falls through to the rules below or to
+     **Next milestone**.
    - No graph row has `milestone=<id>` and the milestone has a criterion not `done` (or an
-     exit-criteria table with no filled row): `retro` when the previous milestone has every criterion
-     `done` and `retro.lastRun` predates its last row reaching `integrated` (in a drive, after the
-     open-PR pass, Mode: `drive`); otherwise `milestone <id>` from stage 0. A closed milestone whose
-     rows were archived does not match: it never restarts at stage 0.
+     exit-criteria table with no filled row): `retro` when the trigger line is `retro: yes <m>
+     opening` (in a drive, after the open-PR pass, Mode: `drive`); otherwise `milestone <id>` from
+     stage 0. A closed milestone whose rows were archived does not match: it never restarts at stage 0.
    - Any row of the milestone is in a gate-eligible status, or a `tested` batch is pending: `run`.
    - A `code` criterion has no covering ticket: `milestone <id>`, starting at stage `2 plan` when
      `design/<id>.md` exists, else `1 design`.
-   - Every criterion is `done`, and `retro.lastRun` predates the last row reaching `integrated`:
-     `retro` (in a drive, after the open-PR pass, Mode: `drive`).
+   - The trigger line is `retro: yes <m> closing`: `retro` (in a drive, after the open-PR pass, Mode:
+     `drive`).
    - **Next milestone**: every criterion is `done`, the active milestone is the last section in
      `MILESTONES.md`, and `BACKLOG.md` has a `(milestone)` item: `milestone M<n+1>` from stage 0,
      where `M<n>` is the active milestone. Stage `0 criteria` appends its section
@@ -1299,7 +1311,7 @@ would run ends the drive: its `drive` column (Pipelines) says `interactive`, `bo
 | `milestone <id>` resuming `checkpoint.json` `milestone` | its recorded stage | runs; `designQuestions: chat` at a stage before `3 tickets`: terminal: **design** |
 | `milestone <id>` covering a `code` criterion of a milestone that already has graph rows | `1 design` or `2 plan` | runs; `designQuestions: chat`: terminal: **design** |
 | `milestone <id>` for a milestone with no graph rows and no `checkpoint.json` record (starting it) | `0 criteria` (`board`) | `questionBoard` true: runs; false: terminal: **new milestone**; `designQuestions: chat`: terminal: **design** |
-| `retro`, from either `next` step 2 `retro` branch (every criterion `done`, or no graph row for the active milestone while the previous one's retro is due) | retro (`interactive`) | the open-PR pass (below), then terminal: **milestone close** |
+| `retro`, from either `next` step 2 `retro` branch (`retro-gather.sh trigger` printed `retro: yes <m> closing` or `retro: yes <m> opening`) | retro (`interactive`) | the open-PR pass (below), then terminal: **milestone close** |
 | no milestone in `MILESTONES.md` | milestone `project` (`interactive`) | terminal: **no milestone** |
 
 So a drive takes a milestone from its criteria through design, plan, tickets, and questions, then
@@ -1309,7 +1321,9 @@ milestone pipeline: gate-eligible standalone, docs, and debug work still runs wh
 pending (`next` picks it as `run` or `debug` before `retro`), open standalone and docs PRs are
 reconciled by every `run` and `merge` pick and by the open-PR pass, a declined one whose decline can
 change on a retry is retried by a `merge` pick before and after milestone close (each auto-merging
-when `autoMerge.maxMergeRisk` is set), and the next milestone does not start before the retro. With `questionBoard` true and `designQuestions` not `chat`, a drive starts the next milestone itself: stage 0 files the
+when `autoMerge.maxMergeRisk` is set), and the next milestone does not start while `retro-gather.sh
+trigger` prints `retro: yes` (it prints `no` once `record` has moved `retro.sha` past every
+integration of the milestone it checks). With `questionBoard` true and `designQuestions` not `chat`, a drive starts the next milestone itself: stage 0 files the
 criteria confirmation, the pass drains, and the owner's
 answer resumes it at design. With `questionBoard` false, it stops before a milestone starts. Inside a drive, `milestone` follows the drive
 rules for questions (Question board): it files every question of its stage, records them in
@@ -1352,8 +1366,24 @@ shell outside Claude Code), what waits on it, and what proceeds without it; opti
 decline listed under Needs you only from a line an earlier session's run log holds is not part of
 "everything under Needs you" here. A decline is filed only at Final summary step 4, so a single-session
 `drive` files a decline its first pass logged at the session's end. Skip one `$B list` already shows
-open for the same action. On an answer, or once its condition clears (the retro ran, `stateVersion` is
-current), delete it.
+open for the same action. On an answer, or once its condition clears (`stateVersion` is current),
+delete it; the retro handoff is the exception below.
+
+The retro handoff (a terminal `retro` pick) is filed with `blocks=<m>` and `retro=<m>`, `<m>` the
+milestone token of the trigger's `retro: yes` line. At Final summary step 4, before filing, call for
+each `handoff` item `$B list` shows, each call on its own (Plugin script calls):
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.sh" handoff "$PROJECT_DIR" <item id>
+```
+
+and act on its line and nothing else: `handoff: clear <item id>: ... deleted` means the script deleted
+the item; `handoff: keep <item id>: ...` leaves it (an item without a `retro` field, any other handoff,
+always gets `keep`). The script is the only deleter of a retro handoff: never `$B delete` it from
+this paragraph, and never take the retro having run, or a `retro.lastRun` existing, as its condition
+clearing. An owner answer on it still routes as any answer does (Question board). A non-zero exit or a
+denied call stops the pass: no further call is made, the script's message (or the denied call, Plugin
+script calls, Denied call) goes under Needs you, and the Final summary order goes on with the filing.
 
 ### Open-PR pass
 
@@ -1428,7 +1458,8 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
 7. **End**: the pick is not re-evaluated after the reconcile, even when 0.1 added a row. The pass
    ends on **milestone close** through the same Final summary order (its handoff filing, `ended` line,
    commit, and release) and retro handoff as a pass with no candidate. The next milestone still does
-   not start before the retro, and the retro still never runs inside a drive pass.
+   not start while `retro-gather.sh trigger` prints `retro: yes`, and the retro still never runs
+   inside a drive pass.
 
 ### Fresh-session loop
 
@@ -2131,7 +2162,9 @@ them, every `line:` and `malformed:` line that
 reads, and `status` routes and retires none), milestone
 coverage, a milestone pipeline in
 progress (`checkpoint.json` `milestone`: its stage and the `Q<n>` it waits on), retire-eligible rows,
-retro due, and each discovery scanner's last run (`discovery.json`) and whether it is due
+retro due (the line `bash "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.sh" trigger "$PROJECT_DIR"`
+prints, a call on its own that writes nothing; on a non-zero exit or a denied call, say the answer is
+unknown and give the script's reason), and each discovery scanner's last run (`discovery.json`) and whether it is due
 (`discovery.sh due`). Milestone coverage: for each criterion of the active milestone, its covering tickets and
 their status; flag criteria with no ticket, and `ops`/`evidence` criteria with no owner action recorded.
 Change nothing.
