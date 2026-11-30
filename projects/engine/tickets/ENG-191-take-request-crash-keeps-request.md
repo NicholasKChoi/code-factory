@@ -76,6 +76,8 @@ stateDiagram-v2
 - [ ] A leftover for a project the bot does not serve is left in place.
 - [ ] A leftover that cannot be read is logged at error level and the sweep still takes another project's request.
 - [ ] Selecting a `RequestLoopTest` method by dotted name (`python3 -m unittest test_discord.RequestLoopTest.<method>`, run from `bot/tests`) runs the test and exits 0 where it exits non-zero at the base; a test runs that command as a subprocess for one method, with `discord` importable (the dotted-name failure does not depend on the import). Existing tests keep their assertions. (respec 1)
+- [ ] (rework 1) A path read that raises something other than `FileNotFoundError` (a request at the path with mode 0) leaves every dead leftover at its own name, so a later sweep recovers it; with a dead-pid lean leftover plus such a request, `run_loop([b], sweeps=2)` starts one `("--from-answer", "--lean")` drive. A test fails if the leftovers are removed before the path is taken.
+- [ ] (rework 2) A request at the path whose read raises something other than `FileNotFoundError` (mode 0) stays at the path under its own name across sweeps, and is not replaced by a recovered leftover; with a dead-pid lean leftover plus such a full request, `run_loop([b], sweeps=2)` starts one `("--from-answer", "--lean")` drive and leaves only the request at the path. A test fails if the request is moved to a taken name or replaced.
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
@@ -87,3 +89,23 @@ none
 - Underspecified: end state after a precedence-resolved recovery, the pid-liveness edge cases and claim atomicity, the guide.md decision, and the `discord` clause of the subprocess criterion.
 - Changed: Scope bullets for unsignalable and malformed pids, atomic claim, and the end state; the guide.md sentence is now required; criteria added; the subprocess criterion drops the without-`discord` clause.
 - Branch work: none yet (ticket not started).
+
+## Rework 1 - 2026-11-29 (review)
+
+Source: reports/ENG-191-review-6.md; passed tips: none; bounced tip: 6438edbbbd6d916e7bba2f5aae81e0dd02ee89a9
+
+### Findings
+
+- bot/run.py:286: `take_request` removes every dead leftover before taking the path's request; a path read that raises other than `FileNotFoundError` escapes after the leftovers are gone, losing them.
+
+### Required fixes
+
+- [x] bot/run.py:286 - Take the request at the path before recovering the leftovers (`texts = [take(path, taken), *(recover(leftover, taken) for leftover in dead)]`), so a path read that raises leaves every leftover at its own name to be recovered on the next sweep. Add a `RequestLoopTest` case: a dead-pid `LEAN_REQUEST` leftover plus a request at the path with `os.chmod(path, 0)`; run `run_loop([b], sweeps=2)` then `stop_loop()`; assert `[s[2] for s in self.starts] == [("--from-answer", "--lean")]`.
+
+## Rework 2 - 2026-11-29 (review)
+
+Source: reports/ENG-191-review-8.md; passed tips: none; bounced tip: 78c7dd48c1618c7c7423709dae888902c512e94f
+
+### Required fixes
+
+- [x] bot/run.py:239 - In `take`, on an `OSError` other than `FileNotFoundError` after the rename, put the file back at its source name without replacing a file there (`os.link(taken, source)` then `os.remove(taken)`, logged if that fails). In `take_request` (run.py:286), log a failed path take with `log.exception` and still recover the dead leftovers in the same sweep. In td:1090, bind `path = self.request(b)` and add `self.assertEqual(self.request_files(b), [os.path.basename(path)])` after the starts assertion. It is `[]` at the current tip (the leftover's rename replaces the stranded request) and the request's name alone after the fix. It fails when the put-back in `take` is deleted.
