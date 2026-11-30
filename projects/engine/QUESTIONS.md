@@ -78,16 +78,3 @@ Rebase onto main conflicts and the tool cannot resolve them.
 - Rebase each by hand in the code repo, or tell me to close/re-ticket them
 
 ### Answer
-
-## Q184: Close #266 and discard ENG-188?
-kind: handoff
-blocks: ENG-188 (Document the script pass driver in the guide)
-options: A) Done (closed) | B) Not now
-recommendation: A: nothing is lost
-thread: 1576733737587056832
-answered: 2026-11-30T02:14Z discord
-
-Main (87de979) already states #266's content and the PR conflicts.
-
-### Answer
-A) Done (closed)
