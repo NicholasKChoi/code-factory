@@ -19,7 +19,8 @@
 # (JS/TS), `test_*.py` and `*_test.py`, `*_test.go`, and under a `tests/`, `test/`, or `__tests__/`
 # directory any `.py` (Python) or `.sh`/`.bats` (shell) file. Another file under such a directory is named
 # on stderr as skipped and the exit stays 0. An untracked file that cannot be read is named on stderr as
-# skipped too; an untracked directory (a nested repo, a directory symlink) is not, and still counts in `hash`.
+# skipped too; an untracked directory (a nested repo, a directory symlink) is not, and counts in `hash`
+# when it is named like a test file or sits under a `tests/`, `test/`, or `__tests__/` directory.
 # A line the diff only moves or re-indents is not an item: an added line whose trimmed text equals a
 # removed line of the same file is dropped, one removed line pairing with one added line at most.
 # A line inside a Python triple-quoted string or a JS/TS template literal is not an item.
