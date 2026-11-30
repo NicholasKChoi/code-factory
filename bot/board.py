@@ -44,7 +44,8 @@ ANSWER = re.compile(r"^### Answer[ \t]*\n?", re.M)
 NEXT = re.compile(r"^next: Q(\d+)[ \t]*$", re.M)
 GLOSS_MAX = 60
 FIELD_ORDER = ["kind", "blocks", "options", "recommendation", "research", "priority", "queued",
-               "thread", "answered"]
+               "followup", "thread", "answered"]
+QID = re.compile(r"Q\d+")
 BLOCKERS = ("handoff", "repro")
 PRIORITY = {"high": 0, "standard": 1, "low": 2}
 
@@ -111,6 +112,13 @@ def parse_item(qid, question, chunk):
 def check_value(v):
     if "\n" in v or "\r" in v:
         raise ValueError(f"value may not contain a newline: {v!r}")
+
+
+def check_fields(fields):
+    for v in fields.values():
+        check_value(v)
+    if fields.get("followup") and not QID.fullmatch(fields["followup"]):
+        raise ValueError(f"followup must be one question id like Q12: {fields['followup']}")
 
 
 def ordered(fields):
@@ -196,8 +204,7 @@ def add(board, question, fields, body="", names=None, cap=None):
     fields = {k: v for k, v in fields.items() if k != "queued"}
     if cap is not None and fields.get("kind") not in BLOCKERS and open_count(board) >= cap:
         fields["queued"] = "yes"
-    for v in fields.values():
-        check_value(v)
+    check_fields(fields)
     if fields.get("blocks") and names:
         fields = dict(fields, blocks=gloss(fields["blocks"], names))
     m = NEXT.search(board.preamble)
@@ -223,8 +230,7 @@ def set_fields(board, qid, fields, names=None):
     item = board.get(qid)
     if item is None:
         raise KeyError(qid)
-    for v in fields.values():
-        check_value(v)
+    check_fields(fields)
     if fields.get("blocks") and names:
         fields = dict(fields, blocks=gloss(fields["blocks"], names))
     new = dict(item.fields)

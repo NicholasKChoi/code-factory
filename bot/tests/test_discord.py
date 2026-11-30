@@ -164,7 +164,7 @@ class DiscordTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([u.id for u in thread.mentions.users], [int(OWNER)])
         self.assertFalse(thread.mentions.everyone)
         ids = [b.custom_id for b in view.children]
-        self.assertEqual(ids, [BUTTON + "A", BUTTON + "B"])
+        self.assertEqual(ids, [f"{BUTTON}{qid}:A", f"{BUTTON}{qid}:B"])
         styles = [b.style for b in view.children]
         self.assertEqual(styles, [discord.ButtonStyle.secondary, discord.ButtonStyle.primary])
 
@@ -230,6 +230,56 @@ class DiscordTest(unittest.IsolatedAsyncioTestCase):
         await self.sync.reconcile()
         self.assertTrue(thread.archived)
         self.assertEqual(thread.sent[-1][0], f"{qid} is closed.")
+
+    async def test_followup_reopens_the_archived_thread_and_asks_there(self):
+        qa, thread = await self.posted()
+        board.update(self.path, lambda b: board.set_answer(b, qa, "A", "terminal"))
+        await self.sync.reconcile()
+        self.assertTrue(thread.archived)
+        threads = len(self.client.channels)
+        qb = self.add(options="A) gross | B) net", followup=qa)
+        await self.sync.reconcile()
+        self.assertFalse(thread.archived)
+        text, view = thread.sent[-1]
+        self.assertTrue(text.startswith(f"<@{OWNER}> **sim {qb}: Which rule?**"), text)
+        self.assertEqual([u.id for u in thread.mentions.users], [int(OWNER)])
+        self.assertEqual([b.custom_id for b in view.children], [f"{BUTTON}{qb}:A", f"{BUTTON}{qb}:B"])
+        self.assertEqual((len(self.client.channels), thread.name), (threads, f"sim {qa}: Which rule?"))
+
+    def press(self, thread, custom_id):
+        async def defer():
+            pass
+        return self.router.on_interaction(NS(data={"custom_id": custom_id}, channel=thread,
+                                             user=NS(id=int(OWNER)), response=NS(defer=defer)))
+
+    async def test_followed_items_button_is_refused_and_the_followups_button_records(self):
+        qa, thread = await self.posted()
+        old = [b.custom_id for b in thread.sent[0][1].children]
+        await self.router.on_message(msg(OWNER, "B", thread))
+        qb = self.add(options="A) gross | B) net", followup=qa)
+        await self.sync.reconcile()
+        new = [b.custom_id for b in thread.sent[-1][1].children]
+        await self.press(thread, old[0])
+        self.assertEqual(thread.sent[-1][0], f"{qa} is closed; tap an option on {qb} instead.")
+        self.assertEqual((self.item(qa).answer, self.item(qb).answer), ("B", ""))
+        await self.press(thread, new[1])
+        self.assertEqual(self.item(qb).answer, "B) net")
+
+    async def test_button_without_a_question_id_answers_the_threads_current_item(self):
+        qa, thread = await self.posted()
+        await self.router.on_message(msg(OWNER, "B", thread))
+        qb = self.add(options="A) gross | B) net", followup=qa)
+        await self.sync.reconcile()
+        await self.press(thread, BUTTON + "A")
+        self.assertEqual((self.item(qa).answer, self.item(qb).answer), ("B", "A) gross"))
+
+    async def test_followup_of_a_vanished_thread_opens_a_new_one(self):
+        qa, thread = await self.posted()
+        self.client.channels[thread.id] = None  # deleted outside the bot; fetch_channel finds nothing
+        qb = self.add(followup=qa)
+        await self.sync.reconcile()
+        opened = self.client.channels.get(int(self.item(qb).fields["thread"]))
+        self.assertEqual(getattr(opened, "name", None), f"sim {qb}: Which rule?")
 
     async def test_delete_removes_the_thread_and_tolerates_missing_permission(self):
         qid, thread = await self.posted()

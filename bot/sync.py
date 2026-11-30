@@ -1,11 +1,14 @@
 """Keeps a QUESTIONS.md board and a chat transport in step.
 
-The board is the source of truth. Each item without a thread gets posted; each thread whose item the
-manager deleted gets closed; each owner reply or button press becomes the item's answer through
-board.set_answer. A transport only moves messages: Discord in production, FakeTransport in tests and
+The board is the source of truth. Each item without a thread gets posted; each thread no live item
+holds gets closed; each owner reply or button press becomes the answer of the item that owns its
+thread, through board.set_answer, except a press on a button an earlier item left in the thread,
+which is refused. An item with `followup: Q<n>` is posted into the thread Q<n> owns, when it owns an
+open one, and takes that thread over, so deleting Q<n> does not close it; a thread closes once no
+live item holds it. A transport only moves messages: Discord in production, FakeTransport in tests and
 the terminal driver (fake.py). An item answered outside Discord (in the terminal, or by editing the
 board) has its thread archived with the answer quoted, so the owner's phone does not show it as
-still waiting; the thread stays mapped until the manager deletes the item. A closed thread is deleted once delete_after seconds have passed
+still waiting; the thread stays mapped until the manager deletes the item or a follow-up takes it. A closed thread is deleted once delete_after seconds have passed
 (None keeps it); the close times live in the state file, so a restart does not reset the delay. Files the owner attaches are saved under reports/attachments/ next to
 the board and cited in the answer. A queued item (over PROJECT.md maxOpenQuestions, board.py) is not
 posted until board.py promotes it.
@@ -31,12 +34,17 @@ class Answer:
     text: str
     author: str
     option: str | None = None  # option letter when the owner pressed a button
+    question: str | None = None  # item id a pressed button carries; None on buttons without one
     files: list = field(default_factory=list)  # (filename, bytes) the owner attached
 
 
 class Transport(Protocol):
     async def post(self, item: board.Item) -> str:
         """Opens a thread for the item and returns its id."""
+
+    async def post_into(self, thread: str, item: board.Item) -> bool:
+        """Posts the item's question into an existing thread, reopening it when archived; False when
+        the thread is gone."""
 
     async def reply(self, thread: str, text: str) -> None: ...
 
@@ -125,25 +133,66 @@ class Sync:
         with open(self.path) as f:
             return board.parse(f.read())
 
+    def own(self, items):
+        """Maps each thread on the board to its owner: of the items carrying it, the one no other
+        names in followup. When that leaves none or several, the current owner stays if it is one of
+        them, else the first. A changed owner drops the thread's settled mark."""
+        holders = {}
+        for item in items:
+            if thread := item.fields.get("thread"):
+                holders.setdefault(thread, []).append(item)
+        for thread, held in holders.items():
+            named = {i.fields.get("followup") for i in held}
+            free = [i.id for i in held if i.id not in named]
+            current = self.threads.get(thread)
+            if len(free) == 1:
+                owner = free[0]
+            elif current in {i.id for i in held}:
+                owner = current
+            else:
+                owner = free[0] if free else held[0].id
+            if owner != current:
+                self.threads[thread] = owner
+                self.settled.pop(thread, None)
+
+    def followed(self, item):
+        """The open thread the item named in followup owns, or None."""
+        named = item.fields.get("followup")
+        return next((t for t, q in self.threads.items() if q == named), None) if named else None
+
+    async def post(self, item):
+        thread = self.followed(item)
+        reused = bool(thread) and await self.transport.post_into(thread, item)
+        if not reused:
+            thread = await self.transport.post(item)
+        try:
+            board.update(self.path, lambda b: board.set_fields(b, item.id, {"thread": thread}))
+        except KeyError:  # deleted while posting
+            if not reused:
+                await self.close(thread, f"{item.id} was withdrawn.")
+            else:  # the thread stays with its owner
+                notice = self.transport.close if thread in self.settled else self.transport.reply
+                await notice(thread, f"{item.id} was withdrawn.")
+            return
+        self.threads[thread] = item.id
+        if reused:
+            self.settled.pop(thread, None)
+
     async def reconcile(self):
         async with self.lock:
-            for item in self.read().items:
+            items = self.read().items
+            self.own(items)
+            for item in items:
                 thread = item.fields.get("thread")
                 if thread:
-                    self.threads.setdefault(thread, item.id)
-                    await self.settle(thread, item)
+                    if self.threads.get(thread) == item.id:
+                        await self.settle(thread, item)
                     continue
                 if item.answer:  # answered before it was ever posted: nothing to ask
                     continue
                 if item.fields.get("queued"):  # over the cap: posts once board.py promotes it
                     continue
-                thread = await self.transport.post(item)
-                try:
-                    board.update(self.path, lambda b: board.set_fields(b, item.id, {"thread": thread}))
-                except KeyError:  # deleted while posting
-                    await self.close(thread, f"{item.id} was withdrawn.")
-                    continue
-                self.threads[thread] = item.id
+                await self.post(item)
             live = {i.fields.get("thread") for i in self.read().items}
             for thread, qid in list(self.threads.items()):
                 if thread not in live:
@@ -178,6 +227,10 @@ class Sync:
             qid = self.threads.get(answer.thread)
             if qid is None:
                 await self.transport.reply(answer.thread, "This thread has no open question.")
+                return
+            if answer.question and answer.question != qid:  # a button left from an earlier item
+                await self.transport.reply(
+                    answer.thread, f"{answer.question} is closed; tap an option on {qid} instead.")
                 return
             text = answer.text
             item = self.read().get(qid)

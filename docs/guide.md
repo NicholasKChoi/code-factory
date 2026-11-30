@@ -443,8 +443,10 @@ command starts the bot once if the project has a `QUESTIONS.md`, unless `PROJECT
 the request waits for the bot you run, or is served from the next start without `--only` once you end the `--only` run. Without a
 `QUESTIONS.md`, or when the start fails, it shows how to run the drive from a normal shell.
 
-Each thread name starts with the project's slug. When the manager deletes an answered item from the
-board, the bot posts "Qn is closed" in its thread, archives it, and deletes the thread
+Each thread name starts with the project's slug. When your answer leads to a follow-up question, the
+manager files it with `followup: Qn` and the bot asks it in Qn's thread while that thread is open, so
+the conversation stays in one place. When the manager deletes an answered item from the board and no
+follow-up has taken its thread, the bot posts "Qn is closed" in the thread, archives it, and deletes the thread
 `DISCORD_DELETE_CLOSED_HOURS` later (default 24; `0` deletes it at once, `never` keeps it). The
 answer stays in git and the run logs. Deleting needs the Manage Threads permission; without it the
 thread stays archived and the log says so. Files you attach to a reply (screenshots, a log

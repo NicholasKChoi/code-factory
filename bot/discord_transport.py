@@ -10,7 +10,7 @@ import discord
 
 from sync import Answer, options
 
-BUTTON = "cfq:"  # custom_id prefix; the option letter follows
+BUTTON = "cfq:"  # custom_id prefix; "<question id>:<option letter>" follows
 TEXT_MAX = 1900  # Discord caps a message at 2000 characters
 FILE_MAX = 8 * 1024 * 1024  # larger attachments are noted, not saved
 log = logging.getLogger("code-factory-bot")
@@ -47,7 +47,8 @@ def buttons(item):
     rec = item.fields.get("recommendation", "")[:1]
     for k, v in options(item)[:25]:
         style = discord.ButtonStyle.primary if k == rec else discord.ButtonStyle.secondary
-        view.add_item(discord.ui.Button(label=f"{k}) {v}"[:80], style=style, custom_id=BUTTON + k))
+        view.add_item(discord.ui.Button(label=f"{k}) {v}"[:80], style=style,
+                                        custom_id=f"{BUTTON}{item.id}:{k}"))
     return view
 
 
@@ -66,13 +67,26 @@ class DiscordTransport:
         thread = await parent.create_thread(name=f"{self.label} {item.id}: {item.question}"[:100],
                                             type=discord.ChannelType.public_thread,
                                             auto_archive_duration=10080)
+        await self.ask(thread, item)
+        return str(thread.id)
+
+    async def post_into(self, thread, item):
+        try:
+            t = await self.channel(thread)
+        except discord.NotFound:
+            return False
+        if t.archived:
+            await t.edit(archived=False)
+        await self.ask(t, item)
+        return True
+
+    async def ask(self, thread, item):
         # A new thread notifies nobody: only its members hear of its messages. Mentioning the owner
         # adds them to the thread and pings them, whatever their channel notification settings.
         await thread.send(f"<@{self.owner}> " + render(item, self.label),
                           view=buttons(item) if options(item) else None,
                           allowed_mentions=discord.AllowedMentions(
                               everyone=False, roles=False, users=[discord.Object(id=self.owner)]))
-        return str(thread.id)
 
     async def reply(self, thread, text):
         await (await self.channel(thread)).send(text)
@@ -154,6 +168,7 @@ class Router:
             await interaction.response.defer()
         except discord.NotFound:  # expired: Discord shows "didn't respond", but the answer still counts
             log.warning("button press expired before it was acknowledged; recording it anyway")
+        question, _, letter = cid[len(BUTTON):].rpartition(":")  # older buttons carry no id
         if sync := self.owner_of(str(interaction.channel.id)):
             await sync.handle(Answer(str(interaction.channel.id), "", str(interaction.user.id),
-                                     option=cid[len(BUTTON):]))
+                                     option=letter, question=question or None))
