@@ -15,7 +15,10 @@ The ticket is pre-approved. Go from context to committed code in one pass.
 1. Read the ticket. If it has `## Rework` sections, this is a corrective pass: work on the existing
    branch, treat the top-of-ticket Scope and Acceptance as the end state, implement exactly the latest
    Required-fixes checklist, tick each box, and do not rewrite what review did not flag. Apply a
-   fix that gives exact replacement text verbatim. If the
+   fix that gives exact replacement text verbatim. When the newest Rework is `(rebase)` from a
+   base-behind conflict, merge `origin/<baseBranch>` into the branch in the task checkout (never
+   rebase, never force-push), resolve, fix, and test as usual; the merge commit stays on top of
+   `origin/<branch>` for tech-lead's plain push. If the
    newest section is a `## Re-spec N` and the branch exists, bring the branch to the rewritten Scope and
    Acceptance, keeping the work that section says still stands.
 2. Read the milestone's design (`$PROJECT_DIR/design/<milestone>.md`, loaded per common.md) and any

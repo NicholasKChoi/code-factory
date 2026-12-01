@@ -1,6 +1,6 @@
 ---
 name: rebase
-description: Finishes a stack rebase that the manager's `rebase.sh` run stopped (a conflict or a base mismatch) or could not run (old head unknown), replaying only each child's own commits and force-pushing with lease, and repairs PR bookkeeping a rebase silently breaks - base branches and the stack footer; after an Auto-merge or a reconciled merge that the script rebased cleanly, does the bookkeeping only. Git and gh only; never edits code, merges, or un-drafts. Launched by the manager's Rebases step.
+description: Finishes a stack rebase that the manager's `rebase.sh` run stopped (a conflict or a base mismatch) or could not run (old head unknown), resolves a mechanical base-behind conflict of a standalone or docs PR (aborting a semantic one) either by replaying its own commits, or, for a branch that holds a merge commit, by merging the base into it with a plain push, replaying only each child's own commits and force-pushing with lease, and repairs PR bookkeeping a rebase silently breaks - base branches and the stack footer; after an Auto-merge or a reconciled merge that the script rebased cleanly, does the bookkeeping only. Git and gh only; never edits code, merges, or un-drafts. Launched by the manager's Rebases step.
 tools: Read, Write, Grep, Glob, Bash
 model: sonnet
 effort: low
@@ -23,6 +23,16 @@ above: <children>`. One of:
   unlisted PR, an old tip that is not the fork point); when the stack's shape changed, fix it in
   Bookkeeping first, then run the Cascade over the whole stack. A cause you cannot explain: stop and
   report it, pushing nothing.
+- **base-behind conflict** (a single standalone or docs PR, exit 3, nothing pushed; parent
+  `baseBranch`, no old tip): run the Cascade for that one child onto `origin/<baseBranch>`, taking its
+  old parent tip as a whole-stack launch does. Skip Bookkeeping's stack footer: the PR has no stack. A
+  PR whose commits include a merge commit is not rebased in this case: push nothing and report it
+  failed.
+- **base-behind merge** (a single standalone or docs PR whose branch holds a merge commit; the manager
+  made no `rebase.sh` call and passes the expected tip): in your scratch, check the PR is open, based
+  on `baseBranch`, and that `origin/<branch>` is at the expected tip; otherwise stop, push nothing, and
+  report it. Merge `origin/<baseBranch>` into a detached HEAD at `origin/<branch>` as a merge commit
+  (never rebase), per Base-behind merge below. Skip Bookkeeping's stack footer.
 - **whole stack** (no script output; the old head was unknown): run the Cascade over the whole stack,
   then Bookkeeping.
 - **bookkeeping** (exit 0 after an Auto-merge or a reconciled merge): every child is pushed at the printed tips; run
@@ -68,6 +78,23 @@ For each child:
 Conflicts: resolve only to match the parent's own resolution, minimally. Anything semantic or
 uncertain: `git rebase --abort`, leave it unpushed, report it.
 
+For a base-behind conflict there is no parent resolution to match: resolve only conflicts that are
+mechanical (no judgment about behavior needed, such as adjacent edits, import or list ordering,
+whitespace, or a regenerable file), minimally, and push only through `push.sh` with
+`--force-with-lease`. Anything semantic or uncertain: `git rebase --abort`, push nothing, and report the
+PR as aborted with the conflict class and the files.
+
+## Base-behind merge
+
+1. `git checkout --detach origin/<branch> && git merge --no-ff origin/<baseBranch>`.
+2. Conflicts follow the same mechanical-only rule as a base-behind conflict. Anything semantic or
+   uncertain: `git merge --abort`, push nothing, and report the PR as aborted with the conflict class
+   and the files.
+3. Verify `origin/<branch>` and `origin/<baseBranch>` are both ancestors of `HEAD`; otherwise stop and
+   report it, pushing nothing.
+4. Push as a plain push, with no force, so a branch that moved on origin is rejected:
+   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/push.sh <rebase scratch path> HEAD:refs/heads/<branch>`.
+
 ## Bookkeeping
 
 1. **Base branch**: if a rung merged or a branch was re-pointed, fix with
@@ -88,4 +115,5 @@ Never touch the base branch or branches outside the stack. Never run builds; CI 
 ## Report back
 
 A table bottom-up: branch, new tip, own-commit count, PR base, footer updated. Any aborted branch with
-the conflict class.
+the conflict class. For a base-behind conflict or merge, state `pushed <tip>`, `aborted, nothing
+pushed`, or `failed, nothing pushed` for the PR, so the manager can tell the three apart.
