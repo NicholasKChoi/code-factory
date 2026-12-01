@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks the plugin's migration numbering: unique, contiguous from 001, and the highest equal to the
+# Checks the plugin's migration numbering: unique, numbered from 001 (000 is rejected), contiguous, and the highest equal to the
 # stateVersion in templates/REPO.md. Reads the plugin tree this script lives in; takes no arguments.
 # A migration's number is the leading three digits (base 10) of a migrations/[0-9][0-9][0-9]-* file,
 # whatever its extension, as scripts/state-version.sh reads it.
@@ -14,6 +14,7 @@ for f in "$root"/migrations/[0-9][0-9][0-9]-*; do
   [[ -e $f ]] || continue
   name=$(basename "$f")
   n=$((10#${name:0:3}))
+  (( n == 0 )) && violation "migration $name is numbered 000; numbering starts at 001"
   files[$n]+="${files[$n]:+ }$name"
 done
 
