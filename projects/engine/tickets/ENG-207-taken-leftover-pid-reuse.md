@@ -82,3 +82,15 @@ none
 - Underspecified: the acceptance test file and its pid-only `leftover` helper were missed (the doc-site search claim was false); no criterion ran the real `/proc`/`ps` lookup, whose comm-field parse is the hotspot; criterion 4's "both roles" was vague; the own-identity-unreadable take and the identity part's shape and malformed handling were unstated.
 - Changed: Scope adds the identity-lookup rule (last `)` parse, one encoding to one alphanumeric segment), the pid-only fallback at take time, the parse rule for names, `tests/acceptance/test_take_request.py` with its docstrings, and a corrected search note; criterion 1 absorbs the same-identity case, criteria 2 to 7 are new or rewritten so each fails at the base, criterion 8 adds the acceptance cases. LOC estimate 40 to 70.
 - Existing branch work: none (no branch yet).
+
+## Rework 1 - 2026-11-30 (review)
+
+Source: reports/ENG-207-review-6.md; bounced tip: 857827bc8cde17c30be029d1982acfd6d9209d3d
+
+### Findings
+
+- bot/tests/test_discord.py:1261: the malformed-identity test passes even when `leftovers` removes the malformed taken file, so criterion 4 is not enforced.
+
+### Required fixes
+
+- [x] bot/tests/test_discord.py:1261 - after the `assertIn` on the log, inside the subTest, add `self.assertEqual(self.contents(path), FULL_REQUEST)`, so the test fails when `leftovers` removes a malformed taken file. Break to record: add `os.remove(os.path.join(folder, name))` before `continue` in the skip branch at bot/run.py:284-285. The value is FULL_REQUEST at the tip and None under the break. Add the row to the mutation record.
