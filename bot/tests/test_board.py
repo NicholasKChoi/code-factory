@@ -331,6 +331,16 @@ class File(unittest.TestCase):
                 else:
                     self.assertEqual(ids, [q for q in ("Q6", "Q7") if q != gone])
 
+    def test_delete_rejects_a_missing_item_and_an_unknown_flag_with_exit_1_and_the_board_unchanged(self):
+        for name, args in (("missing item, guarded", ["Q99", "--unanswered"]),
+                           ("unknown flag", ["Q6", "--bogus"])):
+            with self.subTest(name):
+                with open(self.path, "w") as f:
+                    f.write(SAMPLE)
+                r = self.run_cli("delete", *args)
+                self.assertEqual(r.returncode, 1, r.stderr)
+                self.assertEqual(read(self.path), SAMPLE)
+
     def test_delete_unanswered_sees_an_answer_written_while_it_waits_on_the_lock(self):
         with board.locked(self.path):
             child = subprocess.Popen([sys.executable, SCRIPT, self.path, "delete", "Q6", "--unanswered"],
