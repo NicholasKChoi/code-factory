@@ -67,7 +67,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q187
+next: Q188
 
 ## Q185: ENG-186 follow-up: cap wording (1 nit)
 kind: decision
@@ -91,5 +91,18 @@ thread: 1577096851285606611
 
 Follow-up from ENG-195, 1 item, a defect: scripts/retro-gather.sh reads a board item, then deletes it in a separate call. An owner answer recorded in between is deleted with it, so the answer is lost.
 - Fix: make board.py delete refuse an answered item.
+
+### Answer
+
+## Q187: Restart the question bot for ENG-207 (bot/run.py changed)
+kind: handoff
+blocks: ENG-207 (Taken leftover survives OS pid reuse)
+options: A) Done | B) Not now
+recommendation: A: bot code is stale until restarted
+thread: 1577125336523481088
+
+ENG-207 (#286) merged and changed bot/run.py; the running bot still has the old code.
+- Run in a shell outside Claude Code: systemctl --user restart code-factory-bot.service
+- Nothing else waits on it; the next request take uses the old pid-only taken-file check until then.
 
 ### Answer
