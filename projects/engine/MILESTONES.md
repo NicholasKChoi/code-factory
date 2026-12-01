@@ -97,10 +97,10 @@ decisions: fast path plus fallback, the script copies Rework sections from repor
 
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
-| M4.1 | A Python driver runs one `run` pass on the fast path with no manager model session: reconcile (merges, un-drafts), spec check, implementer, review, acceptance-test, and a Batch gate of new non-stacked tasks (suite, tech-lead, CI wait), launching same-stage agents in parallel on the models Risk and model choice gives | code | ENG-152, ENG-153, ENG-154 | open |
-| M4.2 | Every gate agent ends its report with a fixed `verdict:` block, and the driver turns REQUEST CHANGES, impl-defect, and non-owner NEEDS_SPEC gaps into the ticket's Rework or Re-spec section and relaunches the implementer or ticket agent, with no manager model call | code | ENG-150, ENG-151, ENG-152 | open |
-| M4.3 | A state off the fast path (owner gap, BLOCKER, update or stacked batch, rebase, auto-merge, untagged backlog item, CI failure, answered board item) makes the driver exit `needs-manager`, and `drive-loop.sh` runs a normal `drive once` session for that pass; model calls are only that fallback and a haiku summary headline | code | ENG-152, ENG-154, ENG-155 | open |
-| M4.4 | A REPO.md opt-in (default off, with a migration and `stateVersion` bump) makes `drive-loop.sh` use the driver for `run` picks | code | ENG-154, ENG-155 | open |
+| M4.1 | A Python driver runs one `run` pass on the fast path with no manager model session: reconcile (merges, un-drafts), spec check, implementer, review, acceptance-test, and a Batch gate of new non-stacked tasks (suite, tech-lead, CI wait), launching same-stage agents in parallel on the models Risk and model choice gives | code | ENG-152, ENG-153, ENG-154 | done |
+| M4.2 | Every gate agent ends its report with a fixed `verdict:` block, and the driver turns REQUEST CHANGES, impl-defect, and non-owner NEEDS_SPEC gaps into the ticket's Rework or Re-spec section and relaunches the implementer or ticket agent, with no manager model call | code | ENG-150, ENG-151, ENG-152 | done |
+| M4.3 | A state off the fast path (owner gap, BLOCKER, update or stacked batch, rebase, auto-merge, untagged backlog item, CI failure, answered board item) makes the driver exit `needs-manager`, and `drive-loop.sh` runs a normal `drive once` session for that pass; model calls are only that fallback and a haiku summary headline | code | ENG-152, ENG-154, ENG-155 | done |
+| M4.4 | A REPO.md opt-in (default off, with a migration and `stateVersion` bump) makes `drive-loop.sh` use the driver for `run` picks | code | ENG-154, ENG-155 | done |
 | M4.5 | Over at least 15 real passes after the switch, `drive-cost.py` shows manager cost per pass down at least 70% against the M3.6 baseline, with reworks and escapes per ticket not up | evidence | ENG-156 (tool); evidence is owner-run after the switch | open |
 
 ### Delivery sequence
