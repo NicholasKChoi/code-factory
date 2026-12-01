@@ -1259,6 +1259,7 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
                     await self.run_loop([bad, good], sweeps=2)
                     await self.stop_loop()
                 self.assertIn(os.path.basename(path), "\n".join(logs.output))
+                self.assertEqual(self.contents(path), FULL_REQUEST)
                 self.assertEqual([s[:3] for s in self.starts],
                                  [(os.path.dirname(good), "drive request via drive-loop", ("--from-answer", "--lean"))])
 
