@@ -67,42 +67,18 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q188
+next: Q189
 
-## Q185: ENG-186 follow-up: cap wording (1 nit)
+## Q188: ENG-195 follow-ups: 2 items (2 defects)
 kind: decision
 blocks: none
-options: A) Drop it: wording only | B) Tag it standalone chore
-recommendation: A: wording only, nothing breaks
+options: A) Keep defects only | B) Triage each | C) Drop all
+recommendation: A: both are real races, fixes are plain
 priority: low
-thread: 1577096847686766793
+thread: 1577128167020437625
 
-Follow-up from ENG-186, 1 item, a nit: manage.md and pass-context.sh wording about where a pass may stop at the context cap. No behavior is wrong.
-
-### Answer
-
-## Q186: ENG-195 follow-up: lost owner answer (1 defect)
-kind: decision
-blocks: none
-options: A) Tag standalone bug | B) Drop it | C) Debug first
-recommendation: A: cause and fix are plain
-priority: low
-thread: 1577096851285606611
-
-Follow-up from ENG-195, 1 item, a defect: scripts/retro-gather.sh reads a board item, then deletes it in a separate call. An owner answer recorded in between is deleted with it, so the answer is lost.
-- Fix: make board.py delete refuse an answered item.
-
-### Answer
-
-## Q187: Restart the question bot for ENG-207 (bot/run.py changed)
-kind: handoff
-blocks: ENG-207 (Taken leftover survives OS pid reuse)
-options: A) Done | B) Not now
-recommendation: A: bot code is stale until restarted
-thread: 1577125336523481088
-
-ENG-207 (#286) merged and changed bot/run.py; the running bot still has the old code.
-- Run in a shell outside Claude Code: systemctl --user restart code-factory-bot.service
-- Nothing else waits on it; the next request take uses the old pid-only taken-file check until then.
+Follow-up from ENG-195, 2 items, both defects:
+- migrations/016 rewrites QUESTIONS.md without board.py's lock (as 015 did), so a Discord answer written during an upgrade can be overwritten.
+- scripts/retro-gather.sh handoff deletes without checking answered; an answer written between the closing board check and the delete is dropped unrouted.
 
 ### Answer
