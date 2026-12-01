@@ -16,8 +16,10 @@ answer for such a project, and for each drive request control.py or drive-loop.s
 REQUEST_CHECK seconds it rewrites its bot.alive heartbeat, which control.py reads to tell whether a
 bot serves a project, and takes the served projects' drive requests; a request waits in place while
 an interactive manager holds the project's manager lock or waits for it, and one with a lean=yes line
-starts a --lean drive. A request is renamed to <request>.<pid>.taken while it is read; one a bot that
-died left under that name is taken again on a later sweep.
+starts a --lean drive. A request is renamed to <request>.<pid>.<identity>.taken while it is read,
+identity encoding the bot process's start time (<request>.<pid>.taken when the bot cannot read it).
+A later sweep takes such a file again once no process holds its pid, or once the process holding
+the pid has a different start time than the name records.
 scripts/question-bot.sh runs it in the background.
 """
 import asyncio
@@ -25,6 +27,8 @@ import hashlib
 import json
 import logging
 import os
+import re
+import subprocess
 import sys
 import tempfile
 import time
@@ -204,33 +208,80 @@ async def interactive_wait(project):
 
 TAKEN = ".taken"
 PID_LIMIT = 2 ** 31  # os.kill raises OverflowError past a C int
+IDENTITY = re.compile(r"[A-Za-z0-9]+")
+PS_TIMEOUT = 5  # seconds
 
 
-def pid_running(pid):
-    """Whether pid names a running process; one this user cannot signal counts as running."""
+def proc_start(pid):
+    """The process's start time in clock ticks from /proc/<pid>/stat, or None. It is the 20th field
+    after the last ")": the comm field before it may itself hold spaces and ")"."""
+    try:
+        with open(f"/proc/{pid}/stat", "rb") as f:
+            _, sep, rest = f.read().rpartition(b")")
+    except OSError:
+        return None
+    fields = rest.split()
+    if not sep or len(fields) < 20 or not fields[19].isdigit():
+        return None
+    return fields[19].decode()
+
+
+def ps_start(pid):
+    """The process's start time as ps -o lstart prints it (one-second resolution), or None."""
+    try:
+        done = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True,
+                              timeout=PS_TIMEOUT)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    out = done.stdout.strip()
+    return out if done.returncode == 0 and out else None
+
+
+START_SOURCE = proc_start if sys.platform.startswith("linux") else ps_start
+
+
+def start_identity(pid, source=None):
+    """The start identity of the process holding pid: its start time read by source (START_SOURCE
+    by default), hex-encoded so it is one ASCII alphanumeric name segment; None when unreadable. It
+    differs between a process and a later one given the same pid."""
+    raw = (source or START_SOURCE)(pid)
+    return raw.encode().hex() if raw else None
+
+
+def pid_running(pid, identity=None):
+    """Whether pid names a running process; one this user cannot signal counts as running. Given the
+    identity of the process that took a file, a process now holding pid whose identity reads
+    different reused the pid, so it does not count; an identity that cannot be read counts as
+    running."""
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
         return False
     except PermissionError:
         pass
-    return True
+    if identity is None:
+        return True
+    now = start_identity(pid)
+    return now is None or now == identity
 
 
 def leftovers(path):
-    """The taken files of the drive request at path whose pid is not running: requests a bot took
-    and died before removing."""
+    """The taken files of the drive request at path whose taker is gone: requests a bot took and
+    died before removing. A file named <request>.<pid>.<identity>.taken is gone once no process
+    holds pid or the one holding it has another identity; one named <request>.<pid>.taken once no
+    process holds pid. Any other name is skipped and logged."""
     folder, prefix = os.path.split(path)
     prefix += "."
     found = []
     for name in sorted(os.listdir(folder)):
         if not (name.startswith(prefix) and name.endswith(TAKEN)):
             continue
-        pid = name[len(prefix):-len(TAKEN)]
-        if not (pid.isascii() and pid.isdigit() and 0 < int(pid) < PID_LIMIT):
-            log.warning("skipping %s: not named for a pid", name)
+        pid, dot, identity = name[len(prefix):-len(TAKEN)].partition(".")
+        if not (pid.isascii() and pid.isdigit() and 0 < int(pid) < PID_LIMIT) or (
+                dot and not IDENTITY.fullmatch(identity)):
+            log.warning("skipping %s: not named <request>.<pid>[.<identity>].taken", name)
             continue
-        if not pid_running(int(pid)):
+        if not pid_running(int(pid), identity if dot else None):
             found.append(os.path.join(folder, name))
     return found
 
@@ -274,8 +325,8 @@ def recover(leftover, taken):
 
 async def take_request(project, covered):
     """Unless an interactive manager holds or waits for the project's lock, removes the project's
-    drive request, if any, and each taken file a dead bot left of it, then starts one drive for them
-    unless covered: full when any of them lacks lean=yes, else lean."""
+    drive request, if any, and each taken file of it whose taker is gone (leftovers), then starts one
+    drive for them unless covered: full when any of them lacks lean=yes, else lean."""
     path = intake.drive_request_path(project)
     dead = leftovers(path)
     if not dead and not os.path.lexists(path):
@@ -287,8 +338,9 @@ async def take_request(project, covered):
         log.debug("drive request for %s waits: %s", project, wait)
         return
     # Renamed before the read: a request replaced by name after a read would be removed unread.
-    # A leftover is renamed to this pid's name too, so two bots recovering it cannot both read it.
-    taken = f"{path}.{os.getpid()}{TAKEN}"
+    # A leftover is renamed to this process's name too, so two bots recovering it cannot both read it.
+    own = start_identity(os.getpid())
+    taken = f"{path}.{os.getpid()}{'.' + own if own else ''}{TAKEN}"
     try:
         texts = [take(path, taken)]
     except OSError:
@@ -311,8 +363,8 @@ async def request_loop(boards, booted, interval=REQUEST_CHECK):
     """Forever: rewrites bot.alive, takes each served project's drive request, then sleeps interval.
     A request stays in place while an interactive manager holds or waits for the project's manager
     lock; once taken, it is removed before its drive starts, so it starts at most once and a failed
-    start drops it. A request a dead bot took but did not remove is taken with it, and the two start
-    one drive. booted (the dirs start_boot_drives started) applies to the first sweep only."""
+    start drops it. A request a bot took but did not remove before it died is taken with it once
+    leftovers finds its taker gone, and the two start one drive. booted (the dirs start_boot_drives started) applies to the first sweep only."""
     first = True
     while True:
         try:

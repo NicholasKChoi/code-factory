@@ -987,9 +987,28 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
         proc.wait()
         return proc.pid
 
-    def leftover(self, board, pid, content=FULL_REQUEST):
-        """Writes a taken file of the board's drive request, as a bot of that pid leaves it."""
-        path = f"{intake.drive_request_path(os.path.dirname(board))}.{pid}.taken"
+    def running(self):
+        """The pid of a live process, killed at cleanup."""
+        proc = subprocess.Popen(["sleep", "60"])
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        return proc.pid
+
+    @staticmethod
+    def identities(fakes):
+        """Patches run.start_identity to return fakes[pid] for each pid fakes holds, the real
+        identity for any other."""
+        real = run.start_identity
+
+        def fake(pid, source=None):
+            return fakes[pid] if pid in fakes else real(pid, source)
+        return mock.patch.object(run, "start_identity", fake)
+
+    def leftover(self, board, pid, content=FULL_REQUEST, identity=None):
+        """Writes a taken file of the board's drive request, as a bot of that pid, and of that start
+        identity when one is given, leaves it."""
+        taker = pid if identity is None else f"{pid}.{identity}"
+        path = f"{intake.drive_request_path(os.path.dirname(board))}.{taker}.taken"
         if content is None:
             os.mkdir(path)
         else:
@@ -1177,6 +1196,99 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
         await self.run_loop([b], sweeps=2)
         self.assertEqual([s[2] for s in self.starts], [("--from-answer", "--lean")])
         self.assertEqual(self.request_files(b), [])
+
+    async def test_a_leftover_of_a_reused_pid_is_recovered_and_one_of_the_same_process_is_left_alone(self):
+        b = self.board("reused")
+        pid = self.running()
+        same, other = run.start_identity(pid), run.start_identity(os.getpid())
+        self.assertNotIn(None, (same, other))
+        self.assertNotEqual(same, other)
+        self.leftover(b, pid, LEAN_REQUEST, identity=other)
+        kept = self.leftover(b, pid, LEAN_REQUEST, identity=same)
+        await self.run_loop([b], sweeps=3)
+        await self.stop_loop()
+        self.assertEqual([s[1:3] for s in self.starts], [("drive request via drive-loop", ("--from-answer", "--lean"))])
+        self.assertEqual(self.request_files(b), [os.path.basename(kept)])
+
+    async def test_an_unreadable_identity_or_a_pid_only_name_keeps_a_running_pids_leftover(self):
+        b = self.board("unreadable-identity")
+        unreadable, reused = self.running(), self.running()
+        kept = [self.leftover(b, unreadable, LEAN_REQUEST, identity="aaaa"),
+                self.leftover(b, unreadable, LEAN_REQUEST)]
+        self.leftover(b, reused, LEAN_REQUEST, identity="bbbb")
+        with self.identities({unreadable: None, reused: "cccc"}):
+            await self.run_loop([b], sweeps=3)
+            await self.stop_loop()
+        self.assertEqual([s[2] for s in self.starts], [("--from-answer", "--lean")])
+        self.assertEqual(self.request_files(b), sorted(os.path.basename(k) for k in kept))
+
+    async def test_a_take_is_named_for_the_takers_identity_or_its_pid_alone_when_unreadable(self):
+        for readable in (True, False):
+            with self.subTest(readable=readable):
+                b = self.board(f"own-{readable}")
+                project = os.path.dirname(b)
+                path = self.request(b)
+                own = run.start_identity(os.getpid())
+                self.assertIsNotNone(own)
+                names, other_starts = [], []
+                real_open = open
+
+                def open_watching(file, *args, **kwargs):
+                    if str(file).endswith(".taken"):
+                        names.append(os.path.basename(file))
+                        other_starts.append(self.other_bot(project, "take"))
+                    return real_open(file, *args, **kwargs)
+                self.starts.clear()
+                with self.identities({} if readable else {os.getpid(): None}), \
+                        mock.patch.object(run, "open", open_watching, create=True):
+                    await run.take_request(project, covered=False)
+                taker = f"{os.getpid()}.{own}" if readable else f"{os.getpid()}"
+                self.assertEqual(names, [f"{os.path.basename(path)}.{taker}.taken"])
+                self.assertEqual(other_starts, [[]])
+                self.assertEqual(len(self.starts), 1)
+                self.assertEqual(self.request_files(b), [])
+
+    async def test_a_malformed_identity_part_is_skipped_and_another_projects_leftover_is_recovered(self):
+        for identity in ("a.b", ""):
+            with self.subTest(identity=identity):
+                bad, good = self.board(f"bad-{len(identity)}"), self.board(f"good-{len(identity)}")
+                path = self.leftover(bad, self.dead_pid(), identity=identity)
+                self.leftover(good, self.dead_pid(), LEAN_REQUEST, identity="abc123")
+                self.starts.clear()
+                with self.assertLogs("code-factory-bot", "WARNING") as logs:
+                    await self.run_loop([bad, good], sweeps=2)
+                    await self.stop_loop()
+                self.assertIn(os.path.basename(path), "\n".join(logs.output))
+                self.assertEqual([s[:3] for s in self.starts],
+                                 [(os.path.dirname(good), "drive request via drive-loop", ("--from-answer", "--lean"))])
+
+    async def test_a_recoverers_own_claim_is_recovered_once_its_pid_is_reused_and_left_alone_while_it_runs(self):
+        real_kill = os.kill
+        for reused in (True, False):
+            with self.subTest(reused=reused):
+                b = self.board(f"claim-{reused}")
+                project = os.path.dirname(b)
+                self.leftover(b, self.dead_pid(), LEAN_REQUEST)
+                self.other_bot(project, "die")
+                files = self.request_files(b)
+                self.assertEqual(len(files), 1)
+                taker = files[0][len(os.path.basename(intake.drive_request_path(project))) + 1:-len(".taken")]
+                parts = taker.split(".")
+                self.assertEqual(len(parts), 2, files)
+                pid = int(parts[0])
+
+                def kill(target, sig):
+                    return None if target == pid else real_kill(target, sig)
+                self.starts.clear()
+                with mock.patch.object(run.os, "kill", kill), \
+                        self.identities({pid: "ffff" if reused else parts[1]}):
+                    await self.run_loop([b], sweeps=2)
+                    await self.stop_loop()
+                if reused:
+                    self.assertEqual([s[2] for s in self.starts], [("--from-answer", "--lean")])
+                    self.assertEqual(self.request_files(b), [])
+                else:
+                    self.assertEqual(self.starts, [])
 
     def test_a_method_runs_by_dotted_name(self):
         done = subprocess.run(

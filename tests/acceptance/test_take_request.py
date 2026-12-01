@@ -4,10 +4,13 @@ The bot runs in a subprocess with a stand-in for the discord package, against th
 intake modules and a stub drive-loop.sh that records its arguments.
 """
 import hashlib
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+import time
 import unittest
 
 from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase
@@ -63,6 +66,19 @@ if mode == "race":
 
 STUB_DRIVE = '#!/bin/bash\nprintf "%s\\n" "$*" >> "$CF_CALLED"\n'
 
+# argv: bot dir, a run.py source function name or default, then pids; prints their identities as JSON.
+IDENTITIES = r"""
+import json, sys
+from unittest import mock
+sys.modules["discord"] = mock.MagicMock()
+sys.modules["discord.app_commands"] = mock.MagicMock()
+sys.path.insert(0, sys.argv[1])
+import run
+source = None if sys.argv[2] == "default" else getattr(run, sys.argv[2])
+print(json.dumps([run.start_identity(int(pid), source) for pid in sys.argv[3:]]))
+"""
+ODD_NAME = "a b) c"  # a comm field holding a space and ")"
+
 
 def request_hash(project):
     return hashlib.sha1(os.path.realpath(project).encode()).hexdigest()[:16]
@@ -100,8 +116,22 @@ class TakeRequestCase(ScratchCase):
     def request(self, board, text=FULL):
         return self.write(self.request_path(board), text)
 
-    def leftover(self, board, pid, text=FULL):
-        return self.write(f"{self.request_path(board)}.{pid}.taken", text)
+    def leftover(self, board, pid, text=FULL, identity=None):
+        taker = pid if identity is None else f"{pid}.{identity}"
+        return self.write(f"{self.request_path(board)}.{taker}.taken", text)
+
+    def sleeper(self, executable=None):
+        """The pid of a live sleep, run from executable when given (its file name becomes the
+        process's comm field), killed at cleanup."""
+        child = subprocess.Popen(["sleep", "60"], executable=executable)
+        self.addCleanup(child.wait)
+        self.addCleanup(child.kill)
+        return child.pid
+
+    def identities(self, source, *pids):
+        done = subprocess.run([sys.executable, "-I", "-c", IDENTITIES, BOT, source, *map(str, pids)],
+                              env=self.env, capture_output=True, text=True, timeout=TIMEOUT, check=True)
+        return json.loads(done.stdout)
 
     def dead_pid(self):
         child = subprocess.Popen(["true"])
@@ -258,6 +288,33 @@ class TakeRequestCase(ScratchCase):
         self.assertEqual(self.starts(), [(LEAN_FLAGS, os.path.dirname(b))])
         self.assertEqual(self.files(b), [os.path.basename(path)])
         self.assertEqual(os.stat(path).st_mode & 0o777, 0)
+
+    def test_the_real_identity_lookup_tells_processes_apart_on_each_source(self):
+        odd = os.path.join(self.s.root, ODD_NAME)
+        shutil.copy(shutil.which("sleep"), odd)
+        for source in ("proc_start", "ps_start"):
+            with self.subTest(source):
+                first, named = self.sleeper(), self.sleeper(odd)
+                time.sleep(1.2)  # past ps lstart's one-second resolution
+                later, named_later = self.sleeper(), self.sleeper(odd)
+                ids = self.identities(source, first, first, named, named, later, named_later)
+                for identity in ids:
+                    self.assertTrue(isinstance(identity, str) and re.fullmatch(r"[A-Za-z0-9]+", identity), ids)
+                self.assertEqual((ids[0], ids[2]), (ids[1], ids[3]))
+                self.assertNotEqual(ids[0], ids[4])
+                self.assertNotEqual(ids[2], ids[5])
+
+    def test_a_leftover_of_a_reused_pid_is_recovered_and_one_of_the_same_process_is_left_alone(self):
+        b = self.board("reused")
+        holder = self.sleeper()
+        same, other = self.identities("default", holder, os.getpid())
+        self.assertNotIn(None, (same, other))
+        self.assertNotEqual(same, other)
+        self.leftover(b, holder, LEAN, identity=other)
+        kept = self.leftover(b, holder, LEAN, identity=same)
+        self.run_bot([b], sweeps=3)
+        self.assertEqual(self.starts(), [(LEAN_FLAGS, os.path.dirname(b))])
+        self.assertEqual(self.files(b), [os.path.basename(kept)])
 
 
 class DottedNameCase(ScratchCase):
