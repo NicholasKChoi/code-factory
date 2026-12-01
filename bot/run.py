@@ -227,10 +227,12 @@ def proc_start(pid):
 
 
 def ps_start(pid):
-    """The process's start time as ps -o lstart prints it (one-second resolution), or None."""
+    """The process's start time as ps -o lstart prints it (one-second resolution), or None. The
+    locale and time zone are pinned: lstart prints local time, so two bots with different ones
+    would read different identities for one process."""
     try:
         done = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True,
-                              timeout=PS_TIMEOUT)
+                              timeout=PS_TIMEOUT, env=dict(os.environ, LC_ALL="C", TZ="UTC0"))
     except (OSError, subprocess.SubprocessError):
         return None
     out = done.stdout.strip()
@@ -364,7 +366,8 @@ async def request_loop(boards, booted, interval=REQUEST_CHECK):
     A request stays in place while an interactive manager holds or waits for the project's manager
     lock; once taken, it is removed before its drive starts, so it starts at most once and a failed
     start drops it. A request a bot took but did not remove before it died is taken with it once
-    leftovers finds its taker gone, and the two start one drive. booted (the dirs start_boot_drives started) applies to the first sweep only."""
+    leftovers finds its taker gone, and the two start one drive. booted (the dirs
+    start_boot_drives started) applies to the first sweep only."""
     first = True
     while True:
         try:

@@ -128,9 +128,10 @@ class TakeRequestCase(ScratchCase):
         self.addCleanup(child.kill)
         return child.pid
 
-    def identities(self, source, *pids):
+    def identities(self, source, *pids, **env):
         done = subprocess.run([sys.executable, "-I", "-c", IDENTITIES, BOT, source, *map(str, pids)],
-                              env=self.env, capture_output=True, text=True, timeout=TIMEOUT, check=True)
+                              env=dict(self.env, **env), capture_output=True, text=True, timeout=TIMEOUT,
+                              check=True)
         return json.loads(done.stdout)
 
     def dead_pid(self):
@@ -303,6 +304,13 @@ class TakeRequestCase(ScratchCase):
                 self.assertEqual((ids[0], ids[2]), (ids[1], ids[3]))
                 self.assertNotEqual(ids[0], ids[4])
                 self.assertNotEqual(ids[2], ids[5])
+
+    def test_the_ps_identity_of_a_process_is_the_same_whatever_the_readers_time_zone(self):
+        holder = self.sleeper()
+        utc, = self.identities("ps_start", holder, TZ="UTC0")
+        tokyo, = self.identities("ps_start", holder, TZ="JST-9")
+        self.assertIsNotNone(utc)
+        self.assertEqual(utc, tokyo)
 
     def test_a_leftover_of_a_reused_pid_is_recovered_and_one_of_the_same_process_is_left_alone(self):
         b = self.board("reused")
