@@ -68,14 +68,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q190
-
-## Q189: Restart the question bot
-kind: handoff
-blocks: none
-options: A) Done | B) Not now
-recommendation: A: bot code is stale
-thread: 1577158027092430989
-
-The question bot running now is stale (code differs from main) and code-factory-bot.service is not enabled. Run in a shell outside Claude Code: systemctl --user restart code-factory-bot.service. Nothing waits on it; items post once the bot restarts.
-
-### Answer
