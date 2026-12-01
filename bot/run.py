@@ -342,7 +342,8 @@ async def take_request(project, covered):
     # Renamed before the read: a request replaced by name after a read would be removed unread.
     # A leftover is renamed to this process's name too, so two bots recovering it cannot both read it.
     own = start_identity(os.getpid())
-    taken = f"{path}.{os.getpid()}{'.' + own if own else ''}{TAKEN}"
+    taker = f"{os.getpid()}.{own}" if own else str(os.getpid())
+    taken = f"{path}.{taker}{TAKEN}"
     try:
         texts = [take(path, taken)]
     except OSError:
