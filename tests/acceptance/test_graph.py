@@ -37,6 +37,31 @@ class GraphTest(ScratchCase):
         self.assertIn("dependsOn=T-0", lines)
         self.assertIn("pr=", lines)
 
+    def test_an_escaped_pipe_stays_in_its_cell_and_set_keeps_it(self):
+        self.s.add_row(id="T-1", title="First", status="ready")
+        with open(self.graph) as f:
+            text = f.read().replace("| First |", "| a \\| b |")
+        with open(self.graph, "w") as f:
+            f.write(text)
+        self.assertIn("title=a | b", self.ok("get", "T-1").splitlines())
+        self.assertEqual(self.ok("list", "status").splitlines(), ["T-1\tready"])
+        self.ok("set", "T-1", "status=draft")
+        self.assertIn("| a \\| b |", self.text(self.graph))
+        self.assertIn("status=draft", self.ok("get", "T-1").splitlines())
+
+    def test_an_unescaped_pipe_fails_every_command_naming_the_line(self):
+        self.s.add_row(id="T-1", title="First", status="ready")
+        with open(self.graph) as f:
+            before = f.read().replace("| First |", "| a | b |")
+        with open(self.graph, "w") as f:
+            f.write(before)
+        for args in (("get", "T-1"), ("list", "id"), ("set", "T-1", "status=draft")):
+            with self.subTest(args[0]):
+                done = self.run_graph(*args)
+                self.assertEqual(done.returncode, 1, done.stdout)
+                self.assertIn("cells, its header", done.stderr)
+        self.assertEqual(self.text(self.graph), before)
+
     def test_set_changes_only_the_named_cells_of_that_row(self):
         self.s.add_row(id="T-1", title="First", status="ready")
         self.s.add_row(id="T-2", title="Second", status="ready")

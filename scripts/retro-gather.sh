@@ -100,7 +100,9 @@
 #   Decides the two retro branches of manage.md Mode `next` step 2, and which milestone each checks.
 #   Milestone sections are the `## M<n>: <title>` headings of MILESTONES.md; a section's criteria are
 #   the rows with a non-empty `id` cell of its first table whose header row holds `id` and `status`;
-#   "every criterion done" means at least one such row and every one has status `done`.
+#   "every criterion done" means at least one such row and every one has status `done`. Cells split
+#   on unescaped `|` (scripts/mdtable.py); a row of a table read here whose cell count differs from
+#   its header's is a state file that cannot be read (exit 1, the reason names the file and line).
 #   Active milestone: checkpoint.json milestone.id when it is a string; otherwise the first section
 #   with a criterion not done (a section with no criterion row counts as not done); otherwise the last
 #   section. The previous milestone is the section just above it.
@@ -147,6 +149,9 @@ set -euo pipefail
 scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 exec python3 - "$scripts" "$@" <<'PY'
 import datetime, json, os, re, signal, subprocess, sys
+
+sys.path.insert(0, sys.argv[1])
+import mdtable  # noqa: E402
 
 USAGE = ("usage: retro-gather.sh gather <FACTORY_DIR> <PROJECT_DIR> <bundle dir> "
          "[--since-sha <sha>] [--since-date <YYYY-MM-DD>]\n"
@@ -327,18 +332,14 @@ def graph_prs(repo):
     for path in repo.files("projects/"):
         if not re.fullmatch(r"projects/[^/]+/TASK-GRAPH\.md", path):
             continue
-        col = None
-        for line in repo.show(path).splitlines():
-            if not line.startswith("|"):
-                continue
-            cells = [c.strip() for c in line.strip().strip("|").split("|")]
-            if col is None:
-                col = cells.index("pr") if "pr" in cells else -1
-                continue
-            if 0 <= col < len(cells):
-                m = re.fullmatch(r"#?(\d+)|\S*/pull/(\d+)", cells[col])
-                if m:
-                    prs.add(int(m.group(1) or m.group(2)))
+        try:
+            rows = mdtable.rows(repo.show(path), {"pr"}, where=path)
+        except mdtable.TableError as e:
+            raise Failed(1, "%s\n" % e)
+        for r in rows:
+            m = re.fullmatch(r"#?(\d+)|\S*/pull/(\d+)", r["pr"])
+            if m:
+                prs.add(int(m.group(1) or m.group(2)))
     return prs
 
 
@@ -628,25 +629,20 @@ MILESTONE = re.compile(r"M\d+")
 SECTION_HEAD = re.compile(r"^## (M\d+): .+$")
 
 
-def tables(text, need):
-    """Rows, as header-name -> cell dicts, of every table whose header row holds each name in need."""
-    rows, header = [], None
-    for line in text.splitlines() + [""]:
-        if not line.startswith("|"):
-            header = None
-            continue
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if header is None:
-            header = cells
-        elif need <= set(header) and not set("".join(cells)) <= set("-: "):
-            rows.append(dict(zip(header, cells)))
-    return rows
+def tables(text, need, strict=True, first=False, where=""):
+    """Rows, as header-name -> cell dicts, of every table (only the first with first) whose header
+    row holds each name in need. With strict, a malformed row of such a table is Undecided."""
+    try:
+        return mdtable.rows(text, need, strict=strict, first=first, where=where)
+    except mdtable.TableError as e:
+        raise Undecided(str(e))
 
 
-def graph_rows(text):
+def graph_rows(text, strict=True, where="TASK-GRAPH.md"):
     """id -> (milestone, status) for one version of TASK-GRAPH.md; None (no file) has no rows."""
     return {r["id"]: (r["milestone"], r["status"])
-            for r in tables(text or "", {"id", "milestone", "status"}) if r.get("id")}
+            for r in tables(text or "", {"id", "milestone", "status"}, strict, where=where)
+            if r.get("id")}
 
 
 def blobs(root, specs):
@@ -692,7 +688,9 @@ def transitions(project, milestone):
     commits = [line.split()[:2] for line in log.splitlines() if line.strip()]
     revs = sorted({rev for c in commits for rev in c} | {"HEAD"})
     texts = dict(zip(revs, blobs(root, ["%s:%s" % (rev, rel) for rev in revs])))
-    parsed = {rev: graph_rows(text) for rev, text in texts.items()}
+    # A committed version cannot be corrected, so its malformed rows are skipped; the working
+    # file's stop the decision.
+    parsed = {rev: graph_rows(text, strict=False) for rev, text in texts.items()}
     found = [c[0] for c in commits
              if became_integrated(milestone, parsed[c[0]], parsed[c[1]] if len(c) > 1 else {})]
     try:
@@ -702,7 +700,7 @@ def transitions(project, milestone):
         working = None
     except OSError as e:
         raise Undecided("%s: cannot read %s: %s" % (root, rel, e))
-    if became_integrated(milestone, graph_rows(working), parsed["HEAD"]):
+    if became_integrated(milestone, graph_rows(working, where=rel), parsed["HEAD"]):
         found.append("working tree")
     return root, found
 
@@ -765,10 +763,10 @@ def read_state(project, name):
 def milestone_sections(text):
     """[(id, every criterion done)] in file order."""
     sections, lines = [], None
-    for line in text.splitlines():
+    for n, line in enumerate(text.splitlines()):
         m = SECTION_HEAD.match(line)
         if m:
-            lines = []
+            lines = [""] * (n + 1)  # keeps file line numbers in a malformed-row reason
             sections.append((m.group(1), lines))
         elif line.startswith("## "):
             lines = None
@@ -782,16 +780,8 @@ def milestone_sections(text):
 
 
 def first_table(lines, need):
-    """Rows of the first table in lines whose header row holds each name in need."""
-    block = []
-    for line in lines + [""]:
-        if line.startswith("|"):
-            block.append(line)
-            continue
-        if block and need <= set(c.strip() for c in block[0].strip().strip("|").split("|")):
-            return tables("\n".join(block), need)
-        block = []
-    return []
+    """Rows of the first table in lines (of MILESTONES.md) whose header row holds each name in need."""
+    return tables("\n".join(lines), need, first=True, where="MILESTONES.md")
 
 
 def decide_trigger(project):
@@ -812,7 +802,8 @@ def decide_trigger(project):
     active, done = sections[at]
     if done:
         case, checked = "closing", active
-    elif not any(r.get("milestone") == active for r in tables(graph, {"milestone"})):
+    elif not any(r.get("milestone") == active
+                 for r in tables(graph, {"milestone"}, where="TASK-GRAPH.md")):
         if at == 0:
             return None, "opening %s: no previous milestone" % active
         checked, prev_done = sections[at - 1]

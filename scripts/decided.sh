@@ -12,7 +12,8 @@
 #   answered  an answered QUESTIONS.md item whose `blocks` names one of the ids (scope: the item id);
 #             text is the question, ` -> `, the answer's first line
 # Exit: 0 success, including no entries (prints nothing)
-#       1 PROJECT_DIR has no PROJECT.md, or a state file it reads is unreadable (stderr names it)
+#       1 PROJECT_DIR has no PROJECT.md, or a state file it reads is unreadable or has a table row
+#         whose cell count differs from its header's, cells split on unescaped `|` (stderr names it)
 #       2 usage: no PROJECT_DIR, no id, or an empty argument
 # The research agent (agents/research.md) reads stdout only. On a non-zero exit it drafts the item
 # without `Decided so far` lines, names the exit in its report, and never fails the question on it.
@@ -26,11 +27,13 @@ done
 dir=$1
 shift
 [[ -f $dir/PROJECT.md ]] || { echo "decided.sh: $dir/PROJECT.md not found" >&2; exit 1; }
-python3 - "$dir" "$(dirname "${BASH_SOURCE[0]}")/../bot" "$@" <<'PY'
+python3 - "$dir" "$(dirname "${BASH_SOURCE[0]}")" "$@" <<'PY'
 import os, re, sys
-d, bot, ids = sys.argv[1], sys.argv[2], sys.argv[3:]
-sys.path.insert(0, bot)
+d, here, ids = sys.argv[1], sys.argv[2], sys.argv[3:]
+sys.path.insert(0, os.path.join(here, "..", "bot"))
+sys.path.insert(0, here)
 import board  # noqa: E402
+import mdtable  # noqa: E402
 
 SAFE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 seen, out = set(), []
@@ -86,17 +89,14 @@ def entries(lines):
 
 def milestone_of(task):
     for name in ("TASK-GRAPH.md", "ARCHIVE.md"):
-        text = read(name)
-        header = None
-        for line in (text or "").splitlines():
-            if not line.startswith("|"):
-                continue
-            cells = [c.strip() for c in line.strip().strip("|").split("|")]
-            if header is None:
-                if "id" in cells and "milestone" in cells:
-                    header = cells
-            elif len(cells) == len(header) and cells[header.index("id")] == task:
-                return cells[header.index("milestone")]
+        try:
+            rows = mdtable.rows(read(name), {"id", "milestone"}, where=os.path.join(d, name))
+        except mdtable.TableError as e:
+            print(f"decided.sh: {e}", file=sys.stderr)
+            sys.exit(1)
+        for row in rows:
+            if row["id"] == task:
+                return row["milestone"]
     return task
 
 for line in section(read("PROJECT.md"), "Decisions"):

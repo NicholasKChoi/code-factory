@@ -85,8 +85,10 @@ code=$?
 IFS= read -r -d '' prog <<'PY'
 import json, os, re, sys
 
-project, pr, trailer = sys.argv[1:4]
+project, pr, trailer, here = sys.argv[1:5]
 sys.stdout.reconfigure(encoding="utf-8")
+sys.path.insert(0, here)
+import mdtable  # noqa: E402
 STATE_FILES = ("REPO.md", "CONTEXT.md", "INVARIANTS.md", "LESSONS.md", "BACKLOG.md",
                "spec-checklist.md", "PROJECT.md", "MILESTONES.md", "TASK-GRAPH.md",
                "checkpoint.json")
@@ -150,17 +152,16 @@ if not m:
 id_prefix = m.group(1)
 
 graph = read(os.path.join(project, "TASK-GRAPH.md"), "task graph read",
-             "the task graph could not be read").splitlines()
-header = next((l for l in graph if l.startswith("| id |")), "")
-cols = [c.strip() for c in header.strip().strip("|").split("|")]
-if not all(c in cols for c in ("milestone", "pr", "ticket")):
+             "the task graph could not be read")
+try:
+    rows = mdtable.rows(graph, {"id", "milestone", "pr", "ticket"}, first=True,
+                        where="TASK-GRAPH.md")
+except mdtable.TableError as e:
+    fail("task graph read", str(e))
+if not any("id" in h and all(c in h for c in ("milestone", "pr", "ticket"))
+           for h, _ in mdtable.tables(graph)):
     fail("task graph read", "the task graph has no milestone, pr, or ticket column")
-rows = []
-for line in graph:
-    cells = [c.strip() for c in line.strip().strip("|").split("|")]
-    if line.startswith("|") and line != header and len(cells) == len(cols) \
-            and cells[cols.index("pr")] == pr:
-        rows.append(dict(zip(cols, cells)))
+rows = [r for r in rows if r["pr"] == pr]
 if not rows:
     fail("graph row lookup", "no task graph row has this PR")
 
@@ -201,7 +202,7 @@ print("\n".join(out))
 PY
 
 # The JSON goes over stdin: one argument is capped at 128 KiB, a PR body can be larger.
-body=$(printf '%s' "$view" | python3 -c "$prog" "$project" "$pr" "$trailer")
+body=$(printf '%s' "$view" | python3 -c "$prog" "$project" "$pr" "$trailer" "$(dirname "${BASH_SOURCE[0]}")")
 code=$?
 if ((code != 0)); then
   [[ $body == "#$pr: "* ]] && { echo "$body"; exit 1; }

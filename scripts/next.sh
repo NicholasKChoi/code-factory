@@ -59,7 +59,8 @@
 #   gaps    prints the absolute path of the id's latest spec-gate report when no ticket report of
 #           the id is newer; prints nothing otherwise.
 # Exit 0; 1 when the <PROJECT_DIR> argument is missing or a state file cannot be read (including a
-# `maxMergeRisk` value other than those above while a candidate fires: stderr names it, stdout is
+# `maxMergeRisk` value other than those above while a candidate fires, or a TASK-GRAPH.md row whose
+# cell count differs from its header's, cells split on unescaped `|`: stderr names it, stdout is
 # empty); 2 when
 # <PROJECT_DIR> is not a directory, or on an unknown subcommand, a wrong argument count, an id that
 # is empty or holds a `/`, an agent that is empty, holds a `/`, or (for report) is not a lowercase
@@ -101,6 +102,7 @@ here, project, factory, due_rc, due, board, free = sys.argv[1:8]
 sub = sys.argv[8:]
 sys.path.insert(0, os.path.abspath(here))
 import declines
+import mdtable
 lean = sub == ["lean"]
 if lean:
     sub = []
@@ -247,15 +249,15 @@ ready_why = None
 tagged = [t for t in items if t in ("standalone bug", "standalone chore", "docs")]
 if tagged:
     out("run", "%d tagged standalone/docs item(s) in BACKLOG.md" % len(tagged), True)
-rows = []
-for line in read(os.path.join(project, "TASK-GRAPH.md")).splitlines():
-    cells = [c.strip() for c in line.strip().strip("|").split("|")]
-    if line.startswith("|") and len(cells) > 1 and cells[0] not in ("id", "") \
-            and not set(cells[0]) <= set("-"):
-        rows.append(cells)
-header = next((l for l in read(os.path.join(project, "TASK-GRAPH.md")).splitlines()
-               if l.startswith("| id |")), "")
-cols = [c.strip() for c in header.strip().strip("|").split("|")]
+graph_path = os.path.join(project, "TASK-GRAPH.md")
+graph_text = read(graph_path)
+cols = next((h for h, _ in mdtable.tables(graph_text) if h and h[0] == "id"), [])
+try:
+    rows = [[r[c] for c in cols] for r in mdtable.rows(graph_text, {"id"}, where=graph_path)
+            if r["id"] and list(r) == cols]
+except mdtable.TableError as e:
+    print("next.sh: %s" % e, file=sys.stderr)
+    sys.exit(1)
 if "status" in cols and "milestone" in cols:
     st, mi = cols.index("status"), cols.index("milestone")
     if lean:

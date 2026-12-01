@@ -10,7 +10,9 @@
 # set refuses status=rework unless the row's ticket (relative to the graph's directory) ends in a
 # "## Rework N" section with an unticked "- [ ]" item, or in a "## Re-spec N" section; headings and
 # boxes inside code fences do not count. Append the Rework section before setting rework.
-# Values may not contain "|" or newlines.
+# Values may not contain "|" or newlines. A cell may hold an escaped `\|`, which get and list print
+# as `|` and set keeps. A row whose cell count differs from the header's (an unescaped | in a cell)
+# fails every command, naming the line.
 set -euo pipefail
 
 file=$1 cmd=$2
@@ -72,8 +74,18 @@ trap 'rm -f "$tmp" "$row"' EXIT
 awk -v cmd="$cmd" -v id="$id" -v args="$args" '
 function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
 function cells(line, out,   n, i, p) {
+  gsub(/\\\|/, "\036", line)
   n = split(line, p, "|")
-  for (i = 2; i < n; i++) out[i - 1] = trim(p[i])
+  for (i = 2; i < n; i++) out[i - 1] = unesc(trim(p[i]), "\\|")
+  return n - 2
+}
+function unesc(s, rep,   k) {
+  while ((k = index(s, "\036"))) s = substr(s, 1, k - 1) rep substr(s, k + 1)
+  return s
+}
+function shown(s,   k) {
+  while ((k = index(s, "\\|"))) s = substr(s, 1, k - 1) "|" substr(s, k + 2)
+  return s
 }
 function render(v,   i, s) {
   s = "|"
@@ -99,7 +111,8 @@ BEGIN { na = split(args, a, "\037") - 1 }
 }
 ncol && NR > hdr + 1 && /^\|/ {
   last = NR; isrow[NR] = 1
-  split("", c); cells($0, c)
+  split("", c); k = cells($0, c)
+  if (k != ncol) fail(FILENAME ": line " NR " has " k " cells, its header " ncol " (an unescaped | in a cell?)")
   if (c[1] == id) found = NR
 }
 END {
@@ -108,8 +121,8 @@ END {
   if (cmd == "list") {
     for (i = 1; i <= na; i++) if (!(a[i] in col)) fail("unknown column: " a[i])
     for (r = hdr + 2; r <= NR; r++) if (r in isrow) {
-      split("", c); cells(line[r], c); s = c[1]
-      for (i = 1; i <= na; i++) s = s "\t" c[col[a[i]]]
+      split("", c); cells(line[r], c); s = shown(c[1])
+      for (i = 1; i <= na; i++) s = s "\t" shown(c[col[a[i]]])
       print s
     }
     exit 0
@@ -117,7 +130,7 @@ END {
   if (cmd == "get") {
     if (!found) fail("no row: " id)
     cells(line[found], c)
-    for (i = 1; i <= ncol; i++) print name[i] "=" c[i]
+    for (i = 1; i <= ncol; i++) print name[i] "=" shown(c[i])
     exit 0
   }
   if (cmd == "set") {

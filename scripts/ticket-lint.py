@@ -63,6 +63,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mdtable  # noqa: E402
+
 FIELDS = ["Type", "Component", "Milestone", "Priority", "Risk", "Invariants",
           "Unverified assumptions", "LOC estimate", "Depends on", "On merge", "Source"]
 SECTIONS = ["Context", "Scope", "Diagrams", "Acceptance criteria", "Open questions"]
@@ -95,16 +98,8 @@ def ticket_id(path):
 
 
 def read_graph(path):
-    rows, cols = {}, None
-    for line in open(path):
-        if not line.startswith("|"):
-            continue
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if cols is None:
-            cols = cells
-        elif not set(cells[0]) <= set("-: "):
-            rows[cells[0]] = dict(zip(cols, cells))
-    return rows
+    with open(path) as f:
+        return {r["id"]: r for r in mdtable.rows(f.read(), {"id"}, first=True, where=path)}
 
 
 def glob_regex(glob):
@@ -601,7 +596,11 @@ def main(argv):
         if why:
             print(f"ticket-lint: {why}" + (f" ({kind})" if kind != "path" else ""), file=sys.stderr)
             return 2
-    graph = read_graph(graph_path) if graph_path else None
+    try:
+        graph = read_graph(graph_path) if graph_path else None
+    except mdtable.TableError as e:
+        print(f"ticket-lint: {e} (--graph)", file=sys.stderr)
+        return 2
     if not paths:
         print(__doc__.strip(), file=sys.stderr)
         return 2

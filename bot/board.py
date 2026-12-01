@@ -39,6 +39,9 @@ import os
 import re
 import sys
 import tempfile
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
+import mdtable  # noqa: E402
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -142,19 +145,11 @@ def load_names(project_dir):
             continue
         for m in re.finditer(r"^## (M\d+): (.+)$", text, re.M):
             names[m.group(1)] = m.group(2).strip()
-        cols = None
-        for line in text.splitlines():
-            if not line.startswith("|"):
-                cols = None
-                continue
-            cells = [c.strip() for c in line.strip().strip("|").split("|")]
-            if cols is None:
-                cols = cells
-            elif "id" in cols and set(cells) - {""} and not set("".join(cells)) <= set("-: "):
-                row = dict(zip(cols, cells))
-                title = row.get("title") or row.get("criterion")
-                if row.get("id") and title:
-                    names[row["id"]] = title
+        # Glosses only: a malformed row is skipped, never an error.
+        for row in mdtable.rows(text, {"id"}, strict=False):
+            title = row.get("title") or row.get("criterion")
+            if row.get("id") and title:
+                names[row["id"]] = title
     return names
 
 

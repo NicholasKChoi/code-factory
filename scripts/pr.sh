@@ -88,20 +88,23 @@ esac
 ids=("$@")
 
 pr_title() {
-  python3 - "$project" "$@" <<'PY'
+  python3 - "$here" "$project" "$@" <<'PY'
 import os, re, sys
 
-project, ids = sys.argv[1], sys.argv[2:]
+sys.path.insert(0, sys.argv[1])
+import mdtable  # noqa: E402
+project, ids = sys.argv[2], sys.argv[3:]
 BADGE = {"Feature": "feat:", "Bug": "fix:", "Chore": "chore:", "Docs": "docs:"}
 RANK = ["feat:", "fix:", "chore:", "docs:"]
-lines = open(os.path.join(project, "TASK-GRAPH.md")).read().splitlines()
-header = next((l for l in lines if l.startswith("| id |")), "")
-cols = [c.strip() for c in header.strip().strip("|").split("|")]
+try:
+    graph = mdtable.rows(open(os.path.join(project, "TASK-GRAPH.md")).read(), {"id", "ticket"},
+                         where="TASK-GRAPH.md")
+except mdtable.TableError as e:
+    sys.exit("failed: %s" % e)
 rows = {}
-for order, line in enumerate(lines):
-    cells = [c.strip() for c in line.strip().strip("|").split("|")]
-    if line.startswith("|") and len(cells) == len(cols) and cells[0] in ids:
-        rows[cells[0]] = (order, cells[cols.index("ticket")])
+for order, row in enumerate(graph):
+    if row["id"] in ids:
+        rows[row["id"]] = (order, row["ticket"])
 best = None
 for tid in ids:
     if tid not in rows:
@@ -133,18 +136,19 @@ if [[ $cmd == title ]]; then
 fi
 
 stacked_standalone() {
-  python3 - "$project" "$base" "$@" <<'PY'
+  python3 - "$here" "$project" "$base" "$@" <<'PY'
 import os, sys
 
-project, base, ids = sys.argv[1], sys.argv[2], sys.argv[3:]
-lines = open(os.path.join(project, "TASK-GRAPH.md")).read().splitlines()
-header = next((l for l in lines if l.startswith("| id |")), "")
-cols = [c.strip() for c in header.strip().strip("|").split("|")]
-rows = [cells for cells in ([c.strip() for c in l.strip().strip("|").split("|")]
-                            for l in lines if l.startswith("|"))
-        if len(cells) == len(cols) and cells[0] != "id" and not set(cells[0]) <= {"-"}]
-standalone = any(r[0] in ids and r[cols.index("milestone")] == "none" for r in rows)
-if standalone and base and any(r[cols.index("branch")] == base for r in rows):
+sys.path.insert(0, sys.argv[1])
+import mdtable  # noqa: E402
+project, base, ids = sys.argv[2], sys.argv[3], sys.argv[4:]
+try:
+    rows = mdtable.rows(open(os.path.join(project, "TASK-GRAPH.md")).read(),
+                        {"id", "milestone", "branch"}, where="TASK-GRAPH.md")
+except mdtable.TableError as e:
+    sys.exit(str(e))
+standalone = any(r["id"] in ids and r["milestone"] == "none" for r in rows)
+if standalone and base and any(r["branch"] == base for r in rows):
     print("1")
 PY
 }

@@ -109,7 +109,7 @@ class RetroCase(ScratchCase):
         os.mkdir(self.d)
         self.plugin = os.path.join(self.s.root, "plugin", "scripts")
         os.makedirs(self.plugin)
-        for name in ("retro-gather.sh", "pr-comments.sh"):
+        for name in ("retro-gather.sh", "pr-comments.sh", "mdtable.py"):
             shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), self.plugin)
         self.write(os.path.join(self.plugin, "drive-cost.py"), FAKE_COST)
         self.write(os.path.join(self.s.root, "bin", "gh"), FAKE_GH, mode=0o755)
@@ -848,6 +848,28 @@ class TriggerTest(DueCase):
                 self.assertIn("M2", out)
                 if checked:
                     self.assertIn(checked, out)
+
+    def test_an_escaped_pipe_in_a_criterion_does_not_shift_its_status(self):
+        self.milestones(("M1", ["done"]), ("M2", ["done"]))
+        path = os.path.join(self.s.project, "MILESTONES.md")
+        with open(path) as f:
+            text = f.read().replace("| M1.1 | c |", "| M1.1 | `a \\| b` |")
+        self.write(path, text)
+        self.retro_at(self.put_graph([("ENG-1", "a", "M1", "integrated"), ("ENG-2", "b", "M2", "ready")]))
+        self.put_graph([("ENG-1", "a", "M1", "integrated"), ("ENG-2", "b", "M2", "integrated")])
+        self.assertTrue(self.trigger().startswith("retro: yes M2 closing "))
+
+    def test_an_unescaped_pipe_in_a_criterion_exits_1_naming_the_line(self):
+        self.milestones(("M1", ["done"]), ("M2", ["done"]))
+        path = os.path.join(self.s.project, "MILESTONES.md")
+        with open(path) as f:
+            text = f.read().replace("| M1.1 | c |", "| M1.1 | `a | b` |")
+        self.write(path, text)
+        self.put_graph([("ENG-2", "b", "M2", "integrated")])
+        p = self.cmd("trigger", self.s.project)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn("MILESTONES.md: line 9", p.stderr)
+        self.assertNotIn("retro:", p.stdout)
 
     def test_undecided_trigger_exits_1_and_never_says_no(self):
         self.milestones(("M1", ["done"]))

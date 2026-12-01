@@ -314,6 +314,7 @@ class PrepareFailureTest(MergeMessageCase):
         scripts = os.path.join(self.s.root, "scripts-copy")
         os.makedirs(scripts)
         self.script = shutil.copy(os.path.join(PLUGIN_ROOT, self.script), scripts)
+        shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "mdtable.py"), scripts)
         body = os.path.join(self.reports, "pr-12-merge-body-1.md")
         os.symlink("/dev/full", body)
         with open(os.path.join(scripts, "next.sh"), "w") as f:
