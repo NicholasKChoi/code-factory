@@ -68,17 +68,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q189
-
-## Q188: ENG-195 follow-ups: 2 items (2 defects)
-kind: decision
-blocks: none
-options: A) Keep defects only | B) Triage each | C) Drop all
-recommendation: A: both are real races, fixes are plain
-priority: low
-thread: 1577128167020437625
-
-Follow-up from ENG-195, 2 items, both defects:
-- migrations/016 rewrites QUESTIONS.md without board.py's lock (as 015 did), so a Discord answer written during an upgrade can be overwritten.
-- scripts/retro-gather.sh handoff deletes without checking answered; an answer written between the closing board check and the delete is dropped unrouted.
-
-### Answer
