@@ -312,6 +312,26 @@ class TakeRequestCase(ScratchCase):
         self.assertIsNotNone(utc)
         self.assertEqual(utc, tokyo)
 
+    def test_a_bot_killed_mid_take_leaves_a_taken_file_named_with_its_pid_and_identity(self):
+        b = self.board("named")
+        self.request(b, LEAN)
+        self.assertEqual(self.run_bot([b], sweeps=1, mode="die")[0], 9)
+        self.assertEqual(self.starts(), [])
+        (name,) = self.files(b)
+        self.assertRegex(name, r"\.request\.[0-9]+\.[0-9a-f]+\.taken$")
+
+    def test_a_malformed_identity_part_is_skipped_while_another_projects_well_formed_one_is_recovered(self):
+        bad, good = self.board("malformed"), self.board("wellformed")
+        dead = self.dead_pid()
+        kept = [self.leftover(bad, dead, LEAN, identity=identity) for identity in ("ab.cd", "")]
+        self.leftover(good, dead, LEAN, identity="abc123")
+        code, err = self.run_bot([bad, good])
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.starts(), [(LEAN_FLAGS, os.path.dirname(good))])
+        self.assertEqual(self.files(good), [])
+        self.assertEqual(self.files(bad), sorted(os.path.basename(p) for p in kept))
+        self.assertIn("skipping", err)
+
     def test_a_leftover_of_a_reused_pid_is_recovered_and_one_of_the_same_process_is_left_alone(self):
         b = self.board("reused")
         holder = self.sleeper()
