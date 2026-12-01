@@ -13,7 +13,12 @@ MILESTONES.md beside the board: "SGS-014" becomes "SGS-014 (gather-rate data fil
   board.py <QUESTIONS.md> answer <id> <source> [thread]
                                                     record the answer from stdin; prints set,
                                                     unchanged, or gone
-  board.py <QUESTIONS.md> delete <id>               remove an item once its answer is routed
+  board.py <QUESTIONS.md> delete <id> [--unanswered]
+                                                    remove an item once its answer is routed; with
+                                                    --unanswered, an item answered when the write
+                                                    lock is taken is refused: the board is left
+                                                    unchanged, the reason goes to stderr, and the
+                                                    exit is 3
   board.py <QUESTIONS.md> free                      open slots under the cap: a number, or `none`
                                                     when there is no cap
 
@@ -272,10 +277,16 @@ def set_answer(board, qid, text, source, thread=None, now=None):
     return "set"
 
 
-def delete(board, qid):
+class Answered(Exception):
+    pass
+
+
+def delete(board, qid, unanswered=False):
     item = board.get(qid)
     if item is None:
         raise KeyError(qid)
+    if unanswered and item.answer:
+        raise Answered(qid)
     board.items.remove(item)
 
 
@@ -380,8 +391,8 @@ def main(argv):
                 raise ValueError("answer text on stdin is empty")
             thread = args[2] if len(args) == 3 else None
             print(update(path, lambda b: set_answer(b, args[0], text, args[1], thread)))
-        elif cmd == "delete" and len(args) == 1:
-            update(path, lambda b: delete(b, args[0]))
+        elif cmd == "delete" and args and args[1:] in ([], ["--unanswered"]):
+            update(path, lambda b: delete(b, args[0], unanswered=len(args) == 2))
         elif cmd == "free" and not args:
             cap = load_cap(os.path.dirname(os.path.abspath(path)))
             with open(path) as f:
@@ -390,6 +401,9 @@ def main(argv):
         else:
             print(f"unknown command or wrong arguments: {cmd}", file=sys.stderr)
             return 1
+    except Answered as e:
+        print(f"not deleted: {e.args[0]} is answered", file=sys.stderr)
+        return 3
     except KeyError as e:
         print(f"no such item: {e.args[0]}", file=sys.stderr)
         return 1

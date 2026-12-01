@@ -1405,9 +1405,9 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.sh" handoff "$PROJECT_DIR" <ite
 ```
 
 and act on its line and nothing else: `handoff: clear <item id>: ... deleted` means the script deleted
-the item; `handoff: keep <item id>: ...` leaves it (an item without a `retro` field, any other handoff,
-always gets `keep`). Until the owner answers it, the script is the only deleter of a retro handoff:
-never `$B delete` it from this paragraph or as an item that no longer applies (Question board), and
+the item; `handoff: keep <item id>: ...` leaves it (an answered item, an item without a `retro` field,
+any other handoff, always gets `keep`; an answered one routes as an answer). Until the owner answers it,
+the script is the only deleter of a retro handoff: never `$B delete` it from this paragraph or as an item that no longer applies (Question board), and
 never take the retro having run, or a `retro.lastRun` existing, as its condition clearing. An owner
 answer on it still routes, and the answered item is then deleted, as any answer is (Question board). A
 non-zero exit or a

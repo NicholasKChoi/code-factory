@@ -5,10 +5,14 @@ import shlex
 import shutil
 import signal
 import subprocess
+import sys
 import time
 import unittest
 
 from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase
+
+sys.path.insert(0, os.path.join(PLUGIN_ROOT, "bot"))
+import board  # noqa: E402
 
 GRAPH_HEAD = ("| id | title | pr | ticket |\n"
               "|----|-------|----|--------|\n")
@@ -863,6 +867,25 @@ def board_item(qid, **fields):
             + "\nbody\n\n### Answer\n\n")
 
 
+def answered(item, text="Not yet"):
+    return item.replace("### Answer\n\n", "### Answer\n%s\n\n" % text)
+
+
+# Stands in for the scratch plugin's board.py: importable as `board` (it re-exports the real module,
+# board_real.py beside it), and run as a script it first records an answer on the item through the
+# real locked write, then runs the real command, so the answer lands after handoff's own read.
+LATE_ANSWER_BOARD = r'''import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import board_real
+from board_real import *  # noqa: F401,F403
+
+if __name__ == "__main__":
+    path, qid = sys.argv[1], sys.argv[3]
+    board_real.update(path, lambda b: board_real.set_answer(b, qid, "Hold the retro", "late"))
+    sys.exit(board_real.main(sys.argv[1:]))
+'''
+
+
 class HandoffTest(DueCase):
     def setUp(self):
         super().setUp()
@@ -886,6 +909,7 @@ class HandoffTest(DueCase):
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertTrue(p.stdout.startswith("handoff: keep %s" % qid), p.stdout)
         self.assertEqual(self.read(self.board), before)
+        return p.stdout
 
     def test_a_retro_handoff_is_kept_while_due_and_deleted_once_covered(self):
         retro = board_item("Q5", kind="handoff", blocks="M1 (Ship it, then rest)", retro="M1")
@@ -918,6 +942,34 @@ class HandoffTest(DueCase):
         with self.subTest("retro.sha does not resolve"):
             self.retro_at("0badc0de")
             self.assert_keep(board_item("Q5", kind="handoff", blocks="M1", retro="M1"))
+
+    def test_an_answered_item_is_kept_with_the_answered_reason_whatever_else_holds(self):
+        self.retro_at(self.merged)
+        clear = board_item("Q5", kind="handoff", blocks="M1", retro="M1")
+        p, _ = self.handoff(clear)
+        self.assertTrue(p.stdout.startswith("handoff: clear Q5"), p.stdout)
+        cases = (
+            ("otherwise clear", clear),
+            ("no retro field", board_item("Q5", kind="handoff", blocks="M1")),
+            ("kind other than handoff", board_item("Q5", kind="decision", blocks="M1", retro="M1")),
+            ("retro value not one id", board_item("Q5", kind="handoff", blocks="M1", retro="M1, M2")),
+            ("milestone with no transition", board_item("Q5", kind="handoff", blocks="M3", retro="M3")),
+        )
+        for name, item in cases:
+            with self.subTest(name):
+                self.assertEqual(self.assert_keep(answered(item)),
+                                 "handoff: keep Q5: answered; its answer routes first\n")
+
+    def test_an_answer_landing_after_the_read_keeps_the_item(self):
+        bot = os.path.join(self.s.root, "plugin", "bot")
+        os.replace(os.path.join(bot, "board.py"), os.path.join(bot, "board_real.py"))
+        self.write(os.path.join(bot, "board.py"), LATE_ANSWER_BOARD)
+        self.retro_at(self.merged)
+        p, _ = self.handoff(board_item("Q5", kind="handoff", blocks="M1", retro="M1"))
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertTrue(p.stdout.startswith("handoff: keep Q5"), p.stdout)
+        answers = {i.id: i.answer for i in board.parse(self.read(self.board)).items}
+        self.assertEqual(answers.get("Q5"), "Hold the retro")
 
     def test_errors_exit_1_with_no_handoff_line_and_the_board_unchanged(self):
         self.retro_at(self.merged)
