@@ -5,15 +5,20 @@
 # block (the indented lines from `    ## Q<n>: <the question, one line>` to the next blank line) has
 # no `retro:` line, inserts the template's line before its `thread:` line, else at the block's end,
 # and prints which per project. A board without the block, or whose block already has a `retro:`
-# line, is left byte-identical. Items and the `next:` line are never touched. Exit 0.
+# line, is left byte-identical. Items and the `next:` line are never touched. Each board is read and
+# replaced under the lock bot/board.py `locked()` takes, so a concurrent bot write is kept.
+# Exit 0; exit 1 when a board's lock cannot be taken, that board left unchanged (a re-run applies it).
 # Usage: 016-board-retro.sh <state-dir>
 set -euo pipefail
 if (( $# != 1 )); then
   echo "usage: 016-board-retro.sh <state-dir>" >&2
   exit 2
 fi
-python3 - "$1" <<'PY'
-import glob, os, re, shutil, sys
+python3 - "$1" "$(dirname "${BASH_SOURCE[0]}")/../bot" <<'PY'
+import contextlib, glob, os, re, shutil, sys
+
+sys.path.insert(0, sys.argv[2])
+import board  # noqa: E402
 
 FIELD = ["    retro: <milestone id>             (manager only, on the milestone-close retro handoff; not glossed)\n"]
 SHAPE = "    ## Q<n>: <the question, one line>"
@@ -36,26 +41,35 @@ def shape_block(lines):
 paths = sorted(glob.glob(os.path.join(sys.argv[1], "projects", "*", "QUESTIONS.md")))
 if not paths:
     print("no project boards; nothing to change")
+unlocked = False
 for path in paths:
     name = os.path.basename(os.path.dirname(path))
-    with open(path, newline="") as f:
-        lines = f.readlines()
-    block = shape_block(lines)
-    if block is None:
-        print("%s: QUESTIONS.md has no item-shape block; left as it is" % name)
-        continue
-    start, end = block
-    if any(line.lstrip().startswith("retro:") for line in lines[start:end]):
-        print("%s: retro already documented; left as it is" % name)
-        continue
-    at = next((i for i in range(start, end) if lines[i].lstrip().startswith("thread:")), None)
-    where = "before thread"
-    if at is None:
-        at, where = end, "at the end of the item shape"
-    lines[at:at] = FIELD
-    with open(path + ".tmp", "w", newline="") as f:
-        f.writelines(lines)
-    shutil.copymode(path, path + ".tmp")
-    os.replace(path + ".tmp", path)
-    print("%s: added retro to the item shape %s" % (name, where))
+    with contextlib.ExitStack() as held:
+        try:
+            held.enter_context(board.locked(path))
+        except OSError as e:
+            print("%s: cannot take the board lock (%s); left as it is" % (name, e), file=sys.stderr)
+            unlocked = True
+            continue
+        with open(path, newline="") as f:
+            lines = f.readlines()
+        block = shape_block(lines)
+        if block is None:
+            print("%s: QUESTIONS.md has no item-shape block; left as it is" % name)
+            continue
+        start, end = block
+        if any(line.lstrip().startswith("retro:") for line in lines[start:end]):
+            print("%s: retro already documented; left as it is" % name)
+            continue
+        at = next((i for i in range(start, end) if lines[i].lstrip().startswith("thread:")), None)
+        where = "before thread"
+        if at is None:
+            at, where = end, "at the end of the item shape"
+        lines[at:at] = FIELD
+        with open(path + ".tmp", "w", newline="") as f:
+            f.writelines(lines)
+        shutil.copymode(path, path + ".tmp")
+        os.replace(path + ".tmp", path)
+        print("%s: added retro to the item shape %s" % (name, where))
+sys.exit(1 if unlocked else 0)
 PY
