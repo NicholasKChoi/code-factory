@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from datetime import datetime, timezone
 
@@ -24,6 +25,19 @@ NOW = datetime(2026, 10, 30, 14, 2, tzinfo=timezone.utc)
 def read(path):
     with open(path) as f:
         return f.read()
+
+
+def waits_on_flock(proc, timeout=10):
+    """True once /proc/locks lists proc as a blocked FLOCK waiter (a `->` line); False when proc
+    exits first or on timeout."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline and proc.poll() is None:
+        for line in read("/proc/locks").splitlines():
+            parts = line.split()
+            if parts[1:3] == ["->", "FLOCK"] and parts[5] == str(proc.pid):
+                return True
+        time.sleep(0.02)
+    return False
 
 SAMPLE = """# Sim: Questions
 
@@ -297,6 +311,43 @@ class File(unittest.TestCase):
         self.assertEqual(self.run_cli("set", "Q6", "nokey").returncode, 1)
         self.assertEqual(self.run_cli("answer", "Q6", "discord", stdin="  ").returncode, 1)
         self.assertEqual(self.run_cli("bogus").returncode, 1)
+
+    def test_delete_unanswered_refuses_an_answered_item(self):
+        self.assertEqual(board.parse(SAMPLE).get("Q7").answer, "B")
+        self.assertEqual(board.parse(SAMPLE).get("Q6").answer, "")
+        for name, args, code, gone in (
+                ("answered, guarded", ["Q7", "--unanswered"], 3, None),
+                ("unanswered, guarded", ["Q6", "--unanswered"], 0, "Q6"),
+                ("answered, unguarded", ["Q7"], 0, "Q7")):
+            with self.subTest(name):
+                with open(self.path, "w") as f:
+                    f.write(SAMPLE)
+                r = self.run_cli("delete", *args)
+                self.assertEqual(r.returncode, code, r.stderr)
+                ids = [i.id for i in board.parse(read(self.path)).items]
+                if gone is None:
+                    self.assertEqual(read(self.path), SAMPLE)
+                    self.assertIn("Q7", r.stderr)
+                else:
+                    self.assertEqual(ids, [q for q in ("Q6", "Q7") if q != gone])
+
+    def test_delete_unanswered_sees_an_answer_written_while_it_waits_on_the_lock(self):
+        with board.locked(self.path):
+            child = subprocess.Popen([sys.executable, SCRIPT, self.path, "delete", "Q6", "--unanswered"],
+                                     stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                     stderr=subprocess.PIPE, text=True)
+            self.addCleanup(child.wait, 10)
+            self.addCleanup(child.kill)
+            waited = waits_on_flock(child)
+            b = board.parse(read(self.path))
+            self.assertEqual(board.set_answer(b, "Q6", "A", "discord", now=NOW), "set")
+            answered = b.render()
+            with open(self.path, "w") as f:
+                f.write(answered)
+        _, err = child.communicate(timeout=10)
+        self.assertEqual(child.returncode, 3, err)
+        self.assertTrue(waited, "the delete never waited on the board lock")
+        self.assertEqual(read(self.path), answered)
 
     def test_cli_write_with_unusable_state_dir_prints_one_line(self):
         blocker = os.path.join(self.dir, "not-a-dir")

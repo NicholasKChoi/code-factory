@@ -122,19 +122,26 @@
 #   Keeps or clears the milestone-close retro handoff, read from <PROJECT_DIR>/QUESTIONS.md with the
 #   parser in bot/board.py (found beside this script's dir). The retro handoff is marked by the
 #   item field `retro: <milestone id>`; `blocks` is never read.
-#     handoff: clear <id>: <reason>; deleted   kind is `handoff`, `retro` is one milestone id
-#                                              (M<n>), and that milestone has at least one
-#                                              transition and every one is covered by retro.sha
-#                                              (due's rule); the item was then deleted through
-#                                              `board.py <QUESTIONS.md> delete <id>`, and the line
-#                                              is printed only after that succeeded
-#     handoff: keep <id>: <reason>             anything else: another kind, no `retro` field (the
-#                                              owner answers it), a `retro` value that is not one
-#                                              id, due `yes`, no transition, or a due decision
-#                                              that would exit 1 (its reason in the line)
+#     handoff: clear <id>: <reason>; deleted   the item is unanswered, kind is `handoff`, `retro` is
+#                                              one milestone id (M<n>), and that milestone has at
+#                                              least one transition and every one is covered by
+#                                              retro.sha (due's rule); the item was then deleted
+#                                              through `board.py <QUESTIONS.md> delete <id>
+#                                              --unanswered`, and the line is printed only after
+#                                              that succeeded
+#     handoff: keep <id>: <reason>             anything else. An item answered when read, or
+#                                              answered by the time board.py holds the board lock
+#                                              for the delete (board.py exit 3), gets the reason
+#                                              that it is answered and its answer routes first,
+#                                              whatever else holds. Otherwise: another kind, no
+#                                              `retro` field (the owner answers it), a `retro`
+#                                              value that is not one id, due `yes`, no transition,
+#                                              or a due decision that would exit 1 (its reason in
+#                                              the line)
 #   Exit 0 for both lines. Exit 1, stderr reason, no `handoff:` line: the board or the item cannot be
-#   read, or `board.py delete` failed. Exit 2: usage. QUESTIONS.md is left unchanged on every `keep`
-#   and every non-zero exit; board.py is called only on `clear`.
+#   read, or `board.py delete` failed with an exit other than 3. Exit 2: usage. QUESTIONS.md is left
+#   unchanged on every `keep` and every non-zero exit; board.py is called only when the item reads
+#   as clear, and its exit 3 turns that into `keep`.
 set -euo pipefail
 
 scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -836,8 +843,13 @@ def trigger(args):
         print("retro: no %s" % reason)
 
 
+ANSWERED = "answered; its answer routes first"
+
+
 def handoff_decision(project, item):
     """(clear, reason) for one board item."""
+    if item.answer:
+        return False, ANSWERED
     if item.fields.get("kind") != "handoff":
         return False, "kind is %s, not handoff" % (item.fields.get("kind") or "missing")
     if "retro" not in item.fields:
@@ -875,8 +887,11 @@ def handoff(scripts, args):
     if not clear:
         print("handoff: keep %s: %s" % (qid, reason))
         return
-    p = subprocess.run([sys.executable, board_py, path, "delete", qid], stdin=subprocess.DEVNULL,
-                       capture_output=True, text=True)
+    p = subprocess.run([sys.executable, board_py, path, "delete", qid, "--unanswered"],
+                       stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    if p.returncode == 3:
+        print("handoff: keep %s: %s" % (qid, ANSWERED))
+        return
     if p.returncode != 0:
         die(1, "board.py delete %s failed (exit %d): %s" % (qid, p.returncode, last_line(p.stderr)))
     print("handoff: clear %s: %s; deleted" % (qid, reason))
