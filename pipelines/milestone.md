@@ -176,6 +176,7 @@ alike (template rules); the rest queue (board.py) and their tickets wait for the
 
 The tickets go through the shared gates (manage.md `run`, Gate order, Batch gate). When a merge marks
 the last exit criterion `done`, the milestone closes: `next` picks `retro` (`retro.md`), which a
-drive leaves to the owner. Once the retro has run, `next` starts the next milestone at stage 0 when
-`BACKLOG.md` holds a `(milestone)` item (manage.md Mode: `next`, Next milestone); stage 0 writes its
+drive leaves to the owner. Once `retro-gather.sh trigger` no longer prints `retro: yes` (the retro's
+`record` moved `retro.sha` past every integration of the milestone), `next` starts the next milestone
+at stage 0 when `BACKLOG.md` holds a `(milestone)` item (manage.md Mode: `next`, Next milestone); stage 0 writes its
 section.

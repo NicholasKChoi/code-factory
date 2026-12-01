@@ -140,7 +140,7 @@ Paths are from the plugin root. A command or pipeline file is followed by the ag
 | `SLASH` | `bot/slash.py` | `control.py` (`file`, `drive`, `status`); `/code-factory:file` and `/code-factory:drive` (`commands/file.md`, `commands/drive.md`) call it from a session |
 | `BOARD`, `CRON`, `HAND` | the bot, `bot/run.py` (modules below); a handoff is a board item the manager files (`commands/manage.md`, Mode `drive`, Handoffs) | `question-bot.sh` starts the bot |
 | `LOOP` | `drive-loop.sh`, which starts each `claude -p` pass of `commands/manage.md`, or, for a `run` pick under `passDriver: script` outside `--lean`, runs `run-pass.py` (the pass driver) with no manager session | `lock.sh`, `next.sh`, `pass-context.sh`, `discovery.sh` (`due`, at loop start), `run-pass.py`, which calls `graph.sh`, `next.sh`, `lock.sh`, `checkout.sh`, `verdict.py`, `ticket-lint.py`, `code-repo.sh`, `batch-risk.sh`, `ci-wait.sh`, `stale-body.sh`, and `push.sh` (the state branch); the manager routes and retires its handoff with `driver-handoff.py` |
-| `NEXT` | `commands/manage.md` (Mode `next`) | `next.sh`, which runs `discovery.sh due` outside a drive-loop session |
+| `NEXT` | `commands/manage.md` (Mode `next`) | `next.sh`, which runs `discovery.sh due` outside a drive-loop session; `retro-gather.sh trigger`, which decides the two `retro` picks; and, when the pass files its handoffs, `retro-gather.sh handoff` for each `handoff` item, which keeps or deletes the retro handoff |
 | `DISC` | `pipelines/discovery.md`, `agents/discovery.md` | `discovery.sh` (`due`, `base`, `record`, `uncovered`) |
 | `TRI` | `commands/manage.md` (Backlog intake, Triage) | none |
 | `SA` | `pipelines/standalone.md` and `pipelines/docs.md`: `agents/ticket.md` writes the ticket; the manager then runs `ticket-deps.py`, which adds to its `Depends on` every row not `integrated`, `superseded`, or `discarded` (ticket Scope, or the open PR's files) that shares a file with it, except `REPO.md` `hubFiles`, whose conflicts are left to the rebase agent; the row's `dependsOn` is that field | `ticket-lint.py`, `ticket-deps.py`, `checkout.sh`, `gh pr view` (read-only) |
@@ -269,7 +269,7 @@ default high-confidence docs and standalone items, and standard docs items); the
 triage question, and low ones stay in the report. Each files at most `maxItems` backlog items per run;
 open issues the cap holds back come back on the next run, which is due at once. With
 `autoFile.milestone: [high]`, a high-confidence milestone idea, or an issue proposing new behavior,
-is tagged `(milestone)` and starts the next milestone once the last one has closed and its retro has run. `next` runs the due ones
+is tagged `(milestone)` and starts the next milestone once the last one has closed and `retro-gather.sh trigger` no longer prints `retro: yes` (the retro's recorded `retro.sha` covers every integration of that milestone). `next` runs the due ones
 first, except in a drive loop, which runs them once at its start and whose passes never pick them; with `driveOnAnswer: true`, every drive the question bot starts (at its boot, on an answer, or for a drive request) is one such loop start, so discovery runs with no terminal open whenever the bot starts a loop (see `driveOnAnswer` below). `manage discover [<scanner>]` runs them by hand.
 
 ### Agents
@@ -483,8 +483,9 @@ so the drive, with any answer queued meanwhile, resumes once that session releas
 answer that starts a loop while an interactive manager holds the project leaves a drive request the
 same way. A pass does the active milestone's next step, so a drive
 carries a milestone through design, planning, tickets, and the gates, filing its questions on the
-board. When the last milestone has closed and its retro has run, a `(milestone)` backlog item starts
-the next one: the pass writes its `MILESTONES.md` section and files its exit criteria for your
+board. When the last milestone has closed and its retro is recorded (`retro-gather.sh trigger` no
+longer prints `retro: yes`: the recorded `retro.sha` covers every integration of the milestone), a
+`(milestone)` backlog item starts the next one: the pass writes its `MILESTONES.md` section and files its exit criteria for your
 confirmation. It stops when
 a milestone closes (retro), after merging the open standalone and docs PRs that qualify for
 auto-merge; before that, a `merge` pick retries such PRs whenever their decline can change. It loads the plugin it ships in with `--plugin-dir` when code-factory

@@ -5,11 +5,13 @@
 # Usage: retro-gather.sh gather <FACTORY_DIR> <PROJECT_DIR> <bundle dir> [--since-sha <sha>] [--since-date <YYYY-MM-DD>]
 #   Window start: without flags, <PROJECT_DIR>/checkpoint.json `retro` holds it as
 #   {"lastRun": "<YYYY-MM-DD>", "sha": "<state-branch SHA, full or abbreviated>"}; lastRun is the
-#   since-date and sha the since-sha. A missing checkpoint.json, a missing `retro` key, or an empty
-#   `retro` object means the whole history and no since-date. Any other form (one key without the
-#   other, a lastRun that is not a YYYY-MM-DD date, a non-string sha, another key, unreadable JSON)
-#   exits 1 naming the field. Each flag overrides its checkpoint value on its own; the checkpoint is
-#   not read when both are given.
+#   since-date and sha the since-sha. `stateSha` is read as an alias of `sha` (an older form);
+#   when both are present `sha` wins. A missing checkpoint.json, a missing `retro` key, or an empty
+#   `retro` object means the whole history and no since-date. Any other form (lastRun without sha or
+#   stateSha, a sha without lastRun, a lastRun that is not a YYYY-MM-DD date, a non-string sha,
+#   another key, unreadable JSON) exits 1 naming the field. Each flag overrides its checkpoint value
+#   on its own; the checkpoint is not read when both are given. due, trigger, and handoff read
+#   `retro` with this same reader.
 #   Pin: the state dir's HEAD, resolved to a full SHA before any collector starts, is the window end.
 #   Every state-branch read is taken at the pin (`git log <since-sha>..<pin>`, `git show <pin>:<path>`,
 #   `git ls-tree <pin>`), so a commit made during the run, and any uncommitted edit, falls in the next
@@ -62,11 +64,77 @@
 #
 # Usage: retro-gather.sh record <PROJECT_DIR> <bundle dir>
 #   Sets <PROJECT_DIR>/checkpoint.json retro.lastRun to today's local date and retro.sha to the
-#   bundle manifest's pin, keeping every other key (a missing checkpoint.json starts as {}).
+#   bundle manifest's pin, removes retro.stateSha, and keeps every other key (a missing
+#   checkpoint.json starts as {}).
 #   It does not commit. Stdout: `recorded lastRun=<YYYY-MM-DD> sha=<pin>`.
 #   Exit codes: 0 written; 1 no manifest in the bundle, a manifest without a valid pin, a checkpoint
 #   that is not a JSON object, or a `retro` value that is not an object, with checkpoint.json left
 #   unchanged; 2 usage error; 4 interrupted. On every non-zero exit the caller still commits the Apply stage's edits and tells the owner the reason and that the window did not advance.
+#
+# Usage: retro-gather.sh due <PROJECT_DIR> <milestone id>
+#   Whether a retro is due for the milestone, decided by commit order, never by date. The state repo
+#   is the git root of <PROJECT_DIR>, and the graph is projects/<slug>/TASK-GRAPH.md in it, <slug>
+#   the directory name of <PROJECT_DIR>. Each version of the graph is read by the header row of its
+#   table: the `id`, `milestone`, and `status` cells are found by header name (separator rows
+#   skipped; a version with no table holding those three has no rows), so reformatting, realigning,
+#   or reordering rows changes nothing.
+#   A transition is a commit reachable from HEAD that changed the graph, at which a row with that
+#   milestone has status `integrated` while at its first parent the row with that id is absent or has
+#   another status (a root commit, or a parent without the file, has no rows). A row that leaves
+#   `integrated` and returns makes a new one. The working-tree graph counts as one more version after
+#   HEAD: a row integrated there and not at HEAD is a transition no retro.sha covers. History is
+#   read, so rows archived out of the current file still count.
+#   A transition is covered when it equals retro.sha or is an ancestor of it.
+#   Stdout, one line, exit 0:
+#     due: yes <reason>   retro.sha is set and a transition is not covered; or no retro.sha and the
+#                         milestone has a transition (the reason says no retro was recorded)
+#     due: no <reason>    every transition is covered, or the milestone has none; the reason says
+#                         which ("has no integrated transition" for none), and says no retro was
+#                         recorded when retro.sha is unset
+#   Exit 1, stderr reason, no `due:` line: a `retro` the reader rejects, a retro.sha that does not
+#   resolve to a commit in the state repo, or a state repo that cannot be read. Exit 2: usage (wrong
+#   argument count, a PROJECT_DIR that is not a directory). Callers treat any non-zero exit as not
+#   decided, never as `no`.
+#
+# Usage: retro-gather.sh trigger <PROJECT_DIR>
+#   Decides the two retro branches of manage.md Mode `next` step 2, and which milestone each checks.
+#   Milestone sections are the `## M<n>: <title>` headings of MILESTONES.md; a section's criteria are
+#   the rows with a non-empty `id` cell of its first table whose header row holds `id` and `status`;
+#   "every criterion done" means at least one such row and every one has status `done`.
+#   Active milestone: checkpoint.json milestone.id when it is a string; otherwise the first section
+#   with a criterion not done (a section with no criterion row counts as not done); otherwise the last
+#   section. The previous milestone is the section just above it.
+#   Cases: `closing` when every criterion of the active milestone is done; it checks the active
+#   milestone. `opening` when no row of the working TASK-GRAPH.md (header-named `milestone` cell)
+#   names the active milestone and it has a criterion not done; it checks the previous milestone,
+#   which must exist and have every criterion done. The checked milestone's answer is `due`'s.
+#   A missing MILESTONES.md or TASK-GRAPH.md has no sections or rows, a missing checkpoint.json no
+#   milestone record and no retro.
+#   Stdout, one line, exit 0:
+#     retro: yes <id> <opening|closing> <reason>   a case holds and due for <id> is yes
+#     retro: no <reason>                           anything else; the reason names the milestone
+#                                                  it checked, when there was one
+#   Exit 1, stderr reason, no `retro:` line: due for the checked milestone would exit 1, a state file
+#   it reads cannot be read, or milestone.id names no section. Exit 2: usage. Callers treat any
+#   non-zero exit as not decided, never as `no`. It writes nothing.
+#
+# Usage: retro-gather.sh handoff <PROJECT_DIR> <board item id>
+#   Keeps or clears the milestone-close retro handoff, read from <PROJECT_DIR>/QUESTIONS.md with the
+#   parser in bot/board.py (found beside this script's dir). The retro handoff is marked by the
+#   item field `retro: <milestone id>`; `blocks` is never read.
+#     handoff: clear <id>: <reason>; deleted   kind is `handoff`, `retro` is one milestone id
+#                                              (M<n>), and that milestone has at least one
+#                                              transition and every one is covered by retro.sha
+#                                              (due's rule); the item was then deleted through
+#                                              `board.py <QUESTIONS.md> delete <id>`, and the line
+#                                              is printed only after that succeeded
+#     handoff: keep <id>: <reason>             anything else: another kind, no `retro` field (the
+#                                              owner answers it), a `retro` value that is not one
+#                                              id, due `yes`, no transition, or a due decision
+#                                              that would exit 1 (its reason in the line)
+#   Exit 0 for both lines. Exit 1, stderr reason, no `handoff:` line: the board or the item cannot be
+#   read, or `board.py delete` failed. Exit 2: usage. QUESTIONS.md is left unchanged on every `keep`
+#   and every non-zero exit; board.py is called only on `clear`.
 set -euo pipefail
 
 scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -75,7 +143,10 @@ import datetime, json, os, re, signal, subprocess, sys
 
 USAGE = ("usage: retro-gather.sh gather <FACTORY_DIR> <PROJECT_DIR> <bundle dir> "
          "[--since-sha <sha>] [--since-date <YYYY-MM-DD>]\n"
-         "       retro-gather.sh record <PROJECT_DIR> <bundle dir>")
+         "       retro-gather.sh record <PROJECT_DIR> <bundle dir>\n"
+         "       retro-gather.sh due <PROJECT_DIR> <milestone id>\n"
+         "       retro-gather.sh trigger <PROJECT_DIR>\n"
+         "       retro-gather.sh handoff <PROJECT_DIR> <board item id>")
 SOURCES = (("tickets", "tickets.md"), ("gate-reports", "gate-reports.md"),
            ("pr-comments", "pr-comments.jsonl"), ("evidence", "evidence.md"),
            ("graph-history", "graph-history.txt"), ("priors", "priors.md"), ("cost", "cost.md"))
@@ -112,33 +183,45 @@ def is_date(v):
     return True
 
 
-def checkpoint_window(project):
+class Undecided(Exception):
+    pass
+
+
+def load_checkpoint(project):
+    """The checkpoint as a dict, {} when the file is missing."""
     path = os.path.join(project, "checkpoint.json")
     try:
         with open(path) as f:
             data = json.load(f)
     except FileNotFoundError:
-        return None, None
+        return {}
     except (OSError, ValueError) as e:
-        die(1, "%s: unreadable JSON: %s" % (path, e))
+        raise Undecided("%s: unreadable JSON: %s" % (path, e))
     if not isinstance(data, dict):
-        die(1, "%s: not a JSON object" % path)
-    retro = data.get("retro", {})
+        raise Undecided("%s: not a JSON object" % path)
+    return data
+
+
+def checkpoint_window(project):
+    path = os.path.join(project, "checkpoint.json")
+    retro = load_checkpoint(project).get("retro", {})
     if not isinstance(retro, dict):
-        die(1, "%s: retro is not an object" % path)
-    extra = sorted(set(retro) - {"lastRun", "sha"})
+        raise Undecided("%s: retro is not an object" % path)
+    extra = sorted(set(retro) - {"lastRun", "sha", "stateSha"})
     if extra:
-        die(1, "%s: retro.%s is not a known field" % (path, extra[0]))
+        raise Undecided("%s: retro.%s is not a known field" % (path, extra[0]))
     if not retro:
         return None, None
-    for key in ("lastRun", "sha"):
-        if key not in retro:
-            die(1, "%s: retro.%s is missing" % (path, key))
+    if "lastRun" not in retro:
+        raise Undecided("%s: retro.lastRun is missing" % path)
+    key = "sha" if "sha" in retro else "stateSha"
+    if key not in retro:
+        raise Undecided("%s: retro.sha is missing" % path)
     if not is_date(retro["lastRun"]):
-        die(1, "%s: retro.lastRun is not a YYYY-MM-DD date" % path)
-    if not isinstance(retro["sha"], str):
-        die(1, "%s: retro.sha is not a string" % path)
-    return retro["lastRun"], retro["sha"]
+        raise Undecided("%s: retro.lastRun is not a YYYY-MM-DD date" % path)
+    if not isinstance(retro[key], str):
+        raise Undecided("%s: retro.%s is not a string" % (path, key))
+    return retro["lastRun"], retro[key]
 
 
 class Repo:
@@ -464,7 +547,10 @@ def gather(scripts, args):
         die(2, "bundle dir %s exists and is not empty" % bundle)
     since_date, since_sha = None, None
     if not ("--since-sha" in flags and "--since-date" in flags):
-        since_date, since_sha = checkpoint_window(project)
+        try:
+            since_date, since_sha = checkpoint_window(project)
+        except Undecided as e:
+            die(1, str(e))
     since_date = flags.get("--since-date", since_date)
     since_sha = flags.get("--since-sha", since_sha)
     if since_date is not None and not is_date(since_date):
@@ -521,12 +607,279 @@ def record(args):
     if not isinstance(data, dict) or not isinstance(data.get("retro", {}), dict):
         die(1, "%s: not a JSON object with an object retro; checkpoint.json unchanged" % path)
     today = datetime.date.today().isoformat()
-    data.setdefault("retro", {}).update(lastRun=today, sha=m.group(1))
+    retro = data.setdefault("retro", {})
+    retro.pop("stateSha", None)
+    retro.update(lastRun=today, sha=m.group(1))
     with open(path + ".tmp", "w") as f:
         json.dump(data, f, indent=2)
         f.write("\n")
     os.replace(path + ".tmp", path)
     print("recorded lastRun=%s sha=%s" % (today, m.group(1)))
+
+
+MILESTONE = re.compile(r"M\d+")
+SECTION_HEAD = re.compile(r"^## (M\d+): .+$")
+
+
+def tables(text, need):
+    """Rows, as header-name -> cell dicts, of every table whose header row holds each name in need."""
+    rows, header = [], None
+    for line in text.splitlines() + [""]:
+        if not line.startswith("|"):
+            header = None
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if header is None:
+            header = cells
+        elif need <= set(header) and not set("".join(cells)) <= set("-: "):
+            rows.append(dict(zip(header, cells)))
+    return rows
+
+
+def graph_rows(text):
+    """id -> (milestone, status) for one version of TASK-GRAPH.md; None (no file) has no rows."""
+    return {r["id"]: (r["milestone"], r["status"])
+            for r in tables(text or "", {"id", "milestone", "status"}) if r.get("id")}
+
+
+def blobs(root, specs):
+    """The text of each `<rev>:<path>` in specs, None where it names no blob."""
+    p = subprocess.run(["git", "-C", root, "cat-file", "--batch"], capture_output=True,
+                       input="".join(s + "\n" for s in specs).encode())
+    if p.returncode != 0:
+        raise Undecided("cannot read %s: %s" % (root, last_line(p.stderr.decode(errors="replace"))))
+    out, at, texts = p.stdout, 0, []
+    for _ in specs:
+        nl = out.index(b"\n", at)
+        head, at = out[at:nl].decode().split(), nl + 1
+        if len(head) == 3 and head[2].isdigit():
+            size = int(head[2])
+            texts.append(out[at:at + size].decode(errors="replace") if head[1] == "blob" else None)
+            at += size + 1
+        else:
+            texts.append(None)
+    return texts
+
+
+def became_integrated(milestone, rows, before):
+    return any(m == milestone and s == "integrated" and before.get(i, (None, None))[1] != "integrated"
+               for i, (m, s) in rows.items())
+
+
+def git_root(project):
+    try:
+        return run(["git", "-C", project, "rev-parse", "--show-toplevel"]).strip()
+    except Failed as e:
+        raise Undecided("%s: state repo cannot be read: %s" % (project, last_line(e.stderr)))
+
+
+def transitions(project, milestone):
+    """Commits reachable from HEAD at which a row of milestone became integrated against the first
+    parent, plus "working tree" when one became integrated in the working file and not at HEAD."""
+    root = git_root(project)
+    rel = "projects/%s/TASK-GRAPH.md" % os.path.basename(os.path.abspath(project))
+    try:
+        log = run(["git", "-C", root, "log", "--full-history", "--format=%H %P", "HEAD", "--", rel])
+    except Failed as e:
+        raise Undecided("%s: state repo cannot be read: %s" % (root, last_line(e.stderr)))
+    commits = [line.split()[:2] for line in log.splitlines() if line.strip()]
+    revs = sorted({rev for c in commits for rev in c} | {"HEAD"})
+    texts = dict(zip(revs, blobs(root, ["%s:%s" % (rev, rel) for rev in revs])))
+    parsed = {rev: graph_rows(text) for rev, text in texts.items()}
+    found = [c[0] for c in commits
+             if became_integrated(milestone, parsed[c[0]], parsed[c[1]] if len(c) > 1 else {})]
+    try:
+        with open(os.path.join(root, rel)) as f:
+            working = f.read()
+    except FileNotFoundError:
+        working = None
+    except OSError as e:
+        raise Undecided("%s: cannot read %s: %s" % (root, rel, e))
+    if became_integrated(milestone, graph_rows(working), parsed["HEAD"]):
+        found.append("working tree")
+    return root, found
+
+
+def covered(root, transition, sha):
+    if transition == sha:
+        return True
+    if transition == "working tree":
+        return False
+    p = subprocess.run(["git", "-C", root, "merge-base", "--is-ancestor", transition, sha],
+                       stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    if p.returncode not in (0, 1):
+        raise Undecided("cannot order %s against retro.sha %s: %s" % (transition, sha, last_line(p.stderr)))
+    return p.returncode == 0
+
+
+def decide_due(project, milestone):
+    """(due, transitions, reason); raises Undecided when it cannot decide."""
+    _, sha = checkpoint_window(project)
+    root, found = transitions(project, milestone)
+    if sha is None:
+        if found:
+            return True, found, "%s has %d integrated transition(s); no retro was recorded" % (milestone, len(found))
+        return False, found, "%s has no integrated transition; no retro was recorded" % milestone
+    try:
+        full = run(["git", "-C", root, "rev-parse", "--verify", "-q", sha + "^{commit}"]).strip()
+    except Failed:
+        raise Undecided("retro.sha %s does not resolve to a commit in %s" % (sha, root))
+    if not found:
+        return False, found, "%s has no integrated transition" % milestone
+    for t in found:
+        if not covered(root, t, full):
+            return True, found, "%s: a row of %s became integrated after retro.sha %s" % (t[:12], milestone, full[:12])
+    return False, found, "every integrated transition of %s is covered by retro.sha %s" % (milestone, full[:12])
+
+
+def due(args):
+    if len(args) != 2:
+        die(2, USAGE)
+    project, milestone = args
+    if not os.path.isdir(project):
+        die(2, "%s is not a directory" % project)
+    try:
+        answer, _, reason = decide_due(project, milestone)
+    except Undecided as e:
+        die(1, str(e))
+    print("due: %s %s" % ("yes" if answer else "no", reason))
+
+
+def read_state(project, name):
+    try:
+        with open(os.path.join(project, name)) as f:
+            return f.read()
+    except FileNotFoundError:
+        return ""
+    except OSError as e:
+        raise Undecided("cannot read %s: %s" % (os.path.join(project, name), e))
+
+
+def milestone_sections(text):
+    """[(id, every criterion done)] in file order."""
+    sections, lines = [], None
+    for line in text.splitlines():
+        m = SECTION_HEAD.match(line)
+        if m:
+            lines = []
+            sections.append((m.group(1), lines))
+        elif line.startswith("## "):
+            lines = None
+        elif lines is not None:
+            lines.append(line)
+    out = []
+    for sid, body in sections:
+        filled = [r for r in first_table(body, {"id", "status"}) if r.get("id")]
+        out.append((sid, bool(filled) and all(r.get("status") == "done" for r in filled)))
+    return out
+
+
+def first_table(lines, need):
+    """Rows of the first table in lines whose header row holds each name in need."""
+    block = []
+    for line in lines + [""]:
+        if line.startswith("|"):
+            block.append(line)
+            continue
+        if block and need <= set(c.strip() for c in block[0].strip().strip("|").split("|")):
+            return tables("\n".join(block), need)
+        block = []
+    return []
+
+
+def decide_trigger(project):
+    checkpoint = load_checkpoint(project)
+    sections = milestone_sections(read_state(project, "MILESTONES.md"))
+    graph = read_state(project, "TASK-GRAPH.md")
+    if not sections:
+        return None, "no milestone section in MILESTONES.md"
+    ids = [s[0] for s in sections]
+    record = checkpoint.get("milestone")
+    active = record.get("id") if isinstance(record, dict) else None
+    if isinstance(active, str):
+        if active not in ids:
+            raise Undecided("checkpoint.json milestone.id %s names no MILESTONES.md section" % active)
+        at = ids.index(active)
+    else:
+        at = next((n for n, s in enumerate(sections) if not s[1]), len(sections) - 1)
+    active, done = sections[at]
+    if done:
+        case, checked = "closing", active
+    elif not any(r.get("milestone") == active for r in tables(graph, {"milestone"})):
+        if at == 0:
+            return None, "opening %s: no previous milestone" % active
+        checked, prev_done = sections[at - 1]
+        if not prev_done:
+            return None, "opening %s: previous milestone %s has a criterion not done" % (active, checked)
+        case = "opening"
+    else:
+        return None, "%s has graph rows and a criterion not done" % active
+    answer, _, reason = decide_due(project, checked)
+    if answer:
+        return (checked, case), reason
+    return None, "%s %s: %s" % (case, checked, reason)
+
+
+def trigger(args):
+    if len(args) != 1:
+        die(2, USAGE)
+    project = args[0]
+    if not os.path.isdir(project):
+        die(2, "%s is not a directory" % project)
+    try:
+        pick, reason = decide_trigger(project)
+    except Undecided as e:
+        die(1, str(e))
+    if pick:
+        print("retro: yes %s %s %s" % (pick[0], pick[1], reason))
+    else:
+        print("retro: no %s" % reason)
+
+
+def handoff_decision(project, item):
+    """(clear, reason) for one board item."""
+    if item.fields.get("kind") != "handoff":
+        return False, "kind is %s, not handoff" % (item.fields.get("kind") or "missing")
+    if "retro" not in item.fields:
+        return False, "no retro field: not a retro handoff; the owner answers it"
+    milestone = item.fields["retro"]
+    if not MILESTONE.fullmatch(milestone):
+        return False, "retro field %r is not one milestone id" % milestone
+    try:
+        answer, found, reason = decide_due(project, milestone)
+    except Undecided as e:
+        return False, "retro due for %s is undecided: %s" % (milestone, e)
+    if answer or not found:
+        return False, reason
+    return True, reason
+
+
+def handoff(scripts, args):
+    if len(args) != 2:
+        die(2, USAGE)
+    project, qid = args
+    if not os.path.isdir(project):
+        die(2, "%s is not a directory" % project)
+    path = os.path.join(project, "QUESTIONS.md")
+    board_py = os.path.join(scripts, "..", "bot", "board.py")
+    try:
+        sys.path.insert(0, os.path.dirname(board_py))
+        import board
+        with open(path) as f:
+            item = board.parse(f.read()).get(qid)
+    except (ImportError, OSError) as e:
+        die(1, "cannot read the board %s: %s" % (path, e))
+    if item is None:
+        die(1, "no item %s on %s" % (qid, path))
+    clear, reason = handoff_decision(project, item)
+    if not clear:
+        print("handoff: keep %s: %s" % (qid, reason))
+        return
+    p = subprocess.run([sys.executable, board_py, path, "delete", qid], stdin=subprocess.DEVNULL,
+                       capture_output=True, text=True)
+    if p.returncode != 0:
+        die(1, "board.py delete %s failed (exit %d): %s" % (qid, p.returncode, last_line(p.stderr)))
+    print("handoff: clear %s: %s; deleted" % (qid, reason))
 
 
 def main():
@@ -538,6 +891,12 @@ def main():
             gather(scripts, args[1:])
         elif args[:1] == ["record"]:
             record(args[1:])
+        elif args[:1] == ["due"]:
+            due(args[1:])
+        elif args[:1] == ["trigger"]:
+            trigger(args[1:])
+        elif args[:1] == ["handoff"]:
+            handoff(scripts, args[1:])
         else:
             die(2, USAGE)
     except Interrupted:
