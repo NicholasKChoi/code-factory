@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import unittest
 
+from board_migration import BoardLockCases
 from fixture import PLUGIN_ROOT, TIMEOUT
 
 MIGRATION = os.path.join(PLUGIN_ROOT, "migrations", "015-board-followup.sh")
@@ -22,10 +23,20 @@ BEFORE, FIELD = template_lines()
 ITEM = ["## Q4: Net or gross?\n", "kind: decision\n", "thread: 1001\n", "\n", "### Answer\n"]
 
 
-class BoardFollowupMigration(unittest.TestCase):
+class BoardFollowupMigration(BoardLockCases, unittest.TestCase):
+    MIGRATION = MIGRATION
+
     def setUp(self):
         self.state = tempfile.mkdtemp(prefix="cf-migration-015-")
         self.addCleanup(shutil.rmtree, self.state, ignore_errors=True)
+        xdg = tempfile.mkdtemp(prefix="cf-migration-015-xdg-")
+        self.addCleanup(shutil.rmtree, xdg, ignore_errors=True)
+        self.env = dict(os.environ, XDG_STATE_HOME=xdg)
+
+    def changed_board(self):
+        board = BEFORE[:-1] + ["next: Q5\n", "\n"] + ITEM
+        at = board.index("    thread: <Discord thread id; bot only>\n")
+        return board, board[:at] + FIELD + board[at:]
 
     def write(self, name, lines):
         path = os.path.join(self.state, "projects", name, "QUESTIONS.md")
@@ -39,8 +50,7 @@ class BoardFollowupMigration(unittest.TestCase):
             return f.readlines()
 
     def migrate(self):
-        done = subprocess.run(["bash", MIGRATION, self.state], capture_output=True, text=True,
-                              timeout=TIMEOUT)
+        done = self.run_migration(self.state, self.env)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         return done.stdout
 

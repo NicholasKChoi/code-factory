@@ -116,7 +116,10 @@ asks the owner nothing and needs no normal shell beyond its own `normal-shell:` 
 (`${CLAUDE_PLUGIN_ROOT}/scripts/upgrade-plan.sh` applies this rule). A missing
 `unattended:` line means safe to run unattended, so a `.sh` step that needs a normal shell stops
 itself with exit 3 and a `normal-shell:` line. It must be
-idempotent, and must keep every value the owner set. Bump `stateVersion` in `templates/REPO.md` to
+idempotent, and must keep every value the owner set. A migration that rewrites a file the question bot
+also writes (a `QUESTIONS.md` board) holds `${CLAUDE_PLUGIN_ROOT}/bot/board.py` `locked()` on that file
+from before its read until after its replace, and exits non-zero, leaving the file unchanged, when the
+lock cannot be taken. Bump `stateVersion` in `templates/REPO.md` to
 the new number in the same commit. CI runs `scripts/migration-check.sh`, which fails when two
 migrations share a number, a migration is numbered 000 (numbering starts at 001), a number is
 missing, or the highest number differs from `stateVersion`. A
