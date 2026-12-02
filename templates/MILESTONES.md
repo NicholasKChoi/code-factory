@@ -12,6 +12,8 @@ Each criterion gets an id so tickets and evidence can point at it. Mark the kind
 `code` (tickets can satisfy it), `ops` (a human action: rollout, agreement, sign-off), or `evidence`
 (a measurement or report).
 
+A literal `|` in a criterion or any other cell is written `\|`. An unescaped one adds a cell, and `retro-gather.sh`, which reads the table, fails naming the line.
+
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
 | M1.1 | | code | | open |

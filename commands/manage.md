@@ -798,6 +798,8 @@ archive <id>                                # move a retired row to ARCHIVE.md
 Rules:
 
 - `title` is fixed at creation. No free-form prose in any cell; narrative goes in the ticket.
+- `graph.sh` refuses a `|` in any value. A row written by hand (ARCHIVE.md, MILESTONES.md, or a repaired
+  TASK-GRAPH.md row) escapes it as `\|`. A `TableError` from a script names the file and line to fix.
 - Set a `spec_ready` task to `ready` when every `dependsOn` is `integrated`, or is `tested` or later
   and in the same batch (stacked work).
 - Set `in_progress` when you launch the implementer on a `ready` or `rework` task.
