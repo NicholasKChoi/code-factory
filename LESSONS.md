@@ -12,10 +12,10 @@
   Paths: scripts/**, migrations/**
   Retire when: a lint or acceptance helper enforces it.
 
-- A ticket that adds a script, or a prompt call to one, states the script's stdout line forms, every exit code and its meaning, what each caller does on each exit, and the `allow.sh` rule group a headless pass needs for the call (or that the call stays unallowed and what the pass does when denied).
+- A ticket that adds a script, or a prompt call to one, states the script's stdout line forms, every exit code and its meaning, and what each caller does on each exit.
   Why: ENG-051 Re-specs 5-7 and Q61, ENG-062, ENG-049 Reworks 3-4, and ENG-021 Rework 1 each found a script contract or permission rule left unstated.
   Paths: scripts/**, commands/**, agents/**, pipelines/**
-  Retire when: tests/acceptance/test_allow_coverage.py lands (drop the allow clause; keep the rest).
+  Retire when: a script's usage header is parsed and checked against its callers by a test.
 
 - An acceptance test does not rest on git behavior that varies by version (auto-gc and maintenance thresholds, which refs a fetch or clone creates, default branch name, advice or error wording). Force the condition with config the test sets, or observe our own command (exit code, a trace2 event, the refs it is told to write), and assert the control condition before the case.
   Why: ENG-005 Rework 2 and ENG-050 Rework 2 each passed locally on git 2.43 and failed on the CI runner.
