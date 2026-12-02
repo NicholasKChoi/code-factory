@@ -73,3 +73,7 @@ is deferred cleanup (common.md Checkouts).
   the task's class (verdict.py rejects a second line for a task);
   `environment: ok|mismatch` on PASS and FAIL, and on BLOCKER when you checked the runtime. Run the
   common.md self-check with agent `suite`.
+
+When continued with an unparsed-report message, rewrite only the report's closing block (add or
+repair the `## Verdict` block), redo no work, change no code, ticket, branch, or tip, then run the
+self-check again.

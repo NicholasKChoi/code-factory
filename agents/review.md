@@ -251,3 +251,7 @@ Full report to `$PROJECT_DIR/reports/<id>-review-<n>.md`:
   or `BLOCKER`; `tip: <sha reviewed>` whenever you reviewed a tip (a BLOCKER that stopped before
   reviewing may omit it); `text-only: yes|no` on REQUEST_CHANGES only, `yes` when every blocking
   finding is `(text)`. Run the common.md self-check with agent `review`.
+
+When continued with an unparsed-report message, rewrite only the report's closing block (add or
+repair the `## Verdict` block), redo no work, change no code, ticket, branch, or tip, then run the
+self-check again.

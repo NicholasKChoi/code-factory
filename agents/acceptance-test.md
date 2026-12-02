@@ -122,3 +122,7 @@ to go green. Never edit non-test files.
   failure impl-defect), `SPEC_GAP` (any failure spec-gap), `BLOCKER` (the gate could not run), or
   `SKIPPED` (no harness configured); `tip: <sha>`, the branch tip after your work whether or not you
   committed tests, on PASS and IMPL_DEFECT. Run the common.md self-check with agent `acceptance-test`.
+
+When continued with an unparsed-report message, rewrite only the report's closing block (add or
+repair the `## Verdict` block), redo no work, change no code, ticket, branch, or tip, then run the
+self-check again.

@@ -2279,8 +2279,13 @@ Change nothing.
   stop that step and put it under Needs you. For the eight agents that write a verdict block
   (spec-gate, ticket, implementer, docs, review, acceptance-test, suite, tech-lead), also run
   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verdict.py" <agent> <report>` alone in its own Bash call
-  (Plugin script calls, Call shape) on the report: an exit 3 (unparsed, common.md Reports) is handled like a missing report, rerun
-  once as above; an exit 2 or a failed call goes under Needs you with its message. Every other
-  agent keeps only the missing-output rule.
+  (Plugin script calls, Call shape) on the report. An exit 3 (unparsed, common.md Reports) with the
+  reason `no ## Verdict heading` from an agent this session launched is continued with SendMessage
+  (the same condition the ticket re-spec path uses to choose SendMessage over a relaunch), giving the
+  stderr line and saying to fix only the report; log an `issue:`. A resume is not a rerun and does
+  not use up the rerun. Any other exit 3 reason, an agent this session did not launch (each new
+  drive-loop pass), and a resumed agent whose report is still unparsed are handled like a missing
+  report: rerun once as above. An exit 2 or a failed call goes under Needs you with its message.
+  Every other agent keeps only the missing-output rule.
 - Agents verify their own claims; you verify agent claims that drive a state change (a SHA exists:
   `git -C <task checkout> cat-file -e <sha>^{commit}`; a PR exists) before recording them.
