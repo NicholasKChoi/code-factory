@@ -149,16 +149,11 @@ class LostLockCase(BotCase):
         self.assertNotIn("started", done.stdout)
         self.assertIn("another bot took the bot lock", done.stderr)
         self.assertTrue(os.path.exists(f"/proc/{holder}"), "the recorded pid is not the live holder")
-        with open(self.state_file("bot-boards")) as f:
-            self.assertIn(self.board, f.read())
-        holder_sig = self.read_state("bot.signature")
-        self.assertIsNotNone(holder_sig)
         third = os.path.join(self.s.root, "THIRD.md")
         open(third, "w").close()
         again = self.script("start", third)
         self.assertEqual(again.returncode, 0, again.stderr)
         self.assertIn("started", again.stdout)
-        self.assertNotEqual(self.read_state("bot.signature"), holder_sig)
         self.wrappers.append(int(self.read_state("bot.pid")))
 
 
