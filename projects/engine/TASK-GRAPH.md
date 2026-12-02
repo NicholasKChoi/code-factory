@@ -52,3 +52,7 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-207 | Taken leftover survives OS pid reuse | none | none | | high | ENG-191,ENG-180,ENG-183,ENG-184,ENG-185,ENG-186,ENG-187,ENG-190,ENG-193,ENG-195,ENG-198 | | eng-207-taken-leftover-pid-reuse | fdac7c57b32241802495ba9da628047be0984fb8 | integrated | 1 | 286 | tickets/ENG-207-taken-leftover-pid-reuse.md |
 | ENG-208 | Board migrations take the board lock | none | none | | high | | | eng-208-board-migrations-take-board-lock | 682fe0a16686788ecf7977b99b93e453edcde4f2 | integrated | | 287 | tickets/ENG-208-board-migrations-take-board-lock.md |
 | ENG-209 | Retro handoff delete skips an answered item | none | none | | high | | | eng-209-handoff-delete-skips-answered | aa6786b8797e7f198704a1d59cf09541eac4ac70 | integrated | | 288 | tickets/ENG-209-handoff-delete-skips-answered.md |
+| ENG-210 | State scratch files are ignored | none | none | | standard | | | | | draft | | | tickets/ENG-210-state-scratch-files-ignored.md |
+| ENG-211 | Bot mismatch refusal prints the enable command | none | none | | standard | | | | | draft | | | tickets/ENG-211-question-bot-bot-tree-mismatch.md |
+| ENG-212 | Resume an agent whose report lacks a verdict | none | none | | standard | ENG-211,ENG-210 | | | | draft | | | tickets/ENG-212-resume-unparsed-report.md |
+| ENG-213 | Mutation record lists one break per claim | none | none | | standard | ENG-212 | | | | draft | | | tickets/ENG-213-mutation-record-one-break-per-claim.md |
