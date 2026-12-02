@@ -101,7 +101,7 @@ decisions: fast path plus fallback, the script copies Rework sections from repor
 | M4.2 | Every gate agent ends its report with a fixed `verdict:` block, and the driver turns REQUEST CHANGES, impl-defect, and non-owner NEEDS_SPEC gaps into the ticket's Rework or Re-spec section and relaunches the implementer or ticket agent, with no manager model call | code | ENG-150, ENG-151, ENG-152 | done |
 | M4.3 | A state off the fast path (owner gap, BLOCKER, update or stacked batch, rebase, auto-merge, untagged backlog item, CI failure, answered board item) makes the driver exit `needs-manager`, and `drive-loop.sh` runs a normal `drive once` session for that pass; model calls are only that fallback and a haiku summary headline | code | ENG-152, ENG-154, ENG-155 | done |
 | M4.4 | A REPO.md opt-in (default off, with a migration and `stateVersion` bump) makes `drive-loop.sh` use the driver for `run` picks | code | ENG-154, ENG-155 | done |
-| M4.5 | Over at least 15 real passes after the switch, `drive-cost.py` shows manager cost per pass down at least 70% against the M3.6 baseline, with reworks and escapes per ticket not up | evidence | ENG-156 (tool); evidence is owner-run after the switch | open |
+| M4.5 | Over at least 15 real passes after the switch, `drive-cost.py` shows manager cost per pass down at least 70% against the M3.6 baseline, with reworks and escapes per ticket not up | evidence | ENG-156 (tool); waived by the owner 2026-12-01, no real cost run | done |
 
 ### Delivery sequence
 
