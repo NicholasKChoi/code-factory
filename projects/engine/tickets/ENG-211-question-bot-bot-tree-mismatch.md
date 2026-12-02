@@ -63,3 +63,12 @@ none
 - Underspecified: the ticket assumed every mismatched bot in the not-enabled branch is the unit's process, so the enable command would end the loop; for the script's own copy (the case every test set up) the enabled unit fails on `bot.lock` and the loop goes on (review 4).
 - Changed: took review option (a), which needs no owner action for the own copy: `start` tells the two apart by the unit's main process, replaces an own copy itself, keeps exit 5 and the enable command for a bot the unit runs, and fails closed when the query fails; criteria 1-4, 8, 9 and the guide/header Scope line changed to match.
 - Still stands on the branch: the exit-5 `needs-you:` output and its header text, the inside-the-unit message and test, the `commands/manage.md` Bot step paragraph, and the guide's exit-5 sentence (its own-copy claim must change); the mismatch tests must be split into a unit-process setup (exit 5) and an own-copy setup (replaced).
+
+## Rework 1 - 2026-12-01 (review, text)
+
+Source: reports/ENG-211-review-8.md; text-only, no code change.
+
+### Required fixes
+
+- [x] scripts/question-bot.sh:29 - (text) replace `so start cannot restart it: nothing was changed, and` with `so start cannot restart it: the running bot, bot.pid, and bot.signature are left as they are (the board registry keeps this call's change), and`
+- [x] docs/guide.md:419 - (text) replace `restart it: it changes nothing, exits 5, and prints a ` with `restart it: it leaves the running bot, \`bot.pid\`, and \`bot.signature\` as they are (the board registry keeps this call's change), exits 5, and prints a `
