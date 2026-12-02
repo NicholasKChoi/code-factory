@@ -42,3 +42,11 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-12-01 (review, text)
+
+Source: reports/ENG-212-review-4.md; passed tips: none; bounced tip: 7d28fcf2f6026e866b0253db14ac54cf76e30a49
+
+### Required fixes
+
+- [ ] references/common.md:297 - (text) Replace "manager continues the agent to fix only the report when the block is missing (`no ## Verdict heading`) and this session launched it, and otherwise treats it like a missing report (rerun once; manage.md Rules). Other agents write no block, and only the missing-output rule applies to them." with "manager continues the agent to fix only the report when the block is missing (`no ## Verdict heading`) and this session launched it, and otherwise, or when the continued agent's report is still unparsed, treats it like a missing report (rerun once; manage.md Rules). Other agents write no block, and only the missing-output rule applies to them." (reflowed to the bullet's two-space indentation)

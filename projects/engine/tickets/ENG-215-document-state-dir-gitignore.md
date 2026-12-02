@@ -43,3 +43,11 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-12-01 (review, text)
+
+Source: reports/ENG-215-review-4.md; passed tips: none; bounced tip: 4d6d6a4e3a030e83162c1ca705e9be265b40b282
+
+### Required fixes
+
+- [x] docs/guide.md:198 - (text) Replace "An agent never writes scratch files under the state dir outside `worktreeRoot`: it uses its scratchpad, or a temp directory when it has none, so the state commit does not pick them up." with exactly: "An agent never writes scratch files under the state dir outside `worktreeRoot`: it uses its scratchpad; with none, a dir in its own checkout, or a temp directory when it has no checkout either, so the state commit does not pick them up."
