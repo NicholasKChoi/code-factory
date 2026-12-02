@@ -51,3 +51,22 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-12-01 (review)
+
+Source: reports/ENG-210-review-4.md; bounced tip: 965171787cdd39ec2501027b25bc670f24d643f0
+
+### Findings
+
+- tests/acceptance/test_state_scratch_ignore_migration.py:59-76: four tests differ only in input and expected bytes.
+- test_state_scratch_ignore_migration.py:86: test name says nested git repo; it is a plain dir in a parent repo.
+- Mutation record: line 57 and line 54 breaks fail at an earlier line.
+- references/common.md:71: "the state commit would track it" overclaims now scratch is ignored.
+
+### Required fixes
+
+- [ ] tests/acceptance/test_state_scratch_ignore_migration.py:59 - Fold the four `.gitignore` rewrite tests (lines 59-76) into one table test with `self.subTest` rows `(name, before or None, expected bytes)`, a fresh state dir per row; re-record each row's existing break at the new lines.
+- [ ] tests/acceptance/test_state_scratch_ignore_migration.py:86 - Rename `test_nested_git_repo_inside_a_parent_repo_is_not_the_state_repo` to `test_state_dir_inside_another_repo_untracks_nothing_there`; assertions unchanged.
+- [ ] tests/acceptance/test_state_scratch_ignore_migration.py:57 - Record a break that fails line 57 itself: move the rule `printf` in `migrations/017-state-scratch-ignore.sh:24-27` out of the `if ! grep -qxF` block (appends every run, `added` still counts only absent rules); line 56 passes, line 57 fails on the duplicated rules.
+- [ ] tests/acceptance/test_state_scratch_ignore_migration.py:54 - Record a break that fails line 54 first: `printf '%s\n' "$rule" > "$ignore"` at `migrations/017-state-scratch-ignore.sh:25` (line 53 passes; line 54 gets `["scratch-*/"]`).
+- [ ] references/common.md:71 - (text) Replace "Never use a directory under the state dir (`FACTORY_DIR`, `PROJECT_DIR` included) outside `worktreeRoot`: the state commit would track it." with exactly "Never use a directory under the state dir (`FACTORY_DIR`, `PROJECT_DIR` included) outside `worktreeRoot`: the state commit tracks every file there that the state dir's `.gitignore` does not ignore."
