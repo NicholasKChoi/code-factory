@@ -1,8 +1,9 @@
 import os
 import shutil
+import subprocess
 import unittest
 
-from fixture import ScratchCase
+from fixture import TIMEOUT, ScratchCase
 
 STATE_BRANCH = "code-factory-state"
 
@@ -17,8 +18,19 @@ class InitStateTest(ScratchCase):
         out = self.init().stdout
         self.assertTrue(out.startswith(f"created: {self.s.factory} ({STATE_BRANCH}, new)"), out)
         with open(os.path.join(self.s.factory, ".gitignore")) as f:
-            self.assertEqual(f.read(), "worktrees/\n")
+            self.assertEqual(f.read(), "worktrees/\nscratch/\nscratch-*/\n")
         self.assertEqual(self.s.git("config", "code-factory.repo", cwd=self.s.factory), self.s.code)
+
+    def test_scratch_dirs_are_ignored_at_any_depth_but_scratch_named_files_are_not(self):
+        self.init()
+        ignored = ["scratch/a", "scratch-implementer-X-1/a", "projects/p/scratch/a",
+                   "projects/p/scratch-implementer-X-1/a"]
+        kept = ["tickets/X-1-scratch-and-clean.md", "scratch.md", "my-scratch/a"]
+        for path in ignored + kept:
+            with self.subTest(path=path):
+                done = subprocess.run(["git", "check-ignore", "-q", path], cwd=self.s.factory, env=self.s.env,
+                                      capture_output=True, text=True, timeout=TIMEOUT)
+                self.assertEqual(done.returncode, 0 if path in ignored else 1, done.stdout)
 
     def test_second_run_reports_exists_and_keeps_one_exclude_entry(self):
         self.init()
