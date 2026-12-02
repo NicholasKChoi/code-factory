@@ -294,7 +294,9 @@ words and keys and when each key is written.
 - A report with no block, two blocks, or a word outside its agent's set, or one that fails its
   agent's cross-field rules (the keys and section a word requires; the header of
   `${CLAUDE_PLUGIN_ROOT}/scripts/verdict.py` states them), is unparsed. For these eight agents the
-  manager treats an unparsed report like a missing report (rerun once, manage.md Rules). Other
+  manager continues the agent to fix only the report when the block is missing (`no ## Verdict
+  heading`) and this session launched it, and otherwise treats it like a missing report (rerun once;
+  manage.md Rules). Other
   agents write no block, and only the missing-output rule applies to them.
 
 `## Required fixes` is written by a REQUEST_CHANGES review, an IMPL_DEFECT acceptance-test, and a

@@ -175,3 +175,7 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
 - The verdict block (common.md Reports), last: `verdict: needs_review`, `bounced`, `needs_spec`, or
   `blocked`; `tip: <sha>` whenever the branch has a commit; `reason: <text>` on every word but
   `needs_review`. Run the common.md self-check with agent `implementer`.
+
+When continued with an unparsed-report message, rewrite only the report's closing block (add or
+repair the `## Verdict` block), redo no work, change no code, ticket, branch, or tip, then run the
+self-check again.

@@ -148,4 +148,8 @@ judge under the item it names.
   NEEDS_SPEC also `gaps: <n> owner=<k> mechanical=<m>`, the counts of `## Spec gaps` lines, of
   `[owner]` tags, and of `[mechanical]` tags. Run the common.md self-check with agent `spec-gate`.
 
+When continued with an unparsed-report message, rewrite only the report's closing block (add or
+repair the `## Verdict` block), redo no work, change no code, ticket, branch, or tip, then run the
+self-check again.
+
 Read-only. Do not edit the ticket; your one write is the report.

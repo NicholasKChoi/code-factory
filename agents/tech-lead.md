@@ -263,3 +263,7 @@ End with the verdict block (common.md Reports), after any `## Spec gaps`:
   its SHA.
 
 Run the common.md self-check with agent `tech-lead`.
+
+When continued with an unparsed-report message, rewrite only the report's closing block (add or
+repair the `## Verdict` block), redo no work, change no code, ticket, branch, or tip, then run the
+self-check again.
