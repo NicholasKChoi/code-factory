@@ -14,6 +14,7 @@ echo "$*" >> "$STUB_CALLS"
 case $2 in
   show-environment) exit "$STUB_SHOW_ENV" ;;
   is-enabled) exit "$STUB_ENABLED" ;;
+  show) [[ -z ${STUB_SHOW_FAIL:-} ]] || exit 1; echo "${STUB_MAINPID:-0}" ;;
   start | restart) echo "logged in as stub" >> "$XDG_STATE_HOME/code-factory/bot.log" ;;
 esac
 """
@@ -135,11 +136,6 @@ class ReachableService(ServiceCase):
         self.assertIn("--user restart " + UNIT, self.stub_calls())
         self.assertFalse(self.bot_running())
 
-    def mismatch_start(self):
-        self.start()
-        other = self.new_board("other")
-        return self.script("start", other)
-
     def assert_enable_requested(self, done):
         self.assertEqual(done.returncode, 5, done.stdout + done.stderr)
         lines = done.stdout.splitlines()
@@ -149,9 +145,21 @@ class ReachableService(ServiceCase):
         self.assertNotIn("normal-shell:", done.stdout)
         self.assertTrue(self.bot_running())
 
-    def test_disabled_unit_with_a_mismatched_bot_running_exits_5_with_the_enable_command(self):
+    def unit_runs_the_bot(self):
+        self.env["STUB_MAINPID"] = self.read("bot.pid").strip()
+
+    def assert_replaced_by_own_copy(self, done, old_sig):
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertTrue(done.stdout.startswith("started (pid"), done.stdout)
+        self.assertNotIn("needs-you:", done.stdout)
+        self.assertNotEqual(self.read("bot.signature"), old_sig)
+        self.assertTrue(self.bot_running())
+        self.assertEqual([c for c in self.stub_calls() if " restart " in f" {c} " or " enable " in f" {c} "], [])
+
+    def test_disabled_unit_with_a_mismatched_unit_bot_running_exits_5_with_the_enable_command(self):
         self.install_unit(reachable=True, enabled=False)
         self.start()
+        self.unit_runs_the_bot()
         pid, sig = self.read("bot.pid"), self.read("bot.signature")
         done = self.script("start", self.new_board("other"))
         self.assert_enable_requested(done)
@@ -162,16 +170,46 @@ class ReachableService(ServiceCase):
         self.install_in_repo()
         self.install_unit(reachable=True, enabled=False)
         self.start()
+        self.unit_runs_the_bot()
         pid, sig = self.read("bot.pid"), self.read("bot.signature")
         self.s.commit(self.s.code, "bot/run.py", "# v2\n", "bot change")
         self.assert_enable_requested(self.script("start", self.board))
+        self.assertEqual((self.read("bot.pid"), self.read("bot.signature")), (pid, sig))
+
+    def test_disabled_unit_with_a_mismatched_own_copy_replaces_it(self):
+        self.install_unit(reachable=True, enabled=False)
+        self.start()
+        sig = self.read("bot.signature")
+        self.env["STUB_MAINPID"] = "0"
+        self.assert_replaced_by_own_copy(self.script("start", self.new_board("other")), sig)
+
+    def test_disabled_unit_whose_main_process_is_not_the_bot_replaces_the_own_copy(self):
+        self.install_unit(reachable=True, enabled=False)
+        self.start()
+        sig = self.read("bot.signature")
+        self.env["STUB_MAINPID"] = str(os.getpid())
+        self.assert_replaced_by_own_copy(self.script("start", self.new_board("other")), sig)
+
+    def test_failed_main_process_query_exits_1_and_stops_nothing(self):
+        self.install_unit(reachable=True, enabled=False)
+        self.start()
+        self.unit_runs_the_bot()
+        self.env["STUB_SHOW_FAIL"] = "1"
+        pid, sig = self.read("bot.pid"), self.read("bot.signature")
+        done = self.script("start", self.new_board("other"))
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("main process", done.stderr)
+        self.assertNotIn("needs-you:", done.stdout)
+        self.assertTrue(self.bot_running())
         self.assertEqual((self.read("bot.pid"), self.read("bot.signature")), (pid, sig))
 
     def test_inside_the_unit_with_a_mismatched_bot_running_exits_1_with_the_restart_command(self):
         self.install_unit(reachable=True)
         self.env["INVOCATION_ID"] = "unit-start"
         self.addCleanup(self.env.pop, "INVOCATION_ID")
-        done = self.mismatch_start()
+        self.start()
+        self.unit_runs_the_bot()
+        done = self.script("start", self.new_board("other"))
         self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
         self.assertIn(RESTART, done.stderr)
         self.assertNotIn("needs-you:", done.stdout + done.stderr)

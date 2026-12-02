@@ -17,15 +17,20 @@
 #                                               run the bot as a systemd user service (Linux), which
 #                                               starts at login (or boot, with linger) and restarts it
 #        question-bot.sh run                    the bot in the foreground; what the service runs
-# With the service installed, start restarts it through systemctl instead of starting its own copy.
+# With the service installed and enabled, start restarts it through systemctl instead of starting its
+# own copy; with it installed but not enabled, start runs its own copy, and replaces a mismatched own
+# copy itself.
 # Exit codes of start, and of forget while boards remain: 0 started, already running, or skipped;
 # 1 failure; 4 the service is installed but this session cannot reach the systemd user manager, so
 # nothing was started or stopped: a normal-shell: line, then the command to run from a shell outside
 # Claude Code;
-# 5 the service is installed and reachable but not enabled, and the running bot does not match this
-# start (board set, plugin path, or committed bot/ code), so start cannot restart it: nothing was
-# changed, and stdout holds a needs-you: line, then the enable command on the next line, to run once from
-# a shell outside Claude Code so later starts restart the bot themselves.
+# 5 the service is installed and reachable but not enabled, and the running bot is the service's own
+# process (systemd reports the unit's main PID as the PID in bot.pid) and does not match this start
+# (board set, plugin path, or committed bot/ code), so start cannot restart it: nothing was changed, and
+# stdout holds a needs-you: line, then the enable command on the next line, to run once from a shell
+# outside Claude Code so later starts restart the bot themselves. A unit that is stopped, or whose main
+# process is not the recorded bot (it fails on the bot lock another copy holds), does not count.
+# When the main PID query fails, start stops nothing and exits 1.
 # Settings come from ~/.config/code-factory/discord.env (see docs/guide.md). discord.py is installed into
 # ~/.local/share/code-factory/bot-venv on first start, with uv when present.
 set -euo pipefail
@@ -144,6 +149,17 @@ await_login() {
   return 1
 }
 
+# True when the systemd user manager reports the unit's main process as the PID in bot.pid. Exits 1
+# when the query fails: the answer decides whether a running bot is stopped.
+unit_runs_bot() {
+  local main
+  main=$(systemctl --user show -p MainPID --value "$unit" 2>/dev/null) && [[ $main =~ ^[0-9]+$ ]] || {
+    echo "could not query the main process of $unit, so the running bot was left as it is" >&2
+    exit 1
+  }
+  (( main > 0 )) && [[ $main == "$(cat "$pidfile" 2>/dev/null)" ]]
+}
+
 start() {
   boards_list
   if [[ -n $only_board && -z ${INVOCATION_ID:-} && -f $unit_file ]]; then
@@ -172,12 +188,12 @@ start() {
       return
     fi
   fi
-  if [[ -z ${INVOCATION_ID:-} && -f $unit_file ]] && running; then
+  if [[ -z ${INVOCATION_ID:-} && -f $unit_file ]] && running && unit_runs_bot; then
     echo "needs-you: a bot is running that does not match this start, and the service $unit is installed but not enabled; enable it once from a shell outside Claude Code so the factory can restart the bot itself:"
     echo "  systemctl --user enable --now $unit"
     exit 5
   fi
-  if [[ -f $unit_file ]] && running; then
+  if [[ -n ${INVOCATION_ID:-} && -f $unit_file ]] && running; then
     echo "a bot is running that does not match this start, and this start runs inside the service $unit; to replace the bot run: systemctl --user restart $unit" >&2
     exit 1
   fi

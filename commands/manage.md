@@ -685,8 +685,8 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
   ends the `--only` run with a plain `start` or `stop`). When its output holds a `normal-shell:` line (exit
   4: the bot runs as a systemd service this session cannot reach), put the command after that line
   under Needs you, to run from a shell outside Claude Code (Mode `drive`, Handoffs files it), and log
-  no `issue:`. A `needs-you:` line (exit 5: the service is installed but not enabled, so a running bot
-  that no longer matches cannot be restarted) is handled the same way: the command after it, `systemctl --user enable --now`
+  no `issue:`. A `needs-you:` line (exit 5: the service is installed but not enabled, and the bot it runs
+  no longer matches, so start cannot restart it) is handled the same way: the command after it, `systemctl --user enable --now`
   the unit, goes under Needs you for a shell outside Claude Code, no `issue:` is logged, and Handoffs
   files it once, skipping one `$B list` already shows open for the same action. On any other
   failure, log an `issue:` with its message and keep filing on the board; the bot posts the items once
