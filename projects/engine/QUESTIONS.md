@@ -67,4 +67,17 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q190
+next: Q191
+
+## Q190: Triage #289: mutation-record check before review
+kind: decision
+blocks: BACKLOG
+options: A) standalone bug | B) standalone chore | C) debug | D) milestone | E) docs | F) drop
+recommendation: D: new script mode plus a new manager route needs a design
+priority: low
+
+Backlog item from GitHub issue #289: add a mutation-items.sh check mode so review never sees a mutation record missing a row (5 of 12 rework sections in the last window were mutation-record findings).
+- Adds a new script mode and a manager route (rerun without review, not counted as rework), so it needs a design.
+- Recommendation: milestone, Priority medium.
+
+### Answer
