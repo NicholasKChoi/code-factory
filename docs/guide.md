@@ -416,7 +416,7 @@ the board.
    command under Needs you, as a handoff item in a drive pass.
    When the unit is installed but not enabled and the bot the unit itself runs (systemd reports it as the
    unit's main process) no longer matches (a changed board set or committed `bot/` code), `start` cannot
-   restart it: it changes nothing, exits 5, and prints a `needs-you:` line, then
+   restart it: it leaves the running bot, `bot.pid`, and `bot.signature` as they are (the board registry keeps this call's change), exits 5, and prints a `needs-you:` line, then
    `systemctl --user enable --now code-factory-bot.service` to run once from a shell outside Claude
    Code; once enabled, later starts restart the bot themselves, and the manager files the command the
    same way. If the query for the unit's main process fails, `start` stops nothing and exits 1.

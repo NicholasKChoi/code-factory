@@ -26,7 +26,7 @@
 # Claude Code;
 # 5 the service is installed and reachable but not enabled, and the running bot is the service's own
 # process (systemd reports the unit's main PID as the PID in bot.pid) and does not match this start
-# (board set, plugin path, or committed bot/ code), so start cannot restart it: nothing was changed, and
+# (board set, plugin path, or committed bot/ code), so start cannot restart it: the running bot, bot.pid, and bot.signature are left as they are (the board registry keeps this call's change), and
 # stdout holds a needs-you: line, then the enable command on the next line, to run once from a shell
 # outside Claude Code so later starts restart the bot themselves. A unit that is stopped, or whose main
 # process is not the recorded bot (it fails on the bot lock another copy holds), does not count.
