@@ -192,6 +192,11 @@ Flag only with a specific line and a material impact. Unsure means a non-blockin
 invariant violations, swallowed errors on a write path, lock leaks, and races: one concrete occurrence
 is enough.
 
+A defect you reproduce (a probe, an input, a trace) in a line the diff adds or changes is a blocking
+`correctness` finding even when no criterion names the case; the fix direction adds the case with a
+`criterion: new:` line. A non-blocking note is only for code the diff does not touch, or a suspicion you
+could not reproduce.
+
 Always blocking, as `contract` and `test` findings:
 
 - a doc or comment sentence the diff adds or edits that the code contradicts. Check each one in the
