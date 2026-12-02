@@ -67,7 +67,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q196
+next: Q197
 
 ## Q195: Start milestone M5 design in an interactive session
 kind: handoff
@@ -79,5 +79,20 @@ thread: 1577556816890691684
 M4 is closed and the backlog holds queued (milestone) items. Starting M5 needs chat-mode design (designQuestions: chat), so the drive stops.
 - Run in a terminal in the code repo: /code-factory:manage engine milestone M5
 - Nothing else waits on it; triage Q191-Q194 proceed without it.
+
+### Answer
+
+## Q196: Board links for phone use: how to handle this backlog idea?
+kind: decision
+blocks: backlog
+options: A) Standalone bug | B) Standalone chore | C) Debug | D) Milestone: design first, then build | E) Docs only | F) Drop
+recommendation: D: changes what you see on every board item and touches item rules, research agent, bot length cap
+research: reports/triage-research-7.md
+thread: 1577562249382600714
+
+You decide how this backlog idea is handled; nothing else waits on it.
+The idea: every Discord board item carries tappable links to what you must weigh (the PR, the preview deploy, each doc, design, ticket, or report), so you can act without opening the repo.
+- Today the research agent may link only one or two code lines, because links eat the board's message length limit.
+- It is not a defect and the cause is known, so debug and bug do not fit.
 
 ### Answer

@@ -56,7 +56,7 @@ Source: reports/ENG-218-review-6.md; passed tips: none; bounced tip: ca01889ce63
 
 ### Required fixes
 
-- [ ] tests/acceptance/test_question_bot_stale.py:140 - (text) Replace the docstring with: """Runs `start` so its wrapper loses the lock to another bot; returns the start and the holder's pid."""
-- [ ] tests/acceptance/test_question_bot_stale.py:144 - Record the uncontended start's wrapper for teardown before the `stop` at :146, as `BotCase.start` does: `self.wrappers.append(int(self.read_state("bot.pid")))`.
-- [ ] ENG-218-implementer-5.md Mutation checks - Add a row for each of the items :166 and :176 (the test defs), and split the ":168 and :177" row into one row per item. Each row names a break and a failing line in that item's own traceback. Examples: :166 / :176 with question-bot.sh:223 or :224 moved above :216, failing at :156 / :157. :168 / :177 with the loss path's `exit 1` changed to `exit 0`, failing at :161.
+- [x] tests/acceptance/test_question_bot_stale.py:140 - (text) Replace the docstring with: """Runs `start` so its wrapper loses the lock to another bot; returns the start and the holder's pid."""
+- [x] tests/acceptance/test_question_bot_stale.py:144 - Record the uncontended start's wrapper for teardown before the `stop` at :146, as `BotCase.start` does: `self.wrappers.append(int(self.read_state("bot.pid")))`.
+- [x] ENG-218-implementer-5.md Mutation checks - Add a row for each of the items :166 and :176 (the test defs), and split the ":168 and :177" row into one row per item. Each row names a break and a failing line in that item's own traceback. Examples: :166 / :176 with question-bot.sh:223 or :224 moved above :216, failing at :156 / :157. :168 / :177 with the loss path's `exit 1` changed to `exit 0`, failing at :161.
 
