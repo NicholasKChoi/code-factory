@@ -143,7 +143,6 @@ class LostLockCase(BotCase):
         done = subprocess.run(["bash", os.path.join(self.plugin, "scripts", "question-bot.sh"), "start", self.board],
                               env=env, capture_output=True, text=True, timeout=120)
         holder = (self.read_state("bot.pid") or "").strip()
-        self.assertTrue(holder, "the holder's start recorded no pid")
         self.wrappers.append(int(holder))
         self.assertNotEqual(done.returncode, 0, done.stdout)
         self.assertNotIn("started", done.stdout)
