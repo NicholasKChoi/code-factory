@@ -44,7 +44,7 @@ elif git show-ref --verify --quiet "refs/heads/$branch"; then
 else
   git init -q -b "$branch" "$dir"
   [[ -n $url ]] && { git -C "$dir" remote add origin "$url"; track; }
-  printf 'worktrees/\n' > "$dir/.gitignore"
+  printf 'worktrees/\nscratch/\nscratch-*/\n' > "$dir/.gitignore"
   mkdir -p "$dir/projects"
   echo "created: $dir ($branch, new)"
 fi
