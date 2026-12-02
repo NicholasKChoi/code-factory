@@ -36,7 +36,7 @@ Single-component change outside the core control loop; no diagram required.
 ## Acceptance criteria
 
 - [ ] `templates/TASK-GRAPH.md` states that a literal `|` in a cell is written `\|`, that an unescaped one stops the scripts that read the table, and that `graph.sh` refuses any value containing `|` (review-checked against `scripts/mdtable.py` `split_row` and `scripts/graph.sh`).
-- [ ] `templates/MILESTONES.md` states the same escape rule for its tables (review-checked against `scripts/mdtable.py`).
+- [ ] `templates/MILESTONES.md` states the same escape rule for its tables (review-checked against `scripts/mdtable.py`). (rework 1: the reader named is `retro-gather.sh` only)
 - [ ] `commands/manage.md` `## Graph` states that `graph.sh` refuses `|` in a value and that hand-written rows escape it as `\|` (review-checked).
 - [ ] Every changed sentence is true of the code at the branch tip.
 - [ ] No INVARIANTS.md regressions
@@ -44,3 +44,11 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-12-01 (review, text)
+
+Source: reports/ENG-214-review-3.md; passed tips: none; bounced tip: 96f02b31a953b18001b44df7d6553bf6bb6d9195
+
+### Required fixes
+
+- [x] templates/MILESTONES.md:15-16 - (text) Replace the second sentence of the added paragraph with: "An unescaped one adds a cell, and `retro-gather.sh`, which reads the table, fails naming the line." Keep the first sentence ("A literal `|` in a criterion or any other cell is written `\|`.") unchanged. Facts to confirm survive: an unescaped `|` adds a cell; the reader fails; the failure names the line.
