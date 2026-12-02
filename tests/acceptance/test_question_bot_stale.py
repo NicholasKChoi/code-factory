@@ -123,7 +123,8 @@ class LostLockCase(BotCase):
         script = os.path.join(self.plugin, "scripts", "question-bot.sh")
         with open(os.path.join(bindir, "setsid"), "w") as f:
             f.write(f'#!/bin/bash\nif [[ ! -e "{bindir}/done" ]]; then\n  touch "{bindir}/done"\n'
-                    f'  bash "{script}" start "{holder_board}" >/dev/null 2>&1\nfi\n'
+                    f'  bash "{script}" start "{holder_board}" >/dev/null 2>&1\n'
+                    f'  cp "{self.state_file("bot.signature")}" "{bindir}/holder.signature"\nfi\n'
                     f'exec "{shutil.which("setsid")}" "$@"\n')
         os.chmod(os.path.join(bindir, "setsid"), 0o755)
         return bindir
@@ -135,25 +136,45 @@ class LostLockCase(BotCase):
         with open(path) as f:
             return f.read()
 
-    def test_start_that_lost_the_lock_fails_and_leaves_the_winners_records(self):
+    def lose_the_lock(self, *flags):
+        """Runs `start` so its wrapper loses the lock to another bot; returns the start, the holder's pid and the signature this start would have written."""
         self.install_in_repo()
         holder_board = os.path.join(self.s.root, "HOLDER.md")
         open(holder_board, "w").close()
-        env = dict(self.env, PATH=self.shim_setsid(holder_board) + os.pathsep + self.env["PATH"])
-        done = subprocess.run(["bash", os.path.join(self.plugin, "scripts", "question-bot.sh"), "start", self.board],
-                              env=env, capture_output=True, text=True, timeout=120)
+        self.assertEqual(self.script("start", *flags, self.board).returncode, 0)
+        own_signature = self.read_state("bot.signature")
+        self.script("stop")
+        bindir = self.shim_setsid(holder_board)
+        env = dict(self.env, PATH=bindir + os.pathsep + self.env["PATH"])
+        done = subprocess.run(["bash", os.path.join(self.plugin, "scripts", "question-bot.sh"), "start", *flags,
+                               self.board], env=env, capture_output=True, text=True, timeout=120)
         holder = (self.read_state("bot.pid") or "").strip()
         self.wrappers.append(int(holder))
+        with open(os.path.join(bindir, "holder.signature")) as f:
+            holder_signature = f.read()
+        self.assertNotEqual(holder_signature, own_signature)
+        self.assertEqual(self.read_state("bot.signature"), holder_signature)
+        self.assertIsNone(self.read_state("bot.only"))
+        return done, holder
+
+    def assert_lost_start_fails(self, done, holder):
         self.assertNotEqual(done.returncode, 0, done.stdout)
         self.assertNotIn("started", done.stdout)
         self.assertIn("another bot took the bot lock", done.stderr)
         self.assertTrue(os.path.exists(f"/proc/{holder}"), "the recorded pid is not the live holder")
+
+    def test_start_that_lost_the_lock_fails_and_leaves_the_winners_records(self):
+        done, holder = self.lose_the_lock()
+        self.assert_lost_start_fails(done, holder)
         third = os.path.join(self.s.root, "THIRD.md")
         open(third, "w").close()
         again = self.script("start", third)
         self.assertEqual(again.returncode, 0, again.stderr)
         self.assertIn("started", again.stdout)
         self.wrappers.append(int(self.read_state("bot.pid")))
+
+    def test_only_start_that_lost_the_lock_leaves_no_only_record(self):
+        self.assert_lost_start_fails(*self.lose_the_lock("--only"))
 
 
 if __name__ == "__main__":
