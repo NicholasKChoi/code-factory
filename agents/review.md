@@ -194,8 +194,10 @@ is enough.
 
 A defect you reproduce (a probe, an input, a trace) in a line the diff adds or changes is a blocking
 `correctness` finding even when no criterion names the case; the fix direction adds the case with a
-`criterion: new:` line. A non-blocking note is only for code the diff does not touch, or a suspicion you
-could not reproduce.
+`criterion: new:` line. The input must be one production code can reach (a caller or data source
+reachable in production, as the tech-lead's producer rule defines it); a defect you reproduce only with an
+input no production code can produce is a non-blocking note. A non-blocking note is also for code the diff
+does not touch, or a suspicion you could not reproduce.
 
 Always blocking, as `contract` and `test` findings:
 
