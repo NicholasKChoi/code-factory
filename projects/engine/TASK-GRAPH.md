@@ -56,3 +56,4 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-211 | Bot mismatch refusal prints the enable command | none | none | | standard | | | | | draft | | | tickets/ENG-211-question-bot-bot-tree-mismatch.md |
 | ENG-212 | Resume an agent whose report lacks a verdict | none | none | | standard | ENG-211,ENG-210 | | | | draft | | | tickets/ENG-212-resume-unparsed-report.md |
 | ENG-213 | Mutation record lists one break per claim | none | none | | standard | ENG-212 | | | | draft | | | tickets/ENG-213-mutation-record-one-break-per-claim.md |
+| ENG-214 | Document escaping a pipe in state tables | none | none | | low | ENG-210,ENG-211,ENG-212,ENG-213 | | | | draft | | | tickets/ENG-214-doc-escape-pipe-in-state-tables.md |
