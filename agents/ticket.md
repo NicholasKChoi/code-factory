@@ -155,6 +155,13 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
   quote one, Scope names the format it is shown in, matching the product's display.
 - Acceptance criteria are observable and testable. "Handles errors correctly" is not a criterion;
   "a failed save returns an error and the job is retried" is.
+- A criterion about a visual state (hidden, not displayed, mirrored, rotated, a font, a fit within a
+  viewport) names the property a test reads (a computed style property, visibility, a bounding box,
+  the loaded font faces) and the mechanism Scope uses to produce it. Check that mechanism against the
+  dependency's docs or source at the pinned version: which property a utility or class sets, what a
+  loader or library adds by default. A class that only stops an animation does not make a banner "not
+  rendered". A size or count Scope dictates is checked against the criterion it must satisfy, with the
+  arithmetic written in Scope.
 - Every doc the change makes untrue goes in Scope and is fixed in this ticket. Grep for the names
   and behaviors it changes (README, design docs, usage text, comments at the seam). Scope names each
   doc and the statement that becomes untrue, not the replacement sentence; the implementer writes it
@@ -200,7 +207,8 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
 - `Unverified assumptions` lists each behavior of an external service, library, or platform the
   change relies on that unit tests can only fake: what a call returns, which header or etag form,
   ordering, consistency, error codes. Read the dependency's source at the pinned version before
-  listing one; list the assumption the happy path rests on, not only the error cases. Write `none`
+  listing one; list the assumption the happy path rests on, not only the error cases. Apply what the
+  reading shows to the criteria and Scope, not only to this list. Write `none`
   only when every external behavior the change uses is exercised for real by a test or harness.
 - Set `Risk` per the template's definitions. When in doubt, pick the higher tier.
 - Set `On merge` when merging the ticket changes what the factory should run or know: a new
@@ -219,6 +227,10 @@ check, a mutation check) against the current code, and fix any criterion that di
   each Scope line: a criterion that forbids a file, name, or pattern Scope adds or keeps contradicts
   it.
 - A criterion that quotes current code (a name, a message, a doc sentence) matches it at the base.
+- Read each criterion against the ticket's own `Unverified assumptions` and the numbers in Scope (a
+  row height, a count, a size). A criterion one of them makes impossible (the assumption says a
+  utility sets property A while the criterion asserts property B; the rows cannot fit the viewport at
+  the stated count) contradicts it: fix the criterion or Scope.
 - A mutation criterion can fail: the code it mutates exists, and the named test or check exercises
   that code. When the check already exists, apply the mutation in scratch checkout `ticket-<id>`
   (`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" ticket-<id> <ref> ...`, as
