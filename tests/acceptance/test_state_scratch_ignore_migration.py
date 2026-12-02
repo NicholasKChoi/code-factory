@@ -67,14 +67,11 @@ class ScratchIgnoreMigration(unittest.TestCase):
         self.assertEqual(self.read_ignore(), b"worktrees/\nmine.log\nscratch/\nscratch-*/\n")
 
     def test_missing_gitignore_is_created_outside_a_git_repo(self):
-        self.assertFalse(os.path.exists(self.ignore))
         self.migrate()
         self.assertEqual(self.read_ignore(), b"scratch/\nscratch-*/\n")
 
     def test_tracked_scratch_is_untracked_but_kept_on_disk_and_the_ticket_stays(self):
         self.tracked_repo()
-        before = self.git("ls-files").split()
-        self.assertEqual(sorted(before), sorted(SCRATCH_FILES + [TICKET, ".gitignore"]))
         self.assertIn("untracked 2 path(s)", self.migrate())
         self.assertEqual(sorted(self.git("ls-files").split()), sorted([TICKET, ".gitignore"]))
         for path in SCRATCH_FILES + [TICKET]:

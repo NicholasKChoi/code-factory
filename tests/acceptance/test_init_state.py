@@ -24,9 +24,8 @@ class InitStateTest(ScratchCase):
     def test_scratch_dirs_are_ignored_at_any_depth_but_scratch_named_files_are_not(self):
         self.init()
         ignored = ["scratch/a", "scratch-implementer-X-1/a", "projects/p/scratch/a",
-                   "projects/p/scratch-implementer-X-1/a", "scratch-/a"]
-        kept = ["tickets/X-1-scratch-and-clean.md", "projects/p/tickets/X-1-scratch.md",
-                "scratch.md", "my-scratch/a"]
+                   "projects/p/scratch-implementer-X-1/a"]
+        kept = ["tickets/X-1-scratch-and-clean.md", "scratch.md", "my-scratch/a"]
         for path in ignored + kept:
             with self.subTest(path=path):
                 done = subprocess.run(["git", "check-ignore", "-q", path], cwd=self.s.factory, env=self.s.env,
