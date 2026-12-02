@@ -295,9 +295,9 @@ words and keys and when each key is written.
   agent's cross-field rules (the keys and section a word requires; the header of
   `${CLAUDE_PLUGIN_ROOT}/scripts/verdict.py` states them), is unparsed. For these eight agents the
   manager continues the agent to fix only the report when the block is missing (`no ## Verdict
-  heading`) and this session launched it, and otherwise treats it like a missing report (rerun once;
-  manage.md Rules). Other
-  agents write no block, and only the missing-output rule applies to them.
+  heading`) and this session launched it, and otherwise, or when the continued agent's report is
+  still unparsed, treats it like a missing report (rerun once; manage.md Rules). Other agents write
+  no block, and only the missing-output rule applies to them.
 
 `## Required fixes` is written by a REQUEST_CHANGES review, an IMPL_DEFECT acceptance-test, and a
 suite FAIL with any `stale-test` or `impl-defect` task, as the last `##` section before
