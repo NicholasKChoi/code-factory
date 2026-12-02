@@ -73,12 +73,14 @@ If a test can only pass by violating an invariant, the code is wrong.
 Check each test you add, and each table row, claimed case, or assertion you add or change in an added
 or pre-existing test; a pre-existing test's rows, cases, and assertions you leave untouched are not in
 it. `bash ${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.sh <task checkout> <base>` lists every test, row,
-and assertion the checkout adds or changes (untracked test files included); a claimed case a test's name
-states is yours to add to that list. For each item, break the production code it covers (flip a condition, drop a call, return early),
+and assertion the checkout adds or changes (untracked test files included). Before building the table,
+read each `test` item's name and split it into the claims it makes (each condition, value, order, or
+state the name states); each claim is one more item on that list, with its own break. For each item, break the production code it covers (flip a condition, drop a call, return early),
 run the test, confirm it fails on that item's own check (not a setup error, a timeout, another row, or
 another assertion), then reset the break. Break the line the unit exercises: a
-break in code it never reaches proves nothing. A test, row, or claimed case that still passes is
-rewritten or deleted; an assertion no break can fail is deleted. When a criterion or a test's name
+break in code it never reaches proves nothing. A test, row, or claim that still passes is
+rewritten or deleted; a claim no break can fail is removed from the name (rename the test) or gets an
+assertion that checks it; an assertion no break can fail is deleted. When a criterion or a test's name
 states a choice, one break is the rejected alternative as a working implementation (common.md,
 Tests). Run the breaks in the `mutate-<id>` scratch, never in the task checkout (common.md, Tests).
 
@@ -155,7 +157,9 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
   gives the right behavior.
 - Mutation checks, under a `## Mutation checks` heading: quote the `at <sha> <hash>` line of the
   `mutation-items.sh` run the table was built from, then a table with one row per item that run prints
-  for the task (checkout against the base), plus a row for each case a test's name claims. Before
+  for the task (checkout against the base), plus, for each `test` item, one claim row per claim its
+  name makes, marked as a claim row and carrying the item `file:line`, the claim's words, its own break,
+  and the `file:line` of an assertion that checks that claim. Before
   handoff run `mutation-items.sh` again at the final tip; when its hash differs from the quoted one, a
   test file changed since, so rebuild the table and re-run the breaks for every item whose line or text
   changed. Each row carries the item `file:line`, the break (`file:line` and the change), for a stated
