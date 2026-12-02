@@ -137,11 +137,12 @@ class LostLockCase(BotCase):
             return f.read()
 
     def lose_the_lock(self, *flags):
-        """Runs `start` so its wrapper loses the lock to another bot; returns the start, the holder's pid and the signature this start would have written."""
+        """Runs `start` so its wrapper loses the lock to another bot; returns the start and the holder's pid."""
         self.install_in_repo()
         holder_board = os.path.join(self.s.root, "HOLDER.md")
         open(holder_board, "w").close()
         self.assertEqual(self.script("start", *flags, self.board).returncode, 0)
+        self.wrappers.append(int(self.read_state("bot.pid")))
         own_signature = self.read_state("bot.signature")
         self.script("stop")
         bindir = self.shim_setsid(holder_board)
