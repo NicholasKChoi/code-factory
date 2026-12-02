@@ -61,6 +61,11 @@ class ScratchIgnoreMigration(unittest.TestCase):
         self.migrate()
         self.assertEqual(self.read_ignore(), b"scratch/\nscratch-*/\n")
 
+    def test_an_owner_rule_that_only_contains_a_scratch_rule_does_not_count_as_present(self):
+        self.write(".gitignore", "my-scratch/\nscratch-*/x\n")
+        self.migrate()
+        self.assertEqual(self.read_ignore(), b"my-scratch/\nscratch-*/x\nscratch/\nscratch-*/\n")
+
     def test_no_trailing_newline_does_not_glue_a_rule_to_the_last_line(self):
         self.write(".gitignore", "worktrees/\nmine.log")
         self.migrate()
