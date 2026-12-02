@@ -115,5 +115,52 @@ class StaleBotCase(BotCase):
         self.assertIn("running", self.start())
 
 
+class LostLockCase(BotCase):
+    def shim_setsid(self, holder_board):
+        """A setsid on PATH that first starts a real bot for holder_board, so the wrapper loses the lock."""
+        bindir = os.path.join(self.s.root, "shim")
+        os.makedirs(bindir)
+        script = os.path.join(self.plugin, "scripts", "question-bot.sh")
+        with open(os.path.join(bindir, "setsid"), "w") as f:
+            f.write(f'#!/bin/bash\nif [[ ! -e "{bindir}/done" ]]; then\n  touch "{bindir}/done"\n'
+                    f'  bash "{script}" start "{holder_board}" >/dev/null 2>&1\nfi\n'
+                    f'exec "{shutil.which("setsid")}" "$@"\n')
+        os.chmod(os.path.join(bindir, "setsid"), 0o755)
+        return bindir
+
+    def read_state(self, name):
+        path = self.state_file(name)
+        if not os.path.exists(path):
+            return None
+        with open(path) as f:
+            return f.read()
+
+    def test_start_that_lost_the_lock_fails_and_leaves_the_winners_records(self):
+        self.install_in_repo()
+        holder_board = os.path.join(self.s.root, "HOLDER.md")
+        open(holder_board, "w").close()
+        env = dict(self.env, PATH=self.shim_setsid(holder_board) + os.pathsep + self.env["PATH"])
+        done = subprocess.run(["bash", os.path.join(self.plugin, "scripts", "question-bot.sh"), "start", self.board],
+                              env=env, capture_output=True, text=True, timeout=120)
+        holder = (self.read_state("bot.pid") or "").strip()
+        self.assertTrue(holder, "the holder's start recorded no pid")
+        self.wrappers.append(int(holder))
+        self.assertNotEqual(done.returncode, 0, done.stdout)
+        self.assertNotIn("started", done.stdout)
+        self.assertIn("another bot took the bot lock", done.stderr)
+        self.assertTrue(os.path.exists(f"/proc/{holder}"), "the recorded pid is not the live holder")
+        with open(self.state_file("bot-boards")) as f:
+            self.assertIn(self.board, f.read())
+        holder_sig = self.read_state("bot.signature")
+        self.assertIsNotNone(holder_sig)
+        third = os.path.join(self.s.root, "THIRD.md")
+        open(third, "w").close()
+        again = self.script("start", third)
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertIn("started", again.stdout)
+        self.assertNotEqual(self.read_state("bot.signature"), holder_sig)
+        self.wrappers.append(int(self.read_state("bot.pid")))
+
+
 if __name__ == "__main__":
     unittest.main()
