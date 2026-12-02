@@ -199,8 +199,11 @@ start() {
   fi
   stop || exit 1
   ensure_venv
-  setsid bash -c '
-    flock -n 7 || exit 0
+  local took
+  took=$(mktemp "$state/bot.took.XXXXXX")
+  TOOK=$took setsid bash -c '
+    flock -n 7 || { echo lost > "$TOOK"; exit 0; }
+    echo held > "$TOOK"
     trap '\''echo "$(date "+%F %T") bot wrapper stopped by a signal"; exit 0'\'' TERM HUP INT
     while :; do
       "$0" "$1/bot/run.py" "${@:2}"
@@ -208,7 +211,15 @@ start() {
       echo "$(date "+%F %T") bot exited with $rc; restarting in 10s"
       sleep 10
     done' "$venv/bin/python" "$root" "${list[@]}" >> "$log" 2>&1 < /dev/null 7> "$botlock" &
-  echo $! > "$pidfile"
+  local wrapper=$! i
+  for ((i = 0; i < 100; i++)); do [[ -s $took ]] && break; sleep 0.1; done
+  if [[ $(cat "$took") != held ]]; then
+    rm -f "$took"
+    echo "another bot took the bot lock before this start's wrapper could (log $log); its records were left as they are" >&2
+    exit 1
+  fi
+  rm -f "$took"
+  echo "$wrapper" > "$pidfile"
   echo "$sig" > "$sigfile"
   if [[ -n $only_board ]]; then echo "$only_board" > "$onlyfile"; fi
   # Report success only once the bot logs in; a bot that cannot reach Discord fails here.
