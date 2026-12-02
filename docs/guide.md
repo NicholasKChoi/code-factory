@@ -189,8 +189,16 @@ an older version is converted by `/code-factory:upgrade`; in a sandboxed session
 runs once from a normal shell (the sandbox mounts the worktree's `.git` read-only, and an
 `allowWrite` rule cannot override it), and the command to run is printed for you.
 
+The state branch tracks every file under the state dir that the state dir's `.gitignore` does not
+ignore. `scripts/init-state.sh` writes that `.gitignore` for a new state dir with three rules:
+`worktrees/`, `scratch/`, and `scratch-*/`. The last two match a directory named `scratch`, and one
+whose name starts with `scratch-`, at any depth. An existing state dir gets the two scratch rules from
+a state upgrade (`migrations/017-state-scratch-ignore.sh`), which also untracks any path they now match.
+An agent never writes scratch files under the state dir outside `worktreeRoot`: it uses its scratchpad,
+or a temp directory when it has none, so the state commit does not pick them up.
+
 Task and scratch checkouts (clones) go under the state dir's `worktreeRoot` (`worktrees/` by default,
-gitignored). Each is a standalone clone of the code repo, so making one never writes the code repo's
+gitignored, as above). Each is a standalone clone of the code repo, so making one never writes the code repo's
 `.git`. `scripts/checkout.sh` is the only way to make or remove one: an agent's task checkout holds
 its branch at `<worktreeRoot>/<branch>`, and the review, suite, and tech-lead gates work in throwaway
 scratch checkouts they remove after their reports. Ticket branches move between checkouts by local fetch and reach GitHub only
