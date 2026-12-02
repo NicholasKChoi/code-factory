@@ -103,6 +103,7 @@ blocks: backlog
 options: A) standalone bug | B) standalone chore | C) debug: cause unknown | D) milestone | E) docs | F) drop
 recommendation: B: chore; Priority low
 priority: low
+thread: 1577546066012934206
 
 Backlog item from the 2026-12-01 retro (Pattern 5), untagged.
 - Add a LESSONS.md entry: migration number chosen at implementation time, migration tests assert stateVersion with assertGreaterEqual. Evidence: ENG-195, ENG-199, ENG-154, ENG-180/181.
