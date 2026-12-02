@@ -92,7 +92,11 @@ implementer's report names the rule). An assertion changed without one is a `con
 Every item of the checked unit in a test the implementer wrote has a failing break in the
 implementer's record. The unit is each test the diff adds, and each table row, claimed case, or
 assertion it adds or changes in an added or pre-existing test; a pre-existing test's untouched rows,
-cases, and assertions are outside it. The implementer's tests are every test in the diff on a first
+cases, and assertions are outside it. Each `test` item's name is read for the claims it makes
+(each condition, value, order, or state it states); the record holds one claim row per claim, with the
+item `file:line`, the claim's words, and a failing `file:line` that is an assertion checking that claim.
+A name claim with no claim row, or a claim row whose failing assertion does not check that claim, is a
+blocking `test` finding like a missing item row. Review runs no mutation for it. The implementer's tests are every test in the diff on a first
 review; on a later review, all but those an earlier acceptance-test report of this ticket
 (`$PROJECT_DIR/reports/<id>-acceptance-test-<n>.md`) names as its own, whose record stays
 acceptance-test's own check. The record is the Mutation checks of every implementer report of the
@@ -192,7 +196,8 @@ Always blocking, as `contract` and `test` findings:
 
 - a doc or comment sentence the diff adds or edits that the code contradicts. Check each one in the
   implementer's Doc claims list against the code it cites, and any the list leaves out;
-- a test whose name claims a check its assertions do not make, or that cannot fail (common.md, Tests).
+- a test whose name claims a check its assertions do not make, or that cannot fail (common.md, Tests);
+  the claim rows of the implementer's record are how to find the gap.
   This includes tests the diff adds that you would otherwise file as a note: never downgrade one to a
   non-blocking note. A test that "rarely" or "may not" fail first cannot fail. The ticket prescribing
   it, an existing test with the same gap, or a mutation break that a different assertion caught do
