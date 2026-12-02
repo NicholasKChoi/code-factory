@@ -56,24 +56,24 @@ class ScratchIgnoreMigration(unittest.TestCase):
         self.assertIn("nothing to change", self.migrate())
         self.assertEqual(self.read_ignore(), first)
 
-    def test_only_absent_rules_are_added(self):
-        self.write(".gitignore", "scratch/\n")
-        self.migrate()
-        self.assertEqual(self.read_ignore(), b"scratch/\nscratch-*/\n")
-
-    def test_an_owner_rule_that_only_contains_a_scratch_rule_does_not_count_as_present(self):
-        self.write(".gitignore", "my-scratch/\nscratch-*/x\n")
-        self.migrate()
-        self.assertEqual(self.read_ignore(), b"my-scratch/\nscratch-*/x\nscratch/\nscratch-*/\n")
-
-    def test_no_trailing_newline_does_not_glue_a_rule_to_the_last_line(self):
-        self.write(".gitignore", "worktrees/\nmine.log")
-        self.migrate()
-        self.assertEqual(self.read_ignore(), b"worktrees/\nmine.log\nscratch/\nscratch-*/\n")
-
-    def test_missing_gitignore_is_created_outside_a_git_repo(self):
-        self.migrate()
-        self.assertEqual(self.read_ignore(), b"scratch/\nscratch-*/\n")
+    def test_gitignore_rewrite(self):
+        rows = [
+            ("only absent rules are added", "scratch/\n", b"scratch/\nscratch-*/\n"),
+            ("an owner rule that only contains a scratch rule is not present",
+             "my-scratch/\nscratch-*/x\n", b"my-scratch/\nscratch-*/x\nscratch/\nscratch-*/\n"),
+            ("no trailing newline does not glue a rule to the last line",
+             "worktrees/\nmine.log", b"worktrees/\nmine.log\nscratch/\nscratch-*/\n"),
+            ("missing gitignore is created outside a git repo", None, b"scratch/\nscratch-*/\n"),
+        ]
+        for name, before, expected in rows:
+            with self.subTest(name):
+                self.state = tempfile.mkdtemp(prefix="cf-migration-017-")
+                self.addCleanup(shutil.rmtree, self.state, ignore_errors=True)
+                self.ignore = os.path.join(self.state, ".gitignore")
+                if before is not None:
+                    self.write(".gitignore", before)
+                self.migrate()
+                self.assertEqual(self.read_ignore(), expected)
 
     def test_tracked_scratch_is_untracked_but_kept_on_disk_and_the_ticket_stays(self):
         self.tracked_repo()
@@ -83,7 +83,7 @@ class ScratchIgnoreMigration(unittest.TestCase):
             self.assertTrue(os.path.isfile(os.path.join(self.state, path)), path)
         self.assertIn("nothing to change", self.migrate())
 
-    def test_nested_git_repo_inside_a_parent_repo_is_not_the_state_repo(self):
+    def test_state_dir_inside_another_repo_untracks_nothing_there(self):
         parent = self.state
         self.write("sub/scratch/a.txt", "x\n")
         self.git("init", "-q")
