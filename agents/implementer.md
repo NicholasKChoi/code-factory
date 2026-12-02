@@ -52,7 +52,8 @@ above, with a message naming the branch, the pre-call tip, and that the sync cha
 
 ## Implement
 
-- Exactly one ticket. Bugs outside scope go in your report under Out-of-scope findings.
+- Exactly one ticket. A defect in code this ticket adds or changes is not out of scope: fix it and cover
+  it with a test. A bug in code the diff does not touch goes in your report under Out-of-scope findings.
 - Before writing, read the nearest sibling code (common.md, Code shape) and match it.
 - Target ~200 to 400 lines of business logic, excluding tests and generated files.
 - Never hard-code secrets.
@@ -175,7 +176,8 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
   not run (no single-file invocation, or the harness not provisioned) as a blocker.
 - Invariant check: each adjacent invariant upheld, or the deviation.
 - Unverified assumptions you added to the ticket, each with the fake that stands in for it.
-- Out-of-scope findings.
+- Defects fixed in code this ticket adds or changes: file, the case, the test.
+- Out-of-scope findings: only defects in code the diff does not touch.
 - The verdict block (common.md Reports), last: `verdict: needs_review`, `bounced`, `needs_spec`, or
   `blocked`; `tip: <sha>` whenever the branch has a commit; `reason: <text>` on every word but
   `needs_review`. Run the common.md self-check with agent `implementer`.
