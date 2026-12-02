@@ -8,6 +8,7 @@ from test_question_bot_stale import BotCase
 
 UNIT = "code-factory-bot.service"
 RESTART = f"systemctl --user restart {UNIT}"
+ENABLE = f"systemctl --user enable --now {UNIT}"
 STUB = """#!/usr/bin/env bash
 echo "$*" >> "$STUB_CALLS"
 case $2 in
@@ -134,24 +135,48 @@ class ReachableService(ServiceCase):
         self.assertIn("--user restart " + UNIT, self.stub_calls())
         self.assertFalse(self.bot_running())
 
-    def assert_mismatched_bot_left_running(self):
+    def mismatch_start(self):
         self.start()
         other = self.new_board("other")
-        done = self.script("start", other)
-        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
-        self.assertIn(RESTART, done.stderr)
-        self.assertNotIn("cannot reach", done.stdout + done.stderr)
+        return self.script("start", other)
+
+    def assert_enable_requested(self, done):
+        self.assertEqual(done.returncode, 5, done.stdout + done.stderr)
+        lines = done.stdout.splitlines()
+        needs = [i for i, line in enumerate(lines) if line.startswith("needs-you:")]
+        self.assertEqual(len(needs), 1, done.stdout)
+        self.assertEqual(lines[needs[0] + 1].strip(), ENABLE, done.stdout)
+        self.assertNotIn("normal-shell:", done.stdout)
         self.assertTrue(self.bot_running())
 
-    def test_disabled_unit_with_a_mismatched_bot_running_exits_1_with_the_restart_command(self):
+    def test_disabled_unit_with_a_mismatched_bot_running_exits_5_with_the_enable_command(self):
         self.install_unit(reachable=True, enabled=False)
-        self.assert_mismatched_bot_left_running()
+        self.start()
+        pid, sig = self.read("bot.pid"), self.read("bot.signature")
+        done = self.script("start", self.new_board("other"))
+        self.assert_enable_requested(done)
+        self.assertEqual((self.read("bot.pid"), self.read("bot.signature")), (pid, sig))
+        self.assertNotIn("--user restart " + UNIT, self.stub_calls())
+
+    def test_disabled_unit_with_a_changed_bot_tree_exits_5_with_the_enable_command(self):
+        self.install_in_repo()
+        self.install_unit(reachable=True, enabled=False)
+        self.start()
+        pid, sig = self.read("bot.pid"), self.read("bot.signature")
+        self.s.commit(self.s.code, "bot/run.py", "# v2\n", "bot change")
+        self.assert_enable_requested(self.script("start", self.board))
+        self.assertEqual((self.read("bot.pid"), self.read("bot.signature")), (pid, sig))
 
     def test_inside_the_unit_with_a_mismatched_bot_running_exits_1_with_the_restart_command(self):
         self.install_unit(reachable=True)
         self.env["INVOCATION_ID"] = "unit-start"
         self.addCleanup(self.env.pop, "INVOCATION_ID")
-        self.assert_mismatched_bot_left_running()
+        done = self.mismatch_start()
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn(RESTART, done.stderr)
+        self.assertNotIn("needs-you:", done.stdout + done.stderr)
+        self.assertNotIn("cannot reach", done.stdout + done.stderr)
+        self.assertTrue(self.bot_running())
 
 
 class RespectManual(ServiceCase):

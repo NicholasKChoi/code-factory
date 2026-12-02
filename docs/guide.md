@@ -413,6 +413,11 @@ the board.
    4 with a `normal-shell:` line, then `systemctl --user restart code-factory-bot.service` to run from a
    shell outside Claude Code (`forget` does the same while other boards remain); the manager puts that
    command under Needs you, as a handoff item in a drive pass.
+   When the unit is installed but not enabled and a running bot no longer matches (a changed board set
+   or committed `bot/` code), `start` cannot restart it: it changes nothing, exits 5, and prints a
+   `needs-you:` line, then `systemctl --user enable --now code-factory-bot.service` to run once from a
+   shell outside Claude Code; once enabled, later starts restart the bot themselves, and the manager
+   files the command the same way.
    Rerun `install-service` after moving the plugin or changing where `claude` is installed: the
    unit names the plugin path and keeps the installing shell's `PATH`, which the drive loops need.
 

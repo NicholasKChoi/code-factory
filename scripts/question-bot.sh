@@ -21,7 +21,11 @@
 # Exit codes of start, and of forget while boards remain: 0 started, already running, or skipped;
 # 1 failure; 4 the service is installed but this session cannot reach the systemd user manager, so
 # nothing was started or stopped: a normal-shell: line, then the command to run from a shell outside
-# Claude Code.
+# Claude Code;
+# 5 the service is installed and reachable but not enabled, and the running bot does not match this
+# start (board set, plugin path, or committed bot/ code), so start cannot restart it: nothing was
+# changed, and stdout holds a needs-you: line, then the enable command on the next line, to run once from
+# a shell outside Claude Code so later starts restart the bot themselves.
 # Settings come from ~/.config/code-factory/discord.env (see docs/guide.md). discord.py is installed into
 # ~/.local/share/code-factory/bot-venv on first start, with uv when present.
 set -euo pipefail
@@ -168,8 +172,13 @@ start() {
       return
     fi
   fi
+  if [[ -z ${INVOCATION_ID:-} && -f $unit_file ]] && running; then
+    echo "needs-you: a bot is running that does not match this start, and the service $unit is installed but not enabled; enable it once from a shell outside Claude Code so the factory can restart the bot itself:"
+    echo "  systemctl --user enable --now $unit"
+    exit 5
+  fi
   if [[ -f $unit_file ]] && running; then
-    echo "a bot is running that does not match this start, and the service $unit is installed but not enabled (or this start runs inside it); to replace the bot run: systemctl --user restart $unit" >&2
+    echo "a bot is running that does not match this start, and this start runs inside the service $unit; to replace the bot run: systemctl --user restart $unit" >&2
     exit 1
   fi
   stop || exit 1
