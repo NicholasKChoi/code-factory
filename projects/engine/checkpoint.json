@@ -1,17 +1,8 @@
 {
-  "openPRs": {
-    "307": {
-      "headSha": "b33d2dbf8f333695867978812b9c5b2384f55996",
-      "rerunTally": 0
-    },
-    "306": {
-      "headSha": "4009c6957e2919e28726f399b525ebd0d30b7083",
-      "rerunTally": 0
-    }
-  },
+  "openPRs": {},
   "retro": {
     "lastRun": "2026-12-01",
     "sha": "3a236ed7f6dcbd82955c95d81c4fc699a7e22414"
   },
-  "lastBaseSha": "24b6c971c2cab02af2e52db2140f7f52a41ac31b"
+  "lastBaseSha": "ee92991a2267adfd1f9c13cacb8ed74d4f1dc927"
 }
