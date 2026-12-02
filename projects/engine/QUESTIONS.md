@@ -67,7 +67,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q194
+next: Q196
 
 ## Q191: Triage: question-bot.sh start writes bot.pid without holding the lock
 kind: decision
@@ -108,5 +108,32 @@ thread: 1577546066012934206
 Backlog item from the 2026-12-01 retro (Pattern 5), untagged.
 - Add a LESSONS.md entry: migration number chosen at implementation time, migration tests assert stateVersion with assertGreaterEqual. Evidence: ENG-195, ENG-199, ENG-154, ENG-180/181.
 - Prose in a state file, nothing the owner sees changes.
+
+### Answer
+
+## Q194: Triage: align review's Bar with tech-lead on unreachable inputs
+kind: decision
+blocks: none
+options: A) standalone bug | B) standalone chore | C) debug | D) milestone | E) docs | F) drop
+recommendation: B: one-phrase prompt wording fix, nothing owner-visible changes
+priority: low
+thread: 1577556797290717206
+
+Review's bar says a defect reproduced with 'an input' blocks, while tech-lead treats an input no production code can produce as only a note. Follow-up from ENG-217 review.
+- agents/review.md Bar vs agents/tech-lead.md disagree; fix is one phrase: add 'that production code can reach' to review's paragraph.
+- Wording only, no behavior harm today.
+
+### Answer
+
+## Q195: Start milestone M5 design in an interactive session
+kind: handoff
+blocks: M5
+options: A) Done | B) Not now
+recommendation: A: nothing else is runnable
+thread: 1577556816890691684
+
+M4 is closed and the backlog holds queued (milestone) items. Starting M5 needs chat-mode design (designQuestions: chat), so the drive stops.
+- Run in a terminal in the code repo: /code-factory:manage engine milestone M5
+- Nothing else waits on it; triage Q191-Q194 proceed without it.
 
 ### Answer
