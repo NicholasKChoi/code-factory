@@ -70,3 +70,12 @@ Source: reports/ENG-210-review-4.md; bounced tip: 965171787cdd39ec2501027b25bc67
 - [ ] tests/acceptance/test_state_scratch_ignore_migration.py:57 - Record a break that fails line 57 itself: move the rule `printf` in `migrations/017-state-scratch-ignore.sh:24-27` out of the `if ! grep -qxF` block (appends every run, `added` still counts only absent rules); line 56 passes, line 57 fails on the duplicated rules.
 - [ ] tests/acceptance/test_state_scratch_ignore_migration.py:54 - Record a break that fails line 54 first: `printf '%s\n' "$rule" > "$ignore"` at `migrations/017-state-scratch-ignore.sh:25` (line 53 passes; line 54 gets `["scratch-*/"]`).
 - [ ] references/common.md:71 - (text) Replace "Never use a directory under the state dir (`FACTORY_DIR`, `PROJECT_DIR` included) outside `worktreeRoot`: the state commit would track it." with exactly "Never use a directory under the state dir (`FACTORY_DIR`, `PROJECT_DIR` included) outside `worktreeRoot`: the state commit tracks every file there that the state dir's `.gitignore` does not ignore."
+
+## Rework 2 - 2026-12-01 (review)
+
+Source: reports/ENG-210-review-6.md; passed tips: none; bounced tip: a0d9f63adbd45031a646af400627855ed04ea7fd
+
+### Required fixes
+
+- [ ] In the next implementer report's Mutation checks, quote verbatim the `at <sha> <hash>` line that `mutation-items.sh <task checkout> origin/main` prints at the final tip (currently `at a0d9f63adbd45031a646af400627855ed04ea7fd 7f84e075d8bfa054`, not the tree-record hash). Give every item it prints a row whose break fails that item's own line at this content, either new or carried over from implementer-3 with the line confirmed. No code or test change is needed.
+- [ ] (optional, from review notes) In `references/common.md:72`, reword "Inside it" to "Inside your scratch dir" and rewrap the ~150-char line.
