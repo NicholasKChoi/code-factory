@@ -47,4 +47,4 @@ none
 
 - Scope wrongly said `agents/spec-gate.md` already states the visual-state rule; it does not.
 - Scope now names `agents/acceptance-test.md` and `agents/review.md` as the statements to check for agreement, and no longer says `agents/` broadly.
-- Depends on stays none: no ticket touches `agents/ticket.md`, so the graph row's ENG-213 and ENG-214 come from the earlier broad `agents/` match.
+- Depends on stays ENG-213, ENG-214, as the graph row has it: those tickets were set from the earlier broad `agents/` match, and the dependency is kept so this ticket waits for them rather than overlapping their `agents/` edits.
