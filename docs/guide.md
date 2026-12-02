@@ -194,8 +194,9 @@ ignore. `scripts/init-state.sh` writes that `.gitignore` for a new state dir wit
 `worktrees/`, `scratch/`, and `scratch-*/`. The last two match a directory named `scratch`, and one
 whose name starts with `scratch-`, at any depth. An existing state dir gets the two scratch rules from
 a state upgrade (`migrations/017-state-scratch-ignore.sh`), which also untracks any path they now match.
-An agent never writes scratch files under the state dir outside `worktreeRoot`: it uses its scratchpad,
-or a temp directory when it has none, so the state commit does not pick them up.
+An agent never writes scratch files under the state dir outside `worktreeRoot`: it uses its scratchpad;
+with none, a dir in its own checkout, or a temp directory when it has no checkout either, so the state
+commit does not pick them up.
 
 Task and scratch checkouts (clones) go under the state dir's `worktreeRoot` (`worktrees/` by default,
 gitignored, as above). Each is a standalone clone of the code repo, so making one never writes the code repo's
