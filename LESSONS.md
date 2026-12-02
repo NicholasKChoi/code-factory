@@ -31,3 +31,10 @@
   Paths: scripts/**, bot/**
   Retire when: an acceptance test fails on any `TMPDIR` or `gettempdir` use in scripts/ and bot/ outside a
   per-process `mktemp`.
+
+- A migration ticket leaves the number to implementation time (the next after origin/main's highest), and a
+  migration test asserts the template's stateVersion is at least its own number, never equal to it.
+  Why: ENG-195 Rework 1 and ENG-199 Re-spec 1 (tests pinning stateVersion 16 and 12 broke at the next bump);
+  ENG-154 Re-spec 2, ENG-180 and ENG-181 Re-spec 1 (two tickets claiming 013).
+  Paths: migrations/**, tests/acceptance/test_*migration*.py, templates/REPO.md
+  Retire when: a test or the migration-check script fails on an exact stateVersion assertion in tests/acceptance.
