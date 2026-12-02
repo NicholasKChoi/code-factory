@@ -76,12 +76,14 @@ options: A) standalone bug | B) standalone chore | C) debug: cause unknown | D) 
 recommendation: A: wrong behavior, plain cause; Priority medium
 priority: low
 thread: 1577546060006432788
+answered: 2026-12-02T05:27Z discord
 
 Backlog item from ENG-211 review, untagged.
 - scripts/question-bot.sh start writes bot.pid (:211) even when its wrapper lost bot.lock to the systemd unit; later mismatched starts then exit 1.
 - Behavior is wrong and the cause is plain: check the lock before writing bot.pid.
 
 ### Answer
+A) standalone bug
 
 ## Q192: Triage: add static prompt checks to commands.lint
 kind: decision
