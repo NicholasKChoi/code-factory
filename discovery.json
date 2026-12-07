@@ -1,25 +1,25 @@
 {
   "docs": {
-    "at": 1796173919,
-    "date": "2026-12-01T17:11:59-0800",
+    "at": 1796687638,
+    "date": "2026-12-07T15:53:58-0800",
     "marks": {
-      "docs_base_sha": "3abbd8d17e975fa5e960f96b10d88ce7bf3b140c"
+      "docs_base_sha": "ee92991a2267adfd1f9c13cacb8ed74d4f1dc927"
     },
-    "sha": "3abbd8d17e975fa5e960f96b10d88ce7bf3b140c"
+    "sha": "ee92991a2267adfd1f9c13cacb8ed74d4f1dc927"
   },
   "milestone": {
-    "at": 1795902100,
-    "date": "2026-11-28T13:41:40-0800",
-    "sha": "0793c9f07b3ed89747bb7819f3acb08c6c21e63b"
+    "at": 1796687638,
+    "date": "2026-12-07T15:53:58-0800",
+    "sha": "ee92991a2267adfd1f9c13cacb8ed74d4f1dc927"
   },
   "standalone": {
-    "at": 1796186680,
-    "date": "2026-12-01T20:44:40-0800",
+    "at": 1796687638,
+    "date": "2026-12-07T15:53:58-0800",
     "marks": {
       "alerts": "none",
-      "ci": "46810246907",
+      "ci": "46821534849",
       "issue": "301"
     },
-    "sha": "8c473fc1e5df7718f2ebe5b8e68db7889ee5d9fa"
+    "sha": "ee92991a2267adfd1f9c13cacb8ed74d4f1dc927"
   }
 }

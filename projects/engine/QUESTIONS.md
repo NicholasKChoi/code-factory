@@ -67,7 +67,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q197
+next: Q198
 
 ## Q195: Start milestone M5 design in an interactive session
 kind: handoff
@@ -94,5 +94,19 @@ You decide how this backlog idea is handled; nothing else waits on it.
 The idea: every Discord board item carries tappable links to what you must weigh (the PR, the preview deploy, each doc, design, ticket, or report), so you can act without opening the repo.
 - Today the research agent may link only one or two code lines, because links eat the board's message length limit.
 - It is not a defect and the cause is known, so debug and bug do not fit.
+
+### Answer
+
+## Q197: Triage backlog idea: score prompt changes against recorded cases before merge?
+kind: decision
+blocks: backlog
+options: A) standalone bug | B) standalone chore | C) debug | D) milestone: adds an eval harness | E) docs | F) drop
+recommendation: D: adds visible behavior and needs a design (spend per run, scope)
+research: ../../discovery/milestone-2026-12-07-1.md
+thread: 1579647218481242266
+
+Discovery found that prompt-only changes (agents/commands/pipelines) merge with no executable check; 10 of 52 recent commits were such, and one needed a same-day fix for a review/tech-lead contradiction.
+- Anthropic's `claude plugin eval` can score a plugin against recorded cases, with a cost ceiling
+- Issues #290, #294, #300 could be the first cases
 
 ### Answer
