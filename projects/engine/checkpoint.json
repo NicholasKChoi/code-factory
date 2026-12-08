@@ -4,5 +4,10 @@
     "lastRun": "2026-12-01",
     "sha": "3a236ed7f6dcbd82955c95d81c4fc699a7e22414"
   },
-  "lastBaseSha": "ee92991a2267adfd1f9c13cacb8ed74d4f1dc927"
+  "lastBaseSha": "ee92991a2267adfd1f9c13cacb8ed74d4f1dc927",
+  "milestone": {
+    "id": "M5",
+    "step": "1 design",
+    "waiting": []
+  }
 }

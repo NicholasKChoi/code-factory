@@ -68,16 +68,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q198
-
-## Q195: Start milestone M5 design in an interactive session
-kind: handoff
-blocks: M5
-options: A) Done | B) Not now
-recommendation: A: nothing else is runnable
-thread: 1577556816890691684
-
-M4 is closed and the backlog holds queued (milestone) items. Starting M5 needs chat-mode design (designQuestions: chat), so the drive stops.
-- Run in a terminal in the code repo: /code-factory:manage engine milestone M5
-- Nothing else waits on it; triage Q191-Q194 proceed without it.
-
-### Answer

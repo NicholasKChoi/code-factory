@@ -117,3 +117,30 @@ decisions: fast path plus fallback, the script copies Rework sections from repor
 - Any state the driver does not recognize is `needs-manager`, never a guess: a fallback costs a pass, a wrong transition costs a bad PR.
 - The driver never weakens a gate: skips, models, and risk follow `manage.md` exactly.
 - Merging the driver changes nothing until the opt-in is set.
+
+## M5: From a phone, the owner knows what waits on them and can act on it
+
+**Outcome:** the owner, away from the terminal, hears when a drive ends and why, can act on every
+board item from the item itself (its PR, preview, and docs one tap away), sees in the prompt footer
+what waits on them, and can run the chat-mode design stages from the phone through Claude Code Remote
+Control.
+
+### Exit criteria
+
+| id | criterion | kind | covered by | status |
+|----|-----------|------|------------|--------|
+| M5.1 | When a drive loop ends (stopped, paused, drained, or a terminal pick), the question bot posts to the owner on Discord why it ended and what now waits on them (open board items, handoffs), read from the loop's `reports/drive-*.md` | code | | |
+| M5.2 | Every board item about a PR carries the PR URL (and the preview URL when one exists), and every doc, design, ticket, or report it asks the owner to weigh is a tappable GitHub link at a pushed SHA, for research-drafted items, manager handoffs, and debugger repro items; `bot/board.py` keeps the links intact within its length cap | code | | |
+| M5.3 | With no manager lock held, the prompt footer shows what waits on the owner (a drive that stopped, the count of open board items) instead of `idle` | code | | |
+| M5.4 | The chat-mode design handoff and `docs/guide.md` tell the owner how to run `/code-factory:manage <slug> milestone <id>` from the phone through Claude Code Remote Control | code | | |
+
+### Delivery sequence
+
+1. Links in board items (M5.2), since the drive-end post (M5.1) and handoffs use them.
+2. Drive-end post on Discord (M5.1).
+3. Footer (M5.3) and the Remote Control handoff (M5.4).
+
+### Safety and contracts
+
+- The bot still answers and posts only to the configured owner.
+- A board item stays within its length cap; links never push its question or options out.
