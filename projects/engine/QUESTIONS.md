@@ -81,18 +81,3 @@ M4 is closed and the backlog holds queued (milestone) items. Starting M5 needs c
 - Nothing else waits on it; triage Q191-Q194 proceed without it.
 
 ### Answer
-
-## Q196: Board links for phone use: how to handle this backlog idea?
-kind: decision
-blocks: backlog
-options: A) Standalone bug | B) Standalone chore | C) Debug | D) Milestone: design first, then build | E) Docs only | F) Drop
-recommendation: D: changes what you see on every board item and touches item rules, research agent, bot length cap
-research: reports/triage-research-7.md
-thread: 1577562249382600714
-
-You decide how this backlog idea is handled; nothing else waits on it.
-The idea: every Discord board item carries tappable links to what you must weigh (the PR, the preview deploy, each doc, design, ticket, or report), so you can act without opening the repo.
-- Today the research agent may link only one or two code lines, because links eat the board's message length limit.
-- It is not a defect and the cause is known, so debug and bug do not fit.
-
-### Answer
