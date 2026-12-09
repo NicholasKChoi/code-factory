@@ -13,12 +13,12 @@
     "sha": "ee92991a2267adfd1f9c13cacb8ed74d4f1dc927"
   },
   "standalone": {
-    "at": 1796687638,
-    "date": "2026-12-07T15:53:58-0800",
+    "at": 1796857949,
+    "date": "2026-12-09T15:12:29-0800",
     "marks": {
       "alerts": "none",
       "ci": "46821534849",
-      "issue": "301"
+      "issue": "309"
     },
     "sha": "ee92991a2267adfd1f9c13cacb8ed74d4f1dc927"
   }

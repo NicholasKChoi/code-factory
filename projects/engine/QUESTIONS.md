@@ -67,4 +67,17 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q198
+next: Q199
+
+## Q198: Triage #308: bound drive-pass load and split manage.md?
+kind: decision
+blocks: BACKLOG
+options: A) standalone bug: wrong behavior, plain cause | B) standalone chore: budget test only | C) debug: cause unknown | D) milestone: split manage.md with design | E) docs | F) drop
+recommendation: D: splitting manage.md is a design change that touches every pass
+priority: high
+
+Discovery found GitHub issue #308: drive passes load a fixed ~78k-102k tokens against the 120k context cap, because commands/manage.md is 175 KB and nothing bounds its size.
+- Two parts: a budget test (small chore) and splitting manage.md (a design change).
+- Report: discovery/standalone-2026-12-09-1.md
+
+### Answer
