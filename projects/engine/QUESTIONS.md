@@ -69,25 +69,12 @@ An example, one of three items split from a backlog triage:
 
 next: Q200
 
-## Q198: Triage #308: bound drive-pass load and split manage.md?
-kind: decision
-blocks: BACKLOG
-options: A) standalone bug: wrong behavior, plain cause | B) standalone chore: budget test only | C) debug: cause unknown | D) milestone: split manage.md with design | E) docs | F) drop
-recommendation: D: splitting manage.md is a design change that touches every pass
-priority: high
-thread: 1580361563347624079
-
-Discovery found GitHub issue #308: drive passes load a fixed ~78k-102k tokens against the 120k context cap, because commands/manage.md is 175 KB and nothing bounds its size.
-- Two parts: a budget test (small chore) and splitting manage.md (a design change).
-- Report: discovery/standalone-2026-12-09-1.md
-
-### Answer
-
 ## Q199: Run /code-factory:manage engine milestone M5 to approve the design
 kind: handoff
 blocks: M5 (From a phone, the owner knows what waits on them and can ac…)
 options: A) Done | B) Not now
 recommendation: A: design approval needs a chat session
+thread: 1580361691193942118
 
 Drive stopped at M5 step 1b (design approval): designQuestions is chat, so a drive cannot ask it on the board.
 - Run in an interactive session: /code-factory:manage engine milestone M5
