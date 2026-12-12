@@ -68,16 +68,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q200
-
-## Q199: Run /code-factory:manage engine milestone M5 to approve the design
-kind: handoff
-blocks: M5 (From a phone, the owner knows what waits on them and can ac…)
-options: A) Done | B) Not now
-recommendation: A: design approval needs a chat session
-thread: 1580361691193942118
-
-Drive stopped at M5 step 1b (design approval): designQuestions is chat, so a drive cannot ask it on the board.
-- Run in an interactive session: /code-factory:manage engine milestone M5
-- Nothing else waits on it; other work proceeds.
-
-### Answer
