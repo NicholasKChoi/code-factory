@@ -184,12 +184,12 @@ class Edit(unittest.TestCase):
 
     def test_links_are_deduplicated_in_first_seen_order_and_sit_after_research(self):
         b = board.parse(SAMPLE)
-        urls = "https://a.example/1 https://b.example/2 https://a.example/1 https://c.example/3"
+        urls = "https://c.example/3 https://a.example/1 https://c.example/3 https://b.example/2"
         qid = board.add(b, "Which?", {"links": urls, "kind": "decision", "research": "r.md", "priority": "low",
                                       "thread": "9"})
         board.set_fields(b, "Q7", {"links": urls})
         out = board.parse(b.render())
-        want = "https://a.example/1 https://b.example/2 https://c.example/3"
+        want = "https://c.example/3 https://a.example/1 https://b.example/2"
         self.assertEqual(out.get(qid).fields["links"], want)
         self.assertEqual(out.get("Q7").fields["links"], want)
         self.assertEqual(list(out.get(qid).fields), ["kind", "research", "links", "priority", "thread"])
