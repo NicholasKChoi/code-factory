@@ -107,12 +107,17 @@ class PrTest(LinkCase):
 
 class RepoMdTest(LinkCase):
     def test_missing_or_unknown_repo_md_values_exit_3(self):
+        self.push_state("notes/a.md", "a\n")
+        self.push_code("README.md", "r\n")
+        legs = (("pr", "7"), ("code", "README.md"), ("state", "notes/a.md"))
+        for kind, arg in legs:
+            self.ok(kind, arg)
         for key, value in (("host", '""'), ("repo", "''"), ("host", ""), ("host", '"github.com'),
                            ("repo", "'acme/widgets"), ("repo", "acme/widgets#x")):
             with self.subTest(key=key, value=value):
                 self.set_repo_md(host="github.com", repo="acme/widgets")
                 self.set_repo_md(**{key: value})
-                for kind, arg in (("pr", "7"), ("code", "README.md"), ("state", "README.md")):
+                for kind, arg in legs:
                     self.no_url(kind, arg)
 
     def test_missing_repo_md_and_missing_key_exit_3(self):
@@ -291,38 +296,33 @@ class PreviewTest(LinkCase):
         with open(os.path.join(self.ghdir, "gh.log")) as f:
             self.assertIn(f"sha={HEAD_SHA}", f.read())
 
-    def test_a_newest_status_that_is_not_success_skips_the_deployment(self):
-        self.stage([
-            (1, "2026-01-01T00:00:00Z", "preview", [("success", "2026-01-01T00:01:00Z", "https://old.example/")]),
-            (2, "2026-01-02T00:00:00Z", "preview", [
-                ("success", "2026-01-02T00:01:00Z", "https://new.example/"),
-                ("failure", "2026-01-02T00:05:00Z", ""),
-            ]),
-        ])
-        self.assertEqual(self.ok("preview", "9"), "https://old.example/")
-
-    def test_the_newest_status_is_chosen_by_time_not_list_position(self):
-        self.stage([
-            (1, "2026-01-02T00:00:00Z", "preview", [
-                ("success", "2026-01-02T00:05:00Z", "https://new.example/"),
-                ("pending", "2026-01-02T00:01:00Z", ""),
-            ]),
-        ])
-        self.assertEqual(self.ok("preview", "9"), "https://new.example/")
-
-    def test_an_empty_environment_url_skips_the_deployment(self):
-        self.stage([
-            (1, "2026-01-01T00:00:00Z", "preview", [("success", "2026-01-01T00:01:00Z", "https://old.example/")]),
-            (2, "2026-01-02T00:00:00Z", "preview", [("success", "2026-01-02T00:01:00Z", "")]),
-        ])
-        self.assertEqual(self.ok("preview", "9"), "https://old.example/")
-
-    def test_the_environment_name_never_filters(self):
-        self.stage([
-            (1, "2026-01-01T00:00:00Z", "Preview", [("success", "2026-01-01T00:01:00Z", "https://old.example/")]),
-            (2, "2026-01-02T00:00:00Z", "production", [("success", "2026-01-02T00:01:00Z", "https://prod.example/")]),
-        ])
-        self.assertEqual(self.ok("preview", "9"), "https://prod.example/")
+    def test_preview_picks_the_newest_qualifying_deployment(self):
+        old = (1, "2026-01-01T00:00:00Z", "preview", [("success", "2026-01-01T00:01:00Z", "https://old.example/")])
+        rows = (
+            ("a newest status that is not success skips the deployment",
+             [old, (2, "2026-01-02T00:00:00Z", "preview", [
+                 ("success", "2026-01-02T00:01:00Z", "https://new.example/"),
+                 ("failure", "2026-01-02T00:05:00Z", ""),
+             ])],
+             "https://old.example/"),
+            ("the newest status is chosen by time, not list position",
+             [(1, "2026-01-02T00:00:00Z", "preview", [
+                 ("success", "2026-01-02T00:05:00Z", "https://new.example/"),
+                 ("pending", "2026-01-02T00:01:00Z", ""),
+             ])],
+             "https://new.example/"),
+            ("an empty environment_url skips the deployment",
+             [old, (2, "2026-01-02T00:00:00Z", "preview", [("success", "2026-01-02T00:01:00Z", "")])],
+             "https://old.example/"),
+            ("the environment name never filters",
+             [(1, "2026-01-01T00:00:00Z", "Preview", old[3]),
+              (2, "2026-01-02T00:00:00Z", "production", [("success", "2026-01-02T00:01:00Z", "https://prod.example/")])],
+             "https://prod.example/"),
+        )
+        for name, deployments, expected_url in rows:
+            with self.subTest(name):
+                self.stage(deployments)
+                self.assertEqual(self.ok("preview", "9"), expected_url)
 
     def test_no_qualifying_deployment_exits_3(self):
         for statuses in ([("failure", "2026-01-01T00:01:00Z", "https://x.example/")],
