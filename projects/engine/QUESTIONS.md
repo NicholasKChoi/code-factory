@@ -77,9 +77,11 @@ recommendation: B: matches the stdlib-only decision and runs in CI and locally
 research: reports/ENG-231-ticket-1.md
 priority: low
 thread: 1581729877193785524
+answered: 2026-12-13T17:58Z discord
 
 ENG-231 ports scripts/next.sh to Python (fixes the chat-design wait starving tagged work). The issue scope asked for Hypothesis property tests.
 - Hypothesis needs pip; the sandbox has none, CI installs nothing, and PROJECT.md Decisions says plugin scripts are stdlib-only.
 - Hypothesis tests would skip locally, so they could not be mutation-checked here.
 
 ### Answer
+A) Hypothesis: pinned requirements file, CI install step, REPO.md Tooling gaps entry; tests skip locally
