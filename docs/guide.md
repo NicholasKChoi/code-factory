@@ -452,23 +452,6 @@ drive. Every command runs `scripts/control.py` and posts its reply in the channe
 `DISCORD_OWNER_ID` can use them. A bot installed before these commands existed needs reinstalling
 with `applications.commands`.
 
-### Running the design conversation from your phone
-
-With `designQuestions: chat`, the design conversation needs an interactive session, which Claude Code's
-Remote Control can put on your phone. code-factory does not start the remote session itself.
-
-1. In the code repo on your machine, start a remote-controlled session: `claude --remote-control`
-   (optionally `--remote-control <name>`), or `claude remote-control`.
-2. Open that session from the Claude mobile app (or claude.ai/code).
-3. Run the command the handoff item names: `/code-factory:manage <slug> milestone <id>`.
-4. Answer the design polls in that session.
-
-The session runs on your machine, so it ends when the machine or the session does. Remote Control's
-plan and login requirements, and how the polls render in the app, are Claude Code's to define and are
-not guaranteed here. Like any interactive manager, the session holds the project's manager lock: a
-running drive is asked to hand over first (`acquire --wait`, see Manager locks above), and the
-question bot starts the stopped drive again once you release the lock.
-
 From a terminal session, `/code-factory:file [<slug>] <bug|chore|docs> <summary>` adds the same tagged
 `BACKLOG.md` item, and `/code-factory:drive [<slug>]` asks for a drive. Both run `scripts/control.py`
 and commit nothing. `drive` is refused while an interactive manager holds the project. A drive request
@@ -487,6 +470,23 @@ answer stays in git and the run logs. Deleting needs the Manage Threads permissi
 thread stays archived and the log says so. Files you attach to a reply (screenshots, a log
 too long for a message) are saved under the project's `reports/attachments/` and cited in the
 answer.
+
+### Running the design conversation from your phone
+
+With `designQuestions: chat`, the design conversation needs an interactive session, which Claude Code's
+Remote Control can put on your phone. code-factory does not start the remote session itself.
+
+1. In the code repo on your machine, start a remote-controlled session: `claude --remote-control`
+   (optionally `--remote-control <name>`), or `claude remote-control`.
+2. Open that session from the Claude mobile app (or claude.ai/code).
+3. Run the command the handoff item names: `/code-factory:manage <slug> milestone <id>`.
+4. Answer the design polls in that session.
+
+The session runs on your machine, so it ends when the machine or the session does. Remote Control's
+plan and login requirements, and how the polls render in the app, are Claude Code's to define and are
+not guaranteed here. Like any interactive manager, the session holds the project's manager lock: a
+running drive is asked to hand over first (`acquire --wait`, see Manager locks above), and the
+question bot starts the stopped drive again once you release the lock.
 
 `/code-factory:manage debug <bug>` investigates a bug whose cause is unknown. Each pass reads and
 rewrites `reports/<id>-rca.md`, tests the top hypothesis the cheapest way it can (code and
