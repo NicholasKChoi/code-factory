@@ -69,3 +69,6 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-227 | The prompt footer shows a stopped drive and open board items instead of idle | M5 | M5.3 | | standard | ENG-225 | | | | draft | | | tickets/ENG-227-footer-waiting.md |
 | ENG-224 | Filers put links on research, handoff, and repro items | M5 | M5.2 | | standard | ENG-222,ENG-223 | | | | draft | | | tickets/ENG-224-filers-add-links.md |
 | ENG-226 | The bot posts a drive's end to the owner on Discord | M5 | M5.1 | | high | ENG-225,ENG-223 | | | | draft | | | tickets/ENG-226-bot-drive-end-post.md |
+| ENG-229 | Lint structure-claim warning | none | none | | standard | | | | | draft | | | tickets/ENG-229-lint-structure-claim-warning.md |
+| ENG-230 | Load budget ratchet for manage.md | none | none | | low | | | | | draft | | | tickets/ENG-230-load-budget-ratchet.md |
+| ENG-231 | next.py: wait on a chat-mode design handoff | none | none | | high | | | | | draft | | | tickets/ENG-231-next-py-chat-design-wait.md |
