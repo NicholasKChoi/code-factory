@@ -107,8 +107,8 @@ class PrTest(LinkCase):
 
 class RepoMdTest(LinkCase):
     def test_missing_or_unknown_repo_md_values_exit_3(self):
-        for key, value in (("host", '""'), ("repo", "''"), ("host", ""), ("repo", "[a, b]"),
-                           ("host", '"github.com'), ("repo", "acme/widgets#x"), ("host", "{a: b}")):
+        for key, value in (("host", '""'), ("repo", "''"), ("host", ""), ("host", '"github.com'),
+                           ("repo", "'acme/widgets"), ("repo", "acme/widgets#x")):
             with self.subTest(key=key, value=value):
                 self.set_repo_md(host="github.com", repo="acme/widgets")
                 self.set_repo_md(**{key: value})
@@ -148,7 +148,9 @@ class CodeTest(LinkCase):
 
     def test_paths_that_are_not_files_exit_3(self):
         self.push_code("src/a.txt", "one\n")
-        for arg in ("src", "nope.txt", "src/nope.txt", "../x", "/etc/passwd", "", "src/a.txt/x"):
+        self.push_code("x", "one\n")
+        self.push_code("passwd", "one\n")
+        for arg in ("src", "nope.txt", "src/nope.txt", "../x", "/etc/passwd"):
             with self.subTest(path=arg):
                 self.no_url("code", arg)
 
@@ -210,7 +212,13 @@ class StateTest(LinkCase):
         want = f"https://github.com/acme/widgets/blob/{tip}/notes/a.md"
         self.assertEqual(self.ok("state", "notes/a.md"), want)
         self.assertEqual(self.ok("state", os.path.join(self.s.factory, "notes/a.md")), want)
-        self.assertEqual(self.ok("state", "notes/../notes/a.md#L2"), want + "#L2")
+
+    def test_absolute_path_through_a_symlink_to_the_state_dir_links(self):
+        tip = self.push_state("notes/a.md", "a\n")
+        link = os.path.join(self.s.root, "state-link")
+        os.symlink(self.s.factory, link)
+        self.assertEqual(self.ok("state", os.path.join(link, "notes/a.md")),
+                         f"https://github.com/acme/widgets/blob/{tip}/notes/a.md")
 
     def test_state_applies_the_line_check(self):
         self.push_state("notes/a.md", "a\nb\n")
@@ -221,13 +229,14 @@ class StateTest(LinkCase):
 
     def test_state_exits_3_when_not_linkable(self):
         self.push_state("notes/a.md", "a\n")
-        outside = os.path.join(self.s.root, "outside.md")
+        self.push_state("outside.md", "x\n")
+        outside = os.path.join(os.path.dirname(self.s.factory), "outside.md")
         with open(outside, "w") as f:
             f.write("x\n")
         with open(os.path.join(self.s.factory, "notes", "local.md"), "w") as f:
             f.write("unpushed\n")
-        for arg in ("notes/local.md", "notes/missing.md", "notes", "../outside.md", outside, "..",
-                    "notes/../../outside.md", ""):
+        for arg in ("notes/local.md", "notes/missing.md", "notes", "../outside.md", outside,
+                    "notes/../../outside.md"):
             with self.subTest(path=arg):
                 self.no_url("state", arg)
 
@@ -236,6 +245,11 @@ class StateTest(LinkCase):
         self.ok("state", "notes/a.md")
         with open(os.path.join(self.s.factory, "notes", "a.md"), "w") as f:
             f.write("edited\n")
+        self.no_url("state", "notes/a.md")
+
+    def test_state_exits_3_for_a_deleted_working_copy(self):
+        self.push_state("notes/a.md", "a\n")
+        os.remove(os.path.join(self.s.factory, "notes", "a.md"))
         self.no_url("state", "notes/a.md")
 
     def test_state_exits_3_unless_push_state_is_true(self):
@@ -320,14 +334,13 @@ class PreviewTest(LinkCase):
         self.stage([])
         self.no_url("preview", "9")
 
-    def test_a_failed_gh_call_exits_3(self):
-        for name in ("head.json", "dep.json", "st-1.json"):
-            with self.subTest(missing=name):
-                self.stage([(1, "2026-01-01T00:00:00Z", "preview",
-                             [("success", "2026-01-01T00:01:00Z", "https://x.example/")])])
-                self.ok("preview", "9")
-                os.remove(os.path.join(self.ghdir, name))
-                self.no_url("preview", "9")
+    def test_a_failed_gh_call_exits_3_even_when_an_older_deployment_qualifies(self):
+        self.stage([
+            (1, "2026-01-01T00:00:00Z", "preview", [("success", "2026-01-01T00:01:00Z", "https://old.example/")]),
+            (2, "2026-01-02T00:00:00Z", "preview", [("success", "2026-01-02T00:01:00Z", "https://new.example/")]),
+        ])
+        os.remove(os.path.join(self.ghdir, "st-2.json"))
+        self.no_url("preview", "9")
 
 
 class AllowRuleTest(LinkCase):

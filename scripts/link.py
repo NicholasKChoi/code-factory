@@ -108,10 +108,8 @@ def read_repo_md(factory, keys):
 def repo_identity(factory):
     values = read_repo_md(factory, ("host", "repo"))
     host, repo = values.get("host", ""), values.get("repo", "")
-    if not host or not repo:
-        raise no_url("REPO.md host or repo is empty or missing")
     if not HOST.match(host) or not SLUG.match(repo):
-        raise no_url("REPO.md host or repo is not a host name and an owner/name slug")
+        raise no_url("REPO.md host or repo is empty, missing, or not a host name and an owner/name slug")
     return host, repo
 
 
@@ -166,12 +164,9 @@ def repo_path(raw):
 
 
 def blob_bytes(repo, sha, path):
-    kind = git(repo, "cat-file", "-t", f"{sha}:{path}")
-    if kind.returncode != 0 or kind.stdout.strip() != b"blob":
-        raise no_url(f"{path} is not a file at {sha}")
     done = git(repo, "cat-file", "blob", f"{sha}:{path}")
     if done.returncode != 0:
-        raise no_url(f"{path} cannot be read at {sha}")
+        raise no_url(f"{path} is not a file at {sha}")
     return done.stdout
 
 
@@ -228,8 +223,6 @@ def state_path(factory, raw):
 
 
 def check_unpushed_edit(factory, branch, path):
-    if not os.path.isfile(os.path.join(factory, path)):
-        raise no_url(f"{path} has no working copy")
     done = git(factory, "diff", "--quiet", f"refs/remotes/origin/{branch}", "--", path)
     if done.returncode != 0:
         raise no_url(f"{path} differs from origin/{branch}")
