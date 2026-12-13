@@ -62,13 +62,13 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-217 | Own-code defects are blocking review findings | none | none | | standard | ENG-213,ENG-214 | | eng-217-own-code-defects-block | 286086129b5c3f90db3e5198adfbf196d6f139a3 | integrated | | 304 | tickets/ENG-217-own-code-defects-block.md |
 | ENG-219 | lint runs allow-coverage and migration-check | none | none | | low | | | eng-219-lint-runs-allow-coverage-and-migration-check | e7e0ffc4f3494d5d1ffe08a73742ce7e2a1f979e | integrated | | | tickets/ENG-219-lint-runs-allow-coverage-and-migration-check.md |
 | ENG-220 | lesson: migration number and stateVersion assert | none | none | | low | | | eng-220-lesson-migration-number-and-stateversion-assert | | integrated | | | tickets/ENG-220-lesson-migration-number-and-stateversion-assert.md |
-| ENG-228 | Docs: run the design handoff from a phone through Remote Control | M5 | M5.4 | | low | | | | | draft | | | tickets/ENG-228-remote-control-docs.md |
-| ENG-223 | Board items carry a links= field the renderer never cuts | M5 | M5.2 | | standard | | | | | draft | | | tickets/ENG-223-board-links-field.md |
-| ENG-222 | link.py builds PR, preview, code, and state-file URLs | M5 | M5.2 | | standard | | | | | draft | | | tickets/ENG-222-link-py-urls.md |
-| ENG-225 | Drive logs mark the board; drive-end.py classify reads a log's end | M5 | M5.1 | | standard | | | | | draft | | | tickets/ENG-225-drive-end-classify.md |
-| ENG-227 | The prompt footer shows a stopped drive and open board items instead of idle | M5 | M5.3 | | standard | ENG-225 | | | | draft | | | tickets/ENG-227-footer-waiting.md |
-| ENG-224 | Filers put links on research, handoff, and repro items | M5 | M5.2 | | standard | ENG-222,ENG-223 | | | | draft | | | tickets/ENG-224-filers-add-links.md |
-| ENG-226 | The bot posts a drive's end to the owner on Discord | M5 | M5.1 | | high | ENG-225,ENG-223 | | | | draft | | | tickets/ENG-226-bot-drive-end-post.md |
-| ENG-229 | Lint structure-claim warning | none | none | | standard | | | | | draft | | | tickets/ENG-229-lint-structure-claim-warning.md |
-| ENG-230 | Load budget ratchet for manage.md | none | none | | low | | | | | draft | | | tickets/ENG-230-load-budget-ratchet.md |
-| ENG-231 | next.py: wait on a chat-mode design handoff | none | none | | high | | | | | draft | | | tickets/ENG-231-next-py-chat-design-wait.md |
+| ENG-228 | Docs: run the design handoff from a phone through Remote Control | M5 | M5.4 | | low | | | | | spec_ready | | | tickets/ENG-228-remote-control-docs.md |
+| ENG-223 | Board items carry a links= field the renderer never cuts | M5 | M5.2 | | standard | | | | | spec_ready | | | tickets/ENG-223-board-links-field.md |
+| ENG-222 | link.py builds PR, preview, code, and state-file URLs | M5 | M5.2 | | standard | | | | | needs_spec | | | tickets/ENG-222-link-py-urls.md |
+| ENG-225 | Drive logs mark the board; drive-end.py classify reads a log's end | M5 | M5.1 | | standard | | | | | spec_ready | | | tickets/ENG-225-drive-end-classify.md |
+| ENG-227 | The prompt footer shows a stopped drive and open board items instead of idle | M5 | M5.3 | | standard | ENG-225 | | | | needs_spec | | | tickets/ENG-227-footer-waiting.md |
+| ENG-224 | Filers put links on research, handoff, and repro items | M5 | M5.2 | | standard | ENG-222,ENG-223 | | | | needs_spec | | | tickets/ENG-224-filers-add-links.md |
+| ENG-226 | The bot posts a drive's end to the owner on Discord | M5 | M5.1 | | high | ENG-225,ENG-223 | | | | needs_spec | | | tickets/ENG-226-bot-drive-end-post.md |
+| ENG-229 | Lint structure-claim warning | none | none | | standard | | | | | needs_spec | | | tickets/ENG-229-lint-structure-claim-warning.md |
+| ENG-230 | Load budget ratchet for manage.md | none | none | | low | | | | | spec_ready | | | tickets/ENG-230-load-budget-ratchet.md |
+| ENG-231 | next.py: wait on a chat-mode design handoff | none | none | | high | | | | | needs_spec | | | tickets/ENG-231-next-py-chat-design-wait.md |
