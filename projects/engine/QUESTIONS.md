@@ -67,4 +67,16 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q200
+next: Q201
+
+## Q200: Run M5 plan stage interactively
+kind: handoff
+blocks: M5 (From a phone, the owner knows what waits on them and can ac…)
+options: A) Done | B) Not now
+recommendation: A: the drive is stopped at terminal phase design until M5's plan stage runs in chat
+
+M5 is at stage 2 plan with designQuestions: chat, so a headless drive pass cannot run it. Nothing else is eligible: no open PRs, all graph rows integrated, board empty.
+- Run `/code-factory:manage engine milestone M5` in an interactive session (stage 2 plan resumes from checkpoint.json).
+- Until then the drive has nothing else to do.
+
+### Answer
