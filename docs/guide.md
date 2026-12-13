@@ -349,8 +349,10 @@ the rest as stated defaults or proposing a smaller milestone.
 
 `designQuestions: chat` in `PROJECT.md` (default `board`) keeps a milestone's design conversation
 in the terminal: stages `0 criteria` through `2b design questions` (criteria, design, design
-approval, plan) ask with polls in an interactive `manage milestone <id>`, and a drive stops before
-them with a handoff naming that command. In those stages the session writes the design itself,
+approval, plan) ask with polls in an interactive `manage <slug> milestone <id>` (the slug may be left
+out when the repo has one project), and a drive stops before them with a handoff naming the command
+with its slug. To answer the polls from a phone, see Running the design conversation from your phone
+below. In those stages the session writes the design itself,
 asking as questions come up, instead of launching the designer agent; the planner is still an agent. Ticket questions (stage 4) and everything else still go to
 the board.
 
@@ -449,6 +451,23 @@ shows the manager holding the project, task counts, ready tickets, open board it
 drive. Every command runs `scripts/control.py` and posts its reply in the channel. Only
 `DISCORD_OWNER_ID` can use them. A bot installed before these commands existed needs reinstalling
 with `applications.commands`.
+
+### Running the design conversation from your phone
+
+With `designQuestions: chat`, the design conversation needs an interactive session, which Claude Code's
+Remote Control can put on your phone. code-factory does not start the remote session itself.
+
+1. In the code repo on your machine, start a remote-controlled session: `claude --remote-control`
+   (optionally `--remote-control <name>`), or `claude remote-control`.
+2. Open that session from the Claude mobile app (or claude.ai/code).
+3. Run the command the handoff item names: `/code-factory:manage <slug> milestone <id>`.
+4. Answer the design polls in that session.
+
+The session runs on your machine, so it ends when the machine or the session does. Remote Control's
+plan and login requirements, and how the polls render in the app, are Claude Code's to define and are
+not guaranteed here. Like any interactive manager, the session holds the project's manager lock: a
+running drive is asked to hand over first (`acquire --wait`, see Manager locks above), and the
+question bot starts the stopped drive again once you release the lock.
 
 From a terminal session, `/code-factory:file [<slug>] <bug|chore|docs> <summary>` adds the same tagged
 `BACKLOG.md` item, and `/code-factory:drive [<slug>]` asks for a drive. Both run `scripts/control.py`

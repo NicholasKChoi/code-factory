@@ -1332,7 +1332,8 @@ intake, terminal picks included), unless the pipeline stage the pick
 would run ends the drive: its `drive` column (Pipelines) says `interactive`, `board` while
 `questionBoard` is false, or `chat` while `PROJECT.md` `designQuestions` is `chat` (milestone stages
 `0 criteria` through `2b design questions`; terminal phase **design**, and Needs you names
-`/code-factory:manage milestone <id>` to run in an interactive session). That gives:
+`/code-factory:manage <slug> milestone <id>` to run in an interactive session, from a phone through
+Remote Control if the owner wants). That gives:
 
 | pick | stage | drive |
 |------|-------|-------|
@@ -1391,7 +1392,10 @@ state, at once before the pass stops (Load state): a terminal pick (the retro at
 new project), a required `/code-factory:upgrade` (naming what stopped the auto-upgrade, Load state
 Fallback), a failed first `state-version.sh` call (Plugin script calls, Denied call, or the script's message, Load
 state), a debug escalation, a cap's retro recommendation, a missing prerequisite, a `normal-shell:`
-or cleanup command. The item names the exact command and where to run it (a terminal in the code repo, or a
+or cleanup command, and terminal phase **design**: its item names the full command with the slug
+(`/code-factory:manage <slug> milestone <id>`), an interactive session in the code repo as where to
+run it (reachable from a phone through Remote Control, docs/guide.md), and the milestone's design
+conversation, whose polls are answered in that session, as what waits on it. The item names the exact command and where to run it (a terminal in the code repo, or a
 shell outside Claude Code), what waits on it, and what proceeds without it; options
 `A) Done | B) Not now`. An Auto-merge decline is filed only when the session's own run log holds its
 `not auto-merged:` line (Auto-merge, Decline line), whichever pass of the session logged it; a
