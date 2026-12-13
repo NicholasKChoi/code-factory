@@ -129,10 +129,10 @@ Control.
 
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
-| M5.1 | When a drive loop ends (stopped, paused, drained, or a terminal pick), the question bot posts to the owner on Discord why it ended and what now waits on them (open board items, handoffs), read from the loop's `reports/drive-*.md` | code | | |
-| M5.2 | Every board item about a PR carries the PR URL (and the preview URL when one exists), and every doc, design, ticket, or report it asks the owner to weigh is a tappable GitHub link at a pushed SHA, for research-drafted items, manager handoffs, and debugger repro items; `bot/board.py` keeps the links intact within its length cap | code | | |
-| M5.3 | With no manager lock held, the prompt footer shows what waits on the owner (a drive that stopped, the count of open board items) instead of `idle` | code | | |
-| M5.4 | The chat-mode design handoff and `docs/guide.md` tell the owner how to run `/code-factory:manage <slug> milestone <id>` from the phone through Claude Code Remote Control | code | | |
+| M5.1 | When a drive loop ends (stopped, paused, drained, or a terminal pick), the question bot posts to the owner on Discord why it ended and what now waits on them (open board items, handoffs), read from the loop's `reports/drive-*.md` | code | ENG-225, ENG-226 | |
+| M5.2 | Every board item about a PR carries the PR URL (and the preview URL when one exists), and every doc, design, ticket, or report it asks the owner to weigh is a tappable GitHub link at a pushed SHA, for research-drafted items, manager handoffs, and debugger repro items; `bot/board.py` keeps the links intact within its length cap | code | ENG-222, ENG-223, ENG-224 | |
+| M5.3 | With no manager lock held, the prompt footer shows what waits on the owner (a drive that stopped, the count of open board items) instead of `idle` | code | ENG-227 | |
+| M5.4 | The chat-mode design handoff and `docs/guide.md` tell the owner how to run `/code-factory:manage <slug> milestone <id>` from the phone through Claude Code Remote Control | code | ENG-228 | |
 
 ### Delivery sequence
 

@@ -4,10 +4,5 @@
     "lastRun": "2026-12-12",
     "sha": "b00207defcbc1d4d65034f4d4574e746d4c50dc4"
   },
-  "lastBaseSha": "ee92991a2267adfd1f9c13cacb8ed74d4f1dc927",
-  "milestone": {
-    "id": "M5",
-    "step": "3 tickets",
-    "waiting": []
-  }
+  "lastBaseSha": "ee92991a2267adfd1f9c13cacb8ed74d4f1dc927"
 }
