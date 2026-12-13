@@ -150,8 +150,6 @@ def owner_needed(end, cls, new):
 
 def summarize(log, board=None):
     lines = read_text(log, "log").splitlines()
-    if board is not None:
-        read_text(board, "board")
     end = end_of(log, lines)
     cls, reason = classify(lines, end)
     cost = last_match(COST, lines)

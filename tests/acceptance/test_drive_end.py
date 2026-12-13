@@ -150,6 +150,8 @@ class ClassifyTest(DriveEndCase):
         self.assertEqual((ended["end"], ended["class"]), ("ended", "none"))
         later = self.fields(self.log([*lines, "10:31 issue: something"]))
         self.assertEqual(later["class"], "none")
+        stale = self.fields(self.log(lines, age=500))
+        self.assertEqual((stale["end"], stale["class"]), ("interrupted", "none"))
 
     def test_counts_and_cost(self):
         lines = [PASS_YES, "10:02 pass 2 hit the usage limit; paused until 11:00", WAIT,
@@ -183,7 +185,7 @@ class EndTest(DriveEndCase):
         done = self.classify(self.log([PASS_YES], age=500))
         self.assertEqual(done.returncode, 1)
         self.assertNotIn("interrupted", done.stdout)
-        self.assertIn("lock.sh", done.stderr)
+        self.assertTrue(done.stderr.startswith("drive-end.py: lock.sh status "), done.stderr)
 
     def test_lock_is_not_called_for_an_ended_or_fresh_log(self):
         self.broken_flock()
@@ -195,6 +197,13 @@ class NewItemsTest(DriveEndCase):
     def test_lists_open_and_answered_items_at_or_above_the_mark_ascending(self):
         got = self.fields(self.log([*ENDED]))
         self.assertEqual(got["new"], "Q11 Q12 Q14")
+
+    def test_ids_sort_by_number_not_by_text(self):
+        self.write(self.board, "next: Q101\n\n## Q100: c\n### Answer\n\n## Q10: b\n### Answer\n\n"
+                               "## Q9: a\n### Answer\n\n## Q8: below\n### Answer\n")
+        log = self.log([*ENDED], mark=False)
+        self.write(log, "10:00 board: Q9 %s\n" % self.board + "\n".join(ENDED) + "\n")
+        self.assertEqual(self.fields(log)["new"], "Q9 Q10 Q100")
 
     def test_no_new_items(self):
         directory = os.path.join(self.s.root, "a-directory")
@@ -224,6 +233,7 @@ class NewItemsTest(DriveEndCase):
     def test_unreadable_board_argument_exits_1(self):
         done = self.classify(self.log([*ENDED]), os.path.join(self.s.root, "missing.md"))
         self.assertEqual(done.returncode, 1)
+        self.assertTrue(done.stderr.startswith("drive-end.py: cannot read board "), done.stderr)
         self.assertIn("missing.md", done.stderr)
 
     def test_the_board_is_never_written(self):
@@ -282,6 +292,7 @@ class UsageAndApiTest(DriveEndCase):
     def test_unreadable_log_exits_1(self):
         done = self.classify(os.path.join(self.reports, "drive-missing.md"))
         self.assertEqual((done.returncode, done.stdout), (1, ""))
+        self.assertTrue(done.stderr.startswith("drive-end.py: cannot read log "), done.stderr)
         self.assertIn("drive-missing.md", done.stderr)
 
     def test_summarize_equals_what_classify_prints(self):
