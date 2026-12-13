@@ -68,20 +68,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q202
-
-## Q201: ENG-231: property tests with Hypothesis or stdlib random?
-kind: decision
-blocks: ENG-231 (next.py: wait on a chat-mode design handoff)
-options: A) Hypothesis: pinned requirements file, CI install step, REPO.md Tooling gaps entry; tests skip locally | B) Seeded stdlib random.Random generator: runs everywhere, no new dependency
-recommendation: B: matches the stdlib-only decision and runs in CI and locally
-research: reports/ENG-231-ticket-1.md
-priority: low
-thread: 1581729877193785524
-answered: 2026-12-13T17:58Z discord
-
-ENG-231 ports scripts/next.sh to Python (fixes the chat-design wait starving tagged work). The issue scope asked for Hypothesis property tests.
-- Hypothesis needs pip; the sandbox has none, CI installs nothing, and PROJECT.md Decisions says plugin scripts are stdlib-only.
-- Hypothesis tests would skip locally, so they could not be mutation-checked here.
-
-### Answer
-A) Hypothesis: pinned requirements file, CI install step, REPO.md Tooling gaps entry; tests skip locally
