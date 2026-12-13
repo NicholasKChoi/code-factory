@@ -19,7 +19,8 @@
 #      CLAUDE_BIN (default claude). Each pass is logged to <PROJECT_DIR>/reports/drive-<time>.md
 #      (<time> is YYYYMMDD-HHMMSS, plus _NN when that name is taken) with its cost, the running total of pass costs (USD, 4 decimal places at most), and
 #      `context=<peak|->`, the largest top-level context (input plus cache tokens) in its stream; the
-#      log ends with the loop total.
+#      log ends with the loop total. Its first line is `HH:MM board: Q<n> <QUESTIONS.md path>` (the
+#      board's `next:` id when the loop started), or `HH:MM board: none` when the board has no such line.
 # Every session starts in run_claude, without the loop's lock descriptor: with --plugin-dir when
 # code-factory is not an installed plugin, --strict-mcp-config with an empty --mcp-config, every
 # other enabled plugin disabled and the agent-cap-guard.sh and agent-foreground-guard.sh PreToolUse
@@ -210,6 +211,14 @@ until ( set -C; : > "$log" ) 2>/dev/null; do
   fi
   log=$(printf '%s/reports/drive-%s_%02d.md' "$project" "$stamp" "$suffix")
 done
+# The board's next id, so drive-end.py can tell the items this loop's passes added. An unreadable or
+# id-less board marks `none`; a failed read never ends the loop.
+board_next=$(sed -n 's/^next: Q\([0-9][0-9]*\)[[:space:]]*$/\1/p' "$project/QUESTIONS.md" 2>/dev/null | head -n 1) || board_next=""
+if [[ -n $board_next ]]; then
+  printf '%s board: Q%s %s\n' "$(date +%H:%M)" "$board_next" "$project/QUESTIONS.md" >> "$log"
+else
+  printf '%s board: none\n' "$(date +%H:%M)" >> "$log"
+fi
 # A pass changed something when the graph, the board, the milestone step record, the backlog, a
 # ticket, an RCA, a saved stale PR body, or the discovery schedule moved.
 fingerprint() {
