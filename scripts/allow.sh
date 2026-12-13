@@ -82,6 +82,7 @@ rules=(
   "Bash(python3 $scripts/verdict.py *)"
   "Bash(python3 $scripts/run-pass.py *)"
   "Bash(python3 $scripts/driver-handoff.py *)"
+  "Bash(python3 $scripts/link.py *)"
   "Read(/$factory/**)"
   "Write(/$factory/**)"
   "Edit(/$factory/**)"
