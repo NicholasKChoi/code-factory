@@ -84,3 +84,14 @@ none
 - Underspecified: the `class` order (copied from the design) put `nochange` before `pause`, but `drive-loop.sh` writes the limited pass's `changed=no` line just before the `paused until` line, so a real pause never classified `pause`; the pause fixture hid this with an earlier `changed=yes` pass. A board argument was only required to be read when the mark was usable.
 - Changed: the `pause` rule (still `end: running` only) is checked before `nochange`, and `design/M5.md` Contracts says the same; the pause fixture takes the loop's real shape, with a new criterion that fails on the old order; an unreadable board argument exits 1 whatever the mark says; a mark path that is missing or a directory gives `-`.
 - Branch work that stands: the mark line, docs, the `end` rules, counts, `notify`, the CLI and API at `3c11ae1`. `classify` (order) and `new_items` (read the board argument before the mark check) change, plus the pause fixtures and their tests; the mutation record is redone at the new tip.
+
+## Rework 1 - 2026-12-14 (review)
+
+Source: reports/ENG-225-review-8.md; passed tips: none; bounced tip: c026c262bb6592292e7712742c9b17c581b79e27
+
+### Required fixes
+
+- [x] scripts/drive-end.py:17 - (text) Replace header lines 17-18 with exactly:
+  "  notify   yes | no: whether the owner is needed (ended with stop or cap, or with wait, drained,
+             nochange, or none while `new` is not `-`; interrupted; running with class `pause`)"
+- [x] tests/acceptance/test_drive_end.py:92 - Redo the mutation record at the final tip: one row per item `mutation-items.sh origin/main` prints, in both `test_drive_end.py` and `test_drive_loop.py`. Each row gives the item's `file:line` and the exact `file:line` of the assertion that fails (for example `:137`, not `:136`). Cover every class-table, `test_no_new_items`, usage, and key-order row, and add one claim row per claim in each test name (the list is in Blocking finding 2 of the review report). Delete any assertion that no break can fail.
