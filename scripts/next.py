@@ -392,8 +392,9 @@ def movers(s):
     free = s.free.strip()
     slots = free == "none" or (free.isdigit() and int(free) > 0)
     found = []
-    if answered(s):
-        found.append("answered " + ", ".join(sorted(answered(s), key=lambda q: (len(q), q))))
+    done = answered(s)
+    if done:
+        found.append("answered " + ", ".join(sorted(done, key=lambda q: (len(q), q))))
     if s.open_prs:
         found.append("open PRs")
     if s.untagged and slots:
