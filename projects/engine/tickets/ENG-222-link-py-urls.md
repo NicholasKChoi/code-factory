@@ -95,3 +95,11 @@ Source: reports/ENG-222-review-6.md; passed tips: none; bounced tip: 6d8fec1
 - [x] tests/acceptance/test_link.py:294 - Merge the four preview tests at `:294`, `:304`, `:313`, and `:320` (and optionally `:285`, keeping its `sha=` assertion) into one named-row table, `test_preview_picks_the_newest_qualifying_deployment`, with rows `(name, deployments, expected_url)` looped with `self.subTest(name)`, as in the `test_lock.py:210-246` table.
 - [x] tests/acceptance/test_link.py:56 - After the two fixes above, re-run the breaks and write the mutation record as one row per `mutation-items.sh` item, with the item `file:line`, the break, and the failing `file:line`, plus one claim row per test-name claim. These have no failing break of their own today: `:56` (a stderr line printed on success), `:105` (preview skips `positive_int` at `link.py:289`), the missing-REPO.md claim at `:120` (record a break or delete it), `:214` (`state_path` rejects absolute paths), and `:331`/`:335` (drop the `!= "success"` test at `link.py:268`; an unguarded first status or deployment for `[]`).
 
+
+## Rework 2 - 2026-12-14 (review)
+
+Source: reports/ENG-222-review-8.md; passed tips: none; bounced tip: 0ca8f2675ed60bdf9d864aab37ef63a5ffa8092d
+
+### Required fixes
+
+- [x] tests/acceptance/test_link.py:218 - Add mutation-record rows for item `:218` and for the "relative" and "pushed tip" claims of `test_relative_and_absolute_paths_link_the_pushed_tip`. For "pushed tip", pass `branch` instead of `sha` to `blob_url` for state at `link.py:209`; the URL then has `/blob/code-factory-state/` and fails `:218`. For "relative", resolve a relative `raw` against `os.getcwd()` instead of `root` at `link.py:218`; that exits 3 and fails `:218` through `:55`. Each row gives the item `file:line`, the break, and the failing line.
