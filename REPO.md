@@ -22,7 +22,7 @@ commands:
   lint: "for f in scripts/*.sh migrations/*.sh; do bash -n \"$f\" || exit 1; done && python3 -m py_compile bot/*.py scripts/*.py tests/acceptance/*.py && if command -v shellcheck >/dev/null 2>&1; then shellcheck -S warning scripts/*.sh migrations/*.sh; else echo \"shellcheck not found; skipped\"; fi && python3 -m unittest discover -s tests/acceptance -p test_allow_coverage.py && bash scripts/migration-check.sh"
   unit: "python3 -m unittest discover -s bot/tests"   # CI installs discord.py (bot/requirements.txt) so its tests run there; a local run without it skips them
   codegen: ""                     # e.g. make generate; followed by `git diff --exit-code`
-  acceptance: "python3 -m unittest discover -s tests/acceptance"   # acceptance-test harness run command (integration suite, e2e, ...)
+  acceptance: "python3 -m unittest discover -s tests/acceptance"   # acceptance-test harness run command (integration suite, e2e, ...); hypothesis (tests/acceptance/requirements.txt) is absent in a fresh sandbox: the next property tests skip locally, run in CI
   acceptanceSetup: ""             # one-time env setup the harness needs (exports, asset downloads)
   preview: ""                     # serves the app for review's UI inspection; {port} is substituted,
                                   #   e.g. npm run dev -- --port {port}. Empty: no browser UI
@@ -143,6 +143,7 @@ go through PRs.
 ## Tooling gaps
 
 `discord.py` (bot/requirements.txt) is not installed in a fresh sandbox; the discord bot tests skip without it locally (CI installs it).
+`hypothesis` (tests/acceptance/requirements.txt) is not installed in a fresh sandbox; the `next` property tests skip without it locally and run only in CI, which installs it.
 `shellcheck` may be absent locally; `commands.lint` skips it with a note (install: `pip install shellcheck-py`
 in a venv; the sandbox lacks `python3-venv`).
 
