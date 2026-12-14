@@ -111,26 +111,29 @@ def classify(lines, end):
             return {YIELD: "yield", CAP: "cap", STOP: "stop"}[pattern], m.group(1)
     if m := last_match(NOT_RUN, lines):
         return m.group(1), m.group(2)
-    passes = [line for line in lines if PASS.match(line)]
-    if passes and (m := CHANGED.search(passes[-1])) and m.group(1) == "no":
-        return "nochange", ""
     others = [line for line in lines if not PASS.match(line)]
     if end == "running" and others and (m := PAUSE.match(others[-1])):
         return "pause", m.group(1)
+    passes = [line for line in lines if PASS.match(line)]
+    if passes and (m := CHANGED.search(passes[-1])) and m.group(1) == "no":
+        return "nochange", ""
     return "none", ""
 
 
 def new_items(lines, board_arg):
     mark = next((m for line in lines if (m := MARK.match(line))), None)
-    if mark is None or mark.group(1) is None:
+    usable = mark is not None and mark.group(1) is not None
+    path = board_arg or (mark.group(2) if usable else None)
+    if path is None:
         return []
-    path = board_arg or mark.group(2)
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
             text = f.read()
     except OSError as e:
         if board_arg:
             raise DriveEndError(f"cannot read board {path}: {e.strerror or e}")
+        return []
+    if not usable:
         return []
     first = int(mark.group(1))
     items = [i for i in boardlib.parse(text).items

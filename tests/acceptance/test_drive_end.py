@@ -126,7 +126,9 @@ class ClassifyTest(DriveEndCase):
             ("none", [PASS_YES, *ENDED], "none", "-"),
             ("empty log body", [*ENDED], "none", "-"),
             ("wait with no reason", ["10:09 pass 2 not run: next.sh pick wait ()", *ENDED], "wait", "-"),
-            ("pause", [PASS_YES, PAUSE, "10:30 pass 1: ok changed=yes total=0.2 s"], "pause", PAUSE[6:]),
+            ("pause in the loop's own shape", [PASS_NO, PAUSE], "pause", PAUSE[6:]),
+            ("pause then passes", [PASS_YES, PAUSE, "10:30 pass 1: ok changed=yes total=0.2 s"], "pause",
+             PAUSE[6:]),
         ]
         for name, lines, cls, reason in rows:
             with self.subTest(name):
@@ -152,6 +154,16 @@ class ClassifyTest(DriveEndCase):
         self.assertEqual(later["class"], "none")
         stale = self.fields(self.log(lines, age=500))
         self.assertEqual((stale["end"], stale["class"]), ("interrupted", "none"))
+
+    def test_a_limited_pass_that_changed_nothing_is_a_pause_while_running(self):
+        lines = [PASS_NO, "10:02 cap: something", PAUSE]
+        running = self.fields(self.log(lines))
+        self.assertEqual((running["end"], running["class"], running["notify"]), ("running", "pause", "yes"))
+        self.assertEqual(running["reason"], PAUSE[6:])
+        after = self.fields(self.log([*lines, "10:30 pass 2: ok changed=no total=0.2 s"]))
+        self.assertEqual(after["class"], "pause")
+        ended = self.fields(self.log([*lines, *ENDED]))
+        self.assertEqual((ended["end"], ended["class"]), ("ended", "nochange"))
 
     def test_counts_and_cost(self):
         lines = [PASS_YES, "10:02 pass 2 hit the usage limit; paused until 11:00", WAIT,
@@ -235,6 +247,15 @@ class NewItemsTest(DriveEndCase):
         self.assertEqual(done.returncode, 1)
         self.assertTrue(done.stderr.startswith("drive-end.py: cannot read board "), done.stderr)
         self.assertIn("missing.md", done.stderr)
+
+    def test_unreadable_board_argument_exits_1_without_a_usable_mark(self):
+        missing = os.path.join(self.s.root, "missing.md")
+        for name, log in (("no mark", self.log([*ENDED], mark=False)),
+                          ("board: none", self.log(["10:00 board: none", *ENDED], mark=False))):
+            with self.subTest(name):
+                done = self.classify(log, missing)
+                self.assertEqual(done.returncode, 1, done.stdout)
+                self.assertTrue(done.stderr.startswith("drive-end.py: cannot read board "), done.stderr)
 
     def test_the_board_is_never_written(self):
         before = self.digest()
