@@ -15,7 +15,7 @@ Usage: drive-end.py classify <drive log> [<QUESTIONS.md>]
            neither); `-` when none, when the log has no mark or `board: none`, or when the mark's
            board cannot be read. The board is <QUESTIONS.md> when given, else the mark's path.
   notify   yes | no: whether the owner is needed (ended with stop or cap, or with wait, drained,
-           nochange, or none while `new` is not `-`; interrupted; running with a pause line)
+           nochange, or none while `new` is not `-`; interrupted; running with class `pause`)
   pauses   count of `paused until` lines
 
 `end` is `ended` when a line is `HH:MM ended`; else `interrupted` when no live manager lock of the
