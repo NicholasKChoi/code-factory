@@ -202,8 +202,8 @@ class EndTest(DriveEndCase):
 
     def test_lock_is_not_called_for_an_ended_or_fresh_log(self):
         self.broken_flock()
-        self.assertEqual(self.fields(self.log([*ENDED], age=500))["end"], "ended")
-        self.assertEqual(self.fields(self.log([PASS_YES]))["end"], "running")
+        self.assertEqual(self.classify(self.log([*ENDED], age=500)).stdout.splitlines()[:1], ["end: ended"])
+        self.assertEqual(self.classify(self.log([PASS_YES])).stdout.splitlines()[:1], ["end: running"])
 
 
 class NewItemsTest(DriveEndCase):

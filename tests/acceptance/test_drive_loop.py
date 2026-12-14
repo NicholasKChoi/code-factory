@@ -323,8 +323,10 @@ class DriveLoopTest(unittest.TestCase):
                 s = Scratch()
                 self.addCleanup(s.cleanup)
                 setup(s)
-                code, lines, _ = self.drive(s, [UNCHANGED])
-                self.assertEqual(code, 0)
+                done = self.start(s, [UNCHANGED])
+                self.assertEqual(done.returncode, 0, done.stderr)
+                with open(done.stdout.strip().splitlines()[-1]) as f:
+                    lines = f.read().splitlines()
                 self.assertRegex(lines[0], r"^\d\d:\d\d board: none$")
                 self.assertTrue(lines[-1].endswith(" ended"), lines)
 
