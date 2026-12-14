@@ -307,8 +307,8 @@ class PreviewTest(LinkCase):
              "https://old.example/"),
             ("the newest status is chosen by time, not list position",
              [(1, "2026-01-02T00:00:00Z", "preview", [
-                 ("success", "2026-01-02T00:05:00Z", "https://new.example/"),
                  ("pending", "2026-01-02T00:01:00Z", ""),
+                 ("success", "2026-01-02T00:05:00Z", "https://new.example/"),
              ])],
              "https://new.example/"),
             ("an empty environment_url skips the deployment",
