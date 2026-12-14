@@ -75,7 +75,8 @@ def write_state(root, m):
 
 
 def oracle(m):
-    """(forced pick exists, an earlier rule fires, record blocked, something can move) from m."""
+    """(forced pick exists, the pick of an earlier rule that fires or None, record blocked,
+    something can move) from m."""
     states = {"Q%d" % n: state for n, (_, _, state) in enumerate(m["items"], 1)}
     live = m["step"] in STAGES
     handoff = any(kind == "handoff" and state != "answered" and blocks.replace(",", " ").split()[0] == MID
@@ -87,7 +88,7 @@ def oracle(m):
     respecced = any(ms == "none" and st_ == "needs_spec" and rep == "respecced" for ms, st_, rep in m["rows"])
     forced = tagged or respecced
     debug = "(debug) x" in m["backlog"]
-    earlier = debug or (live and not blocked)
+    earlier = "milestone %s" % MID if live and not blocked else "debug item" if debug else None
     open_count = sum(1 for _, _, state in m["items"] if state == "open")
     slot = not m["cap"] or m["cap"] - open_count > 0
     firing = m["risk"] == "high" and any(ms == "none" and st_ in ("in_review", "awaiting_merge")
@@ -145,11 +146,13 @@ if given is not None:
     class NextPropertyTest(unittest.TestCase):
         @PROPERTY
         @given(models())
-        def test_forced_pick_runs_when_no_earlier_rule_fires(self, m):
+        def test_forced_pick_runs_unless_an_earlier_rule_fires(self, m):
             forced, earlier, _, _ = oracle(m)
-            if forced and not earlier:
+            if forced:
                 got = pick(m)
-                self.assertEqual((got["pick"], got["forced"]), ("run", "yes"), (m, got))
+                self.assertEqual(got["pick"], earlier or "run", (m, got))
+                unforced = earlier is not None and earlier != "debug item"
+                self.assertEqual(got["forced"], "no" if unforced else "yes", (m, got))
 
         @PROPERTY
         @given(models())
@@ -164,11 +167,11 @@ else:
                 self.fail(MISSING + " (CI=true, so a missing package fails instead of skipping)")
             self.skipTest(MISSING)
 
-        def test_forced_pick_runs_when_no_earlier_rule_fires(self):
-            pass
+        def test_forced_pick_runs_unless_an_earlier_rule_fires(self):
+            self.fail("setUp skips or fails before a test body runs")
 
         def test_wait_exactly_when_blocked_and_nothing_moves(self):
-            pass
+            self.fail("setUp skips or fails before a test body runs")
 
 
 if __name__ == "__main__":

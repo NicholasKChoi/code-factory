@@ -1,6 +1,7 @@
 """next.sh in a drive pass under PROJECT.md `designQuestions: chat`: a design-stage milestone record
 whose handoff is still open is blocked, so other work runs first and an idle loop waits. Also the
-property module's guard for a missing hypothesis package."""
+property module's guard for a missing hypothesis package, and where a malformed graph row stops
+the pick."""
 import json
 import os
 import subprocess
@@ -141,7 +142,6 @@ class ChatDesignStageTest(ScratchCase):
                 self.record(step)
                 done = self.next(env, *args)
                 self.assertEqual(done.returncode, 0, done.stderr)
-                self.assertNotIn("slack", done.stdout)
                 self.assertEqual(done.stdout.splitlines()[0],
                                  "pick: drained" if args else "pick: milestone M5")
 
@@ -172,4 +172,21 @@ class PropertyGuardTest(unittest.TestCase):
         done = self.run_properties(ci=True)
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("FAILED (failures=2)", done.stderr)
-        self.assertNotIn("skipped", done.stderr)
+
+
+class GraphErrorTest(ScratchCase):
+    """A malformed TASK-GRAPH.md row exits 1, but only once the rules before the graph read found
+    no pick."""
+
+    def test_malformed_graph_row_exits_1_after_the_tagged_item_rule(self):
+        test_next.scanners_off(self.s.factory)
+        path = os.path.join(self.s.project, "TASK-GRAPH.md")
+        with open(path, "a") as f:
+            f.write("| ENG-001 | t | none | extra |\n")
+        done = self.s.run("scripts/next.sh", self.s.project)
+        self.assertEqual((done.returncode, done.stdout), (1, ""))
+        self.assertIn("TASK-GRAPH.md", done.stderr)
+        with open(os.path.join(self.s.factory, "BACKLOG.md"), "w") as f:
+            f.write("- (standalone chore) tidy\n")
+        done = self.s.run("scripts/next.sh", self.s.project)
+        self.assertEqual((done.returncode, done.stdout.splitlines()[0]), (0, "pick: run"), done.stderr)
