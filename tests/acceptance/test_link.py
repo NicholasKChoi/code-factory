@@ -201,6 +201,7 @@ class CodeTest(LinkCase):
         self.assertEqual(self.ok("code", "my dir/a#b.txt"), base + "my%20dir/a%23b.txt")
         self.assertEqual(self.ok("code", "my dir/a#b.txt#L1"), base + "my%20dir/a%23b.txt#L1")
         self.assertEqual(self.ok("code", "n#L1b.txt"), base + "n%23L1b.txt")
+        self.assertEqual(self.ok("code", "n#L1b.txt#L1"), base + "n%23L1b.txt#L1")
 
     def test_failed_fetch_uses_the_last_fetched_ref_or_exits_3(self):
         self.push_code("a.txt", "one\n")
@@ -311,6 +312,19 @@ class PreviewTest(LinkCase):
                  ("success", "2026-01-02T00:05:00Z", "https://new.example/"),
              ])],
              "https://new.example/"),
+            ("the newest of three statuses wins wherever it sits in the list",
+             [(1, "2026-01-02T00:00:00Z", "preview", [
+                 ("pending", "2026-01-02T00:01:00Z", ""),
+                 ("success", "2026-01-02T00:05:00Z", "https://new.example/"),
+                 ("failure", "2026-01-02T00:03:00Z", ""),
+             ])],
+             "https://new.example/"),
+            ("an older success with a url does not rescue a newer failure",
+             [(1, "2026-01-02T00:00:00Z", "preview", [
+                 ("failure", "2026-01-02T00:05:00Z", "https://failed.example/"),
+                 ("success", "2026-01-02T00:01:00Z", "https://stale.example/"),
+             ])],
+             None),
             ("an empty environment_url skips the deployment",
              [old, (2, "2026-01-02T00:00:00Z", "preview", [("success", "2026-01-02T00:01:00Z", "")])],
              "https://old.example/"),
@@ -322,7 +336,10 @@ class PreviewTest(LinkCase):
         for name, deployments, expected_url in rows:
             with self.subTest(name):
                 self.stage(deployments)
-                self.assertEqual(self.ok("preview", "9"), expected_url)
+                if expected_url is None:
+                    self.no_url("preview", "9")
+                else:
+                    self.assertEqual(self.ok("preview", "9"), expected_url)
 
     def test_no_qualifying_deployment_exits_3(self):
         for statuses in ([("failure", "2026-01-01T00:01:00Z", "https://x.example/")],
