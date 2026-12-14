@@ -120,6 +120,7 @@ class ClassifyTest(DriveEndCase):
             ("stop", [PASS_YES, STOPPED, *ENDED], "stop", STOPPED[6:]),
             ("cap is not stop", [PASS_YES, CAP, *ENDED], "cap", CAP[6:]),
             ("yield is not stop", [YIELD, *ENDED], "yield", YIELD[6:]),
+            ("yield beats cap", [CAP, YIELD, *ENDED], "yield", YIELD[6:]),
             ("wait", [WAIT, *ENDED], "wait", "every ticket waits on an answer"),
             ("drained", [DRAINED, *ENDED], "drained", "nothing low risk left"),
             ("nochange", [PASS_NO, *ENDED], "nochange", "-"),
@@ -248,6 +249,10 @@ class NewItemsTest(DriveEndCase):
         self.assertTrue(done.stderr.startswith("drive-end.py: cannot read board "), done.stderr)
         self.assertIn("missing.md", done.stderr)
 
+    def test_readable_board_argument_gives_no_new_items_without_a_usable_mark(self):
+        for log in (self.log([*ENDED], mark=False), self.log(["10:00 board: none", *ENDED], mark=False)):
+            self.assertEqual(self.fields(log, self.board)["new"], "-")
+
     def test_unreadable_board_argument_exits_1_without_a_usable_mark(self):
         missing = os.path.join(self.s.root, "missing.md")
         for name, log in (("no mark", self.log([*ENDED], mark=False)),
@@ -286,10 +291,12 @@ class NotifyTest(DriveEndCase):
                     self.assertEqual(got["notify"], "yes" if expect[cls][has_new] else "no")
 
     def test_interrupted_notifies_whatever_the_log_holds(self):
+        empty = os.path.join(self.s.root, "empty.md")
+        self.write(empty, "next: Q2\n")
         for lines in ([PASS_YES], [PASS_NO], [YIELD]):
             with self.subTest(lines):
-                got = self.fields(self.log(lines, age=500))
-                self.assertEqual((got["end"], got["notify"]), ("interrupted", "yes"))
+                got = self.fields(self.log(lines, age=500), empty)
+                self.assertEqual((got["end"], got["new"], got["notify"]), ("interrupted", "-", "yes"))
 
     def test_running_notifies_only_for_a_pause(self):
         paused = self.fields(self.log([PASS_YES, PAUSE]))
