@@ -83,3 +83,15 @@ none
 - Underspecified: the `#L` line check said "at most the file's line count" without how a final newline or an empty file counts, and the executable bit was left to review though a test can read it.
 - Changed: Scope states the line-count rule (blob-view numbering, final `\n` opens no line, empty file has no valid line); the `code` and `state` criteria name the last-line, one-past, no-final-newline, and empty-file cases; the executable criterion is a test on `os.access`; Unverified assumptions add the host's line numbering.
 - No branch work exists yet; nothing to keep or discard.
+
+## Rework 1 - 2026-12-13 (review)
+
+Source: reports/ENG-222-review-6.md; passed tips: none; bounced tip: 6d8fec1
+
+### Required fixes
+
+
+- [x] tests/acceptance/test_link.py:115 - Push a state file first (`self.push_state("notes/a.md", "a\n")`) and use `("state", "notes/a.md")` in the loop. Before the loop, with REPO.md valid, assert that each of the three legs prints a URL with `self.ok`. Then the state leg fails when `link.py:190` reads host and repo unchecked for `state` (exit 0 with `https:///acme/widgets/...` instead of exit 3 on the `host ""` rows).
+- [x] tests/acceptance/test_link.py:294 - Merge the four preview tests at `:294`, `:304`, `:313`, and `:320` (and optionally `:285`, keeping its `sha=` assertion) into one named-row table, `test_preview_picks_the_newest_qualifying_deployment`, with rows `(name, deployments, expected_url)` looped with `self.subTest(name)`, as in the `test_lock.py:210-246` table.
+- [x] tests/acceptance/test_link.py:56 - After the two fixes above, re-run the breaks and write the mutation record as one row per `mutation-items.sh` item, with the item `file:line`, the break, and the failing `file:line`, plus one claim row per test-name claim. These have no failing break of their own today: `:56` (a stderr line printed on success), `:105` (preview skips `positive_int` at `link.py:289`), the missing-REPO.md claim at `:120` (record a break or delete it), `:214` (`state_path` rejects absolute paths), and `:331`/`:335` (drop the `!= "success"` test at `link.py:268`; an unguarded first status or deployment for `[]`).
+

@@ -48,3 +48,14 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-12-13 (review)
+
+Source: reports/ENG-223-review-4.md; passed tips: none; bounced tip: 104604a
+
+### Required fixes
+
+
+- [ ] bot/tests/test_board.py:186 - Make the links input unsorted with a repeat, e.g. `urls = "https://c.example/3 https://a.example/1 https://c.example/3 https://b.example/2"` and `want = "https://c.example/3 https://a.example/1 https://b.example/2"`, so :193 (add) and :194 (set) fail when bot/board.py:135 is changed to `sorted(set(fields["links"].split()))` (stored `a b c` instead of `c a b`). Run that break and record it as the "first seen order" claim row.
+- [ ] tests/acceptance/test_render_links.py:62 - Complete the mutation record. Add claim rows for the test items test_render_links.py:62, :70, :85, :98, :114 and test_board_links_migration.py:57, :66, :73, :80, :93, :96. Add one row per value of the subTest row at bot/tests/test_board.py:313. Re-record :207 with a break that fails at :207 itself (e.g. bot/board.py:244 not using `check_fields`'s return value). Quote the `mutation-items.sh` hash of the new tip.
+
