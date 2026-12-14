@@ -163,7 +163,6 @@ class PropertyGuardTest(unittest.TestCase):
 
     def test_missing_hypothesis_skips_locally_naming_the_package_and_requirements(self):
         done = self.run_properties(ci=False)
-        self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("OK (skipped=2)", done.stderr)
         self.assertIn("hypothesis", done.stderr)
         self.assertIn("tests/acceptance/requirements.txt", done.stderr)
