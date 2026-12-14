@@ -350,7 +350,9 @@ the rest as stated defaults or proposing a smaller milestone.
 `designQuestions: chat` in `PROJECT.md` (default `board`) keeps a milestone's design conversation
 in the terminal: stages `0 criteria` through `2b design questions` (criteria, design, design
 approval, plan) ask with polls in an interactive `manage milestone <id>`, and a drive stops before
-them with a handoff naming that command. In those stages the session writes the design itself,
+them with a handoff naming that command. While that handoff is open, a drive loop treats the
+milestone as waiting on you: other work is picked first, and when nothing else can move the loop
+ends on `pick: wait`. In those stages the session writes the design itself,
 asking as questions come up, instead of launching the designer agent; the planner is still an agent. Ticket questions (stage 4) and everything else still go to
 the board.
 
@@ -486,8 +488,8 @@ new unit of work it checks its context, and once over the cap it ends cleanly at
 the next pass resumes from the files. A launch hook backs those checkpoints: it denies the launch of
 an agent that starts a new unit of work (implementer, review, and the like) while the context is over
 the cap. Such a pass counts as changed, and two in a row that change
-nothing stop the loop. When `scripts/next.sh` prints `pick: wait` (only your answers
-can move the project), or `pick: drained` in a `--lean` loop, the loop ends before the pass and
+nothing stop the loop. When `scripts/next.sh` prints `pick: wait` (only your answers, or
+the interactive session a design handoff asks for, can move the project), or `pick: drained` in a `--lean` loop, the loop ends before the pass and
 starts no claude session, so an idle start costs nothing. An open standalone or docs PR whose
 auto-merge decline a retry can change (checks still pending, a failed merge, an unmerged PR below,
 or a risk, gate, or stale-body decline after a new push) makes it print `pick: merge` instead, and
@@ -561,6 +563,8 @@ with no Discord.
 claude plugin validate .
 claude --plugin-dir . plugin details code-factory
 python3 -m unittest discover -s bot/tests   # Discord tests run when discord.py is installed
+python3 -m unittest discover -s tests/acceptance   # next.py property tests run when
+                                                   # tests/acceptance/requirements.txt is installed
 ```
 
 Load a working copy into a session with `claude --plugin-dir ~/code-factory`.
