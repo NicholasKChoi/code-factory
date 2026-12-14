@@ -86,7 +86,8 @@ class ChatDesignStageTest(ScratchCase):
             with self.subTest(blocks=blocks, state=state, value=value):
                 self.design_questions(value)
                 self.board(("Q1", "handoff", blocks, state))
-                self.assertEqual(self.pick()["pick"], "wait")
+                done = self.next()
+                self.assertEqual((done.returncode, done.stdout.splitlines()[:1]), (0, ["pick: wait"]), done.stderr)
 
     def test_milestone_pick_stands_when_any_condition_fails(self):
         def env(value):
@@ -126,6 +127,7 @@ class ChatDesignStageTest(ScratchCase):
                 changed = setup()
                 got = self.pick(DRIVE if changed is None else changed)
                 self.assertEqual((got["pick"], got["forced"]), ("milestone M5", "no"), got)
+                self.assertNotIn("handoff", got["why"], "the chat rule fired")
 
     def test_unknown_design_questions_value_fails_only_when_the_rule_reads_it(self):
         self.design_questions("slack")
