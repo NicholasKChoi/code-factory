@@ -1,6 +1,6 @@
 """Reads Auto-merge decline lines from a project's run logs and makes the two decisions on them
-(manage.md, Auto-merge, Decline line). Stdlib only. Imported by merge.sh decline and next.sh, never
-run as a command; each caller puts this directory on sys.path first.
+(manage.md, Auto-merge, Decline line). Stdlib only. Imported by merge.sh decline and next.py, never
+run as a command; merge.sh puts this directory on sys.path first, and next.py runs from it.
 
 latest(project, pr) -> Decline(cls, head) or None
   Reads <project>/reports/run-*.md in name order, lines in file order. A line holding

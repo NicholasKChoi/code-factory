@@ -1123,13 +1123,13 @@ pipeline has any.
    a pass that drains past a `forced: yes` pick has skipped work, and `drive-loop.sh` reruns it.
    Log `pick: <mode> (next.sh: <why>)`. When `why:` names a stale checkpoint milestone record,
    delete `checkpoint.json` `milestone` and commit the state. The rules:
-   - `checkpoint.json` `milestone` is set with a stage `0 criteria` to `4 questions` step:
-     `milestone <id>`, resuming at its stage. When every board item in its `waiting` list is still
-     open, the step cannot move: the rules below pick first, and with none of them matching and
-     nothing else able to move, the script prints `pick: wait`. A firing merge candidate (below) is
-     able to move: the script then prints `pick: merge` with `then: wait`. Take no lock, say the project waits
-     on the owner's answers (naming them), and stop; in a drive this is the Drained end. A `next`
-     that took its `next` lock for an auto-upgrade runs `lock.sh release` first.
+   - `checkpoint.json` `milestone` at a stage `0 criteria` to `4 questions` step: `milestone <id>`,
+     resuming there. It is blocked while every `waiting` board item is open, or, in a drive-loop
+     pass under `designQuestions: chat`, while its stage is before `3 tickets` and its **design**
+     handoff is open: the rules below pick first; with nothing able to move, `pick: wait` (or
+     `merge`, `then: wait`). Take no lock, say the project waits on the owner (naming the items),
+     and stop; in a drive this is the Drained end. A `next` holding its `next` lock for an
+     auto-upgrade runs `lock.sh release` first.
    - A `reports/*-rca.md` has Status `investigating`, or `waiting` on board items now answered:
      `debug <id>`.
    - A `(debug)` item in `BACKLOG.md`: `debug <item>`, for the first one.
@@ -1332,7 +1332,8 @@ intake, terminal picks included), unless the pipeline stage the pick
 would run ends the drive: its `drive` column (Pipelines) says `interactive`, `board` while
 `questionBoard` is false, or `chat` while `PROJECT.md` `designQuestions` is `chat` (milestone stages
 `0 criteria` through `2b design questions`; terminal phase **design**, and Needs you names
-`/code-factory:manage milestone <id>` to run in an interactive session). That gives:
+`/code-factory:manage milestone <id>` to run in an interactive session, its handoff filed with
+`blocks=<milestone id>`). That gives:
 
 | pick | stage | drive |
 |------|-------|-------|
