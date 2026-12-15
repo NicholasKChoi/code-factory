@@ -68,18 +68,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q206
-
-## Q205: Triage: manage.md Mode babysit has no route for a babysitter step-1 stop report
-kind: decision
-blocks: backlog
-options: A) standalone bug | B) standalone chore | C) debug | D) milestone | E) docs | F) drop
-recommendation: A: a dropped return is wrong behavior with a plain cause; Priority: medium
-priority: low
-thread: 1582525633022529677
-answered: 2026-12-15T22:32Z discord
-
-ENG-235 follow-up: a babysitter that stops at step 1 (PR un-drafted or head moved) returns a report the manager has no route for, so it goes nowhere. Defect in commands/manage.md Mode babysit and agents/babysitter.md step 1; evidence reports/ENG-235-review-4.md.
-- Behavior is wrong now (a return is dropped), cause is plain
-
-### Answer
-A) standalone bug
