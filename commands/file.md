@@ -1,13 +1,13 @@
 ---
-description: File a bug, chore, or docs item into a project's BACKLOG.md from this session, tagged and uncommitted, the same as the Discord /bug, /chore, and /docs commands.
-argument-hint: "[<slug>] <bug|chore|docs> <summary>"
+description: File a bug, chore, docs, or feature item into a project's BACKLOG.md from this session, tagged and uncommitted, the same as the Discord /bug, /chore, /docs, and /feature commands.
+argument-hint: "[<slug>] <bug|chore|docs|feature> <summary>"
 ---
 
 # code-factory: file
 
-Arguments: `$ARGUMENTS`. The first word is the project slug unless it is `bug`, `chore`, or `docs`; with
+Arguments: `$ARGUMENTS`. The first word is the project slug unless it is `bug`, `chore`, `docs`, or `feature`; with
 exactly one project under `projects/`, the slug is optional. The next word is the kind (`bug`, `chore`,
-or `docs`); the rest is the summary. With no kind or no summary, show the argument hint and stop.
+`docs`, or `feature`); the rest is the summary. With no kind or no summary, show the argument hint and stop.
 
 All decisions (the duplicate check, the tag, the drive request) belong to `control.py`. This command
 takes no manager lock, starts no manager, commits nothing, and runs neither `drive-loop.sh` nor `gh`.

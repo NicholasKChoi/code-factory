@@ -10,7 +10,7 @@ DISCORD_DELETE_CLOSED_HOURS sets how long a closed thread stays before the bot d
 into the same channel; each thread name starts with the board's project folder name. Thread state
 lives under ~/.local/state/code-factory/ ($XDG_STATE_HOME), outside the repos.
 
-Slash commands /bug, /chore, /docs, /drive, and /status run scripts/control.py on a served project
+Slash commands /bug, /chore, /docs, /feature, /drive, and /status run scripts/control.py on a served project
 (bot/slash.py). The bot starts drive loops: at startup for each project with driveOnAnswer, on an
 answer for such a project, and for each drive request control.py or drive-loop.sh leaves. Every
 REQUEST_CHECK seconds it rewrites its bot.alive heartbeat, which control.py reads to tell whether a

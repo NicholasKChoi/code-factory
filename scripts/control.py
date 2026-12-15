@@ -2,7 +2,7 @@
 """The owner's remote actions on one project, shared by the Discord bot and session commands.
 
 Usage:
-  control.py <PROJECT_DIR> file <bug|chore|docs> <summary words...> [--source Discord|session]
+  control.py <PROJECT_DIR> file <bug|chore|docs|feature> <summary words...> [--source Discord|session]
   control.py <PROJECT_DIR> drive [--source Discord|session]
   control.py <PROJECT_DIR> status
 

@@ -311,7 +311,7 @@ class InputTest(ControlCase):
     def test_usage_errors_exit_2_before_reading_state(self):
         self.opt_in()
         cases = [
-            ("unknown kind", ("file", "feature", "x")),
+            ("unknown kind", ("file", "epic", "x")),
             ("missing summary", ("file", "bug")),
             ("whitespace summary", ("file", "bug", "  ", "\t")),
             ("bad source", ("file", "bug", "x", "--source", "email")),

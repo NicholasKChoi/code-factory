@@ -17,6 +17,7 @@ KINDS = {
     "bug": ("standalone bug", "Something the owner sees is wrong and the cause is plain"),
     "chore": ("standalone chore", "Work that changes no behavior the owner sees"),
     "docs": ("docs", "A doc that is missing or no longer matches the code"),
+    "feature": ("milestone", "New behavior the owner wants; it joins a later milestone"),
 }
 HEADING = "# Backlog\n"
 SOURCES = ("Discord", "session")

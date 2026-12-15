@@ -468,10 +468,10 @@ class SlashTest(unittest.IsolatedAsyncioTestCase):
         await (tree or self.tree).get_command(name).callback(it, **options)
         return events
 
-    def test_the_five_commands_and_their_options(self):
+    def test_the_six_commands_and_their_options(self):
         params = {c.name: [p.name for p in c.parameters] for c in self.tree.get_commands()}
         filing = ["summary", "project"]
-        self.assertEqual(params, {"bug": filing, "chore": filing, "docs": filing,
+        self.assertEqual(params, {"bug": filing, "chore": filing, "docs": filing, "feature": filing,
                                   "drive": ["project"], "status": ["project"]})
 
     async def test_each_command_defers_runs_control_and_follows_up_publicly(self):
@@ -480,6 +480,7 @@ class SlashTest(unittest.IsolatedAsyncioTestCase):
             ("chore", {"summary": "tidy logs", "project": "pay"},
              ["file", "chore", "tidy logs", "--source", "Discord"]),
             ("docs", {"summary": "guide stale"}, ["file", "docs", "guide stale", "--source", "Discord"]),
+            ("feature", {"summary": "dark mode"}, ["file", "feature", "dark mode", "--source", "Discord"]),
             ("drive", {}, ["drive", "--source", "Discord"]),
             ("status", {"project": "pay"}, ["status"]),
         ]

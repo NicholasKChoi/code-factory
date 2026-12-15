@@ -81,7 +81,7 @@ flowchart TD
     RETRO["retro<br/>mine, discuss, apply"]
   end
   subgraph phone["You, on Discord"]
-    SLASH["/bug /chore /docs<br/>/drive /status"]
+    SLASH["/bug /chore /docs /feature<br/>/drive /status"]
     BOARD["board question<br/>tap an option or reply"]
     HAND["handoff item<br/>run a command at a terminal"]
   end
@@ -438,8 +438,8 @@ the board.
    `run` starts it again, and it catches up on replies sent meanwhile.
 
 To file work or start a drive from your phone, use the slash commands in the server, with a
-`project` when the bot serves more than one. `/bug`, `/chore`, or `/docs` with a one-line summary
-adds a tagged `BACKLOG.md` item (`(standalone bug)`, `(standalone chore)`, `(docs)`), and with
+`project` when the bot serves more than one. `/bug`, `/chore`, `/docs`, or `/feature` with a one-line summary
+adds a tagged `BACKLOG.md` item (`(standalone bug)`, `(standalone chore)`, `(docs)`, `(milestone)`), and with
 `driveOnAnswer` also leaves a drive request. `/drive` leaves a drive request whatever
 `driveOnAnswer` says; it is refused while an interactive manager holds the project, and when a
 drive loop already runs, that loop takes one more pass. The bot picks up a drive request within
@@ -452,7 +452,7 @@ drive. Every command runs `scripts/control.py` and posts its reply in the channe
 `DISCORD_OWNER_ID` can use them. A bot installed before these commands existed needs reinstalling
 with `applications.commands`.
 
-From a terminal session, `/code-factory:file [<slug>] <bug|chore|docs> <summary>` adds the same tagged
+From a terminal session, `/code-factory:file [<slug>] <bug|chore|docs|feature> <summary>` adds the same tagged
 `BACKLOG.md` item, and `/code-factory:drive [<slug>]` asks for a drive. Both run `scripts/control.py`
 and commit nothing. `drive` is refused while an interactive manager holds the project. A drive request
 needs the question bot, which reads it and starts the drive. When no bot serves the project yet, the
