@@ -708,7 +708,12 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
   research agent's drafted items as written. A `repro` item (the debug pipeline)
   asks the owner to take a step only they can and send back what they saw; its body is the
   debugger's numbered steps. Each item stands alone on a phone
-  (the template's rules). Skip a question `$B list` already shows open or queued for the same task
+  (the template's rules). Add the report's link: call
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/link.py" state "$FACTORY_DIR" $PROJECT_DIR/reports/<file>.md`
+  (absolute, not the `research=` form) in its own Bash call. On exit 0 append the URL to the drafted
+  `links=`, deduped, last, dropped at the Links rule's limit; on exit 3 file without it (usual: the
+  report is unpushed). Pass `links=` to `$B add`; if that `add` fails, file
+  it once more without `links=` and log an `issue:`. Skip a question `$B list` already shows open or queued for the same task
   or milestone. Log `needs-you: Q<n> <question>`, and name each new `Q<n>` with its question in one
   chat line, so an owner at the terminal can answer there too. When routing an owner answer files a
   follow-up question to the owner, add it with `followup=<id of the answered item>` before you
@@ -1394,11 +1399,10 @@ Fallback), a failed first `state-version.sh` call (Plugin script calls, Denied c
 state), a debug escalation, a cap's retro recommendation, a missing prerequisite, a `normal-shell:`
 or cleanup command. The item names the exact command and where to run it (a terminal in the code repo, or a
 shell outside Claude Code), what waits on it, and what proceeds without it; options
-`A) Done | B) Not now`. An Auto-merge decline is filed only when the session's own run log holds its
+`A) Done | B) Not now`. It carries `links=` (the Links rule): the PR it names (`link.py pr`) and the ticket or report it asks about (`link.py state`), when they exist; a pure command handoff has none. An Auto-merge decline is filed only when the session's own run log holds its
 `not auto-merged:` line (Auto-merge, Decline line), whichever pass of the session logged it; a
 decline listed under Needs you only from a line an earlier session's run log holds is not part of
-"everything under Needs you" here. A decline is filed only at Final summary step 4, so a single-session
-`drive` files a decline its first pass logged at the session's end. Skip one `$B list` already shows
+"everything under Needs you" here. A decline is filed only at Final summary step 4, so a single-session `drive` files one its first pass logged at the end. Skip one `$B list` already shows
 open for the same action. On an answer, or once its condition clears (`stateVersion` is current),
 delete it; for a retro handoff the condition is the exception below.
 

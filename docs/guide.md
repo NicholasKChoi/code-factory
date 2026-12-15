@@ -144,7 +144,7 @@ Paths are from the plugin root. A command or pipeline file is followed by the ag
 | `DISC` | `pipelines/discovery.md`, `agents/discovery.md` | `discovery.sh` (`due`, `base`, `record`, `uncovered`) |
 | `TRI` | `commands/manage.md` (Backlog intake, Triage) | none |
 | `SA` | `pipelines/standalone.md` and `pipelines/docs.md`: `agents/ticket.md` writes the ticket; the manager then runs `ticket-deps.py`, which adds to its `Depends on` every row not `integrated`, `superseded`, or `discarded` (ticket Scope, or the open PR's files) that shares a file with it, except `REPO.md` `hubFiles`, whose conflicts are left to the rebase agent; the row's `dependsOn` is that field | `ticket-lint.py`, `ticket-deps.py`, `checkout.sh`, `gh pr view` (read-only) |
-| `DBG` | `pipelines/debug.md`, `agents/debugger.md` | `checkout.sh`, `push.sh` |
+| `DBG` | `pipelines/debug.md`, `agents/debugger.md` | `checkout.sh`, `push.sh`, `link.py` |
 | `MS` | `pipelines/milestone.md`: `agents/designer.md`, `agents/planner.md`, `agents/ticket.md` | `ticket-lint.py`, `checkout.sh` |
 | `GATES` | `agents/spec-gate.md`, `agents/implementer.md` (`agents/docs.md` for a Docs ticket), `agents/review.md`, `agents/acceptance-test.md` | `checkout.sh`, `ticket-lint.py` and `code-repo.sh` (spec-gate), `tree-record.sh` (implementer and acceptance-test: prints the work tree's uncommitted status and a content hash, taken before and after a mutation check so the two compare), `mutation-items.sh` (implementer and review: prints an `at <sha> <hash>` line (the hash covers the final state of the test files that differ from the base, so a record is stale when it differs), then one `file:line kind text` line per test, table row, or assertion a work tree adds or changes against a base, which the implementer's mutation record matches row for row), `verdict.py` (each gate agent's check of its report's verdict block before it returns), `run.sh` and `serve.sh` (below) |
 | `BATCH` | the `/simplify` skill, `agents/suite.md`, `agents/tech-lead.md` (`commands/manage.md`, Batch gate) | `batch-risk.sh`, `simplify-proof.sh`, `checkout.sh`, `graph.sh`, `verdict.py` (suite's and tech-lead's verdict block check) |
@@ -160,7 +160,7 @@ suite gates call it instead of chaining setup themselves. `serve.sh` starts, che
 server for review's UI inspection (`agents/review.md`). The research agent, which drafts items for
 every box that asks the owner, calls `decided.sh <PROJECT_DIR> <id>...`: it prints the project's
 `PROJECT.md` Decisions, the `## Defaults` of the ticket's or milestone's design, and answered board
-items that block those ids, and the agent picks up to 3 for the item.
+items that block those ids, and the agent picks up to 3 for the item. It also calls `link.py` (`pr`, `preview`, `code`, `state`) to build the links its drafted item carries; the debugger calls `link.py state` for its repro item, and the manager calls it for the research report at filing and for a handoff's PR and ticket.
 
 The bot's modules, all under `bot/`:
 
@@ -299,7 +299,7 @@ first, except in a drive loop, which runs them once at its start and whose passe
 | rebase | finishes a stack rebase that `scripts/rebase.sh` stopped (a conflict or a base mismatch) or could not run, resolves a mechanical base-behind conflict of a standalone or docs PR (and merges the base into a branch that already holds such a merge), and repairs PR bases, footers, or native stack links |
 | retro | history mining and improvement proposals |
 | discovery | one scheduled scanner (docs, standalone, or milestone) proposing backlog items with evidence |
-| research | options and a recommendation for one owner question, at the `REPO.md` `questionResearch` depth; a drafted board item also carries up to 3 `Decided so far` lines, the owner's earlier decisions on the same ticket or milestone, picked from the output of `decided.sh` |
+| research | options and a recommendation for one owner question, at the `REPO.md` `questionResearch` depth; a drafted board item also carries tappable links (PR, preview, code lines, ticket or design) and up to 3 `Decided so far` lines, the owner's earlier decisions on the same ticket or milestone, picked from the output of `decided.sh` |
 | debugger | one pass of `debug` on a bug with an unknown cause: hypotheses, failing tests, diagnostic `debug/<id>` preview branches, owner repro steps via the board |
 
 ### Manager locks and the footer label
@@ -338,7 +338,7 @@ answer typed in the terminal, or written into `QUESTIONS.md` by hand, counts too
 in the item's thread and archives the thread, so your phone stops showing it as open. Tap an option or
 reply in the thread; the next manager pass applies the answer. An item carries up to 3
 `Decided so far` lines: what you already decided about the same ticket or milestone, so you are not
-asked to settle it twice or against yourself.
+asked to settle it twice or against yourself. An item can also carry up to 5 tappable links (the pull request, its preview, code lines, the ticket or report it concerns); the research report's link is usually absent until the state is pushed.
 
 `maxOpenQuestions` in `PROJECT.md` (default 5) caps how many items are open at once. Past it,
 `board.py` stores a new question as queued and the bot posts it only when you answer or the manager
