@@ -166,6 +166,39 @@ class SpecLintTest(ScratchCase):
     def test_review_only_needs_spec(self):
         self.assertNotIn("review-only", self.lint(criteria="- [ ] checked by review", spec=False)[1])
 
+    def test_structure_claim_warns_once_per_criterion_for_each_family(self):
+        for text in ("a test fails if the folding is not shared with `normalizeName`",
+                     "the helper is shared with `f`", "the parsers are shared between both",
+                     "the folding is not shared",
+                     "`a` shares the same helper with `f`", "`a` shares the logic of `f`",
+                     "The component imports no server-only module; the type check and lint pass",
+                     "the module does not import `b`", "the module doesn't import `b`",
+                     "the modules do not import `b`", "the modules don't import `b`",
+                     "the module never imports `b`", "it goes through a private helper",
+                     "it goes through a shared helper", "It IS NOT SHARED WITH `f` and is shared with `g`"):
+            with self.subTest(text=text):
+                code, out = self.lint(criteria=f"- [ ] a test covers it\n- [ ] {text}")
+                self.assertEqual(code, 0)
+                self.assertEqual(out.count("warning: structure-claim"), 1, out)
+                self.assertIn(f"T-001-title.md:{self.criterion_line(text)}: warning: structure-claim", out)
+
+    def test_structure_claim_ignores_observable_behavior_and_data_sharing(self):
+        for text in ("the outputs of `f` and `g` agree on a table of inputs",
+                     "a module loads while a forbidden import throws",
+                     "a sibling ticket that shares a file with the linted ticket",
+                     "it shares a file with the linted ticket",
+                     "the two tickets share the same file"):
+            with self.subTest(text=text):
+                self.assertNotIn("structure-claim", self.lint(criteria=f"- [ ] {text}")[1])
+
+    def test_structure_claim_message_gives_the_advice(self):
+        out = self.lint(criteria="- [ ] the helper is shared with `f`")[1]
+        self.assertIn("describes how code is organized", out)
+        self.assertIn("keep the structure in Scope and state what a test observes", out)
+
+    def test_structure_claim_needs_spec(self):
+        self.assertNotIn("structure-claim", self.lint(criteria="- [ ] the helper is shared with `f`", spec=False)[1])
+
     def test_open_question_warns(self):
         code, out = self.lint(questions="- owner: which default?")
         self.assertEqual(code, 0)
