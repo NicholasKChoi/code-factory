@@ -72,3 +72,4 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-229 | Lint structure-claim warning | none | none | | standard | | | eng-229-lint-structure-claim-warning | fd496d897c46e3589fae598d1720f53598d1bab7 | in_review | 1 | 317 | tickets/ENG-229-lint-structure-claim-warning.md |
 | ENG-230 | Load budget ratchet for manage.md | none | none | | low | | | eng-230-load-budget-ratchet | 4a46b72c9ec9b66229a35fb436b41e4bfd6838a4 | integrated | | 311 | tickets/ENG-230-load-budget-ratchet.md |
 | ENG-231 | next.py: wait on a chat-mode design handoff | none | none | | high | | | eng-231-next-py-chat-design-wait | f6fc3155ac3f4eb4844f981cd1f8261a3b6ebc82 | integrated | | 312 | tickets/ENG-231-next-py-chat-design-wait.md |
+| ENG-232 | Trim commands/manage.md under its load budget | none | none | | standard | | | eng-232-trim-manage-md-under-limit | | ready | | | tickets/ENG-232-trim-manage-md-under-limit.md |
