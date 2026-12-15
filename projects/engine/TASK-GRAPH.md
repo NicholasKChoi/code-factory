@@ -67,7 +67,7 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-222 | link.py builds PR, preview, code, and state-file URLs | M5 | M5.2 | | standard | | | eng-222-link-py-urls | 182373ea89b26a7d645798af5f703715ba1bff08 | integrated | 2 | 315 | tickets/ENG-222-link-py-urls.md |
 | ENG-225 | Drive logs mark the board; drive-end.py classify reads a log's end | M5 | M5.1 | | standard | | | eng-225-drive-end-classify | 5fb56d9b50b562d5c1cac93724787bd26c7c9c8c | in_review | 1 | 316 | tickets/ENG-225-drive-end-classify.md |
 | ENG-227 | The prompt footer shows a stopped drive and open board items instead of idle | M5 | M5.3 | | standard | ENG-225 | | | | spec_ready | | | tickets/ENG-227-footer-waiting.md |
-| ENG-224 | Filers put links on research, handoff, and repro items | M5 | M5.2 | | standard | ENG-222,ENG-223 | | | | ready | | | tickets/ENG-224-filers-add-links.md |
+| ENG-224 | Filers put links on research, handoff, and repro items | M5 | M5.2 | | standard | ENG-222,ENG-223 | | eng-224-filers-add-links | 551784b154414418159c07c880856e6f0b5cf047 | rework | | | tickets/ENG-224-filers-add-links.md |
 | ENG-226 | The bot posts a drive's end to the owner on Discord | M5 | M5.1 | | high | ENG-225,ENG-223 | | | | spec_ready | | | tickets/ENG-226-bot-drive-end-post.md |
 | ENG-229 | Lint structure-claim warning | none | none | | standard | | | eng-229-lint-structure-claim-warning | fd496d897c46e3589fae598d1720f53598d1bab7 | in_review | 1 | 317 | tickets/ENG-229-lint-structure-claim-warning.md |
 | ENG-230 | Load budget ratchet for manage.md | none | none | | low | | | eng-230-load-budget-ratchet | 4a46b72c9ec9b66229a35fb436b41e4bfd6838a4 | integrated | | 311 | tickets/ENG-230-load-budget-ratchet.md |
@@ -75,7 +75,7 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-232 | Trim commands/manage.md under its load budget | none | none | | standard | | | eng-232-trim-manage-md-under-limit | d18001ed5c7892554d0760978ce0419104edc663 | integrated | | 318 | tickets/ENG-232-trim-manage-md-under-limit.md |
 | ENG-233 | Document the manage.md load budget | none | none | | low | ENG-228,ENG-223,ENG-225,ENG-227,ENG-224,ENG-226 | | | | spec_ready | | | tickets/ENG-233-document-manage-load-budget.md |
 | ENG-234 | Merge retry covers milestone PRs | none | none | | high | | | | | needs_spec | | | tickets/ENG-234-merge-retry-milestone-prs.md |
-| ENG-235 | Babysitter does not stop on a draft PR | none | none | | standard | | | | | spec_ready | | | tickets/ENG-235-babysitter-draft-pr-not-misread.md |
+| ENG-235 | Babysitter does not stop on a draft PR | none | none | | standard | | | eng-235-babysitter-draft-pr-not-misread | bb702e7f97cdb51b8a25eee4b48ded3e78377a56 | reviewed | | | tickets/ENG-235-babysitter-draft-pr-not-misread.md |
 | ENG-236 | Refresh checks-failed PRs after the base moves | none | none | | high | ENG-234 | | | | needs_spec | | | tickets/ENG-236-refresh-checks-failed-prs-after-base-moves.md |
 | ENG-237 | Rebase conflicting milestone PRs | none | none | | high | ENG-234,ENG-236,ENG-224,ENG-225,ENG-226,ENG-227,ENG-228,ENG-233 | | | | spec_ready | | | tickets/ENG-237-rebase-conflicting-milestone-prs.md |
-| ENG-238 | manage.md size limit leaves headroom | none | none | | low | ENG-233,ENG-234,ENG-236,ENG-237 | | | | draft | | | tickets/ENG-238-manage-limit-headroom.md |
+| ENG-238 | manage.md size limit leaves headroom | none | none | | low | ENG-233,ENG-234,ENG-236,ENG-237 | | | | spec_ready | | | tickets/ENG-238-manage-limit-headroom.md |

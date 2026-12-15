@@ -68,3 +68,12 @@ none
 - Underspecified: the `state` path form (the `PROJECT_DIR`-relative `research=` path would resolve against `FACTORY_DIR` and exit 3 silently), and Filing and criterion 4 restated the 5-link limit that criterion 2 keeps in the template alone.
 - Changed: Scope and criteria 2, 4, 6 name an absolute or `FACTORY_DIR`-relative `state` path and drop the number 5 outside the template; the Debug branch URL token is named.
 - No branch work exists to preserve.
+
+## Rework 1 - 2026-12-15 (review, text)
+
+Source: reports/ENG-224-review-6.md; bounced tip: 551784b154414418159c07c880856e6f0b5cf047
+
+### Required fixes
+
+- [ ] templates/QUESTIONS.md:48 - (text) replace "which resolves against `FACTORY_DIR`, is absent there, and exits 3 silently." with "which resolves against `FACTORY_DIR`, is absent there, and exits 3 like any missing file, so the mistake looks like an ordinary leave-out."
+- [ ] docs/guide.md:341 - (text) replace "the research report's link is usually absent until the state is pushed." with "the research report's link is usually absent, because the manager files the item before the state is pushed and does not add the link later."
