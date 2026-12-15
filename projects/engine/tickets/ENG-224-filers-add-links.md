@@ -75,5 +75,5 @@ Source: reports/ENG-224-review-6.md; bounced tip: 551784b154414418159c07c880856e
 
 ### Required fixes
 
-- [ ] templates/QUESTIONS.md:48 - (text) replace "which resolves against `FACTORY_DIR`, is absent there, and exits 3 silently." with "which resolves against `FACTORY_DIR`, is absent there, and exits 3 like any missing file, so the mistake looks like an ordinary leave-out."
-- [ ] docs/guide.md:341 - (text) replace "the research report's link is usually absent until the state is pushed." with "the research report's link is usually absent, because the manager files the item before the state is pushed and does not add the link later."
+- [x] templates/QUESTIONS.md:48 - (text) replace "which resolves against `FACTORY_DIR`, is absent there, and exits 3 silently." with "which resolves against `FACTORY_DIR`, is absent there, and exits 3 like any missing file, so the mistake looks like an ordinary leave-out."
+- [x] docs/guide.md:341 - (text) replace "the research report's link is usually absent until the state is pushed." with "the research report's link is usually absent, because the manager files the item before the state is pushed and does not add the link later."
