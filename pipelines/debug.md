@@ -34,7 +34,7 @@ answered, and otherwise `debug <item>` for the first `(debug)` item.
      path into the RCA's `Ticket` line. A failed remove is deferred cleanup (manage.md Checkouts).
      Log `debug: <id> confirmed -> <ticket>`, then spec-gate as usual.
    - **NEXT**: run another pass.
-   - **WAITING**: file the drafted question (`$B add ... kind=repro blocks=<id>`), write its `Q<n>`
+   - **WAITING**: file the drafted question (`$B add ... kind=repro blocks=<id>`, passing its drafted `links=`; the Filing retry without `links=` applies), write its `Q<n>`
      into the RCA Status (`waiting Q<n>`), and end the mode; in `drive` the pass drains on it.
      Without the board, ask it in chat and stop.
    - **ESCALATE**: set Status `escalated` and put the RCA under Needs you.
