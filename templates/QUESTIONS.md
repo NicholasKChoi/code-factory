@@ -45,7 +45,7 @@ drafts repro items. Write every item to these rules:
   (`code`, `state`, `pr`, `preview`), alone in its own Bash call. For `state` the path is absolute
   (`$PROJECT_DIR/reports/<file>.md`, `$PROJECT_DIR/tickets/<id>.md`) or relative to `$FACTORY_DIR`
   (`projects/<slug>/...`), never the `PROJECT_DIR`-relative form `research:` uses (`reports/<file>.md`),
-  which resolves against `FACTORY_DIR`, is absent there, and exits 3 silently. On exit 0 use the URL
+  which resolves against `FACTORY_DIR`, is absent there, and exits 3 like any missing file, so the mistake looks like an ordinary leave-out. On exit 0 use the URL
   line. On exit 3 leave the link out; the body or `research:` path names the thing plain when the owner
   needs the name. On exit 2 the call is a bug: leave the link out and name it in the report (the
   manager's `issue:` line).

@@ -338,7 +338,7 @@ answer typed in the terminal, or written into `QUESTIONS.md` by hand, counts too
 in the item's thread and archives the thread, so your phone stops showing it as open. Tap an option or
 reply in the thread; the next manager pass applies the answer. An item carries up to 3
 `Decided so far` lines: what you already decided about the same ticket or milestone, so you are not
-asked to settle it twice or against yourself. An item can also carry up to 5 tappable links (the pull request, its preview, code lines, the ticket or report it concerns); the research report's link is usually absent until the state is pushed.
+asked to settle it twice or against yourself. An item can also carry up to 5 tappable links (the pull request, its preview, code lines, the ticket or report it concerns); the research report's link is usually absent, because the manager files the item before the state is pushed and does not add the link later.
 
 `maxOpenQuestions` in `PROJECT.md` (default 5) caps how many items are open at once. Past it,
 `board.py` stores a new question as queued and the bot posts it only when you answer or the manager
