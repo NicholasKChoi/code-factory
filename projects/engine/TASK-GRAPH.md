@@ -63,8 +63,8 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-219 | lint runs allow-coverage and migration-check | none | none | | low | | | eng-219-lint-runs-allow-coverage-and-migration-check | e7e0ffc4f3494d5d1ffe08a73742ce7e2a1f979e | integrated | | | tickets/ENG-219-lint-runs-allow-coverage-and-migration-check.md |
 | ENG-220 | lesson: migration number and stateVersion assert | none | none | | low | | | eng-220-lesson-migration-number-and-stateversion-assert | | integrated | | | tickets/ENG-220-lesson-migration-number-and-stateversion-assert.md |
 | ENG-228 | Docs: run the design handoff from a phone through Remote Control | M5 | M5.4 | | low | | | eng-228-remote-control-docs | e9d91cfab255ed66581ea8680250ceacec27a79c | in_review | 2 | 314 | tickets/ENG-228-remote-control-docs.md |
-| ENG-223 | Board items carry a links= field the renderer never cuts | M5 | M5.2 | | standard | | | eng-223-board-links-field | 303e3d25adca78bd9bd20095a554bbb8148d899d | in_review | 1 | 313 | tickets/ENG-223-board-links-field.md |
-| ENG-222 | link.py builds PR, preview, code, and state-file URLs | M5 | M5.2 | | standard | | | eng-222-link-py-urls | 182373ea89b26a7d645798af5f703715ba1bff08 | in_review | 2 | 315 | tickets/ENG-222-link-py-urls.md |
+| ENG-223 | Board items carry a links= field the renderer never cuts | M5 | M5.2 | | standard | | | eng-223-board-links-field | 303e3d25adca78bd9bd20095a554bbb8148d899d | integrated | 1 | 313 | tickets/ENG-223-board-links-field.md |
+| ENG-222 | link.py builds PR, preview, code, and state-file URLs | M5 | M5.2 | | standard | | | eng-222-link-py-urls | 182373ea89b26a7d645798af5f703715ba1bff08 | integrated | 2 | 315 | tickets/ENG-222-link-py-urls.md |
 | ENG-225 | Drive logs mark the board; drive-end.py classify reads a log's end | M5 | M5.1 | | standard | | | eng-225-drive-end-classify | 5fb56d9b50b562d5c1cac93724787bd26c7c9c8c | in_review | 1 | 316 | tickets/ENG-225-drive-end-classify.md |
 | ENG-227 | The prompt footer shows a stopped drive and open board items instead of idle | M5 | M5.3 | | standard | ENG-225 | | | | spec_ready | | | tickets/ENG-227-footer-waiting.md |
 | ENG-224 | Filers put links on research, handoff, and repro items | M5 | M5.2 | | standard | ENG-222,ENG-223 | | | | spec_ready | | | tickets/ENG-224-filers-add-links.md |
@@ -74,3 +74,7 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-231 | next.py: wait on a chat-mode design handoff | none | none | | high | | | eng-231-next-py-chat-design-wait | f6fc3155ac3f4eb4844f981cd1f8261a3b6ebc82 | integrated | | 312 | tickets/ENG-231-next-py-chat-design-wait.md |
 | ENG-232 | Trim commands/manage.md under its load budget | none | none | | standard | | | eng-232-trim-manage-md-under-limit | d18001ed5c7892554d0760978ce0419104edc663 | integrated | | 318 | tickets/ENG-232-trim-manage-md-under-limit.md |
 | ENG-233 | Document the manage.md load budget | none | none | | low | ENG-228,ENG-223,ENG-225,ENG-227,ENG-224,ENG-226 | | | | spec_ready | | | tickets/ENG-233-document-manage-load-budget.md |
+| ENG-234 | Merge retry covers milestone PRs | none | none | | high | | | | | draft | | | tickets/ENG-234-merge-retry-milestone-prs.md |
+| ENG-235 | Babysitter does not stop on a draft PR | none | none | | standard | | | | | draft | | | tickets/ENG-235-babysitter-draft-pr-not-misread.md |
+| ENG-236 | Refresh checks-failed PRs after the base moves | none | none | | high | ENG-234 | | | | draft | | | tickets/ENG-236-refresh-checks-failed-prs-after-base-moves.md |
+| ENG-237 | Rebase conflicting milestone PRs | none | none | | high | ENG-234 | | | | draft | | | tickets/ENG-237-rebase-conflicting-milestone-prs.md |
