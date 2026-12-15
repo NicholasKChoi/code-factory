@@ -50,6 +50,7 @@ Each item has this shape:
     options: A) <option>: <tradeoff> | B) <option>: <tradeoff>
     recommendation: <option letter>: <one line why>
     research: <report path relative to PROJECT_DIR>
+    links: <url> <url> ...            (optional; at most 5 https:// URLs; filers only)
     priority: high | standard | low   (optional; orders the queue, default standard)
     queued: yes                       (board.py only: over PROJECT.md maxOpenQuestions, not posted yet)
     followup: Q<m>                    (optional; the item this one continues: the bot posts this item

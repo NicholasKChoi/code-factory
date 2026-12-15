@@ -182,6 +182,39 @@ class Edit(unittest.TestCase):
                     board.set_fields(b, "Q6", {"followup": bad})
         self.assertNotIn("followup", b.get("Q6").fields)
 
+    def test_links_are_deduplicated_in_first_seen_order_and_sit_after_research(self):
+        b = board.parse(SAMPLE)
+        urls = "https://c.example/3 https://a.example/1 https://c.example/3 https://b.example/2"
+        qid = board.add(b, "Which?", {"links": urls, "kind": "decision", "research": "r.md", "priority": "low",
+                                      "thread": "9"})
+        board.set_fields(b, "Q7", {"links": urls})
+        out = board.parse(b.render())
+        want = "https://c.example/3 https://a.example/1 https://b.example/2"
+        self.assertEqual(out.get(qid).fields["links"], want)
+        self.assertEqual(out.get("Q7").fields["links"], want)
+        self.assertEqual(list(out.get(qid).fields), ["kind", "research", "links", "priority", "thread"])
+        self.assertEqual(list(out.get("Q7").fields), ["kind", "blocks", "links", "thread"])
+        board.set_fields(out, "Q7", {"links": ""})
+        self.assertNotIn("links", out.get("Q7").fields)
+
+    def test_links_take_five_distinct_https_urls_and_nothing_else(self):
+        five = " ".join(f"https://x.example/{n}" for n in range(5))
+        b = board.parse(SAMPLE)
+        board.add(b, "Five?", {"links": five})
+        board.set_fields(b, "Q6", {"links": five})
+        self.assertEqual(b.get("Q6").fields["links"], five)
+        board.set_fields(b, "Q7", {"links": five + " https://x.example/0"})
+        self.assertEqual(b.get("Q7").fields["links"], five)
+        before = b.render()
+        for bad in ("http://x.example", "reports/x.md", "https://a.example/1 reports/x.md",
+                    five + " https://x.example/5"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    board.add(b, "Again?", {"links": bad})
+                with self.assertRaises(ValueError):
+                    board.set_fields(b, "Q7", {"links": bad})
+        self.assertEqual(b.render(), before)
+
     def test_newline_in_field_is_refused(self):
         b = board.parse(SAMPLE)
         with self.assertRaises(ValueError):
@@ -271,6 +304,21 @@ class File(unittest.TestCase):
         self.assertEqual((r.returncode, r.stdout, len(lines)), (1, "", 1), r.stderr)
         self.assertIn(path, lines[0])
         self.assertNotIn("Traceback", r.stderr)
+
+    def test_cli_refuses_bad_links_and_leaves_the_board_unchanged(self):
+        with open(self.path) as f:
+            before = f.read()
+        six = " ".join(f"https://x.example/{n}" for n in range(6))
+        for bad in ("http://x.example", "reports/x.md", six):
+            with self.subTest(bad=bad):
+                for args in (("add", "question=Q?", "links=" + bad), ("set", "Q6", "links=" + bad)):
+                    r = self.run_cli(*args)
+                    self.assertEqual((r.returncode, r.stdout), (1, ""), r.stderr)
+                    self.assertIn("links", r.stderr)
+                    with open(self.path) as f:
+                        self.assertEqual(f.read(), before)
+        r = self.run_cli("set", "Q6", "links=https://x.example/1")
+        self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_noop_update_leaves_file_alone(self):
         before = os.stat(self.path).st_mtime_ns

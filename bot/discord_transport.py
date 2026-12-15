@@ -28,18 +28,35 @@ async def answer_from(msg, thread, owner):
     return Answer(thread, text.strip(), str(msg.author.id), files=files)
 
 
+CUT_MARKER = "… (cut; see research)"
+
+
 def render(item, label):
-    lines = [f"**{label} {item.id}: {item.question}**"]
+    head = [f"**{label} {item.id}: {item.question}**"]
     for key in ("blocks", "recommendation", "research"):
         if item.fields.get(key):
-            lines.append(f"{key}: {item.fields[key]}")
-    if body := item.body.strip():
-        lines += ["", body]
-    if opts := options(item):
-        lines += ["", *(f"{k}) {v}" for k, v in opts)]
-    lines += ["", "Tap an option or reply in this thread."]
-    text = "\n".join(lines)
-    return text if len(text) <= TEXT_MAX else text[:TEXT_MAX - 1] + "…"
+            head.append(f"{key}: {item.fields[key]}")
+    urls = item.fields.get("links", "").split()
+    body = item.body.strip().splitlines()
+    tail = ["", *(f"{k}) {v}" for k, v in options(item))] if options(item) else []
+    tail += ["", "Tap an option or reply in this thread."]
+
+    def build(n_body, n_urls):
+        lines = head + (["links:", *urls[:n_urls]] if n_urls else [])
+        if n_body == len(body):
+            lines += ["", *body] if body else []
+        else:
+            lines += ["", *body[:n_body], CUT_MARKER]
+        return "\n".join(lines + tail)
+
+    # Shed whole body lines first, then whole links; a header, option, or footer line is never cut.
+    for n_body in range(len(body), -1, -1):
+        if len(text := build(n_body, len(urls))) <= TEXT_MAX:
+            return text
+    for n_urls in range(len(urls) - 1, -1, -1):
+        if len(text := build(0, n_urls)) <= TEXT_MAX:
+            return text
+    return text
 
 
 def buttons(item):
