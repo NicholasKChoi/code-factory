@@ -66,9 +66,9 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-223 | Board items carry a links= field the renderer never cuts | M5 | M5.2 | | standard | | | eng-223-board-links-field | 303e3d25adca78bd9bd20095a554bbb8148d899d | in_review | 1 | 313 | tickets/ENG-223-board-links-field.md |
 | ENG-222 | link.py builds PR, preview, code, and state-file URLs | M5 | M5.2 | | standard | | | eng-222-link-py-urls | 182373ea89b26a7d645798af5f703715ba1bff08 | in_review | 2 | 315 | tickets/ENG-222-link-py-urls.md |
 | ENG-225 | Drive logs mark the board; drive-end.py classify reads a log's end | M5 | M5.1 | | standard | | | eng-225-drive-end-classify | 5fb56d9b50b562d5c1cac93724787bd26c7c9c8c | in_review | 1 | 316 | tickets/ENG-225-drive-end-classify.md |
-| ENG-227 | The prompt footer shows a stopped drive and open board items instead of idle | M5 | M5.3 | | standard | ENG-225 | | | | needs_spec | | | tickets/ENG-227-footer-waiting.md |
+| ENG-227 | The prompt footer shows a stopped drive and open board items instead of idle | M5 | M5.3 | | standard | ENG-225 | | | | spec_ready | | | tickets/ENG-227-footer-waiting.md |
 | ENG-224 | Filers put links on research, handoff, and repro items | M5 | M5.2 | | standard | ENG-222,ENG-223 | | | | spec_ready | | | tickets/ENG-224-filers-add-links.md |
 | ENG-226 | The bot posts a drive's end to the owner on Discord | M5 | M5.1 | | high | ENG-225,ENG-223 | | | | spec_ready | | | tickets/ENG-226-bot-drive-end-post.md |
-| ENG-229 | Lint structure-claim warning | none | none | | standard | | | | | needs_spec | | | tickets/ENG-229-lint-structure-claim-warning.md |
+| ENG-229 | Lint structure-claim warning | none | none | | standard | | | eng-229-lint-structure-claim-warning | 394f399060e48a85789002a31e70b79a36e32307 | needs_review | | | tickets/ENG-229-lint-structure-claim-warning.md |
 | ENG-230 | Load budget ratchet for manage.md | none | none | | low | | | eng-230-load-budget-ratchet | 4a46b72c9ec9b66229a35fb436b41e4bfd6838a4 | integrated | | 311 | tickets/ENG-230-load-budget-ratchet.md |
 | ENG-231 | next.py: wait on a chat-mode design handoff | none | none | | high | | | eng-231-next-py-chat-design-wait | f6fc3155ac3f4eb4844f981cd1f8261a3b6ebc82 | integrated | | 312 | tickets/ENG-231-next-py-chat-design-wait.md |
