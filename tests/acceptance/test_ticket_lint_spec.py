@@ -175,7 +175,7 @@ class SpecLintTest(ScratchCase):
                      "the module does not import `b`", "the module doesn't import `b`",
                      "the modules do not import `b`", "the modules don't import `b`",
                      "the module never imports `b`", "it goes through a private helper",
-                     "it goes through a shared helper", "It IS NOT SHARED WITH `f` and is shared with `g`"):
+                     "it goes through a shared helper", "the helper is not shared with `f` and is shared with `g`", "THE HELPER IS SHARED WITH `F`"):
             with self.subTest(text=text):
                 code, out = self.lint(criteria=f"- [ ] a test covers it\n- [ ] {text}")
                 self.assertEqual(code, 0)
