@@ -73,3 +73,4 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-230 | Load budget ratchet for manage.md | none | none | | low | | | eng-230-load-budget-ratchet | 4a46b72c9ec9b66229a35fb436b41e4bfd6838a4 | integrated | | 311 | tickets/ENG-230-load-budget-ratchet.md |
 | ENG-231 | next.py: wait on a chat-mode design handoff | none | none | | high | | | eng-231-next-py-chat-design-wait | f6fc3155ac3f4eb4844f981cd1f8261a3b6ebc82 | integrated | | 312 | tickets/ENG-231-next-py-chat-design-wait.md |
 | ENG-232 | Trim commands/manage.md under its load budget | none | none | | standard | | | eng-232-trim-manage-md-under-limit | d18001ed5c7892554d0760978ce0419104edc663 | integrated | | 318 | tickets/ENG-232-trim-manage-md-under-limit.md |
+| ENG-233 | Document the manage.md load budget | none | none | | low | ENG-228,ENG-223,ENG-225,ENG-227,ENG-224,ENG-226 | | | | draft | | | tickets/ENG-233-document-manage-load-budget.md |
