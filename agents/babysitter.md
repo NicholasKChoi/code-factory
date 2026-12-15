@@ -18,8 +18,12 @@ tally means zeros.
 
 ## Tick
 
-1. `gh pr checks <n>` and `gh pr view <n> --json state,isDraft,headRefOid`. Not open, not a draft, or a
-   head SHA different from the expected one: report it and stop.
+1. `gh pr checks <n>` and `gh pr view <n> --json state,isDraft,headRefOid`. A draft PR is the PR this
+   agent watches: `state` is `OPEN`, `isDraft` is `true`, and `headRefOid` equals the expected SHA is
+   the normal case, so go on to step 2. Stop and report only on one of these, each with its own text:
+   - `state` is not `OPEN`: "PR is <state>, not babysitting".
+   - `isDraft` is `false`: "PR is no longer a draft, not babysitting".
+   - `headRefOid` differs from the expected SHA: "head SHA changed to <sha>, expected <sha>".
 2. All required checks pass: **GREEN** with the head SHA.
 3. Anything still running: **PENDING** with what is in flight.
 4. A required check failed: `gh run view <run-id> --log-failed`. Decide whether the diff caused it.
