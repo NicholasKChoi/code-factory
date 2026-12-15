@@ -67,4 +67,14 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q204
+next: Q205
+
+## Q204: Restart question bot service; #317 CI failing
+kind: handoff
+blocks: ENG-229 (Lint structure-claim warning)
+options: A) Done | B) Not now
+thread: 1582471654817267712
+
+Run in a shell outside Claude Code: systemctl --user restart code-factory-bot.service (bot runs stale code). Also #317 failed acceptance (2); next pass will babysit it.
+
+### Answer
