@@ -1999,8 +1999,7 @@ child, the output lines, and the exit codes. Per caller:
   (`git -C <task checkout> rev-parse <branch>`) and, before any `rebase.sh` call, check the branch's
   own history in one plain Bash call (`git -C <task checkout> rev-list --merges origin/<baseBranch>..<branch>`
   prints a SHA per merge commit among the commits of `<branch>` not on `origin/<baseBranch>`). A
-  failed read logs an `issue:` line, lists the task under Needs you, and makes no call, as for a
-  failed `checkout.sh task`.
+  failed read is handled as a failed `checkout.sh task`.
   - **Merge form**, when the history holds a merge commit: make no `rebase.sh` call, since a linear
     replay drops the merge and re-raises the conflict it resolved. Launch `code-factory:rebase` in
     its base-behind merge case with `baseBranch`, the branch, and the tip just read as the expected
@@ -2018,7 +2017,7 @@ child, the output lines, and the exit codes. Per caller:
 `--merged`): run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pr.sh" base <host>/<repo> <lowest child PR> <baseBranch>`
 for the lowest child. A failed call (`failed:` line or non-zero exit) logs an `issue:` line and the
 run goes on, since the rebase does not depend on it. `--merged` accepts either base for the lowest
-child, so a child GitHub already re-pointed prints `unchanged`.
+child.
 
 Do not run the script when there are no children (an Auto-merge of a PR with nothing open above it).
 When the old tip is unknown (`headSha` absent for the moved PR on the update-push or babysitter path,
@@ -2047,7 +2046,7 @@ rebase agent only on exit 3 and in the merge form:
   - Pushed (the agent resolved a mechanical conflict and pushed with `--force-with-lease`, or merged
     the base without force in the merge form): record the
     reported tip as the PR's `headSha`, then handle it as exit 0 (re-sync the task with the pre-call
-    record and own-commit check; the row stays `in_review`, no gate re-run, no babysitting start).
+    record and own-commit check).
   - Aborted (a semantic or uncertain conflict, nothing pushed for the PR): append a `(rebase)` Rework
     (Rework in place step 1) and set the row to `rework` with `reworkCount` unchanged, for a Docs
     ticket as for any other row, and launch no agent here. The agent the Gate order `ready, rework`
@@ -2098,8 +2097,7 @@ merge of `origin/<baseBranch>` into the branch (the base-behind exit 3 bullet).
 **Babysitting step**: the tech-lead update push, babysitter FIXED, and `direct` callers end the
 Rebases step with one call, after its last record of tips (the script's `pushed` lines on every exit,
 then the tips the rebase agent reports when one was launched). The Auto-merge caller makes no call,
-since its exit 0 bullet already waits on the next PR's checks; the reconcile caller is a `direct`
-call, since the children's pushed heads need a wait nothing else starts; nor does base-behind, whose
+since its exit 0 bullet already waits on the next PR's checks; nor does base-behind, whose
 `milestone=none` row the open-PR pass re-checks.
 
 ```bash
@@ -2113,22 +2111,20 @@ recorded for it:
   passed. Always called, even when no child was recorded, since the pushed PRs still need their walk.
 - `fixed`: the FIXED PR at its FIXED SHA, then the children passed. Always called, as for
   `update-push`.
-- `direct`: the children passed (the reconcile caller included). Called only when at least one child was recorded; when none was, the
+- `direct`: the children passed. Called only when at least one child was recorded; when none was, the
   stack's lowest child was not rebased, it is with the human, and nothing starts.
 
 The children passed are each child whose new tip this run recorded, bottom-up, up to the first child
 that was not rebased (one the script left unprocessed, or the agent aborted or reported no tip for);
 no child above that one is passed. `rebase.sh` and the rebase agent both go bottom-up and stop at the
-first failure, so the children passed are an unbroken run from the bottom of the children.
+first failure.
 
 `--in-flight`, with `direct` only: each PR of the same stack (the moved branch, a PR below it, or a
 rebased child) whose babysitting started in this session and whose walk has not ended, the same
 notion as open-PR pass step 2 and `run` step 0.5. Such a walk reaches the children: the top child is
 the top of the stack (`rebase.sh`'s stack check refuses an open PR based on it), so the walk has not
 moved past them; outside a drive pass its wait is `ci-wait.sh` on the PR, which Auto-merge counts as
-judging the PR's current head; and each GREEN merges only through Auto-merge, pinned to the recorded
-`headSha`, a babysitter GREEN only after its own `checks-evidence.sh` call with `requireChecks` true
-(Mode `babysit`, On GREEN). A drive pass has no walk in flight during a `direct` Rebases run, so it passes none.
+judging the PR's current head; and each GREEN merges only through Auto-merge, as the exit 0 bullet below says. A drive pass has no walk in flight during a `direct` Rebases run, so it passes none.
 
 By exit:
 
@@ -2145,8 +2141,7 @@ By exit:
   the PRs above it for this pass.
 - a permission denial of the call: handle it per Plugin script calls, Denied call (the handoff names
   `allow.sh` when the rule is absent), log an `issue:`, and start nothing; for `fixed`, end
-  babysitting as for exit 1. Every denial is a start the walk needed, since only the callers whose
-  start the script decides make the call.
+  babysitting as for exit 1.
 
 ## Mode: `babysit <PR>`
 
