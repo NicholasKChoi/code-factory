@@ -78,3 +78,4 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-235 | Babysitter does not stop on a draft PR | none | none | | standard | | | | | spec_ready | | | tickets/ENG-235-babysitter-draft-pr-not-misread.md |
 | ENG-236 | Refresh checks-failed PRs after the base moves | none | none | | high | ENG-234 | | | | needs_spec | | | tickets/ENG-236-refresh-checks-failed-prs-after-base-moves.md |
 | ENG-237 | Rebase conflicting milestone PRs | none | none | | high | ENG-234,ENG-236,ENG-224,ENG-225,ENG-226,ENG-227,ENG-228,ENG-233 | | | | needs_spec | | | tickets/ENG-237-rebase-conflicting-milestone-prs.md |
+| ENG-238 | manage.md size limit leaves headroom | none | none | | low | ENG-233,ENG-234,ENG-236,ENG-237 | | | | draft | | | tickets/ENG-238-manage-limit-headroom.md |
