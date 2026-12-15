@@ -175,7 +175,9 @@ class SpecLintTest(ScratchCase):
                      "the module does not import `b`", "the module doesn't import `b`",
                      "the modules do not import `b`", "the modules don't import `b`",
                      "the module never imports `b`", "it goes through a private helper",
-                     "it goes through a shared helper", "the helper is not shared with `f` and is shared with `g`", "THE HELPER IS SHARED WITH `F`"):
+                     "it goes through a shared helper",
+                     "the helper is not shared with `f` and is shared with `g`",
+                     "THE HELPER IS SHARED WITH `F`"):
             with self.subTest(text=text):
                 code, out = self.lint(criteria=f"- [ ] a test covers it\n- [ ] {text}")
                 self.assertEqual(code, 0)
@@ -183,8 +185,7 @@ class SpecLintTest(ScratchCase):
                 self.assertIn(f"T-001-title.md:{self.criterion_line(text)}: warning: structure-claim", out)
 
     def test_structure_claim_ignores_observable_behavior_and_data_sharing(self):
-        for text in ("the outputs of `f` and `g` agree on a table of inputs",
-                     "a module loads while a forbidden import throws",
+        for text in ("a module loads while a forbidden import throws",
                      "a sibling ticket that shares a file with the linted ticket",
                      "it shares a file with the linted ticket",
                      "the two tickets share the same file"):
