@@ -59,3 +59,19 @@ none
 - Underspecified: Type was Chore though the change adds a lint warning (owner answer: standalone Bug, the missing warning is a lint defect), and the phrasing boundary was left to the implementer.
 - Changed: retyped as Bug with cause and `Docs:` line in Context; Scope now lists the pattern table and the `shares the X` discriminator (code noun; `shares a file with` is the named non-match); criteria 2 and 3 name table rows and the test that must fail.
 - Standing: no branch work exists.
+
+## Rework 1 - 2026-12-15 (review)
+
+Source: reports/ENG-229-review-6.md; passed tips: none; bounced tip: 394f399060e48a85789002a31e70b79a36e32307
+
+### Findings
+
+- tests/acceptance/test_ticket_lint_spec.py:185: the test name claims it ignores "observable behavior" and "data sharing"; the mutation record has a claim row only for "data sharing", and the non-match rows at :186-190 lack recorded breaks.
+
+### Required fixes
+
+- [x] tests/acceptance/test_ticket_lint_spec.py:185 - Give the name claim "ignores observable behavior" a recorded claim row, and give every non-match row at :186-190 a recorded break that fails :192, or delete the row. Breaks that work:
+  - row 5 at `scripts/ticket-lint.py:91` widened to `\bimports?\b`: `a module loads while a forbidden import throws` goes from 0 to 1 warning;
+  - row 3 at `scripts/ticket-lint.py:89` widened to `\bshares?\s+the\s+(\w+\s+){0,2}\w+`: `the two tickets share the same file` goes from 0 to 1.
+
+  For `the outputs of `f` and `g` agree on a table of inputs`, record a break that fails it, or delete the row. Re-run `mutation-items.sh` and quote the new `at` hash.
