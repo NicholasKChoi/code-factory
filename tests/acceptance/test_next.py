@@ -853,7 +853,7 @@ class MergePickTest(ScratchCase):
         self.assertEqual((done.returncode, done.stdout), (1, ""))
         self.assertIn("has 2 cells", done.stderr)
 
-    def test_merge_rule_names_exactly_the_candidates_when_none_was_considered(self):
+    def test_merge_rule_and_candidates_select_the_same_rows(self):
         states = {
             "milestone child of an open parent": [
                 ("ENG-001", "M1", "in_review", "231", ""), ("ENG-002", "M1", "in_review", "232", "ENG-001"),
