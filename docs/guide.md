@@ -483,7 +483,7 @@ runs passes until one changes nothing (manage.md, Fresh-session loop): fresh hea
 once` sessions, or the pass driver below for `run` picks under `passDriver: script`. Each pass session, and each agent session the driver starts, loads only
 code-factory and Claude Code's builtin plugins: no MCP servers or claude.ai connectors, and every other
 plugin disabled for that session. A session pass also stops at a context
-cap, `120000` tokens by default (`CODE_FACTORY_DRIVE_CONTEXT_CAP`, `0` turns it off): before each
+cap, `400000` tokens by default (`CODE_FACTORY_DRIVE_CONTEXT_CAP`, `0` turns it off): before each
 new unit of work it checks its context, and once over the cap it ends cleanly at that checkpoint and
 the next pass resumes from the files. A launch hook backs those checkpoints: it denies the launch of
 an agent that starts a new unit of work (implementer, review, and the like) while the context is over

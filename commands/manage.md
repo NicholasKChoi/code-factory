@@ -1526,7 +1526,7 @@ does not load the plugin the loop stops with exit 1 and runs no pass. When code-
 A pass loads only code-factory and Claude Code's builtin plugins: no MCP servers (claude.ai
 connectors included) and every other enabled plugin disabled; the loop logs an `issue:` line when the
 session's `init` event still lists another plugin (builtins aside) or an MCP server. The loop exports
-its context cap (`CODE_FACTORY_DRIVE_CONTEXT_CAP`, default `120000`, `0` off) and the stream path to
+its context cap (`CODE_FACTORY_DRIVE_CONTEXT_CAP`, default `400000`, `0` off) and the stream path to
 the pass, which checks them at its Context cap checkpoints. A pass that ended
 there (terminal condition **context cap**) gets a `cap:` line and counts as changed, so the next pass
 resumes it; two such passes in a row that change no state stop the loop with exit 1. A failed pass (CLI error,

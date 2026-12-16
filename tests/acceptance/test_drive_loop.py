@@ -251,6 +251,8 @@ class DriveLoopTest(unittest.TestCase):
             "STUB_LINGER_PID": os.path.join(s.root, "linger.pid"),
             "CODE_FACTORY_DRIVE_RETRY_WAIT": "0",
             "CODE_FACTORY_DRIVE_DEBOUNCE": "0",
+            # Most cases pin the cap they assert; CapValidationTest passes None to test the default.
+            "CODE_FACTORY_DRIVE_CONTEXT_CAP": "120000",
             **env,
         }
         env = {k: v for k, v in env.items() if v is not None}
@@ -1035,8 +1037,8 @@ class CapValidationTest(unittest.TestCase):
     def test_accepted_values(self):
         # name, env value (None: unset), header cap, session env cap
         for name, value, shown, session in [
-            ("unset", None, "120000", "120000"),
-            ("empty", "", "120000", "120000"),
+            ("unset", None, "400000", "400000"),
+            ("empty", "", "400000", "400000"),
             ("zero turns it off", "0", "off", "0"),
             ("the floor itself", "100000", "100000", "100000"),
         ]:

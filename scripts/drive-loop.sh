@@ -13,7 +13,7 @@
 # Env: CODE_FACTORY_DRIVE_MODEL (default sonnet), CODE_FACTORY_DRIVE_MAX (default 20 passes),
 #      CODE_FACTORY_DRIVE_RETRY_WAIT (default 60 seconds before retrying a failed pass),
 #      CODE_FACTORY_DRIVE_LIMIT_WAIT (default 21600: longest wait for a usage-limit reset),
-#      CODE_FACTORY_DRIVE_CONTEXT_CAP (default 120000 tokens; 0 turns the cap off; any other value
+#      CODE_FACTORY_DRIVE_CONTEXT_CAP (default 400000 tokens; 0 turns the cap off; any other value
 #      below 100000, or a value that is not a decimal integer of at most 18 significant digits,
 #      exits 2 before any lock is taken),
 #      CLAUDE_BIN (default claude). Each pass is logged to <PROJECT_DIR>/reports/drive-<time>.md
@@ -120,7 +120,7 @@ claude=${CLAUDE_BIN:-claude}
 pass_driver=$(awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit }
   /^passDriver[ \t]*:/ { sub(/^passDriver[ \t]*:/, ""); sub(/#.*/, ""); gsub(/^[ \t]+|[ \t]+$/, ""); print; exit }' \
   "$factory/REPO.md" 2>/dev/null) || pass_driver=""
-cap=${CODE_FACTORY_DRIVE_CONTEXT_CAP:-120000}
+cap=${CODE_FACTORY_DRIVE_CONTEXT_CAP:-400000}
 # At most 18 significant digits, so bash's 64-bit arithmetic cannot overflow.
 if [[ $cap =~ ^0*([0-9]{1,18})$ ]] && (( 10#${BASH_REMATCH[1]} == 0 || 10#${BASH_REMATCH[1]} >= 100000 )); then
   cap=$((10#${BASH_REMATCH[1]}))
