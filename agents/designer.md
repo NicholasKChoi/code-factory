@@ -22,7 +22,15 @@ written against it, so a name you fix here is the name every ticket uses.
    safety. Read the later milestones and the Out of scope sections of CONTEXT.md and PROJECT.md too; they are the future the design
    must not close off.
 2. Read the code each `code` criterion lands in, and the repo's layout rules (`ARCHITECTURE.md` or the
-   style sources). Name concrete files.
+   style sources). Name concrete files. Read code only as it stands at `origin/<baseBranch>` (REPO.md),
+   never the main checkout's working tree, which can sit on another branch or behind origin. Make a
+   scratch checkout for it, read and search there (the caller grep below included), and remove it
+   before your report:
+
+   ```bash
+   bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" design-<milestone> origin/<baseBranch>
+   bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" design-<milestone>
+   ```
 3. Read the design docs CONTEXT.md lists for the areas involved.
 
 ## Write
