@@ -1143,16 +1143,14 @@ pipeline has any.
      `drive` keep it.
    - A `(standalone bug)`, `(standalone chore)`, or `(docs)` item in `BACKLOG.md`, a standalone row
      (`milestone=none`) in a gate-eligible status, or a pending `tested` standalone batch: `run`.
-   - With `autoMerge.maxMergeRisk` set, a standalone row (`milestone=none`) `in_review` or
-     `awaiting_merge` whose PR's latest decline line (Auto-merge, Decline line) can change on a
+   - With `autoMerge.maxMergeRisk` set, a `next.sh candidates` row (any milestone) whose PR's
+     latest decline line (Auto-merge, Decline line) can change on a
      retry: `checks-pending`, `merge-failed`, or `stack`, or `risk`, `gate`, or `stale-body`
      carrying a head that is not the recorded `openPRs.<PR>.headSha`, or whose PR no run log names
      in a decline or `resolved:` line at all (`unconsidered`: a pass ended before Auto-merge judged
      it) (`scripts/next.sh` header): `merge` (Mode: `merge`), `forced: no`, `why:` naming each such
-     PR. It comes after the forced `run` picks above (a tagged item, a re-specced row) and before
-     every other pick the script makes (the `run` for a row in a gate-eligible status, the blocked
-     milestone's pick, `wait`, `continue`, and lean's pass-for `run` and `drained`), so ready rows
-     waiting on unmerged PRs never starve the merge that frees them; the script prints a fourth line,
+     PR. It comes after the forced `run` picks above and before every other pick the script makes
+     (its header lists them), so ready rows waiting on unmerged PRs never starve the merge that frees them; the script prints a fourth line,
      `then: <pick>`, the pick the same state gives without this rule. Mode `merge` goes on with it.
    - No active milestone: take no lock, say so, point the owner at `/code-factory:manage <new slug>` or
      adding a milestone to `MILESTONES.md`, and stop. A `next` that took its `next` lock for an
@@ -1273,7 +1271,7 @@ Route every return per the gate table. Then report and return to the user.
 
 ## Mode: `merge`
 
-Retries Auto-merge for the open standalone and docs PRs `next.sh` names on `why:`. It runs only when
+Retries Auto-merge for the open PRs `next.sh` names on `why:`. It runs only when
 `next` step 2 picks it, so it is not a mode the user names (the argument hint does not list it).
 Lock name `merge`.
 
@@ -1301,19 +1299,18 @@ Steps, under phases `reconcile` and `open-pr #<n>`:
    selection unchanged: open, `DIRTY` or `BEHIND`, row `milestone=none` and `in_review` (an
    `awaiting_merge` row is never rebased; `rebase.sh` refuses it), the babysit-in-flight skip, and
    the `behind:` dedupe at the current base tip (only a `failed` result blocks). A PR reading `UNKNOWN` is not rebased this pass.
-   Mode `merge` adds no selection of its own.
+   Mode `merge` adds no selection of its own. Then read the candidates (Open-PR pass).
 2. **Intake** (Backlog intake), once.
-3. **Retry**: Open-PR pass steps 2 to 5 (Mode: `drive`) over the PRs `why:` names that are still
-   open after the reconcile, with that pass's evidence rules. Run no gate and launch no agent beyond
-   what the Rebases base-behind caller launches (the rebase agent, in its conflict and merge cases). A
-   `(rebase)` rework that caller sets is not run in this step: it waits for a later gate pass. Each
+3. **Retry**: Open-PR pass steps 2 to 5 (Mode: `drive`) over the PRs `why:` names that step 1's
+   candidates hold, with that pass's evidence rules. Run no gate and launch no agent but the rebase
+   agent where the Rebases base-behind or Auto-merge caller launches it. A
+   `(rebase)` rework a caller sets is not run in this step: it waits for a later gate pass. Each
    decline is logged per Auto-merge (Decline line), with the PR's recorded head.
 4. **Go on** with the pick `then:` names, as `next` step 3 would for it (the lock acquire only
    updates the mode name; in a drive the drive lock stays); `continue` goes on from "No active
    milestone". Reconcile and intake already ran this pass, so the mode reached does neither again: a
    `run` goes on from the ticket stage after step 0's intake, and a drive's terminal `retro` reached
-   through `continue` runs its open-PR pass from step 2, skips step 6, and skips steps 2 to 5 for
-   every PR step 3 considered (Open-PR pass). `wait` and `drained` end the pass as they do from
+   through `continue` runs its open-PR pass as that pass's step 2 says. `wait` and `drained` end the pass as they do from
    `next` (in a drive, the Drained end).
 
 **Accepted cost**: a retryable decline that never clears (a check that never finishes, an unmerged
@@ -1356,7 +1353,7 @@ through the gates, and stops when the milestone closes: the retro and its propos
 owner, because they change the engine and the repo profile. `retro` is terminal only for the
 milestone pipeline: gate-eligible standalone, docs, and debug work still runs while a retro is
 pending (`next` picks it as `run` or `debug` before `retro`), open standalone and docs PRs are
-reconciled by every `run` and `merge` pick and by the open-PR pass, a declined one whose decline can
+reconciled by every `run` and `merge` pick, every open PR by the open-PR pass, a declined PR whose decline can
 change on a retry is retried by a `merge` pick before and after milestone close (each auto-merging
 when `autoMerge.maxMergeRisk` is set), and the next milestone does not start while `retro-gather.sh
 trigger` prints `retro: yes` (it prints `no` once `record` has moved `retro.sha` past every
@@ -1432,11 +1429,11 @@ the retro in the session, and the owner's next `next` or `run` reconciles. Outsi
 Mode `merge` runs steps 2 to 5 of this pass for the PRs `next.sh` names, so a declined PR whose
 decline can change on a retry does not wait for a retro.
 
-Candidates are the graph rows with `milestone=none` that are `in_review` or `awaiting_merge`.
-Milestone rows are never candidates, so this pass never auto-merges a milestone PR. `checkpoint.json`
-`openPRs` is read only for a candidate's recorded head (`openPRs.<PR>.headSha`, Recorded PR head);
-it does not make a row a candidate. With no candidate, the pass is intake, then the end on
-**milestone close**. With one or more, in order, under phases `reconcile` and `open-pr #<n>`:
+Candidates are the PRs `bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" candidates`
+prints (any milestone). With none, the pass is intake, then the end on **milestone close**. With
+one or more, in order, under phases `reconcile` and `open-pr #<n>`, over the list read once after
+step 1 (Mode `merge` step 1's, through Mode `merge`) and before any merge, so a PR a merge of this
+pass frees waits for a later pass. `openPRs` gives only a candidate's recorded head:
 
 With `REPO.md` `autoMerge.maxMergeRisk` empty, nothing could qualify under Auto-merge, so the pass runs
 only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wait.sh` call, and no
@@ -1463,8 +1460,8 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
      (`reports/run-*.md`), with open stale-body `needs-you:` lines as `stale-body.sh open` prints them and
      decline lines never open (Auto-merge, Decline line);
    - stale body: the Stale PR body check point Auto-merge already includes;
-   - stack: a standalone or docs PR never stacks (Graph), so it bases on the base branch with
-     no PR below it;
+   - stack: holds for every candidate (each `dependsOn` row is `integrated`); `merge.sh run`
+     refuses a PR not based on `baseBranch`;
    - checks, with `requireChecks` true: decided only by this call, once per candidate, in the
      foreground with the Bash tool timeout above its 5-minute bound (6 minutes):
      `bash "${CLAUDE_PLUGIN_ROOT}/scripts/checks-evidence.sh" <host>/<repo> <PR> <recorded head> "$PROJECT_DIR"`,
@@ -1485,10 +1482,11 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
      With `requireChecks` false the pass does not call the script, and the pin is the recorded head
      (Auto-merge, Head pin).
 
-   Launch no babysitter and run no gate from this pass.
+   Launch no babysitter, no agent but in steps 1 and 4, and run no gate in this pass.
 4. **Merged**: a candidate that merges is reconciled per `run` step 0 (Merges): its row turns
-   `integrated`, its `openPRs` entry is removed, and its `On merge` items are applied. No Rebases
-   step follows, since no PR stacks on a standalone or docs PR.
+   `integrated`, its `openPRs` entry is removed, and its `On merge` items are applied. Open PRs above
+   it get Rebases' Auto-merge caller (its rebase-agent launches and abort rules; a `(rebase)` rework
+   waits for a gate pass) and are not waited on, judged, or merged this pass.
 5. **Not qualified**: a candidate that does not qualify, or whose `merge.sh run` declines it, is
    logged and listed per Auto-merge (Decline line), and keeps the state Auto-merge gives it; with
    `questionBoard` true it becomes a handoff item only where Handoffs says so. The drive still ends
@@ -1822,7 +1820,7 @@ or a later tech-lead update rewrites the body; the manager does not start one fo
 Three callers consider PRs here: Batch gate step 5 (the PRs that batch opened), babysit GREEN (a
 babysitter's GREEN verdict first re-judged by `checks-evidence.sh` with `requireChecks` true, Mode
 `babysit`, On GREEN), and
-the open-PR pass (Mode: `drive`) for open standalone and docs PRs before a drive's terminal `retro`,
+the open-PR pass (Mode: `drive`) before a drive's terminal `retro`,
 whose steps 2 to 5 Mode `merge` also runs for the PRs `next.sh` names (only with `maxMergeRisk` set;
 the pass skips the step otherwise).
 
@@ -1850,12 +1848,12 @@ Merge bottom-up. For each qualified PR, run
 `<method>` and `<admin>` being `autoMerge.method` and `autoMerge.admin`, `<pin>` the Head pin (below),
 and `<trailer>` the co-author trailer your own commit attribution gives, single-quoted with each `'`
 written as `'\''` (`''` when it gives none). The script's header defines every step: it prepares the
-commit message (`merge-message.sh prepare`), runs `gh pr ready`, then `gh pr merge` pinned to `<pin>`,
+commit message (`merge-message.sh prepare`), refuses a PR not based on `baseBranch`, runs `gh pr ready`, then `gh pr merge` pinned to `<pin>`,
 and always removes the body file; it retries nothing. Never run those steps yourself. By its exit:
 
 - 0 (`merged #<n> at <pin>`): log the merge, reconcile the row per `run` step 0 (Merges), then rebase
-  the open PRs above it (Rebases, the Auto-merge caller) and wait on the next PR's checks before
-  merging it; its pin is the `openPRs.<PR>.headSha` Rebases recorded for its rewritten branch (a tip
+  the open PRs above it (Rebases, the Auto-merge caller) and, outside the open-PR pass and Mode
+  `merge`, wait on the next PR's checks before merging it; its pin is the `openPRs.<PR>.headSha` Rebases recorded for its rewritten branch (a tip
   `rebase.sh` printed or the rebase agent reported), not the head recorded before the rebase.
 - 3 (`declined #<n> merge-failed: <detail>`): a Failed merge (below). PRs above it in the stack then
   fail the `stack` condition.
@@ -1931,7 +1929,7 @@ apply, the class is the first in this order, which follows the conditions above:
 - `checks-failed`: a check failed or is missing, a required check failed, was cancelled, or was
   skipped, `autoMerge.requiredChecks` is unreadable (the config exit 5), or the check call errored (any
   other non-zero `ci-wait.sh` or `checks-evidence.sh` exit, whatever the code);
-- `merge-failed`: `merge.sh run` exited 3 (its preparation, `gh pr ready`, or `gh pr merge` failed);
+- `merge-failed`: `merge.sh run` exited 3 (its preparation, base check, `gh pr ready`, or `gh pr merge` failed);
   the detail is what the script printed after `merge-failed: `.
 
 Repeat rule: two reasons are the same when their class is the same; a duration or bound, an exit
@@ -2100,7 +2098,7 @@ merge of `origin/<baseBranch>` into the branch (the base-behind exit 3 bullet).
 **Babysitting step**: the tech-lead update push, babysitter FIXED, and `direct` callers end the
 Rebases step with one call, after its last record of tips (the script's `pushed` lines on every exit,
 then the tips the rebase agent reports when one was launched). The Auto-merge caller makes no call,
-since its exit 0 bullet already waits on the next PR's checks; nor does base-behind, whose
+since its exit 0 bullet waits on the next PR's checks or leaves it to a later pass; nor does base-behind, whose
 `milestone=none` row the open-PR pass re-checks.
 
 ```bash

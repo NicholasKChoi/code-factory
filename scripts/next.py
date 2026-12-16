@@ -5,6 +5,7 @@ only. Callers run it through scripts/next.sh, which passes its arguments and exi
 
 Usage: next.sh <PROJECT_DIR>
        next.sh <PROJECT_DIR> lean
+       next.sh <PROJECT_DIR> candidates
        next.sh <PROJECT_DIR> report <id> <agent> [count]
        next.sh <PROJECT_DIR> gaps <id>
 The pick form prints three lines, or four with `merge`:
@@ -22,9 +23,11 @@ The rules are one ordered table (RULES); the first row whose condition holds giv
 `merge` (forced: no; plain and lean) comes after the forced standalone (plain) or low-risk (lean)
 `run` picks (a tagged item, a re-specced row) and before every later pick (the unforced `run` for
 a row in a gate status, lean's pass-for `run`, `drained`, the blocked milestone's pick, `wait`,
-`continue`), which it names on `then:`. Its candidates are TASK-GRAPH.md rows with
-milestone `none`, status `in_review` or `awaiting_merge`, and a `pr` cell that is a positive
-integer. One fires when declines.py `fires` holds for the PR's latest decline line in
+`continue`), which it names on `then:`. Its candidates are TASK-GRAPH.md rows of any
+milestone with status `in_review` or `awaiting_merge` and a `pr` cell that is a positive integer,
+except a row whose `dependsOn` cell (ids split on commas and whitespace) names a graph row whose
+status is not `integrated`; an id with no graph row, or no `dependsOn` column, holds no row back.
+So no two candidates stack on each other. One fires when declines.py `fires` holds for the PR's latest decline line in
 reports/run-*.md and its recorded head, `checkpoint.json` `openPRs.<pr>.headSha` (none when
 `openPRs` or the entry is not an object, or `headSha` is not a string of 7 to 40 lowercase hex
 digits), or when no run log holds a decline or `resolved:` line for the PR at all (declines.py
@@ -72,6 +75,9 @@ lowercase letters and `-`, so a longer id's report such as <id>-2-x-9.md does no
           reports (1 when none). Creates nothing.
   gaps    prints the absolute path of the id's latest spec-gate report when no ticket report of
           the id is newer; prints nothing otherwise.
+  candidates  prints `#<pr>` for each merge candidate above, one per line in graph row order, and
+          nothing when there is none. It reads only TASK-GRAPH.md (no run log, checkpoint, or
+          REPO.md), so a candidate whose latest decline cannot change is printed too.
 Exit 0; 1 when the <PROJECT_DIR> argument is missing or empty, or a state file cannot be read
 (checkpoint.json that is not an object; a `maxMergeRisk` value other than those above while a
 candidate fires; a `designQuestions` value other than `board` or `chat` while it is read; a
@@ -94,7 +100,7 @@ import declines
 import mdtable
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-USAGE = "usage: next.sh <PROJECT_DIR> [lean | report <id> <agent> [count] | gaps <id>]"
+USAGE = "usage: next.sh <PROJECT_DIR> [lean | candidates | report <id> <agent> [count] | gaps <id>]"
 DESIGN_STAGES = ("0 criteria", "1 design", "1b design approval", "2 plan", "2b design questions")
 STAGES = frozenset(DESIGN_STAGES + ("3 tickets", "4 questions"))
 ELIGIBLE = {"draft", "spec_ready", "ready", "rework", "needs_review", "reviewed", "tested"}
@@ -241,13 +247,34 @@ def read_milestone_mode(state, project):
         state.design_error = "unknown designQuestions value in PROJECT.md: %r" % value
 
 
-def read_graph(state, project, factory, checkpoint):
+def graph_rows(project):
+    """(columns, rows) of TASK-GRAPH.md's id table; raises mdtable.TableError on a bad row."""
     graph_path = os.path.join(project, "TASK-GRAPH.md")
     text = read(graph_path)
     cols = next((h for h, _ in mdtable.tables(text) if h and h[0] == "id"), [])
+    rows = [[r[c] for c in cols] for r in mdtable.rows(text, {"id"}, where=graph_path)
+            if r["id"] and list(r) == cols]
+    return cols, rows
+
+
+def merge_candidates(cols, rows):
+    """The pr cell of each merge candidate, in row order: any milestone, status in_review or
+    awaiting_merge, a positive-integer pr, and no dependsOn id naming a row that is not integrated
+    (an id with no row holds nothing back)."""
+    if "status" not in cols or "pr" not in cols:
+        return []
+    st, pc = cols.index("status"), cols.index("pr")
+    dc = cols.index("dependsOn") if "dependsOn" in cols else None
+    status = {r[0]: r[st] for r in rows}
+    return [r[pc] for r in rows
+            if r[st] in ("in_review", "awaiting_merge") and re.fullmatch(r"[1-9][0-9]*", r[pc])
+            and (dc is None or all(status.get(d, "integrated") == "integrated"
+                                   for d in re.split(r"[\s,]+", r[dc]) if d))]
+
+
+def read_graph(state, project, factory, checkpoint):
     try:
-        rows = [[r[c] for c in cols] for r in mdtable.rows(text, {"id"}, where=graph_path)
-                if r["id"] and list(r) == cols]
+        cols, rows = graph_rows(project)
     except mdtable.TableError as e:
         state.graph_error = str(e)
         return
@@ -265,16 +292,12 @@ def read_graph(state, project, factory, checkpoint):
         state.regate = [r[0] for r in standalone
                         if r[st] == "needs_spec" and awaits_gate(reports_dir, r[0])]
         state.ready = [r[0] for r in standalone if r[st] in ELIGIBLE]
-    if "status" in cols and "milestone" in cols and "pr" in cols:
-        st, mi, pc = cols.index("status"), cols.index("milestone"), cols.index("pr")
-        for r in rows:
-            if r[mi] == "none" and r[st] in ("in_review", "awaiting_merge") \
-                    and re.fullmatch(r"[1-9][0-9]*", r[pc]):
-                last = declines.latest(project, r[pc])
-                if declines.fires(last, recorded_head(checkpoint, r[pc])):
-                    state.retry.append("#%s %s" % (r[pc], last.cls))
-                elif last is None and not declines.seen(project, r[pc]):
-                    state.retry.append("#%s unconsidered" % r[pc])
+    for pr in merge_candidates(cols, rows):
+        last = declines.latest(project, pr)
+        if declines.fires(last, recorded_head(checkpoint, pr)):
+            state.retry.append("#%s %s" % (pr, last.cls))
+        elif last is None and not declines.seen(project, pr):
+            state.retry.append("#%s unconsidered" % pr)
     if state.retry:
         try:
             if not max_merge_risk(factory):
@@ -481,7 +504,7 @@ def check_args(argv):
         print("next.sh: no project dir: %s" % argv[0], file=sys.stderr)
         sys.exit(2)
     sub = argv[1] if len(argv) > 1 else ""
-    counts = {"": (1,), "lean": (2,), "report": (4, 5), "gaps": (3,)}
+    counts = {"": (1,), "lean": (2,), "candidates": (2,), "report": (4, 5), "gaps": (3,)}
     if sub not in counts or (sub == "" and len(argv) > 1):
         print("next.sh: unknown subcommand: %s" % sub, file=sys.stderr)
         sys.exit(2)
@@ -513,6 +536,15 @@ def main(argv):
         gate = latest(reports_dir, sub[1], "spec-gate")[1]
         if gate and not awaits_gate(reports_dir, sub[1]):
             print(gate)
+        return 0
+    if sub == ["candidates"]:
+        try:
+            prs = merge_candidates(*graph_rows(project))
+        except mdtable.TableError as e:
+            print("next.sh: %s" % e, file=sys.stderr)
+            return 1
+        for pr in prs:
+            print("#%s" % pr)
         return 0
     try:
         got = decide(read_state(project, bash_dirname(bash_dirname(project)), sub == ["lean"]))
