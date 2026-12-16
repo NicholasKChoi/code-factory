@@ -12,12 +12,19 @@ class MergeRunTest(MergeMessageCase):
     def setUp(self):
         super().setUp()
         self.script = "scripts/merge.sh"
+        self.repo_md("baseBranch: main")
         self.stub(title=TITLE)
 
-    def stub(self, ready=0, merge=0, head=PIN, title=TITLE):
-        """A gh that logs each call's arguments (unit-separated) and answers by subcommand."""
+    def repo_md(self, line):
+        with open(os.path.join(self.s.factory, "REPO.md"), "w") as f:
+            f.write("---\nhost: github.com\n%s\n---\n" % line)
+
+    def stub(self, ready=0, merge=0, head=PIN, title=TITLE, base="main"):
+        """A gh that logs each call's arguments (unit-separated) and answers by subcommand; base None
+        fails the PR base read."""
         super().stub_gh(title=title)
         path = os.path.join(self.s.root, "bin", "gh")
+        base_answer = "exit 1" if base is None else f"echo {base}"
         with open(path, "w") as f:
             f.write("#!/usr/bin/env bash\n"
                     f"printf '%s\\x1f' \"$@\" >> {shlex.quote(self.calls)}; echo >> {shlex.quote(self.calls)}\n"
@@ -25,12 +32,17 @@ class MergeRunTest(MergeMessageCase):
                     f"  'pr ready'*) [ {ready} = 0 ] || echo 'not allowed to ready' >&2; exit {ready} ;;\n"
                     f"  'pr merge'*) [ {merge} = 0 ] || echo 'head commit mismatch' >&2; exit {merge} ;;\n"
                     f"  *headRefOid*) echo {head} ;;\n"
+                    f"  *baseRefName*) {base_answer} ;;\n"
                     f"  *) cat {shlex.quote(self.view)} ;;\n"
                     "esac\n")
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
 
-    def calls_args(self):
+    def all_calls_args(self):
         return [line.rstrip("\x1f").split("\x1f") for line in self.gh_calls()]
+
+    def calls_args(self):
+        """Every call but the PR base read, which the base-branch tests check on their own."""
+        return [c for c in self.all_calls_args() if "baseRefName" not in c]
 
     def run_merge(self, method="squash", admin="false", *trailer, pin=PIN):
         return self.s.run(self.script, "run", REPO, "12", self.s.project, method, pin, admin, *trailer)
@@ -101,6 +113,42 @@ class MergeRunTest(MergeMessageCase):
             done = self.s.run(self.script, "run", REPO, "12", self.s.project, *args)
             self.assertEqual(done.returncode, 2, args)
         self.assertEqual(self.gh_calls(), [])
+
+    def test_a_pr_not_based_on_base_branch_is_declined_before_ready(self):
+        # name, PR base (None: the read fails), REPO.md frontmatter line (None: no REPO.md), detail
+        rows = [
+            ("based on its parent's branch", "eng-1-parent", "baseBranch: main",
+             "PR base eng-1-parent is not baseBranch main"),
+            ("base read fails", None, "baseBranch: main", "PR base read failed"),
+            ("no baseBranch line", "main", "repo: owner/repo", "no baseBranch in REPO.md"),
+            ("empty baseBranch", "main", 'baseBranch: ""   # unset', "no baseBranch in REPO.md"),
+            ("baseBranch indented", "main", "  baseBranch: main", "no baseBranch in REPO.md"),
+            ("no REPO.md", "main", None, "no baseBranch in REPO.md"),
+        ]
+        for name, base, line, detail in rows:
+            with self.subTest(name):
+                if os.path.exists(self.calls):
+                    os.remove(self.calls)
+                if line is None:
+                    os.remove(os.path.join(self.s.factory, "REPO.md"))
+                else:
+                    self.repo_md(line)
+                self.stub(base=base)
+                done = self.run_merge()
+                self.assertEqual(done.returncode, 3, done.stdout + done.stderr)
+                self.assertEqual(done.stdout.splitlines(), [f"declined #12 merge-failed: {detail}"])
+                self.assertEqual([c[:2] for c in self.calls_args()], [["pr", "view"]], "no ready, no merge")
+                self.assertEqual(self.bodies(), [])
+
+    def test_a_pr_based_on_a_quoted_base_branch_is_read_before_ready_and_merges(self):
+        self.repo_md('baseBranch: "trunk"   # the base')
+        self.stub(base="trunk")
+        done = self.run_merge()
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(done.stdout.splitlines(), [f"merged #12 at {PIN}"])
+        calls = self.all_calls_args()
+        read = calls.index(["pr", "view", "12", "--repo", REPO, "--json", "baseRefName", "-q", ".baseRefName"])
+        self.assertLess(read, calls.index(next(c for c in calls if c[:2] == ["pr", "ready"])))
 
 
 class MergeDeclineTest(MergeMessageCase):

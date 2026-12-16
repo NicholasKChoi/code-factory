@@ -5,7 +5,7 @@ import unittest
 from fixture import PLUGIN_ROOT
 
 # Lower whenever the file shrinks; never raise it.
-MANAGE_LIMIT = 175146
+MANAGE_LIMIT = 175126
 
 
 def budget_failure(path, limit):

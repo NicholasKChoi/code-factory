@@ -91,8 +91,7 @@ def oracle(m):
     earlier = "milestone %s" % MID if live and not blocked else "debug item" if debug else None
     open_count = sum(1 for _, _, state in m["items"] if state == "open")
     slot = not m["cap"] or m["cap"] - open_count > 0
-    firing = m["risk"] == "high" and any(ms == "none" and st_ in ("in_review", "awaiting_merge")
-                                         for ms, st_, _ in m["rows"])
+    firing = m["risk"] == "high" and any(st_ in ("in_review", "awaiting_merge") for _, st_, _ in m["rows"])
     moves = (forced or debug or firing or m["open_prs"]
              or any(st_ in ELIGIBLE for _, st_, _ in m["rows"])
              or "answered" in states.values()
@@ -108,6 +107,19 @@ def pick(m):
                               timeout=TIMEOUT)
     assert done.returncode == 0, done.stderr
     return dict(line.split(": ", 1) for line in done.stdout.splitlines())
+
+
+class NextModelExampleTest(unittest.TestCase):
+    """A fixed model the property test may not draw, run without hypothesis."""
+
+    def test_a_milestone_pr_row_fires_and_so_moves_a_blocked_record(self):
+        m = {"step": "2 plan", "waiting": ["Q1"], "design": None, "items": [("decision", "M7 (other)", "open")],
+             "cap": None, "backlog": [], "rows": [("M1", "in_review", "none")], "open_prs": False,
+             "risk": "high"}
+        _, _, blocked, moves = oracle(m)
+        self.assertTrue(blocked, m)
+        self.assertTrue(moves, "the model fires the milestone row")
+        self.assertEqual(pick(m)["pick"], "merge")
 
 
 if given is not None:

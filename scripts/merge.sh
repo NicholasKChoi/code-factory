@@ -4,7 +4,10 @@
 # Usage: merge.sh run <host/owner/repo> <pr> <project-dir> <squash|merge|rebase> <pin> <admin> [trailer]
 #        merge.sh decline <project-dir> <pr> <class> [detail] [head]
 #
-# run: prepares the commit message (merge-message.sh prepare), runs `gh pr ready`, then
+# run: prepares the commit message (merge-message.sh prepare), reads the PR's base branch
+#   (`gh pr view --json baseRefName`) and REPO.md `baseBranch` (<project-dir>/../../REPO.md, its
+#   column-0 frontmatter line, quotes and a ` #` comment dropped), and goes on only when both are
+#   non-empty and equal; then runs `gh pr ready`, then
 #   `gh pr merge --<method> --match-head-commit <pin>` (with `--admin` when <admin> is true, and
 #   `--subject`/`--body-file` exactly when prepare printed them), then always merge-message.sh clean.
 #   Every value reaches gh as one argument, never through a shell string.
@@ -14,7 +17,9 @@
 #   Prints one result line:
 #     merged #<pr> at <pin>                                   exit 0
 #     declined #<pr> merge-failed: <detail>                   exit 3
-#   <detail> is prepare's output line; or `gh pr ready: <first stderr line>` (no merge ran, the PR
+#   <detail> is prepare's output line; or, with no ready or merge run, `PR base read failed`,
+#   `no baseBranch in REPO.md`, or `PR base <base> is not baseBranch <baseBranch>`; or
+#   `gh pr ready: <first stderr line>` (no merge ran, the PR
 #   keeps its state); or `gh pr merge: <first stderr line>`, then `; head moved from <pin> to <head>`
 #   when one diagnostic `gh pr view` read finds another head (that head is never a pin). A clean that
 #   fails adds a line `issue: <clean's output>` and changes no exit. Nothing is retried.
@@ -108,6 +113,20 @@ if ((code != 0)); then
 fi
 subject=$(sed -n 's/^subject: //p' <<< "$prep")
 body=$(sed -n 's/^body-file: //p' <<< "$prep")
+
+# A stacked child still based on its parent's branch would merge into that branch, which a revert on
+# the base branch does not undo.
+base=$(gh pr view "$pr" --repo "$repo" --json baseRefName -q .baseRefName 2>/dev/null) || base=""
+[[ -n $base ]] || declined "PR base read failed"
+want=$(python3 - "$here" "$project/../../REPO.md" <<'PY'
+import os, sys
+sys.path.insert(0, os.path.abspath(sys.argv[1]))
+import next as nx
+print(nx.frontmatter_value(nx.read(sys.argv[2]), "baseBranch") or "")
+PY
+) || want=""
+[[ -n $want ]] || declined "no baseBranch in REPO.md"
+[[ $base == "$want" ]] || declined "PR base $base is not baseBranch $want"
 
 err=$(gh pr ready "$pr" --repo "$repo" 2>&1 >/dev/null) ||
   declined "gh pr ready: $(first_line "${err:-exited non-zero}")"
