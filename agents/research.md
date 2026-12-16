@@ -30,7 +30,15 @@ the owner can answer.
 
 1. Restate the question in one line and name what would change depending on the answer.
 2. Gather the facts that decide it at your depth. Check PROJECT.md Decisions, INVARIANTS.md, and the
-   milestone design for constraints the answer must respect.
+   milestone design for constraints the answer must respect. Read repo code only as it stands at
+   `origin/<baseBranch>` (REPO.md), never the main checkout's working tree, which can sit on another
+   branch or behind origin. At `low` and above, when the question needs code, make a scratch checkout
+   for reading (experiments still go in the scratchpad), and remove it before your report:
+
+   ```bash
+   bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" research-<id> origin/<baseBranch>
+   bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" research-<id>
+   ```
 3. List two to four options. For each: what it means concretely, its cost, what it rules out, and any
    invariant or decision it conflicts with.
 4. Recommend one, with the deciding reason. If the facts cannot settle it, say what would (a

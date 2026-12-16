@@ -883,6 +883,8 @@ report names):
 | ticket | `ticket-<id>` | `origin/<baseBranch>`, or the dependency branch | each not-integrated dependency branch |
 | spec-gate | `spec-<id>`, only when a file read is not enough | as ticket | as ticket |
 | debugger | `debug-<id>` | `origin/<baseBranch>` | none |
+| planner | `plan-<milestone>` | `origin/<baseBranch>` | none |
+| research (depth `low` and above, only when the question needs code) | `research-<id>` | `origin/<baseBranch>` | none |
 | implementer (Bug regression check, only when a regression test runs; none for a prose-only Bug) | `regress-<id>` | `<base>` | the dependency branch when stacked |
 | discovery (lint drift) | `discovery-lint`, under the `PROJECT_DIR` you pass it; a first run with no project makes none | `origin/<baseBranch>` | none |
 

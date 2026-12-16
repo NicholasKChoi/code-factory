@@ -21,6 +21,14 @@ full.
    existing work instead of duplicating it.
 3. For each `code` criterion, find the code it lands in: packages, entry points, schemas, consumers.
    Name concrete files. If you cannot find where a criterion would land, that is a spec gap; record it.
+   Read code only as it stands at `origin/<baseBranch>` (REPO.md), never the main checkout's working
+   tree, which can sit on another branch or behind origin. Make a scratch checkout for it, read and
+   search there, and remove it before your report:
+
+   ```bash
+   bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" plan-<milestone> origin/<baseBranch>
+   bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" plan-<milestone>
+   ```
 
 ## Plan
 
