@@ -1482,7 +1482,7 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
      With `requireChecks` false the pass does not call the script, and the pin is the recorded head
      (Auto-merge, Head pin).
 
-   Launch no babysitter, no agent but step 4's, and run no gate from this pass.
+   Launch no babysitter, no agent but in steps 1 and 4, and run no gate in this pass.
 4. **Merged**: a candidate that merges is reconciled per `run` step 0 (Merges): its row turns
    `integrated`, its `openPRs` entry is removed, and its `On merge` items are applied. Open PRs above
    it get Rebases' Auto-merge caller (its rebase-agent launches and abort rules; a `(rebase)` rework
