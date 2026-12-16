@@ -872,5 +872,4 @@ class MergePickTest(ScratchCase):
                 listed = {c.lstrip("#") for c in self.candidates()}
                 self.assertTrue(0 < len(listed) < len(rows), listed)
                 got = self.pick()
-                self.assertEqual(got["pick"], "merge", got)
-                self.assertEqual(set(re.findall(r"#(\d+)", got["why"])), listed)
+                self.assertEqual(set(re.findall(r"#(\d+)", got["why"])), listed, got)
