@@ -17,7 +17,7 @@ import board  # noqa: E402
 GRAPH_HEAD = ("| id | title | pr | ticket |\n"
               "|----|-------|----|--------|\n")
 T = "projects/test/tickets/ENG-1-a.md"
-WINDOW_SOURCES = ("tickets", "gate-reports", "evidence", "graph-history")
+WINDOW_SOURCES = ("window-tickets", "tickets", "gate-reports", "evidence", "graph-history")
 
 FAKE_GH = r'''#!/usr/bin/env bash
 d=$RG_TEST_DIR
@@ -471,7 +471,8 @@ class FailureTest(RetroCase):
         self.assertEqual(m["source pr-comments"], "failed pr-comments.jsonl exit=3 stderr=gh: boom")
         self.assertIn("source pr-comments failed pr-comments.jsonl exit=3 stderr=gh: boom\n", p.stdout)
         self.assertEqual(self.source(bundle, "pr-comments"), "failed: exit 3\ngh: boom\n")
-        for name in ("tickets", "gate-reports", "evidence", "graph-history", "priors", "cost"):
+        for name in ("window-tickets", "tickets", "gate-reports", "evidence", "graph-history",
+                     "priors", "cost"):
             self.assertTrue(m["source " + name].startswith("ok "), name)
         self.assertIn("PINNED", self.source(bundle, "tickets"))
         self.assertEqual(self.source(bundle, "cost"), "COST-REPORT\n")
@@ -577,7 +578,7 @@ class ReapTest(RetroCase):
     def test_each_collector_group_is_killed_before_its_reap(self):
         self.ok_gather()
         forks = {pid for kind, pid in self.events() if kind == "fork"}
-        self.assertEqual(len(forks), 7)
+        self.assertEqual(len(forks), 8)
         self.assertEqual({pid for kind, pid in self.events() if kind == "kill"}, forks)
         self.assertEqual(self.kills_after_reap(), [])
 
@@ -625,6 +626,65 @@ class LabelsTest(RetroCase):
                 self.assertEqual(len(headers), 1, tickets)
                 body = tickets.split(headers[0], 1)[1].split("\n=== ", 1)[0]
                 self.assertIn(marker, body)
+
+
+WT_HEAD = ("| id | title | status | reworkCount | pr | ticket |\n"
+           "|----|-------|--------|-------------|----|--------|\n")
+
+
+def wt_rows(*rows):
+    return WT_HEAD + "".join("| %s |\n" % " | ".join(r) for r in rows)
+
+
+class WindowTicketsTest(RetroCase):
+    def put(self, message, files):
+        """files: state-dir relative path -> full text (replacing the file)."""
+        for rel, text in files.items():
+            self.write(os.path.join(self.f, rel), text)
+            self.s.git("add", rel, cwd=self.f)
+        self.s.git("commit", "-q", "-m", message, cwd=self.f)
+        return self.head()
+
+    def test_every_ticket_the_window_touched_from_every_project(self):
+        g, a = "projects/test/TASK-GRAPH.md", "projects/test/ARCHIVE.md"
+        og, t, r = "projects/other/TASK-GRAPH.md", "projects/test/tickets/", "projects/test/reports/"
+        since = self.put("before", {
+            g: wt_rows(("ENG-1", "a", "in_progress", "", "", ""), ("ENG-2", "b", "integrated", "", "12", ""),
+                       ("ENG-5", "e", "integrated", "", "15", "")),
+            og: wt_rows(("OTH-1", "o", "integrated", "", "", "")),
+            t + "ENG-1-a.md": "# ENG-1: a\n", t + "ENG-5-e.md": "# ENG-5: e\n",
+            r + "ENG-5-review-1.md": "BEFORE-ENG-5-gate\n"})
+        self.put("window", {
+            g: wt_rows(("ENG-1", "a", "integrated", "1", "11", ""), ("ENG-3", "c", "ready", "", "", ""),
+                       ("ENG-5", "e", "integrated", "", "15", "")),
+            a: wt_rows(("ENG-2", "b", "integrated", "", "12", "")),
+            t + "ENG-1-a.md": "# ENG-1: a\n" + section(1, "R") + "\n## Re-spec 1 - x\n\n- S\n",
+            t + "ENG-4-d.md": "# ENG-4: d\n",
+            r + "ENG-1-review-1.md": "ENG-1-gate\n", r + "ENG-4-review-1.md": "ENG-4-gate\n"})
+        self.late("after", {og: "| OTH-2 | late | ready | | | |\n"})
+        p, bundle = self.ok_gather("--since-sha", since)
+        self.assertEqual(self.source(bundle, "window-tickets").splitlines(), [
+            "test ENG-1 status=integrated pr=11 reworkCount=1 rework=1 respec=1 ticket=%sENG-1-a.md" % t,
+            "test ENG-3 status=ready pr=- reworkCount=- rework=0 respec=0 ticket=none",
+            "test ENG-4 status=none pr=- reworkCount=- rework=0 respec=0 ticket=%sENG-4-d.md" % t,
+        ])
+        gates = self.source(bundle, "gate-reports")
+        self.assertIn("ENG-1-gate", gates)
+        self.assertIn("ENG-4-gate", gates)
+        self.assertNotIn("ENG-5-gate", gates)
+
+    def test_no_since_sha_lists_every_row(self):
+        self.put("work", {"projects/test/TASK-GRAPH.md": wt_rows(("ENG-1", "a", "integrated", "", "", "")),
+                          "projects/other/ARCHIVE.md": wt_rows(("OTH-1", "o", "discarded", "", "", ""))})
+        p, bundle = self.ok_gather()
+        self.assertEqual([ln.split(" status=")[0] for ln in self.source(bundle, "window-tickets").splitlines()],
+                         ["other OTH-1", "test ENG-1"])
+
+    def test_a_malformed_row_at_the_pin_fails_the_source(self):
+        self.put("work", {"projects/test/TASK-GRAPH.md": wt_rows(("ENG-1", "a|b", "integrated", "", "", ""))})
+        p, bundle = self.ok_gather()
+        self.assertTrue(self.manifest(bundle)["source window-tickets"].startswith("failed "))
+        self.assertTrue(self.manifest(bundle)["source tickets"].startswith("ok "))
 
 
 GRAPH_COLS = ("id", "title", "milestone", "status")

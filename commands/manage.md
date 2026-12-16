@@ -882,12 +882,8 @@ report names):
 | babysitter | `babysit-pr-<n>` | `origin/<head>` | none |
 | ticket | `ticket-<id>` | `origin/<baseBranch>`, or the dependency branch | each not-integrated dependency branch |
 | spec-gate | `spec-<id>`, only when a file read is not enough | as ticket | as ticket |
-| debugger | `debug-<id>` | `origin/<baseBranch>` | none |
-| designer | `design-<milestone>` | `origin/<baseBranch>` | none |
-| planner | `plan-<milestone>` | `origin/<baseBranch>` | none |
-| research (depth `low` and above, only when the question needs code) | `research-<id>` | `origin/<baseBranch>` | none |
+| debugger, designer, planner, research, discovery (lint drift; none with no project) | `debug-<id>`, `design-<milestone>`, `plan-<milestone>`, `research-<id>`, `discovery-lint` | `origin/<baseBranch>` | none |
 | implementer (Bug regression check, only when a regression test runs; none for a prose-only Bug) | `regress-<id>` | `<base>` | the dependency branch when stacked |
-| discovery (lint drift) | `discovery-lint`, under the `PROJECT_DIR` you pass it; a first run with no project makes none | `origin/<baseBranch>` | none |
 
 Each agent removes its scratch after its report. When an agent returns, remove any scratch it left
 by its name from the table:

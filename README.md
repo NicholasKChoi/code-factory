@@ -39,8 +39,8 @@ flowchart LR
 ```
 
 Orange is where you come in. The retro is the one step that waits for you at a terminal: it mines
-rework and review comments, then you decide which fixes to the factory, repo rules, or docs to
-apply. Questions along the way (triage, criteria, design, review stops) reach you on Discord.
+every ticket since the last retro with its rework and review comments, then you decide which
+fixes to the factory, repo rules, or docs to apply. Questions along the way (triage, criteria, design, review stops) reach you on Discord.
 
 Steps 1 to 7 each pass or send work back: spec-gate returns an unclear ticket to step 1, review and
 acceptance-test return defects to step 3. Steps 6 and 7 run once per batch of tickets. suite runs

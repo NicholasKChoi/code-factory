@@ -245,7 +245,8 @@ flowchart LR
   script, and a model is called only when a check fails. A `lean` pass (see Answering questions from
   Discord, below) works only on `low` risk tickets and only on steps whose resolved model is sonnet or
   haiku; it never lowers a model, and the rest waits for a full pass.
-- **Learning.** `/code-factory:manage retro` mines rework, PR comments, and escalations, finds the gate
+- **Learning.** `/code-factory:manage retro` covers every ticket worked since the last completed
+  retro: it mines their rework, PR comments, and escalations, counts the clean passes, finds the gate
   each failure slipped past, and proposes edits to the right layer. Engine-level proposals become
   issues on this repo.
 
