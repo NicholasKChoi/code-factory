@@ -472,9 +472,9 @@ class FooterTest(DriveEndCase):
                 ("no log", board_text(opened=1), None, (), "◇ factory: 1 open\n")]
         for name, board, log, flags, expected in rows:
             with self.subTest(name):
+                shutil.rmtree(os.path.join(self.fac, "projects", "a"), ignore_errors=True)
                 self.project("a", board, log)
                 self.assertEqual(self.line(*flags), expected)
-                shutil.rmtree(os.path.join(self.fac, "projects", "a"))
 
     def test_unreadable_board_or_log_leaves_that_project_out_and_exits_0(self):
         bad_board = self.project("bad-board", None, [STOPPED, *ENDED])
