@@ -2,8 +2,9 @@ import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
 // A dim label in the prompt footer's mode list for code-factory managers on this
-// session's repo: each running manager's mode, phase, and last update; with none running, idle
-// while the question bot runs and disconnected while it does not.
+// session's repo: each running manager's mode, phase, and last update; with none running, what
+// `drive-end.py footer` prints (a stopped drive, open board items) when it prints anything, else
+// idle while the question bot runs and disconnected while it does not.
 // Reads the locks scripts/lock.sh writes. Shown only in repos that have a code-factory state dir.
 // It also keeps this session's manager locks alive: lock.sh locks are leases, renewed on every poll
 // (in any repo, since /code-factory:init can create the state dir mid-session) and ended with the
@@ -47,9 +48,10 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
     const root = $.plugin.root
-    // The code repo when it has a code-factory state dir; undefined otherwise. Re-checked on every
-    // poll until found, since /code-factory:init can create the state dir mid-session.
-    const locate = async (): Promise<string | undefined> => {
+    // The code repo and state dir when the repo has a code-factory state dir; undefined otherwise.
+    // Re-checked on every poll until found, since /code-factory:init can create the state dir
+    // mid-session.
+    const locate = async (): Promise<{ repo: string; state: string } | undefined> => {
       try {
         const git = await $.process.run(['bash', `${root}/scripts/code-repo.sh`, e.cwd], {
           timeoutMs: 5000,
@@ -63,13 +65,25 @@ export const register: Register = on => {
         if (loc.exitCode !== 0 || state === '' || !(await $.fs.exists(`${state}/REPO.md`))) {
           return undefined
         }
-        return git.stdout.trim()
+        return { repo: git.stdout.trim(), state }
       } catch {
         return undefined
       }
     }
-    let repo = await locate()
-    if (repo === undefined) await update($, label, () => null)
+    // The full label `drive-end.py footer` prints; undefined when it prints nothing or fails.
+    const waiting = async (state: string, disconnected: boolean): Promise<string | undefined> => {
+      try {
+        const args = ['python3', `${root}/scripts/drive-end.py`, 'footer', state]
+        if (disconnected) args.push('--disconnected')
+        const ran = await $.process.run(args, { timeoutMs: 5000 })
+        const out = ran.stdout.trim()
+        return ran.exitCode === 0 && out !== '' ? out : undefined
+      } catch {
+        return undefined
+      }
+    }
+    let where = await locate()
+    if (where === undefined) await update($, label, () => null)
 
     const poll = async () => {
       try {
@@ -80,8 +94,9 @@ export const register: Register = on => {
       } catch {
         // the next poll retries; the lease outlasts several misses
       }
-      if (repo === undefined) repo = await locate()
-      if (repo === undefined) return
+      if (where === undefined) where = await locate()
+      if (where === undefined) return
+      const { repo, state } = where
       let text = IDLE
       try {
         // No question bot process: nothing answers board questions or starts drives.
@@ -97,6 +112,7 @@ export const register: Register = on => {
         const ran = await $.process.run(['bash', `${root}/scripts/lock.sh`, 'status'], {
           timeoutMs: 8000,
         })
+        if (ran.exitCode !== 0) throw new Error('lock.sh status failed')
         const now = (await $.clock.now()) / 1000
         const mine = ran.stdout
           .split('\n')
@@ -110,6 +126,8 @@ export const register: Register = on => {
             return parts.join(' · ')
           })
           text = `${RUNNING} ${each.join(', ')}`
+        } else {
+          text = (await waiting(state, resting === DISCONNECTED)) ?? resting
         }
       } catch {
         text = resting

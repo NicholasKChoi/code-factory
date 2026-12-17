@@ -323,10 +323,16 @@ with `--force`.
 The plugin's hook (`hooks/register.ts`) adds a label to the prompt footer's mode list. It appears only
 in a repo that has a code-factory state dir, including one that `/code-factory:init` creates in the
 middle of a session. It reads `◆ factory:` followed by each running manager's slug, mode, phase, and
-age, for this repo only. With no manager of this repo running it reads `◇ factory: idle` while the
-question bot process runs, and `◇ factory: disconnected` while none does (`question-bot.sh status`
-says `not running`), so nothing answers board questions or starts drives. It polls, so it
-follows changes without a command.
+age, for this repo only; a held lock takes precedence over everything below. With no manager of this
+repo running it asks `scripts/drive-end.py footer` and shows what it prints: `◇ factory:` followed
+by `<project> drive stopped` for each project whose newest drive log ended on a stop or the pass
+cap, or was interrupted, and then `<n> open` for the open board items across all projects (queued
+and answered items do not count). When nothing is stopped and no item is open it reads
+`◇ factory: idle` while the question bot process runs, and `◇ factory: disconnected` while none does
+(`question-bot.sh status` says `not running`), so nothing answers board questions or starts
+drives; with the bot down and something waiting, the label reads `◇ factory: disconnected ·`
+followed by the same parts. When `drive-end.py` fails or is slow, the label is `idle` or
+`disconnected` as if nothing waited. It polls, so it follows changes without a command.
 
 The same hook renews this session's manager locks and ends them when the session ends. When the
 plugin's hooks are not loaded, locks lapse after their lease and `lock.sh` warns.
