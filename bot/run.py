@@ -502,7 +502,7 @@ async def waiting_lines(items, new, transport):
     then each open handoff not among them."""
     by_id = {i.id: i for i in items}
     found = [by_id[q] for q in new if q in by_id]
-    listed = ([i for i in found if boardlib.is_open(i)] + [i for i in found if not boardlib.is_open(i)]
+    listed = (sorted(found, key=lambda i: not boardlib.is_open(i))
               + [i for i in items if i.id not in new and i.fields.get("kind") == "handoff"
                  and boardlib.is_open(i)])
     lines = []
