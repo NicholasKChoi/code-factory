@@ -1145,8 +1145,8 @@ pipeline has any.
      (`milestone=none`) in a gate-eligible status, or a pending `tested` standalone batch: `run`.
    - With `autoMerge.maxMergeRisk` set, a `next.sh candidates` row (any milestone) whose PR's
      latest decline line (Auto-merge, Decline line) can change on a
-     retry: `checks-pending`, `merge-failed`, or `stack`, or `risk`, `gate`, or `stale-body`
-     carrying a head that is not the recorded `openPRs.<PR>.headSha`, or whose PR no run log names
+     retry: `checks-pending`, `merge-failed`, or `stack`, or `risk`, `gate`, `stale-body`, or
+     `checks-failed` carrying a head that is not the recorded `openPRs.<PR>.headSha`, or whose PR no run log names
      in a decline or `resolved:` line at all (`unconsidered`: a pass ended before Auto-merge judged
      it) (`scripts/next.sh` header): `merge` (Mode: `merge`), `forced: no`, `why:` naming each such
      PR. It comes after the forced `run` picks above and before every other pick the script makes
@@ -1250,6 +1250,13 @@ eligible tasks in parallel:
       called again, so a PR the call could not bring up to date is tried again only after the base
       moves again; a `pushed`, `aborted`, or `deferred` result never blocks a call. A line without a
       result field (written by an older pass) blocks when its exit is non-zero.
+      After those calls return, for each PR the batched read reports open, one call at a time and with
+      the same babysit-in-flight skip, run
+      `bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge.sh" refresh <host>/<repo> <n> "$PROJECT_DIR" <baseBranch> <base tip>`
+      (the tip 0.2 fetched). Its header states which PRs it pushes a base merge into, its dedupe, and
+      the head it records. Exit 0 or 1: log each stdout line with your time prefix (nothing when it
+      printed nothing). Exit 2 or any other exit: one `issue:` line quoting its stderr and no other
+      call for that PR this pass. A denied call: as Auto-merge says for `merge.sh`.
 
    Then run backlog intake (Backlog intake), then the standalone
    pipeline's ticket stage (`${CLAUDE_PLUGIN_ROOT}/pipelines/standalone.md`) for every
@@ -1319,8 +1326,10 @@ picked again at every pass start while it stands. When `then:` is `wait` or `dra
 unchanged session per loop start, and the loop ends after it (`forced: no`, Fresh-session loop);
 when `then:` names other work, the pass goes on to it, and the retry adds one Auto-merge
 consideration per such PR per pass (up to the `checks-evidence.sh` bound for `checks-pending`). A
-final-class decline converges: its retry at a new head logs a line carrying that head, and the PR
-stops firing.
+final-class or `checks-failed` decline converges: its retry at a new head logs a line carrying that
+head, and the PR stops firing. For a genuinely red PR, each base move costs one update-branch push
+(`merge.sh refresh`, `run` step 0.5), one `checks-evidence.sh` wait, and the new `checks-failed`
+line at that head (filed per Handoffs in a drive pass, as for a final class).
 
 ## Mode: `drive`
 
@@ -1784,7 +1793,8 @@ implementer commits locally, and the rework reaches its open PR only through an 
 **Recorded PR head**: `checkpoint.json` `openPRs.<PR>.headSha` is the PR's head commit SHA, a
 string; absent means unknown. Write it each time you learn the PR head moved: after tech-lead pushes
 (new or update), after a babysitter FIXED (the new SHA it reports), and after each rebase of the
-PR's branch (Rebases: each tip `rebase.sh` prints, and each tip the rebase agent reports). When it is absent for an open PR, fill it once from
+PR's branch (Rebases: each tip `rebase.sh` prints, and each tip the rebase agent reports);
+`merge.sh refresh` (`run` step 0.5) writes it itself. When it is absent for an open PR, fill it once from
 `gh pr view <n> --json headRefOid` before step 1 decides, also for a dependency's PR whose task is
 not itself a batch candidate. Never fill it for a merged PR. The row's `branchTip` cannot stand in for
 it: simplify's new tips are recorded there before any push. Babysit's expected head SHA is this value.
@@ -1936,12 +1946,11 @@ Repeat rule: two reasons are the same when their class is the same; a duration o
 code, and the detail's wording are ignored. Log a decline line for a PR only when the latest decline
 line for that PR in any run log of the project (`$PROJECT_DIR/reports/run-*.md`, read in name order)
 has a different class, or none exists; a decline line whose class cannot be read counts as a
-different class. For `stack`, `no-head`, `checks-pending`, `checks-failed`, and `merge-failed`, the
-head is ignored too, so a push alone is not a new reason. For the final classes `risk`, `gate`, and
-`stale-body`, a same-class decline given a head logs a line when the latest line carries no head or
-a head that is not the same commit (one a prefix of the other), and logs nothing when given no head
-or the same commit. A final-class decline at a new head therefore logs a new line (and, in a drive
-pass, is filed per Handoffs, skipped while an open item covers the same action). A
+different class. For `stack`, `no-head`, `checks-pending`, and `merge-failed`, the head is ignored
+too, so a push alone is not a new reason. For the final classes `risk`, `gate`, and `stale-body`,
+and for `checks-failed`, a same-class decline compares heads (`merge.sh` header, decline): one at a
+new head logs a new line (and, in a drive pass, is filed per Handoffs, skipped while an open item
+covers the same action). A
 `resolved: PR #<n> <file> (merged)` or `(closed)` line for the PR later than its latest decline line
 counts as none existing, so a PR closed and reopened logs a line on its first decline after the
 reopen even with the class unchanged. Whether a decline becomes a handoff item is decided by Handoffs

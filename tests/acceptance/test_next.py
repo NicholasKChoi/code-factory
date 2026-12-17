@@ -559,6 +559,8 @@ class MergePickTest(ScratchCase):
             ("no decline line, no checkpoint", None, "in_review", None),
             ("no decline line, awaiting_merge row", None, "awaiting_merge", None),
             ("only another PR's decline", self.declined("checks-failed x", pr="2320"), "in_review", None),
+            ("checks-failed at a new head", self.declined("checks-failed x head " + A), "in_review",
+             {"232": {"headSha": B}}),
         ]
         for (name, line, status, heads), milestone in itertools.product(rows, ("none", "M1")):
             with self.subTest(name, milestone=milestone):
@@ -586,7 +588,12 @@ class MergePickTest(ScratchCase):
             ("final, headSha not hex", self.declined("risk head " + A), {}, {"232": {"headSha": "zzzzzzzz"}}),
             ("final, headSha upper-case", self.declined("risk head " + A), {}, {"232": {"headSha": B.upper()}}),
             ("final, headSha too short", self.declined("risk head " + A), {}, {"232": {"headSha": "bbbbbb"}}),
-            ("checks-failed", self.declined("checks-failed x head " + A), {}, {"232": {"headSha": B}}),
+            ("checks-failed at the same head", self.declined("checks-failed x head " + A), {},
+             {"232": {"headSha": A}}),
+            ("checks-failed at the same head, carried abbreviated", self.declined("checks-failed x head " + A[:7]),
+             {}, {"232": {"headSha": A}}),
+            ("checks-failed with no carried head", self.declined("checks-failed x"), {}, {"232": {"headSha": B}}),
+            ("checks-failed with no recorded head", self.declined("checks-failed x head " + A), {}, {"13": {}}),
             ("no-head", self.declined("no-head x head " + A), {}, {"232": {"headSha": B}}),
             ("unreadable class", self.declined("flaky x head " + A), {}, {"232": {"headSha": B}}),
             ("another PR's decline", [self.declined("checks-failed x"), self.declined("checks-pending x", pr="2320")],
@@ -751,28 +758,35 @@ class MergePickTest(ScratchCase):
         self.assert_merge(got, "224", "228")
         self.assertNotRegex(got["why"], r"#227\b")
 
-    def test_convergence_a_final_retry_at_a_new_head_stops_firing(self):
-        self.candidate(self.declined("risk medium > low head " + A), heads={"232": {"headSha": B}})
-        self.assert_merge(self.pick(), "232")
-        done = self.s.run("scripts/merge.sh", "decline", self.s.project, "232", "risk", "medium > low", B)
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(done.stdout.splitlines(), [self.declined("risk medium > low head " + B)])
-        self.log(done.stdout.strip(), name="run-20261128-100000.md")
-        got = self.pick()
-        self.assertEqual(got["pick"], "continue", got)
+    def test_convergence_a_final_or_checks_failed_retry_at_a_new_head_logs_once_and_stops_firing(self):
+        for cls in ("risk", "checks-failed"):
+            with self.subTest(cls):
+                self.fresh()
+                later = os.path.join(self.s.project, "reports", "run-20261128-100000.md")
+                if os.path.exists(later):
+                    os.remove(later)
+                self.candidate(self.declined(cls + " x head " + A), heads={"232": {"headSha": B}})
+                self.assert_merge(self.pick(), "232")
+                done = self.s.run("scripts/merge.sh", "decline", self.s.project, "232", cls, "x", B)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(done.stdout.splitlines(), [self.declined(cls + " x head " + B)])
+                self.log(done.stdout.strip(), name="run-20261128-100000.md")
+                got = self.pick()
+                self.assertEqual(got["pick"], "continue", got)
+                again = self.s.run("scripts/merge.sh", "decline", self.s.project, "232", cls, "x", B)
+                self.assertEqual((again.returncode, again.stdout), (0, ""), again.stderr)
 
     def test_shared_parsing_merge_and_next_agree(self):
         """Each run-log fixture through merge.sh decline (same class, head C) and next.sh (recorded C)."""
         rows = []
-        for cls in ("risk", "gate", "stale-body"):
+        for cls in ("risk", "gate", "stale-body", "checks-failed"):
             rows.append((cls + " carrying a head", [self.declined(cls + " x head " + A)], cls, True, "merge"))
             rows.append((cls + " carrying none", [self.declined(cls + " x")], cls, True, "continue"))
         for cls in ("stack", "checks-pending", "merge-failed"):
             rows.append((cls + " carrying a head", [self.declined(cls + " x head " + A)], cls, False, "merge"))
             rows.append((cls + " carrying none", [self.declined(cls + " x")], cls, False, "merge"))
-        for cls in ("no-head", "checks-failed"):
-            rows.append((cls + " carrying a head", [self.declined(cls + " x head " + A)], cls, False, "continue"))
-            rows.append((cls + " carrying none", [self.declined(cls + " x")], cls, False, "continue"))
+        rows.append(("no-head carrying a head", [self.declined("no-head x head " + A)], "no-head", False, "continue"))
+        rows.append(("no-head carrying none", [self.declined("no-head x")], "no-head", False, "continue"))
         rows += [
             ("later resolved line", [self.declined("checks-pending x head " + A),
                                      "resolved: PR #232 ENG-001 (merged)"], "checks-pending", True, "continue"),

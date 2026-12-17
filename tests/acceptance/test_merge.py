@@ -1,11 +1,14 @@
+import json
 import os
 import shlex
 import stat
 
-from test_merge_message import REPO, TITLE, TRAILER, MergeMessageCase
+from test_merge_message import GRAPH_HEADER, REPO, TITLE, TRAILER, MergeMessageCase
 
 PIN = "a" * 40
 OTHER = "b" * 40
+NEW = "c" * 40
+TIP = "d" * 40
 
 
 class MergeRunTest(MergeMessageCase):
@@ -259,12 +262,12 @@ class MergeDeclineHeadTest(MergeMessageCase):
             with self.subTest(detail):
                 self.assertEqual(self.lines("risk", detail), ["needs-you: #12 not auto-merged: risk " + detail])
 
-    def test_repeat_rule_compares_heads_for_final_classes_only(self):
+    def test_repeat_rule_compares_heads_for_final_classes_and_checks_failed_only(self):
         # class, latest line's reason, head argument (None: none), prints
         rows = []
-        for cls in ("stack", "no-head", "checks-pending", "checks-failed", "merge-failed"):
+        for cls in ("stack", "no-head", "checks-pending", "merge-failed"):
             rows += [(cls, cls + " x head " + PIN, OTHER, False), (cls, cls + " x", OTHER, False)]
-        for cls in ("risk", "gate", "stale-body"):
+        for cls in ("risk", "gate", "stale-body", "checks-failed"):
             rows += [
                 (cls, cls + " x head " + PIN, OTHER, True),
                 (cls, cls + " x", OTHER, True),
@@ -281,3 +284,288 @@ class MergeDeclineHeadTest(MergeMessageCase):
                 self.assertEqual(got != [], prints, got)
                 if prints:
                     self.assertTrue(got[0].endswith(" head " + head), got)
+
+
+DECLINED = "09:01 needs-you: #12 not auto-merged: checks-failed ci red head " + PIN
+FORBIDDEN = (["pr", "merge"], ["pr", "ready"], ["pr", "create"], ["pr", "close"])
+
+
+class MergeRefreshTest(MergeMessageCase):
+    """merge.sh refresh over a fake gh: PR #12 declined checks-failed at PIN, base main moved to TIP."""
+
+    log = MergeDeclineTest.log
+
+    def setUp(self):
+        super().setUp()
+        self.script = "scripts/merge.sh"
+        self.rows(("ENG-091", "none", "in_review", "12"))
+        self.log("run-20261128-0900.md", DECLINED)
+        self.checkpoint = os.path.join(self.s.project, "checkpoint.json")
+        self.write_checkpoint({"lastBaseSha": "e" * 40,
+                               "openPRs": {"12": {"headSha": PIN, "rerunTally": 2}, "13": {"headSha": OTHER}}})
+        self.stub()
+
+    def rows(self, *rows):
+        """rows: (id, milestone, status, pr)."""
+        with open(os.path.join(self.s.project, "TASK-GRAPH.md"), "w") as f:
+            f.write("# Task graph\n\n" + GRAPH_HEADER)
+            for tid, milestone, status, pr in rows:
+                f.write(f"| {tid} | x | {milestone} | | scripts | high | | | b | | {status} | 0 | {pr} | t.md |\n")
+
+    def write_checkpoint(self, data):
+        with open(self.checkpoint, "w") as f:
+            f.write(data if isinstance(data, str) else json.dumps(data))
+
+    def read_checkpoint(self):
+        with open(self.checkpoint) as f:
+            return json.load(f)
+
+    def stub(self, view=None, compare=None, put=0, polled=NEW):
+        """A gh that logs each call's arguments (unit-separated). view and compare: the JSON answers
+        (False: the call fails); put: the update-branch exit; polled: the head the later reads print."""
+        view = {"state": "OPEN", "headRefOid": PIN, "baseRefName": "main"} if view is None else view
+        compare = {"behind_by": 3, "ahead_by": 1} if compare is None else compare
+        answers = {}
+        for name, value in (("view", view), ("compare", compare)):
+            path = os.path.join(self.s.root, "gh-" + name)
+            with open(path, "w") as f:
+                f.write("" if value is False else json.dumps(value))
+            answers[name] = ("echo 'HTTP 404: Not Found' >&2; exit 1" if value is False
+                             else "cat " + shlex.quote(path))
+        path = os.path.join(self.s.root, "bin", "gh")
+        with open(path, "w") as f:
+            f.write("#!/usr/bin/env bash\n"
+                    f"printf '%s\\x1f' \"$@\" >> {shlex.quote(self.calls)}; echo >> {shlex.quote(self.calls)}\n"
+                    'case "$*" in\n'
+                    f"  *update-branch*) [ {put} = 0 ] || echo 'merge conflict between base and head' >&2;"
+                    f" exit {put} ;;\n"
+                    f"  *compare/*) {answers['compare']} ;;\n"
+                    f"  *state,headRefOid,baseRefName*) {answers['view']} ;;\n"
+                    f"  *headRefOid*) echo {polled} ;;\n"
+                    "  *) exit 99 ;;\n"
+                    "esac\n")
+        os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
+
+    def gh_args(self):
+        return [line.rstrip("\x1f").split("\x1f") for line in self.gh_calls()]
+
+    def puts(self):
+        return [c for c in self.gh_args() if "PUT" in c]
+
+    def snapshot(self):
+        """Every file under the project dir with its bytes."""
+        files = {}
+        for root, _, names in os.walk(self.s.project):
+            for name in names:
+                with open(os.path.join(root, name), "rb") as f:
+                    files[os.path.relpath(os.path.join(root, name), self.s.project)] = f.read()
+        return files
+
+    def refresh(self, *args, tip=TIP, env=None):
+        if os.path.exists(self.calls):
+            os.remove(self.calls)
+        args = args or (REPO, "12", self.s.project, "main", tip)
+        done = self.s.run(self.script, "refresh", *args, env={
+            "CODE_FACTORY_REFRESH_READS": "3", "CODE_FACTORY_REFRESH_INTERVAL": "0", **(env or {})})
+        for call in self.gh_args():
+            self.assertNotIn(call[:2], FORBIDDEN, call)
+            self.assertNotIn("push", call, call)
+        return done
+
+    def assert_skip(self, done):
+        self.assertEqual((done.returncode, done.stdout), (0, ""), done.stderr)
+        self.assertEqual(len(done.stderr.splitlines()), 1, done.stderr)
+
+    def assert_failed(self, done, reason):
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertEqual(len(done.stdout.splitlines()), 1, done.stdout)
+        self.assertRegex(done.stdout, r"^refresh: #12 failed at %s: .*%s" % (TIP, reason))
+
+    def test_a_behind_head_gets_one_update_branch_put_and_the_new_head_is_recorded(self):
+        done = self.refresh()
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(done.stdout.splitlines(), [f"refresh: #12 pushed at {TIP} head {NEW}"])
+        self.assertEqual(self.puts(), [["api", "--hostname", "github.com", "-X", "PUT",
+                                        "repos/owner/repo/pulls/12/update-branch",
+                                        "-f", "expected_head_sha=" + PIN]])
+        compare = [c for c in self.gh_args() if c[:1] == ["api"] and "PUT" not in c]
+        self.assertEqual(compare, [["api", "--hostname", "github.com", f"repos/owner/repo/compare/{TIP}...{PIN}"]])
+        self.assertEqual(self.read_checkpoint(), {
+            "lastBaseSha": "e" * 40, "openPRs": {"12": {"headSha": NEW, "rerunTally": 2}, "13": {"headSha": OTHER}}})
+        with open(os.path.join(self.s.factory, "REPO.md"), "w") as f:
+            f.write("---\nautoMerge:\n  maxMergeRisk: high\n---\n")
+        picked = self.s.run("scripts/next.sh", self.s.project, env={"CODE_FACTORY_DRIVE_PASS": "1"})
+        self.assertEqual(picked.returncode, 0, picked.stderr)
+        self.assertIn("pick: merge", picked.stdout.splitlines())
+        self.assertRegex(picked.stdout, r"(?m)^why: .*#12 checks-failed")
+
+    def test_selection_checks_row_and_decline_before_any_gh_call(self):
+        # name, graph rows, run-log lines replacing the decline
+        one = [("ENG-091", "none", "in_review", "12")]
+        rows = [
+            ("no row", [("ENG-091", "none", "in_review", "120")], None),
+            ("two rows", one + [("ENG-092", "none", "in_review", "12")], None),
+            ("milestone row", [("ENG-091", "M1", "in_review", "12")], None),
+            ("tested row", [("ENG-091", "none", "tested", "12")], None),
+            ("no decline", one, []),
+            ("resolved", one, [DECLINED, "09:30 resolved: PR #12 ENG-091 (closed)"]),
+            ("checks-pending", one, ["09:01 needs-you: #12 not auto-merged: checks-pending x head " + PIN]),
+            ("other class after checks-failed", one, [DECLINED, "09:02 needs-you: #12 not auto-merged: risk x"]),
+            ("checks-failed carrying no head", one, ["09:01 needs-you: #12 not auto-merged: checks-failed ci red"]),
+        ]
+        for name, graph, lines in rows:
+            with self.subTest(name):
+                self.rows(*graph)
+                if lines is not None:
+                    os.remove(os.path.join(self.reports, "run-20261128-0900.md"))
+                    self.log("run-20261128-0900.md", *lines)
+                before = self.snapshot()
+                done = self.refresh()
+                self.assert_skip(done)
+                self.assertEqual(self.gh_args(), [])
+                self.assertEqual(self.snapshot(), before)
+                self.rows(*one)
+                os.remove(os.path.join(self.reports, "run-20261128-0900.md"))
+                self.log("run-20261128-0900.md", DECLINED)
+        self.rows(("ENG-091", "none", "awaiting_merge", "12"))
+        self.assertEqual(self.refresh().returncode, 0)
+        self.assertEqual(len(self.puts()), 1, "an awaiting_merge row is refreshed")
+
+    def test_no_put_for_a_closed_pr_another_base_or_a_head_not_behind(self):
+        rows = [
+            ("closed", {"state": "CLOSED", "headRefOid": PIN, "baseRefName": "main"}, None),
+            ("another base", {"state": "OPEN", "headRefOid": PIN, "baseRefName": "eng-1-parent"}, None),
+            ("not behind", None, {"behind_by": 0, "ahead_by": 2}),
+        ]
+        for name, view, compare in rows:
+            with self.subTest(name):
+                self.stub(view=view, compare=compare)
+                before = self.snapshot()
+                self.assert_skip(self.refresh())
+                self.assertEqual(self.puts(), [])
+                self.assertEqual(self.snapshot(), before)
+
+    def test_a_failed_refresh_at_the_same_base_tip_blocks_only_that_tip(self):
+        failed = "10:00 refresh: #12 failed at %s: gh api update-branch: merge conflict"
+        # name, refresh lines after the decline, base tip of the call, PUT sent
+        rows = [
+            ("failed at the tip", [failed % TIP], TIP, False),
+            ("failed at the tip, called abbreviated", [failed % TIP], TIP[:7], False),
+            ("failed at the abbreviated tip", [failed % TIP[:9]], TIP, False),
+            ("failed at another tip", [failed % ("e" * 40)], TIP, True),
+            ("pushed after the failure", [failed % TIP, f"10:30 refresh: #12 pushed at {TIP} head {PIN}"], TIP, True),
+            ("recorded after the failure", [failed % TIP, f"10:30 refresh: #12 recorded at {TIP} head {PIN}"],
+             TIP, True),
+            ("another PR's failure", [failed.replace("#12", "#123") % TIP], TIP, True),
+            ("failure after a pushed line", [f"10:30 refresh: #12 pushed at {TIP} head {PIN}", failed % TIP],
+             TIP, False),
+        ]
+        for name, lines, tip, put in rows:
+            with self.subTest(name):
+                for log in os.listdir(self.reports):
+                    os.remove(os.path.join(self.reports, log))
+                self.log("run-20261128-0900.md", DECLINED)
+                self.log("run-20261128-1000.md", *lines)
+                self.write_checkpoint({"openPRs": {"12": {"headSha": PIN}}})
+                done = self.refresh(tip=tip)
+                self.assertEqual(len(self.puts()), int(put), done.stdout + done.stderr)
+                if not put:
+                    self.assert_skip(done)
+
+    def test_a_rejected_or_unseen_push_and_failed_reads_print_failed(self):
+        # name, stub arguments, reason pattern, PUTs sent
+        rows = [
+            ("put rejected", {"put": 1}, "gh api update-branch: merge conflict between base and head", 1),
+            ("head never moves", {"polled": PIN}, f"head stayed {PIN} after 3 reads", 1),
+            ("head read prints an abbreviation of the old head", {"polled": PIN[:7]}, "after 3 reads", 1),
+            ("view fails", {"view": False}, "gh pr view: HTTP 404", 0),
+            ("view prints no head", {"view": {"state": "OPEN", "baseRefName": "main"}}, "no PR head", 0),
+            ("compare fails", {"compare": False}, "gh api compare: HTTP 404", 0),
+            ("compare has no behind_by", {"compare": {"ahead_by": 1}}, "no behind_by", 0),
+        ]
+        for name, stub, reason, puts in rows:
+            with self.subTest(name):
+                self.stub(**stub)
+                before = self.snapshot()
+                done = self.refresh()
+                self.assert_failed(done, reason)
+                self.assertEqual(len(self.puts()), puts)
+                self.assertEqual(self.snapshot(), before)
+
+    def test_a_head_that_moved_since_the_decline_is_recorded_without_a_put(self):
+        self.stub(view={"state": "OPEN", "headRefOid": NEW, "baseRefName": "main"})
+        done = self.refresh()
+        self.assertEqual((done.returncode, done.stdout.splitlines()),
+                         (0, [f"refresh: #12 recorded at {TIP} head {NEW}"]), done.stderr)
+        self.assertEqual(self.read_checkpoint()["openPRs"]["12"], {"headSha": NEW, "rerunTally": 2})
+        self.assertEqual([c[:2] for c in self.gh_args()], [["pr", "view"]])
+        for recorded in (NEW, NEW[:7]):
+            with self.subTest(recorded=recorded):
+                self.write_checkpoint({"openPRs": {"12": {"headSha": recorded}}})
+                before = self.snapshot()
+                self.assert_skip(self.refresh())
+                self.assertEqual(self.snapshot(), before)
+
+    def test_a_push_creates_an_absent_checkpoint_openprs_or_entry(self):
+        # name, checkpoint before (None: no file), checkpoint after
+        rows = [
+            ("no file", None, {"openPRs": {"12": {"headSha": NEW}}}),
+            ("no openPRs", {"lastBaseSha": TIP, "retro": {"at": "x"}},
+             {"lastBaseSha": TIP, "retro": {"at": "x"}, "openPRs": {"12": {"headSha": NEW}}}),
+            ("no entry", {"openPRs": {"13": {"headSha": OTHER}}, "milestone": None},
+             {"openPRs": {"13": {"headSha": OTHER}, "12": {"headSha": NEW}}, "milestone": None}),
+        ]
+        for name, before, after in rows:
+            with self.subTest(name):
+                if before is None:
+                    os.remove(self.checkpoint)
+                else:
+                    self.write_checkpoint(before)
+                done = self.refresh()
+                self.assertEqual(done.stdout.splitlines(), [f"refresh: #12 pushed at {TIP} head {NEW}"], done.stderr)
+                self.assertEqual(self.read_checkpoint(), after)
+
+    def test_a_checkpoint_that_cannot_be_written_after_the_push_prints_failed_naming_the_head(self):
+        os.chmod(self.s.project, 0o555)
+        self.addCleanup(os.chmod, self.s.project, 0o755)
+        before = self.snapshot()
+        done = self.refresh()
+        self.assert_failed(done, f"pushed head {NEW} but did not record it")
+        self.assertEqual(len(self.puts()), 1)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_an_unreadable_checkpoint_fails_before_any_gh_call(self):
+        for name, text in (("not JSON", "{"), ("a list", "[]"), ("openPRs a list", '{"openPRs": ["12"]}'),
+                           ("entry a string", '{"openPRs": {"12": "x"}}')):
+            with self.subTest(name):
+                self.write_checkpoint(text)
+                before = self.snapshot()
+                done = self.refresh()
+                self.assert_failed(done, "checkpoint.json")
+                self.assertEqual(self.gh_args(), [])
+                self.assertEqual(self.snapshot(), before)
+
+    def test_usage_errors_exit_2_with_no_gh_call_and_no_file_written(self):
+        p = self.s.project
+        rows = [
+            ("too few", (REPO, "12", p, "main"), None),
+            ("too many", (REPO, "12", p, "main", TIP, "x"), None),
+            ("pr not a number", (REPO, "12a", p, "main", TIP), None),
+            ("no project dir", (REPO, "12", p + "-gone", "main", TIP), None),
+            ("empty base branch", (REPO, "12", p, "", TIP), None),
+            ("tip too short", (REPO, "12", p, "main", TIP[:6]), None),
+            ("tip too long", (REPO, "12", p, "main", TIP + "d"), None),
+            ("tip upper-case", (REPO, "12", p, "main", TIP.upper()), None),
+            ("tip not hex", (REPO, "12", p, "main", "main"), None),
+            ("repo without a host", ("owner/repo", "12", p, "main", TIP), None),
+            ("reads not a number", (REPO, "12", p, "main", TIP), {"CODE_FACTORY_REFRESH_READS": "0"}),
+            ("interval not a number", (REPO, "12", p, "main", TIP), {"CODE_FACTORY_REFRESH_INTERVAL": "-1"}),
+        ]
+        before = self.snapshot()
+        for name, args, env in rows:
+            with self.subTest(name):
+                done = self.refresh(*args, env=env)
+                self.assertEqual((done.returncode, done.stdout), (2, ""))
+                self.assertIn("usage:", done.stderr)
+                self.assertEqual(self.gh_args(), [])
+                self.assertEqual(self.snapshot(), before)

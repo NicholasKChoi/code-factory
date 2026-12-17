@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Auto-merge's one merge call and its decline-line rule (manage.md, Auto-merge). The manager judges
-# whether a PR qualifies; this script does everything after that, so every caller merges the same way.
+# Auto-merge's one merge call, its decline-line rule, and the base merge that gives a checks-failed PR
+# a new head (manage.md, Auto-merge and run step 0.5). The manager judges whether a PR qualifies; this
+# script does everything after that, so every caller merges the same way.
 # Usage: merge.sh run <host/owner/repo> <pr> <project-dir> <squash|merge|rebase> <pin> <admin> [trailer]
 #        merge.sh decline <project-dir> <pr> <class> [detail] [head]
+#        merge.sh refresh <host/owner/repo> <pr> <project-dir> <base-branch> <base-tip>
 #
 # run: prepares the commit message (merge-message.sh prepare), reads the PR's base branch
 #   (`gh pr view --json baseRefName`) and REPO.md `baseBranch` (<project-dir>/../../REPO.md, its
@@ -29,8 +31,8 @@
 #   `resolved: PR #<pr> <file> (merged)` or `(closed)` line clears it). Prints
 #   `needs-you: #<pr> not auto-merged: <class>[ <detail>][ head <head>]` for the manager to log (with
 #   its time prefix), or nothing. The line prints when there is no latest decline, its class differs,
-#   or its class cannot be read. For the same class, stack, no-head, checks-pending, checks-failed, and
-#   merge-failed never print; risk, gate, and stale-body print only when <head> is given and the
+#   or its class cannot be read. For the same class, stack, no-head, checks-pending, and merge-failed
+#   never print; risk, gate, stale-body, and checks-failed print only when <head> is given and the
 #   latest line carries no head or one that is not the same commit (one a prefix of the other).
 #   <class>  risk | gate | stale-body | stack | no-head | checks-pending | checks-failed | merge-failed
 #   [head]   the PR's recorded head, 7 to 40 lowercase hex digits; empty or absent: none
@@ -39,8 +41,42 @@
 #   `issue: #<pr> decline detail dropped: ...`, printed whether or not the decline line printed.
 #   Exit 0 in each case.
 #
+# refresh: brings a standalone PR declined checks-failed up to date with the base, so CI runs on a new
+#   head (scripts/refresh.py). In order, stopping at the first that applies:
+#   - skip unless exactly one `graph.sh list` row of <project-dir>/TASK-GRAPH.md has pr <pr>, with
+#     milestone none and status in_review or awaiting_merge (a failed graph read is `failed`);
+#   - skip unless the PR's latest decline (as decline reads it) is checks-failed carrying a head;
+#   - read <project-dir>/checkpoint.json (missing: {}); not a JSON object, or an `openPRs` or
+#     `openPRs.<pr>` present and not an object, is `failed`. No gh call comes before this step;
+#   - `gh pr view <pr> --json state,headRefOid,baseRefName`: a failed read or no head is `failed`;
+#     skip a PR not OPEN or whose base is not <base-branch>;
+#   - head not the same commit as the carried head: write it to `openPRs.<pr>.headSha` and print
+#     `recorded`, or skip when that field already is the same commit;
+#   - skip when the PR's latest `refresh: #<pr> ` line in reports/run-*.md (logs in name order, lines
+#     in file order) is `failed` at the same commit as <base-tip>;
+#   - `gh api repos/<owner>/<repo>/compare/<base-tip>...<head>`: a failed read or no integer
+#     `behind_by` is `failed`; skip at `behind_by` 0;
+#   - one `gh api -X PUT repos/<owner>/<repo>/pulls/<pr>/update-branch -f expected_head_sha=<head>`,
+#     never repeated: non-zero is `failed` with gh's first stderr line. Then up to
+#     CODE_FACTORY_REFRESH_READS (default 12) `gh pr view` head reads, each after
+#     CODE_FACTORY_REFRESH_INTERVAL seconds (default 5); the first head not the same commit as <head>
+#     is written to `openPRs.<pr>.headSha` and printed as `pushed`; none within the bound is `failed`.
+#   The checkpoint write replaces the file atomically (temp file in <project-dir>, then rename), keeps
+#   every other key and entry field, and creates `openPRs` or the entry when absent; a failed write is
+#   `failed`, naming the head (after a push: the pushed head, not recorded).
+#   Two heads are the same commit when one is a prefix of the other. Output:
+#     (skip: nothing on stdout, one reason line on stderr)            exit 0
+#     refresh: #<pr> recorded at <base-tip> head <head>               exit 0
+#     refresh: #<pr> pushed at <base-tip> head <new head>             exit 0
+#     refresh: #<pr> failed at <base-tip>: <reason>                   exit 1
+#   It never merges, readies, opens, closes, or force-pushes a PR, and writes no file but
+#   checkpoint.json.
+#
 # Exit 2: usage error (argument count, a non-numeric pr, a bad method, pin, admin, class, or head, a
-#   missing project dir, a trailer or detail holding a line break), with a stderr message; no gh call.
+#   missing project dir, a trailer or detail holding a line break; for refresh, a repo that is not
+#   host/owner/repo, an empty base branch, a base tip that is not 7 to 40 lowercase hex digits, or a
+#   refresh environment variable that is not a number of the kind above), with a stderr message; no
+#   gh call and no file written.
 set -uo pipefail
 
 here=$(dirname "${BASH_SOURCE[0]}")
@@ -50,6 +86,7 @@ usage() {
   [[ -n ${1-} ]] && echo "merge.sh: $1" >&2
   echo "usage: merge.sh run <host/owner/repo> <pr> <project-dir> <squash|merge|rebase> <pin> <true|false> [trailer]" >&2
   echo "       merge.sh decline <project-dir> <pr> <class> [detail] [head]" >&2
+  echo "       merge.sh refresh <host/owner/repo> <pr> <project-dir> <base-branch> <base-tip>" >&2
   exit 2
 }
 
@@ -66,10 +103,23 @@ case ${1-}:$# in
     [[ " $CLASSES " == *" $class "* ]] || usage "unknown class: $class"
     [[ -z $head || $head =~ ^[0-9a-f]{7,40}$ ]] || usage "bad head: '$head'"
     [[ $detail != *"$nl"* ]] || usage "detail holds a line break" ;;
+  refresh:6)
+    repo=$2 pr=$3 project=$4 branch=$5 tip=$6
+    [[ $repo =~ ^[^/[:space:]]+/[^/[:space:]]+/[^/[:space:]]+$ ]] || usage "repo is not host/owner/repo: $repo"
+    [[ -n $branch ]] || usage "empty base branch"
+    [[ $tip =~ ^[0-9a-f]{7,40}$ ]] || usage "bad base tip: '$tip'"
+    [[ ${CODE_FACTORY_REFRESH_READS:-12} =~ ^[1-9][0-9]*$ ]] ||
+      usage "CODE_FACTORY_REFRESH_READS is not a positive integer"
+    [[ ${CODE_FACTORY_REFRESH_INTERVAL:-5} =~ ^[0-9]+(\.[0-9]+)?$ ]] ||
+      usage "CODE_FACTORY_REFRESH_INTERVAL is not a non-negative number" ;;
   *) usage ;;
 esac
 [[ $pr =~ ^[1-9][0-9]*$ ]] || usage "pr is not a number: $pr"
 [[ -d $project ]] || usage "no project dir: $project"
+
+if [[ $1 == refresh ]]; then
+  exec python3 "$here/refresh.py" "$repo" "$pr" "$project" "$branch" "$tip"
+fi
 
 if [[ $1 == decline ]]; then
   python3 - "$here" "$project" "$pr" "$class" "$detail" "$head" <<'PY'

@@ -11,7 +11,8 @@
 #   which pushes branches and passes any argument to `git push` (so it can force-push or delete), and
 #   rebase.sh, which rebases and force-pushes the open PR branches of a stack, or one standalone PR
 #   branch that fell behind the base.
-#   --with-merge allows merge.sh, which readies and merges PRs for Auto-merge (REPO.md autoMerge);
+#   --with-merge allows merge.sh, which readies and merges PRs for Auto-merge and merges the base
+#     into a checks-failed PR's branch (REPO.md autoMerge);
 #   without it a headless pass is denied and every green PR waits on the owner.
 #   --with-network adds the hosts in network_hosts (the model API, GitHub, the OAuth refresh host,
 #   the Datadog log intake hosts, claude.ai and the connector proxy) to sandbox.network.allowedDomains,
