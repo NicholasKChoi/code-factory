@@ -68,7 +68,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q211
+next: Q212
 
 ## Q206: ENG-240: keep as standalone Chore, or make it a milestone Feature?
 kind: decision
@@ -134,5 +134,17 @@ thread: 1583046783339069511
 
 Follow-up from ENG-237.
 - scripts/refresh.py:55 still refuses milestone rows, so a milestone PR with failed checks that is not behind gets no base merge
+
+### Answer
+
+## Q211: Restart the question bot service
+kind: handoff
+blocks: none
+options: A) Done | B) Not now
+recommendation: A: one command
+
+The question bot runs as a systemd service that a headless pass cannot restart, and its code no longer matches the repo. Run in a shell outside Claude Code: systemctl --user restart code-factory-bot.service
+- Waits on it: bot picks up current bot/ code
+- Proceeds without it: all drive work
 
 ### Answer
