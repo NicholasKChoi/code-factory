@@ -464,13 +464,17 @@ class FooterTest(DriveEndCase):
         self.assertEqual(self.line("--disconnected"),
                          "◇ factory: disconnected · a drive stopped · b drive stopped · 3 open\n")
 
-    def test_stopped_projects_without_open_items_print_no_open_part(self):
-        self.project("a", board_text(answered=2), [STOPPED, *ENDED])
-        self.assertEqual(self.line(), "◇ factory: a drive stopped\n")
-
-    def test_open_items_alone_print_the_open_part_only(self):
-        self.project("a", board_text(opened=1), [DRAINED, *ENDED])
-        self.assertEqual(self.line("--disconnected"), "◇ factory: disconnected · 1 open\n")
+    def test_label_for_one_project(self):
+        rows = [("stopped, no open items", board_text(answered=2), [STOPPED, *ENDED], (),
+                 "◇ factory: a drive stopped\n"),
+                ("open items alone", board_text(opened=1), [DRAINED, *ENDED], ("--disconnected",),
+                 "◇ factory: disconnected · 1 open\n"),
+                ("no log", board_text(opened=1), None, (), "◇ factory: 1 open\n")]
+        for name, board, log, flags, expected in rows:
+            with self.subTest(name):
+                self.project("a", board, log)
+                self.assertEqual(self.line(*flags), expected)
+                shutil.rmtree(os.path.join(self.fac, "projects", "a"))
 
     def test_unreadable_board_or_log_leaves_that_project_out_and_exits_0(self):
         bad_board = self.project("bad-board", None, [STOPPED, *ENDED])
@@ -489,10 +493,6 @@ class FooterTest(DriveEndCase):
         self.project("a", None, [STOPPED, *ENDED])
         done = self.footer()
         self.assertEqual((done.returncode, done.stdout, done.stderr), (0, "◇ factory: a drive stopped\n", ""))
-
-    def test_a_project_without_a_log_is_not_stopped(self):
-        self.project("a", board_text(opened=1))
-        self.assertEqual(self.line(), "◇ factory: 1 open\n")
 
     def test_missing_projects_dir_exits_1(self):
         done = self.footer(directory=os.path.join(self.s.root, "nowhere"))

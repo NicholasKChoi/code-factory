@@ -197,7 +197,7 @@ def open_count(project):
         return 0
     except OSError as e:
         raise DriveEndError(f"cannot read board {project}/QUESTIONS.md: {e.strerror or e}")
-    return sum(1 for item in boardlib.parse(text).items if boardlib.is_open(item))
+    return boardlib.open_count(boardlib.parse(text))
 
 
 def drive_stopped(project):
