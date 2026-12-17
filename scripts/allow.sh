@@ -9,8 +9,8 @@
 #   that is broad, so it is opt-in.
 #   --with-prs allows pr.sh, which the tech-lead gate uses to open draft PRs and set their bodies, push.sh,
 #   which pushes branches and passes any argument to `git push` (so it can force-push or delete), and
-#   rebase.sh, which rebases and force-pushes the open PR branches of a stack, or one standalone PR
-#   branch that fell behind the base.
+#   rebase.sh, which rebases and force-pushes the open PR branches of a stack, or one standalone or
+#   milestone PR branch that fell behind the base.
 #   --with-merge allows merge.sh, which readies and merges PRs for Auto-merge and merges the base
 #     into a checks-failed PR's branch (REPO.md autoMerge);
 #   without it a headless pass is denied and every green PR waits on the owner.
