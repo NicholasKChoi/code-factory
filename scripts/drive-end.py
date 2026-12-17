@@ -2,6 +2,7 @@
 """Decides what the end of a drive loop's log means for the owner. Read-only; calls no gh.
 
 Usage: drive-end.py classify <drive log> [<QUESTIONS.md>]
+       drive-end.py footer <FACTORY_DIR> [--disconnected]
 
 `classify` prints these `key: value` lines, one per key, in this order:
   end      ended | interrupted | running
@@ -22,12 +23,24 @@ Usage: drive-end.py classify <drive log> [<QUESTIONS.md>]
 project (the log's grandparent directory) has an owner starting with `drive-` and the log was last
 written more than 120 seconds ago; else `running`. `lock.sh status` is run only in the second case.
 
-Exit codes: 0 printed; 1 the log, or a board named on the command line, cannot be read, or the
-`lock.sh status` call failed (message on stderr; never a guessed `end`); 2 usage error.
+Exit codes of `classify`: 0 printed; 1 the log, or a board named on the command line, cannot be read,
+or the `lock.sh status` call failed (message on stderr; never a guessed `end`); 2 usage error.
+
+`footer` prints one line, or nothing when nothing waits: `◇ factory: <parts>`, or
+`◇ factory: disconnected · <parts>` with `--disconnected`. <parts> are joined with ` · `: first
+`<slug> drive stopped` for each project under <FACTORY_DIR>/projects (name order) whose newest
+`reports/drive-*.md` has `end` ended with `class` stop or cap, or `end` interrupted, and that has no
+live lock of any owner (`lock.sh status <project>`); then `<n> open`, the board items for which
+`bot/board.py` `is_open` holds across every project's QUESTIONS.md, omitted when 0. A project whose
+log, board, or lock status cannot be read contributes nothing, with the reason on stderr.
+Exit codes of `footer`: 0 printed (an empty output included); 1 <FACTORY_DIR>/projects cannot be
+listed (message on stderr); 2 usage error.
 
 Importable (load by path; the name has a hyphen): summarize(log, board=None) -> End, the values
-`classify` prints, and DriveEndError, raised for every exit-1 case. Callers: the question bot.
+`classify` prints, and DriveEndError, raised for every exit-1 case of `classify`. Callers: the
+question bot, and the prompt footer hook (hooks/register.ts) through `footer`.
 """
+import glob
 import json
 import os
 import re
@@ -78,16 +91,19 @@ def read_text(path, what):
         raise DriveEndError(f"cannot read {what} {path}: {e.strerror or e}")
 
 
-def live_drive_lock(project):
+def live_locks(project):
     done = subprocess.run(["bash", os.path.join(PLUGIN, "scripts", "lock.sh"), "status", project],
                           capture_output=True, text=True)
     if done.returncode != 0:
         raise DriveEndError(f"lock.sh status {project} failed: {done.stderr.strip() or done.returncode}")
     try:
-        locks = [json.loads(line) for line in done.stdout.splitlines() if line.strip()]
+        return [json.loads(line) for line in done.stdout.splitlines() if line.strip()]
     except ValueError as e:
         raise DriveEndError(f"lock.sh status {project} printed unreadable output: {e}")
-    return any(str(lock.get("owner", "")).startswith("drive-") for lock in locks)
+
+
+def live_drive_lock(project):
+    return any(str(lock.get("owner", "")).startswith("drive-") for lock in live_locks(project))
 
 
 def end_of(log, lines):
@@ -169,9 +185,75 @@ def render(e):
         ("new", " ".join(e.new) or "-"), ("notify", "yes" if e.notify else "no"), ("pauses", e.pauses)))
 
 
+USAGE = ("usage: drive-end.py classify <drive log> [<QUESTIONS.md>]\n"
+         "       drive-end.py footer <FACTORY_DIR> [--disconnected]")
+
+
+def open_count(project):
+    try:
+        with open(os.path.join(project, "QUESTIONS.md"), encoding="utf-8", errors="replace") as f:
+            text = f.read()
+    except FileNotFoundError:
+        return 0
+    except OSError as e:
+        raise DriveEndError(f"cannot read board {project}/QUESTIONS.md: {e.strerror or e}")
+    return boardlib.open_count(boardlib.parse(text))
+
+
+def drive_stopped(project):
+    logs = sorted(glob.glob(os.path.join(glob.escape(project), "reports", "drive-*.md")))
+    if not logs:
+        return False
+    found = summarize(logs[-1])
+    if found.end != "interrupted" and not (found.end == "ended" and found.cls in ("stop", "cap")):
+        return False
+    return not live_locks(project)
+
+
+def footer_parts(factory):
+    """Returns (stopped slugs, open count); a project that cannot be read adds nothing."""
+    root = os.path.join(factory, "projects")
+    try:
+        names = sorted(n for n in os.listdir(root) if os.path.isdir(os.path.join(root, n)))
+    except OSError as e:
+        raise DriveEndError(f"cannot list {root}: {e.strerror or e}")
+    stopped, total = [], 0
+    for name in names:
+        project = os.path.join(root, name)
+        try:
+            count, down = open_count(project), drive_stopped(project)
+        except DriveEndError as e:
+            print(f"drive-end.py: {name}: {e}", file=sys.stderr)
+            continue
+        total += count
+        if down:
+            stopped.append(name)
+    return stopped, total
+
+
+def footer_main(args):
+    flags = [a for a in args if a.startswith("--")]
+    rest = [a for a in args if not a.startswith("--")]
+    if len(rest) != 1 or flags not in ([], ["--disconnected"]):
+        print(USAGE, file=sys.stderr)
+        return 2
+    try:
+        stopped, total = footer_parts(rest[0])
+    except DriveEndError as e:
+        print(f"drive-end.py: {e}", file=sys.stderr)
+        return 1
+    parts = [f"{name} drive stopped" for name in stopped] + ([f"{total} open"] if total else [])
+    if parts:
+        prefix = "◇ factory: disconnected · " if flags else "◇ factory: "
+        print(prefix + " · ".join(parts))
+    return 0
+
+
 def main(argv):
+    if argv[:1] == ["footer"]:
+        return footer_main(argv[1:])
     if len(argv) not in (2, 3) or argv[0] != "classify":
-        print("usage: drive-end.py classify <drive log> [<QUESTIONS.md>]", file=sys.stderr)
+        print(USAGE, file=sys.stderr)
         return 2
     try:
         sys.stdout.write(render(summarize(*argv[1:])))

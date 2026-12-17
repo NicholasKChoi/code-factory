@@ -1,6 +1,7 @@
 import hashlib
 import importlib.util
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -310,7 +311,7 @@ class NotifyTest(DriveEndCase):
 class UsageAndApiTest(DriveEndCase):
     def test_usage_errors_exit_2(self):
         log = self.log([*ENDED])
-        for args in ([], ["bogus", log], ["footer", log], ["classify"], ["classify", log, self.board, "x"]):
+        for args in ([], ["bogus", log], ["footer"], ["classify"], ["classify", log, self.board, "x"]):
             with self.subTest(args):
                 done = subprocess.run([sys.executable, SCRIPT, *args], capture_output=True, text=True,
                                       timeout=TIMEOUT, env=self.s.env)
@@ -347,6 +348,165 @@ class UsageAndApiTest(DriveEndCase):
             module.summarize(os.path.join(self.reports, "nope.md"))
         with self.assertRaises(module.DriveEndError):
             module.summarize(self.log([*ENDED]), os.path.join(self.s.root, "nope.md"))
+
+
+def board_text(opened=0, queued=0, answered=0):
+    items = ["## Q%d: open\nkind: decision\n\n### Answer\n" % n for n in range(1, opened + 1)]
+    items += ["## Q%d: queued\nqueued: yes\n\n### Answer\n" % (20 + n) for n in range(queued)]
+    items += ["## Q%d: answered\nkind: decision\n\n### Answer\nyes\n" % (40 + n) for n in range(answered)]
+    return "# Board\n\nnext: Q99\n\n" + "\n".join(items)
+
+
+class FooterTest(DriveEndCase):
+    def setUp(self):
+        super().setUp()
+        self.fac = os.path.join(self.s.root, "fac")
+        os.makedirs(os.path.join(self.fac, "projects"))
+        self.logs = 0
+
+    def project(self, name, board=None, log=None, age=0):
+        path = os.path.join(self.fac, "projects", name)
+        os.makedirs(os.path.join(path, "reports"))
+        if board is not None:
+            self.write(os.path.join(path, "QUESTIONS.md"), board)
+        if log is not None:
+            self.add_log(path, log, age)
+        return path
+
+    def add_log(self, project, lines, age=0):
+        self.logs += 1
+        path = os.path.join(project, "reports", "drive-20261101-1000%02d.md" % self.logs)
+        self.write(path, "\n".join(["# drive loop: test", "", *lines]) + "\n")
+        old = time.time() - age
+        os.utime(path, (old, old))
+        return path
+
+    def footer(self, *extra, directory=None):
+        return subprocess.run([sys.executable, SCRIPT, "footer", directory or self.fac, *extra],
+                              capture_output=True, text=True, timeout=TIMEOUT, env=self.s.env)
+
+    def line(self, *extra):
+        done = self.footer(*extra)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout
+
+    @staticmethod
+    def read_bytes(path):
+        with open(path, "rb") as f:
+            return f.read()
+
+    def lock(self, project, owner, mode="build"):
+        done = self.s.run("scripts/lock.sh", "acquire", project, mode, env={"CODE_FACTORY_LOCK_OWNER": owner})
+        self.assertEqual(done.stdout.strip(), "ACQUIRED", done.stderr)
+
+    def test_prints_nothing_when_nothing_waits(self):
+        self.assertEqual(self.line(), "")
+        self.project("a", board_text(answered=1, queued=1), [DRAINED, *ENDED])
+        self.project("b", None, [WAIT, *ENDED])
+        for extra in ((), ("--disconnected",)):
+            with self.subTest(extra):
+                self.assertEqual(self.line(*extra), "")
+
+    def test_a_stop_cap_or_interrupted_newest_log_is_a_stopped_drive(self):
+        rows = [("stop", [PASS_YES, STOPPED, *ENDED], 0), ("cap", [CAP, *ENDED], 0),
+                ("interrupted", [PASS_YES], 500)]
+        for name, lines, age in rows:
+            with self.subTest(name):
+                fac = os.path.join(self.fac, "projects", name)
+                self.project(name, None, lines, age)
+                self.assertEqual(self.line(), "◇ factory: %s drive stopped\n" % name)
+                shutil.rmtree(fac)
+
+    def test_other_classes_and_a_running_log_are_not_stopped(self):
+        rows = [("yield", [YIELD, *ENDED], 0), ("wait", [WAIT, *ENDED], 0), ("drained", [DRAINED, *ENDED], 0),
+                ("nochange", [PASS_NO, *ENDED], 0), ("none", [PASS_YES, *ENDED], 0),
+                ("pause", [PASS_YES, PAUSE], 0), ("running", [PASS_YES], 0), ("running stop", [STOPPED], 0)]
+        for name, lines, age in rows:
+            self.project(name.replace(" ", "-"), None, lines, age)
+        self.assertEqual(self.line(), "")
+
+    def test_only_the_newest_log_decides(self):
+        old_stop = self.project("old-stop", None, [STOPPED, *ENDED])
+        self.add_log(old_stop, [DRAINED, *ENDED])
+        old_drained = self.project("old-drained", None, [DRAINED, *ENDED])
+        self.add_log(old_drained, [STOPPED, *ENDED])
+        self.assertEqual(self.line(), "◇ factory: old-drained drive stopped\n")
+
+    def test_a_live_lock_of_any_owner_hides_the_stopped_part(self):
+        held = {"interactive": ("session-1", "build"), "drive": ("drive-1", "drive")}
+        for name, (owner, mode) in held.items():
+            self.project(name, None, [PASS_YES, STOPPED, *ENDED])
+        self.project("free", None, [PASS_YES, STOPPED, *ENDED])
+        for name, (owner, mode) in held.items():
+            self.lock(os.path.join(self.fac, "projects", name), owner, mode)
+        self.assertEqual(self.line(), "◇ factory: free drive stopped\n")
+
+    def test_a_failing_lock_call_leaves_that_project_out_only(self):
+        self.project("bad", board_text(opened=4), [STOPPED, *ENDED])
+        self.project("hung", None, [PASS_YES], age=500)
+        self.project("good", board_text(opened=2), [DRAINED, *ENDED])
+        self.broken_flock()
+        done = self.footer()
+        self.assertEqual((done.returncode, done.stdout), (0, "◇ factory: 2 open\n"))
+        self.assertIn("bad: ", done.stderr)
+        self.assertIn("hung: ", done.stderr)
+
+    def test_open_counts_are_summed_across_projects_without_queued_or_answered_items(self):
+        self.project("a", board_text(opened=2, queued=3, answered=2))
+        self.project("b", board_text(opened=1, queued=1, answered=4))
+        self.project("c", board_text(answered=1))
+        self.assertEqual(self.line(), "◇ factory: 3 open\n")
+
+    def test_parts_are_in_project_name_order_then_open_joined_by_middle_dots(self):
+        self.project("b", board_text(opened=1), [STOPPED, *ENDED])
+        self.project("a", board_text(opened=2), [CAP, *ENDED])
+        self.assertEqual(self.line(), "◇ factory: a drive stopped · b drive stopped · 3 open\n")
+        self.assertEqual(self.line("--disconnected"),
+                         "◇ factory: disconnected · a drive stopped · b drive stopped · 3 open\n")
+
+    def test_label_for_one_project(self):
+        rows = [("stopped, no open items", board_text(answered=2), [STOPPED, *ENDED], (),
+                 "◇ factory: a drive stopped\n"),
+                ("open items alone", board_text(opened=1), [DRAINED, *ENDED], ("--disconnected",),
+                 "◇ factory: disconnected · 1 open\n"),
+                ("no log", board_text(opened=1), None, (), "◇ factory: 1 open\n")]
+        for name, board, log, flags, expected in rows:
+            with self.subTest(name):
+                shutil.rmtree(os.path.join(self.fac, "projects", "a"), ignore_errors=True)
+                self.project("a", board, log)
+                self.assertEqual(self.line(*flags), expected)
+
+    def test_unreadable_board_or_log_leaves_that_project_out_and_exits_0(self):
+        bad_board = self.project("bad-board", None, [STOPPED, *ENDED])
+        os.mkdir(os.path.join(bad_board, "QUESTIONS.md"))
+        bad_log = self.project("bad-log", board_text(opened=7))
+        os.mkdir(os.path.join(bad_log, "reports", "drive-20261101-100000.md"))
+        good = self.project("good", board_text(opened=2), [STOPPED, *ENDED])
+        before = self.read_bytes(os.path.join(good, "QUESTIONS.md"))
+        done = self.footer()
+        self.assertEqual((done.returncode, done.stdout), (0, "◇ factory: good drive stopped · 2 open\n"))
+        self.assertIn("bad-board: cannot read board", done.stderr)
+        self.assertIn("bad-log: cannot read log", done.stderr)
+        self.assertEqual(self.read_bytes(os.path.join(good, "QUESTIONS.md")), before)
+
+    def test_a_project_without_a_board_has_no_items_and_no_error(self):
+        self.project("a", None, [STOPPED, *ENDED])
+        done = self.footer()
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (0, "◇ factory: a drive stopped\n", ""))
+
+    def test_missing_projects_dir_exits_1(self):
+        done = self.footer(directory=os.path.join(self.s.root, "nowhere"))
+        self.assertEqual((done.returncode, done.stdout), (1, ""))
+        self.assertTrue(done.stderr.startswith("drive-end.py: cannot list "), done.stderr)
+
+    def test_usage_errors_exit_2_with_a_usage_message(self):
+        for args in (["footer"], ["footer", self.fac, "extra"], ["footer", self.fac, "--bogus"],
+                     ["footer", "--disconnected"], ["footer", self.fac, "--disconnected", "--disconnected"]):
+            with self.subTest(args):
+                done = subprocess.run([sys.executable, SCRIPT, *args], capture_output=True, text=True,
+                                      timeout=TIMEOUT, env=self.s.env)
+                self.assertEqual((done.returncode, done.stdout), (2, ""))
+                self.assertIn("usage: drive-end.py", done.stderr)
 
 
 class MarkLineIgnoredTest(DriveEndCase):
