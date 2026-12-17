@@ -8,7 +8,7 @@
 - **Invariants**: none
 - **Unverified assumptions**: none
 - **LOC estimate**: 10 (`tests/acceptance/test_load_budget.py`: the `MANAGE_LIMIT` value and its comment, the text of the `budget_failure` message)
-- **Depends on**: ENG-233, ENG-234, ENG-236, ENG-237
+- **Depends on**: none
 - **On merge**: none
 - **Source**: BACKLOG.md item "The manage.md size cap (test_load_budget MANAGE_LIMIT) was set to the exact file size with zero headroom"
 

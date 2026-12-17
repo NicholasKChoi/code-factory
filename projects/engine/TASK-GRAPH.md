@@ -73,10 +73,10 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-230 | Load budget ratchet for manage.md | none | none | | low | | | eng-230-load-budget-ratchet | 4a46b72c9ec9b66229a35fb436b41e4bfd6838a4 | integrated | | 311 | tickets/ENG-230-load-budget-ratchet.md |
 | ENG-231 | next.py: wait on a chat-mode design handoff | none | none | | high | | | eng-231-next-py-chat-design-wait | f6fc3155ac3f4eb4844f981cd1f8261a3b6ebc82 | integrated | | 312 | tickets/ENG-231-next-py-chat-design-wait.md |
 | ENG-232 | Trim commands/manage.md under its load budget | none | none | | standard | | | eng-232-trim-manage-md-under-limit | d18001ed5c7892554d0760978ce0419104edc663 | integrated | | 318 | tickets/ENG-232-trim-manage-md-under-limit.md |
-| ENG-233 | Document the manage.md load budget | none | none | | low | ENG-228,ENG-223,ENG-225,ENG-227,ENG-224,ENG-226 | | | | spec_ready | | | tickets/ENG-233-document-manage-load-budget.md |
+| ENG-233 | Document the manage.md load budget | none | none | | low | ENG-238 | | | | needs_spec | | | tickets/ENG-233-document-manage-load-budget.md |
 | ENG-234 | Merge retry covers milestone PRs | none | none | | high | | | eng-234-merge-retry-milestone-prs | | integrated | 1 | 321 | tickets/ENG-234-merge-retry-milestone-prs.md |
 | ENG-235 | Babysitter does not stop on a draft PR | none | none | | standard | | | eng-235-babysitter-draft-pr-not-misread | bb702e7f97cdb51b8a25eee4b48ded3e78377a56 | integrated | | 319 | tickets/ENG-235-babysitter-draft-pr-not-misread.md |
-| ENG-236 | Refresh checks-failed PRs after the base moves | none | none | | high | ENG-234 | | | | spec_ready | | | tickets/ENG-236-refresh-checks-failed-prs-after-base-moves.md |
-| ENG-237 | Rebase conflicting milestone PRs | none | none | | high | ENG-234,ENG-236,ENG-224,ENG-225,ENG-226,ENG-227,ENG-228,ENG-233 | | | | spec_ready | | | tickets/ENG-237-rebase-conflicting-milestone-prs.md |
-| ENG-238 | manage.md size limit leaves headroom | none | none | | low | ENG-233,ENG-234,ENG-236,ENG-237 | | | | spec_ready | | | tickets/ENG-238-manage-limit-headroom.md |
-| ENG-239 | Babysit routes a babysitter step-1 stop report | none | none | | standard | ENG-228,ENG-225,ENG-233,ENG-234,ENG-236,ENG-237,ENG-238 | | | | spec_ready | | | tickets/ENG-239-babysit-step1-stop-route.md |
+| ENG-236 | Refresh checks-failed PRs after the base moves | none | none | | high | ENG-234,ENG-238 | | | | needs_spec | | | tickets/ENG-236-refresh-checks-failed-prs-after-base-moves.md |
+| ENG-237 | Rebase conflicting milestone PRs | none | none | | high | ENG-234,ENG-236,ENG-238 | | | | needs_spec | | | tickets/ENG-237-rebase-conflicting-milestone-prs.md |
+| ENG-238 | manage.md size limit leaves headroom | none | none | | low | | | | | ready | | | tickets/ENG-238-manage-limit-headroom.md |
+| ENG-239 | Babysit routes a babysitter step-1 stop report | none | none | | standard | ENG-238 | | | | needs_spec | | | tickets/ENG-239-babysit-step1-stop-route.md |
