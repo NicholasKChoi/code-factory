@@ -142,6 +142,7 @@ kind: handoff
 blocks: none
 options: A) Done | B) Not now
 recommendation: A: one command
+thread: 1583047014206414940
 
 The question bot runs as a systemd service that a headless pass cannot restart, and its code no longer matches the repo. Run in a shell outside Claude Code: systemctl --user restart code-factory-bot.service
 - Waits on it: bot picks up current bot/ code
