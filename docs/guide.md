@@ -569,3 +569,21 @@ python3 -m unittest discover -s tests/acceptance   # next.py property tests run 
 ```
 
 Load a working copy into a session with `claude --plugin-dir ~/code-factory`.
+
+### Load budget
+
+Every manager pass reads `commands/manage.md` in full, so its size is a fixed cost of each pass.
+`tests/acceptance/test_load_budget.py` caps it: `LoadBudgetTest.test_manage_md_is_within_its_limit`
+calls `budget_failure(path, limit)` on the file with `MANAGE_LIMIT`. The check counts bytes, not
+characters, and a file exactly at the limit passes. Over it, the test fails with a message naming the
+file, its size, and the limit. Read the file's size the same way with `wc -c commands/manage.md`.
+
+`MANAGE_LIMIT` is a round figure above the file's size, not its exact size, so ordinary edits fit under
+it. A change keeps `commands/manage.md` at or under `MANAGE_LIMIT` and does not edit it. Only a split or
+trim ticket changes the constant, lowering it to a round figure that again leaves headroom. Raising it
+is an owner decision.
+
+When a change puts the file over, trim redundancy only: a sentence that restates a rule given elsewhere
+in the file, a duplicated example, filler. Never cut a rule, an exception, or a pointer to one that no
+other agent, pipeline, or reference file also states. When redundancy cannot reach the limit, move or
+split the content in a design change instead of raising the limit.
