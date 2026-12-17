@@ -166,10 +166,10 @@ The bot's modules, all under `bot/`:
 
 | Module | Role |
 |--------|------|
-| `run.py` | the entry point `question-bot.sh` runs: serves every registered board, starts drive loops, and keeps the `bot.alive` heartbeat |
+| `run.py` | the entry point `question-bot.sh` runs: serves every registered board, starts drive loops, keeps the `bot.alive` heartbeat, and sweeps each project's drive logs to post a drive's end to the owner |
 | `board.py` | reads and edits a project's `QUESTIONS.md`; the manager uses it as a command too |
 | `sync.py` | keeps a board and a chat transport in step: posts items, closes threads, turns replies into answers |
-| `discord_transport.py` | the Discord side: one thread per board item in one channel, and the router from a message to its board |
+| `discord_transport.py` | the Discord side: one thread per board item in one channel, a channel message for a drive's end, and the router from a message to its board |
 | `slash.py` | the owner-only slash commands, each a call to `scripts/control.py` |
 | `intake.py` | files owner-reported work into `BACKLOG.md`, and names the per-user state paths of a drive request and the heartbeat |
 | `fake.py` | a terminal stand-in for Discord, to try the bot without a server |
@@ -347,6 +347,15 @@ deletes one; a handoff or repro step always posts, since only you can unblock it
 their questions to the free slots: triage files only that many, discovery returns only that many
 items that need a question, and each milestone stage keeps its owner decisions within them, settling
 the rest as stated defaults or proposing a smaller milestone.
+
+The bot also tells you when a drive needs you. It reads each project's drive logs every few seconds
+and posts one message in the channel, mentioning you, when a drive stopped (a failed pass, or the pass
+cap), was interrupted (no `ended` line two minutes after its last write, and no drive holds the
+project's lock), paused for the usage limit (one message per pause), or ended with items waiting on
+you. The message lists the items the drive filed and any open handoff, each with its thread link. It
+stays silent when a drive yields to an interactive session, ends with nothing new on the board, or is
+still running, and for drives that ended before the bot started. Each change is posted once; the bot
+records what it posted in `drive-notices.json` in its state dir, so a restart does not repeat it.
 
 `designQuestions: chat` in `PROJECT.md` (default `board`) keeps a milestone's design conversation
 in the terminal: stages `0 criteria` through `2b design questions` (criteria, design, design
