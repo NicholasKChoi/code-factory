@@ -46,6 +46,17 @@ def act(action):
         os.remove(path)
     elif kind == "chmod":
         os.chmod(path, action[2])
+    elif kind == "lock":
+        lock(path, action[2])
+
+
+def lock(project, verb):
+    import subprocess
+    done = subprocess.run(["bash", run.LOCK, verb, project, *(["drive"] if verb == "acquire" else [])],
+                          env=dict(os.environ, CODE_FACTORY_LOCK_OWNER="drive-host-1-2"),
+                          capture_output=True, text=True)
+    if done.returncode:
+        raise SystemExit("lock.sh " + verb + " failed: " + done.stderr)
 
 
 class Transport(FakeTransport):
@@ -301,6 +312,35 @@ class PostTest(SweepCase):
                 if posts == 2:
                     self.assertIn("drive stopped**: stopped: late", got[1])
                 self.assertTrue(result["records"]["6"][logs[name]]["ended"])
+
+    def test_another_drives_lock_never_reposts_a_crash_and_a_superseded_log_never_posts_one(self):
+        # Each project's lock is held from sweep 2 or 1 and released before sweep 4; an old log
+        # without an ended line reads running while it is held and interrupted after.
+        rows = [("posted before another drive", 200, False, "2", 1),
+                ("superseded and older than the start", 300, True, "1", 0),
+                ("superseded and newer than the start", 200, True, "1", 0),
+                ("newest at the start", 300, False, "1", 1)]
+        boards, logs, actions = {}, {}, {}
+        for name, age, newer, held, _ in rows:
+            boards[name] = self.board(name.replace(" ", "-"), name)
+            logs[name] = self.log(boards[name], [PASS, stopped("gamma")], age=age)
+            if newer:
+                self.log(boards[name], [PASS])
+            project = os.path.dirname(boards[name])
+            actions.setdefault(held, []).append(["lock", project, "acquire"])
+            actions.setdefault("4", []).append(["lock", project, "release"])
+        result, err = self.run_bot(list(boards.values()), sweeps=5, started=time.time() - 250,
+                                   actions=actions)
+        self.assertNotIn("not read", err)
+        self.assertEqual(result["records"]["4"][logs["newest at the start"]],
+                         {"ended": False, "interrupted": False, "pauses": 0})
+        for name, _, _, _, posts in rows:
+            with self.subTest(name):
+                got = self.messages(result, boards[name])
+                self.assertEqual(len(got), posts, got)
+                for text in got:
+                    self.assertIn("drive interrupted**: stopped: gamma", text)
+                self.assertTrue(result["records"]["6"][logs[name]]["interrupted"])
 
     def test_two_projects_ending_in_one_sweep_post_one_message_each_under_their_own_title(self):
         titled, bare = self.board("alpha", "Alpha Project"), self.board("beta")

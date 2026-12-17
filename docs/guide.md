@@ -354,8 +354,10 @@ yielding to an interactive session), was interrupted (no `ended` line more than 
 last write, and no drive holds the project's lock), paused for the usage limit (one message per pause),
 or ended with items waiting on you. The message lists the board items filed since the drive started
 and any open handoff, each with its thread link. It stays silent when a drive yields to an interactive
-session, ends with nothing new on the board, or is still running, and for drive logs last written
-before the bot started. Each change is posted once; the bot records what it posted in
+session, ends other than at a stop or cap with nothing new on the board, or is still running other
+than at a usage-limit pause, and for drive logs last written before the bot started. A drive log
+followed by a newer drive's log is not posted while that newer drive runs, and once the bot has read
+it then, it is never posted as interrupted. Each change is posted once; the bot records what it posted in
 `drive-notices.json` in its state dir, so a restart does not repeat it.
 
 `designQuestions: chat` in `PROJECT.md` (default `board`) keeps a milestone's design conversation

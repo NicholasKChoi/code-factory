@@ -23,7 +23,8 @@ the pid has a different start time than the name records.
 After each project's request, the same sweep reads the project's drive logs (reports/drive-*.md)
 with scripts/drive-end.py and posts one channel message mentioning the owner when a drive stopped
 (other than to yield to an interactive session), paused, was interrupted, or ended with new items on
-the board. Logs last written before the bot started are recorded without a post. Each log's last
+the board. Logs last written before the bot started are recorded without a post, and so is a
+log that reads running while a newer drive log follows it. Each log's last
 seen state is kept in drive-notices.json beside the thread state.
 scripts/question-bot.sh runs it in the background.
 """
@@ -445,8 +446,9 @@ class NoticeRecord:
             log.exception("drive notice record not written to %s", self.path)
 
 
-def state_of(end):
-    return {"ended": end.end == "ended", "interrupted": end.end == "interrupted", "pauses": end.pauses}
+def state_of(end, seen, superseded):
+    interrupted = end.end == "interrupted" or superseded or seen["interrupted"]
+    return {"ended": end.end == "ended", "interrupted": interrupted, "pauses": end.pauses}
 
 
 def news_for_owner(seen, end):
@@ -540,9 +542,13 @@ async def drive_end_sweep(project, board, transport, started, record):
     """Posts what the owner must hear of each of the project's drive logs (reports/drive-*.md, in
     name order) and records it. A log the record lacks is recorded without a post when it was last
     written by started (epoch seconds), else compared from UNSEEN. A log recorded as ended is not
-    read again. A failed read or post leaves the log's entry as it was, so the next sweep retries,
-    and the other logs still run. Entries of this project's logs that are gone are dropped, unless
-    reports/ cannot be listed."""
+    read again. Once recorded interrupted, a log stays so until it reads ended: drive-end reads a
+    log without an ended line as running while any drive of the project holds the lock, so a later
+    drive would otherwise make an old crash post again. A log followed by a newer drive log is
+    superseded (a project runs one drive at a time and logs sort in start order); one that reads
+    running posts nothing and is recorded interrupted. A failed read or post leaves the log's entry
+    as it was, so the next sweep retries, and the other logs still run. Entries of this project's
+    logs that are gone are dropped, unless reports/ cannot be listed."""
     folder = os.path.abspath(os.path.join(project, "reports"))
     try:
         names = sorted(n for n in os.listdir(folder) if fnmatch.fnmatch(n, "drive-*.md"))
@@ -563,14 +569,15 @@ async def drive_end_sweep(project, board, transport, started, record):
         except Exception:
             log.exception("drive log %s not read", path)
             continue
-        if not quiet and news_for_owner(seen or UNSEEN, end):
+        superseded = end.end == "running" and path != paths[-1]
+        if not (quiet or superseded) and news_for_owner(seen or UNSEEN, end):
             try:
                 await transport.post_message(await drive_notice(project, board, transport, end))
             except Exception:
                 log.exception("drive notice for %s not posted", path)
                 continue
             log.info("drive notice posted for %s", path)
-        record.set(path, state_of(end))
+        record.set(path, state_of(end, seen or UNSEEN, superseded))
     record.drop_missing(folder, set(paths))
 
 
