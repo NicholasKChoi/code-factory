@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Rebases a stack of open-PR branches onto their parent after the parent moved, or one standalone
-# open PR onto the base it fell behind (manage.md, Rebases): checks the whole stack, then replays,
-# verifies, and force-pushes each child bottom-up, stopping at the first failure. It never resolves a
-# conflict, edits a PR, re-points a base, or merges.
+# Rebases a stack of open-PR branches onto their parent after the parent moved, or one open PR with
+# no PR below or above it, standalone or milestone, onto the base it fell behind (manage.md,
+# Rebases): checks the whole stack, then replays, verifies, and force-pushes each child bottom-up,
+# stopping at the first failure. It never resolves a conflict, edits a PR, re-points a base, or merges.
 # Usage: rebase.sh <project-dir> <parent> <old-tip> [--merged <merged>] <child>...
 #        rebase.sh <project-dir> <parent> fork --expect <tip> <child>
 #   <project-dir>  the project's state dir; REPO.md is read from realpath <project-dir>/../.. for
@@ -36,7 +36,7 @@
 #        origin/<parent> and origin/<lowest child>;
 #      - fork form only: the child's PR reads mergeStateStatus DIRTY or BEHIND; `graph.sh
 #        <project-dir>/TASK-GRAPH.md list` has exactly one row whose branch is <child>, and it has
-#        milestone `none` and status `in_review` (a graph that cannot be read is exit 1); `fork`
+#        status `in_review`, whatever its milestone (a graph that cannot be read is exit 1); `fork`
 #        resolves to a merge base (none is a mismatch), and origin/<child> is the commit <tip> names.
 #   4. Per child, bottom-up, on a detached HEAD at origin/<child>:
 #      replay: `git rebase --onto <new parent tip> <old parent tip>`; a commit already on the new
@@ -214,13 +214,12 @@ esac
 # The graph row, not the caller's selection, is what keeps a force push off a PR a human reviews.
 if [[ -n $expect ]]; then
   c=${children[0]}
-  graph=$(bash "$here/graph.sh" "$project/TASK-GRAPH.md" list branch milestone status 2>&1) ||
+  graph=$(bash "$here/graph.sh" "$project/TASK-GRAPH.md" list branch status 2>&1) ||
     stop failed 1 0 "graph.sh list: $(first_line "$graph")"
   rows=$(awk -F '\t' -v b="$c" '$2 == b' <<< "$graph")
   [[ -n $rows && $rows != *$'\n'* ]] ||
     stop base-mismatch 4 0 "$(grep -c . <<< "$rows") graph rows have branch $c, not one"
-  IFS=$'\t' read -r _ _ row_milestone row_status <<< "$rows"
-  [[ $row_milestone == none ]] || stop base-mismatch 4 0 "graph row milestone is '$row_milestone', not none"
+  IFS=$'\t' read -r _ _ row_status <<< "$rows"
   [[ $row_status == in_review ]] || stop base-mismatch 4 0 "graph row status is '$row_status', not in_review"
 fi
 
