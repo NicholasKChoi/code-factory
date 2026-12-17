@@ -51,7 +51,7 @@ only `checks-evidence.sh` or `merge-message.sh` prints plain `allow.sh`.
 or delete a branch; `rebase.sh` force-pushes the open PRs of a stack and a standalone PR that fell behind the base; the owner can decline both by omitting `--with-prs`. The `checks-evidence.sh` lookup
 fires whatever `requireChecks` is, since `allow.sh` is idempotent and re-running it is harmless.
 What each missing rule costs, one entry per line:
-- `merge.sh`: every auto-merge in a drive pass is denied.
+- `merge.sh`: every auto-merge in a drive pass is denied, and so is the base merge that gives a checks-failed PR a new head.
 - `checks-evidence.sh`: the auto-merge's checks-evidence call and babysit's drive-pass CI wait are denied.
 - `merge-message.sh`: the auto-merge's preparation call is denied.
 - `next.sh`, `fold-knowledge.sh`, `discovery.sh`, or `question-bot.sh start`: the drive pass's call to that script is denied.
