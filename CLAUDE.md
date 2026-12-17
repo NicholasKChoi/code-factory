@@ -8,6 +8,9 @@
 - Check a changed script with `bash -n` and `shellcheck -S warning` (CI runs both), then run it in a
   scratch repo under `$TMPDIR` before committing. A script with cases in `tests/acceptance/` is also
   checked by `commands.acceptance` (`python3 -m unittest discover -s tests/acceptance`).
+- Before committing a change to `commands/`, `agents/`, `pipelines/`, or `references/`, run
+  `python3 -m unittest discover -s tests/acceptance -p 'test_load_budget.py'` and the same command with
+  `-p 'test_allow_coverage.py'`. CI runs both, and a red main turns every open PR red.
 - An acceptance test that starts a background process owns its teardown. Register a cleanup
   (`addCleanup`, or the case's own `stop`) that kills the process's whole process group, not only the
   recorded wrapper pid: the wrapper's child can outlive a signal to the wrapper alone, and its loop keeps
