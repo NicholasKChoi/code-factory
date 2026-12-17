@@ -357,7 +357,7 @@ safe to repeat:
   either still `in_progress` (it relaunches, the step the stop cut short) or moved on (it retires the
   line only).
 - `ci`, `auto-merge` (`route:`): after the routing ends for that PR this pass. For `ci`, babysit has
-  ended: GREEN and any merge it makes, an exit 124, a denied call, or an ESCALATE (retired before the
+  ended: GREEN and any merge it makes, an exit 124, a denied call, a step-1 stop report, or an ESCALATE (retired before the
   implementer launch an ESCALATE with a scoped defect starts). For `auto-merge`, the merge outcome is
   recorded: a merge reconciled, a decline logged, or the PR listed under Needs you as not qualifying.
   A stop before `done` repeats the routing in the next pass: `route` retires a line whose PR merged
@@ -2213,6 +2213,11 @@ When the wait exits:
     tech-lead update push (Batch gate); babysitting restarts from that push, on the pushed head, as
     Batch gate step 4 starts it (through the Rebases babysitting step when the push runs Rebases).
   - ESCALATE otherwise: stop and surface it to the user.
+  - No verdict word (the babysitter's step-1 stop: PR not `OPEN`, no longer a draft, or head moved):
+    ends babysitting of that PR for this pass. Record no GREEN, restart no wait, launch no further
+    babysitter, and do not merge, un-draft, or rework it. Log `#<PR> babysit: <the report's text>`,
+    keep `openPRs.<PR>.headSha` as is, add no handoff item and no `issue:`, and move to the next PR up
+    the stack.
 
 On GREEN, with `autoMerge.maxMergeRisk` set, merge the PR, pinned per Auto-merge (Head pin), if it
 qualifies under Auto-merge, or log its decline per Auto-merge (Decline line) if it does not or
