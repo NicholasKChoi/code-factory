@@ -68,7 +68,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q207
+next: Q211
 
 ## Q206: ENG-240: keep as standalone Chore, or make it a milestone Feature?
 kind: decision
@@ -79,5 +79,60 @@ research: reports/ENG-240-spec-gate-2.md
 thread: 1583008309936656456
 
 ENG-240 (check the mutation record before review) adds a new script mode, a manager re-run of the implementer, and blocking review findings. Spec-gate says that is new behavior, not a no-behavior-change Chore. Report: reports/ENG-240-spec-gate-2.md.
+
+### Answer
+
+## Q207: Triage ENG-236 follow-up: refresh call timeout and checkpoint re-read
+kind: decision
+blocks: none
+options: A) standalone bug | B) standalone chore | C) debug | D) milestone | E) docs | F) drop
+recommendation: B: a docs-only tweak to manage.md; behavior unchanged
+priority: low
+thread: 1583046772018651177
+
+Follow-up from ENG-236 (merge.sh refresh docs).
+- manage.md gives the refresh call no Bash timeout; the push can outlast the 2 min default
+- refresh.py rewrites checkpoint.json without telling the manager to re-read it
+
+### Answer
+
+## Q208: Triage ENG-239 follow-up: babysitter step-1 stop wording and matching
+kind: decision
+blocks: none
+options: A) standalone bug | B) standalone chore | C) debug | D) milestone | E) docs | F) drop
+recommendation: A: a garbled report passing silently is wrong behavior
+priority: low
+thread: 1583046775424680067
+
+Follow-up from ENG-239 (babysit step-1 stop route).
+- babysitter.md description omits the step-1 stop report
+- manage.md route fires on any verdict-less report, so a garbled report is quiet
+
+### Answer
+
+## Q209: ENG-226 follow-ups: 2 items
+kind: decision
+blocks: none
+options: A) Keep defects only | B) Triage each | C) Drop all
+recommendation: A: keep the drive-end.py lock.sh call, drop the test-isolation nit
+priority: low
+thread: 1583046777878216744
+
+ENG-226 follow-ups: 2 items
+- bot/run.py binds STATE_DIR at import before tests set XDG_STATE_HOME, so StartupTest reads real ~/.local/state (nit: test isolation)
+- scripts/drive-end.py calls lock.sh status with no timeout, once per crashed log per 5s sweep (defect: can hang/slow the sweep)
+
+### Answer
+
+## Q210: Triage ENG-237 follow-up: refresh.py refuses milestone rows
+kind: decision
+blocks: none
+options: A) standalone bug | B) standalone chore | C) debug | D) milestone | E) docs | F) drop
+recommendation: B: no visible behavior change for current projects
+priority: low
+thread: 1583046783339069511
+
+Follow-up from ENG-237.
+- scripts/refresh.py:55 still refuses milestone rows, so a milestone PR with failed checks that is not behind gets no base merge
 
 ### Answer
