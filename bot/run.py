@@ -21,10 +21,10 @@ identity encoding the bot process's start time (<request>.<pid>.taken when the b
 A later sweep takes such a file again once no process holds its pid, or once the process holding
 the pid has a different start time than the name records.
 After each project's request, the same sweep reads the project's drive logs (reports/drive-*.md)
-with scripts/drive-end.py and posts one channel message mentioning the owner when a drive stopped,
-paused, was interrupted, or ended with items waiting on the owner. Logs last written before the bot
-started are recorded without a post. What was posted is kept in drive-notices.json beside the thread
-state.
+with scripts/drive-end.py and posts one channel message mentioning the owner when a drive stopped
+(other than to yield to an interactive session), paused, was interrupted, or ended with new items on
+the board. Logs last written before the bot started are recorded without a post. Each log's last
+seen state is kept in drive-notices.json beside the thread state.
 scripts/question-bot.sh runs it in the background.
 """
 import asyncio
