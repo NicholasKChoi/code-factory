@@ -349,13 +349,14 @@ items that need a question, and each milestone stage keeps its owner decisions w
 the rest as stated defaults or proposing a smaller milestone.
 
 The bot also tells you when a drive needs you. It reads each project's drive logs every few seconds
-and posts one message in the channel, mentioning you, when a drive stopped (a failed pass, or the pass
-cap), was interrupted (no `ended` line two minutes after its last write, and no drive holds the
-project's lock), paused for the usage limit (one message per pause), or ended with items waiting on
-you. The message lists the items the drive filed and any open handoff, each with its thread link. It
-stays silent when a drive yields to an interactive session, ends with nothing new on the board, or is
-still running, and for drives that ended before the bot started. Each change is posted once; the bot
-records what it posted in `drive-notices.json` in its state dir, so a restart does not repeat it.
+and posts one message in the channel, mentioning you, when a drive stopped (for any reason but
+yielding to an interactive session), was interrupted (no `ended` line more than two minutes after its
+last write, and no drive holds the project's lock), paused for the usage limit (one message per pause),
+or ended with items waiting on you. The message lists the board items filed since the drive started
+and any open handoff, each with its thread link. It stays silent when a drive yields to an interactive
+session, ends with nothing new on the board, or is still running, and for drive logs last written
+before the bot started. Each change is posted once; the bot records what it posted in
+`drive-notices.json` in its state dir, so a restart does not repeat it.
 
 `designQuestions: chat` in `PROJECT.md` (default `board`) keeps a milestone's design conversation
 in the terminal: stages `0 criteria` through `2b design questions` (criteria, design, design
