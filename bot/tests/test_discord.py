@@ -176,8 +176,9 @@ class DiscordTest(unittest.IsolatedAsyncioTestCase):
     async def test_post_message_goes_to_the_channel_pinging_only_the_owner(self):
         transport = DiscordTransport(self.client, CHANNEL, "sim", OWNER)
         await transport.post_message("drive stopped")
-        ((text, mentions),) = self.client.channels[CHANNEL].sent
-        self.assertEqual(text, f"<@{OWNER}> drive stopped")
+        sent = self.client.channels[CHANNEL].sent
+        self.assertEqual([text for text, _ in sent], [f"<@{OWNER}> drive stopped"])
+        mentions = sent[0][1]
         self.assertEqual([u.id for u in mentions.users], [int(OWNER)])
         self.assertIs(mentions.everyone, False)
         self.assertIs(mentions.roles, False)

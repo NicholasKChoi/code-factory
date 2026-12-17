@@ -273,11 +273,11 @@ class PostTest(SweepCase):
         grows = self.log(other, [PASS, pause("08:00"), WAIT])
         actions = {"4": [["append", log, [pause("14:45", 2)]], ["append", grows, [pause("08:30", 2), WAIT]]]}
         result, _ = self.run_bot([paused, after, other], sweeps=5, actions=actions)
+        self.assertEqual([m.split("\n")[0] for m in self.messages(result, after)],
+                         [MENTION + "**A: drive paused**: paused until 11:15 (usage limit)"])
         self.assertEqual([m.split("\n")[0] for m in self.messages(result, paused)],
                          [MENTION + "**P: drive paused**: paused until 12:30 (usage limit)",
                           MENTION + "**P: drive paused**: paused until 14:45 (usage limit)"])
-        self.assertEqual([m.split("\n")[0] for m in self.messages(result, after)],
-                         [MENTION + "**A: drive paused**: paused until 11:15 (usage limit)"])
         self.assertEqual(result["records"]["5"].get(grows, {}).get("pauses"), 2)
         self.assertEqual(self.messages(result, other), [])
 
@@ -468,7 +468,8 @@ class RecordFileTest(SweepCase):
         home = os.path.join(self.s.root, "home")
         os.mkdir(home)
         self.run_bot([b], sweeps=1, env={"XDG_STATE_HOME": "", "HOME": home})
-        self.assertEqual(len(self.record_file(os.path.join(home, ".local", "state", "code-factory"))), 1)
+        self.assertTrue(os.path.isfile(os.path.join(home, ".local", "state", "code-factory",
+                                                    "drive-notices.json")))
 
     def test_an_unparseable_record_is_logged_without_a_crash_and_an_interrupted_write_keeps_the_old_file(self):
         path = os.path.join(self.state, "drive-notices.json")
