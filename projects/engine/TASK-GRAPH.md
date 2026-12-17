@@ -78,5 +78,7 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-235 | Babysitter does not stop on a draft PR | none | none | | standard | | | eng-235-babysitter-draft-pr-not-misread | bb702e7f97cdb51b8a25eee4b48ded3e78377a56 | integrated | | 319 | tickets/ENG-235-babysitter-draft-pr-not-misread.md |
 | ENG-236 | Refresh checks-failed PRs after the base moves | none | none | | high | ENG-234,ENG-238 | | | | needs_spec | | | tickets/ENG-236-refresh-checks-failed-prs-after-base-moves.md |
 | ENG-237 | Rebase conflicting milestone PRs | none | none | | high | ENG-234,ENG-236,ENG-238 | | | | needs_spec | | | tickets/ENG-237-rebase-conflicting-milestone-prs.md |
-| ENG-238 | manage.md size limit leaves headroom | none | none | | low | | | | | ready | | | tickets/ENG-238-manage-limit-headroom.md |
+| ENG-238 | manage.md size limit leaves headroom | none | none | | low | | | eng-238-manage-limit-headroom | | integrated | | 323 | tickets/ENG-238-manage-limit-headroom.md |
 | ENG-239 | Babysit routes a babysitter step-1 stop report | none | none | | standard | ENG-238 | | | | needs_spec | | | tickets/ENG-239-babysit-step1-stop-route.md |
+| ENG-240 | Check the mutation record before review sees it | none | none | | standard | ENG-238,ENG-228,ENG-225,ENG-227,ENG-226,ENG-233,ENG-236,ENG-237,ENG-239 | | | | needs_spec | | | tickets/ENG-240-mutation-record-check.md |
+| ENG-241 | CLAUDE.md: run prompt-file tests before committing | none | none | | low | ENG-225,ENG-227,ENG-233,ENG-236,ENG-237,ENG-239 | | | | spec_ready | | | tickets/ENG-241-claude-md-prompt-tests-before-commit.md |

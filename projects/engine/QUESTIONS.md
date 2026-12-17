@@ -68,4 +68,16 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q206
+next: Q207
+
+## Q206: ENG-240: keep as standalone Chore, or make it a milestone Feature?
+kind: decision
+blocks: ENG-240 (Check the mutation record before review sees it)
+options: A) Keep Chore: ship now, retype ticket as Feature-sized standalone | B) Milestone feature: move to BACKLOG as (milestone), design first | C) Drop
+recommendation: A: small, contained to one script plus three prompt call sites; the other gap (row definition) is mechanical and gets re-specced either way
+research: reports/ENG-240-spec-gate-2.md
+thread: 1583008309936656456
+
+ENG-240 (check the mutation record before review) adds a new script mode, a manager re-run of the implementer, and blocking review findings. Spec-gate says that is new behavior, not a no-behavior-change Chore. Report: reports/ENG-240-spec-gate-2.md.
+
+### Answer
