@@ -20,10 +20,18 @@ starts a --lean drive. A request is renamed to <request>.<pid>.<identity>.taken 
 identity encoding the bot process's start time (<request>.<pid>.taken when the bot cannot read it).
 A later sweep takes such a file again once no process holds its pid, or once the process holding
 the pid has a different start time than the name records.
+After each project's request, the same sweep reads the project's drive logs (reports/drive-*.md)
+with scripts/drive-end.py and posts one channel message mentioning the owner when a drive stopped
+(other than to yield to an interactive session), paused, was interrupted, or ended with new items on
+the board. Logs last written before the bot started are recorded without a post, and so is a
+log that reads running while a newer drive log follows it. Each log's last
+seen state is kept in drive-notices.json beside the thread state.
 scripts/question-bot.sh runs it in the background.
 """
 import asyncio
+import fnmatch
 import hashlib
+import importlib.util
 import json
 import logging
 import os
@@ -35,9 +43,10 @@ import time
 
 import discord
 
+import board as boardlib
 import intake
 import slash
-from discord_transport import DiscordTransport, Router
+from discord_transport import TEXT_MAX, DiscordTransport, Router
 from sync import Sync
 
 ENV_DEFAULT = "~/.config/code-factory/discord.env"
@@ -45,6 +54,7 @@ STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME") or "~/.local/state", "
 log = logging.getLogger("code-factory-bot")
 DRIVE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "drive-loop.sh")
 LOCK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "lock.sh")
+DRIVE_END = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "drive-end.py")
 REQUEST_CHECK = 5  # seconds between sweeps for drive requests
 LOCK_READ_TIMEOUT = 30  # seconds; lock.sh waits on a mutex other callers hold only briefly
 
@@ -362,13 +372,230 @@ async def take_request(project, covered):
                       *(["--lean"] if request_lean(text) else []))
 
 
-async def request_loop(boards, booted, interval=REQUEST_CHECK):
+def load_drive_end():
+    spec = importlib.util.spec_from_file_location("drive_end", DRIVE_END)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+drive_end = load_drive_end()
+UNSEEN = {"ended": False, "interrupted": False, "pauses": 0}
+
+
+def notices_path():
+    return os.path.join(os.path.expanduser(STATE_DIR), "drive-notices.json")
+
+
+def valid_entry(entry):
+    return (isinstance(entry, dict) and set(entry) == set(UNSEEN)
+            and isinstance(entry["ended"], bool) and isinstance(entry["interrupted"], bool)
+            and type(entry["pauses"]) is int and entry["pauses"] >= 0)
+
+
+class NoticeRecord:
+    """What the owner was last told of each drive log, by absolute log path, kept in path. The file
+    is read once; a missing or unreadable one is an empty record. A change is kept in memory even
+    when its write fails, so a failed write never makes the sweep post again."""
+
+    def __init__(self, path):
+        self.path = path
+        self.entries = self.load()
+
+    def load(self):
+        try:
+            with open(self.path) as f:
+                entries = json.load(f)
+        except FileNotFoundError:
+            return {}
+        except (OSError, ValueError) as e:
+            log.warning("drive notice record %s unreadable (%s); starting empty", self.path, e)
+            return {}
+        if not (isinstance(entries, dict) and all(valid_entry(v) for v in entries.values())):
+            log.warning("drive notice record %s is not a map of log states; starting empty", self.path)
+            return {}
+        return entries
+
+    def get(self, path):
+        return self.entries.get(path)
+
+    def set(self, path, state):
+        if self.entries.get(path) != state:
+            self.entries[path] = state
+            self.save()
+
+    def drop_missing(self, folder, present):
+        gone = [p for p in self.entries if os.path.dirname(p) == folder and p not in present]
+        for p in gone:
+            del self.entries[p]
+        if gone:
+            self.save()
+
+    def save(self):
+        try:
+            os.makedirs(os.path.dirname(self.path), exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=os.path.dirname(self.path), prefix=".drive-notices-")
+            try:
+                with os.fdopen(fd, "w") as f:
+                    json.dump(self.entries, f, indent=1, sort_keys=True)
+                os.replace(tmp, self.path)
+            except BaseException:
+                os.unlink(tmp)
+                raise
+        except OSError:
+            log.exception("drive notice record not written to %s", self.path)
+
+
+def state_of(end, seen, superseded):
+    interrupted = end.end == "interrupted" or superseded or seen["interrupted"]
+    return {"ended": end.end == "ended", "interrupted": interrupted, "pauses": end.pauses}
+
+
+def news_for_owner(seen, end):
+    """Whether end is news the owner must hear, against what the record says they were told."""
+    turned = ((end.end == "ended" and not seen["ended"])
+              or (end.end == "interrupted" and not seen["interrupted"])
+              or end.pauses > seen["pauses"])
+    return end.notify and turned
+
+
+def board_title(text, project):
+    m = re.search(r"^# (.+): Questions[ \t]*$", text, re.M)
+    return m.group(1).strip() if m else os.path.basename(project)
+
+
+def what_happened(end):
+    if end.end == "ended":
+        return "stopped" if end.cls in ("stop", "cap") else "ended"
+    if end.end == "interrupted":
+        return "interrupted"
+    return "paused"
+
+
+def notice_reason(end):
+    if end.end == "running":
+        m = re.search(r"paused until (.+)$", end.reason)
+        return f"paused until {m.group(1)} (usage limit)" if m else end.reason
+    return "" if end.reason == "-" else end.reason
+
+
+def notice_head(title, what, reason, tail, budget):
+    """The first two notice lines within budget: the reason is cut first, then the title, each
+    ending in "…"."""
+    def build(t, r):
+        return f"**{t}: drive {what}**" + (f": {r}" if r else "") + f"\n{tail}"
+    text = build(title, reason)
+    if len(text) <= budget:
+        return text
+    if reason:
+        keep = len(reason) - (len(text) - budget) - 1
+        if keep >= 0:
+            return build(title, reason[:keep] + "…")
+        reason = "…"
+    text = build(title, reason)
+    keep = max(len(title) - (len(text) - budget) - 1, 0)
+    return build(title[:keep] + "…", reason)
+
+
+async def waiting_lines(items, new, transport):
+    """The items waiting on the owner, one line each: the new ones (open first, then answered),
+    then each open handoff not among them."""
+    by_id = {i.id: i for i in items}
+    found = [by_id[q] for q in new if q in by_id]
+    listed = (sorted(found, key=lambda i: not boardlib.is_open(i))
+              + [i for i in items if i.id not in new and i.fields.get("kind") == "handoff"
+                 and boardlib.is_open(i)])
+    lines = []
+    for i in listed:
+        words = [f"- {i.id} {i.question}"] + ([] if boardlib.is_open(i) else ["(answered)"])
+        if i.fields.get("thread"):
+            words.append(await transport.thread_url(i.fields["thread"]))
+        lines.append(" ".join(words))
+    return lines
+
+
+async def drive_notice(project, board, transport, end):
+    """The channel notice for end, at most TEXT_MAX characters with the transport's owner mention.
+    Items that do not fit are counted in a closing "…and <k> more" line."""
+    try:
+        with open(board, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+    except OSError as e:
+        log.warning("board %s not read for the drive notice (%s)", board, e)
+        text = ""
+    parsed = boardlib.parse(text)
+    budget = TEXT_MAX - len(transport.mention)
+    count = f"{end.passes} pass{'' if end.passes == 1 else 'es'}"
+    cost = "" if end.cost == "-" else ", " + (end.cost if end.cost.startswith("$") else f"${end.cost}")
+    head = notice_head(board_title(parsed.preamble, project), what_happened(end), notice_reason(end),
+                       count + cost, budget)
+    lines = await waiting_lines(parsed.items, end.new, transport)
+    for n in range(len(lines), -1, -1):
+        more = [f"…and {len(lines) - n} more"] if n < len(lines) else []
+        body = "\n".join([head, "Waiting on you:", *lines[:n], *more]) if lines else head
+        if len(body) <= budget:
+            return body
+    return head
+
+
+async def drive_end_sweep(project, board, transport, started, record):
+    """Posts what the owner must hear of each of the project's drive logs (reports/drive-*.md, in
+    name order) and records it. A log the record lacks is recorded without a post when it was last
+    written by started (epoch seconds), else compared from UNSEEN. A log recorded as ended is not
+    read again. A log recorded interrupted stays recorded so: drive-end reads a log without an
+    ended line as running while any drive of the project holds the lock, so a later drive would
+    otherwise make an old crash post again. A log followed by a newer drive log is
+    superseded (a project runs one drive at a time and logs sort in start order); one that reads
+    running posts nothing and is recorded interrupted. A failed read or post leaves the log's entry
+    as it was, so the next sweep retries, and the other logs still run. Entries of this project's
+    logs that are gone are dropped, unless reports/ cannot be listed."""
+    folder = os.path.abspath(os.path.join(project, "reports"))
+    try:
+        names = sorted(n for n in os.listdir(folder) if fnmatch.fnmatch(n, "drive-*.md"))
+    except FileNotFoundError:
+        return
+    except OSError as e:
+        log.warning("drive logs of %s not listed (%s)", project, e)
+        return
+    paths = [os.path.join(folder, n) for n in names]
+    for path in paths:
+        seen = record.get(path)
+        if seen and seen["ended"]:
+            continue
+        try:
+            quiet = seen is None and os.stat(path).st_mtime <= started
+            # A thread: summarize runs lock.sh, which must not stall the event loop.
+            end = await asyncio.to_thread(drive_end.summarize, path, board)
+        except Exception:
+            log.exception("drive log %s not read", path)
+            continue
+        superseded = end.end == "running" and path != paths[-1]
+        if not (quiet or superseded) and news_for_owner(seen or UNSEEN, end):
+            try:
+                await transport.post_message(await drive_notice(project, board, transport, end))
+            except Exception:
+                log.exception("drive notice for %s not posted", path)
+                continue
+            log.info("drive notice posted for %s", path)
+        record.set(path, state_of(end, seen or UNSEEN, superseded))
+    record.drop_missing(folder, set(paths))
+
+
+def board_of(boards, project):
+    return next(b for b in boards if os.path.dirname(b) == project)
+
+
+async def request_loop(boards, booted, interval=REQUEST_CHECK, transports=None, started=None,
+                       record=None):
     """Forever: rewrites bot.alive, takes each served project's drive request, then sleeps interval.
     A request stays in place while an interactive manager holds or waits for the project's manager
     lock; once taken, it is removed before its drive starts, so it starts at most once and a failed
     start drops it. A request a bot took but did not remove before it died is taken with it once
     leftovers finds its taker gone, and the two start one drive. booted (the dirs
-    start_boot_drives started) applies to the first sweep only."""
+    start_boot_drives started) applies to the first sweep only. Given a record, after each
+    project's request it runs drive_end_sweep with the project's first board, its transport from
+    transports (keyed by served_projects entry), and started; a failure there is logged and the
+    sweep goes on."""
     first = True
     while True:
         try:
@@ -380,15 +607,24 @@ async def request_loop(boards, booted, interval=REQUEST_CHECK):
                 await take_request(project, first and project in booted)
             except Exception:
                 log.exception("drive request failed for %s", project)
+            if record is None:
+                continue
+            try:
+                await drive_end_sweep(project, board_of(boards, project), transports[project], started,
+                                      record)
+            except Exception:
+                log.exception("drive-end sweep failed for %s", project)
         first = False
         await asyncio.sleep(interval)
 
 
 async def start_up(boards, sync_slash, start_board, tasks):
-    """The bot's startup, once per process, in this order: the heartbeat, so control.py sees the bot
-    while the rest starts; the slash commands; each board's sync; the boot drives; then the request
-    loop, appended to tasks. The boot drives come before the first request sweep, so a request they
-    cover starts no second drive."""
+    """The bot's startup, once per process, in this order: the start time; the heartbeat, so
+    control.py sees the bot while the rest starts; the slash commands; each board's sync; the boot
+    drives; then the request loop, appended to tasks, given each served project's transport (from
+    its first board's start_board), the start time, and the drive notice record. The boot drives
+    come before the first request sweep, so a request they cover starts no second drive."""
+    started = time.time()
     try:
         write_alive(boards)
     except Exception:
@@ -397,10 +633,12 @@ async def start_up(boards, sync_slash, start_board, tasks):
         await sync_slash()
     except Exception:  # missing applications.commands scope: boards still sync
         log.exception("slash commands not registered; reinstall the bot with applications.commands")
+    transports = {}
     for b in boards:
-        await start_board(b)
+        transports.setdefault(os.path.dirname(b), await start_board(b))
     booted = await start_boot_drives(boards)
-    tasks.append(asyncio.create_task(request_loop(boards, booted)))
+    tasks.append(asyncio.create_task(request_loop(boards, booted, transports=transports,
+                                                  started=started, record=NoticeRecord(notices_path()))))
 
 
 def main(argv):
@@ -447,12 +685,13 @@ def main(argv):
 
     async def start_board(b):
         label = os.path.basename(os.path.dirname(b))
-        sync = Sync(b, DiscordTransport(client, channel, label, owner), owner, state_path(b),
-                    answered_in(b), keep)
+        transport = DiscordTransport(client, channel, label, owner)
+        sync = Sync(b, transport, owner, state_path(b), answered_in(b), keep)
         router.syncs.append(sync)
         await sync.start()
         tasks.append(asyncio.create_task(watch(sync)))
         log.info("watching %s as %s", b, label)
+        return transport
 
     @client.event
     async def on_ready():

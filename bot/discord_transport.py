@@ -1,4 +1,5 @@
-"""Discord side of the question bot: one thread per board item in one channel.
+"""Discord side of the question bot: one thread per board item in one channel, and channel messages
+(post_message) for notices that belong to no item, such as a drive's end.
 
 DiscordTransport implements sync.Transport for one board. Several boards can share a channel and a
 client; Router sends each owner message or button press to the board that owns its thread.
@@ -75,6 +76,10 @@ class DiscordTransport:
         self.channel_id = int(channel_id)
         self.label = label  # prefixes each question id, so boards sharing a channel stay apart
         self.owner = int(owner)
+        self.mention = f"<@{self.owner}> "
+
+    def owner_only(self):
+        return discord.AllowedMentions(everyone=False, roles=False, users=[discord.Object(id=self.owner)])
 
     async def channel(self, cid):
         return self.client.get_channel(int(cid)) or await self.client.fetch_channel(int(cid))
@@ -100,10 +105,17 @@ class DiscordTransport:
     async def ask(self, thread, item):
         # A new thread notifies nobody: only its members hear of its messages. Mentioning the owner
         # adds them to the thread and pings them, whatever their channel notification settings.
-        await thread.send(f"<@{self.owner}> " + render(item, self.label),
-                          view=buttons(item) if options(item) else None,
-                          allowed_mentions=discord.AllowedMentions(
-                              everyone=False, roles=False, users=[discord.Object(id=self.owner)]))
+        await thread.send(self.mention + render(item, self.label),
+                          view=buttons(item) if options(item) else None, allowed_mentions=self.owner_only())
+
+    async def post_message(self, text):
+        """Sends text to the channel the threads live in, pinging only the owner."""
+        await (await self.channel(self.channel_id)).send(self.mention + text,
+                                                         allowed_mentions=self.owner_only())
+
+    async def thread_url(self, thread):
+        parent = await self.channel(self.channel_id)
+        return f"https://discord.com/channels/{parent.guild.id}/{thread}"
 
     async def reply(self, thread, text):
         await (await self.channel(thread)).send(text)

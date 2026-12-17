@@ -68,6 +68,11 @@ class FakeThread:
 class FakeParent:
     def __init__(self, client):
         self.client = client
+        self.guild = NS(id=900)
+        self.sent = []
+
+    async def send(self, text, allowed_mentions=None):
+        self.sent.append((text, allowed_mentions))
 
     async def create_thread(self, name, type, auto_archive_duration):
         t = FakeThread(1000 + len(self.client.channels))
@@ -167,6 +172,17 @@ class DiscordTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(ids, [f"{BUTTON}{qid}:A", f"{BUTTON}{qid}:B"])
         styles = [b.style for b in view.children]
         self.assertEqual(styles, [discord.ButtonStyle.secondary, discord.ButtonStyle.primary])
+
+    async def test_post_message_goes_to_the_channel_pinging_only_the_owner(self):
+        transport = DiscordTransport(self.client, CHANNEL, "sim", OWNER)
+        await transport.post_message("drive stopped")
+        sent = self.client.channels[CHANNEL].sent
+        self.assertEqual([text for text, _ in sent], [f"<@{OWNER}> drive stopped"])
+        mentions = sent[0][1]
+        self.assertEqual([u.id for u in mentions.users], [int(OWNER)])
+        self.assertIs(mentions.everyone, False)
+        self.assertIs(mentions.roles, False)
+        self.assertEqual(await transport.thread_url("1234"), "https://discord.com/channels/900/1234")
 
     async def test_owner_reply_in_thread_records_answer(self):
         qid, thread = await self.posted()
@@ -583,14 +599,18 @@ class StartupTest(unittest.IsolatedAsyncioTestCase):
 
                 async def start_board(b):
                     calls.append(("board", b))
+                    return transports[b]
 
                 async def boot(b):
                     calls.append("boot")
                     return booted
 
-                def requests(b, got):
+                def requests(b, got, **sweep):
                     calls.append(("requests", got))
+                    passed.update(sweep)
                     return asyncio.sleep(0)
+                transports, passed = {b: object() for b in boards}, {}
+                before = time.time()
                 with mock.patch.multiple(run, write_alive=write_alive, start_boot_drives=boot,
                                          request_loop=requests):
                     with self.assertNoLogs("code-factory-bot", "ERROR") if failing is None \
@@ -604,6 +624,32 @@ class StartupTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(calls, [("write_alive", boards), "slash", ("board", boards[0]),
                                          ("board", boards[1]), "boot", ("requests", booted)])
                 self.assertIs(calls[-1][1], booted)
+                self.assertEqual(passed["transports"], {"/p/a": transports[boards[0]],
+                                                        "/p/b": transports[boards[1]]})
+                self.assertTrue(before <= passed["started"] <= time.time())
+                self.assertIsInstance(passed["record"], run.NoticeRecord)
+                self.assertEqual(passed["record"].path, run.notices_path())
+
+    async def test_a_project_dir_served_by_two_boards_gets_its_first_boards_transport(self):
+        boards = ["/p/a/QUESTIONS.md", "/p/b/QUESTIONS.md", "/p/a/../a/QUESTIONS.md", "/p/a/QUESTIONS.md"]
+        made, passed, tasks = [], {}, []
+
+        async def start_board(b):
+            made.append(object())
+            return made[-1]
+
+        def requests(b, got, **sweep):
+            passed.update(sweep)
+            return asyncio.sleep(0)
+
+        async def boot(b):
+            return set()
+        with mock.patch.multiple(run, write_alive=lambda b: None, start_boot_drives=boot,
+                                 request_loop=requests):
+            await run.start_up(boards, lambda: asyncio.sleep(0), start_board, tasks)
+        await asyncio.gather(*tasks)
+        self.assertEqual(len(made), 4)
+        self.assertEqual(passed["transports"], {"/p/a": made[0], "/p/b": made[1], "/p/a/../a": made[2]})
 
 
 @unittest.skipIf(discord is None, "discord.py not installed")
