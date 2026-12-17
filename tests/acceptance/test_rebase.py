@@ -462,7 +462,7 @@ class ForkTest(RebaseCase):
         self.assertEqual(done.returncode, MISMATCH, done.stdout + done.stderr)
         self.assertRegex(done.stdout, r"\Abase-mismatch B: old tip is the new parent tip")
 
-    def test_conflict_of_any_milestone_aborts_pushes_nothing_and_removes_the_scratch(self):
+    def test_conflict_of_any_milestone_is_reported_pushes_nothing_and_removes_the_scratch(self):
         for milestone in MILESTONES:
             with self.subTest(milestone):
                 self.setUp()
