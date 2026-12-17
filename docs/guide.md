@@ -356,7 +356,7 @@ or ended with items waiting on you. The message lists the board items filed sinc
 and any open handoff, each with its thread link. It stays silent when a drive yields to an interactive
 session, ends other than at a stop or cap with nothing new on the board, or is still running other
 than at a usage-limit pause, and for drive logs last written before the bot started. A drive log
-followed by a newer drive's log is not posted while that newer drive runs, and once the bot has read
+followed by a newer drive's log is not posted as paused or interrupted while that newer drive runs, and once the bot has read
 it in that time with the newer log present, it is never posted as interrupted. Each change is posted
 once; the bot records what it posted in `drive-notices.json` in its state dir, so a restart does not
 repeat it.
