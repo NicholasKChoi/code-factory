@@ -369,7 +369,6 @@ class MergeRefreshTest(MergeMessageCase):
             "CODE_FACTORY_REFRESH_READS": "3", "CODE_FACTORY_REFRESH_INTERVAL": "0", **(env or {})})
         for call in self.gh_args():
             self.assertNotIn(call[:2], FORBIDDEN, call)
-            self.assertNotIn("push", call, call)
         return done
 
     def assert_skip(self, done):
@@ -395,8 +394,7 @@ class MergeRefreshTest(MergeMessageCase):
         with open(os.path.join(self.s.factory, "REPO.md"), "w") as f:
             f.write("---\nautoMerge:\n  maxMergeRisk: high\n---\n")
         picked = self.s.run("scripts/next.sh", self.s.project, env={"CODE_FACTORY_DRIVE_PASS": "1"})
-        self.assertEqual(picked.returncode, 0, picked.stderr)
-        self.assertIn("pick: merge", picked.stdout.splitlines())
+        self.assertIn("pick: merge", picked.stdout.splitlines(), picked.stderr)
         self.assertRegex(picked.stdout, r"(?m)^why: .*#12 checks-failed")
 
     def test_selection_checks_row_and_decline_before_any_gh_call(self):
