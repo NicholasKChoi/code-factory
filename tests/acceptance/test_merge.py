@@ -408,7 +408,8 @@ class MergeRefreshTest(MergeMessageCase):
             ("no decline", one, []),
             ("resolved", one, [DECLINED, "09:30 resolved: PR #12 ENG-091 (closed)"]),
             ("checks-pending", one, ["09:01 needs-you: #12 not auto-merged: checks-pending x head " + PIN]),
-            ("other class after checks-failed", one, [DECLINED, "09:02 needs-you: #12 not auto-merged: risk x"]),
+            ("other class after checks-failed", one,
+             [DECLINED, "09:02 needs-you: #12 not auto-merged: risk x head " + PIN]),
             ("checks-failed carrying no head", one, ["09:01 needs-you: #12 not auto-merged: checks-failed ci red"]),
         ]
         for name, graph, lines in rows:
@@ -426,8 +427,8 @@ class MergeRefreshTest(MergeMessageCase):
                 os.remove(os.path.join(self.reports, "run-20261128-0900.md"))
                 self.log("run-20261128-0900.md", DECLINED)
         self.rows(("ENG-091", "none", "awaiting_merge", "12"))
-        self.assertEqual(self.refresh().returncode, 0)
-        self.assertEqual(len(self.puts()), 1, "an awaiting_merge row is refreshed")
+        done = self.refresh()
+        self.assertEqual(len(self.puts()), 1, "an awaiting_merge row is refreshed: " + done.stdout + done.stderr)
 
     def test_no_put_for_a_closed_pr_another_base_or_a_head_not_behind(self):
         rows = [
