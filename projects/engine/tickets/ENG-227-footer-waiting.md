@@ -91,3 +91,19 @@ none
 - Design and plan still described the hook composing the label, and a failed `lock.sh status` call had no stated behavior.
 - Scope now edits the design usage block, `footer` paragraph, failure-table rows, and plan outline F and Design question 9, and states the failed-lock-call rule.
 - No branch work exists yet.
+
+## Rework 1 - 2026-12-16 (review)
+
+Source: reports/ENG-227-review-8.md; bounced tip: 0a73fe1d67f559c2e614cb6a09580b72a6197466
+
+### Findings
+
+- Mutation record rows from tests/acceptance/test_drive_end.py:410 are one line late; usage-message assertion at 509 has no break; claim rows exist for only 4 of 15 test names.
+- Three same-shape tests (467, 471, 493) should be one subTest table.
+- scripts/drive-end.py:200 `open_count` repeats bot/board.py:183.
+
+### Required fixes
+
+- [ ] tests/acceptance/test_drive_end.py:410-509 - Re-record the Mutation checks table at the new tip. Each row gives the item's exact `file:line` from `mutation-items.sh` and the exact line of the assertion that failed (the current rows from 410 on are one line late and some cite blank or non-assertion lines). Add a break for the usage-message assertion at 509: delete `print(USAGE, file=sys.stderr)` at `scripts/drive-end.py:238`. Stderr goes from the usage block to empty, so 509 fails while 508 still passes. Add one claim row per claim in each of the 15 test names, each with its failing assertion line.
+- [ ] tests/acceptance/test_drive_end.py:467 - Fold `test_stopped_projects_without_open_items_print_no_open_part` (467), `test_open_items_alone_print_the_open_part_only` (471), and `test_a_project_without_a_log_is_not_stopped` (493) into one `subTest` table test with rows `(name, board, log, flags, expected)`. Each row uses a fresh `projects/` dir, as the 410 rows do. Keep each expected line and record a break per row.
+- [ ] scripts/drive-end.py:200 - Replace the hand count with `return boardlib.open_count(boardlib.parse(text))`, reusing `bot/board.py:183` `open_count`.
