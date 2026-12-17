@@ -423,7 +423,7 @@ class ForkTest(RebaseCase):
         }
         for milestone in MILESTONES:
             for name, (kw, cause) in cases.items():
-                if cause is not None and milestone != "none":
+                if name == "no row" and milestone != "none":
                     continue
                 with self.subTest(milestone=milestone, case=name):
                     self.setUp()
@@ -511,30 +511,36 @@ class ForkTest(RebaseCase):
         self.assertEqual(self.refs(), before)
         self.assertRegex(self.last(done), r"^failed B: graph\.sh list: ")
 
-    def test_two_graph_rows_for_the_branch_are_a_mismatch(self):
-        old = self.standalone()
-        self.s.add_row(id="T-2", title="t2", status="in_review", branch="B")
-        before = self.refs()
-        done = self.fork("--expect", old, "B")
-        self.assertEqual(done.returncode, MISMATCH, done.stdout + done.stderr)
-        self.assertEqual(self.refs(), before)
-        self.assertRegex(done.stdout, r"\Abase-mismatch B: 2 graph rows have branch B")
+    def test_two_graph_rows_of_any_milestone_for_the_branch_are_a_mismatch(self):
+        for milestone in MILESTONES:
+            with self.subTest(milestone):
+                self.setUp()
+                old = self.standalone(milestone=milestone)
+                self.s.add_row(id="T-2", title="t2", milestone=milestone, status="in_review", branch="B")
+                before = self.refs()
+                done = self.fork("--expect", old, "B")
+                self.assertEqual(done.returncode, MISMATCH, done.stdout + done.stderr)
+                self.assertEqual(self.refs(), before)
+                self.assertRegex(done.stdout, r"\Abase-mismatch B: 2 graph rows have branch B")
 
-    def test_a_pr_stacked_above_the_child_is_a_mismatch(self):
-        old = self.standalone()
-        self.on("C", "B")
-        self.put("c.txt", "1\n", "c1")
-        self.push("C")
-        with open(self.prs_file, "w") as f:
-            json.dump([{"number": 7, "headRefName": "B", "baseRefName": "main",
-                        "mergeStateStatus": "DIRTY"},
-                       {"number": 8, "headRefName": "C", "baseRefName": "B",
-                        "mergeStateStatus": "CLEAN"}], f)
-        before = self.refs()
-        done = self.fork("--expect", old, "B")
-        self.assertEqual(done.returncode, MISMATCH, done.stdout + done.stderr)
-        self.assertEqual(self.refs(), before)
-        self.assertRegex(done.stdout, r"\Abase-mismatch B: unlisted PR #8 \(C\) is based on B")
+    def test_a_pr_stacked_above_the_child_of_any_milestone_is_a_mismatch(self):
+        for milestone in MILESTONES:
+            with self.subTest(milestone):
+                self.setUp()
+                old = self.standalone(milestone=milestone)
+                self.on("C", "B")
+                self.put("c.txt", "1\n", "c1")
+                self.push("C")
+                with open(self.prs_file, "w") as f:
+                    json.dump([{"number": 7, "headRefName": "B", "baseRefName": "main",
+                                "mergeStateStatus": "DIRTY"},
+                               {"number": 8, "headRefName": "C", "baseRefName": "B",
+                                "mergeStateStatus": "CLEAN"}], f)
+                before = self.refs()
+                done = self.fork("--expect", old, "B")
+                self.assertEqual(done.returncode, MISMATCH, done.stdout + done.stderr)
+                self.assertEqual(self.refs(), before)
+                self.assertRegex(done.stdout, r"\Abase-mismatch B: unlisted PR #8 \(C\) is based on B")
 
     def test_expected_tip_may_be_an_abbreviated_commit_name(self):
         old = self.standalone()
