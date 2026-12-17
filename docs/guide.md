@@ -357,8 +357,9 @@ and any open handoff, each with its thread link. It stays silent when a drive yi
 session, ends other than at a stop or cap with nothing new on the board, or is still running other
 than at a usage-limit pause, and for drive logs last written before the bot started. A drive log
 followed by a newer drive's log is not posted while that newer drive runs, and once the bot has read
-it then, it is never posted as interrupted. Each change is posted once; the bot records what it posted in
-`drive-notices.json` in its state dir, so a restart does not repeat it.
+it in that time with the newer log present, it is never posted as interrupted. Each change is posted
+once; the bot records what it posted in `drive-notices.json` in its state dir, so a restart does not
+repeat it.
 
 `designQuestions: chat` in `PROJECT.md` (default `board`) keeps a milestone's design conversation
 in the terminal: stages `0 criteria` through `2b design questions` (criteria, design, design

@@ -542,9 +542,9 @@ async def drive_end_sweep(project, board, transport, started, record):
     """Posts what the owner must hear of each of the project's drive logs (reports/drive-*.md, in
     name order) and records it. A log the record lacks is recorded without a post when it was last
     written by started (epoch seconds), else compared from UNSEEN. A log recorded as ended is not
-    read again. Once recorded interrupted, a log stays so until it reads ended: drive-end reads a
-    log without an ended line as running while any drive of the project holds the lock, so a later
-    drive would otherwise make an old crash post again. A log followed by a newer drive log is
+    read again. A log recorded interrupted stays recorded so: drive-end reads a log without an
+    ended line as running while any drive of the project holds the lock, so a later drive would
+    otherwise make an old crash post again. A log followed by a newer drive log is
     superseded (a project runs one drive at a time and logs sort in start order); one that reads
     running posts nothing and is recorded interrupted. A failed read or post leaves the log's entry
     as it was, so the next sweep retries, and the other logs still run. Entries of this project's
