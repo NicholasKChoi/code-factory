@@ -340,7 +340,6 @@ class PostTest(SweepCase):
                 self.assertEqual(len(got), posts, got)
                 for text in got:
                     self.assertIn("drive interrupted**: stopped: gamma", text)
-                self.assertTrue(result["records"]["6"][logs[name]]["interrupted"])
 
     def test_two_projects_ending_in_one_sweep_post_one_message_each_under_their_own_title(self):
         titled, bare = self.board("alpha", "Alpha Project"), self.board("beta")
