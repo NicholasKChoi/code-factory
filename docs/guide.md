@@ -511,7 +511,7 @@ confirmation. It stops when
 a milestone closes (retro), after merging the open PRs that qualify for auto-merge (a PR above
 one merged in that pass waits for a later pass); before that, a `merge` pick retries such PRs whenever their decline can change. It loads the plugin it ships in with `--plugin-dir` when code-factory
 is not installed, so no wrapper is needed. A failed pass stops the loop and is logged in
-`reports/drive-<time>.md`, which records each pass's cost, its context peak, and a `cap:` line for a
+`reports/drive-<time>.md`, which opens with a `board:` line (the board's next question id and path when the loop started, or `none`) and records each pass's cost, its context peak, and a `cap:` line for a
 pass that ended at the cap, then the loop total; a driver pass adds an `agent:` line per agent
 session before its pass line. A pass runs its agents
 in the foreground, and its session denies an agent launch that is not explicitly foreground; a pass that still ends with an agent running in the background (which `claude -p`

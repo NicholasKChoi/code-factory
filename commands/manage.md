@@ -1516,7 +1516,7 @@ state lives in files, except under the pass driver below. It stops after a pass 
 `discovery.json`, the tickets, the RCAs (`reports/*-rca.md`), the stale-body files
 (`reports/pr-*-stale-body-*.md`), and `checkpoint.json` `milestone`, at a cap of
 20 passes, and logs each pass's session, cost, running cost total, context peak, and headline, then the
-loop total, to `reports/drive-<time>.md`. A pass that changes nothing while `scripts/next.sh`, run before it,
+loop total, to `reports/drive-<time>.md`, which opens with a `board:` line (the board's next question id and path when the loop started, or `none`). A pass that changes nothing while `scripts/next.sh`, run before it,
 printed `forced: yes` does not end the loop: it skipped work it could see, so the loop runs it again,
 and stops with exit 1 after a second such pass. When `scripts/next.sh` prints `pick: wait`, or
 `pick: drained` in a `--lean` loop, the loop ends before that pass and starts no session. While a
