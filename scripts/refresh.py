@@ -13,10 +13,10 @@ import sys
 import tempfile
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 import declines  # noqa: E402
 
-HERE = os.path.dirname(os.path.abspath(__file__))
 GH_TIMEOUT = 120
 
 
@@ -85,10 +85,7 @@ def write_head(project, checkpoint, pr, head):
         with os.fdopen(fd, "w") as f:
             json.dump(checkpoint, f, indent=2)
             f.write("\n")
-        if os.path.exists(path):
-            os.chmod(tmp, os.stat(path).st_mode & 0o777)
-        else:
-            os.chmod(tmp, 0o644)
+        os.chmod(tmp, os.stat(path).st_mode & 0o777 if os.path.exists(path) else 0o644)
         os.replace(tmp, path)
     except BaseException:
         os.unlink(tmp)
@@ -138,7 +135,7 @@ def behind_by(host, slug, base_tip, head):
         n = json.loads(out).get("behind_by")
     except (ValueError, AttributeError):
         n = None
-    if not isinstance(n, int) or isinstance(n, bool) or n < 0:
+    if not isinstance(n, int):
         raise Failed("gh api compare printed no behind_by")
     return n
 
