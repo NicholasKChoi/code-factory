@@ -227,7 +227,10 @@ class SweepCase(ScratchCase):
         return result["messages"].get(os.path.dirname(board), [])
 
     def record_file(self, state=None):
-        with open(os.path.join(state or self.state, "drive-notices.json")) as f:
+        path = os.path.join(state or self.state, "drive-notices.json")
+        if not os.path.exists(path):
+            return {}
+        with open(path) as f:
             return json.load(f)
 
 
@@ -240,7 +243,7 @@ class FirstSweepTest(SweepCase):
         # The restart's start time is before the logs' last write, so only the record keeps it quiet.
         for run, started in (("first", time.time()), ("restart", time.time() - 400)):
             with self.subTest(run):
-                result, _ = self.run_bot([b], started=started)
+                result, _ = self.run_bot([b], sweeps=1, started=started)
                 self.assertEqual(self.messages(result, b), [])
                 self.assertEqual(sorted(self.record_file()), sorted(logs))
                 self.assertTrue(all(e["ended"] for e in self.record_file().values()))
@@ -420,7 +423,7 @@ class NoticeTest(SweepCase):
         self.assertEqual(bare, MENTION + "**Empty: drive stopped**: stopped: x\n1 pass, $1.92")
 
     def test_items_past_the_cap_are_counted_in_a_closing_line(self):
-        items = [(n, f"Question number {n} " + "x" * 60, {"kind": "decision", "thread": str(n)}, "")
+        items = [(n, f"Question number {n} " + "x" * 43, {"kind": "decision", "thread": str(n)}, "")
                  for n in range(10, 70)]
         b = self.board("many", "Many", items, mark=10)
         self.log(b, [PASS, stopped("x"), *ENDED], mark=10)
@@ -434,9 +437,9 @@ class NoticeTest(SweepCase):
         self.assertEqual(len(listed) + int(last.group(1)), len(items))
 
     def test_an_overlong_header_is_cut_to_the_cap_keeping_the_mention(self):
-        reason, title = "r" * 3000, "T" * 2500
+        reason, title = "r" * 3000, "Head" + "T" * 2500
         rows = [("long reason", "Short Title", reason, "**Short Title: drive stopped**: stopped: rrr"),
-                ("long title", title, "why", "**TTT")]
+                ("long title", title, "why", "**HeadTTT")]
         for name, heading, why, start in rows:
             with self.subTest(name):
                 b = self.board(name.replace(" ", "-"), heading)
@@ -444,8 +447,8 @@ class NoticeTest(SweepCase):
                 result, _ = self.run_bot([b], sweeps=1)
                 (text,) = self.messages(result, b)
                 self.assertLessEqual(len(text), TEXT_MAX)
-                self.assertGreater(len(text), TEXT_MAX - 5)
                 self.assertTrue(text.startswith(MENTION + start), text[:60])
+                self.assertGreater(len(text), TEXT_MAX - 5)
                 self.assertTrue(text.endswith("…\n1 pass, $1.92"), text[-60:])
 
 
