@@ -2,6 +2,7 @@
 # Lists the test items a work tree adds or changes against a base, so the implementer's mutation record
 # can hold one row per item and review can check the record against the same list.
 # Usage: mutation-items.sh <checkout> <base>
+#        mutation-items.sh check [--skip-hash] [--skip-item <file:line>]... <checkout> <base> <report>...
 # Output: first an `at <sha> <hash>` line, then one line per item, `file:line kind text`, in diff order
 #   then untracked files, lines ascending.
 #   sha    HEAD of the work tree
@@ -28,7 +29,140 @@
 # Exits: 0 success; 1 <checkout> is not a git work tree, <base> does not resolve, <base> and HEAD have no
 # merge-base, a git command failed, or a changed regular test file cannot be read (nothing on stdout);
 # 2 usage, including an empty argument.
+#
+# Check mode: dispatched when the first argument is literally `check` and at least three arguments are
+# given (a two-argument call is the listing, `check` being the checkout path). It runs the listing above
+# for <checkout> and <base>, reads the `## Mutation checks` section (to the next `## ` heading) of each
+# <report>, and compares. A listing with no item needs no record, so nothing is checked then.
+#   Reports  implementer reports of one ticket, any order. Each name ends `-<n>.md`; the newest is the
+#            highest <n> (numeric). Only the newest report's `at <sha> <hash>` line is read; item rows
+#            are read from every report, since a rework report holds only the rows it re-ran.
+#   Item row a table line of the section, other than the header (the line above the `|---|` separator)
+#            and the separator, whose first cell, trimmed and with one pair of surrounding backticks
+#            removed, equals an item's `file:line` exactly. A `file:line` in any other cell never makes
+#            a row. Its last cell is the failing line.
+#   Claim row a table line whose first cell is `claim`, whitespace, then an item `file:line`. It is
+#            never an item row and nothing else about it is checked.
+#   --skip-item <file:line>  (repeatable) removes the listed item whose `file:line` equals it exactly
+#            from the items that need a row, rows included; a skip naming no listed item is ignored.
+#   --skip-hash  does not compare the quoted hash with the listing's.
+# Output: one line per problem, nothing when clean. Problems: the newest report has no section or no
+#   `at` line; its hash differs from the listing's (`stale record`, unless --skip-hash); an item has
+#   no item row whose last cell is a failing line (`missing`, or `bad failing line` when it has rows
+#   but each last cell is empty, `none`, or `gap`: trimmed, case-insensitive, a trailing period ignored).
+# Exits: 0 clean; 1 problems, an unreadable report, or a listing failure; 2 usage, including `check`
+#   with no report, an empty argument, or a report name without the `-<n>.md` ending.
 set -euo pipefail
+
+if [[ ${1-} == check && $# -ge 3 ]]; then
+  shift
+  check_usage() { echo "usage: mutation-items.sh check [--skip-hash] [--skip-item <file:line>]... <checkout> <base> <report>..." >&2; exit 2; }
+  skip_hash=0
+  skips=()
+  while [[ $# -gt 0 ]]; do
+    case $1 in
+      --skip-hash) skip_hash=1; shift ;;
+      --skip-item) [[ $# -ge 2 && -n $2 ]] || check_usage; skips+=(--skip-item "$2"); shift 2 ;;
+      *) break ;;
+    esac
+  done
+  [[ $# -ge 3 ]] || check_usage
+  for arg in "$@"; do [[ -n $arg ]] || check_usage; done
+  checkout=$1 base=$2
+  shift 2
+  for report in "$@"; do [[ ${report##*/} =~ -[0-9]+\.md$ ]] || check_usage; done
+  listing=$(bash "${BASH_SOURCE[0]}" "$checkout" "$base") || exit 1
+  exec python3 -I - check "$skip_hash" "$listing" ${skips[@]+"${skips[@]}"} -- "$@" <<'PY'
+import re
+import sys
+
+skip_hash = sys.argv[2] == "1"
+listing = sys.argv[3].split("\n")
+rest = sys.argv[4:]
+sep = rest.index("--")
+skipped = {rest[i + 1] for i in range(0, sep, 2)}
+reports = rest[sep + 1:]
+
+at_line, items = listing[0], [line.split(" ", 1)[0] for line in listing[1:] if line]
+if not items:
+    sys.exit(0)
+listed_hash = at_line.split(" ")[2]
+
+
+def number(path):
+    return int(re.search(r"-([0-9]+)\.md$", path).group(1))
+
+
+def cells(line):
+    parts = re.split(r"(?<!\\)\|", line.strip())
+    return [c.strip() for c in parts[1:-1]] if line.strip().endswith("|") else [c.strip() for c in parts[1:]]
+
+
+def section(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = f.read().split("\n")
+    except OSError as err:
+        sys.stderr.write("mutation-items.sh: cannot read %s: %s\n" % (path, err.strerror))
+        sys.exit(1)
+    body, inside, found = [], False, False
+    for line in lines:
+        if re.match(r"##\s", line):
+            inside = re.match(r"##\s+Mutation checks\s*$", line) is not None
+            found = found or inside
+        elif inside:
+            body.append(line)
+    return body if found else None
+
+
+def rows(body):
+    table = [cells(line) for line in body if line.lstrip().startswith("|")]
+    separator = [bool(c) and all(re.fullmatch(r":?-+:?", x) for x in c) for c in table]
+    header = {i - 1 for i, is_sep in enumerate(separator) if is_sep and i}
+    return [c for i, c in enumerate(table) if not separator[i] and i not in header and c]
+
+
+def first(row):
+    cell = row[0]
+    return cell[1:-1] if len(cell) >= 2 and cell[0] == cell[-1] == "`" else cell
+
+
+order = sorted(reports, key=number)
+sections = {path: section(path) for path in order}
+newest = sections[order[-1]]
+problems = []
+
+quoted = None
+if newest is not None:
+    quoted = next((m for m in (re.search(r"\bat ([0-9a-f]{7,40}) ([0-9a-f]{16})\b", l) for l in newest) if m), None)
+if newest is None:
+    problems.append("no ## Mutation checks section in %s" % order[-1])
+elif quoted is None:
+    problems.append("no `at <sha> <hash>` line in the Mutation checks of %s" % order[-1])
+elif not skip_hash and quoted.group(2) != listed_hash:
+    problems.append("stale record: %s quotes hash %s, the listing's is %s" % (order[-1], quoted.group(2), listed_hash))
+
+wanted = [i for i in items if i not in skipped]
+good, bad = set(), set()
+for body in sections.values():
+    for row in rows(body or []):
+        name = first(row)
+        if name not in wanted:
+            continue
+        last = row[-1].rstrip(".").lower() if len(row) > 1 else ""
+        (bad if last in ("", "none", "gap") else good).add(name)
+for item in wanted:
+    if item in good:
+        continue
+    if item in bad:
+        problems.append("%s: bad failing line (empty, none, or gap)" % item)
+    else:
+        problems.append("%s: missing item row" % item)
+if problems:
+    print("\n".join(problems))
+    sys.exit(1)
+PY
+fi
 
 [[ $# -eq 2 && -n $1 && -n $2 ]] || { echo "usage: mutation-items.sh <checkout> <base>" >&2; exit 2; }
 
