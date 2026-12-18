@@ -194,8 +194,12 @@ A defect you reproduce (a probe, an input, a trace) in a line the diff adds or c
 `correctness` finding even when no criterion names the case; the fix direction adds the case with a
 `criterion: new:` line. The input must be one production code can reach (a caller or data source
 reachable in production, as the tech-lead's producer rule defines it); a defect you reproduce only with an
-input no production code can produce is a non-blocking note. A non-blocking note is also for code the diff
-does not touch, or a suspicion you could not reproduce.
+input no production code can produce is a non-blocking note. For a line of agent, command, pipeline, or
+reference prose the diff adds or changes, nothing runs, so a trace is the reproduction: quote the line, name
+the concrete input scenario a reader would hit, and say what the prose then makes the reader do wrong. A
+defect traced that way counts as reproduced, with the same `criterion: new:` fix direction and the same
+production-reachable-input condition. A non-blocking note is also for code the diff does not touch, or a
+suspicion you could not reproduce, or for prose you cannot trace to a concrete scenario.
 
 Always blocking, as `contract` and `test` findings:
 
