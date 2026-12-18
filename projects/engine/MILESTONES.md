@@ -144,3 +144,33 @@ Control.
 
 - The bot still answers and posts only to the configured owner.
 - A board item stays within its length cap; links never push its question or options out.
+
+## M6: manage.md shrinks by moving its mechanical steps into tested scripts
+
+**Outcome:** every drive pass loads a `commands/manage.md` about a third smaller, because the steps
+that are fixed decision tables or command sequences (Batch gate membership, Rebases caller routing,
+Auto-merge qualification and decline lines, backlog finding matching) live in scripts under
+`scripts/` with header contracts and acceptance tests, and the prompt only calls them and acts on
+their output. No prose is split into more files.
+
+### Exit criteria
+
+| id | criterion | kind | covered by | status |
+|----|-----------|------|------------|--------|
+| M6.1 | `commands/manage.md` is at most 120,000 bytes, and `MANAGE_LIMIT` in `tests/acceptance/test_load_budget.py` is lowered to that value | code | | |
+| M6.2 | Batch gate step 1 (sync order, new / update / skipped / base-only membership, dependents leaving the batch) is decided by a script with a header contract and acceptance tests; manage.md calls it and states only how to act on each output line | code | | |
+| M6.3 | The Rebases per-caller arguments and exit routing, and Auto-merge's qualification, decline class order, and repeat rule, are decided by tested scripts that manage.md calls | code | | |
+| M6.4 | Backlog intake's finding-to-item match rules and the `triage:` count line are decided by a tested script that manage.md calls | code | | |
+| M6.5 | No rule is lost: each rule moved out of manage.md has a case in `tests/acceptance`, every new script is covered by `scripts/allow.sh` (`test_allow_coverage.py` passes), and the existing acceptance suite passes | code | | |
+
+### Delivery sequence
+
+1. Batch gate (M6.2), the largest section.
+2. Rebases and Auto-merge (M6.3), then backlog intake (M6.4).
+3. Lower `MANAGE_LIMIT` (M6.1) once the size is reached.
+
+### Safety and contracts
+
+- A moved rule keeps its behavior; the script's header is its contract, and no reader loses its only
+  statement of a rule.
+- Script calls keep the Plugin script calls shape, so drive passes are not denied.

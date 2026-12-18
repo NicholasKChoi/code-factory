@@ -69,17 +69,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q217
-
-## Q215: Run the M6 design conversation: /code-factory:manage engine milestone M6
-kind: handoff
-blocks: M6
-options: A) Done | B) Not now
-priority: high
-thread: 1583360655807877232
-
-M5 is closed and its retro is covered. M6 starts with its design conversation, which the drive cannot run because designQuestions is chat.
-- Run `/code-factory:manage engine milestone M6` in an interactive session in the code repo (reachable from a phone through Remote Control, docs/guide.md).
-- Waits on it: M6 criteria, design, plan, tickets.
-- Proceeds without it: standalone and docs work, open-PR retries.
-
-### Answer
