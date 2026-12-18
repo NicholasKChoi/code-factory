@@ -365,7 +365,10 @@ than at a usage-limit pause, and for drive logs last written before the bot star
 followed by a newer drive's log is not posted as paused or interrupted while that newer drive runs, and once the bot has read
 it in that time with the newer log present, it is never posted as interrupted. Each change is posted
 once; the bot records what it posted in `drive-notices.json` in its state dir, so a restart does not
-repeat it.
+repeat it. To tell an interrupted drive from a running one, `scripts/drive-end.py` reads the
+project's locks with `lock.sh status` at most once per project per sweep, and gives up after 30
+seconds, so a stuck lock holder cannot stall the bot. A failed or timed-out read posts nothing for the
+logs that needed it, never counting as "no drive holds the lock", and the next sweep tries again.
 
 `designQuestions: chat` in `PROJECT.md` (default `board`) keeps a milestone's design conversation
 in the terminal: stages `0 criteria` through `2b design questions` (criteria, design, design
