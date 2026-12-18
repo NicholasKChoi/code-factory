@@ -68,62 +68,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q212
-
-## Q207: Triage ENG-236 follow-up: refresh call timeout and checkpoint re-read
-kind: decision
-blocks: none
-options: A) standalone bug | B) standalone chore | C) debug | D) milestone | E) docs | F) drop
-recommendation: B: a docs-only tweak to manage.md; behavior unchanged
-priority: low
-thread: 1583046772018651177
-
-Follow-up from ENG-236 (merge.sh refresh docs).
-- manage.md gives the refresh call no Bash timeout; the push can outlast the 2 min default
-- refresh.py rewrites checkpoint.json without telling the manager to re-read it
-
-### Answer
-
-## Q208: Triage ENG-239 follow-up: babysitter step-1 stop wording and matching
-kind: decision
-blocks: none
-options: A) standalone bug | B) standalone chore | C) debug | D) milestone | E) docs | F) drop
-recommendation: A: a garbled report passing silently is wrong behavior
-priority: low
-thread: 1583046775424680067
-
-Follow-up from ENG-239 (babysit step-1 stop route).
-- babysitter.md description omits the step-1 stop report
-- manage.md route fires on any verdict-less report, so a garbled report is quiet
-
-### Answer
-
-## Q209: ENG-226 follow-ups: 2 items
-kind: decision
-blocks: none
-options: A) Keep defects only | B) Triage each | C) Drop all
-recommendation: A: keep the drive-end.py lock.sh call, drop the test-isolation nit
-priority: low
-thread: 1583046777878216744
-
-ENG-226 follow-ups: 2 items
-- bot/run.py binds STATE_DIR at import before tests set XDG_STATE_HOME, so StartupTest reads real ~/.local/state (nit: test isolation)
-- scripts/drive-end.py calls lock.sh status with no timeout, once per crashed log per 5s sweep (defect: can hang/slow the sweep)
-
-### Answer
-
-## Q210: Triage ENG-237 follow-up: refresh.py refuses milestone rows
-kind: decision
-blocks: none
-options: A) standalone bug | B) standalone chore | C) debug | D) milestone | E) docs | F) drop
-recommendation: B: no visible behavior change for current projects
-priority: low
-thread: 1583046783339069511
-
-Follow-up from ENG-237.
-- scripts/refresh.py:55 still refuses milestone rows, so a milestone PR with failed checks that is not behind gets no base merge
-
-### Answer
+next: Q213
 
 ## Q211: Restart the question bot service
 kind: handoff
@@ -135,5 +80,20 @@ thread: 1583047014206414940
 The question bot runs as a systemd service that a headless pass cannot restart, and its code no longer matches the repo. Run in a shell outside Claude Code: systemctl --user restart code-factory-bot.service
 - Waits on it: bot picks up current bot/ code
 - Proceeds without it: all drive work
+
+### Answer
+
+## Q212: Triage ENG-237 follow-up again: refresh.py milestone rows needs design
+kind: decision
+blocks: none
+options: A) milestone: design the stack rule | B) drop
+recommendation: A: behavior change plus a stack decision
+priority: low
+thread: 1583340976146223195
+
+The ticket author found this is not a chore: it changes owner-visible behavior and a pinned test.
+- Dropping the milestone refusal in scripts/refresh.py makes merge.sh refresh push update-branch into milestone PRs
+- tests/acceptance/test_merge.py pins the milestone-row skip
+- Open design question: a milestone PR at the bottom of a stack gets a new head, leaving PRs above it behind
 
 ### Answer
