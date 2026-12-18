@@ -21,23 +21,27 @@ Usage: drive-end.py classify <drive log> [<QUESTIONS.md>]
 
 `end` is `ended` when a line is `HH:MM ended`; else `interrupted` when no live manager lock of the
 project (the log's grandparent directory) has an owner starting with `drive-` and the log was last
-written more than 120 seconds ago; else `running`. `lock.sh status` is run only in the second case.
+written more than 120 seconds ago; else `running`. `lock.sh status` is run only in the second case, and
+a caller summarizing several logs passes one LockReader so it runs at most once per project.
 
 Exit codes of `classify`: 0 printed; 1 the log, or a board named on the command line, cannot be read,
-or the `lock.sh status` call failed (message on stderr; never a guessed `end`); 2 usage error.
+or the `lock.sh status` call failed or did not return within LOCK_TIMEOUT seconds (message on stderr;
+never a guessed `end`); 2 usage error.
 
 `footer` prints one line, or nothing when nothing waits: `◇ factory: <parts>`, or
 `◇ factory: disconnected · <parts>` with `--disconnected`. <parts> are joined with ` · `: first
 `<slug> drive stopped` for each project under <FACTORY_DIR>/projects (name order) whose newest
 `reports/drive-*.md` has `end` ended with `class` stop or cap, or `end` interrupted, and that has no
-live lock of any owner (`lock.sh status <project>`); then `<n> open`, the board items for which
+live lock of any owner (`lock.sh status <project>`, read once per project); then `<n> open`, the board items for which
 `bot/board.py` `is_open` holds across every project's QUESTIONS.md, omitted when 0. A project whose
 log, board, or lock status cannot be read contributes nothing, with the reason on stderr.
 Exit codes of `footer`: 0 printed (an empty output included); 1 <FACTORY_DIR>/projects cannot be
 listed (message on stderr); 2 usage error.
 
-Importable (load by path; the name has a hyphen): summarize(log, board=None) -> End, the values
-`classify` prints, and DriveEndError, raised for every exit-1 case of `classify`. Callers: the
+Importable (load by path; the name has a hyphen): summarize(log, board=None, locks=None) -> End, the values
+`classify` prints, LockReader (`locks`: shares one lock read per project across summarize calls; a
+failed or timed-out read is kept and raised again, never read as no locks), and DriveEndError, raised
+for every exit-1 case of `classify`. Callers: the
 question bot, and the prompt footer hook (hooks/register.ts) through `footer`.
 """
 import glob
@@ -54,6 +58,7 @@ sys.path.insert(0, os.path.join(PLUGIN, "bot"))
 import board as boardlib  # noqa: E402
 
 OLD_SECONDS = 120
+LOCK_TIMEOUT = 30  # seconds; lock.sh waits on a mutex that a stuck holder can keep
 STAMP = r"\d\d:\d\d "
 ENDED = re.compile(rf"^{STAMP}ended$")
 YIELD = re.compile(rf"^{STAMP}(stopped before pass \d+: an interactive session.*)$")
@@ -92,8 +97,11 @@ def read_text(path, what):
 
 
 def live_locks(project):
-    done = subprocess.run(["bash", os.path.join(PLUGIN, "scripts", "lock.sh"), "status", project],
-                          capture_output=True, text=True)
+    try:
+        done = subprocess.run(["bash", os.path.join(PLUGIN, "scripts", "lock.sh"), "status", project],
+                              capture_output=True, text=True, timeout=LOCK_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise DriveEndError(f"lock.sh status {project} did not return within {LOCK_TIMEOUT} seconds")
     if done.returncode != 0:
         raise DriveEndError(f"lock.sh status {project} failed: {done.stderr.strip() or done.returncode}")
     try:
@@ -102,17 +110,36 @@ def live_locks(project):
         raise DriveEndError(f"lock.sh status {project} printed unreadable output: {e}")
 
 
-def live_drive_lock(project):
-    return any(str(lock.get("owner", "")).startswith("drive-") for lock in live_locks(project))
+class LockReader:
+    """Reads each project's lock status once and serves every later call from that read, a failure
+    included, so a failed read is never taken for an empty lock list."""
+
+    def __init__(self):
+        self.reads = {}
+
+    def __call__(self, project):
+        if project not in self.reads:
+            try:
+                self.reads[project] = (live_locks(project), None)
+            except DriveEndError as e:
+                self.reads[project] = (None, e)
+        found, error = self.reads[project]
+        if error:
+            raise error
+        return found
 
 
-def end_of(log, lines):
+def live_drive_lock(project, locks):
+    return any(str(lock.get("owner", "")).startswith("drive-") for lock in locks(project))
+
+
+def end_of(log, lines, locks):
     if any(ENDED.match(line) for line in lines):
         return "ended"
     if time.time() - os.stat(log).st_mtime <= OLD_SECONDS:
         return "running"
     project = os.path.dirname(os.path.dirname(os.path.realpath(log)))
-    return "running" if live_drive_lock(project) else "interrupted"
+    return "running" if live_drive_lock(project, locks) else "interrupted"
 
 
 def last_match(pattern, lines):
@@ -167,9 +194,9 @@ def owner_needed(end, cls, new):
     return cls != "yield" and bool(new)
 
 
-def summarize(log, board=None):
+def summarize(log, board=None, locks=None):
     lines = read_text(log, "log").splitlines()
-    end = end_of(log, lines)
+    end = end_of(log, lines, locks or live_locks)
     cls, reason = classify(lines, end)
     cost = last_match(COST, lines)
     new = new_items(lines, board)
@@ -204,10 +231,11 @@ def drive_stopped(project):
     logs = sorted(glob.glob(os.path.join(glob.escape(project), "reports", "drive-*.md")))
     if not logs:
         return False
-    found = summarize(logs[-1])
+    locks = LockReader()
+    found = summarize(logs[-1], locks=locks)
     if found.end != "interrupted" and not (found.end == "ended" and found.cls in ("stop", "cap")):
         return False
-    return not live_locks(project)
+    return not locks(os.path.realpath(project))
 
 
 def footer_parts(factory):

@@ -107,6 +107,39 @@ class DriveEndCase(ScratchCase):
         self.write(path, "#!/bin/sh\nexit 1\n")
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
 
+    def plugin_copy(self, lock_sh, timeout=None):
+        """A copy of the script and bot/ with a stub lock.sh that appends a line to self.lock_calls
+        on each call, then runs lock_sh; returns the copied script's path."""
+        plugin = os.path.join(self.s.root, "plugin")
+        os.makedirs(os.path.join(plugin, "scripts"))
+        shutil.copytree(os.path.join(PLUGIN_ROOT, "bot"), os.path.join(plugin, "bot"),
+                        ignore=shutil.ignore_patterns("tests", "__pycache__"))
+        shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "mdtable.py"), os.path.join(plugin, "scripts"))
+        with open(SCRIPT) as f:
+            text = f.read()
+        if timeout is not None:
+            self.assertIn("LOCK_TIMEOUT = 30", text)
+            text = text.replace("LOCK_TIMEOUT = 30", "LOCK_TIMEOUT = %s" % timeout)
+        copy = os.path.join(plugin, "scripts", "drive-end.py")
+        self.write(copy, text)
+        self.lock_calls = os.path.join(self.s.root, "lock-calls")
+        self.write(os.path.join(plugin, "scripts", "lock.sh"),
+                   'echo "$@" >> "%s"\n%s\n' % (self.lock_calls, lock_sh))
+        return copy
+
+    def calls_of_lock(self):
+        if not os.path.exists(self.lock_calls):
+            return []
+        with open(self.lock_calls) as f:
+            return f.read().splitlines()
+
+
+def load_module_at(path):
+    spec = importlib.util.spec_from_file_location("drive_end_copy", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
 
 class ClassifyTest(DriveEndCase):
     def test_prints_the_eight_keys_in_order_one_line_each(self):
@@ -201,10 +234,41 @@ class EndTest(DriveEndCase):
         self.assertNotIn("interrupted", done.stdout)
         self.assertTrue(done.stderr.startswith("drive-end.py: lock.sh status "), done.stderr)
 
+    def test_a_lock_call_that_does_not_return_in_time_is_an_error_never_interrupted(self):
+        script = self.plugin_copy("sleep 30", timeout=1)
+        started = time.time()
+        done = subprocess.run([sys.executable, script, "classify", self.log([PASS_YES], age=500)],
+                              capture_output=True, text=True, timeout=TIMEOUT, env=self.s.env)
+        self.assertLess(time.time() - started, 20)
+        self.assertEqual((done.returncode, done.stdout), (1, ""))
+        self.assertTrue(done.stderr.startswith("drive-end.py: lock.sh status "), done.stderr)
+        self.assertIn("did not return within 1 seconds", done.stderr)
+
     def test_lock_is_not_called_for_an_ended_or_fresh_log(self):
         self.broken_flock()
         self.assertEqual(self.classify(self.log([*ENDED], age=500)).stdout.splitlines()[:1], ["end: ended"])
         self.assertEqual(self.classify(self.log([PASS_YES])).stdout.splitlines()[:1], ["end: running"])
+
+
+class LockReaderTest(DriveEndCase):
+    def test_summarizing_several_logs_with_one_reader_reads_the_lock_once(self):
+        copy = load_module_at(self.plugin_copy(""))
+        reader = copy.LockReader()
+        logs = [self.log([PASS_YES], age=500) for _ in range(3)]
+        for log in logs:
+            self.assertEqual(copy.summarize(log, locks=reader).end, "interrupted")
+        self.assertEqual(len(self.calls_of_lock()), 1)
+        for _ in range(2):
+            self.assertEqual(copy.summarize(self.log([PASS_YES], age=500)).end, "interrupted")
+        self.assertEqual(len(self.calls_of_lock()), 3)
+
+    def test_a_failed_read_is_raised_again_for_every_log_and_never_read_as_no_locks(self):
+        copy = load_module_at(self.plugin_copy("exit 1"))
+        reader = copy.LockReader()
+        for log in [self.log([PASS_YES], age=500) for _ in range(2)]:
+            with self.assertRaises(copy.DriveEndError):
+                copy.summarize(log, locks=reader)
+        self.assertEqual(len(self.calls_of_lock()), 1)
 
 
 class NewItemsTest(DriveEndCase):
@@ -440,6 +504,19 @@ class FooterTest(DriveEndCase):
         for name, (owner, mode) in held.items():
             self.lock(os.path.join(self.fac, "projects", name), owner, mode)
         self.assertEqual(self.line(), "◇ factory: free drive stopped\n")
+
+    def test_a_stopped_newest_log_reads_the_projects_lock_once(self):
+        script = self.plugin_copy("")
+        link = os.path.join(self.s.root, "fac-link")
+        os.symlink(self.fac, link)
+        self.project("down", None, [PASS_YES], age=500)
+        self.project("quiet", None, [PASS_YES, STOPPED, *ENDED])
+        done = subprocess.run([sys.executable, script, "footer", link], capture_output=True, text=True,
+                              timeout=TIMEOUT, env=self.s.env)
+        self.assertEqual((done.returncode, done.stdout), (0, "◇ factory: down drive stopped · quiet drive stopped\n"))
+        calls = self.calls_of_lock()
+        self.assertEqual(sorted(c.split()[1] for c in calls), [
+            os.path.join(self.fac, "projects", "down"), os.path.join(self.fac, "projects", "quiet")])
 
     def test_a_failing_lock_call_leaves_that_project_out_only(self):
         self.project("bad", board_text(opened=4), [STOPPED, *ENDED])

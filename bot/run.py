@@ -547,7 +547,8 @@ async def drive_end_sweep(project, board, transport, started, record):
     otherwise make an old crash post again. A log followed by a newer drive log is
     superseded (a project runs one drive at a time and logs sort in start order); one that reads
     running posts nothing and is recorded interrupted. A failed read or post leaves the log's entry
-    as it was, so the next sweep retries, and the other logs still run. Entries of this project's
+    as it was, so the next sweep retries, and the other logs still run. The lock is read at most once
+    per call, and only when a log needs it; a failed or timed-out read fails every log that needed it. Entries of this project's
     logs that are gone are dropped, unless reports/ cannot be listed."""
     folder = os.path.abspath(os.path.join(project, "reports"))
     try:
@@ -558,6 +559,7 @@ async def drive_end_sweep(project, board, transport, started, record):
         log.warning("drive logs of %s not listed (%s)", project, e)
         return
     paths = [os.path.join(folder, n) for n in names]
+    locks = drive_end.LockReader()
     for path in paths:
         seen = record.get(path)
         if seen and seen["ended"]:
@@ -565,7 +567,7 @@ async def drive_end_sweep(project, board, transport, started, record):
         try:
             quiet = seen is None and os.stat(path).st_mtime <= started
             # A thread: summarize runs lock.sh, which must not stall the event loop.
-            end = await asyncio.to_thread(drive_end.summarize, path, board)
+            end = await asyncio.to_thread(drive_end.summarize, path, board, locks)
         except Exception:
             log.exception("drive log %s not read", path)
             continue
