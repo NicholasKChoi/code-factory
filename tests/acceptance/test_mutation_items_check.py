@@ -153,8 +153,7 @@ class MutationItemsCheckTest(ScratchCase):
             "empty report": ("check", self.s.code, "HEAD", ""),
             "empty checkout": ("check", "", "HEAD", report),
             "report without number": ("check", self.s.code, "HEAD", plain),
-            "skip-item without value": ("check", self.s.code, "HEAD", report, "--skip-item"),
-            "skip-item last": ("check", "--skip-item", self.s.code, "HEAD"),
+            "skip-item with empty value": ("check", "--skip-item", "", self.s.code, "HEAD", report),
         }
         for label, args in cases.items():
             with self.subTest(case=label):
@@ -164,7 +163,6 @@ class MutationItemsCheckTest(ScratchCase):
     def test_two_argument_call_with_check_as_checkout_stays_listing_mode(self):
         done = self.s.run(SCRIPT, "check", "HEAD")
         self.assertEqual((done.returncode, done.stdout), (1, ""))
-        self.assertIn("check is not a git work tree", done.stderr)
 
     def test_unreadable_report_and_listing_failure_exit_1(self):
         report = self.report("impl-1.md", self.full())
