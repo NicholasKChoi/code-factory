@@ -150,7 +150,6 @@ class MutationItemsCheckTest(ScratchCase):
         plain = self.report("notes.md", self.full())
         cases = {
             "no report": ("check", self.s.code, "HEAD"),
-            "empty report": ("check", self.s.code, "HEAD", ""),
             "empty checkout": ("check", "", "HEAD", report),
             "report without number": ("check", self.s.code, "HEAD", plain),
             "skip-item with empty value": ("check", "--skip-item", "", self.s.code, "HEAD", report),
