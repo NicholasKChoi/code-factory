@@ -68,7 +68,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q214
+next: Q215
 
 ## Q211: Restart the question bot service
 kind: handoff
@@ -80,5 +80,19 @@ thread: 1583047014206414940
 The question bot runs as a systemd service that a headless pass cannot restart, and its code no longer matches the repo. Run in a shell outside Claude Code: systemctl --user restart code-factory-bot.service
 - Waits on it: bot picks up current bot/ code
 - Proceeds without it: all drive work
+
+### Answer
+
+## Q214: Triage #335: review ignores prose defects it traced. How to file?
+kind: decision
+blocks: BACKLOG
+options: A) standalone bug: wrong behavior, plain cause | B) standalone chore: reviewer-only edit, Priority normal | C) debug: cause unknown | D) milestone | E) docs | F) drop
+recommendation: B: edits reviewer behavior only, nothing the owner sees changes
+research: discovery/standalone-2026-12-17-2.md
+priority: low
+thread: 1583360447917203508
+
+Discovery filed GitHub issue #335: review calls a traced defect in the diff's own prompt lines "not reproduced", so each ships as a follow-up Bug (3 cases, about $4.95).
+- Fix is one prose rule in agents/review.md Bar; no owner-visible output changes.
 
 ### Answer
