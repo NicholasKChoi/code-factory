@@ -68,7 +68,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q213
+next: Q214
 
 ## Q211: Restart the question bot service
 kind: handoff
@@ -95,5 +95,19 @@ The ticket author found this is not a chore: it changes owner-visible behavior a
 - Dropping the milestone refusal in scripts/refresh.py makes merge.sh refresh push update-branch into milestone PRs
 - tests/acceptance/test_merge.py pins the milestone-row skip
 - Open design question: a milestone PR at the bottom of a stack gets a new head, leaving PRs above it behind
+
+### Answer
+
+## Q213: Run the M5 retro
+kind: handoff
+blocks: M5 (From a phone, the owner knows what waits on them and can ac…)
+options: A) Done | B) Not now
+recommendation: A: run /code-factory:manage engine retro in a terminal in the code repo
+thread: 1583349391253835838
+retro: M5
+
+M5 closed: all four exit criteria are done and every ticket merged. A drive does not run the retro.
+- Waits on it: the retro, then the next milestone
+- Proceeds without it: standalone and docs work
 
 ### Answer
