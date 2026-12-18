@@ -1,4 +1,4 @@
-"""Discord slash commands, owner only: /bug, /chore, and /docs file a tagged BACKLOG.md item, /drive
+"""Discord slash commands, owner only: /bug, /chore, /docs, and /feature file a tagged BACKLOG.md item, /drive
 asks for a drive, and /status shows where the project stands. Each one runs scripts/control.py and
 posts its reply in the channel.
 

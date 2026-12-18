@@ -38,9 +38,20 @@ drafts repro items. Write every item to these rules:
   same ticket or milestone, in the owner's terms with no ids, picking only entries that bear on the
   question. Nothing relevant: no lines. `blocks` names no id: no call and no lines. A non-zero exit
   from the script does not stop the draft.
-- **Answerable as is**: the owner never has to open a file. The research report is for later
-  reading. At most three findings, each with its numbers; Discord cuts a message near 1900
-  characters.
+- **Links**: an item may carry the pull request, its preview, the code lines that decide the
+  question, and the ticket, design, or earlier report it concerns. They go in the `links:` field, never
+  the body: the body names the thing in words and repeats no URL. At most 5, each `https://`. A link is
+  a pointer only. Build each with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/link.py" <subcommand> "$FACTORY_DIR" <arg>`
+  (`code`, `state`, `pr`, `preview`), alone in its own Bash call. For `state` the path is absolute
+  (`$PROJECT_DIR/reports/<file>.md`, `$PROJECT_DIR/tickets/<id>.md`) or relative to `$FACTORY_DIR`
+  (`projects/<slug>/...`), never the `PROJECT_DIR`-relative form `research:` uses (`reports/<file>.md`),
+  which resolves against `FACTORY_DIR`, is absent there, and exits 3 like any missing file, so the mistake looks like an ordinary leave-out. On exit 0 use the URL
+  line. On exit 3 leave the link out; the body or `research:` path names the thing plain when the owner
+  needs the name. On exit 2 the call is a bug: leave the link out and name it in the report (the
+  manager's `issue:` line).
+- **Answerable as is**: the owner never has to open a link or file. The research report is for later
+  reading. At most three findings, each with its numbers. A long body loses whole lines from the end
+  on Discord, while links, options, and the footer stay, so put the decisive facts first.
 
 Each item has this shape:
 
@@ -50,6 +61,7 @@ Each item has this shape:
     options: A) <option>: <tradeoff> | B) <option>: <tradeoff>
     recommendation: <option letter>: <one line why>
     research: <report path relative to PROJECT_DIR>
+    links: <url> <url> ...            (optional; at most 5 https:// URLs; filers only)
     priority: high | standard | low   (optional; orders the queue, default standard)
     queued: yes                       (board.py only: over PROJECT.md maxOpenQuestions, not posted yet)
     followup: Q<m>                    (optional; the item this one continues: the bot posts this item

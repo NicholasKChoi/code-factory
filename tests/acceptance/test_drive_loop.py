@@ -251,6 +251,8 @@ class DriveLoopTest(unittest.TestCase):
             "STUB_LINGER_PID": os.path.join(s.root, "linger.pid"),
             "CODE_FACTORY_DRIVE_RETRY_WAIT": "0",
             "CODE_FACTORY_DRIVE_DEBOUNCE": "0",
+            # Most cases pin the cap they assert; CapValidationTest passes None to test the default.
+            "CODE_FACTORY_DRIVE_CONTEXT_CAP": "120000",
             **env,
         }
         env = {k: v for k, v in env.items() if v is not None}
@@ -296,6 +298,40 @@ class DriveLoopTest(unittest.TestCase):
                 self.assertEqual(os.path.exists(stale_body), after)
                 self.assertEqual(re.findall(r" pass \d+: .* changed=(\w+) ", "\n".join(lines)), changed)
 
+    def test_log_opens_with_the_boards_next_id_and_path(self):
+        s = Scratch()
+        self.addCleanup(s.cleanup)
+        board = os.path.join(s.project, "QUESTIONS.md")
+        with open(board, "w") as f:
+            f.write("# Board\n\nnext: Q207\n")
+        code, lines, _ = self.drive(s, [UNCHANGED])
+        self.assertEqual(code, 0)
+        self.assertRegex(lines[0], r"^\d\d:\d\d board: Q207 " + re.escape(board) + "$")
+        self.assertTrue(lines[1].startswith("# drive loop: "), lines)
+
+    def test_unusable_board_marks_none_and_the_loop_still_ends(self):
+        def no_file(s):
+            pass
+
+        def no_next(s):
+            with open(os.path.join(s.project, "QUESTIONS.md"), "w") as f:
+                f.write("# Board\n\n## Q1: item\n### Answer\n")
+
+        def directory(s):
+            os.mkdir(os.path.join(s.project, "QUESTIONS.md"))
+
+        for name, setup in (("no board", no_file), ("no next line", no_next), ("a directory", directory)):
+            with self.subTest(name):
+                s = Scratch()
+                self.addCleanup(s.cleanup)
+                setup(s)
+                done = self.start(s, [UNCHANGED])
+                self.assertEqual(done.returncode, 0, done.stderr)
+                with open(done.stdout.strip().splitlines()[-1]) as f:
+                    lines = f.read().splitlines()
+                self.assertRegex(lines[0], r"^\d\d:\d\d board: none$")
+                self.assertTrue(lines[-1].endswith(" ended"), lines)
+
     def test_log_names_are_exclusive_and_sorted_under_a_frozen_clock(self):
         s = Scratch()
         self.addCleanup(s.cleanup)
@@ -322,7 +358,8 @@ class DriveLoopTest(unittest.TestCase):
                     self.assertEqual(f.read(), text, name)
             with open(out[-1]) as f:
                 taken[made[-1]] = f.read()
-            self.assertTrue(lines[0].startswith("# drive loop: "), lines)
+            self.assertTrue(lines[0].endswith(" board: none"), lines)
+            self.assertTrue(lines[1].startswith("# drive loop: "), lines)
         later = "drive-20261118-090001.md"
         self.assertEqual(sorted([later, *made, "drive-20261118-090000.md", "drive-20261118-0859.md"]),
                          ["drive-20261118-0859.md", "drive-20261118-090000.md", *made, later])
@@ -1035,8 +1072,8 @@ class CapValidationTest(unittest.TestCase):
     def test_accepted_values(self):
         # name, env value (None: unset), header cap, session env cap
         for name, value, shown, session in [
-            ("unset", None, "120000", "120000"),
-            ("empty", "", "120000", "120000"),
+            ("unset", None, "400000", "400000"),
+            ("empty", "", "400000", "400000"),
             ("zero turns it off", "0", "off", "0"),
             ("the floor itself", "100000", "100000", "100000"),
         ]:

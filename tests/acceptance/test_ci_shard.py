@@ -73,6 +73,22 @@ def shard_call_problem(text):
     return "no job calls ci-shard.py"
 
 
+def requirements_problem(text):
+    """Why the job that calls ci-shard.py does not install tests/acceptance/requirements.txt ahead of
+    that call, or None."""
+    jobs = block(text, "jobs") or ""
+    for job in re.split(r"\n  (?=\S[^\n]*:\s*\n)", jobs):
+        if "ci-shard.py" not in job:
+            continue
+        install = re.search(r"pip install -r tests/acceptance/requirements\.txt\b", job)
+        if not install:
+            return "no step installs tests/acceptance/requirements.txt"
+        if install.start() > job.index("ci-shard.py"):
+            return "tests/acceptance/requirements.txt is installed after the shard step"
+        return None
+    return "no job calls ci-shard.py"
+
+
 def concurrency_problem(text):
     """Why the workflow-level concurrency block does not cancel only superseded PR runs, or None."""
     conc = block(text, "concurrency")
@@ -157,6 +173,24 @@ class Workflow(unittest.TestCase):
                             ("no call", no_call), ("no matrix", no_matrix)):
             with self.subTest(label):
                 self.assertIsNotNone(shard_call_problem(text))
+
+    def test_acceptance_job_installs_the_test_requirements_before_the_shard_step(self):
+        self.assertIsNone(requirements_problem(self.text))
+        step = ("      - name: Install acceptance test dependencies\n"
+                "        run: python3 -m pip install -r tests/acceptance/requirements.txt\n")
+        self.assertIn(step, self.text)
+        without = self.text.replace(step, "")
+        after = without + step
+        in_other_job = without.replace("\n  acceptance:\n", "\n" + step + "\n  acceptance:\n")
+        for label, text in (("no step", without), ("step after the shard call", after),
+                            ("step only in another job", in_other_job)):
+            with self.subTest(label):
+                self.assertIsNotNone(requirements_problem(text))
+
+    def test_requirements_pin_hypothesis_exactly(self):
+        with open(os.path.join(ACCEPTANCE, "requirements.txt")) as f:
+            pins = [line.split("#")[0].strip() for line in f]
+        self.assertTrue(any(re.fullmatch(r"hypothesis==\d+(\.\d+)*", p) for p in pins), pins)
 
     def test_concurrency_cancels_only_superseded_pull_requests(self):
         self.assertIsNone(concurrency_problem(self.text))

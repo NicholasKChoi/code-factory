@@ -30,7 +30,15 @@ the owner can answer.
 
 1. Restate the question in one line and name what would change depending on the answer.
 2. Gather the facts that decide it at your depth. Check PROJECT.md Decisions, INVARIANTS.md, and the
-   milestone design for constraints the answer must respect.
+   milestone design for constraints the answer must respect. Read repo code only as it stands at
+   `origin/<baseBranch>` (REPO.md), never the main checkout's working tree, which can sit on another
+   branch or behind origin. At `low` and above, when the question needs code, make a scratch checkout
+   for reading (experiments still go in the scratchpad), and remove it before your report:
+
+   ```bash
+   bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" research-<id> origin/<baseBranch>
+   bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" research-<id>
+   ```
 3. List two to four options. For each: what it means concretely, its cost, what it rules out, and any
    invariant or decision it conflicts with.
 4. Recommend one, with the deciding reason. If the facts cannot settle it, say what would (a
@@ -58,19 +66,20 @@ no id skips the call and gets none. On a non-zero exit, draft the item without t
 in your report. The call runs at every depth, `frame` included, and does not count against the
 depth's tool-call budget.
 
-When a drafted item (body, options, or recommendation) cites a line or range of a file in the code
-repo, write the citation as a bare URL the owner can tap, not Markdown link syntax (the board text
-does not promise to render it): `https://<REPO.md host>/<REPO.md repo>/blob/<full commit sha>/<path>#L<line>`
-(a range as `#L<a>-L<b>`). The URL carries the path and line, so write no `path:line` beside it. Build
-it this way: in the code repo (the path `bash ${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.sh "$PROJECT_DIR"`
-prints), run `git fetch --no-auto-maintenance origin`, take the SHA from `git rev-parse origin/<REPO.md baseBranch>`, and confirm the
-cited line at that SHA with `git show <sha>:<path>`. Link only a line you saw at that ref. Every other
-citation stays plain `path:line` with no link: a line read from a working tree (it can be stale), a
-line copied from the manager's source without that check (the `frame` depth), code on any branch other
-than `origin/<baseBranch>`, and a state-dir file. Each permalink costs about 100 characters of the
-board text's length cap, so link at most the one or two lines that decide the question. A permalink
-is a pointer only: the item must stay answerable without opening it. The report's Sources and Work
-step citations keep plain `path:line`, since the report is read later in the repo, not on a phone.
+Put each drafted item's links in its `links:` line, in the template's item shape, built with
+`link.py` as the template's Links rule says (limits, exits, and the `state` path form are there):
+
+- `pr` for the pull request the question concerns, and `preview` for that PR when it has one;
+- `code` for the lines that decide the question, the argument `<path>#L<a>[-L<b>]`. The script confirms
+  the line exists at `origin/<baseBranch>`'s tip; link only a line you read there, never one from a
+  working tree, another branch, or the manager's source unchecked;
+- `state` for the ticket, design, or earlier report it concerns, the path argument absolute or
+  relative to `$FACTORY_DIR`.
+
+Make no link for your own report: it is unpushed when you write it, and the manager adds it when it
+files. At depth `frame` you gather nothing, so make no `code` or `preview` call and link only what the
+source names (`pr`, `state`). The report's Sources and Work-step citations keep plain `path:line`,
+since the report is read later in the repo, not on a phone.
 
 ## Report back
 

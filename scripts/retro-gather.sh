@@ -20,11 +20,23 @@
 #   The cost source is the exception: drive-cost.py reads the working-tree drive logs and selects by
 #   date (--since <since-date>), so the pin does not bound it. The PR list `gh` reports merged since
 #   the since-date is a GitHub query and is not bounded by the pin either.
+#   Window tickets: every ticket the window touched, in any project: a row of projects/<slug>/
+#   TASK-GRAPH.md or ARCHIVE.md at the pin (rows found by an `id` and `status` header, the two files
+#   read as one set) that is absent or differs in any cell at the since-sha (every row with no
+#   since-sha), plus each ticket whose projects/<slug>/tickets/<id>-*.md file a commit in the window
+#   added or changed. A ticket's id is the leading `<PREFIX>-<n>` of its file name.
 #   Sources, run concurrently, one file each in the bundle dir:
+#     window-tickets window-tickets.md  one line per window ticket, sorted by slug then id:
+#                                       `<slug> <id> status=<s> pr=<pr> reworkCount=<n> rework=<n>
+#                                       respec=<n> ticket=<path>`; status, pr, and reworkCount are the
+#                                       pin's graph or archive cells (`-` when the cell is empty or
+#                                       absent, status `none` when no row has the id), rework and
+#                                       respec count the sections the tickets source holds for it,
+#                                       ticket is its tickets/ file at the pin or `none`
 #     tickets        tickets.md         `## Rework` and `## Re-spec` sections added in the window to any
 #                                       projects/*/tickets file, each after a line
 #                                       `=== <slug> <path> <commit>`
-#     gate-reports   gate-reports.md    for each ticket with a section in the window, its
+#     gate-reports   gate-reports.md    for each window ticket, its
 #                                       projects/<slug>/reports/<id>-*.md files at the pin, each after
 #                                       `=== <path>`
 #     pr-comments    pr-comments.jsonl  pr-comments.sh output for the union of the PR numbers in every
@@ -159,7 +171,8 @@ USAGE = ("usage: retro-gather.sh gather <FACTORY_DIR> <PROJECT_DIR> <bundle dir>
          "       retro-gather.sh due <PROJECT_DIR> <milestone id>\n"
          "       retro-gather.sh trigger <PROJECT_DIR>\n"
          "       retro-gather.sh handoff <PROJECT_DIR> <board item id>")
-SOURCES = (("tickets", "tickets.md"), ("gate-reports", "gate-reports.md"),
+SOURCES = (("window-tickets", "window-tickets.md"), ("tickets", "tickets.md"),
+           ("gate-reports", "gate-reports.md"),
            ("pr-comments", "pr-comments.jsonl"), ("evidence", "evidence.md"),
            ("graph-history", "graph-history.txt"), ("priors", "priors.md"), ("cost", "cost.md"))
 MANIFEST = "manifest.txt"
@@ -307,12 +320,82 @@ def collect_tickets(repo, ctx):
                    for commit, path, lines in window_sections(repo))
 
 
+TICKET_ID = re.compile(r"[A-Za-z][A-Za-z0-9]*-\d+")
+TICKET_FILE = re.compile(r"projects/([^/]+)/tickets/([^/]+\.md)")
+
+
+def ticket_key(path):
+    """(slug, id) for a projects/<slug>/tickets/<id>-*.md path, else None."""
+    m = TICKET_FILE.fullmatch(path)
+    i = m and TICKET_ID.match(m.group(2))
+    return (m.group(1), i.group(0)) if i else None
+
+
+def graph_and_archive_rows(repo, rev, strict):
+    """(slug, id) -> row dict for every TASK-GRAPH.md and ARCHIVE.md row at rev."""
+    out = {}
+    names = repo.git("ls-tree", "-r", "--name-only", rev, "--", "projects/").splitlines()
+    for path in sorted(names):
+        m = re.fullmatch(r"projects/([^/]+)/(TASK-GRAPH|ARCHIVE)\.md", path)
+        if not m:
+            continue
+        try:
+            rows = mdtable.rows(repo.git("show", "%s:%s" % (rev, path)), {"id", "status"},
+                                strict=strict, where=path)
+        except mdtable.TableError as e:
+            raise Failed(1, "%s\n" % e)
+        for r in rows:
+            if r.get("id"):
+                out[(m.group(1), r["id"])] = r
+    return out
+
+
+def window_tickets(repo):
+    """(slug, id) -> (pin row or None) for every ticket the window touched."""
+    at_pin = graph_and_archive_rows(repo, repo.pin, strict=True)
+    # A committed version before the window cannot be corrected, so its malformed rows are skipped.
+    before = graph_and_archive_rows(repo, repo.since, strict=False) if repo.since else {}
+    keys = {k for k, row in at_pin.items() if before.get(k) != row}
+    out = repo.git("log", "--name-only", "--format=", *repo.range(), "--", "projects/*/tickets/*")
+    keys |= {k for k in map(ticket_key, filter(None, out.splitlines())) if k}
+    return {k: at_pin.get(k) for k in keys}
+
+
+def ticket_files(repo):
+    """(slug, id) -> the ticket file at the pin."""
+    out = {}
+    for path in repo.files("projects/"):
+        k = ticket_key(path)
+        if k and k not in out:
+            out[k] = path
+    return out
+
+
+def collect_window_tickets(repo, ctx):
+    tickets, files = window_tickets(repo), ticket_files(repo)
+    counts = {}
+    for _, path, lines in window_sections(repo):
+        k = ticket_key(path)
+        if k:
+            c = counts.setdefault(k, {"Rework": 0, "Re-spec": 0})
+            c[SECTION.match(lines[0]).group(1)] += 1
+    lines = []
+    for k in sorted(tickets):
+        row, c = tickets[k] or {}, counts.get(k, {"Rework": 0, "Re-spec": 0})
+        cell = lambda name: row.get(name) or "-"  # noqa: E731
+        lines.append("%s %s status=%s pr=%s reworkCount=%s rework=%d respec=%d ticket=%s\n"
+                     % (k[0], k[1], row.get("status") or ("none" if not tickets[k] else "-"),
+                        cell("pr"), cell("reworkCount"), c["Rework"], c["Re-spec"],
+                        files.get(k, "none")))
+    return "".join(lines)
+
+
 def collect_gate_reports(repo, ctx):
-    tickets = set()
+    tickets = set(window_tickets(repo))
     for _, path, _ in window_sections(repo):
-        m = re.match(r"[A-Za-z][A-Za-z0-9]*-\d+", os.path.basename(path))
-        if m:
-            tickets.add((path.split("/")[1], m.group(0)))
+        k = ticket_key(path)
+        if k:
+            tickets.add(k)
     out = []
     for slug, tid in sorted(tickets):
         for path in repo.files("projects/%s/reports/" % slug):
@@ -412,7 +495,8 @@ def collect_cost(repo, ctx):
     return run(cmd)
 
 
-COLLECTORS = {"tickets": collect_tickets, "gate-reports": collect_gate_reports,
+COLLECTORS = {"window-tickets": collect_window_tickets, "tickets": collect_tickets,
+              "gate-reports": collect_gate_reports,
               "pr-comments": collect_pr_comments, "evidence": collect_evidence,
               "graph-history": collect_graph_history, "priors": collect_priors, "cost": collect_cost}
 

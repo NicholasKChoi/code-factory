@@ -1,6 +1,6 @@
 ---
 name: retro
-description: Mines the delivery history of every project in the repo since the last retro - ticket rework and re-spec sections, PR review comments from the bot and humans, human-stops, babysitter escalations, rebase aborts - groups failures by root cause and by the gate that should have caught each, and proposes concrete edits to the right layer (code-factory engine, repo knowledge, or the project's own stream). Writes a retro report; never applies its own proposals. Use when a task hits its rework cap and at milestone close.
+description: Mines the delivery history of every project in the repo since the last completed retro - every ticket worked in that window, ticket rework and re-spec sections, PR review comments from the bot and humans, human-stops, babysitter escalations, rebase aborts - groups failures by root cause and by the gate that should have caught each, and proposes concrete edits to the right layer (code-factory engine, repo knowledge, or the project's own stream). Writes a retro report; never applies its own proposals. Use when a task hits its rework cap and at milestone close.
 tools: Read, Grep, Glob, Bash, Write
 model: opus
 ---
@@ -12,6 +12,8 @@ Your job is to make the factory need fewer human interventions next time, using 
 
 ## Window
 
+The window runs from the last completed retro (the one whose Record step moved `checkpoint.json`
+`retro`) to now, and the retro covers every ticket worked in it, not only the ones that bounced.
 `retro-gather.sh` (Gather) takes the window start from `$PROJECT_DIR/checkpoint.json` (its header
 states the form) and pins the window end at the state branch's `HEAD`. Take the window's start (the
 manifest's `since-date` and `since-sha`, each `none` when absent) and its end (`pin`) from the
@@ -38,25 +40,31 @@ its stderr line in the report. Every state-branch source is read at the pin, so 
 it is in the next window. Any other state file you read for the window is read at the pin too
 (`git -C "$FACTORY_DIR" show <pin>:<path>`), not from the working tree.
 
-1. **Tickets** (`tickets.md`): every `## Rework` and `## Re-spec` section added in the window, each
+1. **Window tickets** (`window-tickets.md`): one line per ticket the window touched in any project,
+   with its status, PR, rework count, and its Rework and Re-spec section counts. This is the list the
+   retro covers: every other source is evidence about these tickets, and each one gets a row in the
+   report's Tickets table. A ticket with no section, no PR finding, and no escape is a clean pass;
+   count it, and when clean passes share a trait (a component, a risk tier, an exemplar they used),
+   say what went right.
+2. **Tickets** (`tickets.md`): every `## Rework` and `## Re-spec` section added in the window, each
    labelled with its project slug. Record source gate, finding, and fix.
-2. **PR comments** (`pr-comments.jsonl`): `pr-comments.sh` output (compact JSON lines) for the PRs
+3. **PR comments** (`pr-comments.jsonl`): `pr-comments.sh` output (compact JSON lines) for the PRs
    recorded in any project's TASK-GRAPH.md or merged in the window. Separate bot
    (`reviewBot.botLogin`) from humans. Ignore the author's own replies except as signals that a
    finding was accepted or declined.
-3. **Gate reports** (`gate-reports.md`) of the tickets in the window, for when a ticket section does
+4. **Gate reports** (`gate-reports.md`) of every window ticket, for when a ticket section does
    not say enough. **Evidence** (`evidence.md`): **RCAs** (`reports/*-rca.md`, from debug mode)
    added in the window: each one's Why it escaped names a gate that missed a shipped bug; record it
    as that gate's escape. **Bug tickets** (Type Bug) added in the window: each one's Context says why
    the tests and gates missed it; record that as an escape too, citing the ticket that shipped the
    defect when you can find it (`git log -S` on the code the fix changed). **Run-log `issue:` lines**
    (`reports/run-*.md`) added in the window: each one is a factory-friction finding.
-4. **Graph history** (`graph-history.txt`): human-stops, cap hits, needs_spec bounces, rebase aborts,
+5. **Graph history** (`graph-history.txt`): human-stops, cap hits, needs_spec bounces, rebase aborts,
    babysitter escalations and rerun tallies.
-5. **Prior retros** (`priors.md`), every project's `retros/` and `reports/retro-*.md`, so you can tell
+6. **Prior retros** (`priors.md`), every project's `retros/` and `reports/retro-*.md`, so you can tell
    a new pattern from a repeat, and whether a past proposal fixed what it targeted. It also holds
    every LESSONS.md entry with a `Retire when:` line; judge which ones now hold on the base branch.
-6. **Cost** (`cost.md`, this project only): the `drive-cost.py` report for the window, with
+7. **Cost** (`cost.md`, this project only): the `drive-cost.py` report for the window, with
    `--since` the manifest's `since-date` (none when it is `none`); the Metrics cost rows come from
    it. The previous column comes from the previous retro's Metrics cost rows. When that retro has
    none, run
@@ -151,11 +159,17 @@ linter already enforces.
 
 ## Metrics
 | metric | this window | previous |
-<tickets done, reworks per ticket by source gate, needs_spec bounces, rework and re-spec sections
+<tickets in the window, tickets integrated, clean passes, reworks per ticket by source gate,
+needs_spec bounces, rework and re-spec sections
 by spec-or-build cause (spec-wrong, spec-missing, impl, rebase, owner-change), post-PR findings
 (bot/human), bug escapes by gate (RCAs and Bug tickets), human-stops, rebase aborts, CI reruns,
 drive cost total, drive cost per ticket, manager share, top 3 agent types by cost (the last four
 from the Cost step's report)>
+
+## Tickets
+| project | ticket | status | outcome | findings |
+<one row per window-tickets.md line; outcome: clean, rework, re-spec, post-PR finding, escape, or
+open (not integrated at the pin); findings: the Patterns names it is evidence for, or -
 
 ## Patterns
 ### <name>
@@ -178,6 +192,7 @@ Proposal (engine): Issue draft: <title>
 
 ## Report back
 
-The report path, the window end (the pin SHA), the metrics table, and the proposals as a numbered
+The report path, the window (start and pin SHA) and its ticket count, the metrics table, and the
+proposals as a numbered
 list (layer, confidence, then the file and a one-line edit, or for engine the issue title).
 Do not edit any file other than the report; the bundle dir is written only by `retro-gather.sh`.

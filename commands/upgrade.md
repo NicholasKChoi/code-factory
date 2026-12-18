@@ -48,10 +48,10 @@ The flags are the union of what the missing rules need, each at most once: none 
 only `checks-evidence.sh` or `merge-message.sh` prints plain `allow.sh`.
 `[--user]` stays as shown (init.md Permissions explains the scope and flags and recommends
 `--with-prs`). `push.sh` is the broad rule: it passes any argument to `git push`, so it can force-push
-or delete a branch; `rebase.sh` force-pushes the open PRs of a stack and a standalone PR that fell behind the base; the owner can decline both by omitting `--with-prs`. The `checks-evidence.sh` lookup
+or delete a branch; `rebase.sh` force-pushes the open PRs of a stack and a standalone or milestone PR that fell behind the base; the owner can decline both by omitting `--with-prs`. The `checks-evidence.sh` lookup
 fires whatever `requireChecks` is, since `allow.sh` is idempotent and re-running it is harmless.
 What each missing rule costs, one entry per line:
-- `merge.sh`: every auto-merge in a drive pass is denied.
+- `merge.sh`: every auto-merge in a drive pass is denied, and so is the base merge that gives a checks-failed PR a new head.
 - `checks-evidence.sh`: the auto-merge's checks-evidence call and babysit's drive-pass CI wait are denied.
 - `merge-message.sh`: the auto-merge's preparation call is denied.
 - `next.sh`, `fold-knowledge.sh`, `discovery.sh`, or `question-bot.sh start`: the drive pass's call to that script is denied.
@@ -60,7 +60,7 @@ What each missing rule costs, one entry per line:
 - `batch-risk.sh`: the batch gate's risk call is denied and the gate treats every member as `high` (manage.md Batch gate).
 - `push.sh`: the push of a task branch is denied.
 - `pr.sh`: tech-lead cannot open a PR or set its body.
-- `rebase.sh`: the manager's stack rebase and its rebase of a standalone PR behind the base are denied.
+- `rebase.sh`: the manager's stack rebase and its rebase of a standalone or milestone PR behind the base are denied.
 - `stale-body.sh`: every stale-body check is denied.
 - `pull-main.sh`: the reconcile's pull call is denied.
 - `pass-context.sh`: every context-cap check in a drive pass is denied, so the pass logs an `issue:` and runs past the cap.
@@ -72,6 +72,7 @@ What each missing rule costs, one entry per line:
 - `retro-gather.sh`: the retro agent's `gather` call and the retro pipeline's `record` call each stop for the owner's approval.
 - `ticket-deps.py`: the standalone and docs ticket stage's dependency call is denied in a drive pass, so a new ticket gets no `Depends on` from files other open tasks touch.
 - `driver-handoff.py`: the manager's Driver handoff calls are denied in a drive pass, so the handoff file stays and every later driver pass falls back to a session.
+- `link.py`: the call that builds a board item's URL is denied in a drive pass, so the item carries no link.
 
 From the `lock.sh status` output, which prints one JSON line per live lock:
 - A live manager lock whose `repo` is this repo: name its project, mode, and phase, and stop; a

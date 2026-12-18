@@ -65,6 +65,11 @@ repro steps and draft one board question for the manager to file:
   reproduce | C) skip: leave the bug open, unconfirmed`;
 - body: the steps, numbered, each with the URL to open and what to capture (a screenshot of the
   network tab, the response body, a log excerpt). Name exactly what to redact before sending.
+- links: the preview URL of the `debug/<id>` branch, the URL token of the RCA's `Debug branch` field
+  as is, only when it starts with `https://`; and the RCA, built with
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/link.py" state "$FACTORY_DIR" <the RCA's absolute path>`
+  (exit 3 is expected while the RCA is uncommitted, and the link is then left out; the Links rule in
+  the template gives the rest). The item names them in its `links:` line.
 - the rest follows the item rules in `${CLAUDE_PLUGIN_ROOT}/templates/QUESTIONS.md`: plain words and
   options the owner can tap.
 

@@ -32,7 +32,8 @@ oldest id first.
 Every write holds a lock in the per-user state dir (${XDG_STATE_HOME:-~/.local/state}/code-factory,
 whatever TMPDIR is) and replaces the file atomically, so the bot and the manager's scripts never
 interleave. When the lock cannot be taken the write fails; it never runs unlocked. Field values may
-not contain newlines.
+not contain newlines. A `links` value is up to 5 distinct space-separated https:// URLs; add and set
+refuse any other form, and keep a repeated URL once, in first-seen order.
 """
 import hashlib
 import os
@@ -51,8 +52,9 @@ FIELD = re.compile(r"^([a-z]+): ?(.*)$")
 ANSWER = re.compile(r"^### Answer[ \t]*\n?", re.M)
 NEXT = re.compile(r"^next: Q(\d+)[ \t]*$", re.M)
 GLOSS_MAX = 60
-FIELD_ORDER = ["kind", "blocks", "options", "recommendation", "research", "priority", "queued",
-               "followup", "thread", "answered"]
+FIELD_ORDER = ["kind", "blocks", "options", "recommendation", "research", "links", "priority",
+               "queued", "followup", "thread", "answered"]
+LINKS_MAX = 5
 QID = re.compile(r"Q\d+")
 BLOCKERS = ("handoff", "repro")
 PRIORITY = {"high": 0, "standard": 1, "low": 2}
@@ -123,10 +125,19 @@ def check_value(v):
 
 
 def check_fields(fields):
+    """Validates field values; returns the fields with `links` deduplicated in first-seen order."""
     for v in fields.values():
         check_value(v)
     if fields.get("followup") and not QID.fullmatch(fields["followup"]):
         raise ValueError(f"followup must be one question id like Q12: {fields['followup']}")
+    if not fields.get("links"):
+        return fields
+    urls = list(dict.fromkeys(fields["links"].split()))
+    if bad := [u for u in urls if not u.startswith("https://")]:
+        raise ValueError(f"links must be https:// URLs separated by spaces: {bad[0]}")
+    if len(urls) > LINKS_MAX:
+        raise ValueError(f"links takes at most {LINKS_MAX} distinct URLs, got {len(urls)}")
+    return dict(fields, links=" ".join(urls))
 
 
 def ordered(fields):
@@ -204,7 +215,7 @@ def add(board, question, fields, body="", names=None, cap=None):
     fields = {k: v for k, v in fields.items() if k != "queued"}
     if cap is not None and fields.get("kind") not in BLOCKERS and open_count(board) >= cap:
         fields["queued"] = "yes"
-    check_fields(fields)
+    fields = check_fields(fields)
     if fields.get("blocks") and names:
         fields = dict(fields, blocks=gloss(fields["blocks"], names))
     m = NEXT.search(board.preamble)
@@ -230,7 +241,7 @@ def set_fields(board, qid, fields, names=None):
     item = board.get(qid)
     if item is None:
         raise KeyError(qid)
-    check_fields(fields)
+    fields = check_fields(fields)
     if fields.get("blocks") and names:
         fields = dict(fields, blocks=gloss(fields["blocks"], names))
     new = dict(item.fields)

@@ -3,7 +3,8 @@
 
 Usage: fake.py <QUESTIONS.md> [state.json]
 
-Prints each post, reply, close, and delete the bot makes, and reads owner actions from stdin:
+Prints each post, reply, close, delete, and channel message the bot makes, and reads owner
+actions from stdin:
   reply <thread|Q-id> <text>     a free-text reply from the owner
   tap <thread|Q-id> <letter>     a button press
   attach <thread|Q-id> <path>    an owner reply carrying that file
@@ -33,6 +34,8 @@ class FakeTransport:
         self.closed = []     # (thread id, text)
         self.deleted = []    # thread ids
         self.pending = []    # answers sent while the bot was "down", for missed()
+        self.messages = []   # channel messages, owner mention included
+        self.mention = f"<@{OWNER}> "
 
     async def post(self, item):
         thread = str(next(self.ids))
@@ -63,6 +66,13 @@ class FakeTransport:
     async def delete(self, thread):
         self.deleted.append(thread)
         self.out(f"delete {thread}")
+
+    async def post_message(self, text):
+        self.messages.append(self.mention + text)
+        self.out(f"message: {self.mention + text}")
+
+    async def thread_url(self, thread):
+        return f"https://discord.test/channels/fake/{thread}"
 
     async def missed(self, threads):
         out = [a for a in self.pending if a.thread in threads]

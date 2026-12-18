@@ -1,3 +1,4 @@
+import itertools
 import json
 import os
 import re
@@ -467,6 +468,7 @@ class NextTest(ScratchCase):
             "extra argument to gaps": ("gaps", "ENG-1", "x"),
             "extra argument past report's count": ("report", "ENG-1", "ticket", "2", "x"),
             "extra argument to the pick form": ("",),
+            "extra argument to candidates": ("candidates", "x"),
             "count 0": ("report", "ENG-1", "ticket", "0"),
             "negative count": ("report", "ENG-1", "ticket", "-1"),
             "count not a number": ("report", "ENG-1", "ticket", "abc"),
@@ -484,7 +486,7 @@ class NextTest(ScratchCase):
 
 
 class MergePickTest(ScratchCase):
-    """The merge rule: an open standalone PR whose latest Auto-merge decline can change on a retry."""
+    """The merge rule: an open PR of any milestone whose latest Auto-merge decline can change on a retry."""
 
     def setUp(self):
         super().setUp()
@@ -557,17 +559,19 @@ class MergePickTest(ScratchCase):
             ("no decline line, no checkpoint", None, "in_review", None),
             ("no decline line, awaiting_merge row", None, "awaiting_merge", None),
             ("only another PR's decline", self.declined("checks-failed x", pr="2320"), "in_review", None),
+            ("checks-failed at a new head", self.declined("checks-failed x head " + A), "in_review",
+             {"232": {"headSha": B}}),
         ]
-        for name, line, status, heads in rows:
-            with self.subTest(name):
+        for (name, line, status, heads), milestone in itertools.product(rows, ("none", "M1")):
+            with self.subTest(name, milestone=milestone):
                 self.fresh()
-                self.candidate(line, status=status, heads=heads)
+                self.candidate(line, status=status, milestone=milestone, heads=heads)
                 self.assert_merge(self.pick(), "232")
 
     def test_declines_that_cannot_change_on_a_retry_keep_the_base_pick(self):
         # name, decline line(s), row cells, openPRs value
         rows = [
-            ("milestone row", self.declined("checks-pending x"), {"milestone": "M1"}, None),
+            ("needs_spec row", self.declined("checks-pending x"), {"status": "needs_spec"}, None),
             ("integrated row", self.declined("checks-pending x"), {"status": "integrated"}, None),
             ("pr cell with a #", self.declined("checks-pending x"), {"pr": "#232"}, None),
             ("pr cell 0", self.declined("checks-pending x", pr="0"), {"pr": "0"}, None),
@@ -584,7 +588,12 @@ class MergePickTest(ScratchCase):
             ("final, headSha not hex", self.declined("risk head " + A), {}, {"232": {"headSha": "zzzzzzzz"}}),
             ("final, headSha upper-case", self.declined("risk head " + A), {}, {"232": {"headSha": B.upper()}}),
             ("final, headSha too short", self.declined("risk head " + A), {}, {"232": {"headSha": "bbbbbb"}}),
-            ("checks-failed", self.declined("checks-failed x head " + A), {}, {"232": {"headSha": B}}),
+            ("checks-failed at the same head", self.declined("checks-failed x head " + A), {},
+             {"232": {"headSha": A}}),
+            ("checks-failed at the same head, carried abbreviated", self.declined("checks-failed x head " + A[:7]),
+             {}, {"232": {"headSha": A}}),
+            ("checks-failed with no carried head", self.declined("checks-failed x"), {}, {"232": {"headSha": B}}),
+            ("checks-failed with no recorded head", self.declined("checks-failed x head " + A), {}, {"13": {}}),
             ("no-head", self.declined("no-head x head " + A), {}, {"232": {"headSha": B}}),
             ("unreadable class", self.declined("flaky x head " + A), {}, {"232": {"headSha": B}}),
             ("another PR's decline", [self.declined("checks-failed x"), self.declined("checks-pending x", pr="2320")],
@@ -594,10 +603,10 @@ class MergePickTest(ScratchCase):
             ("later non-firing class", [self.declined("checks-pending x"), self.declined("checks-failed y")],
              {}, None),
         ]
-        for name, line, cells, heads in rows:
-            with self.subTest(name):
+        for (name, line, cells, heads), milestone in itertools.product(rows, ("none", "M1")):
+            with self.subTest(name, milestone=milestone):
                 self.fresh()
-                self.candidate(line, heads=heads, **cells)
+                self.candidate(line, heads=heads, milestone=milestone, **cells)
                 got = self.pick()
                 self.assertEqual(got["pick"], "continue", got)
                 self.assertNotIn("then", got)
@@ -724,11 +733,11 @@ class MergePickTest(ScratchCase):
             ("lean with an answered item", "lean", answered, "run"),
             ("lean with nothing else", "lean", lambda: None, "drained"),
         ]
-        for name, form, setup, base in rows:
-            with self.subTest(name):
+        for (name, form, setup, base), milestone in itertools.product(rows, ("none", "M1")):
+            with self.subTest(name, milestone=milestone):
                 self.fresh()
                 self.risk("high")
-                self.candidate(self.declined("checks-pending x"))
+                self.candidate(self.declined("checks-pending x"), milestone=milestone)
                 setup()
                 run = self.lean if form == "lean" else self.pick
                 got = run()
@@ -749,28 +758,35 @@ class MergePickTest(ScratchCase):
         self.assert_merge(got, "224", "228")
         self.assertNotRegex(got["why"], r"#227\b")
 
-    def test_convergence_a_final_retry_at_a_new_head_stops_firing(self):
-        self.candidate(self.declined("risk medium > low head " + A), heads={"232": {"headSha": B}})
-        self.assert_merge(self.pick(), "232")
-        done = self.s.run("scripts/merge.sh", "decline", self.s.project, "232", "risk", "medium > low", B)
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(done.stdout.splitlines(), [self.declined("risk medium > low head " + B)])
-        self.log(done.stdout.strip(), name="run-20261128-100000.md")
-        got = self.pick()
-        self.assertEqual(got["pick"], "continue", got)
+    def test_convergence_a_final_or_checks_failed_retry_at_a_new_head_logs_once_and_stops_firing(self):
+        for cls in ("risk", "checks-failed"):
+            with self.subTest(cls):
+                self.fresh()
+                later = os.path.join(self.s.project, "reports", "run-20261128-100000.md")
+                if os.path.exists(later):
+                    os.remove(later)
+                self.candidate(self.declined(cls + " x head " + A), heads={"232": {"headSha": B}})
+                self.assert_merge(self.pick(), "232")
+                done = self.s.run("scripts/merge.sh", "decline", self.s.project, "232", cls, "x", B)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(done.stdout.splitlines(), [self.declined(cls + " x head " + B)])
+                self.log(done.stdout.strip(), name="run-20261128-100000.md")
+                got = self.pick()
+                self.assertEqual(got["pick"], "continue", got)
+                again = self.s.run("scripts/merge.sh", "decline", self.s.project, "232", cls, "x", B)
+                self.assertEqual((again.returncode, again.stdout), (0, ""), again.stderr)
 
     def test_shared_parsing_merge_and_next_agree(self):
         """Each run-log fixture through merge.sh decline (same class, head C) and next.sh (recorded C)."""
         rows = []
-        for cls in ("risk", "gate", "stale-body"):
+        for cls in ("risk", "gate", "stale-body", "checks-failed"):
             rows.append((cls + " carrying a head", [self.declined(cls + " x head " + A)], cls, True, "merge"))
             rows.append((cls + " carrying none", [self.declined(cls + " x")], cls, True, "continue"))
         for cls in ("stack", "checks-pending", "merge-failed"):
             rows.append((cls + " carrying a head", [self.declined(cls + " x head " + A)], cls, False, "merge"))
             rows.append((cls + " carrying none", [self.declined(cls + " x")], cls, False, "merge"))
-        for cls in ("no-head", "checks-failed"):
-            rows.append((cls + " carrying a head", [self.declined(cls + " x head " + A)], cls, False, "continue"))
-            rows.append((cls + " carrying none", [self.declined(cls + " x")], cls, False, "continue"))
+        rows.append(("no-head carrying a head", [self.declined("no-head x head " + A)], "no-head", False, "continue"))
+        rows.append(("no-head carrying none", [self.declined("no-head x")], "no-head", False, "continue"))
         rows += [
             ("later resolved line", [self.declined("checks-pending x head " + A),
                                      "resolved: PR #232 ENG-001 (merged)"], "checks-pending", True, "continue"),
@@ -788,3 +804,86 @@ class MergePickTest(ScratchCase):
                 self.assertEqual(done.stdout.strip() != "", prints, done.stdout)
                 got = self.pick()
                 self.assertEqual(got["pick"], want, got)
+
+    def rows(self, *rows):
+        """rows: (id, milestone, status, pr, dependsOn)."""
+        for tid, milestone, status, pr, deps in rows:
+            self.s.add_row(id=tid, title="t", milestone=milestone, status=status, pr=pr, dependsOn=deps)
+
+    def set_status(self, tid, status):
+        self.s.run("scripts/graph.sh", os.path.join(self.s.project, "TASK-GRAPH.md"), "set", tid,
+                   "status=" + status, check=True)
+
+    def candidates(self):
+        done = self.s.run("scripts/next.sh", self.s.project, "candidates")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout.splitlines()
+
+    def test_unconsidered_milestone_row_fires_only_with_max_merge_risk_set(self):
+        self.candidate(None, milestone="M1")
+        got = self.pick()
+        self.assert_merge(got, "232")
+        self.assertIn("#232 unconsidered", got["why"])
+        self.risk("")
+        self.assertNotEqual(self.pick()["pick"], "merge")
+
+    def test_depends_on_holds_a_child_back_until_its_parent_row_is_integrated(self):
+        self.rows(("ENG-001", "M1", "in_review", "231", ""),
+                  ("ENG-002", "M1", "in_review", "232", "ENG-009, ENG-001"))
+        got = self.pick()
+        self.assert_merge(got, "231")
+        self.assertNotRegex(got["why"], r"#232\b", "the child of an open parent is not named")
+        self.log(self.declined("checks-failed x", pr="231"))
+        got = self.pick()
+        self.assertEqual(got["pick"], "continue", got)
+        self.set_status("ENG-001", "integrated")
+        got = self.pick()
+        self.assert_merge(got, "232")
+        self.assertIn("#232 unconsidered", got["why"])
+
+    def test_a_depends_on_id_with_no_graph_row_holds_nothing_back(self):
+        self.rows(("ENG-002", "M1", "in_review", "232", "ENG-099"))
+        self.assert_merge(self.pick(), "232")
+        self.assertEqual(self.candidates(), ["#232"])
+
+    def test_candidates_prints_open_prs_of_every_milestone_in_row_order(self):
+        self.risk("")
+        self.rows(("ENG-001", "none", "integrated", "221", ""), ("ENG-002", "M1", "ready", "222", ""),
+                  ("ENG-003", "M1", "in_review", "23a", ""))
+        done = self.s.run("scripts/next.sh", self.s.project, "candidates")
+        self.assertEqual((done.returncode, done.stdout), (0, ""), done.stderr)
+        self.rows(("ENG-004", "none", "in_review", "224", ""), ("ENG-005", "M1", "awaiting_merge", "225", ""),
+                  ("ENG-006", "M1", "in_review", "227", "ENG-005"), ("ENG-007", "none", "in_review", "228", "ENG-099"))
+        self.log(self.declined("checks-failed x", pr="224"))
+        self.assertEqual(self.candidates(), ["#224", "#225", "#228"])
+        self.set_status("ENG-005", "integrated")
+        self.assertEqual(self.candidates(), ["#224", "#227", "#228"])
+
+    def test_candidates_graph_error_exits_1_with_empty_stdout(self):
+        self.rows(("ENG-004", "M1", "in_review", "224", ""))
+        with open(os.path.join(self.s.project, "TASK-GRAPH.md"), "a") as f:
+            f.write("| ENG-005 | x |\n")
+        done = self.s.run("scripts/next.sh", self.s.project, "candidates")
+        self.assertEqual((done.returncode, done.stdout), (1, ""))
+        self.assertIn("has 2 cells", done.stderr)
+
+    def test_merge_rule_and_candidates_select_the_same_rows(self):
+        states = {
+            "milestone child of an open parent": [
+                ("ENG-001", "M1", "in_review", "231", ""), ("ENG-002", "M1", "in_review", "232", "ENG-001"),
+                ("ENG-003", "none", "awaiting_merge", "233", ""), ("ENG-004", "M2", "tested", "234", "")],
+            "milestone child of an integrated parent": [
+                ("ENG-001", "M1", "integrated", "231", ""), ("ENG-002", "M1", "in_review", "232", "ENG-001"),
+                ("ENG-003", "M2", "in_review", "2x", "")],
+            "standalone child of an open milestone parent": [
+                ("ENG-001", "none", "in_review", "231", "ENG-002"), ("ENG-002", "M1", "awaiting_merge", "232", ""),
+                ("ENG-003", "M1", "needs_spec", "233", "")],
+        }
+        for name, rows in states.items():
+            with self.subTest(name):
+                self.fresh()
+                self.rows(*rows)
+                listed = {c.lstrip("#") for c in self.candidates()}
+                self.assertTrue(0 < len(listed) < len(rows), listed)
+                got = self.pick()
+                self.assertEqual(set(re.findall(r"#(\d+)", got["why"])), listed, got)

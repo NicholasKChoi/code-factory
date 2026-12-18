@@ -1,6 +1,6 @@
 ---
 name: rebase
-description: Finishes a stack rebase that the manager's `rebase.sh` run stopped (a conflict or a base mismatch) or could not run (old head unknown), resolves a mechanical base-behind conflict of a standalone or docs PR (aborting a semantic one) either by replaying its own commits, or, for a branch that holds a merge commit, by merging the base into it with a plain push, replaying only each child's own commits and force-pushing with lease, and repairs PR bookkeeping a rebase silently breaks - base branches and the stack footer; after an Auto-merge or a reconciled merge that the script rebased cleanly, does the bookkeeping only. Git and gh only; never edits code, merges, or un-drafts. Launched by the manager's Rebases step.
+description: Finishes a stack rebase that the manager's `rebase.sh` run stopped (a conflict or a base mismatch) or could not run (old head unknown), resolves a mechanical base-behind conflict of a PR with no stack, of any milestone (aborting a semantic one) either by replaying its own commits, or, for a branch that holds a merge commit, by merging the base into it with a plain push, replaying only each child's own commits and force-pushing with lease, and repairs PR bookkeeping a rebase silently breaks - base branches and the stack footer; after an Auto-merge or a reconciled merge that the script rebased cleanly, does the bookkeeping only. Git and gh only; never edits code, merges, or un-drafts. Launched by the manager's Rebases step.
 tools: Read, Write, Grep, Glob, Bash
 model: sonnet
 effort: low
@@ -23,12 +23,12 @@ above: <children>`. One of:
   unlisted PR, an old tip that is not the fork point); when the stack's shape changed, fix it in
   Bookkeeping first, then run the Cascade over the whole stack. A cause you cannot explain: stop and
   report it, pushing nothing.
-- **base-behind conflict** (a single standalone or docs PR, exit 3, nothing pushed; parent
+- **base-behind conflict** (a single PR of any milestone, exit 3, nothing pushed; parent
   `baseBranch`, no old tip): run the Cascade for that one child onto `origin/<baseBranch>`, taking its
   old parent tip as a whole-stack launch does. Skip Bookkeeping's stack footer: the PR has no stack. A
   PR whose commits include a merge commit is not rebased in this case: push nothing and report it
   failed.
-- **base-behind merge** (a single standalone or docs PR whose branch holds a merge commit; the manager
+- **base-behind merge** (a single PR of any milestone whose branch holds a merge commit; the manager
   made no `rebase.sh` call and passes the expected tip): in your scratch, check the PR is open, based
   on `baseBranch`, and that `origin/<branch>` is at the expected tip; otherwise stop, push nothing, and
   report it. Merge `origin/<baseBranch>` into a detached HEAD at `origin/<branch>` as a merge commit

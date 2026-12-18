@@ -39,6 +39,7 @@ class IntakeTest(unittest.TestCase):
         p = self.project("app", "pay")
         self.assertIn("(standalone chore)", intake.add(p, "chore", "bump deps"))
         self.assertIn("(docs)", intake.add(p, "docs", "README install is stale"))
+        self.assertIn("(milestone)", intake.add(p, "feature", "export invoices as CSV"))
         self.assertIsNone(intake.add(p, "docs", "README install is stale"))
 
     def test_existing_backlog_keeps_its_items(self):

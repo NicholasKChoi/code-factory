@@ -1,6 +1,6 @@
 """Reads Auto-merge decline lines from a project's run logs and makes the two decisions on them
-(manage.md, Auto-merge, Decline line). Stdlib only. Imported by merge.sh decline and next.sh, never
-run as a command; each caller puts this directory on sys.path first.
+(manage.md, Auto-merge, Decline line). Stdlib only. Imported by merge.sh decline and next.py, never
+run as a command; merge.sh puts this directory on sys.path first, and next.py runs from it.
 
 latest(project, pr) -> Decline(cls, head) or None
   Reads <project>/reports/run-*.md in name order, lines in file order. A line holding
@@ -17,13 +17,16 @@ carried_head(text) -> the head a line ending in `text` would carry, or None (the
 
 prints(latest, cls, head) -> whether a new decline of `cls` (head: hex or None) is logged.
   True when latest is None, its class differs, or its class is unreadable. For the same class:
-  Non-FINAL classes never print; FINAL classes print when `head` is given and the latest decline
-  carries no head or one that is not the same commit as `head`.
+  classes outside HEADED never print; HEADED classes print when `head` is given and the latest
+  decline carries no head or one that is not the same commit as `head`.
 
 fires(latest, recorded) -> whether the PR needs an Auto-merge retry (recorded: the checkpoint
-  head, or None). True when the latest class is in RETRYABLE, or is FINAL with a carried head and a
+  head, or None). True when the latest class is in RETRYABLE, or is HEADED with a carried head and a
   recorded head that is not the same commit. False otherwise, including for no latest decline, an
-  unreadable class, `checks-failed`, and `no-head`.
+  unreadable class, and `no-head`.
+
+HEADED holds the final classes (`risk`, `gate`, `stale-body`) and `checks-failed`: a new head can
+  change their outcome, so each is retried and logged once per head.
 
 Two heads are the same commit when one is a prefix of the other.
 """
@@ -34,7 +37,7 @@ from collections import namedtuple
 
 CLASSES = ("risk", "gate", "stale-body", "stack", "no-head", "checks-pending", "checks-failed",
            "merge-failed")
-FINAL = frozenset({"risk", "gate", "stale-body"})
+HEADED = frozenset({"risk", "gate", "stale-body", "checks-failed"})
 RETRYABLE = frozenset({"checks-pending", "merge-failed", "stack"})
 _HEX = r"[0-9a-f]{7,40}"
 HEX = re.compile(_HEX)
@@ -81,7 +84,7 @@ def same_commit(a, b):
 def prints(last, cls, head):
     if last is None or last.cls != cls:
         return True
-    if cls not in FINAL:
+    if cls not in HEADED:
         return False
     return bool(head) and (last.head is None or not same_commit(head, last.head))
 
@@ -91,5 +94,5 @@ def fires(last, recorded):
         return False
     if last.cls in RETRYABLE:
         return True
-    return (last.cls in FINAL and last.head is not None and recorded is not None
+    return (last.cls in HEADED and last.head is not None and recorded is not None
             and not same_commit(last.head, recorded))

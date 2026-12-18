@@ -249,7 +249,7 @@ call for that unit:
 
 Never check between the agents of one Batch gate (simplify, suite, tech-lead, and the push,
 babysitting start, Auto-merge, and Rebases that follow), at a Rebases step (each routes a push, a
-babysitter FIXED, a merge whose open PRs are not yet rebased, a standalone PR behind the base, or a
+babysitter FIXED, a merge whose open PRs are not yet rebased, a PR of any milestone behind the base, or a
 rebase an owner answer or the user directs; the push, FIXED, reconciled-merge, and directed ones end in its babysitting step), between an owner question's research
 and its filing, or between an agent's return and its routing, a Driver handoff line's routing
 included (routing a handoff line is routing a return); the script has no unit for those
@@ -357,7 +357,7 @@ safe to repeat:
   either still `in_progress` (it relaunches, the step the stop cut short) or moved on (it retires the
   line only).
 - `ci`, `auto-merge` (`route:`): after the routing ends for that PR this pass. For `ci`, babysit has
-  ended: GREEN and any merge it makes, an exit 124, a denied call, or an ESCALATE (retired before the
+  ended: GREEN and any merge it makes, an exit 124, a denied call, a step-1 stop report, or an ESCALATE (retired before the
   implementer launch an ESCALATE with a scoped defect starts). For `auto-merge`, the merge outcome is
   recorded: a merge reconciled, a decline logged, or the PR listed under Needs you as not qualifying.
   A stop before `done` repeats the routing in the next pass: `route` retires a line whose PR merged
@@ -437,7 +437,7 @@ A tag assigns an item to a pipeline: `(milestone)`, `(standalone bug)`, `(standa
 `(debug)`, or `(docs)`, written at the start of the bullet; a tag elsewhere in its first line counts too. Each
 pipeline's first stage pulls its tagged items without asking, so the owner can start work by tagging
 an item by hand. An untagged item only gets the triage question. Items the owner files from Discord (`/bug`,
-`/chore`, `/docs`; the question bot writes them) or from a session (`/code-factory:file`; `control.py`
+`/chore`, `/docs`, `/feature`; the question bot writes them) or from a session (`/code-factory:file`; `control.py`
 writes them) arrive tagged and uncommitted: commit them with the next state commit.
 
 **Triage**: each untagged item gets one owner question,
@@ -708,7 +708,12 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
   research agent's drafted items as written. A `repro` item (the debug pipeline)
   asks the owner to take a step only they can and send back what they saw; its body is the
   debugger's numbered steps. Each item stands alone on a phone
-  (the template's rules). Skip a question `$B list` already shows open or queued for the same task
+  (the template's rules). Add the report's link: call
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/link.py" state "$FACTORY_DIR" $PROJECT_DIR/reports/<file>.md`
+  (absolute, not the `research=` form) in its own Bash call. On exit 0 append the URL to the drafted
+  `links=`, deduped, last, dropped at the Links rule's limit; on exit 3 file without it (usual: the
+  report is unpushed). Pass `links=` to `$B add`; if that `add` fails, file
+  it once more without `links=` and log an `issue:`. Skip a question `$B list` already shows open or queued for the same task
   or milestone. Log `needs-you: Q<n> <question>`, and name each new `Q<n>` with its question in one
   chat line, so an owner at the terminal can answer there too. When routing an owner answer files a
   follow-up question to the owner, add it with `followup=<id of the answered item>` before you
@@ -877,9 +882,8 @@ report names):
 | babysitter | `babysit-pr-<n>` | `origin/<head>` | none |
 | ticket | `ticket-<id>` | `origin/<baseBranch>`, or the dependency branch | each not-integrated dependency branch |
 | spec-gate | `spec-<id>`, only when a file read is not enough | as ticket | as ticket |
-| debugger | `debug-<id>` | `origin/<baseBranch>` | none |
+| debugger, designer, planner, research, discovery (lint drift; none with no project) | `debug-<id>`, `design-<milestone>`, `plan-<milestone>`, `research-<id>`, `discovery-lint` | `origin/<baseBranch>` | none |
 | implementer (Bug regression check, only when a regression test runs; none for a prose-only Bug) | `regress-<id>` | `<base>` | the dependency branch when stacked |
-| discovery (lint drift) | `discovery-lint`, under the `PROJECT_DIR` you pass it; a first run with no project makes none | `origin/<baseBranch>` | none |
 
 Each agent removes its scratch after its report. When an agent returns, remove any scratch it left
 by its name from the table:
@@ -978,7 +982,7 @@ Two kinds of rework leave `reworkCount` alone; the heading suffix marks them:
   bounced, and acceptance-test is skipped unless a changed line is user-facing text a test asserts.
 - **Rebase**, `## Rework N - <date> (rebase)`: caused only by rebasing onto a sibling (a merge
   conflict, or a test made stale by the sibling's change, with no defect in this task's own diff), or
-  by a base-behind conflict the rebase agent aborted on a standalone or docs PR (Rebases). A branch
+  by a base-behind conflict the rebase agent aborted on a PR of any milestone (Rebases). A branch
   with an open PR that only fell behind the base or a sibling goes through Rebases first. On a branch
   with an open PR this kind is only a new commit on top of `origin/<branch>` as it stands, which
   tech-lead's plain update push carries: a fix for a test the sibling's change made stale, or, for the
@@ -1123,13 +1127,13 @@ pipeline has any.
    a pass that drains past a `forced: yes` pick has skipped work, and `drive-loop.sh` reruns it.
    Log `pick: <mode> (next.sh: <why>)`. When `why:` names a stale checkpoint milestone record,
    delete `checkpoint.json` `milestone` and commit the state. The rules:
-   - `checkpoint.json` `milestone` is set with a stage `0 criteria` to `4 questions` step:
-     `milestone <id>`, resuming at its stage. When every board item in its `waiting` list is still
-     open, the step cannot move: the rules below pick first, and with none of them matching and
-     nothing else able to move, the script prints `pick: wait`. A firing merge candidate (below) is
-     able to move: the script then prints `pick: merge` with `then: wait`. Take no lock, say the project waits
-     on the owner's answers (naming them), and stop; in a drive this is the Drained end. A `next`
-     that took its `next` lock for an auto-upgrade runs `lock.sh release` first.
+   - `checkpoint.json` `milestone` at a stage `0 criteria` to `4 questions` step: `milestone <id>`,
+     resuming there. It is blocked while every `waiting` board item is open, or, in a drive-loop
+     pass under `designQuestions: chat`, while its stage is before `3 tickets` and its **design**
+     handoff is open: the rules below pick first; with nothing able to move, `pick: wait` (or
+     `merge`, `then: wait`). Take no lock, say the project waits on the owner (naming the items),
+     and stop; in a drive this is the Drained end. A `next` holding its `next` lock for an
+     auto-upgrade runs `lock.sh release` first.
    - A `reports/*-rca.md` has Status `investigating`, or `waiting` on board items now answered:
      `debug <id>`.
    - A `(debug)` item in `BACKLOG.md`: `debug <item>`, for the first one.
@@ -1139,16 +1143,14 @@ pipeline has any.
      `drive` keep it.
    - A `(standalone bug)`, `(standalone chore)`, or `(docs)` item in `BACKLOG.md`, a standalone row
      (`milestone=none`) in a gate-eligible status, or a pending `tested` standalone batch: `run`.
-   - With `autoMerge.maxMergeRisk` set, a standalone row (`milestone=none`) `in_review` or
-     `awaiting_merge` whose PR's latest decline line (Auto-merge, Decline line) can change on a
-     retry: `checks-pending`, `merge-failed`, or `stack`, or `risk`, `gate`, or `stale-body`
-     carrying a head that is not the recorded `openPRs.<PR>.headSha`, or whose PR no run log names
+   - With `autoMerge.maxMergeRisk` set, a `next.sh candidates` row (any milestone) whose PR's
+     latest decline line (Auto-merge, Decline line) can change on a
+     retry: `checks-pending`, `merge-failed`, or `stack`, or `risk`, `gate`, `stale-body`, or
+     `checks-failed` carrying a head that is not the recorded `openPRs.<PR>.headSha`, or whose PR no run log names
      in a decline or `resolved:` line at all (`unconsidered`: a pass ended before Auto-merge judged
      it) (`scripts/next.sh` header): `merge` (Mode: `merge`), `forced: no`, `why:` naming each such
-     PR. It comes after the forced `run` picks above (a tagged item, a re-specced row) and before
-     every other pick the script makes (the `run` for a row in a gate-eligible status, the blocked
-     milestone's pick, `wait`, `continue`, and lean's pass-for `run` and `drained`), so ready rows
-     waiting on unmerged PRs never starve the merge that frees them; the script prints a fourth line,
+     PR. It comes after the forced `run` picks above and before every other pick the script makes
+     (its header lists them), so ready rows waiting on unmerged PRs never starve the merge that frees them; the script prints a fourth line,
      `then: <pick>`, the pick the same state gives without this rule. Mode `merge` goes on with it.
    - No active milestone: take no lock, say so, point the owner at `/code-factory:manage <new slug>` or
      adding a milestone to `MILESTONES.md`, and stop. A `next` that took its `next` lock for an
@@ -1179,7 +1181,7 @@ pipeline has any.
      `MILESTONES.md`, and `BACKLOG.md` has a `(milestone)` item: `milestone M<n+1>` from stage 0,
      where `M<n>` is the active milestone. Stage `0 criteria` appends its section
      (`pipelines/milestone.md`). In a drive this is the table's "starting it" row (Mode: `drive`).
-   - Otherwise: `run` (its reconcile records merges and rebases standalone PRs behind the base; a
+   - Otherwise: `run` (its reconcile records merges and rebases `in_review` PRs of any milestone behind the base; a
      declined PR whose decline can change on a retry is retried by the `merge` rule above; the
      drained report names what waits on a human: open PRs, `ops`/`evidence` criteria, board items). When every criterion of the last
      milestone is `done` and no `(milestone)` item is queued, Needs you says no next milestone is
@@ -1232,13 +1234,13 @@ eligible tasks in parallel:
       states, and each line that names an integrated or closed ticket or PR. List the deleted lines in
       the report.
    4. Update `checkpoint.json` (`lastBaseSha`, `openPRs`). When 0.2's batched read ran and reported
-      `mergeStateStatus` `UNKNOWN` for an open PR whose row is `milestone=none` and `in_review`
+      `mergeStateStatus` `UNKNOWN` for an open PR whose row is `in_review` (any milestone)
       (GitHub has not recomputed it since the base moved), leave `lastBaseSha` at its previous value
       and still update `openPRs`: the next pass then sees the base as moved, makes the batched read
       again, and re-reads that PR's state. The 0.2 and 0.3 work that runs again is idempotent (merged
       rows are already `integrated` and untracked).
    5. **Behind PRs**, only when 0.2's batched read ran this pass: for each PR it reports open with
-      `mergeStateStatus` `DIRTY` or `BEHIND` whose row is `milestone=none` and `in_review`, run the
+      `mergeStateStatus` `DIRTY` or `BEHIND` whose row is `in_review` (any milestone), run the
       Rebases base-behind caller. A PR whose babysitting started in this session and has not
       returned is skipped; that skip only removes a PR from the selection.
       This selection is a pre-filter: `rebase.sh` checks the row and the merge state itself. Log each
@@ -1248,6 +1250,13 @@ eligible tasks in parallel:
       called again, so a PR the call could not bring up to date is tried again only after the base
       moves again; a `pushed`, `aborted`, or `deferred` result never blocks a call. A line without a
       result field (written by an older pass) blocks when its exit is non-zero.
+      After those calls return, for each PR the batched read reports open, one call at a time and with
+      the same babysit-in-flight skip, run
+      `bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge.sh" refresh <host>/<repo> <n> "$PROJECT_DIR" <baseBranch> <base tip>`
+      (the tip 0.2 fetched). Its header states which PRs it pushes a base merge into, its dedupe, and
+      the head it records. Exit 0 or 1: log each stdout line with your time prefix (nothing when it
+      printed nothing). Exit 2 or any other exit: one `issue:` line quoting its stderr and no other
+      call for that PR this pass. A denied call: as Auto-merge says for `merge.sh`.
 
    Then run backlog intake (Backlog intake), then the standalone
    pipeline's ticket stage (`${CLAUDE_PLUGIN_ROOT}/pipelines/standalone.md`) for every
@@ -1269,7 +1278,7 @@ Route every return per the gate table. Then report and return to the user.
 
 ## Mode: `merge`
 
-Retries Auto-merge for the open standalone and docs PRs `next.sh` names on `why:`. It runs only when
+Retries Auto-merge for the open PRs `next.sh` names on `why:`. It runs only when
 `next` step 2 picks it, so it is not a mode the user names (the argument hint does not list it).
 Lock name `merge`.
 
@@ -1294,22 +1303,21 @@ Steps, under phases `reconcile` and `open-pr #<n>`:
    not the base tip equals `lastBaseSha` (that read also covers the un-drafted check). 0.3 Retire
    still runs only when the base tip moved. 0.4's `UNKNOWN` rule is unchanged; when the base did not
    move, 0.4 leaves `lastBaseSha` as it is. 0.5 Behind PRs then runs every `merge` pass with its own
-   selection unchanged: open, `DIRTY` or `BEHIND`, row `milestone=none` and `in_review` (an
+   selection unchanged: open, `DIRTY` or `BEHIND`, row `in_review` of any milestone (an
    `awaiting_merge` row is never rebased; `rebase.sh` refuses it), the babysit-in-flight skip, and
    the `behind:` dedupe at the current base tip (only a `failed` result blocks). A PR reading `UNKNOWN` is not rebased this pass.
-   Mode `merge` adds no selection of its own.
+   Mode `merge` adds no selection of its own. Then read the candidates (Open-PR pass).
 2. **Intake** (Backlog intake), once.
-3. **Retry**: Open-PR pass steps 2 to 5 (Mode: `drive`) over the PRs `why:` names that are still
-   open after the reconcile, with that pass's evidence rules. Run no gate and launch no agent beyond
-   what the Rebases base-behind caller launches (the rebase agent, in its conflict and merge cases). A
-   `(rebase)` rework that caller sets is not run in this step: it waits for a later gate pass. Each
+3. **Retry**: Open-PR pass steps 2 to 5 (Mode: `drive`) over the PRs `why:` names that step 1's
+   candidates hold, with that pass's evidence rules. Run no gate and launch no agent but the rebase
+   agent where the Rebases base-behind or Auto-merge caller launches it. A
+   `(rebase)` rework a caller sets is not run in this step: it waits for a later gate pass. Each
    decline is logged per Auto-merge (Decline line), with the PR's recorded head.
 4. **Go on** with the pick `then:` names, as `next` step 3 would for it (the lock acquire only
    updates the mode name; in a drive the drive lock stays); `continue` goes on from "No active
    milestone". Reconcile and intake already ran this pass, so the mode reached does neither again: a
    `run` goes on from the ticket stage after step 0's intake, and a drive's terminal `retro` reached
-   through `continue` runs its open-PR pass from step 2, skips step 6, and skips steps 2 to 5 for
-   every PR step 3 considered (Open-PR pass). `wait` and `drained` end the pass as they do from
+   through `continue` runs its open-PR pass as that pass's step 2 says. `wait` and `drained` end the pass as they do from
    `next` (in a drive, the Drained end).
 
 **Accepted cost**: a retryable decline that never clears (a check that never finishes, an unmerged
@@ -1318,8 +1326,10 @@ picked again at every pass start while it stands. When `then:` is `wait` or `dra
 unchanged session per loop start, and the loop ends after it (`forced: no`, Fresh-session loop);
 when `then:` names other work, the pass goes on to it, and the retry adds one Auto-merge
 consideration per such PR per pass (up to the `checks-evidence.sh` bound for `checks-pending`). A
-final-class decline converges: its retry at a new head logs a line carrying that head, and the PR
-stops firing.
+final-class or `checks-failed` decline converges: its retry at a new head logs a line carrying that
+head, and the PR stops firing. For a genuinely red PR, each base move costs one update-branch push
+(`merge.sh refresh`, `run` step 0.5), one `checks-evidence.sh` wait, and the new `checks-failed`
+line at that head (filed per Handoffs in a drive pass, as for a final class).
 
 ## Mode: `drive`
 
@@ -1333,7 +1343,7 @@ would run ends the drive: its `drive` column (Pipelines) says `interactive`, `bo
 `questionBoard` is false, or `chat` while `PROJECT.md` `designQuestions` is `chat` (milestone stages
 `0 criteria` through `2b design questions`; terminal phase **design**, and Needs you names
 `/code-factory:manage <slug> milestone <id>` to run in an interactive session, from a phone through
-Remote Control if the owner wants). That gives:
+Remote Control if the owner wants; its handoff is filed with `blocks=<milestone id>`). That gives:
 
 | pick | stage | drive |
 |------|-------|-------|
@@ -1351,8 +1361,8 @@ So a drive takes a milestone from its criteria through design, plan, tickets, an
 through the gates, and stops when the milestone closes: the retro and its proposals stay with the
 owner, because they change the engine and the repo profile. `retro` is terminal only for the
 milestone pipeline: gate-eligible standalone, docs, and debug work still runs while a retro is
-pending (`next` picks it as `run` or `debug` before `retro`), open standalone and docs PRs are
-reconciled by every `run` and `merge` pick and by the open-PR pass, a declined one whose decline can
+pending (`next` picks it as `run` or `debug` before `retro`), open PRs are
+reconciled by every `run` and `merge` pick, every open PR by the open-PR pass, a declined PR whose decline can
 change on a retry is retried by a `merge` pick before and after milestone close (each auto-merging
 when `autoMerge.maxMergeRisk` is set), and the next milestone does not start while `retro-gather.sh
 trigger` prints `retro: yes` (it prints `no` once `record` has moved `retro.sha` past every
@@ -1397,11 +1407,10 @@ or cleanup command, and terminal phase **design**: its item names the full comma
 run it (reachable from a phone through Remote Control, docs/guide.md), and the milestone's design
 conversation, whose polls are answered in that session, as what waits on it. The item names the exact command and where to run it (a terminal in the code repo, or a
 shell outside Claude Code), what waits on it, and what proceeds without it; options
-`A) Done | B) Not now`. An Auto-merge decline is filed only when the session's own run log holds its
+`A) Done | B) Not now`. It carries `links=` (the Links rule): the PR it names (`link.py pr`) and the ticket or report it asks about (`link.py state`), when they exist; a pure command handoff has none. An Auto-merge decline is filed only when the session's own run log holds its
 `not auto-merged:` line (Auto-merge, Decline line), whichever pass of the session logged it; a
 decline listed under Needs you only from a line an earlier session's run log holds is not part of
-"everything under Needs you" here. A decline is filed only at Final summary step 4, so a single-session
-`drive` files a decline its first pass logged at the session's end. Skip one `$B list` already shows
+"everything under Needs you" here. A decline is filed only at Final summary step 4, so a single-session `drive` files one its first pass logged at the end. Skip one `$B list` already shows
 open for the same action. On an answer, or once its condition clears (`stateVersion` is current),
 delete it; for a retro handoff the condition is the exception below.
 
@@ -1432,11 +1441,11 @@ the retro in the session, and the owner's next `next` or `run` reconciles. Outsi
 Mode `merge` runs steps 2 to 5 of this pass for the PRs `next.sh` names, so a declined PR whose
 decline can change on a retry does not wait for a retro.
 
-Candidates are the graph rows with `milestone=none` that are `in_review` or `awaiting_merge`.
-Milestone rows are never candidates, so this pass never auto-merges a milestone PR. `checkpoint.json`
-`openPRs` is read only for a candidate's recorded head (`openPRs.<PR>.headSha`, Recorded PR head);
-it does not make a row a candidate. With no candidate, the pass is intake, then the end on
-**milestone close**. With one or more, in order, under phases `reconcile` and `open-pr #<n>`:
+Candidates are the PRs `bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" candidates`
+prints (any milestone). With none, the pass is intake, then the end on **milestone close**. With
+one or more, in order, under phases `reconcile` and `open-pr #<n>`, over the list read once after
+step 1 (Mode `merge` step 1's, through Mode `merge`) and before any merge, so a PR a merge of this
+pass frees waits for a later pass. `openPRs` gives only a candidate's recorded head:
 
 With `REPO.md` `autoMerge.maxMergeRisk` empty, nothing could qualify under Auto-merge, so the pass runs
 only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wait.sh` call, and no
@@ -1463,8 +1472,8 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
      (`reports/run-*.md`), with open stale-body `needs-you:` lines as `stale-body.sh open` prints them and
      decline lines never open (Auto-merge, Decline line);
    - stale body: the Stale PR body check point Auto-merge already includes;
-   - stack: a standalone or docs PR never stacks (Graph), so it bases on the base branch with
-     no PR below it;
+   - stack: holds for every candidate (each `dependsOn` row is `integrated`); `merge.sh run`
+     refuses a PR not based on `baseBranch`;
    - checks, with `requireChecks` true: decided only by this call, once per candidate, in the
      foreground with the Bash tool timeout above its 5-minute bound (6 minutes):
      `bash "${CLAUDE_PLUGIN_ROOT}/scripts/checks-evidence.sh" <host>/<repo> <PR> <recorded head> "$PROJECT_DIR"`,
@@ -1485,10 +1494,11 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
      With `requireChecks` false the pass does not call the script, and the pin is the recorded head
      (Auto-merge, Head pin).
 
-   Launch no babysitter and run no gate from this pass.
+   Launch no babysitter, no agent but in steps 1 and 4, and run no gate in this pass.
 4. **Merged**: a candidate that merges is reconciled per `run` step 0 (Merges): its row turns
-   `integrated`, its `openPRs` entry is removed, and its `On merge` items are applied. No Rebases
-   step follows, since no PR stacks on a standalone or docs PR.
+   `integrated`, its `openPRs` entry is removed, and its `On merge` items are applied. Open PRs above
+   it get Rebases' Auto-merge caller (its rebase-agent launches and abort rules; a `(rebase)` rework
+   waits for a gate pass) and are not waited on, judged, or merged this pass.
 5. **Not qualified**: a candidate that does not qualify, or whose `merge.sh run` declines it, is
    logged and listed per Auto-merge (Decline line), and keeps the state Auto-merge gives it; with
    `questionBoard` true it becomes a handoff item only where Handoffs says so. The drive still ends
@@ -1509,7 +1519,7 @@ state lives in files, except under the pass driver below. It stops after a pass 
 `discovery.json`, the tickets, the RCAs (`reports/*-rca.md`), the stale-body files
 (`reports/pr-*-stale-body-*.md`), and `checkpoint.json` `milestone`, at a cap of
 20 passes, and logs each pass's session, cost, running cost total, context peak, and headline, then the
-loop total, to `reports/drive-<time>.md`. A pass that changes nothing while `scripts/next.sh`, run before it,
+loop total, to `reports/drive-<time>.md`, which opens with a `board:` line (the board's next question id and path when the loop started, or `none`). A pass that changes nothing while `scripts/next.sh`, run before it,
 printed `forced: yes` does not end the loop: it skipped work it could see, so the loop runs it again,
 and stops with exit 1 after a second such pass. When `scripts/next.sh` prints `pick: wait`, or
 `pick: drained` in a `--lean` loop, the loop ends before that pass and starts no session. While a
@@ -1525,7 +1535,7 @@ does not load the plugin the loop stops with exit 1 and runs no pass. When code-
 A pass loads only code-factory and Claude Code's builtin plugins: no MCP servers (claude.ai
 connectors included) and every other enabled plugin disabled; the loop logs an `issue:` line when the
 session's `init` event still lists another plugin (builtins aside) or an MCP server. The loop exports
-its context cap (`CODE_FACTORY_DRIVE_CONTEXT_CAP`, default `120000`, `0` off) and the stream path to
+its context cap (`CODE_FACTORY_DRIVE_CONTEXT_CAP`, default `400000`, `0` off) and the stream path to
 the pass, which checks them at its Context cap checkpoints. A pass that ended
 there (terminal condition **context cap**) gets a `cap:` line and counts as changed, so the next pass
 resumes it; two such passes in a row that change no state stop the loop with exit 1. A failed pass (CLI error,
@@ -1786,7 +1796,8 @@ implementer commits locally, and the rework reaches its open PR only through an 
 **Recorded PR head**: `checkpoint.json` `openPRs.<PR>.headSha` is the PR's head commit SHA, a
 string; absent means unknown. Write it each time you learn the PR head moved: after tech-lead pushes
 (new or update), after a babysitter FIXED (the new SHA it reports), and after each rebase of the
-PR's branch (Rebases: each tip `rebase.sh` prints, and each tip the rebase agent reports). When it is absent for an open PR, fill it once from
+PR's branch (Rebases: each tip `rebase.sh` prints, and each tip the rebase agent reports);
+`merge.sh refresh` (`run` step 0.5) writes it itself. When it is absent for an open PR, fill it once from
 `gh pr view <n> --json headRefOid` before step 1 decides, also for a dependency's PR whose task is
 not itself a batch candidate. Never fill it for a merged PR. The row's `branchTip` cannot stand in for
 it: simplify's new tips are recorded there before any push. Babysit's expected head SHA is this value.
@@ -1822,7 +1833,7 @@ or a later tech-lead update rewrites the body; the manager does not start one fo
 Three callers consider PRs here: Batch gate step 5 (the PRs that batch opened), babysit GREEN (a
 babysitter's GREEN verdict first re-judged by `checks-evidence.sh` with `requireChecks` true, Mode
 `babysit`, On GREEN), and
-the open-PR pass (Mode: `drive`) for open standalone and docs PRs before a drive's terminal `retro`,
+the open-PR pass (Mode: `drive`) before a drive's terminal `retro`,
 whose steps 2 to 5 Mode `merge` also runs for the PRs `next.sh` names (only with `maxMergeRisk` set;
 the pass skips the step otherwise).
 
@@ -1850,12 +1861,12 @@ Merge bottom-up. For each qualified PR, run
 `<method>` and `<admin>` being `autoMerge.method` and `autoMerge.admin`, `<pin>` the Head pin (below),
 and `<trailer>` the co-author trailer your own commit attribution gives, single-quoted with each `'`
 written as `'\''` (`''` when it gives none). The script's header defines every step: it prepares the
-commit message (`merge-message.sh prepare`), runs `gh pr ready`, then `gh pr merge` pinned to `<pin>`,
+commit message (`merge-message.sh prepare`), refuses a PR not based on `baseBranch`, runs `gh pr ready`, then `gh pr merge` pinned to `<pin>`,
 and always removes the body file; it retries nothing. Never run those steps yourself. By its exit:
 
 - 0 (`merged #<n> at <pin>`): log the merge, reconcile the row per `run` step 0 (Merges), then rebase
-  the open PRs above it (Rebases, the Auto-merge caller) and wait on the next PR's checks before
-  merging it; its pin is the `openPRs.<PR>.headSha` Rebases recorded for its rewritten branch (a tip
+  the open PRs above it (Rebases, the Auto-merge caller) and, outside the open-PR pass and Mode
+  `merge`, wait on the next PR's checks before merging it; its pin is the `openPRs.<PR>.headSha` Rebases recorded for its rewritten branch (a tip
   `rebase.sh` printed or the rebase agent reported), not the head recorded before the rebase.
 - 3 (`declined #<n> merge-failed: <detail>`): a Failed merge (below). PRs above it in the stack then
   fail the `stack` condition.
@@ -1931,19 +1942,18 @@ apply, the class is the first in this order, which follows the conditions above:
 - `checks-failed`: a check failed or is missing, a required check failed, was cancelled, or was
   skipped, `autoMerge.requiredChecks` is unreadable (the config exit 5), or the check call errored (any
   other non-zero `ci-wait.sh` or `checks-evidence.sh` exit, whatever the code);
-- `merge-failed`: `merge.sh run` exited 3 (its preparation, `gh pr ready`, or `gh pr merge` failed);
+- `merge-failed`: `merge.sh run` exited 3 (its preparation, base check, `gh pr ready`, or `gh pr merge` failed);
   the detail is what the script printed after `merge-failed: `.
 
 Repeat rule: two reasons are the same when their class is the same; a duration or bound, an exit
 code, and the detail's wording are ignored. Log a decline line for a PR only when the latest decline
 line for that PR in any run log of the project (`$PROJECT_DIR/reports/run-*.md`, read in name order)
 has a different class, or none exists; a decline line whose class cannot be read counts as a
-different class. For `stack`, `no-head`, `checks-pending`, `checks-failed`, and `merge-failed`, the
-head is ignored too, so a push alone is not a new reason. For the final classes `risk`, `gate`, and
-`stale-body`, a same-class decline given a head logs a line when the latest line carries no head or
-a head that is not the same commit (one a prefix of the other), and logs nothing when given no head
-or the same commit. A final-class decline at a new head therefore logs a new line (and, in a drive
-pass, is filed per Handoffs, skipped while an open item covers the same action). A
+different class. For `stack`, `no-head`, `checks-pending`, and `merge-failed`, the head is ignored
+too, so a push alone is not a new reason. For the final classes `risk`, `gate`, and `stale-body`,
+and for `checks-failed`, a same-class decline compares heads (`merge.sh` header, decline): one at a
+new head logs a new line (and, in a drive pass, is filed per Handoffs, skipped while an open item
+covers the same action). A
 `resolved: PR #<n> <file> (merged)` or `(closed)` line for the PR later than its latest decline line
 counts as none existing, so a PR closed and reopened logs a line on its first decline after the
 reopen even with the class unchanged. Whether a decline becomes a handoff item is decided by Handoffs
@@ -1959,7 +1969,7 @@ or your own `rebase.sh` call (Rebases) is denied, do the same for that script.
 ### Rebases
 
 When a branch under an open stack moves, including by a tech-lead update push, rebase the open PRs
-above it, bottom-up (the children), and when a merge `run` step 0.2 discovers (also one made by hand on GitHub) leaves open PRs above the merged PR; when a standalone or docs PR falls behind or conflicts with
+above it, bottom-up (the children), and when a merge `run` step 0.2 discovers (also one made by hand on GitHub) leaves open PRs above the merged PR; when a PR of any milestone with no open PR above it falls behind or conflicts with
 `baseBranch` (reconcile's Behind PRs), rebase that one PR onto it. Run the script first, in the foreground with a Bash tool timeout
 of 600000 ms (it pushes each child through `push.sh`, whose timeout is 30 s per attempt):
 
@@ -1993,7 +2003,7 @@ child, the output lines, and the exit codes. Per caller:
 - base-behind (`run` step 0.5, Behind PRs): `<parent>` is `baseBranch`, `<old tip>` is `fork`, and the
   one child is the PR's branch, in the second form above. The script resolves `fork` to the merge base
   after its own fetch and refuses, before any push, a PR not reading `DIRTY` or `BEHIND` or whose
-  graph row is not `milestone` `none` and `in_review`. `--expect` comes from the task checkout:
+  graph row is not `in_review` (its milestone is not checked). `--expect` comes from the task checkout:
   first run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" <branch>` (it creates
   the checkout when absent), with the pre-call record and own-commit check of
   `references/common.md` Checkouts when the checkout existed, so a tip a babysitter FIXED push left
@@ -2002,8 +2012,7 @@ child, the output lines, and the exit codes. Per caller:
   (`git -C <task checkout> rev-parse <branch>`) and, before any `rebase.sh` call, check the branch's
   own history in one plain Bash call (`git -C <task checkout> rev-list --merges origin/<baseBranch>..<branch>`
   prints a SHA per merge commit among the commits of `<branch>` not on `origin/<baseBranch>`). A
-  failed read logs an `issue:` line, lists the task under Needs you, and makes no call, as for a
-  failed `checkout.sh task`.
+  failed read is handled as a failed `checkout.sh task`.
   - **Merge form**, when the history holds a merge commit: make no `rebase.sh` call, since a linear
     replay drops the merge and re-raises the conflict it resolved. Launch `code-factory:rebase` in
     its base-behind merge case with `baseBranch`, the branch, and the tip just read as the expected
@@ -2021,7 +2030,7 @@ child, the output lines, and the exit codes. Per caller:
 `--merged`): run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pr.sh" base <host>/<repo> <lowest child PR> <baseBranch>`
 for the lowest child. A failed call (`failed:` line or non-zero exit) logs an `issue:` line and the
 run goes on, since the rebase does not depend on it. `--merged` accepts either base for the lowest
-child, so a child GitHub already re-pointed prints `unchanged`.
+child.
 
 Do not run the script when there are no children (an Auto-merge of a PR with nothing open above it).
 When the old tip is unknown (`headSha` absent for the moved PR on the update-push or babysitter path,
@@ -2050,7 +2059,7 @@ rebase agent only on exit 3 and in the merge form:
   - Pushed (the agent resolved a mechanical conflict and pushed with `--force-with-lease`, or merged
     the base without force in the merge form): record the
     reported tip as the PR's `headSha`, then handle it as exit 0 (re-sync the task with the pre-call
-    record and own-commit check; the row stays `in_review`, no gate re-run, no babysitting start).
+    record and own-commit check).
   - Aborted (a semantic or uncertain conflict, nothing pushed for the PR): append a `(rebase)` Rework
     (Rework in place step 1) and set the row to `rework` with `reworkCount` unchanged, for a Docs
     ticket as for any other row, and launch no agent here. The agent the Gate order `ready, rework`
@@ -2095,15 +2104,14 @@ its own. Pass the agent the parent branch, the old tip, the merged branch on the
 the children, with the script's output when it ran. Record each tip the agent reports as its PR's
 `headSha`. A stack child with an open PR the rebase agent aborted goes to the human, or to a
 `(rebase)` rework only when the fix is a new commit on top of `origin/<branch>` (Rework in place). A
-standalone or docs PR it aborted on a base-behind conflict goes to a `(rebase)` rework whose fix is a
+PR of any milestone it aborted on a base-behind conflict goes to a `(rebase)` rework whose fix is a
 merge of `origin/<baseBranch>` into the branch (the base-behind exit 3 bullet).
 
 **Babysitting step**: the tech-lead update push, babysitter FIXED, and `direct` callers end the
 Rebases step with one call, after its last record of tips (the script's `pushed` lines on every exit,
 then the tips the rebase agent reports when one was launched). The Auto-merge caller makes no call,
-since its exit 0 bullet already waits on the next PR's checks; the reconcile caller is a `direct`
-call, since the children's pushed heads need a wait nothing else starts; nor does base-behind, whose
-`milestone=none` row the open-PR pass re-checks.
+since its exit 0 bullet waits on the next PR's checks or leaves it to a later pass; nor does base-behind, whose
+PR the open-PR pass re-checks.
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/babysit-start.sh" "$PROJECT_DIR" <caller> [--in-flight <PR>]... <branch>=<sha>...
@@ -2116,22 +2124,20 @@ recorded for it:
   passed. Always called, even when no child was recorded, since the pushed PRs still need their walk.
 - `fixed`: the FIXED PR at its FIXED SHA, then the children passed. Always called, as for
   `update-push`.
-- `direct`: the children passed (the reconcile caller included). Called only when at least one child was recorded; when none was, the
+- `direct`: the children passed. Called only when at least one child was recorded; when none was, the
   stack's lowest child was not rebased, it is with the human, and nothing starts.
 
 The children passed are each child whose new tip this run recorded, bottom-up, up to the first child
 that was not rebased (one the script left unprocessed, or the agent aborted or reported no tip for);
 no child above that one is passed. `rebase.sh` and the rebase agent both go bottom-up and stop at the
-first failure, so the children passed are an unbroken run from the bottom of the children.
+first failure.
 
 `--in-flight`, with `direct` only: each PR of the same stack (the moved branch, a PR below it, or a
 rebased child) whose babysitting started in this session and whose walk has not ended, the same
 notion as open-PR pass step 2 and `run` step 0.5. Such a walk reaches the children: the top child is
 the top of the stack (`rebase.sh`'s stack check refuses an open PR based on it), so the walk has not
 moved past them; outside a drive pass its wait is `ci-wait.sh` on the PR, which Auto-merge counts as
-judging the PR's current head; and each GREEN merges only through Auto-merge, pinned to the recorded
-`headSha`, a babysitter GREEN only after its own `checks-evidence.sh` call with `requireChecks` true
-(Mode `babysit`, On GREEN). A drive pass has no walk in flight during a `direct` Rebases run, so it passes none.
+judging the PR's current head; and each GREEN merges only through Auto-merge, as the exit 0 bullet below says. A drive pass has no walk in flight during a `direct` Rebases run, so it passes none.
 
 By exit:
 
@@ -2148,8 +2154,7 @@ By exit:
   the PRs above it for this pass.
 - a permission denial of the call: handle it per Plugin script calls, Denied call (the handoff names
   `allow.sh` when the rule is absent), log an `issue:`, and start nothing; for `fixed`, end
-  babysitting as for exit 1. Every denial is a start the walk needed, since only the callers whose
-  start the script decides make the call.
+  babysitting as for exit 1.
 
 ## Mode: `babysit <PR>`
 
@@ -2220,6 +2225,11 @@ When the wait exits:
     tech-lead update push (Batch gate); babysitting restarts from that push, on the pushed head, as
     Batch gate step 4 starts it (through the Rebases babysitting step when the push runs Rebases).
   - ESCALATE otherwise: stop and surface it to the user.
+  - No verdict word (the babysitter's step-1 stop: PR not `OPEN`, no longer a draft, or head moved):
+    ends babysitting of that PR for this pass. Record no GREEN, restart no wait, launch no further
+    babysitter, and do not merge, un-draft, or rework it. Log `#<PR> babysit: <the report's text>`,
+    keep `openPRs.<PR>.headSha` as is, add no handoff item and no `issue:`, and move to the next PR up
+    the stack.
 
 On GREEN, with `autoMerge.maxMergeRisk` set, merge the PR, pinned per Auto-merge (Head pin), if it
 qualifies under Auto-merge, or log its decline per Auto-merge (Decline line) if it does not or

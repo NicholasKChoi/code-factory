@@ -81,7 +81,7 @@ flowchart TD
     RETRO["retro<br/>mine, discuss, apply"]
   end
   subgraph phone["You, on Discord"]
-    SLASH["/bug /chore /docs<br/>/drive /status"]
+    SLASH["/bug /chore /docs /feature<br/>/drive /status"]
     BOARD["board question<br/>tap an option or reply"]
     HAND["handoff item<br/>run a command at a terminal"]
   end
@@ -144,11 +144,11 @@ Paths are from the plugin root. A command or pipeline file is followed by the ag
 | `DISC` | `pipelines/discovery.md`, `agents/discovery.md` | `discovery.sh` (`due`, `base`, `record`, `uncovered`) |
 | `TRI` | `commands/manage.md` (Backlog intake, Triage) | none |
 | `SA` | `pipelines/standalone.md` and `pipelines/docs.md`: `agents/ticket.md` writes the ticket; the manager then runs `ticket-deps.py`, which adds to its `Depends on` every row not `integrated`, `superseded`, or `discarded` (ticket Scope, or the open PR's files) that shares a file with it, except `REPO.md` `hubFiles`, whose conflicts are left to the rebase agent; the row's `dependsOn` is that field | `ticket-lint.py`, `ticket-deps.py`, `checkout.sh`, `gh pr view` (read-only) |
-| `DBG` | `pipelines/debug.md`, `agents/debugger.md` | `checkout.sh`, `push.sh` |
+| `DBG` | `pipelines/debug.md`, `agents/debugger.md` | `checkout.sh`, `push.sh`, `link.py` |
 | `MS` | `pipelines/milestone.md`: `agents/designer.md`, `agents/planner.md`, `agents/ticket.md` | `ticket-lint.py`, `checkout.sh` |
 | `GATES` | `agents/spec-gate.md`, `agents/implementer.md` (`agents/docs.md` for a Docs ticket), `agents/review.md`, `agents/acceptance-test.md` | `checkout.sh`, `ticket-lint.py` and `code-repo.sh` (spec-gate), `tree-record.sh` (implementer and acceptance-test: prints the work tree's uncommitted status and a content hash, taken before and after a mutation check so the two compare), `mutation-items.sh` (implementer and review: prints an `at <sha> <hash>` line (the hash covers the final state of the test files that differ from the base, so a record is stale when it differs), then one `file:line kind text` line per test, table row, or assertion a work tree adds or changes against a base, which the implementer's mutation record matches row for row), `verdict.py` (each gate agent's check of its report's verdict block before it returns), `run.sh` and `serve.sh` (below) |
 | `BATCH` | the `/simplify` skill, `agents/suite.md`, `agents/tech-lead.md` (`commands/manage.md`, Batch gate) | `batch-risk.sh`, `simplify-proof.sh`, `checkout.sh`, `graph.sh`, `verdict.py` (suite's and tech-lead's verdict block check) |
-| `PR` | `agents/tech-lead.md` opens the PRs; `agents/babysitter.md`, `commands/manage.md` (Rebases, for a stack, a standalone PR that fell behind the base, an Auto-merge, and a merge made outside the manager that reconcile discovers; Auto-merge), and `agents/rebase.md` (when `rebase.sh` stops on a stack conflict or base mismatch, for a standalone or docs PR's base-behind conflict it resolves when mechanical, and for footer bookkeeping after a merge; a branch that holds a merge of the base is kept current by merging the base in with a plain push, never by `rebase.sh`; a base-behind conflict it aborts goes to an implementer, or for a docs ticket the docs agent, `(rebase)` rework that merges the base into the branch; the base re-point is a `pr.sh base` call) keep them green, rebased, and merged | `pr.sh` (opens draft PRs and refuses a standalone PR stacked on another task's branch, writes bodies, repairs the stack footer below the marker with `footer`, and re-points a PR's base with `base`), `push.sh`, `rebase.sh`, `babysit-start.sh` (decides the babysitting start after a Rebases run), `ci-wait.sh`, `checks-evidence.sh`, `required-checks.sh` (reads `autoMerge.requiredChecks` for both), `merge.sh` (which runs `merge-message.sh`), `stale-body.sh`, `pull-main.sh` |
+| `PR` | `agents/tech-lead.md` opens the PRs; `agents/babysitter.md`, `commands/manage.md` (Rebases, for a stack, a PR of any milestone that fell behind the base, an Auto-merge, and a merge made outside the manager that reconcile discovers; Auto-merge), and `agents/rebase.md` (when `rebase.sh` stops on a stack conflict or base mismatch, for a base-behind conflict of a PR of any milestone it resolves when mechanical, and for footer bookkeeping after a merge; a branch that holds a merge of the base is kept current by merging the base in with a plain push, never by `rebase.sh`; a base-behind conflict it aborts goes to an implementer, or for a docs ticket the docs agent, `(rebase)` rework that merges the base into the branch; the base re-point is a `pr.sh base` call) keep them green, rebased, and merged | `pr.sh` (opens draft PRs and refuses a standalone PR stacked on another task's branch, writes bodies, repairs the stack footer below the marker with `footer`, and re-points a PR's base with `base`), `push.sh`, `rebase.sh`, `babysit-start.sh` (decides the babysitting start after a Rebases run), `ci-wait.sh`, `checks-evidence.sh`, `required-checks.sh` (reads `autoMerge.requiredChecks` for both), `merge.sh` (which runs `merge-message.sh`, and with `refresh` merges the base into a checks-failed standalone PR's branch through GitHub's update-branch so it gets a new head), `stale-body.sh`, `pull-main.sh` |
 
 Every script is `scripts/<name>` (`.sh` unless named `.py`). The manager also calls `fold-knowledge.sh`
 for a state dir that still holds per-project knowledge files, and `lock.sh` runs under every manager
@@ -160,16 +160,16 @@ suite gates call it instead of chaining setup themselves. `serve.sh` starts, che
 server for review's UI inspection (`agents/review.md`). The research agent, which drafts items for
 every box that asks the owner, calls `decided.sh <PROJECT_DIR> <id>...`: it prints the project's
 `PROJECT.md` Decisions, the `## Defaults` of the ticket's or milestone's design, and answered board
-items that block those ids, and the agent picks up to 3 for the item.
+items that block those ids, and the agent picks up to 3 for the item. It also calls `link.py` (`pr`, `preview`, `code`, `state`) to build the links its drafted item carries; the debugger calls `link.py state` for its repro item, and the manager calls it for the research report at filing and for a handoff's PR and ticket.
 
 The bot's modules, all under `bot/`:
 
 | Module | Role |
 |--------|------|
-| `run.py` | the entry point `question-bot.sh` runs: serves every registered board, starts drive loops, and keeps the `bot.alive` heartbeat |
+| `run.py` | the entry point `question-bot.sh` runs: serves every registered board, starts drive loops, keeps the `bot.alive` heartbeat, and sweeps each project's drive logs to post a drive's end to the owner |
 | `board.py` | reads and edits a project's `QUESTIONS.md`; the manager uses it as a command too |
 | `sync.py` | keeps a board and a chat transport in step: posts items, closes threads, turns replies into answers |
-| `discord_transport.py` | the Discord side: one thread per board item in one channel, and the router from a message to its board |
+| `discord_transport.py` | the Discord side: one thread per board item in one channel, a channel message for a drive's end, and the router from a message to its board |
 | `slash.py` | the owner-only slash commands, each a call to `scripts/control.py` |
 | `intake.py` | files owner-reported work into `BACKLOG.md`, and names the per-user state paths of a drive request and the heartbeat |
 | `fake.py` | a terminal stand-in for Discord, to try the bot without a server |
@@ -245,7 +245,8 @@ flowchart LR
   script, and a model is called only when a check fails. A `lean` pass (see Answering questions from
   Discord, below) works only on `low` risk tickets and only on steps whose resolved model is sonnet or
   haiku; it never lowers a model, and the rest waits for a full pass.
-- **Learning.** `/code-factory:manage retro` mines rework, PR comments, and escalations, finds the gate
+- **Learning.** `/code-factory:manage retro` covers every ticket worked since the last completed
+  retro: it mines their rework, PR comments, and escalations, counts the clean passes, finds the gate
   each failure slipped past, and proposes edits to the right layer. Engine-level proposals become
   issues on this repo.
 
@@ -296,10 +297,10 @@ first, except in a drive loop, which runs them once at its start and whose passe
 | suite | full CI-parity unit suite |
 | tech-lead | human-review decision; opens stacked draft PRs, or pushes a reworked branch to its open PR |
 | babysitter | classifies a red CI run: rerun a flake, push a mechanical fix, or escalate (off with `babysit: false`; Auto-merge with `requireChecks` still waits on CI). The wait passes on the checks that exist; only a name in `autoMerge.requiredChecks` must also be present, so a head missing a required check does not qualify. A babysitter GREEN does not stand in for a required check that was skipped or failed: with `requireChecks` true, the manager re-judges the head with `checks-evidence.sh` before merging |
-| rebase | finishes a stack rebase that `scripts/rebase.sh` stopped (a conflict or a base mismatch) or could not run, resolves a mechanical base-behind conflict of a standalone or docs PR (and merges the base into a branch that already holds such a merge), and repairs PR bases, footers, or native stack links |
+| rebase | finishes a stack rebase that `scripts/rebase.sh` stopped (a conflict or a base mismatch) or could not run, resolves a mechanical base-behind conflict of a PR of any milestone (and merges the base into a branch that already holds such a merge), and repairs PR bases, footers, or native stack links |
 | retro | history mining and improvement proposals |
 | discovery | one scheduled scanner (docs, standalone, or milestone) proposing backlog items with evidence |
-| research | options and a recommendation for one owner question, at the `REPO.md` `questionResearch` depth; a drafted board item also carries up to 3 `Decided so far` lines, the owner's earlier decisions on the same ticket or milestone, picked from the output of `decided.sh` |
+| research | options and a recommendation for one owner question, at the `REPO.md` `questionResearch` depth; a drafted board item also carries tappable links (PR, preview, code lines, ticket or design) and up to 3 `Decided so far` lines, the owner's earlier decisions on the same ticket or milestone, picked from the output of `decided.sh` |
 | debugger | one pass of `debug` on a bug with an unknown cause: hypotheses, failing tests, diagnostic `debug/<id>` preview branches, owner repro steps via the board |
 
 ### Manager locks and the footer label
@@ -322,10 +323,16 @@ with `--force`.
 The plugin's hook (`hooks/register.ts`) adds a label to the prompt footer's mode list. It appears only
 in a repo that has a code-factory state dir, including one that `/code-factory:init` creates in the
 middle of a session. It reads `◆ factory:` followed by each running manager's slug, mode, phase, and
-age, for this repo only. With no manager of this repo running it reads `◇ factory: idle` while the
-question bot process runs, and `◇ factory: disconnected` while none does (`question-bot.sh status`
-says `not running`), so nothing answers board questions or starts drives. It polls, so it
-follows changes without a command.
+age, for this repo only; a held lock takes precedence over everything below. With no manager of this
+repo running it asks `scripts/drive-end.py footer` and shows what it prints: `◇ factory:` followed
+by `<project> drive stopped` for each project whose newest drive log ended on a stop or the pass
+cap, or was interrupted, and then `<n> open` for the open board items across all projects (queued
+and answered items do not count). When nothing is stopped and no item is open it reads
+`◇ factory: idle` while the question bot process runs, and `◇ factory: disconnected` while none does
+(`question-bot.sh status` says `not running`), so nothing answers board questions or starts
+drives; with the bot down and something waiting, the label reads `◇ factory: disconnected ·`
+followed by the same parts. When `drive-end.py` fails or is slow, the label is `idle` or
+`disconnected` as if nothing waited. It polls, so it follows changes without a command.
 
 The same hook renews this session's manager locks and ends them when the session ends. When the
 plugin's hooks are not loaded, locks lapse after their lease and `lock.sh` warns.
@@ -338,7 +345,7 @@ answer typed in the terminal, or written into `QUESTIONS.md` by hand, counts too
 in the item's thread and archives the thread, so your phone stops showing it as open. Tap an option or
 reply in the thread; the next manager pass applies the answer. An item carries up to 3
 `Decided so far` lines: what you already decided about the same ticket or milestone, so you are not
-asked to settle it twice or against yourself.
+asked to settle it twice or against yourself. An item can also carry up to 5 tappable links (the pull request, its preview, code lines, the ticket or report it concerns); the research report's link is usually absent, because the manager files the item before the state is pushed and does not add the link later.
 
 `maxOpenQuestions` in `PROJECT.md` (default 5) caps how many items are open at once. Past it,
 `board.py` stores a new question as queued and the bot posts it only when you answer or the manager
@@ -347,12 +354,27 @@ their questions to the free slots: triage files only that many, discovery return
 items that need a question, and each milestone stage keeps its owner decisions within them, settling
 the rest as stated defaults or proposing a smaller milestone.
 
+The bot also tells you when a drive needs you. It reads each project's drive logs every few seconds
+and posts one message in the channel, mentioning you, when a drive stopped (for any reason but
+yielding to an interactive session), was interrupted (no `ended` line more than two minutes after its
+last write, and no drive holds the project's lock), paused for the usage limit (one message per pause),
+or ended with items waiting on you. The message lists the board items filed since the drive started
+and any open handoff, each with its thread link. It stays silent when a drive yields to an interactive
+session, ends other than at a stop or cap with nothing new on the board, or is still running other
+than at a usage-limit pause, and for drive logs last written before the bot started. A drive log
+followed by a newer drive's log is not posted as paused or interrupted while that newer drive runs, and once the bot has read
+it in that time with the newer log present, it is never posted as interrupted. Each change is posted
+once; the bot records what it posted in `drive-notices.json` in its state dir, so a restart does not
+repeat it.
+
 `designQuestions: chat` in `PROJECT.md` (default `board`) keeps a milestone's design conversation
 in the terminal: stages `0 criteria` through `2b design questions` (criteria, design, design
 approval, plan) ask with polls in an interactive `manage <slug> milestone <id>` (the slug may be left
 out when the repo has one project), and a drive stops before them with a handoff naming the command
 with its slug. To answer the polls from a phone, see Running the design conversation from your phone
-below. In those stages the session writes the design itself,
+below. While that handoff is open, a drive loop treats the milestone as waiting on you: other work is
+picked first, and when nothing else can move the loop ends on `pick: wait`. In those stages the
+session writes the design itself,
 asking as questions come up, instead of launching the designer agent; the planner is still an agent. Ticket questions (stage 4) and everything else still go to
 the board.
 
@@ -438,8 +460,8 @@ the board.
    `run` starts it again, and it catches up on replies sent meanwhile.
 
 To file work or start a drive from your phone, use the slash commands in the server, with a
-`project` when the bot serves more than one. `/bug`, `/chore`, or `/docs` with a one-line summary
-adds a tagged `BACKLOG.md` item (`(standalone bug)`, `(standalone chore)`, `(docs)`), and with
+`project` when the bot serves more than one. `/bug`, `/chore`, `/docs`, or `/feature` with a one-line summary
+adds a tagged `BACKLOG.md` item (`(standalone bug)`, `(standalone chore)`, `(docs)`, `(milestone)`), and with
 `driveOnAnswer` also leaves a drive request. `/drive` leaves a drive request whatever
 `driveOnAnswer` says; it is refused while an interactive manager holds the project, and when a
 drive loop already runs, that loop takes one more pass. The bot picks up a drive request within
@@ -452,7 +474,7 @@ drive. Every command runs `scripts/control.py` and posts its reply in the channe
 `DISCORD_OWNER_ID` can use them. A bot installed before these commands existed needs reinstalling
 with `applications.commands`.
 
-From a terminal session, `/code-factory:file [<slug>] <bug|chore|docs> <summary>` adds the same tagged
+From a terminal session, `/code-factory:file [<slug>] <bug|chore|docs|feature> <summary>` adds the same tagged
 `BACKLOG.md` item, and `/code-factory:drive [<slug>]` asks for a drive. Both run `scripts/control.py`
 and commit nothing. `drive` is refused while an interactive manager holds the project. A drive request
 needs the question bot, which reads it and starts the drive. When no bot serves the project yet, the
@@ -483,17 +505,19 @@ runs passes until one changes nothing (manage.md, Fresh-session loop): fresh hea
 once` sessions, or the pass driver below for `run` picks under `passDriver: script`. Each pass session, and each agent session the driver starts, loads only
 code-factory and Claude Code's builtin plugins: no MCP servers or claude.ai connectors, and every other
 plugin disabled for that session. A session pass also stops at a context
-cap, `120000` tokens by default (`CODE_FACTORY_DRIVE_CONTEXT_CAP`, `0` turns it off): before each
+cap, `400000` tokens by default (`CODE_FACTORY_DRIVE_CONTEXT_CAP`, `0` turns it off): before each
 new unit of work it checks its context, and once over the cap it ends cleanly at that checkpoint and
 the next pass resumes from the files. A launch hook backs those checkpoints: it denies the launch of
 an agent that starts a new unit of work (implementer, review, and the like) while the context is over
 the cap. Such a pass counts as changed, and two in a row that change
-nothing stop the loop. When `scripts/next.sh` prints `pick: wait` (only your answers
-can move the project), or `pick: drained` in a `--lean` loop, the loop ends before the pass and
-starts no claude session, so an idle start costs nothing. An open standalone or docs PR whose
-auto-merge decline a retry can change (checks still pending, a failed merge, an unmerged PR below,
-or a risk, gate, or stale-body decline after a new push) makes it print `pick: merge` instead, and
-that pass retries the merge before it goes on. Before its first pass the loop runs any
+nothing stop the loop. When `scripts/next.sh` prints `pick: wait` (only your answers, or
+the interactive session a design handoff asks for, can move the project), or `pick: drained` in a `--lean` loop, the loop ends before the pass and
+starts no claude session, so an idle start costs nothing. An open PR, of any milestone and with
+every PR below it merged, whose auto-merge decline a retry can change (checks still pending, a failed merge, an unmerged PR below,
+or a risk, gate, stale-body, or checks-failed decline after a new push) makes it print `pick: merge`
+instead, and that pass retries the merge before it goes on. A standalone PR declined for failed
+checks whose base has moved since is first brought up to date with the base (`merge.sh refresh`),
+so it has a new head for CI to run on. Before its first pass the loop runs any
 due discovery scanners once, in one `manage discover` session; a loop of another project of the
 same repo that already holds the repo's discovery lock makes it skip them. The loop also ends before its next pass when an interactive session is waiting for
 the manager lock (`lock.sh acquire --wait`). It then releases its locks and leaves a drive request,
@@ -505,10 +529,10 @@ board. When the last milestone has closed and its retro is recorded (`retro-gath
 longer prints `retro: yes`: the recorded `retro.sha` covers every integration of the milestone), a
 `(milestone)` backlog item starts the next one: the pass writes its `MILESTONES.md` section and files its exit criteria for your
 confirmation. It stops when
-a milestone closes (retro), after merging the open standalone and docs PRs that qualify for
-auto-merge; before that, a `merge` pick retries such PRs whenever their decline can change. It loads the plugin it ships in with `--plugin-dir` when code-factory
+a milestone closes (retro), after merging the open PRs that qualify for auto-merge (a PR above
+one merged in that pass waits for a later pass); before that, a `merge` pick retries such PRs whenever their decline can change. It loads the plugin it ships in with `--plugin-dir` when code-factory
 is not installed, so no wrapper is needed. A failed pass stops the loop and is logged in
-`reports/drive-<time>.md`, which records each pass's cost, its context peak, and a `cap:` line for a
+`reports/drive-<time>.md`, which opens with a `board:` line (the board's next question id and path when the loop started, or `none`) and records each pass's cost, its context peak, and a `cap:` line for a
 pass that ended at the cap, then the loop total; a driver pass adds an `agent:` line per agent
 session before its pass line. A pass runs its agents
 in the foreground, and its session denies an agent launch that is not explicitly foreground; a pass that still ends with an agent running in the background (which `claude -p`
@@ -580,6 +604,26 @@ question bot starts the stopped drive again once you release the lock.
 claude plugin validate .
 claude --plugin-dir . plugin details code-factory
 python3 -m unittest discover -s bot/tests   # Discord tests run when discord.py is installed
+python3 -m unittest discover -s tests/acceptance   # next.py property tests run when
+                                                   # tests/acceptance/requirements.txt is installed
 ```
 
 Load a working copy into a session with `claude --plugin-dir ~/code-factory`.
+
+### Load budget
+
+Every manager pass reads `commands/manage.md` in full, so its size is a fixed cost of each pass.
+`tests/acceptance/test_load_budget.py` caps it: `LoadBudgetTest.test_manage_md_is_within_its_limit`
+calls `budget_failure(path, limit)` on the file with `MANAGE_LIMIT`. The check counts bytes, not
+characters, and a file exactly at the limit passes. Over it, the test fails with a message naming the
+file, its size, and the limit. Read the file's size the same way with `wc -c commands/manage.md`.
+
+`MANAGE_LIMIT` is a round figure above the file's size, not its exact size, so ordinary edits fit under
+it. A change keeps `commands/manage.md` at or under `MANAGE_LIMIT` and does not edit it. Only a split or
+trim ticket changes the constant, lowering it to a round figure that again leaves headroom. Raising it
+is an owner decision.
+
+When a change puts the file over, trim redundancy only: a sentence that restates a rule given elsewhere
+in the file, a duplicated example, filler. Never cut a rule, an exception, or a pointer to one that no
+other agent, pipeline, or reference file also states. When redundancy cannot reach the limit, move or
+split the content in a design change instead of raising the limit.

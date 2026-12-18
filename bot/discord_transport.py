@@ -1,4 +1,5 @@
-"""Discord side of the question bot: one thread per board item in one channel.
+"""Discord side of the question bot: one thread per board item in one channel, and channel messages
+(post_message) for notices that belong to no item, such as a drive's end.
 
 DiscordTransport implements sync.Transport for one board. Several boards can share a channel and a
 client; Router sends each owner message or button press to the board that owns its thread.
@@ -28,18 +29,35 @@ async def answer_from(msg, thread, owner):
     return Answer(thread, text.strip(), str(msg.author.id), files=files)
 
 
+CUT_MARKER = "… (cut; see research)"
+
+
 def render(item, label):
-    lines = [f"**{label} {item.id}: {item.question}**"]
+    head = [f"**{label} {item.id}: {item.question}**"]
     for key in ("blocks", "recommendation", "research"):
         if item.fields.get(key):
-            lines.append(f"{key}: {item.fields[key]}")
-    if body := item.body.strip():
-        lines += ["", body]
-    if opts := options(item):
-        lines += ["", *(f"{k}) {v}" for k, v in opts)]
-    lines += ["", "Tap an option or reply in this thread."]
-    text = "\n".join(lines)
-    return text if len(text) <= TEXT_MAX else text[:TEXT_MAX - 1] + "…"
+            head.append(f"{key}: {item.fields[key]}")
+    urls = item.fields.get("links", "").split()
+    body = item.body.strip().splitlines()
+    tail = ["", *(f"{k}) {v}" for k, v in options(item))] if options(item) else []
+    tail += ["", "Tap an option or reply in this thread."]
+
+    def build(n_body, n_urls):
+        lines = head + (["links:", *urls[:n_urls]] if n_urls else [])
+        if n_body == len(body):
+            lines += ["", *body] if body else []
+        else:
+            lines += ["", *body[:n_body], CUT_MARKER]
+        return "\n".join(lines + tail)
+
+    # Shed whole body lines first, then whole links; a header, option, or footer line is never cut.
+    for n_body in range(len(body), -1, -1):
+        if len(text := build(n_body, len(urls))) <= TEXT_MAX:
+            return text
+    for n_urls in range(len(urls) - 1, -1, -1):
+        if len(text := build(0, n_urls)) <= TEXT_MAX:
+            return text
+    return text
 
 
 def buttons(item):
@@ -58,6 +76,10 @@ class DiscordTransport:
         self.channel_id = int(channel_id)
         self.label = label  # prefixes each question id, so boards sharing a channel stay apart
         self.owner = int(owner)
+        self.mention = f"<@{self.owner}> "
+
+    def owner_only(self):
+        return discord.AllowedMentions(everyone=False, roles=False, users=[discord.Object(id=self.owner)])
 
     async def channel(self, cid):
         return self.client.get_channel(int(cid)) or await self.client.fetch_channel(int(cid))
@@ -83,10 +105,17 @@ class DiscordTransport:
     async def ask(self, thread, item):
         # A new thread notifies nobody: only its members hear of its messages. Mentioning the owner
         # adds them to the thread and pings them, whatever their channel notification settings.
-        await thread.send(f"<@{self.owner}> " + render(item, self.label),
-                          view=buttons(item) if options(item) else None,
-                          allowed_mentions=discord.AllowedMentions(
-                              everyone=False, roles=False, users=[discord.Object(id=self.owner)]))
+        await thread.send(self.mention + render(item, self.label),
+                          view=buttons(item) if options(item) else None, allowed_mentions=self.owner_only())
+
+    async def post_message(self, text):
+        """Sends text to the channel the threads live in, pinging only the owner."""
+        await (await self.channel(self.channel_id)).send(self.mention + text,
+                                                         allowed_mentions=self.owner_only())
+
+    async def thread_url(self, thread):
+        parent = await self.channel(self.channel_id)
+        return f"https://discord.com/channels/{parent.guild.id}/{thread}"
 
     async def reply(self, thread, text):
         await (await self.channel(thread)).send(text)

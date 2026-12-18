@@ -123,7 +123,8 @@ Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id
   and the duration") and leaves the wording to the implementer.
 - Criteria describe behavior, not today's code. Current function, file, and variable names belong in
   Scope as pointers to where to look; a criterion that quotes one breaks when a sibling ticket renames
-  it.
+  it. A criterion never asserts how code is organized (a helper is shared, a module imports or avoids
+  another); that goes in Scope, and the criterion states what a test observes because of it.
 - Criteria hold whatever merges first. Each states a rule or a property, never a number or list that
   goes stale when a sibling ticket lands or the code is tuned:
   - Code the change removes is proven gone by a test or the typecheck, never a search: a test

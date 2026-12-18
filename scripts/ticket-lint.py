@@ -41,6 +41,11 @@ code at <ref> (e.g. origin/main) in the git repo <code repo>:
                  a source file (a list, a table, a set) is runnable: a test that loads it proves it,
                  and a criterion that claims such a set is complete ("covers every X") has Scope
                  fix the set's size and boundary cases so a test can assert them.
+  structure-claim  warning: an acceptance criterion asserts how code is organized ("is shared with",
+                 "not shared", "shares the same helper with", "imports no", "does not import",
+                 "never imports", "through a private helper"); no test input tells two structures
+                 apart, so Scope keeps the structure and the criterion states what a test observes.
+                 "shares a file with" describes data and does not match.
   open-question  warning: Open questions is not `none`; confirm none decides main-path behavior.
   docs           error (Type: Bug): a backticked token on the Context's `Docs:` line that names a file
                  is not at <ref>; headings, tokens with spaces, and extension-less tokens are skipped.
@@ -76,6 +81,16 @@ TYPES = {"Feature", "Bug", "Chore", "Docs"}
 LEGACY_TYPES = {"Task", "Sub-task"}
 LEGACY_MILESTONE = "Milestone / criteria"
 
+CODE_NOUN = r"(helper|function|logic|code|implementation|module|routine)s?"
+STRUCTURE_CLAIMS = [re.compile(p, re.I) for p in (
+    r"\b(is|are)\s+(not\s+)?shared\s+(with|between)\b",
+    r"\bnot\s+shared\b",
+    r"\bshares\s+the\s+(\w+\s+){0,2}" + CODE_NOUN + r"\s+(with|of)\b",
+    r"\bimports\s+no\b",
+    r"\b(does\s+not|doesn't|do\s+not|don't)\s+import\b",
+    r"\bnever\s+imports\b",
+    r"\bthrough\s+a\s+(private|shared)\s+helper\b",
+)]
 FIELD_RE = re.compile(r"^- \*\*(.+?)\*\*:\s*(.*)$")
 REWORK_RE = re.compile(r"^## Rework (\d+) - (\d{4}-\d{2}-\d{2}) \(([^,()]+)(, text)?\)$")
 RESPEC_RE = re.compile(r"^## Re-spec (\d+) - (\d{4}-\d{2}-\d{2})$")
@@ -373,6 +388,11 @@ def spec_checks(path, lines, fields, rep, graph, spec):
                 "loads it, and a criterion claiming such a set is complete (\"covers every X\") has "
                 "Scope fix the set's size and boundary cases so a test can assert them",
                 warn=True)
+        if any(r.search(l) for r in STRUCTURE_CLAIMS):
+            rep(path, n, "structure-claim", "criterion describes how code is organized, which no test "
+                "input can tell apart; keep the structure in Scope and state what a test observes "
+                "(outputs that agree on a table of inputs; a module that loads with a forbidden import "
+                "made to throw)", warn=True)
     first, oq = section(lines, "Open questions")
     if first is not None and "\n".join(oq).strip().lower() not in ("none", "none."):
         rep(path, first - 1, "open-question", "Open questions is not none; confirm none decides "
