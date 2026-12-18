@@ -68,57 +68,75 @@ in a drive) when a required one is left pending.
 
 ### Flow
 
-Boxes in orange need you at a terminal; blue ones reach you on Discord; the rest run headless, in
-the passes `scripts/drive-loop.sh` starts: fresh `claude -p` sessions, or, for a `run` pick under
-`passDriver: script`, the pass driver `scripts/run-pass.py` (Answering questions from Discord).
+Every piece of work follows one path: it lands in `BACKLOG.md`, triage routes it to a pipeline, the
+pipeline makes tickets, each ticket clears the gates, and the batch becomes stacked draft PRs. The
+diamonds are the points where that path branches. Boxes in orange need you at a terminal; blue ones
+reach you on Discord; the rest run headless.
 
 ```mermaid
 flowchart TD
-  subgraph term["You, at a terminal"]
-    INIT["/code-factory:init<br/>REPO.md, first docs and standalone discovery"]
-    NEW["manage NEW-SLUG<br/>interview, scaffold, first milestone discovery"]
-    UP["/code-factory:upgrade"]
-    RETRO["retro<br/>mine, discuss, apply"]
-  end
-  subgraph phone["You, on Discord"]
-    SLASH["/bug /chore /docs /feature<br/>/drive /status"]
-    BOARD["board question<br/>tap an option or reply"]
-    HAND["handoff item<br/>run a command at a terminal"]
-  end
-  CRON["bot: at boot"]
-  SLASH --> BL[(BACKLOG.md)]
-  BOARD -- answer --> LOOP
-  SLASH --> LOOP
-  CRON --> LOOP["drive-loop.sh"]
-  LOOP --> NEXT{"next: the next stage<br/>of any pipeline"}
-  NEXT --> DISC["discover<br/>docs, standalone, milestone"]
-  LOOP -- "at loop start, when due" --> DISC
-  INIT --> BL
-  DISC --> BL
-  BL --> TRI{"triage"}
-  TRI -- "confident: discovery.autoFile,<br/>or triage.auto" --> TAG["tagged item"]
-  TRI -- "otherwise" --> BOARD
+  INIT["/code-factory:init"] --> BL
+  SLASH["/bug /chore /docs /feature"] --> BL
+  DISC["discover<br/>docs, standalone, milestone"] --> BL
+  BL[(BACKLOG.md)] --> TRI{"① triage<br/>is the route clear?"}
+  TRI -- yes --> TAG{"② which pipeline?"}
+  TRI -- no --> BOARD["board question"]
   BOARD -- answer --> TAG
-  TAG --> SA["standalone or docs<br/>ticket"]
-  TAG --> DBG["debug<br/>RCA passes, repro on the board"]
-  TAG --> MS["milestone<br/>criteria, design, plan, tickets"]
-  NEW --> MS
+  TAG -- "standalone, docs" --> SA["ticket"]
+  TAG -- debug --> DBG["debug<br/>find the cause"]
+  TAG -- milestone --> MS["milestone<br/>criteria, design, plan, tickets"]
+  NEW["manage NEW-SLUG"] --> MS
   DBG -- "cause confirmed" --> SA
-  MS -. "owner decisions" .-> BOARD
-  SA --> GATES["spec-gate, implementer or docs,<br/>review, acceptance-test"]
+  SA --> GATES{"③ task gates<br/>spec-gate, implementer or docs,<br/>review, acceptance-test"}
   MS --> GATES
-  GATES --> BATCH["simplify, suite, tech-lead"]
-  BATCH --> PR["stacked draft PRs<br/>CI babysit, auto-merge"]
-  BATCH -. "needs human review" .-> BOARD
-  PR -- "milestone closed" --> HAND
-  NEXT -. "terminal stage, required upgrade<br/>not run unattended, escalation" .-> HAND
-  HAND --> RETRO
-  HAND --> UP
+  GATES -- "fail: back a step" --> GATES
+  GATES -- pass --> BATCH{"④ batch gate<br/>simplify, suite, tech-lead"}
+  BATCH -- "needs a human" --> STOP["board item<br/>you review first"]
+  BATCH -- "no blockers" --> PR["stacked draft PRs<br/>CI babysit, auto-merge"]
+  PR -- "milestone closed" --> HAND["handoff item"]
+  HAND --> RETRO["retro<br/>mine, discuss, apply"]
+  HAND --> UP["/code-factory:upgrade"]
   RETRO -- "repo and docs fixes" --> BL
 
   classDef terminal fill:#fde2c8,stroke:#c2410c,color:#111
   classDef discord fill:#dbe7ff,stroke:#1d4ed8,color:#111
   class INIT,NEW,UP,RETRO terminal
+  class SLASH,BOARD,STOP,HAND discord
+```
+
+The main paths:
+
+- **Standalone or docs**: backlog → triage → ticket → task gates → batch gate → PR.
+- **Debug**: backlog → triage → debug passes until the cause is confirmed → then the standalone path.
+- **Milestone**: backlog, or `manage NEW-SLUG` for a new project → criteria, design, plan (your
+  decisions in these stages come to you as board questions) → several tickets → task gates → batch gate → PRs → retro once the milestone closes.
+
+The branching points:
+
+| | Decides | Branches |
+|-|---------|----------|
+| ① triage | whether the item's route is clear | clear (`discovery.autoFile` or `triage.auto`, and confident) → tagged; otherwise → a board question, and your answer tags it |
+| ② pipeline | which pipeline the tag names | standalone or docs, debug, or milestone |
+| ③ task gates | whether one ticket is done | each gate passes to the next or sends the ticket back a step: spec-gate to the ticket agent, review and acceptance-test to the implementer, up to a rework cap |
+| ④ batch gate | whether a batch needs a human before merge | no blockers → draft PRs; a blocker → a board item |
+
+A drive moves work along this path, one stage per pass. `drive-loop.sh` runs the passes: fresh
+`claude -p` sessions, or, for a `run` pick under `passDriver: script`, the pass driver
+`scripts/run-pass.py` (Answering questions from Discord). Before each pass, `next` picks the stage.
+
+```mermaid
+flowchart LR
+  CRON["bot: at boot"] --> LOOP["drive-loop.sh"]
+  SLASH["/drive"] --> LOOP
+  BOARD["board answer"] --> LOOP
+  LOOP -- "at loop start, when due" --> DISC["discover"]
+  LOOP --> NEXT{"⑤ next<br/>which stage?"}
+  NEXT -- run --> STAGE["the next stage<br/>of any pipeline"]
+  STAGE --> NEXT
+  NEXT -- "wait: only your answers<br/>can move it" --> IDLE["loop ends"]
+  NEXT -- "terminal stage, required upgrade<br/>not run unattended, escalation" --> HAND["handoff item"]
+
+  classDef discord fill:#dbe7ff,stroke:#1d4ed8,color:#111
   class SLASH,BOARD,HAND discord
 ```
 
