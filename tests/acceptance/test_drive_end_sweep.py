@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import time
@@ -33,7 +34,7 @@ with open(sys.argv[1]) as f:
     cfg = json.load(f)
 run.DRIVE = cfg["drive"]
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-out = {"messages": {}, "records": {}, "attempts": 0, "summarized": 0}
+out = {"messages": {}, "records": {}, "attempts": 0, "summarized": 0, "lock_reads": []}
 count = 0
 
 
@@ -78,7 +79,18 @@ gate = threading.Event()
 ticks = [0, None]
 
 
-def summarize(log, board=None):
+real_live_locks = run.drive_end.live_locks
+
+
+def live_locks(project):
+    out["lock_reads"].append(count)
+    return real_live_locks(project)
+
+
+run.drive_end.live_locks = live_locks
+
+
+def summarize(log, board=None, locks=None):
     out["summarized"] += 1
     fail = cfg.get("fail_summarize", {}).get(log)
     if fail and count in fail["sweeps"]:
@@ -87,7 +99,7 @@ def summarize(log, board=None):
     if cfg.get("block"):
         ticks[1] = ticks[0]
         out["unblocked"] = gate.wait(5)
-    end = real_summarize(log, board)
+    end = real_summarize(log, board, locks)
     for path, qid in cfg.get("drop_after_summarize", []):
         import board as boardlib
         boardlib.update(path, lambda bd: bd.items.remove(bd.get(qid)) if bd.get(qid) else None)
@@ -350,6 +362,50 @@ class PostTest(SweepCase):
         (a,), (b,) = self.messages(result, titled), self.messages(result, bare)
         self.assertTrue(a.startswith(MENTION + "**Alpha Project: drive stopped**"), a)
         self.assertTrue(b.startswith(MENTION + "**beta: drive stopped**"), b)
+
+
+class LockReadTest(SweepCase):
+    def broken_flock(self):
+        path = os.path.join(self.s.root, "bin", "flock")
+        self.write(path, "#!/bin/sh\nexit 1\n")
+        os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
+
+    def old_logs(self, name, n):
+        b = self.board(name, name)
+        return b, [self.log(b, [PASS, stopped("gamma")], age=200) for _ in range(n)]
+
+    def test_one_sweep_reads_the_lock_once_for_all_of_a_projects_old_logs_and_again_in_the_next(self):
+        b, logs = self.old_logs("crashed", 3)
+        other, _ = self.old_logs("other", 2)
+        result, _ = self.run_bot([b, other], sweeps=2, started=time.time() - 400)
+        self.assertEqual(result["summarized"], 10)
+        self.assertEqual(len(result["lock_reads"]), 4)
+
+    def test_a_sweep_where_no_log_needs_the_lock_never_reads_it(self):
+        b = self.board("quiet", "quiet")
+        self.log(b, [PASS, stopped("x"), *ENDED], age=300)
+        self.log(b, [PASS], age=0)
+        result, _ = self.run_bot([b], sweeps=2, started=time.time() - 400)
+        self.assertEqual(result["summarized"], 3)
+        self.assertEqual(result["lock_reads"], [])
+
+    def test_a_lock_released_between_sweeps_is_read_again(self):
+        b, _ = self.old_logs("released", 1)
+        project = os.path.dirname(b)
+        actions = {"1": [["lock", project, "acquire"]], "3": [["lock", project, "release"]]}
+        result, _ = self.run_bot([b], sweeps=5, started=time.time() - 400, actions=actions)
+        self.assertEqual(len(self.messages(result, b)), 1)
+        self.assertEqual((len(result["lock_reads"]), len(set(result["lock_reads"]))), (5, 5))
+
+    def test_a_failed_read_fails_every_log_that_needed_it_and_posts_nothing(self):
+        b, logs = self.old_logs("failing", 2)
+        self.broken_flock()
+        result, err = self.run_bot([b], sweeps=1, started=time.time() - 400)
+        self.assertEqual(len(result["lock_reads"]), 1)
+        self.assertEqual(self.messages(result, b), [])
+        for path in logs:
+            self.assertIn(f"drive log {path} not read", err)
+            self.assertNotIn(path, result["records"]["2"])
 
 
 class FailureTest(SweepCase):
