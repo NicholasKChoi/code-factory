@@ -64,3 +64,15 @@ Source: reports/ENG-228-review-5.md; passed tips: none; bounced tip: a252695
 ### Required fixes
 
 - [x] docs/guide.md:474 - Move the "### Running the design conversation from your phone" section (heading through "once you release the lock.") to just before "## Developing", after the `bot/fake.py` paragraph, so the debug, `driveOnAnswer`, lean-drive, and `bot/fake.py` paragraphs return under "Answering questions from Discord". Text unchanged.
+
+## Rework 3 - 2026-12-17 (rebase)
+
+Source: reports/pr-314-rebase-1.md; the base-behind rebase onto main aborted on a semantic prose conflict in `commands/manage.md` and `docs/guide.md` (main reworded the design-handoff command text, the `designQuestions: chat` paragraph, and the Needs-you design item that this ticket edits). No defect in this ticket's own diff.
+
+### Findings
+
+- `commands/manage.md` Mode `drive` and `docs/guide.md` conflict with main's rewording of the same sentences.
+
+### Required fixes
+
+- [ ] Merge `origin/main` into the branch as a merge commit (never rebase or force-push), resolve the conflicts in `commands/manage.md` and `docs/guide.md` so the Remote Control phone section stays true against main's current wording, and run the load-budget and allow-coverage tests.
