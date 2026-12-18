@@ -74,10 +74,11 @@ criticalPaths:
                                   #   symbols: [tick, schedule]
                                   #   why: event loop; ordering decides every result
 
-hubFiles: [docs/guide.md, commands/manage.md]                      # repo files many tickets edit (a doc index, a registry): the ticket stage
+hubFiles:                         # repo files many tickets edit (a doc index, a registry): the ticket stage
                                   #   adds no dependsOn for a file listed here, since its conflicts are
                                   #   mechanical and the rebase agent resolves them. Bare path strings.
-                                  # - docs/guide.md
+  - docs/guide.md
+  - commands/manage.md
 
 babysit: true                     # watch CI on opened PRs, rerun flakes, push mechanical fixes;
                                   #   false turns off the babysitter and the post-push watch;

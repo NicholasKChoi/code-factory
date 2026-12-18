@@ -85,3 +85,4 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-242 | Refresh call timeout and checkpoint re-read | none | none | | standard | | | eng-242-refresh-timeout-reread | | integrated | | 332 | tickets/ENG-242-refresh-call-timeout-and-checkpoint-reread.md |
 | ENG-244 | drive-end reads lock status once per project | none | none | | standard | | | eng-244-drive-end-lock-once | | integrated | | 333 | tickets/ENG-244-drive-end-lock-status-once-per-project.md |
 | ENG-243 | Babysitter step-1 stop wording and matching | none | none | | standard | ENG-242 | | eng-243-babysitter-stop-wording | | integrated | | 334 | tickets/ENG-243-babysitter-step1-stop-wording.md |
+| ENG-245 | Review Bar: a traced prose defect counts as reproduced | none | none | | standard | | | eng-245-review-bar-traced-prose | 32f07bd76cf57ce43a3ac0471fbd24cb3dd0a864 | integrated | | 336 | tickets/ENG-245-review-bar-traced-prose-defect.md |
