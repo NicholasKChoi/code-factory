@@ -68,7 +68,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q215
+next: Q216
 
 ## Q211: Restart the question bot service
 kind: handoff
@@ -94,5 +94,19 @@ thread: 1583360447917203508
 
 Discovery filed GitHub issue #335: review calls a traced defect in the diff's own prompt lines "not reproduced", so each ships as a follow-up Bug (3 cases, about $4.95).
 - Fix is one prose rule in agents/review.md Bar; no owner-visible output changes.
+
+### Answer
+
+## Q215: Run the M6 design conversation: /code-factory:manage engine milestone M6
+kind: handoff
+blocks: M6
+options: A) Done | B) Not now
+priority: high
+thread: 1583360655807877232
+
+M5 is closed and its retro is covered. M6 starts with its design conversation, which the drive cannot run because designQuestions is chat.
+- Run `/code-factory:manage engine milestone M6` in an interactive session in the code repo (reachable from a phone through Remote Control, docs/guide.md).
+- Waits on it: M6 criteria, design, plan, tickets.
+- Proceeds without it: standalone and docs work, open-PR retries.
 
 ### Answer
