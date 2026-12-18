@@ -1259,8 +1259,11 @@ eligible tasks in parallel:
       After those calls return, for each PR the batched read reports open, one call at a time and with
       the same babysit-in-flight skip, run
       `bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge.sh" refresh <host>/<repo> <n> "$PROJECT_DIR" <baseBranch> <base tip>`
-      (the tip 0.2 fetched). Its header states which PRs it pushes a base merge into, its dedupe, and
-      the head it records. Exit 0 or 1: log each stdout line with your time prefix (nothing when it
+      (the tip 0.2 fetched), in the foreground with a Bash tool timeout of 600000 ms (the push path
+      waits for the new head, so the default timeout can kill it before it records the head). Its
+      header states which PRs it pushes a base merge into, its dedupe, and the head it records. It
+      rewrites `checkpoint.json` (`openPRs.<n>.headSha`) itself, so re-read the file after each call
+      returns and before your next write to it, never writing a copy read before the call. Exit 0 or 1: log each stdout line with your time prefix (nothing when it
       printed nothing). Exit 2 or any other exit: one `issue:` line quoting its stderr and no other
       call for that PR this pass. A denied call: as Auto-merge says for `merge.sh`.
 
