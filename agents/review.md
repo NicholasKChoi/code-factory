@@ -95,26 +95,24 @@ assertion it adds or changes in an added or pre-existing test; a pre-existing te
 cases, and assertions are outside it. Each `test` item's name is read for the claims it makes
 (each condition, value, order, or state it states); the record holds one claim row per claim, with the
 item `file:line`, the claim's words, and a failing `file:line` that is an assertion checking that claim.
-A name claim with no claim row, or a claim row whose failing assertion does not check that claim, is a
-blocking `test` finding like a missing item row. Review runs no mutation for it. The implementer's tests are every test in the diff on a first
+A claim row's first cell is `claim <file:line>`. A name claim with no claim row, or a claim row whose
+failing assertion does not check that claim, is a blocking `test` finding like a missing item row. Review runs no mutation for it. The implementer's tests are every test in the diff on a first
 review; on a later review, all but those an earlier acceptance-test report of this ticket
 (`$PROJECT_DIR/reports/<id>-acceptance-test-<n>.md`) names as its own, whose record stays
 acceptance-test's own check. The record is the Mutation checks of every implementer report of the
 ticket (`$PROJECT_DIR/reports/<id>-implementer-<n>.md`), since a rework report covers only what it
 re-ran: a failing break in any of them matches an item, unless that item's test or the code the break
-was run against changed after it was recorded. Run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.sh
-<task checkout> <base>` on the range you review (the delta range in delta mode, where it covers the items
-the delta adds or changes and the newest implementer report must hold their rows) and check the records'
-tables against its output instead of walking the diff. Run it over the ticket's full range (the task
-base, also in delta mode, since the hash covers the whole range) and compare its `at` hash with the one
-quoted in the newest implementer report's Mutation checks; the newest report suffices because its hash
-covers the whole range, so it also vouches for the rows of earlier reports. A difference is one blocking
-`test` finding, "stale record", and the rows are not checked line by line. When an earlier
-acceptance-test report of the ticket exists, its commits changed test files after the implementer's
-record, so the hash cannot match: skip the hash comparison, raise no "stale record" finding, and keep the
-row-by-row check of the implementer's rows. Otherwise (equal hashes, or the comparison skipped), an item the script prints with no row, a row
-that is empty, or a row whose failing `file:line` is not the item's own (a setup error, a timeout,
-another row, or another assertion) is a blocking `test` finding. Run no mutation for this check.
+was run against changed after it was recorded. Run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.sh check [--skip-hash] [--skip-item <file:line>]...
+<task checkout> <base> <report>...` over the ticket's full range (the task base, also in delta mode),
+with every implementer report of the ticket as a `<report>`. Add `--skip-hash` exactly when an earlier
+acceptance-test report of the ticket exists (its commits changed test files after the implementer's
+record, so the hash cannot match), and one `--skip-item` for each item the plain listing prints that
+belongs to a test such a report names as its own. It checks that every other item has an item row (first
+cell the item `file:line` alone) with a real failing line in some report, and that the newest report's
+hash is current. Each line it prints is a blocking `test` finding, a stale hash being the "stale record"
+finding. Whether a failing `file:line` is the item's own (not a setup error, a timeout, another row, or
+another assertion), the claim rows, and whether a break was run against code that changed after it was
+recorded stay by reading. Run no mutation for this check.
 
 By ticket Type:
 

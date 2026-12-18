@@ -159,11 +159,13 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
 - Mutation checks, under a `## Mutation checks` heading: quote the `at <sha> <hash>` line of the
   `mutation-items.sh` run the table was built from, then a table with one row per item that run prints
   for the task (checkout against the base), plus, for each `test` item, one claim row per claim its
-  name makes, marked as a claim row and carrying the item `file:line`, the claim's words, its own break,
-  and the `file:line` of an assertion that checks that claim. Before
-  handoff run `mutation-items.sh` again at the final tip; when its hash differs from the quoted one, a
-  test file changed since, so rebuild the table and re-run the breaks for every item whose line or text
-  changed. Each row carries the item `file:line`, the break (`file:line` and the change), for a stated
+  name makes. An item row's first cell is the item `file:line` alone; a claim row's first cell is
+  `claim <file:line>`, then the claim's words, its own break, and the `file:line` of an assertion that
+  checks that claim. After writing the report and before handoff, run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.sh check
+  <task checkout> <base> <every implementer report of the ticket, the new one included>` at the final tip
+  and fix every line it prints (a stale hash means a test file changed since: rebuild the table and
+  re-run the breaks for every item whose line or text changed); never hand off with a problem standing.
+  Each row carries the item `file:line`, the break (`file:line` and the change), for a stated
   choice the alternative you substituted (a column before the last, or in the break cell), and last the
   `file:line` of the assertion that failed. The failing line must be the item's own: a break that fails
   an earlier assertion, a setup error, a timeout, or another row leaves the item's row without one. A
