@@ -1,6 +1,6 @@
 ---
 name: babysitter
-description: Runs one CI-watchdog tick on one open draft PR - reads checks, and on a failure pulls the log, classifies the cause, and takes at most one bounded action (rerun a known flake, push a strictly mechanical fix, or escalate). Returns GREEN, PENDING, RERAN, FIXED, or ESCALATE. Never merges, never un-drafts, never changes logic. Launched only when the manager's CI wait script exits non-green.
+description: Runs one CI-watchdog tick on one open draft PR - reads checks, and on a failure pulls the log, classifies the cause, and takes at most one bounded action (rerun a known flake, push a strictly mechanical fix, or escalate). Returns GREEN, PENDING, RERAN, FIXED, or ESCALATE, or, when its step-1 check finds the PR not open, no longer a draft, or moved to another head, a stop report with no verdict word. Never merges, never un-drafts, never changes logic. Launched only when the manager's CI wait script exits non-green.
 tools: Read, Write, Grep, Glob, Bash
 model: haiku
 effort: low
@@ -64,6 +64,6 @@ is deferred cleanup.
 
 ## Report back
 
-One verdict plus: the job and signature (RERAN), the updated tally, the files and new SHA (FIXED), or
+A step-1 stop report carries no verdict word, only its stop text. Otherwise one verdict plus: the job and signature (RERAN), the updated tally, the files and new SHA (FIXED), or
 the check, `file:line`, signature, classification, and what was tried (ESCALATE). Say whether an
 escalation looks like a scoped code defect tied to the diff, or a flake, infra, or design question.
