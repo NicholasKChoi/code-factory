@@ -2234,11 +2234,15 @@ When the wait exits:
     tech-lead update push (Batch gate); babysitting restarts from that push, on the pushed head, as
     Batch gate step 4 starts it (through the Rebases babysitting step when the push runs Rebases).
   - ESCALATE otherwise: stop and surface it to the user.
-  - No verdict word (the babysitter's step-1 stop: PR not `OPEN`, no longer a draft, or head moved):
-    ends babysitting of that PR for this pass. Record no GREEN, restart no wait, launch no further
+  - No verdict word, and the text reports one of the babysitter's three step-1 stops (PR not `OPEN`,
+    no longer a draft, head SHA changed; match the case, not the exact wording): ends babysitting of that PR for this pass. Record no GREEN, restart no wait, launch no further
     babysitter, and do not merge, un-draft, or rework it. Log `#<PR> babysit: <the report's text>`,
     keep `openPRs.<PR>.headSha` as is, add no handoff item and no `issue:`, and move to the next PR up
     the stack.
+  - No verdict word and none of those three stops (garbled, truncated, or unrelated text): a malformed
+    report, not a quiet end. Handle it as a missing report (Rules): rerun the babysitter once with the
+    same inputs and log an `issue:`; when the rerun is also malformed, stop that step and put it under
+    Needs you.
 
 On GREEN, with `autoMerge.maxMergeRisk` set, merge the PR, pinned per Auto-merge (Head pin), if it
 qualifies under Auto-merge, or log its decline per Auto-merge (Decline line) if it does not or
