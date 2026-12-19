@@ -68,4 +68,18 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q217
+next: Q218
+
+## Q217: Run the M6 design conversation in an interactive session
+kind: handoff
+blocks: M6 (manage.md shrinks by moving its mechanical steps into teste…)
+options: A) Done | B) Not now
+recommendation: A: nothing else can move
+thread: 1583914942116008058
+
+M6 is at step 1b (design approval). designQuestions is chat, so a drive cannot ask it; the design conversation runs in an interactive session in the code repo (reachable from a phone via Remote Control).
+- Run: /code-factory:manage engine milestone M6
+- Waits on it: M6 design approval, then plan and tickets
+- Proceeds without it: nothing else is queued
+
+### Answer
