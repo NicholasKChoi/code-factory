@@ -75,10 +75,10 @@ no auto-upgrade, no mode work, and no New project pipeline, and takes no lock. T
   `$PROJECT_DIR` exists;
 - any other nonzero exit: the item names the script's printed message.
 
-For a denied call or another nonzero exit, under `claude -p`, file the item as a handoff when
-`questionBoard` is true (Mode: `drive`, Handoffs), then end with `blocked: state version check failed`;
-with `questionBoard` false, file nothing, end with the same line, and put the item in the final
-output. In an interactive session, tell the user the item and stop.
+For a denied call or another nonzero exit, under `claude -p`, end with
+`blocked: state version check failed` after filing the item as a handoff when `questionBoard` is true
+(Mode: `drive`, Handoffs), or, when false, putting it in the final output. In an interactive session,
+tell the user the item and stop.
 
 When `state-version.sh` exits 1, the state is older than the plugin. `status` only reports it. In
 every other mode, when `REPO.md` `upgrade.auto` is true and `$PROJECT_DIR` exists, run the
@@ -86,32 +86,27 @@ auto-upgrade below first; otherwise, or when it leaves migrations pending, follo
 
 **Auto-upgrade**:
 
-1. Take the manager lock now (`lock.sh acquire`, Manager lock), under the mode's own name (`run`, `drive`,
-   `babysit`, `merge`, `milestone <id>`, `debug`, `retro`, `discover`; `next` under `next`), instead of later
-   in the mode. `HELD` stops the pass as Manager lock says, with no migration run.
-2. Plan: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/upgrade-plan.sh" "$FACTORY_DIR" "$PROJECT_DIR"`. The
-   script decides which pending migrations may run unattended and whether another project's manager
-   on this repo holds a live lock (its header gives the rules); act only on its exit code and lines.
-   - Exit 0: its lines are the plan, each `<file> required|optional`, possibly ending in a
-     `stop <file>` line.
-   - Exit 4 (repo guard): run no migration; the fallback's item names each printed `held` holder's
-     project, mode, and phase.
-   - Any other nonzero exit, or a denied call: run no migration; the fallback's item names the
-     script's error.
+1. Take the manager lock now (`lock.sh acquire`, Manager lock), under the mode's own name (`milestone <id>`
+   with its id), instead of later in the mode. `HELD` stops the pass as Manager lock says, with no migration run.
+2. Plan: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/upgrade-plan.sh" "$FACTORY_DIR" "$PROJECT_DIR"`. Its
+   header is the contract (what may run unattended, the repo guard, the exits); act only on its exit
+   code and lines:
+   - Exit 0: its lines are the plan.
+   - Exit 4 (repo guard), any other nonzero exit, or a denied call: run no migration; the fallback's
+     item names what stopped it (below).
 3. Run exactly the listed `<file>` lines, in order, each as `${CLAUDE_PLUGIN_ROOT}/commands/upgrade.md`
    step 2 says. Do not run a `stop` line's file or anything after it. A migration's exit 3 with
    `normal-shell:`, any other nonzero exit, or a denied call stops the auto-upgrade at that migration;
    later ones do not run.
 4. When at least one migration applied, commit the state as `upgrade.md` step 3 says, naming the
-   version `state-version.sh` reports as `current` (or `REPO.md` `stateVersion`) after the run, never
-   one taken from the plan, and push when `pushState` is true. Log `upgrade: <migration file> applied`
-   per migration (in the run log once the mode opens it) and list them in the final summary; every
-   `cleanup:` line a migration printed goes under Needs you (a handoff item in a drive pass, Mode:
-   `drive`, Handoffs).
-5. Re-run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/state-version.sh" "$FACTORY_DIR"`, after a full run and
-   after any stop, guard skip, or plan error. Exit 0: nothing is left; go on with the mode in this
-   pass. Exit 1: the fallback decides from the `required|optional` kinds this re-run prints, never
-   from the plan's lines. A denied re-run counts as a `required` migration left.
+   version `state-version.sh` reports as `current` after the run, never one taken from the plan, and
+   push when `pushState` is true. Log `upgrade: <migration file> applied` per migration (in the run
+   log once the mode opens it) and list them in the final summary; every `cleanup:` line a migration
+   printed goes under Needs you (Mode: `drive`, Handoffs, in a drive pass).
+5. Re-run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/state-version.sh" "$FACTORY_DIR"`, after any outcome of
+   steps 2 to 4. Exit 0: go on with the mode in this pass. Exit 1: the
+   fallback decides from the `required|optional` kinds this re-run prints, never from the plan's
+   lines. A denied re-run counts as a `required` migration left.
 
 `design-ahead` never auto-upgrades (it takes no manager lock); it goes straight to the fallback.
 
@@ -120,22 +115,18 @@ auto-upgrade below first; otherwise, or when it leaves migrations pending, follo
 user to run `/code-factory:upgrade` and stop (under `claude -p`, file it as a handoff item when
 `questionBoard` is true (Mode: `drive`, Handoffs), then end with `blocked: state upgrade required`). A
 pass that holds the lock runs `lock.sh release` before it ends, since `upgrade.md` step 1
-refuses under a live lock on this repo (a drive-loop pass's release leaves the lock to the loop). With
+refuses under a live lock on this repo. With
 only `optional` ones left, go on, and put "run `/code-factory:upgrade`" under Needs you in the final
-summary. The item names what stopped the auto-upgrade:
-
-- a migration stop: the migration left and, for an exit 3, the printed `normal-shell:` command;
-- a denied `.sh` migration: that file, to run with `/code-factory:upgrade` from a normal shell (no
-  allow rule covers migrations);
-- a denied `upgrade-plan.sh` or `state-version.sh` call, Load state's first `state-version.sh` call
-  included: the item follows Plugin script calls, Denied call;
-- the repo guard: each other holder's project, mode, and phase;
-- a plan error: the script's message.
+summary. The item names what stopped the auto-upgrade: the migration left (for an exit 3, with the
+printed `normal-shell:` command), a denied `.sh` migration's file (to run with `/code-factory:upgrade`
+from a normal shell), the repo guard's holders (project, mode,
+phase), or the script's error message. A denied `upgrade-plan.sh` or `state-version.sh` call, Load
+state's first one included, follows Plugin script calls, Denied call.
 
 ### New project
 
-With `$FACTORY_DIR/REPO.md` missing (Load state's `state-version.sh` exit 2), whether or not
-`$PROJECT_DIR` exists, every mode but `status` tells the user to run `/code-factory:init` and stops.
+With `$FACTORY_DIR/REPO.md` missing (Load state's `state-version.sh` exit 2), every mode but `status`
+tells the user to run `/code-factory:init` and stops.
 Under `claude -p`, end with `blocked: new project needs an interactive session`. Otherwise, when
 `$PROJECT_DIR` does not exist, ignore any mode word, and run the milestone pipeline's stage
 `project` (`${CLAUDE_PLUGIN_ROOT}/pipelines/milestone.md`), which takes the lock once it has
@@ -144,35 +135,32 @@ leave once stage 0 files the criteria confirmation; with `driveOnAnswer` the ans
 
 ### Manager lock
 
-Only one manager runs per project (a `design-ahead` session holds a separate design-lane lock
-beside it: Mode: `design-ahead`). Every mode except `status` takes the lock before it reads or
-writes anything else (at Load state when an auto-upgrade runs), and `drive-loop.sh` holds it for its
-whole loop:
+Only one manager runs per project. Every mode except `status` takes the lock before it reads or
+writes anything else (at Load state when an auto-upgrade runs):
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" acquire $PROJECT_DIR <mode> --wait
 ```
 
-Run it with `--wait` in the background and continue on `ACQUIRED`.
+`lock.sh`'s header is the contract for its output, `--wait`, and the lease. Run it with `--wait` in
+the background and act on its output:
 
-- `ACQUIRED`: go on. Re-acquiring a lock this session holds is fine.
+- `ACQUIRED`: go on.
 - `HELD <holder>`: another manager is working on this project. Do nothing else: tell the user who
-  holds it (the printed holder, mode, phase, and time) and stop. Under `claude -p`, end with
+  holds it and stop. Under `claude -p`, end with
   `blocked: manager lock held`. Pass `--force` only when the owner says the other manager is gone.
-  The lock is a lease the plugin's hooks renew while the holding session is open; it frees itself
-  within a minute of that session ending. Any other non-zero exit (for example 2): report the
-  script's error output and stop.
-- `phase` printing `NOT HELD` with no holder means this session's lease lapsed (the machine slept);
-  acquire again. With a holder, another manager took over: stop as for `HELD`.
+- Any other non-zero exit (for example 2): report the script's error output and stop.
+- `phase` printing `NOT HELD`: with no holder the lease lapsed (the machine slept), so acquire again;
+  with a holder, another manager took over: stop as for `HELD`.
 
-Record what you are doing with `bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" phase $PROJECT_DIR "<phase>"` whenever it changes; the prompt-footer
-label from the plugin's hook and `/code-factory:managers` show it. Phases are short: `reconcile`, `spec-gate SGS-012,SGS-013`,
-`implement SGS-012`, `review SGS-012`, `acceptance SGS-012`, `batch gate SGS-012,SGS-013`,
-`babysit #41`, `rebase #41-#43`, `waiting on board Q3,Q4`, `plan M2`, `summary`. With several gates
-in flight, name what you are waiting on. A `run`, `drive`, `babysit`, or `merge` (outside a drive pass, Mode:
-`merge`) ends in the order Final summary gives, and `bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" release $PROJECT_DIR` is its last command before the message returns. Every other mode
-that takes the lock does the closing board check (Question board) before its final summary, then
-the same `lock.sh release` call as the mode's last command.
+Record what you are doing with
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" phase $PROJECT_DIR "<phase>"` whenever it changes, in a
+short phase (`reconcile`, `spec-gate SGS-012,SGS-013`, `implement SGS-012`, `batch gate SGS-012`,
+`babysit #41`, `waiting on board Q3,Q4`, `summary`); with several gates in flight, name what you are
+waiting on. A `run`, `drive`, `babysit`, or `merge` (outside a drive pass, Mode: `merge`) ends in the
+order Final summary gives, and `bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" release $PROJECT_DIR` is
+its last command before the message returns. Every other mode that takes the lock does the closing
+board check (Question board) before its final summary, then the same `lock.sh release` call last.
 
 ### Files
 
@@ -182,11 +170,9 @@ follow-ups it prints that need no owner (show the owner the rest), and commit
 (`code-factory: fold knowledge to repo layer`) before anything else.
 
 Read `REPO.md`, `CONTEXT.md`, `INVARIANTS.md` (both in `$FACTORY_DIR`), `PROJECT.md`, `MILESTONES.md`,
-`TASK-GRAPH.md`, and `checkpoint.json`. When `PROJECT.md` `questionBoard` is true, every owner question in every mode
-but `retro` goes on the Discord board, never in an `AskUserQuestion` poll, even when the owner is in this
-session (Question board). Re-read `TASK-GRAPH.md` before every decision. Only you write it; agents report a
-status and you set it. Read the active
-milestone's `design/<milestone>.md` only when routing a design question.
+`TASK-GRAPH.md`, and `checkpoint.json`. Re-read `TASK-GRAPH.md` before every decision. Only you write
+it; agents report a status and you set it. Read the active milestone's `design/<milestone>.md` only
+when routing a design question.
 
 Every launch prompt includes the absolute `FACTORY_DIR` and `PROJECT_DIR`, the ticket path, the branch,
 the base, and the line: "Pre-approved. Do not plan or ask; do the work and report." Agents are named
@@ -196,79 +182,60 @@ with the Write tool before returning. No instruction against writing report, sum
 files applies to it. If that path exists, use the n one above the highest n of any report of this
 id, whatever its kind."
 
-Delegate reads of PRs, CI logs, and large files to subagents that return summaries. They are the
-biggest context cost. Agents write full reports to `$PROJECT_DIR/reports/` and return a short summary.
-Route a gate agent's return (spec-gate, ticket, implementer, docs, review, acceptance-test, suite,
-tech-lead) by its report's `## Verdict` block (common.md Reports): its `verdict:` word and keys, and
-its `## Required fixes` or `## Spec gaps` section. Route every other agent by its summary. Open the
-rest of a report only when routing needs more. Every launch prompt names the report as
-an absolute path, `$PROJECT_DIR/reports/<id>-<agent>-<n>.md`, the one line
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" report <id> <agent>` prints. Reports of
-one id share one counter across agents, so a higher `n` is a newer report. Run the call right before
-each launch, not ahead for several: it only reads, so two calls before either agent writes return the
-same `n`. The exception is a parallel set of launches with one id and one agent (the Owner questions
-research launches): take all its paths from one call with a count,
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" report <id> <agent> <count>`, `<count>`
-the number of launches in the set. It prints `<count>` paths with consecutive `n`, and the k-th path
-goes to the k-th launch. Parallel launches of one id with different agents (review and
-acceptance-test) each make their own call and may share an `n`; their names differ. When the call
-exits non-zero or prints fewer paths than the launches it serves, do not launch those agents: log an
-`issue:` naming the id, the agent, and the exit, and stop those launches. Never pick `n` by hand. `<id>` is the
+Delegate reads of PRs, CI logs, and large files to subagents that return summaries (the biggest
+context cost). Agents write full reports to `$PROJECT_DIR/reports/` and return a short summary. Route a
+gate agent's return (spec-gate, ticket, implementer, docs, review, acceptance-test, suite, tech-lead)
+by its report's `## Verdict` block and its `## Required fixes` or `## Spec gaps` section (common.md
+Reports). Route every other agent by its summary. Open the rest of
+a report only when routing needs more. Every launch prompt names the report as an absolute path,
+`$PROJECT_DIR/reports/<id>-<agent>-<n>.md`, the line
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" report <id> <agent>` prints, run right
+before each launch (it only reads, so two calls before either agent writes return the same `n`). A
+parallel set of launches with one id and one agent (the Owner questions research launches) takes all
+its paths from one call,
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" report <id> <agent> <count>`, which
+prints `<count>` paths with consecutive `n`, the k-th for the k-th launch. Parallel launches of one id
+with different agents (review and acceptance-test) each make their own call and may share an `n`.
+When the call exits non-zero or prints fewer paths than the launches it serves, do not launch those
+agents: log an `issue:` naming the id, the agent, and the exit. `<id>` is the
 ticket id, `batch-<first id>-<last id>` for a batch gate (simplify, suite, tech-lead), or
-`pr-<number>`. Designer, planner,
-and retro instead write their design, plan, or retro file, and that file is what you check. When an
-agent returns, check the file with `test -s`; if it is missing, write the agent's returned text there
+`pr-<number>`. Designer, planner, and retro instead write their design, plan, or retro file. When an
+agent returns, check its file with `test -s`; if it is missing, write the agent's returned text there
 and log an `issue:`.
 
-In a drive pass (`CODE_FACTORY_DRIVE_PASS=1`), `claude -p` ends the session when the pass ends its
-turn, and kills an agent still running in the background about 10 minutes later, losing its work. So
-in a drive pass no agent is launched in the background: launch every agent in the foreground, and
-launch agents that may run in parallel together in one message, which returns when all of them have
-returned. A `drive-loop.sh` session denies an `Agent` launch whose `run_in_background` is not false,
-so set it false on every launch. A gate or task that becomes ready while such a group runs waits for the next group. The
-ticket stage is the exception to launching parallel agents together: its agents launch in the
-same-file order `pipelines/standalone.md` and `pipelines/docs.md` state, each group holding the items
-that order lets start at that point. Never end the pass's turn while an agent is still running.
-`drive-loop.sh` logs an `issue:` line for a pass that ends with a background agent unfinished and,
-when that pass succeeded, runs the next pass at once.
+In a drive pass (`CODE_FACTORY_DRIVE_PASS=1`), `claude -p` kills an agent still running in the
+background about 10 minutes after the pass ends its turn, losing its work. So launch every agent in
+the foreground (`run_in_background` false on every launch),
+and launch agents that may run in parallel together in one message. A gate or task that becomes ready while such a group runs waits for the next group. The
+ticket stage launches its agents in the same-file order `pipelines/standalone.md` and
+`pipelines/docs.md` state, each group holding the items that order lets start at that point. Never end
+the pass's turn while an agent is still running.
 
 **Context cap checkpoints**: in a drive-loop session (`CODE_FACTORY_DRIVE_PASS=1`) only, check the
-pass's context against the loop's cap right before starting each of these units of work, with the
-call for that unit:
+pass's context against the loop's cap right before each of these units of work, with the call for that
+unit (`pass-context.sh`'s header is the contract; a point with no unit there gets no check, a Driver
+handoff line's routing included). Outside a drive-loop session, make no call.
 
-- each foreground launch group of `run` steps 1 to 4, once per group, also when the group carries a
-  Batch gate's first launch:
+- each foreground launch group of `run` steps 1 to 4 (also one carrying a Batch gate's first launch):
   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.sh" check gate`
-- a Batch gate's first launch, when it launches on its own:
+- a Batch gate's first launch on its own:
   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.sh" check batch-gate`
-- a milestone stage's agent launch (designer, planner):
+- a milestone stage's agent launch:
   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.sh" check milestone-stage`
-- a ticket-stage launch group (the standalone and docs ticket stage, a milestone's tickets stage):
+- a ticket-stage launch group:
   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.sh" check ticket-stage`
-- a debug pipeline's debugger launch (the ticket launch after its CONFIRMED is that return's routing):
+- a debug pipeline's debugger launch:
   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.sh" check debug`
 - a babysitter launch in Mode `babysit`, after `ci-wait.sh` returned:
   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.sh" check babysit`
 
-Never check between the agents of one Batch gate (simplify, suite, tech-lead, and the push,
-babysitting start, Auto-merge, and Rebases that follow), at a Rebases step (each routes a push, a
-babysitter FIXED, a merge whose open PRs are not yet rebased, a PR of any milestone behind the base, or a
-rebase an owner answer or the user directs; the push, FIXED, reconciled-merge, and directed ones end in its babysitting step), between an owner question's research
-and its filing, or between an agent's return and its routing, a Driver handoff line's routing
-included (routing a handoff line is routing a return); the script has no unit for those
-points. Outside a drive-loop session, make no call. On its exit: 0 (`off` or `ok`), continue; 3
-(`over <tokens> <cap>`), launch nothing more, log `cap: context <tokens> of <cap>`, and end through
-the Final summary order with the terminal condition **context cap**, every row keeping its current
-status for the next pass to resume; 1, 2, or a denied call, continue, logging one `issue:` line per
-pass that names the exit or the denial.
+On its exit: 0, continue; 3, launch nothing more, log `cap: context <tokens> of <cap>`, and end
+through the Final summary order with the terminal condition **context cap**, every row keeping its
+status; 1, 2, or a denied call, continue, logging one `issue:` line
+per pass that names the exit or the denial.
 
-A loop session also has a launch hook, `agent-cap-guard.sh`, that denies
-an `Agent` launch of implementer, review, acceptance-test, spec-gate, designer, planner, docs, or
-debugger while the context is over the cap. It sees only the agent's name, so it can deny at a point
-where you make no check (between an agent's return and its routing); it denies only agents whose
-denial there leaves state a later pass resumes, so ticket launches are never denied and rest on
-`check ticket-stage`. A denial carries the same instruction as exit 3: launch nothing more, log the
-`cap:` line, and end with the terminal condition **context cap**.
+A loop session also denies some `Agent` launches while the context is over the cap
+(`agent-cap-guard.sh`; its header lists them and why). On a denial, act as for exit 3.
 
 LSP diagnostics that arrive after an agent's edit in a checkout are not yours to act on or relay;
 ignore them. The agent's `lint` run catches those errors.
@@ -279,10 +246,9 @@ rerun the same mode; it resumes from `TASK-GRAPH.md` and `checkpoint.json`.
 ### Driver handoff
 
 The pass driver (`${CLAUDE_PLUGIN_ROOT}/scripts/run-pass.py`, Fresh-session loop) writes
-`$PROJECT_DIR/reports/driver-handoff.md` for each item it met off its fast path after it began
-changing state, and exits 10 at its prescan
-while that file exists, so every later driver pass falls back to a session until the lines are
-routed. Route it in `run`, and in every `drive` pass before its `next` step 2 pick, under the lock,
+`$PROJECT_DIR/reports/driver-handoff.md` for each item it met off its fast path, and exits 10 at its
+prescan while that file exists, so every later driver pass falls back to a session until the lines
+are routed. Route it in `run`, and in every `drive` pass before its `next` step 2 pick, under the lock,
 right after the mode opens its run log (Run log) and before any other mode work. No other mode
 routes it; `status` lists it. First, on its own:
 
@@ -290,94 +256,78 @@ routes it; `status` lists it. First, on its own:
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/driver-handoff.py" list "$PROJECT_DIR"
 ```
 
-Each `line:` it prints is `h<k> <id> <kind> <agent|-> <report|-> <word|-> <why>`: a key unique in
-the file, a task id (or `<first id>-<last id>` for a batch-level item), the kind, the agent, its
-report (relative to `$PROJECT_DIR`), its verdict word or exit, and the reason.
+`driver-handoff.py`'s docstring is the contract for the line grammar
+(`h<k> <id> <kind> <agent|-> <report|-> <word|-> <why>`, the report relative to `$PROJECT_DIR`) and for
+the exits of `list`, `route`, and `done`. Act on `list`'s exit:
 
-- Exit 1: no handoff file; nothing to do.
+- Exit 1: nothing to do.
 - Exit 0 or 3: route each `line:` in order, as below. Exit 3 also logs an `issue:` and puts the
-  `malformed: <line number> <text>` lines under Needs you (a handoff item in a drive pass with the
-  board, Mode: `drive`, Handoffs). The file keeps them, so the driver keeps exiting 10 until the owner
-  fixes them.
+  `malformed:` lines under Needs you (Mode: `drive`, Handoffs); the owner fixes them in the file.
 - Exit 2 or any other: log an `issue:` naming the exit and the script's message, put it under Needs
   you, and route nothing. A denied call follows Plugin script calls, Denied call.
 
-Per `line:`, first the decision, on its own:
+Per `line:`, first the decision (`route` changes no file), on its own:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/driver-handoff.py" route "$PROJECT_DIR" <key> [<pr state>]
 ```
 
 For a `ci` or `auto-merge` line, first run `gh pr view <n> --repo <host>/<repo> --json state` for
-the why's `#<n>` and pass its `state` field (`OPEN`, `MERGED`, or `CLOSED`) as `<pr state>`; when
-that `gh` call fails, log an
-`issue:`, keep the line for the next pass, and go on to the next line. Pass no `<pr state>` for the
-other kinds. Act on what `route` prints; the checks behind it are the script's, not restated here:
+the why's `#<n>` and pass its `state` field as `<pr state>` (none for the other kinds); when that `gh`
+call fails, log an `issue:`, keep the line for the next pass, and go on to the next line. Act on what
+`route` prints:
 
 - `retire: <key> <reason>`: retire the line (`done`, below) with no routing, and log the reason.
 - `relaunch: <key> <id>` or `route: <key> <kind> [#<n>]`: the routing below for the line's kind.
 - Exit 1 (the line is gone): log an `issue:` and go on to the next line.
-- Exit 2, 4, any other, or a denied call: log an `issue:` naming the exit and the script's message,
-  put it under Needs you, keep the line, and go on to the next line.
+- Any other exit or a denied call: log an `issue:` naming the exit and the script's message, put it
+  under Needs you, keep the line, and go on to the next line.
 
-Routing by kind, one routing per line (a batch line is one batch return, never one per row):
+Routing by kind, one routing per line (a batch line is one batch return):
 
 - `return`: route the report as if `<agent>` had just returned it, per Gate order and that gate's
-  routing (Rework in place, Re-spec route, Batch gate, Rules), reading its verdict block. The routing
-  starts from the return, with two exceptions where the driver already made a state change: for a
-  suite `fail: spec-gap` line the row is already `needs_spec`, which the routing's own `needs_spec`
-  step finds made; for a batch tech-lead line, rows the driver already set `in_review` (with their
-  `openPRs` entries) are not routed again, and only rows still `tested` are.
+  routing (Rework in place, Re-spec route, Batch gate, Rules), reading its verdict block. The driver
+  already made two state changes: a suite `fail: spec-gap` line's row is `needs_spec` (the routing's own
+  `needs_spec` step finds it made), and a batch tech-lead line's rows already `in_review` are not routed
+  again, only rows still `tested`.
 - `error`: the driver already made its rerun, so Rules' second-failure branch applies: an `issue:`
   naming the line's why, and the item under Needs you; no relaunch.
-- `state` (`route` printed `relaunch:`; the driver set the row `in_progress` before an implementer
-  launch the usage limit skipped, stopped, or left in flight, and no gate takes `in_progress` in):
-  launch the implementer as Gate order does for a `ready` or `rework` row, on the row's recorded
-  branch, so it resumes on the existing branch and checkout as a `blocked` task's implementer does
-  (Checkouts), and route its return per Gate order.
-- `ci` (`route` printed `route: <key> ci #<n>`): Mode `babysit` for PR `#<n>`, its CI wait included (in
-  a drive pass, the foreground wait, then the babysitter). The wait runs again rather than trusting
-  the line's word, which judged the head the driver waited on; the PR's head may have moved since.
-- `auto-merge` (`route` printed `route: <key> auto-merge #<n>`): Batch gate step 5 for PR `#<n>`
-  (Auto-merge, unchanged).
+- `state` (`relaunch:`; the driver set the row `in_progress` before an implementer launch it skipped,
+  stopped, or left in flight): launch the implementer as Gate order does for a `ready` or `rework` row,
+  on the row's recorded branch, resuming its existing checkout (Checkouts), and route its return per
+  Gate order.
+- `ci` (`route: <key> ci #<n>`): Mode `babysit` for PR `#<n>`, its CI wait included (in a drive pass,
+  the foreground wait, then the babysitter). The wait runs again, since the head may have moved.
+- `auto-merge` (`route: <key> auto-merge #<n>`): Batch gate step 5 for PR `#<n>` (Auto-merge,
+  unchanged).
 
 Log one line per handoff line, `handoff <key> <id> <kind>: <routing>` (for a retired line, the
-reason `route` printed). Retire each line with, on its own:
+reason). Retire each line with, on its own:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/driver-handoff.py" done "$PROJECT_DIR" <key>
 ```
 
-When it runs, per kind, so a pass that stops partway loses no line and repeats only a step that is
-safe to repeat:
+When it runs, per kind, so a pass that stops partway loses no line:
 
 - A line `route` printed `retire:` for: first, before anything else; it routes nothing.
 - `return`, `error`: as soon as the routing has recorded its state change (graph row, ticket, board
-  item, or Needs you item) and before any agent launch it starts. A stop before `done` repeats only a
-  state write the next pass's routing finds already made.
+  item, or Needs you item) and before any agent launch it starts.
 - `state` (`relaunch:`): after the relaunched implementer's return is routed (the row has left
-  `in_progress`). A stop before `done` leaves the line, and the next pass's `route` finds the row
-  either still `in_progress` (it relaunches, the step the stop cut short) or moved on (it retires the
-  line only).
+  `in_progress`).
 - `ci`, `auto-merge` (`route:`): after the routing ends for that PR this pass. For `ci`, babysit has
-  ended: GREEN and any merge it makes, an exit 124, a denied call, a step-1 stop report, or an ESCALATE (retired before the
-  implementer launch an ESCALATE with a scoped defect starts). For `auto-merge`, the merge outcome is
-  recorded: a merge reconciled, a decline logged, or the PR listed under Needs you as not qualifying.
-  A stop before `done` repeats the routing in the next pass: `route` retires a line whose PR merged
-  or closed or whose row left `in_review`, a repeated CI wait judges the current head, the
-  babysitter's persisted `rerunTally` bounds its reruns, and Auto-merge's qualification and head pin
-  run again before any merge. A repeat may launch a second babysitter on a PR that is still red,
-  which is accepted.
+  ended with any result (an ESCALATE with a scoped defect: before its implementer launch starts). For
+  `auto-merge`, the merge outcome is recorded: a merge reconciled, a decline logged, or the PR listed
+  under Needs you as not qualifying.
 
-This timing of `done` against the launches a routing starts stays prose, since no script sees the
-manager's launches. What bounds a wrong order is tested code: a repeat after a stop meets `route`
-again, which retires a `state` line whose row left `in_progress` and a `ci` or `auto-merge` line
-whose PR is no longer live, and a second `done` of a key is a no-op.
+No script sees the manager's launches, so this timing is prose. A repeat after a stop meets `route`
+again, and a second `done` of a key is a no-op. A repeated `ci` routing may launch a second babysitter
+on a PR that is still red, which is accepted.
 
-The next pass's `list` holds only the lines not yet retired. `done` exit 0: go on. Exit 1 (no such
-line or no file): log an `issue:` and go on. Any other non-zero exit or a denied call: log an
-`issue:`, put it under Needs you, start no launch of that line's routing, and route no further line
-this pass. The last `done` deletes the file; the deletion lands in the pass's state commit (Commits).
+`done` exit 0: go on. Exit 1 (no such line or no file): log an `issue:` and go on. Any other non-zero
+exit or a denied call: log an `issue:`, put it under Needs you, start no launch of that line's routing,
+and route no further line this pass. The last `done` deletes the file; the deletion lands in the pass's
+state commit (Commits).
 
 ## Pipelines
 
@@ -663,11 +613,10 @@ a number, free text) goes in chat instead. Route answers per Owner answers.
 ### Question board
 
 When `PROJECT.md` `questionBoard` is true, every owner question, decision or confirmation, in every
-mode but `retro` and the milestone design stages under `designQuestions: chat`, goes through `$PROJECT_DIR/QUESTIONS.md`, which the Discord bot mirrors to the owner's phone.
-A poll stalls the session until answered, vanishes with it, and needs the owner at the terminal; a
-board item survives `/clear`, reaches the owner anywhere, and keeps its research beside it. Edit it only through the board script; if it is
-missing, copy `${CLAUDE_PLUGIN_ROOT}/templates/QUESTIONS.md` there and put the project title in its
-heading.
+mode but `retro` and the milestone design stages under `designQuestions: chat`, goes through
+`$PROJECT_DIR/QUESTIONS.md`, never through an `AskUserQuestion` poll, even when the owner is in this session. Edit it only through the board script;
+if it is missing, copy `${CLAUDE_PLUGIN_ROOT}/templates/QUESTIONS.md` there and put the project title
+in its heading.
 
 ```bash
 B="python3 ${CLAUDE_PLUGIN_ROOT}/bot/board.py $PROJECT_DIR/QUESTIONS.md"
@@ -678,66 +627,46 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
 ```
 
 - **Bot**: at the start of every mode but `status`, run
-  `bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start --respect-manual $PROJECT_DIR/QUESTIONS.md`. It starts the
-  bot, or leaves it running when it already serves this board with the current `bot/` code (a changed
-  board set or a committed `bot/` change restarts it), and waits for it to log in. When `PROJECT.md`
-  sets `questionBot: manual`, it prints a skip line and exits 0: the owner runs the bot, and the skip
-  is success (no `issue:`, nothing under Needs you). It also leaves a running `question-bot.sh start --only`
-  bot alone: when that bot serves another board, it registers this one and prints a `skipped:` line
-  that names the served board, exits 0, and is success likewise (the board's items post from the next start without `--only` once the owner
-  ends the `--only` run with a plain `start` or `stop`). When its output holds a `normal-shell:` line (exit
-  4: the bot runs as a systemd service this session cannot reach), put the command after that line
-  under Needs you, to run from a shell outside Claude Code (Mode `drive`, Handoffs files it), and log
-  no `issue:`. A `needs-you:` line (exit 5: the service is installed but not enabled, and the bot it runs
-  no longer matches, so start cannot restart it) is handled the same way: the command after it, `systemctl --user enable --now`
-  the unit, goes under Needs you for a shell outside Claude Code, no `issue:` is logged, and Handoffs
-  files it once, skipping one `$B list` already shows open for the same action. On any other
-  failure, log an `issue:` with its message and keep filing on the board; the bot posts the items once
-  it runs. Under Needs you put the setup (`${CLAUDE_PLUGIN_ROOT}/docs/guide.md`, Answering questions from Discord) when settings
-  are missing, or, when the bot cannot log in (a sandboxed session without a proxy, or whose
-  allowlist lacks the Discord hosts; `${CLAUDE_PLUGIN_ROOT}/docs/guide.md`, Answering questions from Discord), the start command
-  to run from a normal shell:
+  `bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start --respect-manual $PROJECT_DIR/QUESTIONS.md`
+  (its header is the contract). Exit 0,
+  a skip or `skipped:` line included, is success: no `issue:`, nothing under Needs you. A
+  `normal-shell:` line (exit 4) or a `needs-you:` line (exit 5): put the command after that line under
+  Needs you, to run from a shell outside Claude Code (Mode `drive`, Handoffs), and log no `issue:`. On any other failure, log an `issue:` with its message and keep filing on the board; the bot
+  posts the items once it runs. Under Needs you put the setup (`${CLAUDE_PLUGIN_ROOT}/docs/guide.md`,
+  Answering questions from Discord) when settings are missing, or, when the bot cannot log in, the
+  start command to run from a normal shell:
   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start $PROJECT_DIR/QUESTIONS.md`.
-- **Cap**: `PROJECT.md` `maxOpenQuestions` (none or 0: no cap) bounds the items open at once, so
-  the owner never faces more than that many. `board.py` enforces it: an `add` past the cap is stored
-  `queued` (listed as `queued`, not posted; stderr says so) and opens, by `priority` then age, as
-  answers and deletes free slots. A `handoff` or `repro` item always opens: it blocks work only the
-  owner can unblock. A queued item is filed: the work it blocks waits as for an open one, and the
-  pass goes on with everything else. Stages that raise several questions at once size them to the
-  free slots, `$B free` (a number, or `none`): backlog intake, discovery, and each milestone stage
-  (their sections say how), so the queue holds an overflow, not a flood. Pass `priority=high` on an
-  item that blocks a task already in the gates, `low` on one nothing waits on.
-- **Filing**: file each owner question with `$B add` after its research, never as a poll. File the
-  research agent's drafted items as written. A `repro` item (the debug pipeline)
-  asks the owner to take a step only they can and send back what they saw; its body is the
-  debugger's numbered steps. Each item stands alone on a phone
-  (the template's rules). Add the report's link: call
+- **Cap**: `PROJECT.md` `maxOpenQuestions` bounds the items open at once; `board.py`'s docstring is the
+  contract for the cap, `queued` items, and their promotion. Stages that raise several
+  questions at once size them to the free slots, `$B free` (a number, or `none`): backlog intake,
+  discovery, and each milestone stage (their sections say how). Pass `priority=high` on an item that
+  blocks a task already in the gates, `low` on one nothing waits on.
+- **Filing**: file each owner question with `$B add` after its research. File the research agent's
+  drafted items as written. A `repro` item's body is the debugger's numbered steps (the debug pipeline). Each item stands alone on
+  a phone (the template's rules). Add the report's link: call
   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/link.py" state "$FACTORY_DIR" $PROJECT_DIR/reports/<file>.md`
   (absolute, not the `research=` form) in its own Bash call. On exit 0 append the URL to the drafted
-  `links=`, deduped, last, dropped at the Links rule's limit; on exit 3 file without it (usual: the
-  report is unpushed). Pass `links=` to `$B add`; if that `add` fails, file
-  it once more without `links=` and log an `issue:`. Skip a question `$B list` already shows open or queued for the same task
-  or milestone. Log `needs-you: Q<n> <question>`, and name each new `Q<n>` with its question in one
-  chat line, so an owner at the terminal can answer there too. When routing an owner answer files a
-  follow-up question to the owner, add it with `followup=<id of the answered item>` before you
-  `$B delete` the answered item: the bot posts it in that item's Discord thread and keeps the thread
-  open. The bot reconciles on every board write, so a delete it reconciles first closes the thread and
-  the follow-up gets a new one.
+  `links=`, deduped, last, dropped at the Links rule's limit; on exit 3 file without it. If the `add`
+  with `links=` fails, file it once more without and log an `issue:`. Skip a question `$B list` already
+  shows open or queued for the same task or milestone. Log `needs-you: Q<n> <question>`, and name each
+  new `Q<n>` with its question in one chat line. When routing an owner answer files a follow-up
+  question, add it with `followup=<id of the answered item>` before you `$B delete` the answered item:
+  the bot posts it in that item's Discord thread and keeps the thread open. The bot reconciles on every
+  board write, so a delete it reconciles first closes the thread and the follow-up gets a new one.
 - **`run`, `drive`, `babysit`, `merge`**: never stop for a question. The tasks it blocks wait; keep working
   on everything else. A pass whose remaining work all waits on the board, open or queued, is
   drained; list each open `Q<n>` under Needs you, and the queued count in one line.
-- **`milestone`**: file every question of the step at once, finish the work that
-  does not depend on them, then return to the user with the open `Q<n>` list and stop (inside a
-  `drive`, end the pass instead; see Mode: `drive`). The next
-  turn, or the next run of the mode, picks up the answers with `$B list`. Never sleep or loop waiting
-  on the board.
+- **`milestone`**: file every question of the step at once, finish the work that does not depend on
+  them, then return to the user with the open `Q<n>` list and stop (inside a `drive`, end the pass
+  instead; see Mode: `drive`). The next turn, or the next run of the mode, picks up the answers with
+  `$B list`. Never sleep or loop on the board.
 - **Chat answers**: when the owner answers an open item in chat, record it with
   `printf '%s\n' "<answer>" | $B answer <id> chat`, then route and delete it like a board answer.
-- **Closing board check**: the start-of-mode `$B list` is not enough. After the mode's last step
-  and as the first step of the Final summary order (also when a `drive once` pass or a `milestone` step
-  ends on open questions), run `$B list` again and route every item answered since, as below. An answer that
-  arrives while you hold the lock starts no pass of its own, so an item you skip here waits. If one
-  unblocks work, do that work before ending; never report an item open that the list shows answered.
+- **Closing board check**: after the mode's last step and as the first step of the Final summary
+  order (also when a `drive once` pass or a `milestone` step ends on open questions), run `$B list`
+  again and route every item answered since, as below: an answer that arrives while you hold the lock
+  starts no pass of its own. If one unblocks work, do that work before ending; never report an item
+  open that the list shows answered.
 - **At the start of every mode, and of every turn that resumes one**, `$B list`. For each `answered` item, `$B get <id>`, route the answer
   per Owner answers, then `$B delete <id>`, which closes its thread unless a follow-up filed with
   `followup=<id>` took it over (Filing). Log `answer: Q<n> -> <where it
