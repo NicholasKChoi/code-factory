@@ -10,12 +10,12 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import declines  # noqa: E402
+import state  # noqa: E402
 
 GH_TIMEOUT = 120
 
@@ -60,14 +60,13 @@ def graph_row(project, pr):
 def read_checkpoint(project, pr):
     """The checkpoint object; raises Failed when it or the PR's openPRs entry has the wrong shape."""
     try:
-        with open(os.path.join(project, "checkpoint.json")) as f:
-            data = json.load(f)
-    except FileNotFoundError:
-        return {}
+        data = state.checkpoint(project)
+    except state.NotAnObject:
+        raise Failed("checkpoint.json is not a JSON object")
+    except state.StateError as e:
+        raise Failed("checkpoint.json unreadable: %s" % e.__cause__)
     except (OSError, ValueError) as e:
         raise Failed("checkpoint.json unreadable: %s" % e)
-    if not isinstance(data, dict):
-        raise Failed("checkpoint.json is not a JSON object")
     prs = data.get("openPRs", {})
     if not isinstance(prs, dict):
         raise Failed("checkpoint.json openPRs is not an object")
@@ -76,25 +75,12 @@ def read_checkpoint(project, pr):
     return data
 
 
-def write_head(project, checkpoint, pr, head):
+def write_head(project, pr, head):
     """Sets openPRs.<pr>.headSha and replaces checkpoint.json atomically."""
-    checkpoint.setdefault("openPRs", {}).setdefault(pr, {})["headSha"] = head
-    path = os.path.join(project, "checkpoint.json")
-    fd, tmp = tempfile.mkstemp(dir=project, prefix=".checkpoint-", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w") as f:
-            json.dump(checkpoint, f, indent=2)
-            f.write("\n")
-        os.chmod(tmp, os.stat(path).st_mode & 0o777 if os.path.exists(path) else 0o644)
-        os.replace(tmp, path)
-    except BaseException:
-        os.unlink(tmp)
-        raise
+    def record(cp):
+        cp.setdefault("openPRs", {}).setdefault(pr, {})["headSha"] = head
 
-
-def recorded_head(checkpoint, pr):
-    sha = checkpoint.get("openPRs", {}).get(pr, {}).get("headSha")
-    return sha if isinstance(sha, str) and declines.HEX.fullmatch(sha) else None
+    state.update_checkpoint(project, record)
 
 
 def read_pr(repo, pr, base_branch):
@@ -168,12 +154,12 @@ def refresh(repo, pr, project, base_branch, base_tip):
     checkpoint = read_checkpoint(project, pr)
     head = read_pr(repo, pr, base_branch)
     if not declines.same_commit(head, last.head):
-        recorded = recorded_head(checkpoint, pr)
+        recorded = state.recorded_head(checkpoint, pr)
         if recorded is not None and declines.same_commit(recorded, head):
             raise Skip("head %s moved since the decline and is already recorded" % head)
         try:
-            write_head(project, checkpoint, pr, head)
-        except OSError as e:
+            write_head(project, pr, head)
+        except (OSError, state.StateError) as e:
             raise Failed("could not record head %s: %s" % (head, e))
         return "recorded at %s head %s" % (base_tip, head)
     if failed_here(project, pr, base_tip):
@@ -182,8 +168,8 @@ def refresh(repo, pr, project, base_branch, base_tip):
         raise Skip("head %s is not behind %s" % (head, base_tip))
     new = push(host, slug, repo, pr, head)
     try:
-        write_head(project, checkpoint, pr, new)
-    except OSError as e:
+        write_head(project, pr, new)
+    except (OSError, state.StateError) as e:
         raise Failed("pushed head %s but did not record it: %s" % (new, e))
     return "pushed at %s head %s" % (base_tip, new)
 

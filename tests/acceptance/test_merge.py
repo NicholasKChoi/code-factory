@@ -544,6 +544,12 @@ class MergeRefreshTest(MergeMessageCase):
                 self.assertEqual(self.gh_args(), [])
                 self.assertEqual(self.snapshot(), before)
 
+    def test_a_checkpoint_that_is_not_json_names_the_parser_error_and_the_file_once(self):
+        self.write_checkpoint("{")
+        done = self.refresh()
+        self.assert_failed(done, r"checkpoint\.json unreadable: Expecting property name enclosed in double quotes: line 1 column 2 \(char 1\)$")
+        self.assertEqual(done.stdout.count("checkpoint.json"), 1, done.stdout)
+
     def test_usage_errors_exit_2_with_no_gh_call_and_no_file_written(self):
         p = self.s.project
         rows = [

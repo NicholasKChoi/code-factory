@@ -1,5 +1,7 @@
+import glob
 import json
 import os
+import re
 import unittest
 
 from fixture import PLUGIN_ROOT, ScratchCase
@@ -178,6 +180,36 @@ class DriverHandoffAllowTest(ScratchCase):
         rule = "Bash(python3 %s/scripts/driver-handoff.py *)" % os.path.realpath(PLUGIN_ROOT)
         out = self.s.run("scripts/allow.sh", self.s.code, check=True).stdout
         self.assertIn(rule, out)
+
+
+class PythonScriptAllowTest(ScratchCase):
+    NEW = ("batch.py", "backlog.py", "reconcile.py", "rework.py", "model.py", "gate-skip.py", "runlog.py")
+
+    def printed(self):
+        home = os.path.join(self.s.root, "home")
+        os.makedirs(home, exist_ok=True)
+        out = self.s.run("scripts/allow.sh", "--print", self.s.code, env={"HOME": home}, check=True).stdout
+        return out.splitlines()
+
+    def test_print_lists_one_rule_for_each_new_script_and_none_for_automerge_or_intake(self):
+        scripts = os.path.realpath(PLUGIN_ROOT) + "/scripts"
+        printed = self.printed()
+        for name in self.NEW:
+            self.assertEqual(printed.count("Bash(python3 %s/%s *)" % (scripts, name)), 1, name)
+        for name in ("automerge.py", "intake.py"):
+            self.assertNotIn("Bash(python3 %s/%s *)" % (scripts, name), printed)
+
+    def test_plain_allow_adds_the_new_rules(self):
+        out = self.s.run("scripts/allow.sh", self.s.code, check=True).stdout
+        for name in self.NEW:
+            self.assertIn("/scripts/%s *)" % name, out)
+
+    def test_no_script_name_equals_a_bot_module(self):
+        modules = {os.path.basename(p) for p in glob.glob(os.path.join(PLUGIN_ROOT, "bot", "*.py"))}
+        self.assertIn("intake.py", modules)
+        names = {m.group(1) for m in (re.search(r"python3 \S+/([^/ ]+\.py) \*\)", r) for r in self.printed()) if m}
+        names |= {"state.py", "automerge.py"}
+        self.assertEqual(sorted(names & modules), [])
 
 
 if __name__ == "__main__":
