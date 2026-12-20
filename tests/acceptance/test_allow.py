@@ -182,7 +182,7 @@ class DriverHandoffAllowTest(ScratchCase):
         self.assertIn(rule, out)
 
 
-class M6ScriptAllowTest(ScratchCase):
+class PythonScriptAllowTest(ScratchCase):
     NEW = ("batch.py", "backlog.py", "reconcile.py", "rework.py", "model.py", "gate-skip.py", "runlog.py")
 
     def printed(self):

@@ -76,7 +76,7 @@ def checkpoint(project):
     except FileNotFoundError:
         return {"openPRs": {}}
     except ValueError as e:
-        raise StateError("checkpoint.json: %s" % e)
+        raise StateError("checkpoint.json: %s" % e) from e
     if not isinstance(data, dict):
         raise NotAnObject("checkpoint.json is not a JSON object")
     return data

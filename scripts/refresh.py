@@ -63,6 +63,8 @@ def read_checkpoint(project, pr):
         data = state.checkpoint(project)
     except state.NotAnObject:
         raise Failed("checkpoint.json is not a JSON object")
+    except state.StateError as e:
+        raise Failed("checkpoint.json unreadable: %s" % e.__cause__)
     except (OSError, ValueError) as e:
         raise Failed("checkpoint.json unreadable: %s" % e)
     prs = data.get("openPRs", {})
