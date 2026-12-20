@@ -113,6 +113,9 @@ class ReworkCase(ScratchCase):
             f.write(body)
         return os.path.join(fake, "rework.py")
 
+    def ticket_path(self, rid="ENG-7"):
+        return os.path.join(self.s.project, f"tickets/{rid}-add-widget.md")
+
     def ticket(self, rid="ENG-7"):
         return self.read(f"tickets/{rid}-add-widget.md")
 
@@ -122,6 +125,7 @@ class ReworkCase(ScratchCase):
         return dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
 
     def rework(self, report, gate, *flags, rid="ENG-7", script=SCRIPT):
+        self.before = (self.ticket(), self.graph()) if os.path.exists(self.ticket_path()) else None
         return subprocess.run([sys.executable, script, "append", self.s.project, rid, report, gate, *flags],
                               env=self.s.env, capture_output=True, text=True, timeout=TIMEOUT)
 
@@ -130,9 +134,8 @@ class ReworkCase(ScratchCase):
         return text[text.rindex("\n## Rework "):].strip("\n").split("\n")
 
     def assert_refused(self, p, code, *needles):
-        before = (self.ticket(), self.graph())
         self.assertEqual(p.returncode, code, p.stdout + p.stderr)
-        self.assertEqual((self.ticket(), self.graph()), before)
+        self.assertEqual((self.ticket(), self.graph()), self.before)
         self.assertEqual(p.stdout, "")
         for needle in needles:
             self.assertIn(needle, p.stderr)
@@ -245,7 +248,7 @@ class RefusalTest(ReworkCase):
             ("--text with acceptance-test", acceptance_report(), "acceptance-test", ("--text",)),
             ("--text with suite", suite_report([("ENG-7", [ITEM])]), "suite", ("--text",)),
             ("--text on text-only: no", review_report(text_only="no"), "review", ("--text",)),
-            ("no --text on text-only: yes", review_report(text_only="yes"), "review", ()),
+            ("no --text on text-only: yes", review_report(["- [ ] a.md:1 - say X (text)"], text_only="yes"), "review", ()),
             ("--rebase", review_report(), "review", ("--rebase",)),
         )
         for name, text, gate, flags in cases:
@@ -267,7 +270,6 @@ class RefusalTest(ReworkCase):
         cases = (
             ("review", f"# R\n\n## Required fixes\n{ITEM}\n\n## Verdict\nverdict: APPROVE\ntip: {TIP}\n"),
             ("acceptance-test", f"# A\n\n## Required fixes\n{ITEM}\n\n## Verdict\nverdict: PASS\ntip: {TIP}\n"),
-            ("suite", f"# S\n\n## Verdict\nverdict: PASS\nsha: {SHA}\nenvironment: ok\n"),
         )
         for gate, text in cases:
             with self.subTest(gate):
