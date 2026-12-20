@@ -132,3 +132,13 @@ Source: reports/ENG-249-review-8.md; bounced tip: 67e8e892c8ac060564e7fb2446e320
 ### Required fixes
 
 - [x] commands/manage.md:1381 - Restore the design handoff sentence to the base wording: "an interactive session in the code repo as where to run it (reachable from a phone through Remote Control, docs/guide.md), and the milestone's design conversation, whose polls are answered in that session, as what waits on it". Then make another cut of at least 74 B inside the four owned sections, outside Handoffs and every rule Scope keeps, of a passage a script header already holds. That keeps `commands/manage.md` at least 8,000 B under the base `2489f11` count of 178,617 B (at most 170,617 B). Add that cut to the report's cut list with the header that holds it.
+
+## Rework 3 - 2026-12-20 (review, text)
+
+Source: reports/ENG-249-review-10.md; bounced tip: 2ffa407b4f9a45beab06af6c49f0aab39ab354ba
+
+### Required fixes
+
+- [x] commands/manage.md:914 - (text) Restore the sentence after "`legacy worktree` is the legacy handoff below." so it reads "`remove failed` is deferred cleanup; `legacy worktree` is the legacy handoff below. No step removes `.claude/worktrees` entries or runs `git worktree prune`." Offset its bytes with the next two items. List this sentence as kept in the report, and list those two cuts with "stated twice in manage.md; Checkouts' first paragraph holds it".
+- [x] commands/manage.md:901 - (text) Replace "Exit 1 is deferred cleanup and exit 5 is the legacy handoff below; the header of `checkout.sh` states every exit." with "Exit 1 is deferred cleanup and exit 5 is the legacy handoff below." Keeps: exit 1 is deferred cleanup; exit 5 is the legacy handoff.
+- [x] commands/manage.md:872 - (text) Replace "The header of `checkout.sh` is the contract for what `task`, `scratch`, `fetch`, `remove`, and `clean` do." with "`checkout.sh`'s header is the contract for each subcommand." Keeps: the `checkout.sh` header is the contract for every subcommand. The file then ends at 170,596 B, at most 170,617 B.
