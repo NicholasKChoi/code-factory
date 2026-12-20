@@ -1179,7 +1179,7 @@ eligible tasks in parallel:
    (`${CLAUDE_PLUGIN_ROOT}/pipelines/docs.md`) for every `(docs)` item, so their rows reach the spec check
    this pass. Standalone items run before docs items, and ticket agents for items that name the same
    file run one after another; those two pipeline files own the launch order.
-1. the spec check (Gate order) on `draft` and re-specced `needs_spec` tasks.
+1. the spec check (Gate order) on `draft` and re-specced `needs_spec` tasks (latest `ticket` report newer than its latest `spec-gate` report, Files).
 2. implementer on the ready set (one per task, each in its own task checkout).
 3. review on `needs_review`.
 4. acceptance-test on `reviewed`.
@@ -1248,7 +1248,7 @@ line at that head (filed per Handoffs in a drive pass, as for a final class).
 
 ## Mode: `drive`
 
-Repeat drive passes without returning until a terminal condition. If `babysit` is true, start babysitting (below) for each batch that opens or updates PRs (for a stack whose update push runs Rebases, through the Rebases babysitting step), without blocking on it, except in a pass run with `CODE_FACTORY_DRIVE_PASS=1` (each `drive-loop.sh` pass), where the CI wait runs in the foreground (Mode `babysit`); an interactive or single-session `drive`, and a `drive once` typed in an interactive session, do not set it and wait in the background. `drive once` runs a single pass and returns; `drive-loop.sh` runs each pass that way (Fresh-session loop).
+Repeat drive passes without returning until a terminal condition. If `babysit` is true, start babysitting (below) for each batch that opens or updates PRs (for a stack whose update push runs Rebases, through the Rebases babysitting step), without blocking on it, except in a pass run with `CODE_FACTORY_DRIVE_PASS=1` (each `drive-loop.sh` pass), where the CI wait runs in the foreground (Mode `babysit`); an interactive or single-session `drive`, and a `drive once` typed in an interactive session, do not set it and wait in the background. `drive once` runs a single pass and returns; `drive-loop.sh` runs each pass that way except a pass-driver `run` pass (Fresh-session loop).
 
 A **drive pass** is `next` step 2's pick, run as that mode with backlog intake once per pass (Backlog
 intake, terminal picks included), unless the pipeline stage the pick
@@ -1313,8 +1313,8 @@ Fallback), a failed first `state-version.sh` call (Plugin script calls, Denied c
 state), a debug escalation, a cap's retro recommendation, a missing prerequisite, a `normal-shell:`
 or cleanup command, and terminal phase **design**: its item names the full command with the slug
 (`/code-factory:manage <slug> milestone <id>`), an interactive session in the code repo as where to
-run it (reachable from a phone through Remote Control, docs/guide.md), and the milestone's design
-conversation, whose polls are answered in that session, as what waits on it. The item names the exact command and where to run it (a terminal in the code repo, or a
+run it, and the milestone's design
+conversation as what waits on it. The item names the exact command and where to run it (a terminal in the code repo, or a
 shell outside Claude Code), what waits on it, and what proceeds without it; options
 `A) Done | B) Not now`. It carries `links=` (the Links rule): the PR it names (`link.py pr`) and the ticket or report it asks about (`link.py state`), when they exist; a pure command handoff has none. An Auto-merge decline is filed only when the session's own run log holds its
 `not auto-merged:` line (Auto-merge, Decline line), whichever pass of the session logged it; a
@@ -1423,12 +1423,11 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
 
 `drive` keeps one session, so its context grows pass by pass. `scripts/drive-loop.sh <PROJECT_DIR>`
 (`--lean` for `drive once lean` passes, Lean) instead runs each pass as a new headless `drive once`
-session. Its header is the contract for everything else it does. Use it with `questionBoard: true`, so a question waits on the board instead of
+session, except under the pass driver below. Its header is the contract for everything else it does. Use it with `questionBoard: true`, so a question waits on the board instead of
 ending the loop; with `driveOnAnswer: true` too, the question bot starts it when the owner answers.
 
 **Pass driver** (`REPO.md` `passDriver: script`): a pass of a loop without `--lean` whose `next.sh` pick is `run` runs
-`${CLAUDE_PLUGIN_ROOT}/scripts/run-pass.py` with no manager session; it walks the fast path of the
-gates and hands everything else to `reports/driver-handoff.md`. A driver exit 10 (needs-manager)
+`${CLAUDE_PLUGIN_ROOT}/scripts/run-pass.py` with no manager session (its header is the contract). A driver exit 10 (needs-manager)
 starts a `drive once` session in the same pass, which routes the handoff at load (Driver handoff).
 
 Keep every stage a pipeline marks `interactive` (a new project, retro), and, without the
