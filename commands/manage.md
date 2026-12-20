@@ -1688,9 +1688,10 @@ help either.
    The brief names each member that has an update task above it in the batch, directly or through
    other members (step 1 decides update): simplify does not run `/simplify` in those, so their tips
    do not move, and its report lists each as a skipped trim. Every other member, an update task with
-   no member above it or only new tasks above it included, is trimmed; an update task's trim is a
-   commit on its tip, so tech-lead's plain push of it is a fast-forward. The brief names each `skip`
-   member (step 1 Risk) as not trimmed, but still rebased onto a moved member below it. A base-only
+   no member above it or only new tasks above it included, is trimmed, except that the brief names
+   each `skip` member (step 1 Risk) as not trimmed but still rebased onto a moved member below it;
+   an update task's trim is a commit on its tip, so tech-lead's plain push of it is a
+   fast-forward. A base-only
    branch is not in the brief. Simplify pushes nothing.
    The brief names the report, the path
    `bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" report batch-<first id>-<last id> simplify`
