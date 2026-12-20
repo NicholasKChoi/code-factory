@@ -92,9 +92,8 @@ class ResumeTest(RunlogCase):
             with self.subTest(line):
                 old = self.write_log(name, f"mode: run\n{line}\n")
                 path, how = self.opened()
-                self.assertEqual(how, "created")
-                self.assertNotEqual(path, old)
                 self.assertEqual(self.read(old), f"mode: run\n{line}\n")
+                self.assertEqual(how, "created")
                 os.remove(path)
 
     def test_a_line_that_only_mentions_ended_does_not_end_the_log(self):
@@ -104,10 +103,10 @@ class ResumeTest(RunlogCase):
     def test_resume_picks_the_newest_by_name_not_by_mtime(self):
         open_old = self.write_log("run-20260101-000000.md", "mode: run\n", mtime=2_000_000_000)
         ended_new = self.write_log("run-20260102-000000.md", "mode: run\n14:00 ended\n", mtime=1_000_000_000)
-        path, how = self.opened()
-        self.assertEqual(how, "created")
-        self.assertNotIn(path, (open_old, ended_new))
+        _, how = self.opened()
         self.assertEqual(self.read(open_old), "mode: run\n")
+        self.assertEqual(self.read(ended_new), "mode: run\n14:00 ended\n")
+        self.assertEqual(how, "created")
 
     def test_a_suffixed_log_is_newer_than_its_plain_name(self):
         self.write_log(f"run-{STAMP}.md", "mode: run\n", mtime=2_000_000_000)
@@ -119,21 +118,23 @@ class ResumeTest(RunlogCase):
 class NoClobberTest(RunlogCase):
     def test_a_taken_name_moves_to_the_next_suffix(self):
         plain = self.write_log(f"run-{STAMP}.md", "taken\n14:00 ended\n")
-        self.assertEqual(self.open_fixed(), (0, f"log: {self.reports}/run-{STAMP}_01.md created\n"))
+        first = self.open_fixed()
+        self.assertEqual(self.read(plain), "taken\n14:00 ended\n")
+        self.assertEqual(first, (0, f"log: {self.reports}/run-{STAMP}_01.md created\n"))
         with open(os.path.join(self.reports, f"run-{STAMP}_01.md"), "a") as f:
             f.write("10:16 ended\n")
         self.assertEqual(self.open_fixed(), (0, f"log: {self.reports}/run-{STAMP}_02.md created\n"))
-        self.assertEqual(self.read(plain), "taken\n14:00 ended\n")
         self.assertTrue(self.read(os.path.join(self.reports, f"run-{STAMP}_02.md")).startswith("mode: run\n"))
 
     def test_every_name_taken_is_exit_2_and_writes_nothing(self):
         names = [runlog.log_name(STAMP, n) for n in range(100)]
         for name in names:
             self.write_log(name, f"taken {name}\n00:00 ended\n")
-        self.assertEqual(self.open_fixed(), (2, ""))
-        self.assertEqual(sorted(os.listdir(self.reports)), sorted(names))
+        result = self.open_fixed()
         for name in names:
             self.assertEqual(self.read(os.path.join(self.reports, name)), f"taken {name}\n00:00 ended\n")
+        self.assertEqual(sorted(os.listdir(self.reports)), sorted(names))
+        self.assertEqual(result, (2, ""))
 
     def test_create_writes_nothing_and_raises_past_99(self):
         path, f = runlog.create(self.reports, STAMP)

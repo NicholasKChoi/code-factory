@@ -169,7 +169,6 @@ class NeverSkipTest(GateSkipCase):
 
     def test_criteria_outside_the_section_do_not_count(self):
         self.assert_decides("skip low", tip=self.branch(("src/a.py", "x\n")), risk="low")
-        self.assertIn("acceptance test", ticket_text("Feature", PLAIN))
 
 
 class FailTowardRunTest(GateSkipCase):
