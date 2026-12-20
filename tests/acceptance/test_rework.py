@@ -189,6 +189,7 @@ class AppendTest(ReworkCase):
                 self.assertEqual(p.returncode, 0, p.stderr)
                 self.assertEqual(self.section()[1],
                                  f"Source: reports/ENG-7-review-1.md; passed tips: {expect}; bounced tip: {REPORT_TIP}")
+                self.assertTrue(self.section()[0].endswith(f" ({gate})"))
 
     def test_suite_copies_only_its_group(self):
         carried = f"review={'1' * 40}"
@@ -197,6 +198,7 @@ class AppendTest(ReworkCase):
         report = suite_report([("ENG-7", [ITEM, "  detail"]), ("ENG-9", [other])], "ENG-7 impl-defect\nfail: ENG-9 stale-test")
         p = self.rework(self.report(report, "batch-ENG-7-ENG-9-suite-1.md"), "suite")
         self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertTrue(self.section()[0].endswith(" (suite)"))
         self.assertEqual(self.section()[1:], [
             f"Source: reports/batch-ENG-7-ENG-9-suite-1.md; passed tips: none; bounced tip: {SHA}",
             "", "### Required fixes", ITEM, "  detail"])
