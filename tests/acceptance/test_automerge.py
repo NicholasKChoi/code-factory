@@ -252,8 +252,6 @@ class QualifyStaleBodyTest(AutomergeCase):
                 done = self.qualify()
                 self.assertEqual(self.declined(done), cls)
                 self.assertEqual(done.stdout, self.decline(cls, detail))
-                for word in ("open #12 stale-body\n", "needs-you: PR #", "resolved:"):
-                    self.assertNotIn(word, done.stdout)
 
     def test_any_other_failure_is_gate_with_one_line_of_its_output(self):
         scripts = os.path.join(self.s.root, "scripts")
