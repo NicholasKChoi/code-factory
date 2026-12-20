@@ -5,7 +5,7 @@
 - **Milestone**: M6
 - **Priority**: high
 - **Risk**: standard
-- **Invariants**: Merging stays gated (`refresh.py` and `next.py` are under `scripts/**`; neither gains a path that opens, un-drafts, or merges a PR)
+- **Invariants**: No owner answer is lost (this ticket edits nothing under `bot/`; it only keeps script names from shadowing its modules); Merging stays gated (`refresh.py` and `next.py` are under `scripts/**`; neither gains a path that opens, un-drafts, or merges a PR)
 - **Unverified assumptions**: `os.replace` of a temp file in the same directory replaces the target atomically on the filesystems the state dir lives on (POSIX); tests run on a temp dir and can only show the final content, not atomicity under a crash
 - **LOC estimate**: 130 (new `scripts/state.py` ~90, the `next.py` and `refresh.py` call-site switches ~30, 7 rules in `scripts/allow.sh`; business logic only, tests excluded)
 - **Depends on**: none
@@ -34,7 +34,7 @@ Switch the existing readers, no behavior change:
 - `scripts/refresh.py`: `read_checkpoint` keeps its failure messages (unreadable, not an object, `openPRs` not an object, entry not an object) as `Failed`; `recorded_head` and `write_head` come from `state` (`write_head` becomes an `update_checkpoint` call that sets `openPRs.<pr>.headSha`). A `StateError` or `OSError` at the write maps to the same `Failed` outputs as today ("did not record it", "could not record head"). `refresh.py` keeps its own `graph_row` (it reads the graph through `graph.sh`, which is not part of this ticket).
 - Every other reader of the pattern, as a rule: `scripts/control.py` `graph_rows`, `scripts/driver-handoff.py`, `scripts/babysit-start.sh`, `scripts/merge.sh`, and `scripts/retro-gather.sh` read the same files but are out of scope.
 
-`scripts/allow.sh`: add to the base-group `rules=(...)` array, next to the other `python3` rules, `Bash(python3 $scripts/<name> *)` for `batch.py`, `intake.py`, `reconcile.py`, `rework.py`, `model.py`, `gate-skip.py`, and `runlog.py`. No rule for `automerge.py` (it runs only through `merge.sh`). Update the header comment of `allow.sh` only if it enumerates the base-group scripts (it states the base group generally; the search found no list to fix). The scripts themselves do not exist yet, so `test_allow_coverage.py` sees no prompt call to them; this ticket adds no prompt call.
+`scripts/allow.sh`: add to the base-group `rules=(...)` array, next to the other `python3` rules, `Bash(python3 $scripts/<name> *)` for `batch.py`, `backlog.py`, `reconcile.py`, `rework.py`, `model.py`, `gate-skip.py`, and `runlog.py`. No rule for `automerge.py` (it runs only through `merge.sh`). No new M6 script name (these seven, `automerge.py`, and `state.py`) may equal a module name in `bot/` (today `board`, `discord_transport`, `fake`, `intake`, `run`, `slash`, `sync`), because `bot/board.py` puts `scripts/` first on `sys.path` and a same-named script would shadow the bot module; that is why the backlog matcher is `backlog.py`, not `intake.py`. Update the header comment of `allow.sh` only if it enumerates the base-group scripts (it states the base group generally; the search found no list to fix). The scripts themselves do not exist yet, so `test_allow_coverage.py` sees no prompt call to them; this ticket adds no prompt call.
 
 Tests, in new file `tests/acceptance/test_state.py` on `ScratchCase` (exemplar `tests/acceptance/test_lock.py`) importing the module the way `test_next.py` or `test_mdtable.py` imports a script module, and in `tests/acceptance/test_allow.py` beside `RunPassAllowTest`. Existing tests that pin what the switch touches (examples: `tests/acceptance/test_next.py` rows on checkpoint and graph reads, the `merge.sh refresh` cases in `tests/acceptance/test_merge.py`) keep their assertions; none is expected to change. No migration and no `stateVersion` bump: no state file format, REPO.md field, or state dir layout changes.
 
@@ -54,9 +54,16 @@ Single-component change outside the core control loop; no diagram required.
 - [ ] `state.run_logs` lists only `reports/run-*.md`, sorted by name (a name that sorts before another by timestamp comes first even when created later), and returns `[]` when `reports/` is absent or holds none.
 - [ ] `next.py` output is unchanged for a missing checkpoint (reads as empty), a malformed-JSON checkpoint (reads as empty, no failure), and a graph with a malformed row (`graph_error`, as today); a checkpoint that is JSON but not an object still fails with `checkpoint.json is not a JSON object`. The existing `next` acceptance cases pass without an edited assertion.
 - [ ] `merge.sh refresh` behaves as before: a recorded head is written through the shared writer with `rerunTally` and other keys kept, an unreadable or non-object checkpoint and a wrong-typed `openPRs` or entry still print `failed` before any `gh` call, and a checkpoint that cannot be written after the push still prints `failed` naming the new head. The existing `merge.sh refresh` cases in `test_merge.py` pass without an edited assertion.
-- [ ] `allow.sh --print` (no flags) lists exactly one `Bash(python3 <scripts dir>/<name> *)` rule for each of `batch.py`, `intake.py`, `reconcile.py`, `rework.py`, `model.py`, `gate-skip.py`, and `runlog.py`, and none for `automerge.py`; a plain `allow.sh` run adds them too. `test_allow.py` and `test_allow_coverage.py` pass.
+- [ ] `allow.sh --print` (no flags) lists exactly one `Bash(python3 <scripts dir>/<name> *)` rule for each of `batch.py`, `backlog.py`, `reconcile.py`, `rework.py`, `model.py`, `gate-skip.py`, and `runlog.py`, and none for `automerge.py` or `intake.py`; a plain `allow.sh` run adds them too. `test_allow.py` and `test_allow_coverage.py` pass.
+- [ ] (respec 1) No script basename in the `allow.sh --print` python3 rules, and no `scripts/state.py` or `scripts/automerge.py`, equals a `bot/*.py` module name; a test lists `bot/*.py` at run time and fails on a collision, so a rule for `intake.py` fails it.
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
 
 none
+
+## Re-spec 1 - 2026-12-19
+
+- Design change: the intake script is renamed `backlog.py` because `scripts/intake.py` would shadow `bot/intake.py`.
+- Changed: the allow rule and criterion name `backlog.py`; added the no-collision rule and criterion.
+- Existing branch work: none yet.

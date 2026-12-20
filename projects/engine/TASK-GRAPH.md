@@ -90,3 +90,9 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-249 | Drive, next, and Checkouts sections point to script headers | M6 | M6.6 | | standard | | | | | draft | | | tickets/ENG-249-manage-drive-next-checkouts-pointers.md |
 | ENG-248 | Load-state sections point to script headers | M6 | M6.6 | | standard | | | | | draft | | | tickets/ENG-248-manage-load-state-script-pointers.md |
 | ENG-246 | state.py: one reader of the graph, checkpoint, and run logs | M6 | M6.2,M6.5 | | standard | | | | | draft | | | tickets/ENG-246-state-py-shared-state-reader.md |
+| ENG-251 | rebase.sh --caller prints the next action and records pushed heads | M6 | M6.3,M6.5 | | high | ENG-246 | | | | draft | | | tickets/ENG-251-rebase-caller-action-lines.md |
+| ENG-254 | rework.py writes the Rework section for the manager and the driver | M6 | M6.6,M6.5 | | standard | ENG-246 | | | | draft | | | tickets/ENG-254-rework-py-append.md |
+| ENG-252 | merge.sh qualify and open decide Auto-merge qualification | M6 | M6.3,M6.5 | | high | ENG-246 | | | | draft | | | tickets/ENG-252-merge-qualify-open-automerge-py.md |
+| ENG-250 | batch.py decides Batch gate step 1 | M6 | M6.2,M6.5 | | high | ENG-246 | | | | draft | | | tickets/ENG-250-batch-py-batch-gate-step-1.md |
+| ENG-255 | model.py, gate-skip.py, runlog.py decide model, acceptance skip, run log | M6 | M6.6,M6.5 | | high | ENG-246 | | | | draft | | | tickets/ENG-255-model-gate-skip-runlog-scripts.md |
+| ENG-253 | backlog.py matches findings, reads tags, writes the triage line | M6 | M6.4,M6.5 | | standard | ENG-246 | | | | draft | | | tickets/ENG-253-backlog-py-match-tag-tally.md |
