@@ -949,7 +949,7 @@ higher tier.
 Pass the model in each launch: the one
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/model.py" "$PROJECT_DIR" <agent> <risk> [--text-delta] [--bounce correctness] [--respec mechanical|other]`
 prints (its header is the contract: the agent and tier table, the frontmatter fallback, the flags, and
-the `REPO.md` `models` override). Exit 2 is a bad call or an unreadable `models`: log an `issue:` with
+the `REPO.md` `models` override). Exit 2 is a bad call, a missing `REPO.md`, or an unreadable `models`: log an `issue:` with
 its stderr line and make no launch for that step. A rework re-evaluates risk against the bounce
 reason: a correctness or invariant bounce takes `--bounce correctness`. The delta review after a
 text-only rework takes `--text-delta`. A ticket re-spec takes `--respec mechanical` when every finding
