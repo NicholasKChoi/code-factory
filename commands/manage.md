@@ -1681,82 +1681,74 @@ help either.
    `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh fetch "$PROJECT_DIR" <upper checkout> <lower branch>`,
    then `git -C <upper checkout> rebase --onto <lower branch> <fork point SHA> <upper branch>` with
    that SHA written out (a shell variable does not survive from one command to the next).
-   The brief names each batch member that has an update task above it in the batch, directly or
-   through other members (step 1 decides update). Simplify does not run `/simplify` in those, so
-   their tips do not move, and its report lists each as a skipped trim. Every other member follows
-   the rest of this step, including an update task with no member above it or only new tasks above
-   it. The rebase then rewrites only new tasks' branches, and an update task's own trim is a commit
-   on its tip, which still descends from `origin/<branch>`, so tech-lead's plain push of it is a
-   fast-forward.
-   The rebase drops an upper commit whose change is already on the lower branch (such as a copy of
-   a lower rework). When `git rebase --onto` exits non-zero, run
-   `git -C <upper checkout> rebase --abort`, confirm the checkout's HEAD is back on the upper branch
-   at its pre-rebase tip, simplify no further branch, and report the upper branch and the commit that
+   The rebase drops an upper commit whose change is already on the lower branch. When it exits
+   non-zero, run `git -C <upper checkout> rebase --abort`, confirm HEAD is back at the upper
+   branch's pre-rebase tip, simplify no further branch, and report the branch and the commit that
    did not apply.
-   A non-zero exit from simplify's `checkout.sh fetch` calls stops the batch and is reported with its
-   message (a step 1 sync that exits non-zero stops only its task and dependents). A non-zero
-   `git rebase --onto` reported by simplify stops the batch the same way: its tasks stay `tested`,
-   nothing is pushed, and the cause goes under Needs you (filed on the board when `questionBoard`
-   is true). Simplify pushes nothing, for new and update tasks alike. It trims only `trim` members (step 1
-   Risk); the brief names each `skip` member as not trimmed, and it is still rebased onto a moved
-   member below it as above. A base-only branch is not in the
-   brief: it is not simplified, and the member above it is simplified with nothing to rebase onto.
-   Record the new tips. The brief names the report, the path
+   The brief names each member that has an update task above it in the batch, directly or through
+   other members (step 1 decides update): simplify does not run `/simplify` in those, so their tips
+   do not move, and its report lists each as a skipped trim. Every other member, an update task with
+   no member above it or only new tasks above it included, is trimmed; an update task's trim is a
+   commit on its tip, so tech-lead's plain push of it is a fast-forward. The brief names each `skip`
+   member (step 1 Risk) as not trimmed, but still rebased onto a moved member below it. A base-only
+   branch is not in the brief. Simplify pushes nothing.
+   The brief names the report, the path
    `bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" report batch-<first id>-<last id> simplify`
    prints (a failed call stops the simplify launch, as in Files), with the verbatim report line
-   above, since a general-purpose agent does not follow common.md's report rules unprompted. The
-   brief also requires one proof line per trimmed member in that report,
-   `simplify-proof: <branch> <kind> <value>`, where `<kind>` is `skill` (the value quotes a line of
-   the skill's output), `commit` (the value is the trim commit's SHA on that branch), or `no-change`
-   (the value is a sentence naming `/simplify` and saying it changed nothing).
+   above, since a general-purpose agent does not follow common.md's report rules unprompted. It also
+   requires one proof line per trimmed member in that report, in the form the header of
+   `simplify-proof.sh` defines.
+   A non-zero exit from simplify's `checkout.sh fetch` or `git rebase --onto`, in the first run or
+   the relaunch, stops the batch (a step 1 sync that exits non-zero stops only its task and
+   dependents): its tasks stay `tested`, nothing is pushed, and the cause goes under Needs you (filed
+   on the board when `questionBoard` is true). This stop wins over the script's `relaunch`: a stopped
+   batch runs no proof check and no relaunch, but its tips are recorded as below.
    **Proof check**: after each simplify run, the first and the relaunch, record each member's tip as
    it stands as the row's branch tip, on every path below, so each row's branch tip matches its
-   checkout; the trim commits stay on the branches and nothing resets them. Then run the check on
-   that run's report, each member bottom-up as `<branch> <task checkout> trim|skip` (`skip` for a
-   skipped trim or a `skip` member):
-   - First-run call: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/simplify-proof.sh" first <report> <branch> <checkout> <trim|skip> ...` with every batch member.
-   - Relaunch call: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/simplify-proof.sh" relaunch <report> <branch> <checkout> <trim|skip> ...` with only the printed range's members, `trim` for each `rerun` line and `skip` for each `rebase` line.
-   - Exit 0, pass: continue to step 3 suite.
-   - Exit 3, relaunch: run no suite, record the tips, log an `issue:`, and relaunch simplify once over the printed range with the relaunch call.
-   - Exit 4, stop: record the tips and run no suite; every batch task stays `tested`, nothing is pushed, and the cause goes under Needs you naming each `missing` member.
-   - Exit 2 or any other non-zero exit, error: do what stop does, with the script's message as the cause.
+   checkout; the trim commits stay on the branches and nothing resets them. Then run
+   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/simplify-proof.sh" first|relaunch <report> <branch> <checkout> <trim|skip> ...`
+   on that run's report, its header being the contract. Members go bottom-up, `skip` for a skipped trim or a
+   `skip` member: every batch member on the first run (`first`), and on the relaunch (`relaunch`)
+   only the printed range's members, `trim` for each `rerun` line and `skip` for each `rebase` line.
 
-   A batch already stopped by a failed simplify `git rebase --onto` or `checkout.sh fetch` (above, in
-   the first run or the relaunch) runs no proof check and no relaunch: stop wins over the `relaunch`
-   the script would return on that run's report. Record the tips as above; every batch task stays
-   `tested`, nothing is pushed, and the cause goes under Needs you.
+   | Exit | Route |
+   |------|-------|
+   | 0 pass | continue to step 3 |
+   | 3 relaunch | run no suite, log an `issue:`, and relaunch simplify once over the printed range with the `relaunch` call |
+   | 4 stop | run no suite; every batch task stays `tested`, nothing is pushed, and the cause goes under Needs you naming each member the script reports without proof |
+   | 2 or any other non-zero | as stop, with the script's message as the cause |
 
    The relaunch is one simplify agent as above, with its own report at a new path from the same
-   `next.sh report` call. Its brief names the members that run `/simplify` again (the `rerun` lines)
-   and says earlier trim commits stay on their branches: it runs on top of them and reverts nothing.
-   Every other member in the range (the `rebase` lines) is only rebased onto the new tip below it,
-   bottom-up, with the fork point and rebase steps above; members below the range are not touched.
-   Skipped trims, `skip` members, and base-only branches keep the rules above, and a failed
-   `checkout.sh fetch` or rebase in the relaunch stops the batch as above. A cause under Needs you
-   is filed on the board when `questionBoard` is true. The script returns pass or stop on the
-   relaunch run, never a second relaunch.
+   `next.sh report` call. Its brief names the `rerun` members that run `/simplify` again, on top of
+   their earlier trim commits (it reverts nothing); each `rebase` member is only rebased onto the
+   new tip below it, with the steps above; members below the range are not touched. The script
+   returns pass or stop on the relaunch run, never a second relaunch.
 3. **Suite** (after the proof check passes): `code-factory:suite` on the top-of-stack SHA, which contains any base-only branch.
-   `verdict: PASS` → step 4. On `verdict: FAIL`, route each `fail: <task id> <class>` line: stale-test or
-   impl-defect → rework that task (its `### <task id>` group of `## Required fixes`); spec-gap →
-   `needs_spec`; environmental → rerun the suite once, then log an `issue:` and put it under Needs
-   you. `verdict: BLOCKER` → `blocked`. No PRs on a red suite.
-   `environment: mismatch` goes under Needs you with the install command from the report's
-   Environment; it does not block the batch.
+   No PRs on a red suite. Route its report:
+
+   | Report | Route |
+   |--------|-------|
+   | `verdict: PASS` | step 4 |
+   | `fail: <task id> stale-test` or `impl-defect` | rework that task (its `### <task id>` group of `## Required fixes`) |
+   | `fail: <task id> spec-gap` | `needs_spec` |
+   | `fail: <task id> environmental` | rerun the suite once, then log an `issue:` and put it under Needs you |
+   | `verdict: BLOCKER` | `blocked` |
+   | `environment: mismatch` | Needs you with the install command from the report's Environment; it does not block the batch |
 4. **Tech-lead**: first **re-check** each update task, bottom-up: take a fresh pre-call record
-   (as in step 1), then run `checkout.sh task "$PROJECT_DIR" <branch>` again. A
-   **move** is an `updated` output line, or a printed tip that differs from the tip the suite ran on
-   for that branch. No move: launch tech-lead. When the only moved task is the top of the batch's
-   stack and its own-commit check (against this pre-call record) passes, re-run the suite once on the
-   new top-of-stack SHA (results route as step 3), then launch tech-lead. These are human-stops (the
-   tasks stay `tested`, nothing is pushed, the cause goes under Needs you): a moved task with batch
-   members above it (they no longer sit on its tip); a moved task whose own-commit check fails; a
-   non-zero exit, reported with the script's message (exit 4 included: a branch rewritten locally
-   while `origin/<branch>` stayed put stops here on the replay guard, whose message says this call's
-   fetch did not move origin and names a local rewrite as a cause; simplify's step 2 rebase rewrites
-   no update task's branch). The suite re-runs at most
-   once per Batch gate;
-   the re-check is not repeated after that re-run, and a later move surfaces as tech-lead's
-   non-fast-forward human-stop.
+   (as in step 1), then run `checkout.sh task "$PROJECT_DIR" <branch>` again. A **move** is an
+   `updated` output line, or a printed tip that differs from the tip the suite ran on for that
+   branch. A human-stop here leaves the tasks `tested`, pushes nothing, and puts the cause under
+   Needs you.
+
+   | Re-check outcome | Route |
+   |------------------|-------|
+   | no move | launch tech-lead |
+   | the only moved task is the top of the batch's stack and its own-commit check (against this pre-call record) passes | re-run the suite once on the new top-of-stack SHA (routes as step 3), then launch tech-lead |
+   | a moved task has batch members above it, or its own-commit check fails | human-stop |
+   | non-zero exit (exit 4 included: the replay guard stops a branch rewritten locally while `origin/<branch>` stayed put) | human-stop, with the script's message |
+
+   The suite re-runs at most once per Batch gate, with no second re-check; a later move surfaces
+   as tech-lead's non-fast-forward human-stop.
    Then exactly one `code-factory:tech-lead` with the batch as `<first id>-<last id>` (its
    scratch is `tech-lead-<first id>-<last id>`), the task-to-branch-to-base list with each task
    marked new or update (an update with its PR number) and each base-only branch below them marked
@@ -1766,44 +1758,33 @@ help either.
    member is `low`). The word and each PR's head come from the report's verdict block: one
    `pr: <task id> <number> <head sha> new|update` line per PR it pushed. The branches it pushed
    (Record origin's tip) and each update's body state (Stale PR body) come from the report text
-   above the block. `verdict: OPENED` (no
-   blockers) → record each `pr:` line's head (never a base-only branch, which is not pushed) as its PR's `headSha` (below), first keeping the value it replaces as the old tip Rebases passes, record a PR on the row only for
-   `new` lines, and set `in_review`. Then, per stack: when an update push moved a branch that has
-   open PRs above it outside the batch, rebase them (Rebases, the tech-lead update push caller) and
-   make no babysitting start here; the Rebases babysitting step makes the stack's start, with the
-   stack's pushed PRs first in its walk list. Otherwise, if `babysit` is true, start babysitting once
-   per stack, at the lowest PR the run pushed (new or update), on its pushed head; Mode `babysit`
-   walks up from there, so CI is awaited on each pushed head above it (in a pass run with
-   `CODE_FACTORY_DRIVE_PASS=1`, in the foreground, as Mode `babysit` states). `verdict: NEEDS_HUMAN_REVIEW` for blockers
-   or hotspots found before pushing (no `pr:` lines) →
-   human-stop: the tasks stay `tested` and nothing is pushed, so an update PR stays at its old
-   head. A non-fast-forward rejection (`verdict: NEEDS_HUMAN_REVIEW` after a push) is a human-stop
-   too, but tech-lead has already pushed the
-   branches below it and lists each with its SHA, and each pushed update with its body rewritten or
-   its rewrite failed: record each `update` `pr:` line's head as its PR's
-   `headSha` (keeping the value it replaces for Rebases, as above) and set those tasks `in_review`.
-   When open PRs are above them, rebase those PRs (Rebases, the tech-lead update push caller) and make
-   no babysitting start here; the Rebases babysitting step makes the start, with these pushed PRs
-   first in its walk list. Otherwise start babysitting at the lowest of them (Mode `babysit` says how
-   it waits) if `babysit` is true. Each update whose rewrite failed with a saved
-   file or not saved goes through Stale PR body (below) when tech-lead returns; a pushed new branch has no PR yet and stays
-   `tested`. Both stops cover batch members only: a task skipped in step 1 is already `in_review`
-   and stays so.
-   **Record origin's tip**: after recording the pushed heads on either path (no blockers, or a
-   non-fast-forward stop), run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" <branch>`
-   for each task tech-lead pushed, bottom-up, so its checkout's `origin/<branch>` is the pushed head.
-   Tech-lead pushes from its scratch, so until a later `checkout.sh` call fetches, the task checkout's
-   `origin/<branch>` is a tip from before the push; the replay guard (step 1) measures local-only
-   commits against the origin tip the checkout last fetched, and with the pushed head there it replays
-   only commits made after the push. A non-zero exit, or a printed tip
-   other than the pushed head, goes under Needs you naming the branch; it changes no row state and
-   pushes nothing. A base-only branch is not pushed and is not synced here. Each
-   blocker goes under Needs you with tech-lead's
-   direction (filed on the board when `questionBoard` is true). The owner's answer routes per Owner
-   answers: rework, re-spec, or approval to rerun the batch. `verdict: NEEDS_SPEC` (untested hotspots) → `needs_spec` for each task its `## Spec gaps` lines name, re-spec
-   with its test cases, and the batch reruns once they are `tested` again. `verdict: NOT_LINEAR` (not a linear stack) → have the branches linearized, then rerun.
-   `verdict: EMPTY` (no commits ahead of the bottom base) → human-stop: the tasks stay `tested`, and
-   the cause goes under Needs you.
+   above the block.
+
+   | Verdict | Route |
+   |---------|-------|
+   | `OPENED` | record each `pr:` line's head (never a base-only branch) as its PR's `headSha` (below), first keeping the value it replaces as the old tip Rebases passes; record a PR on the row only for `new` lines; set `in_review`; then the stack start below |
+   | `NEEDS_HUMAN_REVIEW`, no `pr:` lines (blockers or hotspots found before pushing) | human-stop: the tasks stay `tested` and nothing is pushed, so an update PR stays at its old head; each blocker goes under Needs you with tech-lead's direction (filed on the board when `questionBoard` is true); the owner's answer routes per Owner answers: rework, re-spec, or approval to rerun the batch |
+   | `NEEDS_HUMAN_REVIEW` after a push (non-fast-forward rejection) | human-stop as above, but tech-lead has already pushed the branches below it and lists each with its SHA, and each pushed update with its body rewritten or its rewrite failed: record each `update` `pr:` line's head as its PR's `headSha` (keeping the value it replaces for Rebases) and set those tasks `in_review`, then the stack start below; a pushed new branch has no PR yet and stays `tested` |
+   | `NEEDS_SPEC` (untested hotspots) | `needs_spec` for each task its `## Spec gaps` lines name, re-spec with its test cases; the batch reruns once they are `tested` again |
+   | `NOT_LINEAR` | have the branches linearized, then rerun |
+   | `EMPTY` (no commits ahead of the bottom base) | human-stop: the tasks stay `tested`, and the cause goes under Needs you |
+
+   Both `NEEDS_HUMAN_REVIEW` stops cover batch members only: a task skipped in step 1 is already
+   `in_review` and stays so. An update whose body rewrite failed, with a saved file or not saved,
+   goes through Stale PR body (below) when tech-lead returns.
+   **Stack start**, per stack, for the pushed PRs: when an update push moved a branch that has open
+   PRs above it outside the batch, rebase them (Rebases, the tech-lead update push caller) and make
+   no babysitting start here; the Rebases babysitting step makes the stack's start, with the stack's
+   pushed PRs first in its walk list. Otherwise, if `babysit` is true, start babysitting once per
+   stack, at the lowest PR the run pushed (new or update), on its pushed head; Mode `babysit` walks
+   up from there, so CI is awaited on each pushed head above it (in a pass run with
+   `CODE_FACTORY_DRIVE_PASS=1`, in the foreground, as Mode `babysit` states).
+   **Record origin's tip**: after recording the pushed heads on either path, run
+   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" <branch>` for each task
+   tech-lead pushed, bottom-up, so its checkout's `origin/<branch>` is the pushed head (tech-lead
+   pushes from its scratch; `checkout.sh`'s header explains the replay guard). A non-zero exit, or a
+   printed tip other than the pushed head, goes under Needs you naming the branch; it changes no row
+   state and pushes nothing. A base-only branch is not pushed and is not synced here.
 5. **Auto-merge**: when `REPO.md` `autoMerge.maxMergeRisk` is set, merge the opened PRs that qualify,
    each pinned per Auto-merge (Head pin), and log each one that does not, or that `merge.sh run`
    declines, per Auto-merge (Decline line).
@@ -1820,25 +1801,21 @@ PR's branch (Rebases: each tip `rebase.sh` prints, and each tip the rebase agent
 not itself a batch candidate. Never fill it for a merged PR. The row's `branchTip` cannot stand in for
 it: simplify's new tips are recorded there before any push. Babysit's expected head SHA is this value.
 
-**Stale PR body**: when tech-lead's `pr.sh body` cannot rewrite a PR body, it saves the body as
-`$PROJECT_DIR/reports/pr-<n>-stale-body-<k>.md` with the head it was written for, or reports it
-unsaved. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/stale-body.sh"` keeps every record of these: the files,
-and the `needs-you:` and `resolved:` lines in the run logs. Its header is the contract. Never delete
-such a file, PATCH a body, or write one of those lines yourself. `<log>` below is the current run
-log; the script appends its lines there.
+**Stale PR body**: when tech-lead's `pr.sh body` cannot rewrite a PR body, it saves the body or
+reports it unsaved. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/stale-body.sh"` keeps every record of
+these; its header is the contract. Never delete such a file, PATCH a body, or write a `needs-you:`
+or `resolved:` line yourself. `<log>` below is the current run log.
 
-- **Tech-lead returns**: for each update PR it reports rewritten, `stale-body.sh resolve
-  "$PROJECT_DIR" <log> <n> rewritten`; reported saved, `resolve ... <n> superseded`; reported
-  unsaved, `stale-body.sh unsaved "$PROJECT_DIR" <log> <n> <next.sh exit>`. Then
-  `stale-body.sh check <host>/<repo> "$PROJECT_DIR" <log> <n>...` for the PRs it reported failed.
-- **Batch gate entry**, before step 1: `stale-body.sh check <host>/<repo> "$PROJECT_DIR" <log>`, which
-  checks every PR with an item.
+- **Tech-lead returns**: per update PR it reports: rewritten, `stale-body.sh resolve "$PROJECT_DIR" <log> <n> rewritten`;
+  saved, `resolve ... <n> superseded`; unsaved, `stale-body.sh unsaved "$PROJECT_DIR" <log> <n> <next.sh exit>`.
+  Then `stale-body.sh check <host>/<repo> "$PROJECT_DIR" <log> <n>...` for the PRs it reported failed.
+- **Batch gate entry**, before step 1: `stale-body.sh check <host>/<repo> "$PROJECT_DIR" <log>`.
 - **Auto-merge** considering a PR, babysit GREEN included (a babysitter GREEN merges only once its
   `checks-evidence.sh` call meets the checks condition, Mode `babysit`, On GREEN): `stale-body.sh check <host>/<repo>
   "$PROJECT_DIR" <log> <n>`. An `open #<n> stale-body` line in its output fails the `stale-body`
   condition; `open #<n> unsaved` fails `gate`.
 - **Final summary**, after the closing board check and before Needs you is built:
-  `stale-body.sh sweep "$PROJECT_DIR" <log>`, then `stale-body.sh open "$PROJECT_DIR"` prints the open
+  `stale-body.sh sweep "$PROJECT_DIR" <log>`, then `stale-body.sh open "$PROJECT_DIR"` for the open
   lines Needs you lists.
 - **Owner replaced a body** (said in a message or a board answer): `stale-body.sh resolve
   "$PROJECT_DIR" <log> <n> replaced`.
