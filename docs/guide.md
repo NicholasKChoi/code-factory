@@ -257,7 +257,8 @@ flowchart LR
   compares every changed file with its nearest existing siblings.
 - **Spend where the risk is.** Each ticket carries a risk tier. High-risk work (invariants, critical
   paths, contracts, concurrency) gets the strongest model and every gate; low-risk work runs on cheaper
-  models and skips acceptance tests when no public surface changes. simplify trims only high-risk
+  models and skips acceptance tests unless its diff touches an acceptance spec or its criteria call
+  for one. simplify trims only high-risk
   tickets, and tech-lead runs on the strongest model only for a batch that holds one. After a rework, only
   the gate that bounced it re-runs in full; the others check the delta. CI is watched by a shell
   script, and a model is called only when a check fails. A `lean` pass (see Answering questions from

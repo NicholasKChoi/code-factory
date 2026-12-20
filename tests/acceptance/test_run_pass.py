@@ -219,6 +219,7 @@ class RunPassCase(ScratchCase):
         path = os.path.join(self.s.factory, "REPO.md")
         text = self.read(path)
         text = re.sub(r"(?m)^pushState:.*$", f"pushState: {push}", text)
+        text = re.sub(r"(?m)^acceptanceHarness:.*$", 'acceptanceHarness: "tests/acceptance/test_<name>.py"', text)
         if models is not None:
             text = re.sub(r"(?m)^models:.*$", models, text)
         text = re.sub(r"(?m)^repo:.*$", "repo: owner/name" + extra, text)
@@ -640,11 +641,49 @@ class ReviewStageTest(RunPassCase):
         self.reply("review", APPROVE)
         self.run_driver()
         self.assertEqual(self.calls("acceptance-test"), [])
-        self.assertIn("acceptance-test ENG-1: skipped (low risk)", self.err)
-        self.assertIn("acceptance-test ENG-2: skipped (Chore)", self.err)
+        self.assertIn("acceptance-test ENG-1: skipped (low)", self.err)
+        self.assertIn("acceptance-test ENG-2: skipped (chore)", self.err)
         self.assertEqual(self.calls("review", "ENG-1")[0]["model"], "sonnet")
         for rid in ("ENG-1", "ENG-2"):
             self.assertEqual(self.get(rid)["status"], "tested")
+
+    def reviewed_with(self, rid, path, **kw):
+        br = f"eng-{rid.split('-')[1]}-add-widget"
+        self.s.run("scripts/checkout.sh", "task", self.s.project, br, "origin/main", check=True)
+        tip = self.s.commit(os.path.join(self.s.factory, "worktrees", br), path, "x\n", "change " + path)
+        self.row(rid, status="reviewed", branch=br, branchTip=tip, **kw)
+
+    def test_skip_list_reasons(self):
+        self.reviewed_with("ENG-1", "tests/acceptance/test_widget.py", risk="low")
+        self.reviewed_with("ENG-2", "docs/widget.md")
+        self.reviewed_with("ENG-3", "src/widget_test.go")
+        self.reviewed_with("ENG-4", "src/widget.py", risk="low")
+        self.reply("acceptance-test", PASS)
+        self.run_driver()
+        self.assertEqual([c["id"] for c in self.calls("acceptance-test")], ["ENG-1"])
+        self.assertIn("acceptance-test ENG-2: skipped (docs-only)", self.err)
+        self.assertIn("acceptance-test ENG-3: skipped (unit-tests-only)", self.err)
+        self.assertIn("acceptance-test ENG-4: skipped (low)", self.err)
+        for rid in ("ENG-1", "ENG-2", "ENG-3", "ENG-4"):
+            self.assertEqual(self.get(rid)["status"], "tested")
+
+    def test_no_harness_skips_at_any_risk(self):
+        path = os.path.join(self.s.factory, "REPO.md")
+        self.write(path, re.sub(r"(?m)^acceptanceHarness:.*$", 'acceptanceHarness: ""', self.read(path)))
+        self.reviewed_with("ENG-1", "src/widget.py", risk="high")
+        self.run_driver()
+        self.assertEqual(self.calls("acceptance-test"), [])
+        self.assertIn("acceptance-test ENG-1: skipped (no-harness)", self.err)
+        self.assertEqual(self.get("ENG-1")["status"], "tested")
+
+    def test_skip_check_error_logs_an_issue_and_launches(self):
+        self.built_row(status="reviewed", risk="low")
+        self.s.run("scripts/graph.sh", os.path.join(self.s.project, "TASK-GRAPH.md"), "set", "ENG-7",
+                   "branchTip=" + "0" * 40, check=True)
+        self.reply("acceptance-test", PASS)
+        self.run_driver()
+        self.assertRegex(self.err, r"(?m) issue: acceptance-test ENG-7: skip check failed, launching: .*branchTip")
+        self.assertEqual(len(self.calls("acceptance-test", "ENG-7")), 1)
 
     def test_reviewed_row_gets_acceptance_only(self):
         self.built_row(status="reviewed")
