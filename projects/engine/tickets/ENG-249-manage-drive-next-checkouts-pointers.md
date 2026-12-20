@@ -124,3 +124,11 @@ Source: reports/ENG-249-review-6.md; passed tips: none; bounced tip: a8f79f5ce12
 - [x] commands/manage.md:1252 - State the re-specced rule where Mode `run` step 1 acts on it, for example "on `draft` and re-specced `needs_spec` tasks (latest `ticket` report newer than its latest `spec-gate` report, Files)". Then make another cut inside the four owned sections so `commands/manage.md` stays at least 8,000 B under the base `2489f11` count of 178,617 B, and add that cut to the report's cut list with the header that holds it.
 - [x] commands/manage.md:1321 - Restore the pass-driver exception: "`drive-loop.sh` runs each pass that way except a pass-driver `run` pass (Fresh-session loop)." Keep `drive once` runs a single pass and returns, and the Fresh-session loop citation. Offset the bytes as in the first item.
 - [x] commands/manage.md:1492 - Restore the exception: "instead runs each pass as a new headless `drive once` session, except under the pass driver below." Keep the `--lean` / Lean clause. Offset the bytes as in the first item.
+
+## Rework 2 - 2026-12-20 (review)
+
+Source: reports/ENG-249-review-8.md; bounced tip: 67e8e892c8ac060564e7fb2446e320dfc2ac9b9b
+
+### Required fixes
+
+- [x] commands/manage.md:1381 - Restore the design handoff sentence to the base wording: "an interactive session in the code repo as where to run it (reachable from a phone through Remote Control, docs/guide.md), and the milestone's design conversation, whose polls are answered in that session, as what waits on it". Then make another cut of at least 74 B inside the four owned sections, outside Handoffs and every rule Scope keeps, of a passage a script header already holds. That keeps `commands/manage.md` at least 8,000 B under the base `2489f11` count of 178,617 B (at most 170,617 B). Add that cut to the report's cut list with the header that holds it.

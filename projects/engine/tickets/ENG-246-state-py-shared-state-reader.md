@@ -89,3 +89,18 @@ Source: reports/ENG-246-review-7.md; passed tips: none; bounced tip: 8942d18c47f
   criterion: new: `merge.sh refresh` with a checkpoint that is not valid JSON prints `failed` with `checkpoint.json unreadable: <the JSON parser's message>`, naming `checkpoint.json` once, as at the base. (rework 1)
 - [ ] tests/acceptance/test_allow.py:185 - Rename `M6ScriptAllowTest` to `PythonScriptAllowTest` (no milestone id in test code).
 - [ ] tests/acceptance/test_state.py:63 - In the implementer report's Mutation checks, add one `claim <file:line>` row for each of `test_state.py:63`, `:82`, `:85`, `:158`, and `:181`, each naming the claim in its test name and the failing assertion the recorded break hits (`:64`, `:83`, `:87`, `:162`, `:185`).
+
+## Rework 2 - 2026-12-20 (review)
+
+Source: reports/ENG-246-review-9.md; bounced tip: f4e782e40bdbe8b23935f1c9513279338996d960
+
+### Required fixes
+
+- [ ] tests/acceptance/test_state.py:149 - Rewrite `test_a_stale_temp_does_not_block_or_leak` so the stale temp is left by a crashed `update_checkpoint`, not planted under a fixed name.
+  - Step 1: write `checkpoint.json` = `{}`.
+  - Step 2: run `subprocess.run([sys.executable, "-c", "import os, sys; sys.path.insert(0, sys.argv[1]); import state; os.replace = lambda *a: os._exit(3); state.update_checkpoint(sys.argv[2], lambda cp: cp.update(crashed=1))", os.path.join(PLUGIN_ROOT, "scripts"), self.project])`.
+  - Step 3: assert return code `3`, `len(self.temps()) == 1`, and the target still `{}`.
+  - Step 4: call `state.update_checkpoint(self.project, self.setter)` inside `try`, with `except OSError as e: self.fail(...)`.
+  - Step 5: assert the target reads `{"openPRs": {"5": {"headSha": "abcdef0"}}}` (it was `{}` before the call).
+  - The test must fail when `scripts/state.py:96`'s `mkstemp` is replaced by a fixed `path + ".tmp"` opened with `O_WRONLY | O_CREAT | O_EXCL` (`FileExistsError` hits the `self.fail` line).
+  - Record the new test's items and its "does not block" and "does not leak" claim rows in the next implementer report, with the `self.fail` line as the "does not block" failing line.
