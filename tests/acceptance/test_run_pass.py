@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import sys
+import types
 import unittest
 from unittest import mock
 
@@ -823,6 +824,27 @@ class FakePluginCase(RunPassCase):
         self.assertRegex(self.handoff()[0], r"^h1 ENG-7 error review \S+ REQUEST_CHANGES ticket-lint")
         self.assertEqual(p.returncode, 10)
         self.assertTrue(self.state_clean())
+
+    def test_bounce_sets_row_once(self):
+        calls = os.path.join(self.s.root, "graph-calls")
+        script = self.fake_plugin("graph.sh", f'#!/usr/bin/env bash\necho "$*" >> {calls}\nexec bash REAL "$@"\n')
+        self.built_row(reworkCount="0")
+        self.reply("review", request_changes(["- [ ] a.py:1 - fix"]))
+        p = self.run_driver(script=script)
+        self.assertEqual(p.returncode, 0, self.out + self.err)
+        sets = [ln for ln in self.read(calls).splitlines() if " set ENG-7 " in ln]
+        self.assertEqual([ln.split(" set ", 1)[1] for ln in sets], ["ENG-7 status=rework reworkCount=1"])
+        log = self.read(os.path.join(self.s.project, "reports", self.run_logs()[0])).splitlines()
+        self.assertEqual(len([ln for ln in log if " set ENG-7 rework" in ln]), 1)
+
+    def test_no_required_fixes_hands_off_before_the_cap(self):
+        mod = load_module()
+        d = mod.Pass(self.s.project)
+        d.cfg = {"reworkCap": 3, "respecThreshold": 9}
+        ln = {"id": "ENG-7", "row": {"reworkCount": "3"}, "report": os.path.join(self.s.project, "reports", "r.md")}
+        d.bounce(ln, types.SimpleNamespace(fixes=[], word="REQUEST_CHANGES", keys={}), "review")
+        self.assertEqual(d.handoff, [["ENG-7", "return", "review", "reports/r.md", "REQUEST_CHANGES",
+                                      "no Required fixes"]])
 
     def respec_written(self, risk="standard", **ticket):
         self.row(status="draft")

@@ -885,30 +885,35 @@ For a defect in the same unit of work:
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py" --graph "$PROJECT_DIR/TASK-GRAPH.md" <ticket>` and fix what it reports.
    Record the gate that bounced it and the branch tip each earlier gate passed. Required fixes hold
    only the gate's blocking findings; its non-blocking notes are routed as in Owner answers, never into the rework.
-   For a review, acceptance-test, or suite bounce, the Required-fixes checklist is the report's
-   `## Required fixes` items copied verbatim under the Rework's `### Required fixes`; for a suite
-   FAIL, only the items of that task's `### <task id>` group, without the group heading. Each
-   `criterion: <n>: <text>` line in a copied item replaces Acceptance criteria item n in place, and
-   each `criterion: new: <text>` line appends a criterion, both tagged `(rework N)`. Every other
-   gate (tech-lead via an owner answer, babysit, owner, rebase) builds the checklist from its
-   findings as above.
-2. Set `rework` (`graph.sh` refuses it until step 1's Rework section, with an unticked Required-fixes item,
-   is appended), bump `reworkCount` (not for the two kinds below), relaunch the implementer on the
-   same branch. The base-behind route (Rebases) only sets the status here and launches nothing: its
-   implementer (or docs agent) runs at the next gate step, `run` step 2 of the same pass when the pass
-   reaches it.
+   Every gate without a report (tech-lead via an owner answer, babysit, owner, rebase) builds the
+   checklist from its findings as above.
+   Then set `rework` (`graph.sh` refuses it until the Rework section, with an unticked Required-fixes
+   item, is appended) and bump `reworkCount` (not for the two kinds below).
+
+   For a review, acceptance-test, or suite bounce, one call does both, the section, the lint, and the
+   row, and is alone in its own Bash call:
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/rework.py" append "$PROJECT_DIR" <id> <report> <gate>`
+   (`<gate>` is review, acceptance-test, or suite; add `--text` for a text-only review bounce, below).
+   Exit 0: it printed `rework <id> <N> <reworkCount>`; go on to step 2's relaunch. Exit 2 (usage,
+   an unparsed report, a flag that disagrees with the report, a `criterion:` past the list): nothing
+   is written; fix the call, or write the section by hand as above. Exit 3 (the report's word is not
+   the gate's bounce word, or it has no Required fixes): nothing is written; the report is not a
+   rework. Exit 4 (lint errors, on stderr): the section is in the ticket and the row is unchanged;
+   fix the ticket as the lint says, then set the row by hand. Its header states the rest.
+2. Relaunch the implementer on the same branch. The base-behind route (Rebases) only sets the status
+   and launches nothing: its implementer (or docs agent) runs at the next gate step, `run` step 2 of
+   the same pass when the pass reaches it.
 3. After the implementer, the rework re-enters at review. The gate that bounced the task runs in full,
    except after a text-only rework.
    Every gate that had already passed the task runs in delta mode: pass it the tip it passed, and it
    checks only the change since then.
 
-A Rework section the pass driver (`run-pass.py`) wrote has a `Source: reports/<file>; passed tips:
-<gate>=<sha>, ...|none; bounced tip: <sha>` line and `### Required fixes` with the report's items, and
-no Findings; the driver already rewrote each changed Acceptance criteria item in place (or appended
-it), tagged `(rework N)`, and left Scope alone. Add no Findings to it, and do not redo its Acceptance
-criteria edits. Its `Source:` line is step 1's record of the gate that bounced the task (the
-heading's gate), the tips earlier gates passed, and the tip it bounced (the delta base after a
-text-only rework). A Rework the manager writes keeps step 1 as it stands.
+A Rework section `rework.py` wrote (through the manager's call or the pass driver) has a `Source:`
+line (format in the script's header) and no Findings; its Acceptance criteria edits are done and Scope
+is untouched. Add no Findings to it, and do not redo its criteria edits. Its `Source:` line is step
+1's record of the gate that bounced the task (the heading's gate), the tips earlier gates passed, and
+the tip it bounced (the delta base after a text-only rework). A Rework the manager writes by hand
+keeps step 1 as it stands.
 
 Two kinds of rework leave `reworkCount` alone; the heading suffix marks them:
 
