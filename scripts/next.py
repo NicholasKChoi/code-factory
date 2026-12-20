@@ -88,7 +88,6 @@ wrong argument count, an id that is empty or holds a `/`, an agent that is empty
 counts), or a count that is not a positive integer (each with a stderr message and empty stdout).
 """
 import glob
-import json
 import os
 import re
 import subprocess
@@ -98,6 +97,7 @@ from dataclasses import dataclass, field
 
 import declines
 import mdtable
+import state as statefile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 USAGE = "usage: next.sh <PROJECT_DIR> [lean | candidates | report <id> <agent> [count] | gaps <id>]"
@@ -249,12 +249,8 @@ def read_milestone_mode(state, project):
 
 def graph_rows(project):
     """(columns, rows) of TASK-GRAPH.md's id table; raises mdtable.TableError on a bad row."""
-    graph_path = os.path.join(project, "TASK-GRAPH.md")
-    text = read(graph_path)
-    cols = next((h for h, _ in mdtable.tables(text) if h and h[0] == "id"), [])
-    rows = [[r[c] for c in cols] for r in mdtable.rows(text, {"id"}, where=graph_path)
-            if r["id"] and list(r) == cols]
-    return cols, rows
+    cols, rows = statefile.graph(project)
+    return cols, [[r[c] for c in cols] for r in rows]
 
 
 def merge_candidates(cols, rows):
@@ -294,7 +290,7 @@ def read_graph(state, project, factory, checkpoint):
         state.ready = [r[0] for r in standalone if r[st] in ELIGIBLE]
     for pr in merge_candidates(cols, rows):
         last = declines.latest(project, pr)
-        if declines.fires(last, recorded_head(checkpoint, pr)):
+        if declines.fires(last, statefile.recorded_head(checkpoint, pr)):
             state.retry.append("#%s %s" % (pr, last.cls))
         elif last is None and not declines.seen(project, pr):
             state.retry.append("#%s unconsidered" % pr)
@@ -304,14 +300,6 @@ def read_graph(state, project, factory, checkpoint):
                 state.retry = []
         except Failure as e:
             state.merge_error = str(e)
-
-
-def recorded_head(checkpoint, pr):
-    """openPRs.<pr>.headSha when it is a hex SHA, else None."""
-    prs = checkpoint.get("openPRs")
-    entry = prs.get(pr) if isinstance(prs, dict) else None
-    sha = entry.get("headSha") if isinstance(entry, dict) else None
-    return sha if isinstance(sha, str) and declines.HEX.fullmatch(sha) else None
 
 
 def read_state(project, factory, lean):
@@ -325,12 +313,11 @@ def read_state(project, factory, lean):
             state.board.append(Board(cells[0], cells[1], cells[2], cells[3] if len(cells) > 3 else ""))
     state.free = board_out(project, "free")
     try:
-        with open(os.path.join(project, "checkpoint.json")) as f:
-            checkpoint = json.load(f)
-    except (FileNotFoundError, ValueError):
+        checkpoint = statefile.checkpoint(project)
+    except statefile.NotAnObject as e:
+        raise Failure(str(e))
+    except statefile.StateError:
         checkpoint = {}
-    if not isinstance(checkpoint, dict):
-        raise Failure("checkpoint.json is not a JSON object")
     state.milestone = checkpoint.get("milestone")
     state.open_prs = checkpoint.get("openPRs")
     read_milestone_mode(state, project)
