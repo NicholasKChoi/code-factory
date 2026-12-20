@@ -56,6 +56,7 @@ Single-component change outside the core control loop; no diagram required.
 - [ ] `merge.sh refresh` behaves as before: a recorded head is written through the shared writer with `rerunTally` and other keys kept, an unreadable or non-object checkpoint and a wrong-typed `openPRs` or entry still print `failed` before any `gh` call, and a checkpoint that cannot be written after the push still prints `failed` naming the new head. The existing `merge.sh refresh` cases in `test_merge.py` pass without an edited assertion.
 - [ ] `allow.sh --print` (no flags) lists exactly one `Bash(python3 <scripts dir>/<name> *)` rule for each of `batch.py`, `backlog.py`, `reconcile.py`, `rework.py`, `model.py`, `gate-skip.py`, and `runlog.py`, and none for `automerge.py` or `intake.py`; a plain `allow.sh` run adds them too. `test_allow.py` and `test_allow_coverage.py` pass.
 - [ ] (respec 1) No script basename in the `allow.sh --print` python3 rules, and no `scripts/state.py` or `scripts/automerge.py`, equals a `bot/*.py` module name; a test lists `bot/*.py` at run time and fails on a collision, so a rule for `intake.py` fails it.
+- [ ] (rework 1) `merge.sh refresh` with a checkpoint that is not valid JSON prints `failed` with `checkpoint.json unreadable: <the JSON parser's message>`, naming `checkpoint.json` once, as at the base.
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
@@ -73,3 +74,18 @@ none
 - Underspecified: `graph` said a second id-headed table's rows are dropped, which contradicts today's `next.py` `graph_rows` rule (it keeps every table with the first's header and raises on a malformed row in any table with an `id` column).
 - Changed: Scope `graph` states today's rule and rules out `first=True`; criterion 1 drops only a different-header table's rows, keeps a same-header table's, and raises on a malformed row in any `id`-column table.
 - Existing branch work: none yet.
+
+## Rework 1 - 2026-12-20 (review)
+
+Source: reports/ENG-246-review-7.md; passed tips: none; bounced tip: 8942d18c47f2e400db6ad2f89a80d225a3e05a59
+
+### Findings
+- scripts/refresh.py:66: a non-JSON checkpoint prints `checkpoint.json unreadable: checkpoint.json: <err>`, naming the file twice.
+- tests/acceptance/test_allow.py:185: class name carries a milestone id.
+- tests/acceptance/test_state.py:63,82,85,158,181: mutation record lacks claim rows for them.
+
+### Required fixes
+- [ ] scripts/refresh.py:66 - In `state.checkpoint` (`scripts/state.py:79`), raise `StateError(...) from e`. In `refresh.read_checkpoint`, add `except state.StateError as e: raise Failed("checkpoint.json unreadable: %s" % e.__cause__)` before `except (OSError, ValueError)`, so a malformed-JSON checkpoint prints `checkpoint.json unreadable: <json error>` as at the base, naming the file once.
+  criterion: new: `merge.sh refresh` with a checkpoint that is not valid JSON prints `failed` with `checkpoint.json unreadable: <the JSON parser's message>`, naming `checkpoint.json` once, as at the base. (rework 1)
+- [ ] tests/acceptance/test_allow.py:185 - Rename `M6ScriptAllowTest` to `PythonScriptAllowTest` (no milestone id in test code).
+- [ ] tests/acceptance/test_state.py:63 - In the implementer report's Mutation checks, add one `claim <file:line>` row for each of `test_state.py:63`, `:82`, `:85`, `:158`, and `:181`, each naming the claim in its test name and the failing assertion the recorded break hits (`:64`, `:83`, `:87`, `:162`, `:185`).

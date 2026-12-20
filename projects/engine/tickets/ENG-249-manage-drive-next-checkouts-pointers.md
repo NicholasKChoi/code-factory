@@ -111,3 +111,16 @@ none
 - Underspecified: the byte baseline was a fixed count at an old base commit, stale once the design-lane commit changed `commands/manage.md`.
 - Changed: Context, Scope, and criterion 1 take the baseline as the byte count at the base the implementer branches from; the report records that SHA and both counts.
 - Branch work: none exists yet; nothing to keep or discard.
+
+## Rework 1 - 2026-12-20 (review)
+
+Source: reports/ENG-249-review-6.md; passed tips: none; bounced tip: a8f79f5ce12098a69907d62cc92887e575943b9d
+
+### Findings
+- commands/manage.md:1252: the cut removed the only prose definition of a re-specced `needs_spec` row.
+- commands/manage.md:1321, :1492: the pass-driver exception was dropped.
+
+### Required fixes
+- [x] commands/manage.md:1252 - State the re-specced rule where Mode `run` step 1 acts on it, for example "on `draft` and re-specced `needs_spec` tasks (latest `ticket` report newer than its latest `spec-gate` report, Files)". Then make another cut inside the four owned sections so `commands/manage.md` stays at least 8,000 B under the base `2489f11` count of 178,617 B, and add that cut to the report's cut list with the header that holds it.
+- [x] commands/manage.md:1321 - Restore the pass-driver exception: "`drive-loop.sh` runs each pass that way except a pass-driver `run` pass (Fresh-session loop)." Keep `drive once` runs a single pass and returns, and the Fresh-session loop citation. Offset the bytes as in the first item.
+- [x] commands/manage.md:1492 - Restore the exception: "instead runs each pass as a new headless `drive once` session, except under the pass driver below." Keep the `--lean` / Lean clause. Offset the bytes as in the first item.
