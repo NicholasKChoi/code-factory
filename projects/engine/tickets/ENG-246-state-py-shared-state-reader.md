@@ -1,0 +1,62 @@
+# ENG-246: Add scripts/state.py, one reader of the graph, checkpoint, and run logs
+
+- **Type**: Feature
+- **Component**: scripts
+- **Milestone**: M6
+- **Priority**: high
+- **Risk**: standard
+- **Invariants**: Merging stays gated (`refresh.py` and `next.py` are under `scripts/**`; neither gains a path that opens, un-drafts, or merges a PR)
+- **Unverified assumptions**: `os.replace` of a temp file in the same directory replaces the target atomically on the filesystems the state dir lives on (POSIX); tests run on a temp dir and can only show the final content, not atomicity under a crash
+- **LOC estimate**: 130 (new `scripts/state.py` ~90, the `next.py` and `refresh.py` call-site switches ~30, 7 rules in `scripts/allow.sh`; business logic only, tests excluded)
+- **Depends on**: none
+- **On merge**: none
+- **Source**: `design/M6.md` Modules and Contracts (`scripts/state.py`), `plans/M6.md` outline A; M6.2, M6.5
+
+## Context
+
+The graph table, `checkpoint.json`, and the run logs are read by hand in `scripts/next.py` and `scripts/refresh.py`, each with its own head rule and its own checkpoint write; every M6 script would add a third copy. This ticket adds one import-only module for them and the seven base-group allow rules the later M6 scripts need, so those tickets never conflict in `scripts/allow.sh`. No visible behavior of `next.py` or `refresh.py` changes.
+
+## Scope
+
+New `scripts/state.py`: import-only (never run as a command), stdlib only, module docstring states the contract in the shape of `scripts/declines.py`. Imports `mdtable` and `declines` the way `next.py` does (script directory on `sys.path`). Contract, per `design/M6.md`:
+
+- `graph(project) -> (cols, rows)`: reads `<project>/TASK-GRAPH.md` through `mdtable.rows(strict=True)` with `where` naming the file. `cols` is the header of the first table whose first cell is `id`; `rows` are dicts keyed by column for that table's rows with a non-empty `id` (the rule `next.py` `graph_rows` applies today, so a second id-headed table's rows are not mixed in). A missing file gives `([], [])`. A malformed row raises `mdtable.TableError` unchanged.
+- `deps(row) -> [id]`: `dependsOn` split on `[\s,]+`, empty cells dropped; a row with no `dependsOn` column gives `[]`.
+- `checkpoint(project) -> dict`: `<project>/checkpoint.json`; a missing file reads as `{"openPRs": {}}`; malformed JSON, or JSON that is not an object, raises `StateError` (today `refresh.py` `read_checkpoint` and `next.py` `read_state` both reject a non-object).
+- `recorded_head(cp, pr) -> str | None`: `openPRs.<pr>.headSha` when it is a string matching `declines.HEX`, else `None`; an absent or wrong-typed `openPRs` or entry gives `None` (the `next.py` `recorded_head` rule).
+- `update_checkpoint(project, fn)`: reads like `checkpoint`, applies `fn(dict)`, writes through a temp file in the same directory and `os.replace`, keeping the target's file mode (`0o644` for a new file) and removing its temp file when the write fails (the `refresh.py` `write_head` rule). A missing file starts from `{"openPRs": {}}`. A stale temp from a crashed write never blocks or leaks into the next write.
+- `run_logs(project) -> [path]`: `<project>/reports/run-*.md` sorted by name; none gives `[]`.
+- `StateError(ValueError)`.
+
+Switch the existing readers, no behavior change:
+
+- `scripts/next.py`: `graph_rows`, `recorded_head`, and the checkpoint read in `read_state` use `state`. A missing or malformed-JSON checkpoint still reads as `{}` (catch `StateError` for malformed JSON); a checkpoint that is JSON but not an object still raises `Failure("checkpoint.json is not a JSON object")`, so the two cases must be told apart (the `StateError` message or a subclass, implementer's choice). `merge_candidates` and `read_graph` keep their results for the same inputs. Keep `next.py`'s other behavior, including a `TableError` becoming `graph_error`.
+- `scripts/refresh.py`: `read_checkpoint` keeps its failure messages (unreadable, not an object, `openPRs` not an object, entry not an object) as `Failed`; `recorded_head` and `write_head` come from `state` (`write_head` becomes an `update_checkpoint` call that sets `openPRs.<pr>.headSha`). A `StateError` or `OSError` at the write maps to the same `Failed` outputs as today ("did not record it", "could not record head"). `refresh.py` keeps its own `graph_row` (it reads the graph through `graph.sh`, which is not part of this ticket).
+- Every other reader of the pattern, as a rule: `scripts/control.py` `graph_rows`, `scripts/driver-handoff.py`, `scripts/babysit-start.sh`, `scripts/merge.sh`, and `scripts/retro-gather.sh` read the same files but are out of scope.
+
+`scripts/allow.sh`: add to the base-group `rules=(...)` array, next to the other `python3` rules, `Bash(python3 $scripts/<name> *)` for `batch.py`, `intake.py`, `reconcile.py`, `rework.py`, `model.py`, `gate-skip.py`, and `runlog.py`. No rule for `automerge.py` (it runs only through `merge.sh`). Update the header comment of `allow.sh` only if it enumerates the base-group scripts (it states the base group generally; the search found no list to fix). The scripts themselves do not exist yet, so `test_allow_coverage.py` sees no prompt call to them; this ticket adds no prompt call.
+
+Tests, in new file `tests/acceptance/test_state.py` on `ScratchCase` (exemplar `tests/acceptance/test_lock.py`) importing the module the way `test_next.py` or `test_mdtable.py` imports a script module, and in `tests/acceptance/test_allow.py` beside `RunPassAllowTest`. Existing tests that pin what the switch touches (examples: `tests/acceptance/test_next.py` rows on checkpoint and graph reads, the `merge.sh refresh` cases in `tests/acceptance/test_merge.py`) keep their assertions; none is expected to change. No migration and no `stateVersion` bump: no state file format, REPO.md field, or state dir layout changes.
+
+**Out of scope:** the other M6 scripts and their allow-covered prompt calls; `rebase.sh --caller`; moving `control.py`, `driver-handoff.py`, or any shell reader to `state.py`; any `commands/manage.md` change; `MANAGE_LIMIT`.
+
+## Diagrams
+
+Single-component change outside the core control loop; no diagram required.
+
+## Acceptance criteria
+
+- [ ] `state.graph` returns the columns and dict rows of the first id table of `TASK-GRAPH.md`; a row with an empty id is dropped, rows of a second id-headed table are not returned, a row whose cell count differs from the header raises `mdtable.TableError` naming the file, and a missing file returns no columns and no rows. A test fails if the second table's rows are merged in or a malformed row is skipped.
+- [ ] `state.deps` splits `dependsOn` on commas and whitespace together (`ENG-1,ENG-2 ENG-3` gives three ids), drops empty cells (an empty cell and a trailing comma give no empty id), and gives an empty list for a row with no `dependsOn` column.
+- [ ] `state.checkpoint` returns `{"openPRs": {}}` for a missing file, the parsed object for a valid one, and raises `StateError` for malformed JSON and for a JSON array or scalar; a test fails if a malformed file reads as empty.
+- [ ] `state.recorded_head` returns the head only for a string matching `declines.HEX` (a 7-digit and a 40-digit lowercase hex are accepted); it returns `None` for an uppercase or non-hex string, a non-string, a missing entry, a missing `headSha`, and a wrong-typed `openPRs` or entry.
+- [ ] `state.update_checkpoint` writes the change and keeps every unrelated key; creates the file with `openPRs` plus the change when it is missing; replaces the file even when a stale temp file from an earlier crash sits in the directory; keeps the target's file mode; leaves the target unchanged and no temp file behind when `fn` raises or the existing file is malformed (raising `StateError`).
+- [ ] `state.run_logs` lists only `reports/run-*.md`, sorted by name (a name that sorts before another by timestamp comes first even when created later), and returns `[]` when `reports/` is absent or holds none.
+- [ ] `next.py` output is unchanged for a missing checkpoint (reads as empty), a malformed-JSON checkpoint (reads as empty, no failure), and a graph with a malformed row (`graph_error`, as today); a checkpoint that is JSON but not an object still fails with `checkpoint.json is not a JSON object`. The existing `next` acceptance cases pass without an edited assertion.
+- [ ] `merge.sh refresh` behaves as before: a recorded head is written through the shared writer with `rerunTally` and other keys kept, an unreadable or non-object checkpoint and a wrong-typed `openPRs` or entry still print `failed` before any `gh` call, and a checkpoint that cannot be written after the push still prints `failed` naming the new head. The existing `merge.sh refresh` cases in `test_merge.py` pass without an edited assertion.
+- [ ] `allow.sh --print` (no flags) lists exactly one `Bash(python3 <scripts dir>/<name> *)` rule for each of `batch.py`, `intake.py`, `reconcile.py`, `rework.py`, `model.py`, `gate-skip.py`, and `runlog.py`, and none for `automerge.py`; a plain `allow.sh` run adds them too. `test_allow.py` and `test_allow_coverage.py` pass.
+- [ ] No INVARIANTS.md regressions
+
+## Open questions
+
+none

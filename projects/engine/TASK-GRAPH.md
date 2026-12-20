@@ -86,3 +86,7 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-244 | drive-end reads lock status once per project | none | none | | standard | | | eng-244-drive-end-lock-once | | integrated | | 333 | tickets/ENG-244-drive-end-lock-status-once-per-project.md |
 | ENG-243 | Babysitter step-1 stop wording and matching | none | none | | standard | ENG-242 | | eng-243-babysitter-stop-wording | | integrated | | 334 | tickets/ENG-243-babysitter-step1-stop-wording.md |
 | ENG-245 | Review Bar: a traced prose defect counts as reproduced | none | none | | standard | | | eng-245-review-bar-traced-prose | 32f07bd76cf57ce43a3ac0471fbd24cb3dd0a864 | integrated | | 336 | tickets/ENG-245-review-bar-traced-prose-defect.md |
+| ENG-247 | Batch gate steps 2 to 4 as routing tables | M6 | M6.2,M6.6 | | standard | | | | | draft | | | tickets/ENG-247-batch-gate-steps-2-4-routing-tables.md |
+| ENG-249 | Drive, next, and Checkouts sections point to script headers | M6 | M6.6 | | standard | | | | | draft | | | tickets/ENG-249-manage-drive-next-checkouts-pointers.md |
+| ENG-248 | Load-state sections point to script headers | M6 | M6.6 | | standard | | | | | draft | | | tickets/ENG-248-manage-load-state-script-pointers.md |
+| ENG-246 | state.py: one reader of the graph, checkpoint, and run logs | M6 | M6.2,M6.5 | | standard | | | | | draft | | | tickets/ENG-246-state-py-shared-state-reader.md |
