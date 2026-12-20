@@ -799,8 +799,7 @@ those specs with its frontmatter model (`REPO.md` `models` may override).
 ### Checkouts
 
 Every checkout is a standalone clone under `$FACTORY_DIR/<worktreeRoot>/`, made and removed only by
-`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh` (common.md Checkouts). The header of `checkout.sh` is
-the contract for what `task`, `scratch`, `fetch`, `remove`, and `clean` do.
+`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh` (common.md Checkouts). `checkout.sh`'s header is the contract for each subcommand.
 
 Never launch a code-factory agent with `isolation: worktree`: its sandbox limits writes to that
 worktree, so it cannot write its report or make its checkout under the state dir.
@@ -828,8 +827,7 @@ bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" <name>
 ```
 
 A non-zero exit leaves the path as it is; note it in the `cleanup:` line and never delete it by
-other means. Exit 1 is deferred cleanup and exit 5 is the legacy handoff below; the header of
-`checkout.sh` states every exit. Never remove a task's
+other means. Exit 1 is deferred cleanup and exit 5 is the legacy handoff below. Never remove a task's
 implementer checkout this way; simplify and rework still use it.
 
 `debug/<id>` branches belong to the debug pipeline. `clean` keeps their checkouts (`debug branch`);
@@ -842,7 +840,7 @@ the lock and before any agent launches, run
 `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh clean "$PROJECT_DIR"`. Log its output as one
 `cleanup:` line, not an `issue:`: every `kept <path> (<reason>)` line whatever the reason, and its
 stale-admin-dir line. You never remove a kept path by other means. `remove failed` is deferred cleanup; `legacy worktree` is the
-legacy handoff below.
+legacy handoff below. No step removes `.claude/worktrees` entries or runs `git worktree prune`.
 
 Legacy handoff: a `checkout.sh` exit 5, a `clean` `legacy worktree` line, or a `normal-shell:` line
 from migration 005 means a task worktree from before checkouts were clones is still on disk. Put
