@@ -841,7 +841,9 @@ class FakePluginCase(RunPassCase):
         mod = load_module()
         d = mod.Pass(self.s.project)
         d.cfg = {"reworkCap": 3, "respecThreshold": 9}
-        ln = {"id": "ENG-7", "row": {"reworkCount": "3"}, "report": os.path.join(self.s.project, "reports", "r.md")}
+        rel = self.row(reworkCount="3")
+        ln = {"id": "ENG-7", "row": {"reworkCount": "3", "ticket": rel},
+              "report": os.path.join(self.s.project, "reports", "r.md")}
         d.bounce(ln, types.SimpleNamespace(fixes=[], word="REQUEST_CHANGES", keys={}), "review")
         self.assertEqual(d.handoff, [["ENG-7", "return", "review", "reports/r.md", "REQUEST_CHANGES",
                                       "no Required fixes"]])
