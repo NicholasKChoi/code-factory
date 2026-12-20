@@ -198,7 +198,7 @@ class FailTowardRunTest(GateSkipCase):
             ("not a work tree", {"checkout": plain}),
             ("unknown base", {"base": "origin/nope"}),
             ("unknown id", {"rid": "ENG-9"}),
-            ("relative project", {"project": "relative/project"}),
+            ("relative project", {"project": os.path.relpath(self.s.project)}),
         ]
         for name, kw in cases:
             with self.subTest(name):

@@ -122,7 +122,7 @@ class FlagTest(ModelCase):
         for args in cases:
             with self.subTest(args=args):
                 self.assert_usage(args)
-        self.assert_usage(("review", "low"), project="relative/project")
+        self.assert_usage(("review", "low"), project=os.path.relpath(self.s.project))
 
 
 class OverrideTest(ModelCase):

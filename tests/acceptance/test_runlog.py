@@ -148,7 +148,7 @@ class NoClobberTest(RunlogCase):
 
 class UsageTest(RunlogCase):
     def test_bad_calls_and_a_malformed_graph_exit_2_and_write_nothing(self):
-        cases = [["open", self.s.project], ["shut", self.s.project, "run"], ["open", "relative", "run"],
+        cases = [["open", self.s.project], ["shut", self.s.project, "run"], ["open", os.path.relpath(self.s.project), "run"],
                  ["open", self.s.project, ""], ["open", self.s.project, "a\nb"]]
         for argv in cases:
             with self.subTest(argv=argv):
