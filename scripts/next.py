@@ -95,6 +95,7 @@ import sys
 from collections import namedtuple
 from dataclasses import dataclass, field
 
+import backlog
 import declines
 import mdtable
 import state as statefile
@@ -104,7 +105,6 @@ USAGE = "usage: next.sh <PROJECT_DIR> [lean | candidates | report <id> <agent> [
 DESIGN_STAGES = ("0 criteria", "1 design", "1b design approval", "2 plan", "2b design questions")
 STAGES = frozenset(DESIGN_STAGES + ("3 tickets", "4 questions"))
 ELIGIBLE = {"draft", "spec_ready", "ready", "rework", "needs_review", "reviewed", "tested"}
-TAG = re.compile(r"\((milestone|standalone bug|standalone chore|debug|docs)\)")
 FAIL = "exit 1"
 
 
@@ -327,9 +327,9 @@ def read_state(project, factory, lean):
             state.rcas.append((os.path.basename(path)[:-len("-rca.md")], m.group(1), m.group(2)))
     for line in read(os.path.join(factory, "BACKLOG.md")).splitlines():
         if line.startswith("- "):
-            m = TAG.search(line)
-            if m:
-                state.tags.append(m.group(1))
+            found = backlog.tag(line)
+            if found != "none":
+                state.tags.append(found)
             else:
                 state.untagged += 1
     read_graph(state, project, factory, checkpoint)

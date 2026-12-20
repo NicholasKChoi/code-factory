@@ -14,8 +14,8 @@ has no project and passes none), one scanner (`docs`, `standalone`, or `mileston
 and a report path. Find work nobody has filed, and only
 that: read `$FACTORY_DIR/BACKLOG.md`, the open tickets' title, Scope, and `Source` (every
 `projects/*/TASK-GRAPH.md` row not `integrated`, `superseded`, or `discarded`), and every
-`projects/*/QUESTIONS.md` first, and skip any item that matches one of them under the file-and-symbol
-match rule in `${CLAUDE_PLUGIN_ROOT}/commands/manage.md` Backlog intake. A pending question is work
+`projects/*/QUESTIONS.md` first, and skip any item that matches one of them under the match rule in
+the header of `${CLAUDE_PLUGIN_ROOT}/scripts/backlog.py`. A pending question is work
 already raised, so QUESTIONS.md entries are compared by that same rule.
 
 Return at most `maxItems` items, the strongest first (`none`: no cap, still strongest first). Of
