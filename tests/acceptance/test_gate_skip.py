@@ -149,6 +149,7 @@ class NeverSkipTest(GateSkipCase):
             ("low edits a spec", "run spec-added", {"tip": edit, "risk": "low"}),
             ("chore edits a spec", "run spec-added", {"tip": edit, "ttype": "Chore"}),
             ("low criteria name one", "run criteria", {"tip": code, "risk": "low", "criteria": asks}),
+            ("chore criteria name one", "run criteria", {"tip": code, "ttype": "Chore", "criteria": asks}),
             ("low without either", "skip low", {"tip": code, "risk": "low"}),
             ("chore without either", "skip chore", {"tip": code, "ttype": "Chore"}),
         ]

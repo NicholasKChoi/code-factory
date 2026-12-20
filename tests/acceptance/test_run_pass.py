@@ -667,7 +667,7 @@ class ReviewStageTest(RunPassCase):
         for rid in ("ENG-1", "ENG-2", "ENG-3", "ENG-4"):
             self.assertEqual(self.get(rid)["status"], "tested")
 
-    def test_no_harness_skips_at_any_risk(self):
+    def test_no_harness_skips_a_high_risk_task(self):
         path = os.path.join(self.s.factory, "REPO.md")
         self.write(path, re.sub(r"(?m)^acceptanceHarness:.*$", 'acceptanceHarness: ""', self.read(path)))
         self.reviewed_with("ENG-1", "src/widget.py", risk="high")

@@ -131,7 +131,7 @@ class OverrideTest(ModelCase):
         "block form": "models:\n  review: haiku  # comment\n\n  implementer: {high: haiku}\n  ticket: haiku\n",
     }
 
-    def test_each_form_wins_over_table_frontmatter_and_flags_for_what_it_lists(self):
+    def test_each_form_wins_over_table_and_flags_for_what_it_lists(self):
         cases = [
             (("review", "standard"), "haiku (REPO.md models)"),
             (("review", "low", "--text-delta"), "haiku (REPO.md models)"),
