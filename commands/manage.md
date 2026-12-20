@@ -842,7 +842,7 @@ the lock and before any agent launches, run
 `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh clean "$PROJECT_DIR"`. Log its output as one
 `cleanup:` line, not an `issue:`: every `kept <path> (<reason>)` line whatever the reason, and its
 stale-admin-dir line. You never remove a kept path by other means. `remove failed` is deferred cleanup; `legacy worktree` is the
-legacy handoff below. No step removes `.claude/worktrees` entries or runs `git worktree prune`.
+legacy handoff below.
 
 Legacy handoff: a `checkout.sh` exit 5, a `clean` `legacy worktree` line, or a `normal-shell:` line
 from migration 005 means a task worktree from before checkouts were clones is still on disk. Put
@@ -1313,8 +1313,8 @@ Fallback), a failed first `state-version.sh` call (Plugin script calls, Denied c
 state), a debug escalation, a cap's retro recommendation, a missing prerequisite, a `normal-shell:`
 or cleanup command, and terminal phase **design**: its item names the full command with the slug
 (`/code-factory:manage <slug> milestone <id>`), an interactive session in the code repo as where to
-run it, and the milestone's design
-conversation as what waits on it. The item names the exact command and where to run it (a terminal in the code repo, or a
+run it (reachable from a phone through Remote Control, docs/guide.md), and the milestone's design
+conversation, whose polls are answered in that session, as what waits on it. The item names the exact command and where to run it (a terminal in the code repo, or a
 shell outside Claude Code), what waits on it, and what proceeds without it; options
 `A) Done | B) Not now`. It carries `links=` (the Links rule): the PR it names (`link.py pr`) and the ticket or report it asks about (`link.py state`), when they exist; a pure command handoff has none. An Auto-merge decline is filed only when the session's own run log holds its
 `not auto-merged:` line (Auto-merge, Decline line), whichever pass of the session logged it; a
