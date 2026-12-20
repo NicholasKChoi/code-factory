@@ -172,7 +172,7 @@ class AppendTest(ReworkCase):
         cases = (
             ("acceptance records branchTip as review", "", acceptance_report(), "acceptance-test",
              f"review={TIP}"),
-            ("review drops its own and keeps the rest in gate order", prior(1, "review", carried),
+            ("review drops its own and keeps the others", prior(1, "review", carried),
              review_report(), "review", f"acceptance-test={'2' * 40}, suite={'3' * 40}"),
             ("acceptance drops its own, review replaced", prior(1, "review", carried),
              acceptance_report(), "acceptance-test", f"review={TIP}, suite={'3' * 40}"),
