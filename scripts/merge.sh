@@ -1,10 +1,38 @@
 #!/usr/bin/env bash
-# Auto-merge's one merge call, its decline-line rule, and the base merge that gives a checks-failed PR
-# a new head (manage.md, Auto-merge and run step 0.5). The manager judges whether a PR qualifies; this
-# script does everything after that, so every caller merges the same way.
-# Usage: merge.sh run <host/owner/repo> <pr> <project-dir> <squash|merge|rebase> <pin> <admin> [trailer]
+# Auto-merge's qualification decision, its one merge call, its decline-line rule, the list of open
+# declines, and the base merge that gives a checks-failed PR a new head (manage.md, Auto-merge and run
+# step 0.5). The manager passes its gate judgment and checks result to qualify and acts on the exit, so
+# every caller decides and merges the same way.
+# Usage: merge.sh qualify <host/owner/repo> <pr> <project-dir> <caller> <log> <gate> <checks>
+#        merge.sh run <host/owner/repo> <pr> <project-dir> <squash|merge|rebase> <pin> <admin> [trailer]
 #        merge.sh decline <project-dir> <pr> <class> [detail] [head]
+#        merge.sh open <project-dir>
 #        merge.sh refresh <host/owner/repo> <pr> <project-dir> <base-branch> <base-tip>
+#
+# qualify: decides whether the PR qualifies (scripts/automerge.py; its docstring states each class).
+#   <caller>  batch | babysit | open-pr
+#   <log>     the current run log; stale-body.sh check appends to it
+#   <gate>    pass | fail: every gate passed and no human-stop or other open needs-you: line is on it
+#   <checks>  none, or <exit>:<line>: the integer exit and the output line of the ci-wait.sh or
+#             checks-evidence.sh call that judged the head; <line> holds no line break
+#   Checks, in order, each before any gh call or file write; the first that fails decides:
+#   1. the arguments (exit 2);
+#   2. REPO.md (<project-dir>/../../REPO.md) autoMerge.maxMergeRisk: an unknown value is exit 2;
+#      empty, absent, or no REPO.md is exit 4, so 3 and 4 are then not checked;
+#   3. autoMerge.requireChecks (same block, same unquoting): true or false, absent or empty reading
+#      as true, any other value exit 2; true needs <checks> <exit>:<line>, false needs none (exit 2);
+#   4. checkpoint.json and TASK-GRAPH.md readable (exit 2).
+#   Then the classes risk, gate, stale-body, stack, no-head, checks-pending, checks-failed, in that
+#   order; stale-body.sh check runs only once risk and gate hold. Output and exit:
+#     qualified #<pr> <pin>                     exit 0; the pin is never empty
+#     what merge.sh decline prints for the first unmet class, its detail, and the recorded head
+#       (nothing when the repeat rule holds the line back)  exit 3
+#     (nothing)                                 exit 4: maxMergeRisk empty, nothing qualifies
+#   It writes nothing but what stale-body.sh check writes, and never runs gh pr ready or merge.
+#
+# open: prints `open #<pr> needs-you: #<pr> not auto-merged: ...` per PR whose latest decline is open
+#   (declines.latest is not None and no graph row with that pr is integrated), in ascending PR order;
+#   automerge.py's docstring states the rule. Reads no gh. Exit 0, also when none is open.
 #
 # run: prepares the commit message (merge-message.sh prepare), reads the PR's base branch
 #   (`gh pr view --json baseRefName`) and REPO.md `baseBranch` (<project-dir>/../../REPO.md, its
@@ -73,10 +101,11 @@
 #   checkpoint.json.
 #
 # Exit 2: usage error (argument count, a non-numeric pr, a bad method, pin, admin, class, or head, a
-#   missing project dir, a trailer or detail holding a line break; for refresh, a repo that is not
-#   host/owner/repo, an empty base branch, a base tip that is not 7 to 40 lowercase hex digits, or a
-#   refresh environment variable that is not a number of the kind above), with a stderr message; no
-#   gh call and no file written.
+#   missing project dir, a trailer or detail holding a line break; for refresh and qualify, a repo
+#   that is not host/owner/repo; for refresh, an empty base branch, a base tip that is not 7 to 40
+#   lowercase hex digits, or a refresh environment variable that is not a number of the kind above;
+#   for qualify, a bad caller, gate, or <checks>, an empty log, or checks 2 to 4 above; for open, an
+#   unreadable TASK-GRAPH.md or run log), with a stderr message; no gh call and no file written.
 set -uo pipefail
 
 here=$(dirname "${BASH_SOURCE[0]}")
@@ -84,14 +113,25 @@ CLASSES="risk gate stale-body stack no-head checks-pending checks-failed merge-f
 
 usage() {
   [[ -n ${1-} ]] && echo "merge.sh: $1" >&2
-  echo "usage: merge.sh run <host/owner/repo> <pr> <project-dir> <squash|merge|rebase> <pin> <true|false> [trailer]" >&2
+  echo "usage: merge.sh qualify <host/owner/repo> <pr> <project-dir> <batch|babysit|open-pr> <log> <pass|fail> <none|exit:line>" >&2
+  echo "       merge.sh run <host/owner/repo> <pr> <project-dir> <squash|merge|rebase> <pin> <true|false> [trailer]" >&2
   echo "       merge.sh decline <project-dir> <pr> <class> [detail] [head]" >&2
+  echo "       merge.sh open <project-dir>" >&2
   echo "       merge.sh refresh <host/owner/repo> <pr> <project-dir> <base-branch> <base-tip>" >&2
   exit 2
 }
 
 nl=$'\n'
 case ${1-}:$# in
+  qualify:8)
+    repo=$2 pr=$3 project=$4 caller=$5 log=$6 gate=$7 checks=$8
+    [[ $repo =~ ^[^/[:space:]]+/[^/[:space:]]+/[^/[:space:]]+$ ]] || usage "repo is not host/owner/repo: $repo"
+    [[ $caller =~ ^(batch|babysit|open-pr)$ ]] || usage "bad caller: $caller"
+    [[ -n $log ]] || usage "empty log path"
+    [[ $gate =~ ^(pass|fail)$ ]] || usage "gate is not pass or fail: $gate"
+    [[ $checks == none || $checks =~ ^[0-9]+: ]] || usage "checks is not none or <exit>:<line>: $checks"
+    [[ $checks != *"$nl"* && $checks != *$'\r'* ]] || usage "checks holds a line break" ;;
+  open:2) project=$2 ;;
   run:7 | run:8)
     repo=$2 pr=$3 project=$4 method=$5 pin=$6 admin=$7 trailer=${8-}
     [[ $method =~ ^(squash|merge|rebase)$ ]] || usage "bad method: $method"
@@ -114,9 +154,15 @@ case ${1-}:$# in
       usage "CODE_FACTORY_REFRESH_INTERVAL is not a non-negative number" ;;
   *) usage ;;
 esac
-[[ $pr =~ ^[1-9][0-9]*$ ]] || usage "pr is not a number: $pr"
+[[ $1 == open || $pr =~ ^[1-9][0-9]*$ ]] || usage "pr is not a number: $pr"
 [[ -d $project ]] || usage "no project dir: $project"
 
+if [[ $1 == qualify ]]; then
+  exec python3 "$here/automerge.py" qualify "$repo" "$pr" "$project" "$caller" "$log" "$gate" "$checks"
+fi
+if [[ $1 == open ]]; then
+  exec python3 "$here/automerge.py" open "$project"
+fi
 if [[ $1 == refresh ]]; then
   exec python3 "$here/refresh.py" "$repo" "$pr" "$project" "$branch" "$tip"
 fi
