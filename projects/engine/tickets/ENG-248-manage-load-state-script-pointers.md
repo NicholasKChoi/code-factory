@@ -56,3 +56,15 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-12-20 (review)
+
+Source: reports/ENG-248-review-4.md; bounced tip: 2795bebb59929b55df86aaa9d75a7a3b01351157
+
+### Findings
+- commands/manage.md:89: Auto-upgrade step 1 dropped the list of lock mode names, which no script header states.
+- commands/manage.md:249: Driver handoff lost "after it began changing state".
+
+### Required fixes
+- [ ] commands/manage.md:89 - Replace "under the mode's own name (`milestone <id>` with its id)" with "under the mode's own name (`run`, `drive`, `babysit`, `merge`, `milestone <id>` with its id, `debug`, `retro`, `discover`; `next` under `next`)". Keep: lock taken now, not later; `HELD` stops the pass with no migration run. Then trim at least 68 B more within the six sections, cutting only restatements (for example the Manager lock phase examples at lines 145-147), so the cut stays at or above 7,000 B against c04359b after both fixes. Record each section's bytes again.
+- [ ] commands/manage.md:249 - (text) Replace "for each item it met off its fast path, and exits 10" with "for each item it met off its fast path after it began changing state, and exits 10". Keep: the file is written; exit 10 at the prescan while it exists; later driver passes fall back to a session until the lines are routed.

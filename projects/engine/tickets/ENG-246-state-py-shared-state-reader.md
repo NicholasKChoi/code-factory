@@ -20,7 +20,7 @@ The graph table, `checkpoint.json`, and the run logs are read by hand in `script
 
 New `scripts/state.py`: import-only (never run as a command), stdlib only, module docstring states the contract in the shape of `scripts/declines.py`. Imports `mdtable` and `declines` the way `next.py` does (script directory on `sys.path`). Contract, per `design/M6.md`:
 
-- `graph(project) -> (cols, rows)`: reads `<project>/TASK-GRAPH.md` through `mdtable.rows(strict=True)` with `where` naming the file. `cols` is the header of the first table whose first cell is `id`; `rows` are dicts keyed by column for that table's rows with a non-empty `id` (the rule `next.py` `graph_rows` applies today, so a second id-headed table's rows are not mixed in). A missing file gives `([], [])`. A malformed row raises `mdtable.TableError` unchanged.
+- `graph(project) -> (cols, rows)`: reads `<project>/TASK-GRAPH.md` through `mdtable.rows(strict=True)` with `where` naming the file. `cols` is the header of the first table whose first cell is `id`. `rows` follow the rule `next.py` `graph_rows` applies today (`mdtable.rows(text, {"id"}, ...)` filtered to a non-empty `id` and `list(r) == cols`): dicts keyed by column, one per row with a non-empty `id`, from every table whose header equals `cols` (same columns, same order); rows of a table that has an `id` column but a different header are dropped. Not `first=True`: that would drop a later table with the same header and stop raising on a malformed row in a later table. A missing file gives `([], [])`. A malformed row (cell count differs from its header) in any table with an `id` column raises `mdtable.TableError` unchanged, also when that table's header differs from `cols`.
 - `deps(row) -> [id]`: `dependsOn` split on `[\s,]+`, empty cells dropped; a row with no `dependsOn` column gives `[]`.
 - `checkpoint(project) -> dict`: `<project>/checkpoint.json`; a missing file reads as `{"openPRs": {}}`; malformed JSON, or JSON that is not an object, raises `StateError` (today `refresh.py` `read_checkpoint` and `next.py` `read_state` both reject a non-object).
 - `recorded_head(cp, pr) -> str | None`: `openPRs.<pr>.headSha` when it is a string matching `declines.HEX`, else `None`; an absent or wrong-typed `openPRs` or entry gives `None` (the `next.py` `recorded_head` rule).
@@ -46,7 +46,7 @@ Single-component change outside the core control loop; no diagram required.
 
 ## Acceptance criteria
 
-- [ ] `state.graph` returns the columns and dict rows of the first id table of `TASK-GRAPH.md`; a row with an empty id is dropped, rows of a second id-headed table are not returned, a row whose cell count differs from the header raises `mdtable.TableError` naming the file, and a missing file returns no columns and no rows. A test fails if the second table's rows are merged in or a malformed row is skipped.
+- [ ] (respec 2) `state.graph` returns the header of the first table of `TASK-GRAPH.md` whose first cell is `id` and dict rows from every table with that same header; a row with an empty id is dropped, rows of a later table that has an `id` column but a different header are not returned, rows of a later table with the same header are returned, a row whose cell count differs from its header raises `mdtable.TableError` naming the file in any table with an `id` column (including one whose header differs from the first), and a missing file returns no columns and no rows. A test fails if the different-header table's rows are merged in, if the same-header table's rows are dropped, or if a malformed row in either table is skipped.
 - [ ] `state.deps` splits `dependsOn` on commas and whitespace together (`ENG-1,ENG-2 ENG-3` gives three ids), drops empty cells (an empty cell and a trailing comma give no empty id), and gives an empty list for a row with no `dependsOn` column.
 - [ ] `state.checkpoint` returns `{"openPRs": {}}` for a missing file, the parsed object for a valid one, and raises `StateError` for malformed JSON and for a JSON array or scalar; a test fails if a malformed file reads as empty.
 - [ ] `state.recorded_head` returns the head only for a string matching `declines.HEX` (a 7-digit and a 40-digit lowercase hex are accepted); it returns `None` for an uppercase or non-hex string, a non-string, a missing entry, a missing `headSha`, and a wrong-typed `openPRs` or entry.
@@ -66,4 +66,10 @@ none
 
 - Design change: the intake script is renamed `backlog.py` because `scripts/intake.py` would shadow `bot/intake.py`.
 - Changed: the allow rule and criterion name `backlog.py`; added the no-collision rule and criterion.
+- Existing branch work: none yet.
+
+## Re-spec 2 - 2026-12-20
+
+- Underspecified: `graph` said a second id-headed table's rows are dropped, which contradicts today's `next.py` `graph_rows` rule (it keeps every table with the first's header and raises on a malformed row in any table with an `id` column).
+- Changed: Scope `graph` states today's rule and rules out `first=True`; criterion 1 drops only a different-header table's rows, keeps a same-header table's, and raises on a malformed row in any `id`-column table.
 - Existing branch work: none yet.

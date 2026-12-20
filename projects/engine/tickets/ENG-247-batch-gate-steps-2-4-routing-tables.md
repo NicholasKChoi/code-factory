@@ -47,3 +47,13 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-12-20 (review, text)
+
+Source: reports/ENG-247-review-4.md; bounced tip: ff653878e41c7c6a0d32673ecf47b6034b351107
+
+### Findings
+- commands/manage.md:1690: step 2 says every other member is trimmed and also that the brief names each `skip` member as not trimmed; the base sentence "It trims only `trim` members" was dropped, so the two conflict.
+
+### Required fixes
+- [ ] commands/manage.md:1690 - (text) Replace "Every other member, an update task with no member above it or only new tasks above it included, is trimmed; an update task's trim is a commit on its tip, so tech-lead's plain push of it is a fast-forward. The brief names each `skip` member (step 1 Risk) as not trimmed, but still rebased onto a moved member below it." with exactly: "Every other member, an update task with no member above it or only new tasks above it included, is trimmed, except that the brief names each `skip` member (step 1 Risk) as not trimmed but still rebased onto a moved member below it; an update task's trim is a commit on its tip, so tech-lead's plain push of it is a fast-forward."

@@ -14,7 +14,8 @@
 
 ## Context
 
-`commands/manage.md` must shrink from 178,119 B toward 120,000 B (M6.1). Four sections it owns restate
+`commands/manage.md` must shrink toward 120,000 B (M6.1) from its size at the base the implementer
+branches from. Four sections it owns restate
 what a script header already states as the contract: Fresh-session loop (nearly clause by clause from
 `scripts/drive-loop.sh`), Mode `next` step 2's rules list (from `scripts/next.py`'s docstring), Checkouts
 (from `scripts/checkout.sh`'s header), and the Mode `drive` text outside the Open-PR pass. Behavior is
@@ -25,7 +26,7 @@ unchanged: only where a rule is stated moves.
 This changes no behavior the owner or a user sees: no script, test assertion, or other file's meaning
 changes, only `commands/manage.md` prose. Pre-existing tests keep their assertions.
 
-Sections edited in `commands/manage.md` (by heading, at base `c04359b`; leave every other heading and
+Sections edited in `commands/manage.md` (by heading, at `origin/main`; leave every other heading and
 section, including `### Open-PR pass`, `## Batch gate`, and the Handoffs paragraphs' behavior, as they are):
 
 1. `## Mode: drive`, everything above `### Open-PR pass`: the passages that restate a script header become
@@ -76,8 +77,10 @@ Docs the change could make untrue: the search over `README.md`, `docs/`, `agents
 sentence that a loop runs passes until one changes nothing (still true). The implementer repeats the
 search and fixes any statement that cited a cut detail.
 
-Byte target for the sections this ticket owns: about 8.6 KB less than at base (design/M6.md target
-table). Record the before and after byte count of `commands/manage.md` in the report.
+Byte baseline: the byte count of `commands/manage.md` at the base commit the implementer branches from
+(it moves as other tickets land; do not use a figure from this ticket). Byte target for the sections this
+ticket owns: about 8.6 KB less than that baseline (design/M6.md target table). Record the base SHA and the
+before and after byte count of `commands/manage.md` in the report.
 
 **Out of scope:** `### Open-PR pass`; Batch gate, Auto-merge, Rebases, babysit, Backlog intake, Files,
 Load state, Driver handoff, Manager lock, Question board, Rework in place, and every section the plan's
@@ -90,7 +93,7 @@ Single-component change outside the core control loop; no diagram required.
 
 ## Acceptance criteria
 
-- [ ] `commands/manage.md` is at least 8,000 bytes smaller than at the base, and `python3 -m unittest discover -s tests/acceptance -p 'test_load_budget.py'` passes.
+- [ ] (respec 1) `commands/manage.md` is at least 8,000 bytes smaller than at the base commit the branch starts from (the report records that SHA and both byte counts), and `python3 -m unittest discover -s tests/acceptance -p 'test_load_budget.py'` passes.
 - [ ] `python3 -m unittest discover -s tests/acceptance -p 'test_allow_coverage.py'` passes, and the full acceptance suite (`commands.acceptance`) keeps passing with no test assertion edited.
 - [ ] In Fresh-session loop, Mode `next` step 2, Mode `drive` outside the Open-PR pass, and Checkouts, no passage restates a rule a script header (`drive-loop.sh`, `next.py`, `checkout.sh`) already states as the contract without pointing to that header; each rule the manager acts on is stated once, where it is acted on (review reads the sections against the headers).
 - [ ] Every rule listed in Scope as staying (the pick-to-stage table, terminal conditions, Handoffs, the retro handoff call, the `next.sh` call and `pick:` handling, the Retro trigger call, the scratch-name table, the `clean` call and `cleanup:` logging, the legacy handoff, the `blocked` return rules) is still present in its section, and each rule `next.py` does not decide is still in Mode `next` (review reads).
@@ -102,3 +105,9 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Re-spec 1 - 2026-12-20
+
+- Underspecified: the byte baseline was a fixed count at an old base commit, stale once the design-lane commit changed `commands/manage.md`.
+- Changed: Context, Scope, and criterion 1 take the baseline as the byte count at the base the implementer branches from; the report records that SHA and both counts.
+- Branch work: none exists yet; nothing to keep or discard.
