@@ -206,6 +206,74 @@ class LockTest(LockCase):
         self.assertEqual(self.lock_files(), [])
 
 
+class DesignLaneTest(LockCase):
+    def lane(self, owner, cmd, *args, **extra_env):
+        return self.lock(owner, cmd, "--lane", "design", self.s.project, *args, **extra_env)
+
+    def lane_file(self):
+        key = hashlib.sha1(self.s.project.encode()).hexdigest()[:16]
+        return os.path.join(self.s.env["XDG_STATE_HOME"], "code-factory", "manager-%s-design.json" % key)
+
+    def test_lane_and_manager_lock_never_refuse_each_other(self):
+        self.acquire(ALICE, "run")
+        done = self.lane(BOB, "acquire", "design-ahead M2")
+        self.assertEqual((done.returncode, done.stdout), (0, "ACQUIRED\n"), done.stderr)
+        with open(self.lane_file()) as f:
+            self.assertEqual(json.load(f)["lane"], "design")
+        done = self.lock(ALICE, "acquire", self.s.project, "drive")
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_a_second_lane_holder_is_held(self):
+        self.lane(BOB, "acquire", "design-ahead M2")
+        done = self.lane(ALICE, "acquire", "design-ahead M2")
+        self.assertEqual(done.returncode, 3)
+        self.assertTrue(done.stdout.startswith("HELD interactive manager (owner bob)"), done.stdout)
+
+    def test_drive_owner_and_drive_pass_cannot_take_the_lane(self):
+        for env in (DRIVE, {**BOB, "CODE_FACTORY_DRIVE_PASS": "1"}):
+            done = self.lane(env, "acquire", "design-ahead M2")
+            self.assertEqual(done.returncode, 2, env)
+            self.assertIn("interactive-only", done.stderr)
+        self.assertFalse(os.path.exists(self.lane_file()))
+
+    def test_bad_lane_wait_and_subcommand_are_usage_errors(self):
+        cases = [
+            ("acquire", "--lane", "other", self.s.project, "x"),
+            ("renew", "--lane", "design", "bob"),
+            ("acquire", "--lane", "design", self.s.project, "x", "--wait"),
+        ]
+        for args in cases:
+            done = self.lock(BOB, *args)
+            self.assertEqual(done.returncode, 2, args)
+            self.assertTrue(done.stderr.startswith("usage: lock.sh"), (args, done.stderr))
+
+    def test_status_phase_release_renew_and_end_on_the_lane(self):
+        self.acquire(ALICE, "run")
+        self.lane(BOB, "acquire", "design-ahead M2")
+        self.assertEqual([lk["owner"] for lk in self.status(self.s.project)], ["alice"])
+        self.assertEqual([lk["owner"] for lk in self.status("--lane", "design", self.s.project)], ["bob"])
+        self.assertEqual(sorted(lk["owner"] for lk in self.status()), ["alice", "bob"])
+        self.assertEqual(self.lane(ALICE, "phase", "x").returncode, 3)
+        self.assertEqual(self.lane(BOB, "phase", "1 design").returncode, 0)
+        self.assertEqual(self.status("--lane", "design", self.s.project)[0]["phase"], "1 design")
+        self.assertEqual(self.status(self.s.project)[0]["phase"], "starting")
+        with open(self.lane_file()) as f:
+            data = json.load(f)
+        data["renewedEpoch"] -= 3600
+        with open(self.lane_file(), "w") as f:
+            json.dump(data, f)
+        self.assertEqual(self.status("--lane", "design", self.s.project), [])
+        self.lock(BOB, "renew", "bob")
+        self.assertEqual(len(self.status("--lane", "design", self.s.project)), 1)
+        self.assertEqual(self.lane(BOB, "release").returncode, 0)
+        self.assertFalse(os.path.exists(self.lane_file()))
+        self.assertEqual([lk["owner"] for lk in self.status()], ["alice"])
+        self.lane(BOB, "acquire", "design-ahead M2")
+        self.lock(BOB, "end", "bob")
+        self.assertFalse(os.path.exists(self.lane_file()))
+        self.assertEqual([lk["owner"] for lk in self.status()], ["alice"])
+
+
 class LockExitCodeTest(LockCase):
     def test_exit_codes(self):
         project = self.s.project

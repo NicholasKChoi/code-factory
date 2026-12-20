@@ -127,6 +127,16 @@ class UpgradePlanGuardTest(UpgradePlanCase):
                          [f"held {os.path.realpath(self.other)} mode milestone M1 phase building"])
         self.assertNotIn(self.pending, done.stdout)
 
+    def test_design_lane_lock_of_this_project_trips_the_guard(self):
+        self.acquire(ALICE, self.s.project)
+        done = self.s.run("scripts/lock.sh", "acquire", "--lane", "design", self.s.project,
+                          "design-ahead M2", env=BOB)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        done = self.plan()
+        self.assertEqual(done.returncode, 4, done.stdout + done.stderr)
+        self.assertEqual(done.stdout.splitlines(),
+                         [f"held {os.path.realpath(self.s.project)} mode design-ahead M2 phase starting"])
+
     def test_own_lock_other_repo_lock_and_lapsed_lease_leave_the_guard_clear(self):
         elsewhere = os.path.join(self.s.root, "elsewhere")
         self.s.git("init", "-q", elsewhere)

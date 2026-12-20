@@ -276,7 +276,7 @@ you in a session.
 
 | Pipeline | For | Starts from |
 |----------|-----|-------------|
-| milestone | new behavior: project interview, criteria, design, plan, tickets | `manage <new slug>`, `manage milestone <id>`, `(milestone)` backlog items |
+| milestone | new behavior: project interview, criteria, design, plan, tickets | `manage <new slug>`, `manage milestone <id>`, `manage design-ahead` (the next milestone's criteria and design, while the current one is delivered), `(milestone)` backlog items |
 | standalone | bugs and chores outside milestones | `(standalone bug)` / `(standalone chore)` backlog items, a confirmed debug cause |
 | debug | bugs with an unknown cause | `manage debug <bug>`, `(debug)` backlog items |
 | docs | docs missing or out of date with the code | `(docs)` backlog items |
@@ -331,6 +331,17 @@ over: it asks the drive to stop after its current pass, then takes the lock. The
 leaves a drive request, from which the question bot starts it again once the lock is released: a `--lean` drive
 resumes lean unless a full request (an answer or `/drive`) is waiting too. Against an interactive
 holder, or from a drive pass, it stops on `HELD` at once like `acquire`.
+
+A second lock per project, the design lane (`lock.sh <subcommand> --lane design`), lets one
+interactive `/code-factory:manage design-ahead` session design the next milestone while the manager
+lock's holder (an interactive run or a drive) delivers the current one. The two locks never refuse
+each other; only one design-ahead session runs per project, and a drive cannot take the lane. The
+session runs that milestone's criteria and design stages in chat, writes only its `MILESTONES.md`
+section, `design/<id>.md`, and `design-ahead.json`, and commits only those files
+(`scripts/design-ahead.sh`). When the current milestone closes, the manager adopts the record and
+resumes the next milestone at the step it reached (`pipelines/milestone.md`, Design ahead).
+`lock.sh status <project>` reports only the manager lock; `status` with no project lists both kinds,
+a design-lane lock with `"lane": "design"`.
 
 `/code-factory:managers` (`commands/managers.md`) prints one row per live lock: slug, repo, kind
 (`interactive` or `drive`), mode, phase, when it started, and how long since its last update. Locks

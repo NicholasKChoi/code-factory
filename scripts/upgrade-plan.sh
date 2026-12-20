@@ -9,7 +9,8 @@
 # The `current`/`target` line is not printed.
 # Repo guard, checked before any migration is listed: a live lock (lock.sh status) whose `repo` equals
 # <PROJECT_DIR>'s code repo (code-repo.sh, as lock.sh acquire resolves it) and whose `project` is not
-# <PROJECT_DIR>'s realpath. Each such holder is printed as `held <project> mode <mode> phase <phase>`.
+# <PROJECT_DIR>'s realpath, or that is a design-lane lock (`"lane"` set; lock.sh --lane) of any
+# project, <PROJECT_DIR>'s included, since a design-ahead session writes state too. Each such holder is printed as `held <project> mode <mode> phase <phase>`.
 # Exit 0: the plan (nothing printed when nothing is pending; the guard is then not checked).
 # Exit 2: usage error, no REPO.md in <FACTORY_DIR>, or a failed state-version.sh, code-repo.sh, or
 #         lock.sh status; a message on stderr and no migration listed.
@@ -50,7 +51,7 @@ for line in locks.splitlines():
     except ValueError:
         print("upgrade-plan.sh: unreadable lock.sh status line: %s" % line, file=sys.stderr)
         sys.exit(2)
-    if lock.get("repo") == repo and lock.get("project") != project:
+    if lock.get("repo") == repo and (lock.get("project") != project or lock.get("lane")):
         print("held %s mode %s phase %s" % (lock.get("project"), lock.get("mode"), lock.get("phase")))
         held = True
 sys.exit(4 if held else 0)

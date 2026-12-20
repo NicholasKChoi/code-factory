@@ -34,6 +34,17 @@
 #   lock.sh renew <owner>                Extends the lease on every lock <owner> holds.
 #   lock.sh end <owner>                  Drops every lock <owner> holds.
 #
+# Design lane: `lock.sh acquire|phase|release|status --lane design <PROJECT_DIR> ...` works the same on
+# a second lock per project, held by a `design-ahead` session (pipelines/milestone.md, Design ahead)
+# beside the manager lock: the two never refuse each other, and two design-lane holders refuse each
+# other as two managers do. Its file is manager-<hash>-design.json and its JSON has "lane": "design"
+# (a manager lock has no "lane" key). Acquiring it is interactive-only: under a drive owner
+# ($CODE_FACTORY_LOCK_OWNER) or CODE_FACTORY_DRIVE_PASS=1 it prints an error (exit 2), and --wait with
+# --lane prints the --wait usage line (exit 2). A lane other than `design`, or --lane before another
+# subcommand, prints a usage line (exit 2). `status <PROJECT_DIR>` prints only the manager lock and
+# `status --lane design <PROJECT_DIR>` only the lane lock; `status` with no project prints both kinds
+# for every project, and renew and end cover both.
+#
 # The holder is an owner ID, not a process: $CODE_FACTORY_LOCK_OWNER (drive-loop.sh sets its own, so
 # every pass shares the loop's lock), else $CLAUDE_CODE_SESSION_ID. A lock is a lease: it is live
 # while its owner renewed it in the last $CODE_FACTORY_LOCK_LEASE seconds (default 60). The plugin's
@@ -57,6 +68,16 @@ kind=interactive
 
 cmd=${1:-}
 shift || true
+
+lane=""
+if [[ ${1:-} == --lane ]]; then
+  lane=${2:-}
+  if [[ $lane != design ]] || [[ ! $cmd =~ ^(acquire|phase|release|status)$ ]]; then
+    echo "usage: lock.sh acquire|phase|release|status --lane design <PROJECT_DIR> ..." >&2
+    exit 2
+  fi
+  shift 2
+fi
 
 positive_int() {
   local v=${!1:-$2}
@@ -95,6 +116,7 @@ if $waiting; then
     echo "usage: lock.sh acquire <PROJECT_DIR> <mode> --wait [timeout-seconds]" >&2
     exit 2
   }
+  [[ -z $lane ]] || wait_usage
   [[ $# -ge 3 && $# -le 4 && -n $1 && -n $2 && $2 != --* && $3 == --wait ]] || wait_usage
   timeout=${4:-3600}
   [[ $timeout =~ ^[0-9]+$ ]] || wait_usage
@@ -155,6 +177,11 @@ if $waiting; then
   done
 fi
 
+if [[ -n $lane && $cmd == acquire && ( $kind == drive || ${CODE_FACTORY_DRIVE_PASS:-} == 1 ) ]]; then
+  echo "lock.sh: the design lane is interactive-only; a drive cannot take it" >&2
+  exit 2
+fi
+
 repo=""
 if [[ $cmd == acquire && -n ${1:-} ]]; then
   repo=$(bash "$(dirname "${BASH_SOURCE[0]}")/code-repo.sh" "$1")
@@ -163,10 +190,10 @@ fi
 exec 8> "$state/manager.mutex"   # serializes check-then-write across callers
 flock 8
 
-python3 - "$cmd" "$state" "$owner" "$kind" "${CLAUDE_CODE_SESSION_ID:-}" "$repo" "$@" <<'PY'
+python3 - "$cmd" "$state" "$owner" "$kind" "${CLAUDE_CODE_SESSION_ID:-}" "$repo" "$lane" "$@" <<'PY'
 import hashlib, json, os, sys, time
 
-cmd, state, owner, kind, session, repo, *args = sys.argv[1:]
+cmd, state, owner, kind, session, repo, lane, *args = sys.argv[1:]
 now = time.strftime("%Y-%m-%dT%H:%M:%S%z")
 epoch = int(time.time())
 LEASE = int(os.environ.get("CODE_FACTORY_LOCK_LEASE", "60"))
@@ -174,7 +201,8 @@ PASS = os.environ.get("CODE_FACTORY_DRIVE_PASS") == "1"
 
 def path_for(project):
     project = os.path.realpath(project)
-    return project, os.path.join(state, "manager-%s.json" % hashlib.sha1(project.encode()).hexdigest()[:16])
+    key = hashlib.sha1(project.encode()).hexdigest()[:16] + ("-" + lane if lane else "")
+    return project, os.path.join(state, "manager-%s.json" % key)
 
 def all_paths():
     return [os.path.join(state, n) for n in sorted(os.listdir(state))
@@ -236,6 +264,8 @@ if cmd == "acquire":
         lock = dict(project=project, slug=os.path.basename(project), repo=repo,
                     owner=owner, kind=kind, session=session,
                     mode=args[1], phase="starting", started=now, updated=now)
+        if lane:
+            lock["lane"] = lane
     save(path, lock)
     print("ACQUIRED")
 elif cmd == "phase":

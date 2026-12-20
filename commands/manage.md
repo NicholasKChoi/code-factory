@@ -1,6 +1,6 @@
 ---
 description: Run a code-factory project - plan milestones into tickets, drive tickets through the spec, implementation, review, and test gates to stacked draft PRs, babysit CI, and run retros that improve the factory.
-argument-hint: "[<slug>] [next [lean] | run [lean] | drive [once] [lean] | status | discover [<scanner>] | milestone <id> | debug <bug> | babysit <PR> | retro]"
+argument-hint: "[<slug>] [next [lean] | run [lean] | drive [once] [lean] | status | discover [<scanner>] | milestone <id> | design-ahead [<id>] | debug <bug> | babysit <PR> | retro]"
 ---
 
 # code-factory: manager
@@ -113,6 +113,8 @@ auto-upgrade below first; otherwise, or when it leaves migrations pending, follo
    pass. Exit 1: the fallback decides from the `required|optional` kinds this re-run prints, never
    from the plan's lines. A denied re-run counts as a `required` migration left.
 
+`design-ahead` never auto-upgrades (it takes no manager lock); it goes straight to the fallback.
+
 **Fallback** (migrations left after the auto-upgrade, or `upgrade.auto` false or missing), for what
 `state-version.sh` last reported pending. With a `required` migration left, do nothing else: tell the
 user to run `/code-factory:upgrade` and stop (under `claude -p`, file it as a handoff item when
@@ -142,7 +144,8 @@ leave once stage 0 files the criteria confirmation; with `driveOnAnswer` the ans
 
 ### Manager lock
 
-Only one manager runs per project. Every mode except `status` takes the lock before it reads or
+Only one manager runs per project (a `design-ahead` session holds a separate design-lane lock
+beside it: Mode: `design-ahead`). Every mode except `status` takes the lock before it reads or
 writes anything else (at Load state when an auto-upgrade runs), and `drive-loop.sh` holds it for its
 whole loop:
 
@@ -1201,8 +1204,14 @@ pipeline has any.
 ## Mode: `milestone <id>`
 
 Run the milestone pipeline (`${CLAUDE_PLUGIN_ROOT}/pipelines/milestone.md`) for `<id>`: from stage
-`0 criteria`, or from the stage `checkpoint.json` `milestone` records. Stage `project` runs only for a new
-slug (New project).
+`0 criteria`, or from the stage `checkpoint.json` `milestone` records. With no such record, first
+run `design-ahead.sh adopt` (milestone.md, Design ahead, Adopting it), which may give a later stage.
+Stage `project` runs only for a new slug (New project).
+
+## Mode: `design-ahead [<id>]`
+
+Design the milestone after the one in delivery while the manager delivers it: milestone.md, Design
+ahead. Interactive only.
 
 ## Mode: `run`
 

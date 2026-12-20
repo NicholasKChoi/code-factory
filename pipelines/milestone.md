@@ -180,3 +180,42 @@ drive leaves to the owner. Once `retro-gather.sh trigger` no longer prints `retr
 `record` moved `retro.sha` past every integration of the milestone), `next` starts the next milestone
 at stage 0 when `BACKLOG.md` holds a `(milestone)` item (manage.md Mode: `next`, Next milestone); stage 0 writes its
 section.
+
+## Design ahead
+
+`manage design-ahead [<id>]` runs stages `0 criteria` through `1b design approval` for the milestone
+after the one in delivery, while the manager (an interactive session or a drive) keeps delivering it.
+It needs the owner at the terminal: under `claude -p` or `CODE_FACTORY_DRIVE_PASS=1`, end with
+`blocked: design-ahead needs an interactive session`. `next` never picks it.
+
+1. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/design-ahead.sh" start $PROJECT_DIR [<id>]` names the
+   milestone and its step (its header is the contract). `refused:` (exit 3): tell the owner the
+   reason and stop; any other non-zero exit: report its error and stop.
+2. Take the design-lane lock: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" acquire --lane design
+   $PROJECT_DIR "design-ahead <id>"`, with no `--wait`. It never waits on the manager lock and the
+   manager never waits on it. `HELD`: another design-ahead session runs; stop as Manager lock says.
+   Record phases and release the same way, each with `--lane design` after the subcommand; release
+   is the mode's last command.
+3. Run the stages above for `<id>` from the printed step, with these differences, since the manager
+   still owns the rest of the project's state:
+   - Every owner question goes in chat, as in Design stages in chat, whatever `designQuestions`
+     says: file nothing on the board, and write the design in the session.
+   - Write only `MILESTONES.md` (the `<id>` section) and `design/<id>.md`. Run no backlog intake and
+     ask no triage question; read the `(milestone)` items for the criteria, and leave them in
+     `BACKLOG.md`. Never write `checkpoint.json`, `TASK-GRAPH.md`, `PROJECT.md`, or `QUESTIONS.md`.
+   - Record each stage change with `design-ahead.sh record $PROJECT_DIR <id> "<step>"`, in place of
+     the step record, then commit with `design-ahead.sh commit $PROJECT_DIR "code-factory: design
+     ahead <id>: <step>"` (never a plain state commit, which would take the manager's work), and
+     push the state branch when `pushState` is true.
+   - On design approval, record step `2 plan` and stop: planning waits for the delivery milestone to
+     close, since its tickets would join the manager's graph.
+4. Final summary: the milestone, the step reached, and that the manager resumes it there once the
+   delivery milestone closes.
+
+**Adopting it**: when the manager starts a milestone with no `checkpoint.json` `milestone` record
+(Mode: `milestone <id>`), it first runs `design-ahead.sh adopt $PROJECT_DIR <id>` under its own
+lock. `step: <step>`: start at that step (adopt moved the record into `checkpoint.json`; commit the
+state). `held ...` (exit 3): a design-ahead session is still working on it; stop the mode, with the
+`held` line under Needs you, as a `wait` pick stops (in a drive, the Drained end). A milestone adopted at `2 plan`
+was designed while the previous one was still merging: pass the planner that fact, so it reports
+each design name the code no longer matches as a design question (`2b design questions`).

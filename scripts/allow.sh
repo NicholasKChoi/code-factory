@@ -63,6 +63,7 @@ rules=(
   "Bash(bash $scripts/state-version.sh *)"
   "Bash(bash $scripts/upgrade-plan.sh *)"
   "Bash(bash $scripts/next.sh *)"
+  "Bash(bash $scripts/design-ahead.sh *)"
   "Bash(bash $scripts/fold-knowledge.sh *)"
   "Bash(bash $scripts/discovery.sh *)"
   "Bash(bash $scripts/decided.sh *)"
