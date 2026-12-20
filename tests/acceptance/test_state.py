@@ -112,6 +112,7 @@ class RecordedHeadTest(StateCase):
             ({"openPRs": {"5": {"headSha": "ABCDEF0"}}}, None),
             ({"openPRs": {"5": {"headSha": "xyz1234"}}}, None),
             ({"openPRs": {"5": {"headSha": "abcdef"}}}, None),
+            ({"openPRs": {"5": {"headSha": "abcdef0zz"}}}, None),
             ({"openPRs": {"5": {"headSha": 1234567}}}, None),
             ({"openPRs": {"6": {"headSha": SHA7}}}, None),
             ({"openPRs": {"5": {}}}, None),
@@ -141,8 +142,8 @@ class UpdateCheckpointTest(StateCase):
         self.assertEqual(self.temps(), [])
 
     def test_a_missing_file_is_created_with_open_prs_and_mode_644(self):
-        state.update_checkpoint(self.project, self.setter)
-        self.assertEqual(self.read(), {"openPRs": {"5": {"headSha": SHA7}}})
+        state.update_checkpoint(self.project, lambda cp: cp.update(extra=1))
+        self.assertEqual(self.read(), {"openPRs": {}, "extra": 1})
         mode = stat.S_IMODE(os.stat(os.path.join(self.project, "checkpoint.json")).st_mode)
         self.assertEqual(mode, 0o644)
 
