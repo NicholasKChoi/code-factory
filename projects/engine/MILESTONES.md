@@ -157,12 +157,12 @@ their output. No prose is split into more files.
 
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
-| M6.1 | `commands/manage.md` is at most 120,000 bytes, and `MANAGE_LIMIT` in `tests/acceptance/test_load_budget.py` is lowered to that value | code | | |
-| M6.2 | Batch gate step 1 (sync order, new / update / skipped / base-only membership, dependents leaving the batch) is decided by a script with a header contract and acceptance tests; manage.md calls it and states only how to act on each output line | code | | |
-| M6.3 | The Rebases per-caller arguments and exit routing, and Auto-merge's qualification, decline class order, and repeat rule, are decided by tested scripts that manage.md calls | code | | |
-| M6.4 | Backlog intake's finding-to-item match rules and the `triage:` count line are decided by a tested script that manage.md calls | code | | |
-| M6.5 | No rule is lost: each rule moved out of manage.md has a case in `tests/acceptance`, every new script is covered by `scripts/allow.sh` (`test_allow_coverage.py` passes), and the existing acceptance suite passes | code | | |
-| M6.6 | Every manage.md section that restates a script's header points to that header instead, and the mechanical steps of `run` reconcile (step 0), Graph, and Rework in place are decided by tested scripts that manage.md calls | code | | |
+| M6.1 | `commands/manage.md` is at most 120,000 bytes, and `MANAGE_LIMIT` in `tests/acceptance/test_load_budget.py` is lowered to that value | code | ENG-258 | |
+| M6.2 | Batch gate step 1 (sync order, new / update / skipped / base-only membership, dependents leaving the batch) is decided by a script with a header contract and acceptance tests; manage.md calls it and states only how to act on each output line | code | ENG-246, ENG-247, ENG-250 | |
+| M6.3 | The Rebases per-caller arguments and exit routing, and Auto-merge's qualification, decline class order, and repeat rule, are decided by tested scripts that manage.md calls | code | ENG-251, ENG-252, ENG-256 | |
+| M6.4 | Backlog intake's finding-to-item match rules and the `triage:` count line are decided by a tested script that manage.md calls | code | ENG-253 | |
+| M6.5 | No rule is lost: each rule moved out of manage.md has a case in `tests/acceptance`, every new script is covered by `scripts/allow.sh` (`test_allow_coverage.py` passes), and the existing acceptance suite passes | code | ENG-246, ENG-250, ENG-251, ENG-252, ENG-253, ENG-254, ENG-255, ENG-257, ENG-258 | |
+| M6.6 | Every manage.md section that restates a script's header points to that header instead, and the mechanical steps of `run` reconcile (step 0), Graph, and Rework in place are decided by tested scripts that manage.md calls | code | ENG-247, ENG-248, ENG-249, ENG-254, ENG-255, ENG-256, ENG-257 | |
 
 ### Delivery sequence
 

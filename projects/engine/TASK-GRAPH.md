@@ -96,3 +96,6 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-250 | batch.py decides Batch gate step 1 | M6 | M6.2,M6.5 | | high | ENG-246 | | | | draft | | | tickets/ENG-250-batch-py-batch-gate-step-1.md |
 | ENG-255 | model.py, gate-skip.py, runlog.py decide model, acceptance skip, run log | M6 | M6.6,M6.5 | | high | ENG-246 | | | | draft | | | tickets/ENG-255-model-gate-skip-runlog-scripts.md |
 | ENG-253 | backlog.py matches findings, reads tags, writes the triage line | M6 | M6.4,M6.5 | | standard | ENG-246 | | | | draft | | | tickets/ENG-253-backlog-py-match-tag-tally.md |
+| ENG-256 | Auto-merge callers call merge.sh qualify and open | M6 | M6.3,M6.6 | | standard | ENG-252,ENG-257 | | | | draft | | | tickets/ENG-256-manage-callers-call-merge-qualify-open.md |
+| ENG-257 | reconcile.py does run step 0 bookkeeping and the behind dedupe | M6 | M6.6,M6.5 | | high | ENG-246,ENG-251 | | | | draft | | | tickets/ENG-257-reconcile-py-run-step-0-and-behind-dedupe.md |
+| ENG-258 | Lower MANAGE_LIMIT to 120000 | M6 | M6.1,M6.5 | | standard | ENG-246,ENG-247,ENG-248,ENG-249,ENG-250,ENG-251,ENG-252,ENG-253,ENG-254,ENG-255,ENG-256,ENG-257 | | | | draft | | | tickets/ENG-258-lower-manage-limit-to-120000.md |
