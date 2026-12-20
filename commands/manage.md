@@ -86,8 +86,7 @@ auto-upgrade below first; otherwise, or when it leaves migrations pending, follo
 
 **Auto-upgrade**:
 
-1. Take the manager lock now (`lock.sh acquire`, Manager lock), under the mode's own name (`milestone <id>`
-   with its id), instead of later in the mode. `HELD` stops the pass as Manager lock says, with no migration run.
+1. Take the manager lock now (`lock.sh acquire`, Manager lock), under the mode's own name (`run`, `drive`, `babysit`, `merge`, `milestone <id>` with its id, `debug`, `retro`, `discover`; `next` under `next`), instead of later in the mode. `HELD` stops the pass as Manager lock says, with no migration run.
 2. Plan: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/upgrade-plan.sh" "$FACTORY_DIR" "$PROJECT_DIR"`. Its
    header is the contract (what may run unattended, the repo guard, the exits); act only on its exit
    code and lines:
@@ -150,8 +149,7 @@ the background and act on its output:
   holds it and stop. Under `claude -p`, end with
   `blocked: manager lock held`. Pass `--force` only when the owner says the other manager is gone.
 - Any other non-zero exit (for example 2): report the script's error output and stop.
-- `phase` printing `NOT HELD`: with no holder the lease lapsed (the machine slept), so acquire again;
-  with a holder, another manager took over: stop as for `HELD`.
+- `phase` printing `NOT HELD`: with no holder, acquire again; with a holder, stop as for `HELD`.
 
 Record what you are doing with
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" phase $PROJECT_DIR "<phase>"` whenever it changes, in a
@@ -246,7 +244,7 @@ rerun the same mode; it resumes from `TASK-GRAPH.md` and `checkpoint.json`.
 ### Driver handoff
 
 The pass driver (`${CLAUDE_PLUGIN_ROOT}/scripts/run-pass.py`, Fresh-session loop) writes
-`$PROJECT_DIR/reports/driver-handoff.md` for each item it met off its fast path, and exits 10 at its
+`$PROJECT_DIR/reports/driver-handoff.md` for each item it met off its fast path after it began changing state, and exits 10 at its
 prescan while that file exists, so every later driver pass falls back to a session until the lines
 are routed. Route it in `run`, and in every `drive` pass before its `next` step 2 pick, under the lock,
 right after the mode opens its run log (Run log) and before any other mode work. No other mode
