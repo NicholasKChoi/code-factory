@@ -16,9 +16,9 @@ class's reads and writes never run once an earlier one is unmet:
   stale-body     `stale-body.sh check <repo> <project-dir> <log> <pr>`; its stdout is parsed, never
                  passed on. Exit 0 holds. Exit 3 with an `open #<pr> unsaved` line is class gate with
                  that line as detail (an unsaved body is an open needs-you: line); otherwise class
-                 stale-body with the `open #<pr> stale-body` line. Any other exit, or a call that
-                 cannot start, is class gate with the first non-empty stderr line, else stdout line,
-                 else a text naming the exit, stripped.
+                 stale-body with the `open #<pr> stale-body` line. Any other exit is class gate with
+                 the first non-empty stderr line, else stdout line, else a text naming the exit,
+                 stripped; a call that cannot start is class gate with its error's first line.
   stack          unmet while a dependsOn row of a graph row whose pr is <pr> has a non-empty pr
                  other than <pr> and a status other than integrated; the detail names that PR. A
                  dependency with no row or no pr is ignored.
