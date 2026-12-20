@@ -1,6 +1,7 @@
 import json
 import os
 import stat
+import subprocess
 import sys
 import time
 
@@ -148,12 +149,19 @@ class UpdateCheckpointTest(StateCase):
 
     def test_a_stale_temp_does_not_block_or_leak(self):
         self.write("checkpoint.json", "{}")
-        stale = self.write(".checkpoint-stale.tmp", "half")
-        state.update_checkpoint(self.project, self.setter)
+        crash = ("import os, sys; sys.path.insert(0, sys.argv[1]); import state; "
+                 "os.replace = lambda *a: os._exit(3); "
+                 "state.update_checkpoint(sys.argv[2], lambda cp: cp.update(crashed=1))")
+        done = subprocess.run([sys.executable, "-c", crash, os.path.join(PLUGIN_ROOT, "scripts"), self.project])
+        self.assertEqual(done.returncode, 3)
+        self.assertEqual(len(self.temps()), 1)
+        self.assertEqual(self.read(), {})
+        try:
+            state.update_checkpoint(self.project, self.setter)
+        except OSError as e:
+            self.fail("a stale temp blocked the write: %s" % e)
         self.assertEqual(self.read(), {"openPRs": {"5": {"headSha": SHA7}}})
-        self.assertEqual(self.temps(), [".checkpoint-stale.tmp"])
-        with open(stale) as f:
-            self.assertEqual(f.read(), "half")
+        self.assertEqual(len(self.temps()), 1)
 
     def test_the_file_mode_is_kept(self):
         path = self.write("checkpoint.json", "{}")
