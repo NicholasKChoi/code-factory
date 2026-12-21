@@ -84,8 +84,8 @@ class AutomergeCase(ScratchCase):
         with open(path, "w") as f:
             f.write(text)
 
-    def graph(self, rows, extra=""):
-        self.write(os.path.join(self.s.project, "TASK-GRAPH.md"), "# Task graph\n\n" + GRAPH_HEADER + "".join(
+    def graph(self, rows, extra="", name="TASK-GRAPH.md"):
+        self.write(os.path.join(self.s.project, name), "# Task graph\n\n" + GRAPH_HEADER + "".join(
             f"| {tid} | x | none | | scripts | low | {deps} | | b | | {status} | 0 | {pr} | |\n"
             for tid, deps, status, pr in rows) + extra)
 
@@ -465,6 +465,32 @@ class OpenTest(AutomergeCase):
         done = self.open()
         self.assertEqual((done.returncode, done.stdout), (2, ""))
         self.assertIn("TASK-GRAPH.md", done.stderr)
+
+    def test_an_archived_row_counts_only_when_integrated(self):
+        archive = os.path.join(self.s.project, "ARCHIVE.md")
+        self.graph([("ENG-2", "", "in_review", "12")])
+        self.logged("09:03 needs-you: #14 not auto-merged: risk z")
+        listed = (0, "open #14 needs-you: #14 not auto-merged: risk z\n")
+        for case, status, extra, want in (
+                ("integrated", "integrated", "", (0, "")),
+                ("not integrated", "in_review", "", listed),
+                ("missing", None, "", listed),
+                ("malformed", "integrated", "| ENG-9 | x | y |\n", (2, "")),
+                ("a directory", "dir", "", (2, ""))):
+            with self.subTest(case):
+                if os.path.isdir(archive):
+                    os.rmdir(archive)
+                elif os.path.exists(archive):
+                    os.remove(archive)
+                if status == "dir":
+                    os.makedirs(archive)
+                elif status:
+                    self.graph([("ENG-4", "", status, "14")], extra=extra, name="ARCHIVE.md")
+                self.assertEqual(os.path.exists(archive), status is not None)
+                done = self.open()
+                self.assertEqual((done.returncode, done.stdout), want, done.stderr)
+                if want[0] == 2:
+                    self.assertIn("ARCHIVE.md", done.stderr)
 
     def test_usage_lists_qualify_and_open(self):
         done = self.s.run("scripts/merge.sh")

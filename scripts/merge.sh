@@ -31,8 +31,10 @@
 #   It writes nothing but what stale-body.sh check writes, and never runs gh pr ready or merge.
 #
 # open: prints `open #<pr> needs-you: #<pr> not auto-merged: ...` per PR whose latest decline is open
-#   (declines.latest is not None and no graph row with that pr is integrated), in ascending PR order;
-#   automerge.py's docstring states the rule. Reads no gh. Exit 0, also when none is open.
+#   (declines.latest is not None and no task row with that pr is integrated: a row of TASK-GRAPH.md,
+#   or of ARCHIVE.md beside it, where graph.sh archive moves a retired row; a missing ARCHIVE.md has
+#   no rows), in ascending PR order; automerge.py's docstring states the rule. Reads no gh. Exit 0,
+#   also when none is open.
 #
 # run: prepares the commit message (merge-message.sh prepare), reads the PR's base branch
 #   (`gh pr view --json baseRefName`) and REPO.md `baseBranch` (<project-dir>/../../REPO.md, its
@@ -105,7 +107,7 @@
 #   that is not host/owner/repo; for refresh, an empty base branch, a base tip that is not 7 to 40
 #   lowercase hex digits, or a refresh environment variable that is not a number of the kind above;
 #   for qualify, a bad caller, gate, or <checks>, an empty log, or checks 2 to 4 above; for open, an
-#   unreadable TASK-GRAPH.md or run log), with a stderr message; no gh call and no file written.
+#   unreadable TASK-GRAPH.md, ARCHIVE.md, or run log), with a stderr message; no gh call and no file written.
 set -uo pipefail
 
 here=$(dirname "${BASH_SOURCE[0]}")
