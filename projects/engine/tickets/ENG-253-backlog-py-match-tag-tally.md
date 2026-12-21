@@ -80,3 +80,13 @@ none
 - Underspecified: the ticket said a ticket is compared on "the `## Scope` section" without deciding the `**Out of scope:**` paragraph inside it (a finding on an excluded file matched and was dropped), and put the `backlog.py match "$PROJECT_DIR"` call in discovery.md step 2 without covering init's First runs, which pass no `PROJECT_DIR`; three tests left a claimed case or a data precondition unchecked.
 - Changed: Scope is compared only above `**Out of scope:**`; step 2 calls the script with a `PROJECT_DIR`, files on exit 2, and with none compares against BACKLOG.md by hand under the header's rule; criteria 1, 3, 4, 5 name the run-URL-in-Source, missing-BACKLOG, `name()`-mismatch, and queued-precondition cases; new criteria for the Out of scope cut and step 2's two callers.
 - Stands: the branch at `fd7fc647` except `tickets()` in `scripts/backlog.py` and its header's ticket-candidate text, `pipelines/discovery.md` step 2, the `agents/discovery.md` ticket-text list, and the `test_backlog.py` cases above.
+
+## Rework 1 - 2026-12-20 (review)
+
+Source: reports/ENG-253-review-9.md; passed tips: none; bounced tip: b784566ee997fb832f8aeb05d7b659c874d09ce4
+
+### Required fixes
+
+- [ ] pipelines/discovery.md:54 - (text) replace `the header of `scripts/backlog.py`` with `the header of `${CLAUDE_PLUGIN_ROOT}/scripts/backlog.py``, leaving the rest of the step 2 sentence unchanged.
+- [ ] tests/acceptance/test_backlog.py:114 - record two `claim tests/acceptance/test_backlog.py:114` rows in the mutation record, each failing at `tests/acceptance/test_backlog.py:117`: (a) "Source read for ids", break `scripts/backlog.py:177` by dropping `source` from the id text (`match ticket T-1` becomes `file`); (b) "by number", break `scripts/backlog.py:122` so the run id is the whole URL token (`.../runs/777/job/3` and `.../runs/777` then differ, `match ticket T-1` becomes `file`).
+- [ ] tests/acceptance/test_backlog.py:208 - record a `claim tests/acceptance/test_backlog.py:208` row, "missing BACKLOG.md does not fail": break `scripts/backlog.py:143-146` by dropping the `except FileNotFoundError` in `bullets()` (exit 0 becomes 2), failing at `tests/acceptance/test_backlog.py:58`.
