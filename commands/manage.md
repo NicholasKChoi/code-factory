@@ -1787,9 +1787,9 @@ The `scripts/merge.sh` and `scripts/automerge.py` headers are the contract. `<ca
 
 **Head pin**: the pin `qualify` prints is the head the qualifying evidence judged: for the open-PR
 pass with `requireChecks` true, the SHA after `qualified at` in its step 3 line; otherwise the
-recorded `openPRs.<PR>.headSha` (Recorded PR head, Batch gate), which babysit fills per Recorded PR
-head when absent, before its first CI wait. It stays the pin even when a wait passed on a newer head;
-GitHub then refuses the merge (a failed merge).
+recorded `openPRs.<PR>.headSha` (Recorded PR head, Batch gate; filled when absent by babysit before
+its first CI wait and by the open-PR pass before `qualify`). It stays the pin when a wait passed on
+a newer head; GitHub then refuses the merge (a failed merge).
 
 Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge.sh" run <host>/<repo> <n> "$PROJECT_DIR" <method> <pin> <admin> '<trailer>'`
 (`autoMerge.method` and `autoMerge.admin`; `<trailer>` the co-author trailer your commit attribution
