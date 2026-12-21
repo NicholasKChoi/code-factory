@@ -65,7 +65,7 @@ or a later tech-lead update rewrites the body; the manager does not start one fo
 ### Auto-merge
 
 Three callers: the Batch gate's merge queue (the PRs that batch opened), babysit GREEN (Mode `babysit`'s
-`qualify` action), and the open-PR pass (Mode: `drive`) before a drive's terminal `retro`, whose steps 2 to 5
+`qualify` action), and the open-PR pass (Mode: `drive`) before a drive's terminal `retro`, whose step 2
 Mode `merge` also runs for the PRs `next.sh` names. With `autoMerge.maxMergeRisk` empty,
 the factory never merges or un-drafts.
 
@@ -87,7 +87,7 @@ The `scripts/merge.sh` and `scripts/automerge.py` headers are the contract. `<ca
 - the `stack` condition: every PR below it in the stack is merged.
 - the checks condition (`no-head`, `checks-pending`, `checks-failed`): with `requireChecks` true,
   `<checks>` is `<exit>:<line>` from the call that judged the PR's head: the wait `babysit.py` named (it
-  fills `<checks>` itself; a babysitter verdict is never evidence), or open-PR pass step 3's call. A caller with none this pass makes the step 3 call
+  fills `<checks>` itself; a babysitter verdict is never evidence), or the call `open-pr.py` prints (Open-PR pass). A caller with none this pass makes that call
   first; never pass a made-up value. With `requireChecks` false, it is `none`.
 
 | exit | meaning | you |

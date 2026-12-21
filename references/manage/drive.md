@@ -33,7 +33,7 @@ script calls, Denied call): an `issue:` with the script's message, under Needs y
 - `babysit <key> <id> <n>`: Mode `babysit` for PR `#<n>` from its `start` call, so the wait runs again,
   since the head may have moved.
 - `auto-merge <key> <id> <n>`: Auto-merge for PR `#<n>`, caller `batch` (with `requireChecks` true,
-  first open-PR pass step 3's `checks-evidence.sh` call).
+  first the `checks-evidence.sh` call `open-pr.py` would print, Open-PR pass).
 
 Retire each routed line with, on its own:
 
@@ -158,57 +158,44 @@ A drive pass (single-session `drive`, `drive once`, and so each `drive-loop.sh` 
 step 2 pick is `retro`, from either `retro` branch, runs this pass under the drive lock the pick
 holds, then ends on **milestone close**. An interactive `next` that picks `retro` does not: it runs
 the retro in the session, and the owner's next `next` or `run` reconciles. Outside milestone close,
-Mode `merge` runs steps 2 to 5 of this pass for the PRs `next.sh` names, so a declined PR whose
+Mode `merge` runs step 2 of this pass for the PRs `next.sh` names, so a declined PR whose
 decline can change on a retry does not wait for a retro.
 
-Candidates are the PRs `bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" candidates`
-prints (any milestone). With none, the pass is intake, then the end on **milestone close**. With
-one or more, in order, under phases `reconcile` and `open-pr #<n>`, over the list read once after
-step 1 (Mode `merge` step 1's, through Mode `merge`) and before any merge, so a PR a merge of this
-pass frees waits for a later pass. `openPRs` gives only a candidate's recorded head:
-
-With `REPO.md` `autoMerge.maxMergeRisk` empty, nothing could qualify under Auto-merge, so the pass runs
-only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wait.sh` call, and no
-`needs-you: #<n> not auto-merged` line or handoff item.
+Steps, under phases `reconcile` and `open-pr #<n>`:
 
 1. **Reconcile**: `run` step 0, exactly as `run` does it. A milestone PR found merged starts no
-   milestone stage and runs no gate. A `(rebase)` rework that reconcile's base-behind caller sets (Rebases) is not run here: its
-   implementer or docs agent waits for a later pass that runs gates.
-2. **Skip in-flight babysitting**: within a single-session `drive`, a candidate whose babysitting
-   started earlier in this session and has not returned its verdict is skipped, with
-   `open-pr: #<n> skipped (babysit in flight)` logged; babysit's own GREEN merges it under
-   Auto-merge (Mode `babysit`'s `qualify` action). A pass run with `CODE_FACTORY_DRIVE_PASS=1` (each `drive-loop.sh` pass) is a new session, so it skips none.
-   When the pass reached this `retro` through Mode `merge` (`then: continue`), it starts here, after
-   the reconcile and intake Mode `merge` ran, and skips steps 2 to 5 for every PR Mode `merge` step 3
-   considered this pass, logging `open-pr: #<n> skipped (merge considered)`, so no PR gets a second
-   Auto-merge consideration or a second `checks-evidence.sh` wait in one pass; every other candidate
-   still gets them, and step 6 does not run again.
-3. **Auto-merge** (`maxMergeRisk` set) each other candidate still open: one `merge.sh qualify` call
-   per candidate (caller `open-pr`), then Auto-merge's exit table. You supply `<gate>` from the row's
-   status, the ticket, and the project's run logs (`reports/run-*.md`), with open stale-body
-   `needs-you:` lines as `stale-body.sh open` prints them and decline lines never open; and, with
-   `requireChecks` true, `<checks>` from this call, once per candidate, in the foreground with a Bash
-   tool timeout of 6 minutes (above its 5-minute bound):
-   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/checks-evidence.sh" <host>/<repo> <PR> <recorded head> "$PROJECT_DIR"`,
-   with the recorded head from `openPRs.<PR>.headSha` (`""` when none). Its header is the contract
-   (what it judges, when a logged GREEN counts, each exit). Exit 5, the config exit, also logs an
-   `issue:` naming the `autoMerge.requiredChecks` value as an owner mistake to fix in REPO.md and adds
-   a handoff item (Needs you outside a drive pass). With `requireChecks` false, `<checks>` is `none`.
+   milestone stage and runs no gate. A `(rebase)` rework that reconcile's base-behind caller sets
+   (Rebases) is not run here: its implementer or docs agent waits for a later pass that runs gates.
+2. **Auto-merge walk**: `scripts/open-pr.py` decides every step; its header is the contract (the
+   candidates, read once now, the `maxMergeRisk`-empty end, the skips, the checks evidence call, and
+   the `qualify` call). Start it, on its own (Plugin script calls):
 
-   Launch no babysitter, no agent but in steps 1 and 4, and run no gate in this pass.
-4. **Merged**: a candidate that merges is reconciled as Auto-merge exit 0 says. Open PRs above
-   it get Rebases' Auto-merge caller (its rebase-agent launches and abort rules; a `(rebase)` rework
-   waits for a gate pass) and are not waited on, judged, or merged this pass.
-5. **Not qualified**: a candidate that does not qualify, or whose `merge.sh run` declines it, is
-   logged (the lines `qualify` or `merge.sh decline` printed) and listed per Auto-merge (Decline line), and keeps the state Auto-merge gives it; with
-   `questionBoard` true it becomes a handoff item only where Handoffs says so. The drive still ends
-   on **milestone close**.
-6. **Intake**: Backlog intake, once, after the reconcile.
-7. **End**: the pick is not re-evaluated after the reconcile, even when 0.1 added a row. The pass
-   ends on **milestone close** through the same Final summary order (its handoff filing, `ended` line,
-   commit, and release) and retro handoff as a pass with no candidate. The next milestone still does
-   not start while `retro-gather.sh trigger` prints `retro: yes`, and the retro still never runs
-   inside a drive pass.
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/open-pr.py" start "$PROJECT_DIR" <log> <host>/<repo> [<n>:babysit | <n>:merge]...
+   ```
+
+   Pass `<n>:babysit` for each PR whose babysitting started earlier in this session and has not
+   returned its verdict (a single-session `drive` only; babysit's own GREEN merges it), and
+   `<n>:merge` for each PR Mode `merge` step 3 considered this pass, when the pass reached this
+   `retro` through Mode `merge` (`then: continue`; it starts here, after the reconcile and intake Mode
+   `merge` ran, and step 3 does not run again). Carry each `needs-you:` line under Needs you, do the
+   action, then make the `then:` call, until `action: done`:
+
+   - `wait foreground <command>`: run it in the foreground, Bash tool timeout 360000 ms, and pass its
+     exit and last non-empty output line.
+   - `qualify <n> <command>`: replace `<gate>` with your judgment from the row's status, the ticket,
+     and the project's run logs (`reports/run-*.md`), with open stale-body `needs-you:` lines as
+     `stale-body.sh open` prints them and decline lines never open; run it and act on its exit per
+     Auto-merge. A merge is reconciled as Auto-merge exit 0 says, and the open PRs above it get
+     Rebases' Auto-merge caller (a `(rebase)` rework waits for a gate pass). A decline is logged and
+     listed per Auto-merge (Decline line); it becomes a handoff item only where Handoffs says so.
+
+   Exit 2 or a denied call: an `issue:` with the script's message, under Needs you, and the walk ends.
+   Launch no babysitter, no agent but in steps 1 and 2's Rebases, and run no gate in this pass.
+3. **Intake**: Backlog intake, once, after the reconcile.
+4. **End**: the pick is not re-evaluated after the reconcile, even when 0.1 added a row. The pass
+   ends on **milestone close** through the Final summary order (its handoff filing, `ended` line,
+   commit, and release) and the retro handoff.
 
 ### Fresh-session loop
 

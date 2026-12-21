@@ -25,11 +25,10 @@ Steps, under phases `reconcile` and `open-pr #<n>`:
 
 1. **Reconcile**: `run` step 0 with `--always-read` on the `reconcile.py run` call, so the batched
    read and the `behind` and `refresh` lines come every `merge` pass (Retire and `lastBaseSha` still
-   follow only a moved base). Mode `merge` adds no selection of its own. Then read the candidates
-   (Open-PR pass).
+   follow only a moved base). Mode `merge` adds no selection of its own.
 2. **Intake** (Backlog intake), once.
-3. **Retry**: Open-PR pass steps 2 to 5 (Mode: `drive`) over the PRs `why:` names that step 1's
-   candidates hold, with that pass's evidence rules. Run no gate and launch no agent but the rebase
+3. **Retry**: Open-PR pass step 2 (Mode: `drive`) over the PRs `why:` names, passed to its `start`
+   call as `-- <n>...` (no skip arguments). Run no gate and launch no agent but the rebase
    agent where the Rebases base-behind or Auto-merge caller launches it. A
    `(rebase)` rework a caller sets is not run in this step: it waits for a later gate pass. Each
    decline is logged per Auto-merge (Decline line), with the PR's recorded head.
