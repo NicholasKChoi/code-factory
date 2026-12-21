@@ -454,16 +454,13 @@ say in a line or two what launched and what came back. The run log, not the chat
 
 ### Run log
 
-`run`, `drive`, `babysit`, and `merge` (outside a drive pass, Mode: `merge`) keep a log at `$PROJECT_DIR/reports/run-$(date +%Y%m%d-%H%M%S).md`. At the
-start of the mode, resume the most recently modified run log (`ls -t reports/run-*.md | head -1`) if
-it has no `ended` line (a `/clear` mid-drive); otherwise
-create one with a no-clobber redirect (`( set -C; : > "$LOG" )`), so a session that starts in the same
-second never writes into another session's log. When the name is taken, add a two-digit counter suffix
-(`run-<time>_01.md`, then `_02`), which sorts after the plain name and before the next second's. The log's
-first lines are the mode, `questionBoard: <true|false>` from `PROJECT.md`, and the
-starting status of every live row (`graph.sh list status`). Before any owner question, check that line:
+`run`, `drive`, `babysit`, and `merge` (outside a drive pass, Mode: `merge`) keep a log under `$PROJECT_DIR/reports/`. At the
+start of the mode, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/runlog.py" open "$PROJECT_DIR" <mode>`
+(its header is the contract: which log it resumes, the no-clobber name, the first lines) and append to
+the path its `log: <path> created|resumed` line names. Exit 2 leaves no log: report its stderr line to
+the owner and end the mode. Before any owner question, check the log's `questionBoard:` line:
 it survives `/clear` and context compaction. Append with `printf '%s ...\n' "$(date +%H:%M)" >> "$LOG"`, one line per event, as it happens. Every
-time in the log, and in its name, comes from `date` (local time) in the command that writes it, never
+time in the log comes from `date` (local time) in the command that writes it, never
 from memory:
 
 ```text
@@ -672,13 +669,13 @@ Every answer lives in exactly one place, so files stay small and agents never re
   `waiting` with the skip noted.
 - **A backlog triage item**: routed per Backlog intake.
 - **Affects one ticket**: re-spec that ticket with the answer (`code-factory:ticket`, re-spec mode, on
-  the model Risk and model choice gives a re-spec). The
+  the model `model.py` prints for `ticket <risk> --respec mechanical|other`, Risk and model choice). The
   ticket author folds it into Scope and Acceptance criteria and deletes the question. Never paste an
   answer into a ticket's Open questions section and leave the body as it was. When the ticket is
   `needs_spec`, first run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" gaps <id>`:
   - It prints a path: that spec-gate report's `## Spec gaps` are not folded in yet. Pass those gaps
-    together with the answer in the one re-spec launch, so one re-spec closes both (model per Risk and
-    model choice: an answer plus only `[mechanical]` gaps runs on `sonnet`). Gaps tagged `[owner]` that
+    together with the answer in the one re-spec launch, so one re-spec closes both (`--respec
+    mechanical` when the answer comes with only `[mechanical]` gaps). Gaps tagged `[owner]` that
     the answer does not cover stay open questions.
   - It prints nothing: re-spec with the answer only.
   - It exits non-zero: the gap list is unknown. Log an `issue:` naming the ticket and the exit, and
@@ -765,22 +762,14 @@ format fix (Re-spec route), which is not a re-spec round.
 until the dependency allows it; a task too large for one chunk, or with ambiguous scope, goes the
 Re-spec route.
 
-acceptance-test is skipped, and the task goes straight from `reviewed` to `tested`, when any of these
-hold. Log the skip and its reason.
+Before launching acceptance-test on a `reviewed` task, run
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gate-skip.py" "$PROJECT_DIR" <id> <task checkout> origin/<baseBranch>`
+(its header gives the skip and never-skip rules, in order):
 
-- the task is `low` risk (which already rules out a public-surface change);
-- the ticket is a Chore (review checks that behavior and test assertions are unchanged);
-- `REPO.md` `acceptanceHarness` and `commands.acceptance` are both empty;
-- the diff changes only docs or comments;
-- the diff changes only unit test files, at any risk; the suite's run of them is the evidence;
-- the task builds or changes the acceptance harness itself; its own run of the harness, checked in
-  review, is the evidence.
-
-Never skip it, at any risk, when the diff adds or edits an acceptance spec (a test file where
-`acceptanceHarness` says they live) or the ticket's criteria call for one: the implementer runs only
-its own spec files, and acceptance-test covers the criteria they leave uncovered and reruns them
-with the touched component's existing specs, so a skipped one leaves those unverified. Launch it on
-those specs with its frontmatter model (`REPO.md` `models` may override).
+- `acceptance: skip <reason>`: log `acceptance-test <id>: skipped (<reason>)` and set `tested`.
+- `acceptance: run <reason>`, or exit 2 (log an `issue:` with its stderr line): launch it, on the
+  model `model.py` prints for `acceptance-test` (its frontmatter model unless `REPO.md` `models`
+  overrides it).
 
 ### Checkouts
 
@@ -925,10 +914,10 @@ Send a task to `needs_spec` instead of rework when any of these hold:
   different gates;
 - the owner changes the design.
 
-Then re-spec it with the findings, on the model Risk and model choice gives (a re-spec that follows an owner answer carries what Owner answers,
+Then re-spec it with the findings, on the model `model.py` prints for `ticket <risk> --respec mechanical|other` (Risk and model choice says which; a re-spec that follows an owner answer carries what Owner answers,
 Affects one ticket, says). Log every ticket launch as `ticket <id>: agent <agent id> (<model>)`. When
-this session launched the ticket agent that last wrote or re-specced this ticket, and the re-spec's
-model (Risk and model choice) is that agent's model, continue it with SendMessage, saying it is a
+this session launched the ticket agent that last wrote or re-specced this ticket, and the model that
+call prints is that agent's model, continue it with SendMessage, saying it is a
 re-spec and giving the findings: it already holds the code and docs it read. Otherwise (another
 model, or no such agent in this session, as in each new drive-loop pass) launch `code-factory:ticket`
 in re-spec mode. Gaps tagged `[owner]` go to the user
@@ -957,34 +946,28 @@ signature changes) makes it `high`
 regardless of what the ticket says. Copy the risk into the graph's `risk` column. Unsure means the
 higher tier.
 
-| agent | low | standard | high |
-|-------|-----|----------|------|
-| implementer | sonnet | sonnet | opus |
-| review | sonnet | opus | opus |
-| tech-lead | sonnet (reduced check) | sonnet | opus |
-| ticket | sonnet (new; re-spec when every finding in the launch is a decided owner answer, a design change, a tech-lead test case, or a spec-gate gap tagged `[mechanical]`), opus (re-spec when the launch holds anything else: an untagged or `[owner]` gap, rework evidence, any other gate finding) | same | same |
+Pass the model in each launch: the one
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/model.py" "$PROJECT_DIR" <agent> <risk> [--text-delta] [--bounce correctness] [--respec mechanical|other]`
+prints (its header is the contract: the agent and tier table, the frontmatter fallback, the flags, and
+the `REPO.md` `models` override). Exit 2 is a bad call, a missing `REPO.md`, or an unreadable `models`: log an `issue:` with
+its stderr line and make no launch for that step. A rework re-evaluates risk against the bounce
+reason: a correctness or invariant bounce takes `--bounce correctness`. The delta review after a
+text-only rework takes `--text-delta`. A ticket re-spec takes `--respec mechanical` when every finding
+in the launch is a decided owner answer, a design change, a tech-lead test case, or a spec-gate gap
+tagged `[mechanical]`, and `--respec other` when it holds anything else (an untagged or `[owner]` gap,
+rework evidence, any other gate finding); a new ticket takes neither.
 
-tech-lead's column is the batch risk: the highest confirmed risk among batch members, base-only
-branches not counted, as `scripts/batch-risk.sh` prints it (Batch gate step 1).
-
-Pass the model in the launch. research (Owner questions) and tech-lead (Batch gate) also take a
-model from you; every other agent uses the model in its own frontmatter. A rework
-re-evaluates risk against the bounce reason: a correctness or invariant bounce on a `sonnet`
-implementation relaunches on `opus`. A delta review after a text-only rework runs on `sonnet` at any
-risk.
-
-`REPO.md` `models` overrides all of this per repo. `review: sonnet` sets every review launch, at
-every risk; `review: {high: opus}` sets only the listed tiers. It wins over the table, the
-frontmatter, the `questionResearch` model, and the rework and delta rules above, for the agents and
-tiers it lists (agent names without the `code-factory:` prefix, `simplify` for the simplify pass). Risk still
-decides which gates run; only the model changes. Log every choice, with `(REPO.md models)` when an
-override set it.
+research (Owner questions) and tech-lead (Batch gate) take their model from those sections; `REPO.md`
+`models` overrides both for the tiers it lists. tech-lead's risk is the batch risk: the highest
+confirmed risk among batch members, base-only branches not counted, as `scripts/batch-risk.sh` prints
+it (Batch gate step 1). Risk still decides which gates run; only the model changes. Log every choice,
+with `(REPO.md models)` when an override set it.
 
 ## Lean
 
 A trailing `lean` on `next`, `run`, or `drive` (so `drive once lean`, and `drive-loop.sh --lean`)
 runs a low-cost pass: it works only on `low` risk tickets, and within them runs only the steps whose
-model, resolved as Risk and model choice says (`REPO.md` `models` included), is `sonnet` or
+model (`model.py`, Risk and model choice) is `sonnet` or
 `haiku`. It never lowers a model to make a step cheap: a step that resolves to `opus` is deferred,
 and its work waits, unchanged, for a pass without `lean`.
 
@@ -1008,10 +991,10 @@ and its work waits, unchanged, for a pass without `lean`.
   so the next pass without `lean` calls the PR again at the same base tip. A non-`low` row that
   reconcile sets to `rework` (a `(rebase)` rework, Rebases) keeps that status and waits for a full
   pass.
-- **Tickets**: backlog intake and the ticket stage run (a new ticket is `sonnet`). A ticket that
-  comes out `standard` or `high` stays `draft` for a full pass. A re-spec on `opus` is deferred.
+- **Tickets**: backlog intake and the ticket stage run, a launch on `opus` deferred as above. A ticket
+  that comes out `standard` or `high` stays `draft` for a full pass.
 - **Gates on a low row**: the lint spec check, implementer, review, suite, babysitter, and rebase run on
-  their usual models; acceptance-test skips `low` risk and simplify runs only on `high`; tech-lead runs on
+  their usual models; acceptance-test runs or skips as `gate-skip.py` prints, and simplify runs only on `high`; tech-lead runs on
   `sonnet`, since a lean batch holds only `low` rows (Batch gate step 4). A rework that would
   relaunch on `opus` (a correctness or invariant bounce) is deferred and the row stays `rework`. A
   `tested` low row whose batch would need a row lean does not take waits.
@@ -1185,8 +1168,7 @@ Retries Auto-merge for the open PRs `next.sh` names on `why:`. It runs only when
 Lock name `merge`.
 
 **Log and close**: outside a drive pass (an interactive `next` that picks `merge`), Mode `merge`
-keeps a run log (Run log: resume or create it at its start, with the mode line, `questionBoard`, and
-the live row statuses), runs `checkout.sh clean` (Checkouts) under the lock before step 1, since the
+keeps a run log (Run log: `runlog.py open` at its start), runs `checkout.sh clean` (Checkouts) under the lock before step 1, since the
 base-behind caller creates task checkouts, and never stops for a question (Question board). It is
 the session's mode until the session ends: the `then:` mode of step 4 runs inside it, in the same run
 log and under the same lock (the acquire only updates the lock's mode name), and the session ends
