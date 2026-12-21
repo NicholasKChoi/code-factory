@@ -44,7 +44,7 @@ if ! head=$(gh pr view "$pr" --repo "$repo" --json headRefOid --jq .headRefOid);
   echo "#$pr: no current head (gh pr view failed)"
   exit 1
 fi
-if [[ ! $head =~ ^[0-9a-f]{7,64}$ ]]; then
+if [[ ! $head =~ ^[0-9a-f]{7,40}$ ]]; then
   echo "#$pr: no current head (gh pr view returned '${head}')"
   exit 1
 fi
