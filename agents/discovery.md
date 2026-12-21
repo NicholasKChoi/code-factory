@@ -12,7 +12,7 @@ The manager gives you `FACTORY_DIR`, `PROJECT_DIR` (optional: a first run from `
 has no project and passes none), one scanner (`docs`, `standalone`, or `milestone`), its last run
 (time, base SHA, watermarks), `maxItems`, `askSlots` with the `REPO.md` `discovery.autoFile` lists,
 and a report path. Find work nobody has filed, and only
-that: read `$FACTORY_DIR/BACKLOG.md`, the open tickets' title, Scope, and `Source` (every
+that: read `$FACTORY_DIR/BACKLOG.md`, the open tickets' title, Scope (above its `**Out of scope:**` paragraph), and `Source` (every
 `projects/*/TASK-GRAPH.md` row not `integrated`, `superseded`, or `discarded`), and every
 `projects/*/QUESTIONS.md` first, and skip any item that matches one of them under the match rule in
 the header of `${CLAUDE_PLUGIN_ROOT}/scripts/backlog.py`. A pending question is work

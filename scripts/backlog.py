@@ -22,7 +22,9 @@ Candidates, each with the text it is compared on:
   a BACKLOG.md bullet: a `- ` line and the indented lines after it, the whole text. A missing file has
     no bullets.
   an open ticket: a row of the graph of any project under FACTORY_DIR/projects/ whose status is not
-    integrated, superseded, or discarded: the row's title and the `## Scope` section of its ticket file.
+    integrated, superseded, or discarded: the row's title and the `## Scope` section of its ticket file,
+    cut before the section's `**Out of scope:**` paragraph (a file named only as excluded never matches).
+    A Scope with no such paragraph is compared whole.
     A missing ticket file compares the title alone and writes a stderr line. Its `Source` header line is
     read for external ids only.
   an open board item: one of PROJECT_DIR/QUESTIONS.md with no answer, queued ones included: its
@@ -77,6 +79,7 @@ CALL = re.compile(r"\b([A-Za-z_][\w.]*)\(\)")
 LINE_SUFFIX = re.compile(r"(?::\d+)+$")
 TRAILING = ".,;:!?)]}>\"'"
 LEADING = "([{<\"'"
+OUT_OF_SCOPE = "**Out of scope:**"
 SOURCE = re.compile(r"^- \*\*Source\*\*:(.*)$", re.M)
 SCOPE = re.compile(r"^## Scope[ \t]*\n(.*?)(?=^## |\Z)", re.M | re.S)
 USAGE = ("usage: backlog.py match <PROJECT_DIR> '<finding text>' | tag '<bullet line>' | "
@@ -169,7 +172,7 @@ def tickets(factory):
                       file=sys.stderr)
             else:
                 m = SCOPE.search(body)
-                scope = m.group(1) if m else ""
+                scope = m.group(1).split(OUT_OF_SCOPE)[0] if m else ""
                 source = "\n".join(SOURCE.findall(body))
             yield row["id"], Facts(title + "\n" + scope, title + "\n" + scope + "\n" + source)
 

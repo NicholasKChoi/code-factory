@@ -46,8 +46,13 @@ named, run only that one, due or not.
    `$FACTORY_DIR/discovery/<scanner>-<date>-<n>.md` (repo-level, like the backlog). The milestone scanner takes the
    `questionResearch` model (`opus` at `high`, else `sonnet`); the others use the agent's frontmatter
    model.
-2. For each item a scanner returns, skip it when `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/backlog.py" match "$PROJECT_DIR"
-   '<item text>'` (manage.md Backlog intake) prints a `match` line, or when its confidence is `low` (it stays in the report).
+2. For each item a scanner returns, skip it when its confidence is `low` (it stays in the report), or
+   when it matches an existing item. With a `PROJECT_DIR`, run
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/backlog.py" match "$PROJECT_DIR" '<item text>'` (manage.md
+   Backlog intake) and skip on a `match` line; on exit 2, file the item and log an `issue:` line. With no
+   `PROJECT_DIR` (init's First runs), never call the script: no project exists, so compare the item with
+   the BACKLOG.md bullets by hand under the match rule in the header of `scripts/backlog.py`, in order,
+   against BACKLOG.md as this step appends to it, so two scanners returning the same item file it once.
    Otherwise append it to BACKLOG.md with its source (`discovery <scanner> <date>, <confidence>`)
    and evidence. An item from a GitHub issue keeps `GitHub issue #<n>` in its bullet:
    `discovery.sh uncovered` reads that to know the issue is filed, and the ticket's Source carries it

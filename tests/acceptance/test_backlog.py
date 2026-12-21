@@ -126,6 +126,13 @@ class ExtractionAndOrderTest(BacklogCase):
         self.assertEqual(self.match("b/y.py")[0], "match ticket T-2")
         self.assertEqual(self.match("c/z.py")[0], "file")
 
+    def test_ticket_out_of_scope_paragraph_is_not_compared(self):
+        proj = self.project()
+        self.ticket(proj, "T-1", title="work", scope="touches `a/x.py`\n\n**Out of scope:** `b/y.py`, #55")
+        self.assertEqual(self.match("a/x.py")[0], "match ticket T-1")
+        self.assertEqual(self.match("b/y.py")[0], "file")
+        self.assertEqual(self.match("see #55")[0], "file")
+
     def test_ticket_title_and_scope_ids_are_compared(self):
         proj = self.project()
         self.ticket(proj, "T-3", title="regress #99", scope="and #100")
@@ -164,6 +171,10 @@ class ExtractionAndOrderTest(BacklogCase):
         proj = self.project(board=True)
         self.board(proj, ("a/x.py answered", "", "yes"), ("b/y.py open", "", None),
                    ("c/z.py queued", "body `foo`", None))
+        listed = {l.split("\t")[0]: l.split("\t")[2] for l in subprocess.run(
+            ["python3", BOARD, os.path.join(proj, "QUESTIONS.md"), "list"], env=self.s.env,
+            capture_output=True, text=True, check=True, timeout=TIMEOUT).stdout.splitlines()}
+        self.assertEqual((listed["Q1"], listed["Q3"]), ("answered", "queued"))
         self.assertEqual(self.match("a/x.py")[0], "file")
         self.assertEqual(self.match("b/y.py")[0], "match board Q2")
         self.assertEqual(self.match("`c/z.py` `foo`")[0], "match board Q3")
