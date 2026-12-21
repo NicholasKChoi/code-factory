@@ -1,4 +1,5 @@
 """Scratch world for acceptance tests: a code repo, bare origin, and state repo in a temp dir."""
+import atexit
 import os
 import re
 import shlex
@@ -43,6 +44,10 @@ def slow_shim(directory, name, args_test):
 
 
 class Scratch:
+    """A fresh scratch world per instance. The first instance of each mode in a process builds a
+    template (bare origin, clone, init commit, state repo); every instance copies it into its own root
+    and rewrites the template root in the files that name it, so tests never share a repo."""
+
     def __init__(self, with_state: bool = True):
         self.with_state = with_state
         self.root = os.path.realpath(tempfile.mkdtemp(prefix="cf-acceptance-"))
@@ -50,31 +55,36 @@ class Scratch:
         self.code = os.path.join(self.root, "code")
         self.factory = os.path.join(self.code, ".claude", "code-factory")
         self.project = os.path.join(self.factory, "projects", "test")
-        for name in ("bin", "tmp", "state"):
-            os.mkdir(os.path.join(self.root, name))
-        gitconfig = os.path.join(self.root, "gitconfig")
-        with open(gitconfig, "w") as f:
-            f.write("[user]\n\tname = Scratch Tester\n\temail = scratch@example.invalid\n"
-                    "[init]\n\tdefaultBranch = main\n")
         self.env = dict(os.environ)
         for var in REMOVED_VARS:
             self.env.pop(var, None)
         self.env.update({
             "PATH": os.path.join(self.root, "bin") + ":" + os.environ.get("PATH", ""),
-            "GIT_CONFIG_GLOBAL": gitconfig,
+            "GIT_CONFIG_GLOBAL": os.path.join(self.root, "gitconfig"),
             "GIT_CONFIG_NOSYSTEM": "1",
             "XDG_STATE_HOME": os.path.join(self.root, "state"),
             "TMPDIR": os.path.join(self.root, "tmp"),
             "CLAUDE_CODE_SESSION_ID": "acceptance-session",
         })
         try:
-            self.stub_gh(code=1)
-            self._make_code_repo()
-            if with_state:
-                self._make_state()
+            if _building:
+                self._build()
+            else:
+                _template(with_state).copy_to(self.root)
         except BaseException:
             self.cleanup()
             raise
+
+    def _build(self):
+        for name in ("bin", "tmp", "state"):
+            os.mkdir(os.path.join(self.root, name))
+        with open(self.env["GIT_CONFIG_GLOBAL"], "w") as f:
+            f.write("[user]\n\tname = Scratch Tester\n\temail = scratch@example.invalid\n"
+                    "[init]\n\tdefaultBranch = main\n")
+        self.stub_gh(code=1)
+        self._make_code_repo()
+        if self.with_state:
+            self._make_state()
 
     def run(self, path, *args, cwd=None, env=None, check=False):
         merged = dict(self.env)
@@ -150,6 +160,52 @@ class Scratch:
         os.makedirs(self.project)
         shutil.copy(os.path.join(PLUGIN_ROOT, "templates", "TASK-GRAPH.md"),
                     os.path.join(self.project, "TASK-GRAPH.md"))
+
+
+_building = False
+_templates = {}
+
+
+class _Template:
+    """A built Scratch kept for the life of the process, plus the files that contain its root path
+    (git configs: origin URLs, code-factory.repo). Every root comes from the same mkdtemp prefix, so
+    the replacement keeps byte lengths and is safe in binary files too."""
+
+    def __init__(self, with_state):
+        global _building
+        _building = True
+        try:
+            self.scratch = Scratch(with_state)
+        finally:
+            _building = False
+        atexit.register(self.scratch.cleanup)
+        self.root = self.scratch.root.encode()
+        self.naming = []
+        for dirpath, _, files in os.walk(self.scratch.root):
+            for name in files:
+                path = os.path.join(dirpath, name)
+                if not os.path.islink(path):
+                    with open(path, "rb") as f:
+                        if self.root in f.read():
+                            self.naming.append(os.path.relpath(path, self.scratch.root))
+
+    def copy_to(self, root):
+        shutil.copytree(self.scratch.root, root, symlinks=True, dirs_exist_ok=True)
+        new = root.encode()
+        if len(new) != len(self.root):
+            raise RuntimeError(f"scratch root {root} differs in length from template {self.scratch.root}")
+        for rel in self.naming:
+            path = os.path.join(root, rel)
+            with open(path, "rb") as f:
+                data = f.read()
+            with open(path, "wb") as f:
+                f.write(data.replace(self.root, new))
+
+
+def _template(with_state):
+    if with_state not in _templates:
+        _templates[with_state] = _Template(with_state)
+    return _templates[with_state]
 
 
 class ScratchCase(unittest.TestCase):
