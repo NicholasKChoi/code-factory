@@ -113,7 +113,7 @@ its old head. "no PRs opened" covers that.
    already pushed, with the SHA pushed, whether it was new or update, and for each update whether its body was
    rewritten or the rewrite failed, with the saved file or, when no file was saved, that it was not
    saved and the `next.sh` exit, so the manager can record those heads and
-   retry the failed bodies (manage.md Batch gate, Stale PR body). Here "no PRs opened" means no PR
+   retry the failed bodies (`${CLAUDE_PLUGIN_ROOT}/references/manage/prs.md` Batch gate, Stale PR body). Here "no PRs opened" means no PR
    was created: an already-open update PR may have a new head and body. Never retry the push
    with force (the script retries only a transport failure, over HTTPS, never a rejection). After a
    rebase (the rebase script or the rebase agent) or a babysitter fix moves `origin/<branch>`, a plain push suffices only because the

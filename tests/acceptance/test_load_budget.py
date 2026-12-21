@@ -7,7 +7,9 @@ from fixture import PLUGIN_ROOT
 # Caps a file every manager pass reads in full. Not tied to the file's exact size: ordinary edits fit
 # under it. Lower it only after a change that shrinks the file substantially (a split or trim), to a
 # round figure that again leaves headroom; raise it only by an owner decision.
-MANAGE_LIMIT = 180000
+MANAGE_LIMIT = 60000
+# Each file under references/manage/, which the manager reads on demand (manage.md, Reference files).
+REFERENCE_LIMIT = 25000
 
 
 def budget_failure(path, limit):
@@ -49,6 +51,14 @@ class LoadBudgetTest(unittest.TestCase):
     def test_manage_md_is_within_its_limit(self):
         path = os.path.join(PLUGIN_ROOT, "commands", "manage.md")
         self.assertIsNone(budget_failure(path, MANAGE_LIMIT))
+
+    def test_each_manage_reference_is_within_its_limit(self):
+        folder = os.path.join(PLUGIN_ROOT, "references", "manage")
+        names = sorted(n for n in os.listdir(folder) if n.endswith(".md"))
+        self.assertTrue(names)
+        for name in names:
+            with self.subTest(name=name):
+                self.assertIsNone(budget_failure(os.path.join(folder, name), REFERENCE_LIMIT))
 
 
 if __name__ == "__main__":
