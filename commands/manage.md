@@ -799,18 +799,14 @@ those specs with its frontmatter model (`REPO.md` `models` may override).
 ### Checkouts
 
 Every checkout is a standalone clone under `$FACTORY_DIR/<worktreeRoot>/`, made and removed only by
-`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh` (common.md Checkouts). Ticket branches move between
-checkouts by local fetch and stay off origin until tech-lead pushes them.
+`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh` (common.md Checkouts). `checkout.sh`'s header is the contract for each subcommand.
 
-Never launch a code-factory agent with `isolation: worktree`. Its sandbox limits writes to that
-worktree, so the agent cannot write its report to `$PROJECT_DIR/reports/` or make its checkout under
-the state dir.
+Never launch a code-factory agent with `isolation: worktree`: its sandbox limits writes to that
+worktree, so it cannot write its report or make its checkout under the state dir.
 
-Task checkouts are at `<branch>`: implementer and docs make them with `checkout.sh task`, and
-acceptance-test, simplify, and rework reuse them; the manager runs `checkout.sh task` on them too, to
-sync open-PR tasks (Batch gate steps 1 and 4); the debugger's `debug/<id>` is one too. Scratch
-checkouts are made with `checkout.sh scratch` (`<batch>` is `<first id>-<last id>`, as in batch
-report names):
+Task checkouts are at `<branch>`: implementer and docs make them, acceptance-test, simplify, and
+rework reuse them, the manager syncs open-PR tasks with `checkout.sh task` (Batch gate steps 1 and 4),
+and the debugger's `debug/<id>` is one too. Scratch checkouts (`<batch>` is `<first id>-<last id>`):
 
 | agent | name | ref | task branches listed |
 |-------|------|-----|----------------------|
@@ -824,16 +820,14 @@ report names):
 | debugger, designer, planner, research, discovery (lint drift; none with no project) | `debug-<id>`, `design-<milestone>`, `plan-<milestone>`, `research-<id>`, `discovery-lint` | `origin/<baseBranch>` | none |
 | implementer (Bug regression check, only when a regression test runs; none for a prose-only Bug) | `regress-<id>` | `<base>` | the dependency branch when stacked |
 
-Each agent removes its scratch after its report. When an agent returns, remove any scratch it left
-by its name from the table:
+When an agent returns, remove any scratch it left, by its name from the table:
 
 ```bash
 bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" <name>
 ```
 
 A non-zero exit leaves the path as it is; note it in the `cleanup:` line and never delete it by
-other means. Exit 1 is deferred cleanup; exit 2 is a refused target (an untagged clone, a dir
-holding checkouts, a non-directory, or a path inside another checkout); exit 5 is the legacy handoff below. Never remove a task's
+other means. Exit 1 is deferred cleanup and exit 5 is the legacy handoff below. Never remove a task's
 implementer checkout this way; simplify and rework still use it.
 
 `debug/<id>` branches belong to the debug pipeline. `clean` keeps their checkouts (`debug branch`);
@@ -841,18 +835,12 @@ when you delete the branch (debug pipeline, Confirmed), remove its checkout with
 `checkout.sh remove "$PROJECT_DIR" debug/<id>`. Never stack on a debug branch, and never let
 tech-lead or babysit act on it.
 
-At the start of `run`, `drive`, `babysit`, and `merge` outside a drive pass (Mode: `merge`), under
+At the start of `run`, `drive`, `babysit`, and `merge` outside a drive pass, under
 the lock and before any agent launches, run
-`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh clean "$PROJECT_DIR"`. It removes this project's
-scratch checkouts and in-progress creates left by an interrupted pass, and task checkouts whose rows
-are all retired. Log its output as one `cleanup:` line, not an `issue:`. Every `kept <path>
-(<reason>)` line goes in that `cleanup:` line whatever the reason (`live row`, `debug branch`,
-`no graph row`, `legacy worktree`, `no checkout tag`, `remove failed`), and you never remove a kept
-path by other means. `remove failed` is deferred cleanup; `legacy worktree` is the legacy handoff
-below. When the code repo holds stale `.git/worktrees` admin dirs, `clean` also prints a `cleanup:`
-line with their count and the `git -C <code repo> worktree prune` command; it prints it on every
-pass until the owner runs that from a normal shell, so put it in the same `cleanup:` log line. No step
-removes `.claude/worktrees` entries or runs `git worktree prune`.
+`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh clean "$PROJECT_DIR"`. Log its output as one
+`cleanup:` line, not an `issue:`: every `kept <path> (<reason>)` line whatever the reason, and its
+stale-admin-dir line. You never remove a kept path by other means. `remove failed` is deferred cleanup; `legacy worktree` is the
+legacy handoff below. No step removes `.claude/worktrees` entries or runs `git worktree prune`.
 
 Legacy handoff: a `checkout.sh` exit 5, a `clean` `legacy worktree` line, or a `normal-shell:` line
 from migration 005 means a task worktree from before checkouts were clones is still on disk. Put
@@ -1051,10 +1039,7 @@ pipeline has any.
    `MILESTONES.md` has no milestone section (or is missing), there is none: skip every milestone pick
    below.
 2. **Pick the mode**, first match, and say it in one line ("next: M2 -> run"). Start from the
-   script, which applies the rules below through the merge one from the state files (a
-   `needs_spec` row whose latest `reports/<id>-ticket-<n>.md` is newer than its latest
-   `<id>-spec-gate-<n>.md`, a higher `n` on the counter an id's reports share (Files), was
-   re-specced and is gate-eligible):
+   script, which decides the early picks from the state files:
 
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR"
@@ -1062,35 +1047,18 @@ pipeline has any.
 
    In a lean pass, run it with a trailing `lean` (Lean); its `drained` pick ends the pass drained.
    Its `pick:` is the mode unless it is `continue`; then go on from "No active milestone". Never
-   pick from a previous run log or summary, and never override a `pick:` other than `continue`:
+   pick from a previous run log, and never override a `pick:` other than `continue`:
    a pass that drains past a `forced: yes` pick has skipped work, and `drive-loop.sh` reruns it.
    Log `pick: <mode> (next.sh: <why>)`. When `why:` names a stale checkpoint milestone record,
-   delete `checkpoint.json` `milestone` and commit the state. The rules:
-   - `checkpoint.json` `milestone` at a stage `0 criteria` to `4 questions` step: `milestone <id>`,
-     resuming there. It is blocked while every `waiting` board item is open, or, in a drive-loop
-     pass under `designQuestions: chat`, while its stage is before `3 tickets` and its **design**
-     handoff is open: the rules below pick first; with nothing able to move, `pick: wait` (or
-     `merge`, `then: wait`). Take no lock, say the project waits on the owner (naming the items),
-     and stop; in a drive this is the Drained end. A `next` holding its `next` lock for an
-     auto-upgrade runs `lock.sh release` first.
-   - A `reports/*-rca.md` has Status `investigating`, or `waiting` on board items now answered:
-     `debug <id>`.
-   - A `(debug)` item in `BACKLOG.md`: `debug <item>`, for the first one.
-   - `discovery.sh due $FACTORY_DIR` exits 0: `discover` (pipelines/discovery.md). In a
-     drive-loop session (`CODE_FACTORY_DRIVE_PASS=1`) `next.sh` skips this rule, since
-     `drive-loop.sh` runs due scanners at its start; an interactive `next` and a single-session
-     `drive` keep it.
-   - A `(standalone bug)`, `(standalone chore)`, or `(docs)` item in `BACKLOG.md`, a standalone row
-     (`milestone=none`) in a gate-eligible status, or a pending `tested` standalone batch: `run`.
-   - With `autoMerge.maxMergeRisk` set, a `next.sh candidates` row (any milestone) whose PR's
-     latest decline line (Auto-merge, Decline line) can change on a
-     retry: `checks-pending`, `merge-failed`, or `stack`, or `risk`, `gate`, `stale-body`, or
-     `checks-failed` carrying a head that is not the recorded `openPRs.<PR>.headSha`, or whose PR no run log names
-     in a decline or `resolved:` line at all (`unconsidered`: a pass ended before Auto-merge judged
-     it) (`scripts/next.sh` header): `merge` (Mode: `merge`), `forced: no`, `why:` naming each such
-     PR. It comes after the forced `run` picks above and before every other pick the script makes
-     (its header lists them), so ready rows waiting on unmerged PRs never starve the merge that frees them; the script prints a fourth line,
-     `then: <pick>`, the pick the same state gives without this rule. Mode `merge` goes on with it.
+   delete `checkpoint.json` `milestone` and commit the state. `scripts/next.py`'s docstring is the
+   contract for the picks the script decides (milestone record, RCA, `(debug)` item, due discovery,
+   standalone `run`, `merge`). What they ask of the manager:
+   - `pick: wait` (or `merge` with `then: wait`): take no lock, say the project waits on the owner
+     (naming the items), and stop; in a drive this is the Drained end. A `next` holding its `next`
+     lock for an auto-upgrade runs `lock.sh release` first.
+   - `pick: merge` goes on with Mode `merge`.
+
+   When the pick is `continue`, the first match of these decides:
    - No active milestone: take no lock, say so, point the owner at `/code-factory:manage <new slug>` or
      adding a milestone to `MILESTONES.md`, and stop. A `next` that took its `next` lock for an
      auto-upgrade (Load state) runs `lock.sh release` before it stops.
@@ -1100,13 +1068,11 @@ pipeline has any.
      bash "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.sh" trigger "$PROJECT_DIR"
      ```
 
-     It decides both `retro` branches below, including which milestone each checks, from the state
-     files and the state branch's history, never from dates (its header is the contract). Exit 0
-     prints one line: `retro: yes <m> opening <reason>`, `retro: yes <m> closing <reason>`, or
-     `retro: no <reason>`; log it. A non-zero exit (1 undecided, 2 usage) or a denied call stops the
-     pass like "No active milestone" does, with the script's message (or the denied call, Plugin
-     script calls, Denied call) under Needs you; it never falls through to the rules below or to
-     **Next milestone**.
+     It decides both `retro` branches below (its header is the contract). Exit 0 prints one line,
+     `retro: yes <m> opening <reason>`, `retro: yes <m> closing <reason>`, or `retro: no <reason>`;
+     log it. A non-zero exit or a denied call stops the pass like "No active milestone" does, with the
+     script's message (or the denied call, Plugin script calls, Denied call) under Needs you; it never
+     falls through to the rules below or to **Next milestone**.
    - No graph row has `milestone=<id>` and the milestone has a criterion not `done` (or an
      exit-criteria table with no filled row): `retro` when the trigger line is `retro: yes <m>
      opening` (in a drive, after the open-PR pass, Mode: `drive`); otherwise `milestone <id>` from
@@ -1120,9 +1086,8 @@ pipeline has any.
      `MILESTONES.md`, and `BACKLOG.md` has a `(milestone)` item: `milestone M<n+1>` from stage 0,
      where `M<n>` is the active milestone. Stage `0 criteria` appends its section
      (`pipelines/milestone.md`). In a drive this is the table's "starting it" row (Mode: `drive`).
-   - Otherwise: `run` (its reconcile records merges and rebases `in_review` PRs of any milestone behind the base; a
-     declined PR whose decline can change on a retry is retried by the `merge` rule above; the
-     drained report names what waits on a human: open PRs, `ops`/`evidence` criteria, board items). When every criterion of the last
+   - Otherwise: `run` (the drained report names what waits on a human: open PRs, `ops`/`evidence`
+     criteria, board items). When every criterion of the last
      milestone is `done` and no `(milestone)` item is queued, Needs you says no next milestone is
      queued: tag a backlog item `(milestone)`, or let the milestone scanner file one
      (`discovery.autoFile.milestone`).
@@ -1212,7 +1177,7 @@ eligible tasks in parallel:
    (`${CLAUDE_PLUGIN_ROOT}/pipelines/docs.md`) for every `(docs)` item, so their rows reach the spec check
    this pass. Standalone items run before docs items, and ticket agents for items that name the same
    file run one after another; those two pipeline files own the launch order.
-1. the spec check (Gate order) on `draft` and re-specced `needs_spec` tasks.
+1. the spec check (Gate order) on `draft` and re-specced `needs_spec` tasks (latest `ticket` report newer than its latest `spec-gate` report, Files).
 2. implementer on the ready set (one per task, each in its own task checkout).
 3. review on `needs_review`.
 4. acceptance-test on `reviewed`.
@@ -1281,24 +1246,21 @@ line at that head (filed per Handoffs in a drive pass, as for a final class).
 
 ## Mode: `drive`
 
-Repeat drive passes without returning until a terminal condition. If `babysit` is true, start babysitting (below) for each batch that opens or updates PRs (for a stack whose update push runs Rebases, through the Rebases babysitting step), without blocking on it, except in a pass run with `CODE_FACTORY_DRIVE_PASS=1` (each `drive-loop.sh` pass), where the CI wait runs in the foreground (Mode `babysit`); an interactive or single-session `drive`, and a `drive once` typed in an interactive session, do not set it and wait in the background. `drive once` runs a single pass and returns;
-`drive-loop.sh` runs each pass that way, except a `run` pick under `REPO.md` `passDriver: script`
-outside `--lean`, which the pass driver runs with no manager session (Fresh-session loop).
+Repeat drive passes without returning until a terminal condition. If `babysit` is true, start babysitting (below) for each batch that opens or updates PRs (for a stack whose update push runs Rebases, through the Rebases babysitting step), without blocking on it, except in a pass run with `CODE_FACTORY_DRIVE_PASS=1` (each `drive-loop.sh` pass), where the CI wait runs in the foreground (Mode `babysit`); an interactive or single-session `drive`, and a `drive once` typed in an interactive session, do not set it and wait in the background. `drive once` runs a single pass and returns; `drive-loop.sh` runs each pass that way except a pass-driver `run` pass (Fresh-session loop).
 
 A **drive pass** is `next` step 2's pick, run as that mode with backlog intake once per pass (Backlog
 intake, terminal picks included), unless the pipeline stage the pick
 would run ends the drive: its `drive` column (Pipelines) says `interactive`, `board` while
 `questionBoard` is false, or `chat` while `PROJECT.md` `designQuestions` is `chat` (milestone stages
-`0 criteria` through `2b design questions`; terminal phase **design**, and Needs you names
-`/code-factory:manage <slug> milestone <id>` to run in an interactive session, from a phone through
-Remote Control if the owner wants; its handoff is filed with `blocks=<milestone id>`). That gives:
+`0 criteria` through `2b design questions`; terminal phase **design**; its handoff, filed with `blocks=<milestone id>`, names the command to
+run in an interactive session, Handoffs). That gives:
 
 | pick | stage | drive |
 |------|-------|-------|
 | `run` | standalone ticket, delivery | runs |
 | `merge` | open-PR retry (Mode: `merge`), then its `then:` pick's row | runs |
 | `debug <id>` or `debug <item>` | debug open, pass | runs |
-| `discover` | discover | runs; a `drive-loop.sh` pass never picks it (the loop runs due scanners at its start), while a single-session `drive` and a `drive once` outside the loop still do |
+| `discover` | discover | runs (`next.sh` skips it in a `drive-loop.sh` pass; its header says why) |
 | `milestone <id>` resuming `checkpoint.json` `milestone` | its recorded stage | runs; `designQuestions: chat` at a stage before `3 tickets`: terminal: **design** |
 | `milestone <id>` covering a `code` criterion of a milestone that already has graph rows | `1 design` or `2 plan` | runs; `designQuestions: chat`: terminal: **design** |
 | `milestone <id>` for a milestone with no graph rows and no `checkpoint.json` record (starting it) | `0 criteria` (`board`) | `questionBoard` true: runs; false: terminal: **new milestone**; `designQuestions: chat`: terminal: **design** |
@@ -1306,20 +1268,15 @@ Remote Control if the owner wants; its handoff is filed with `blocks=<milestone 
 | no milestone in `MILESTONES.md` | milestone `project` (`interactive`) | terminal: **no milestone** |
 
 So a drive takes a milestone from its criteria through design, plan, tickets, and questions, then
-through the gates, and stops when the milestone closes: the retro and its proposals stay with the
-owner, because they change the engine and the repo profile. `retro` is terminal only for the
-milestone pipeline: gate-eligible standalone, docs, and debug work still runs while a retro is
+through the gates, and stops when the milestone closes: the retro stays with the owner, because it
+changes the engine and the repo profile. `retro` is terminal only for the milestone pipeline: gate-eligible standalone, docs, and debug work still runs while a retro is
 pending (`next` picks it as `run` or `debug` before `retro`), open PRs are
-reconciled by every `run` and `merge` pick, every open PR by the open-PR pass, a declined PR whose decline can
-change on a retry is retried by a `merge` pick before and after milestone close (each auto-merging
-when `autoMerge.maxMergeRisk` is set), and the next milestone does not start while `retro-gather.sh
-trigger` prints `retro: yes` (it prints `no` once `record` has moved `retro.sha` past every
-integration of the milestone it checks). With `questionBoard` true and `designQuestions` not `chat`, a drive starts the next milestone itself: stage 0 files the
+reconciled by every `run` and `merge` pick, every open PR by the open-PR pass, and the next milestone
+does not start while `retro-gather.sh trigger` prints `retro: yes`. With `questionBoard` true and `designQuestions` not `chat`, a drive starts the next milestone itself: stage 0 files the
 criteria confirmation, the pass drains, and the owner's
 answer resumes it at design. With `questionBoard` false, it stops before a milestone starts. Inside a drive, `milestone` follows the drive
 rules for questions (Question board): it files every question of its stage, records them in
-`milestone.waiting`, and the pass ends instead of returning to the user. A step whose `waiting`
-items are all still open changes nothing, so it drains the pass. Log each pick as
+`milestone.waiting`, and the pass ends instead of returning to the user. Log each pick as
 `pick: <mode> (<why>)`; a terminal pick ends the drive through the Final summary order, whose `ended`
 line carries the terminal phase, and the final summary's Needs you names the mode the owner runs next (`milestone <id>` or `retro`).
 
@@ -1331,8 +1288,7 @@ Terminal conditions:
   prerequisite, or any design ambiguity. In the final summary's Needs you, give the task, findings,
   what was tried, and what the human must decide. Leave the graph accurate.
 - **Drained**: no task is in a gate-eligible status, no batch is pending, and no merge candidate is
-  left for this pass to retry (a firing candidate is work a pass can do: `next` picks `merge`, which
-  retries it before the pass drains). The final summary adds
+  left for this pass to retry (`next` picks `merge` while one fires). The final summary adds
   blocked tasks with reasons and milestone coverage. A drained graph with uncovered milestone
   criteria is not done: say under Needs you which criteria need tickets (`milestone <id>`) or human
   action.
@@ -1464,65 +1420,18 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
 ### Fresh-session loop
 
 `drive` keeps one session, so its context grows pass by pass. `scripts/drive-loop.sh <PROJECT_DIR>`
-(`--lean` for `drive once lean` passes, Lean)
-instead runs each pass as a new headless `drive once` session (`claude -p`, Sonnet by default), since all
-state lives in files, except under the pass driver below. It stops after a pass that changes none of the graph, the board, BACKLOG.md,
-`discovery.json`, the tickets, the RCAs (`reports/*-rca.md`), the stale-body files
-(`reports/pr-*-stale-body-*.md`), and `checkpoint.json` `milestone`, at a cap of
-20 passes, and logs each pass's session, cost, running cost total, context peak, and headline, then the
-loop total, to `reports/drive-<time>.md`, which opens with a `board:` line (the board's next question id and path when the loop started, or `none`). A pass that changes nothing while `scripts/next.sh`, run before it,
-printed `forced: yes` does not end the loop: it skipped work it could see, so the loop runs it again,
-and stops with exit 1 after a second such pass. When `scripts/next.sh` prints `pick: wait`, or
-`pick: drained` in a `--lean` loop, the loop ends before that pass and starts no session. While a
-merge candidate fires, `next.sh` prints `pick: merge` (`forced: no`) in place of `wait` or `drained`,
-so the loop runs that pass; a retry that declines again with no new line changes nothing, and the
-loop ends after it (Mode: `merge`, Accepted cost). Before its
-first pass the loop runs the due discovery scanners once, in one `/code-factory:manage <slug>
-discover` session under the manager lock and the repo's discovery lock (a flock in the per-user
-state dir shared by every project of the repo); it skips them when another loop of the repo holds
-that lock, and its passes never pick `discover`. That session is not a pass: it logs a
-`discovery:` line, adds its cost to the loop total, and counts toward no pass cap or retry; when it
-does not load the plugin the loop stops with exit 1 and runs no pass. When code-factory is not installed, it loads its own plugin with `--plugin-dir`.
-A pass loads only code-factory and Claude Code's builtin plugins: no MCP servers (claude.ai
-connectors included) and every other enabled plugin disabled; the loop logs an `issue:` line when the
-session's `init` event still lists another plugin (builtins aside) or an MCP server. The loop exports
-its context cap (`CODE_FACTORY_DRIVE_CONTEXT_CAP`, default `400000`, `0` off) and the stream path to
-the pass, which checks them at its Context cap checkpoints. It also exports its usage cap
-(`CODE_FACTORY_DRIVE_USAGE_CAP`, default `0.9`, `off` off): no pass starts while a plan usage window
-is at or over it (the loop pauses until the window resets), and a pass stops launching new work there
-(terminal condition **usage cap**). A pass that ended
-there (terminal condition **context cap**) gets a `cap:` line and counts as changed, so the next pass
-resumes it; two such passes in a row that change no state stop the loop with exit 1. A failed pass (CLI error,
-error result, or `/code-factory:manage` not loaded) never counts as unchanged: it is retried once, and
-a second failure, a missing plugin, or a pass whose final result text holds `ERR_PROXY_TUNNEL` (the
-sandbox proxy refused the model API; the stop line names `allow.sh --with-network`) stops the loop
-with exit 1. Only one loop
-runs per project. Each pass, and the discovery session, runs with `CODE_FACTORY_DRIVE_PASS=1`, so the session's `lock.sh release` leaves
-the loop's lock in place. Use it with `questionBoard: true`, so a question waits on the board instead of
-ending the loop. With `driveOnAnswer: true` too, the question bot starts the loop when the owner
-answers, and for each such project when the bot starts. It waits a minute so answers sent together
-share a pass. An answer that arrives while a loop runs queues one more pass, including one that arrives as the loop ends.
-A loop ends before its next pass when an interactive session is waiting for the lock (`acquire --wait`).
+(`--lean` for `drive once lean` passes, Lean) instead runs each pass as a new headless `drive once`
+session, except under the pass driver below. Its header is the contract for everything else it does. Use it with `questionBoard: true`, so a question waits on the board instead of
+ending the loop; with `driveOnAnswer: true` too, the question bot starts it when the owner answers.
 
-**Pass driver** (`REPO.md` `passDriver: script`; the default `session` runs every pass as a `drive
-once` session): a pass of a loop without `--lean` whose `next.sh` pick is `run` runs
-`${CLAUDE_PLUGIN_ROOT}/scripts/run-pass.py` with no manager session. It walks the fast path of the
-gates (spec check, implementer, review, acceptance-test, and a Batch gate of one new row that does not
-stack), each agent its own headless session, and hands everything else to `reports/driver-handoff.md`.
-The loop logs one `agent: <agent> <id> session=<sid> cost=<usd> model=<m>` line per agent session,
-then, unless the driver exits 10, the pass line with `session=driver`; it judges `changed` by its own fingerprint of the state, not
-the driver's output. A driver exit 10 (needs-manager: its prescan found work off the fast path, or it
-wrote the handoff file) starts a `drive once` session in the same pass number, which routes the
-handoff at load (Driver handoff). A driver `reason: usage-limit` result takes the loop's usage-limit
-wait; any other error is a failed pass. Every other pick, every `--lean` pass, and loop-start
-discovery run sessions.
+**Pass driver** (`REPO.md` `passDriver: script`): a pass of a loop without `--lean` whose `next.sh` pick is `run` runs
+`${CLAUDE_PLUGIN_ROOT}/scripts/run-pass.py` with no manager session (its header is the contract). A driver exit 10 (needs-manager)
+starts a `drive once` session in the same pass, which routes the handoff at load (Driver handoff).
 
 Keep every stage a pipeline marks `interactive` (a new project, retro), and, without the
 board, starting a milestone in an interactive session; they need judgment the routing table does
-not cover. A drive runs an open milestone's steps: the designer and planner bring
-their own models, and every owner decision waits on the board. Do not put `model:` on this command to save cost: a model
-switch re-reads the whole conversation with no cache hits. `/loop` reuses one session, so it does not
-help either.
+not cover. Do not put `model:` on this command to save cost: a model
+switch re-reads the whole conversation with no cache hits.
 
 ## Batch gate
 
