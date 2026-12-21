@@ -168,23 +168,12 @@ if [[ $1 == refresh ]]; then
 fi
 
 if [[ $1 == decline ]]; then
-  python3 - "$here" "$project" "$pr" "$class" "$detail" "$head" <<'PY'
-import os, sys
-
-here, project, pr, cls, detail, head = sys.argv[1:7]
-sys.path.insert(0, os.path.abspath(here))
+  python3 -c 'import os, sys
+sys.path.insert(0, os.path.abspath(sys.argv[1]))
 import declines
-
-dropped = bool(detail) and declines.carried_head(" " + detail) is not None
-if dropped:
-    detail = ""
-if declines.prints(declines.latest(project, pr), cls, head or None):
-    print("needs-you: #%s not auto-merged: %s" % (pr, " ".join(
-        p for p in (cls, detail, head and "head " + head) if p)))
-if dropped:
-    print("issue: #%s decline detail dropped: it ended in a head SHA, which only the head argument "
-          "may carry" % pr)
-PY
+project, pr, cls, detail, head = sys.argv[2:7]
+sys.stdout.writelines(l + "\n" for l in declines.decline_lines(project, pr, cls, detail, head or None))' \
+    "$here" "$project" "$pr" "$class" "$detail" "$head"
   exit 0
 fi
 

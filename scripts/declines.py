@@ -67,6 +67,21 @@ def latest(project, pr):
     return found
 
 
+def decline_lines(project, pr, cls, detail, head):
+    """The lines `merge.sh decline <project> <pr> <cls> <detail> <head>` prints."""
+    out = []
+    dropped = bool(detail) and carried_head(" " + detail) is not None
+    if dropped:
+        detail = ""
+    if prints(latest(project, pr), cls, head):
+        out.append("needs-you: #%s not auto-merged: %s" % (pr, " ".join(
+            p for p in (cls, detail, head and "head " + head) if p)))
+    if dropped:
+        out.append("issue: #%s decline detail dropped: it ended in a head SHA, which only the head "
+                   "argument may carry" % pr)
+    return out
+
+
 def seen(project, pr):
     line = re.compile(r"needs-you: #%s not auto-merged:|resolved: PR #%s \S+ \((merged|closed)\)"
                       % (re.escape(pr), re.escape(pr)))

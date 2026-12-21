@@ -215,21 +215,6 @@ def first_unmet(repo, pr, project, caller, log, gate, checks, maximum, required,
     return checks_class(checks) or ("", pin)
 
 
-def decline_lines(project, pr, cls, detail, head):
-    """What `merge.sh decline <project> <pr> <cls> <detail> <head>` prints."""
-    out = []
-    dropped = bool(detail) and declines.carried_head(" " + detail) is not None
-    if dropped:
-        detail = ""
-    if declines.prints(declines.latest(project, pr), cls, head):
-        out.append("needs-you: #%s not auto-merged: %s" % (pr, " ".join(
-            p for p in (cls, detail, head and "head " + head) if p)))
-    if dropped:
-        out.append("issue: #%s decline detail dropped: it ended in a head SHA, which only the head "
-                   "argument may carry" % pr)
-    return out
-
-
 def qualify(repo, pr, project, caller, log, gate, checks):
     try:
         maximum, required = settings(project, checks)
@@ -243,7 +228,7 @@ def qualify(repo, pr, project, caller, log, gate, checks):
     if not cls:
         print("qualified #%s %s" % (pr, detail))
         return 0
-    for line in decline_lines(project, pr, cls, detail, state.recorded_head(cp, pr)):
+    for line in declines.decline_lines(project, pr, cls, detail, state.recorded_head(cp, pr)):
         print(line)
     return 3
 
