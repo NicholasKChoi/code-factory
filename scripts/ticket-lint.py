@@ -70,6 +70,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mdtable  # noqa: E402
+import verdict  # noqa: E402
 
 FIELDS = ["Type", "Component", "Milestone", "Priority", "Risk", "Invariants",
           "Unverified assumptions", "LOC estimate", "Depends on", "On merge", "Source"]
@@ -147,15 +148,26 @@ def read_invariants(path):
     return entries
 
 
+def headings(lines):
+    """(0-based index, line) of each `## ` line outside a code fence."""
+    fenced = verdict.fence_map(lines)
+    return [(i, l) for i, l in enumerate(lines) if not fenced[i] and l.startswith("## ")]
+
+
+def section_body(lines, name):
+    """(0-based index of the heading, [lines to the next heading]) of `## name`, or (None, [])."""
+    heads = headings(lines)
+    start = next((n for n, (_, l) in enumerate(heads) if l.strip() == f"## {name}"), None)
+    if start is None:
+        return None, []
+    end = heads[start + 1][0] if start + 1 < len(heads) else len(lines)
+    return heads[start][0], lines[heads[start][0] + 1:end]
+
+
 def scope_paths(lines):
-    start = next((i for i, l in enumerate(lines) if l.strip() == "## Scope"), None)
+    start, body = section_body(lines, "Scope")
     if start is None:
         return []
-    body = []
-    for l in lines[start + 1:]:
-        if l.startswith("## "):
-            break
-        body.append(l)
     text = "\n".join(body).split("**Out of scope:**")[0]
     paths = []
     for tok in re.findall(r"`([^`\n]+)`", text):
@@ -303,14 +315,9 @@ def missing_at(repo, ref, tok):
 
 def section(lines, name):
     """(first line number, [lines]) of a ## section, or (None, [])."""
-    start = next((i for i, l in enumerate(lines) if l.strip() == f"## {name}"), None)
+    start, body = section_body(lines, name)
     if start is None:
         return None, []
-    body = []
-    for l in lines[start + 1:]:
-        if l.startswith("## "):
-            break
-        body.append(l)
     return start + 2, body
 
 
@@ -404,7 +411,7 @@ def lint(path, rep, graph, invariants=None, spec=None):
     raw = blank_comments(open(path).read())
     lines = raw.split("\n")
     template = lines[0].startswith("# <ID>")
-    h2 =[(i, l) for i, l in enumerate(lines, 1) if l.startswith("## ")]
+    h2 = [(i + 1, l) for i, l in headings(lines)]
     first_h2 = h2[0][0] if h2 else len(lines) + 1
 
     # Header fields; an indented line continues the field above it.
