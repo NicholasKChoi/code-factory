@@ -105,3 +105,14 @@ none
 - Underspecified: the class for `open-pr` with checks and a non-zero `<checks>` exit when no head is recorded (pin read first or only on exit 0); Acceptance's class-order criterion asked for a `checks-pending`/`checks-failed` pair that cannot occur; no criterion covered the ` head <hex>` detail-drop rule.
 - Changed: Scope class 5 states the pin source per caller and the exact `no-head` cases (for `open-pr` with checks, a non-zero exit other than exit 1 `no current head` is the checks class, recorded head unread); the class-order criterion names its pairs and the `no-head`/checks cases; the pin and checks criteria add the no-recorded-head rows; a new criterion compares the detail-drop output with `merge.sh decline`, also under the repeat rule.
 - No branch work exists; nothing to keep.
+
+## Rework 1 - 2026-12-20 (review, text)
+
+Source: reports/ENG-252-review-8.md; bounced tip: c007227dc49ea9dc36132b6137556cb812d594ab
+
+### Required fixes
+
+- [x] commands/manage.md:1790 - (text) Replace the three lines from "recorded `openPRs.<PR>.headSha` (Recorded PR head, Batch gate), which babysit fills per Recorded PR" through "GitHub then refuses the merge (a failed merge)." with:
+  recorded `openPRs.<PR>.headSha` (Recorded PR head, Batch gate; filled when absent by babysit before
+  its first CI wait and by the open-PR pass before `qualify`). It stays the pin when a wait passed on
+  a newer head; GitHub then refuses the merge (a failed merge).

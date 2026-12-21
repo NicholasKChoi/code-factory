@@ -70,3 +70,17 @@ none
 - Underspecified: the exit code for an unparsed report or a non-bounce verdict word, the seam between `append` and the driver (who sets the row, how the driver gets N, lint warnings, and lint errors for its log and handoff reasons), and the `--rebase` and `--text` flag rules.
 - Changed: unparsed is exit 2 and a non-bounce word exit 3; `append` takes optional write and row-set callables and returns N, the new `reworkCount`, and lint warnings, with errors carrying the handoff inputs; `--rebase` is dropped (no caller has a report) and `--text` must agree with the review report's `text-only` key; new criteria for the flag, unparsed, and single-set cases.
 - No branch work exists yet.
+
+## Rework 1 - 2026-12-20 (review)
+
+Source: reports/ENG-254-review-6.md; bounced tip: 78bb6cee54f1807b104aac5a408cdb98516ee16c
+
+### Required fixes
+
+- [ ] tests/acceptance/test_rework.py:267 - Assert verdict.py's own reasons: needle `"no ## Verdict heading"` for the "no verdict block" row and `"cannot read report"` for the "missing file" row. Breaking `scripts/rework.py:237` to `raise UsageError(f"{report}: unparsed")` must fail both rows: before the break stderr holds the reason, after it holds only `<path>: unparsed`. Record the break in Mutation checks.
+- [ ] scripts/rework.py:13 - (text) Replace header lines 13-16 with exactly:
+  "Checks, in this order, all before anything is written: the gate is review, acceptance-test, or
+  suite, and --text comes only with review; the row exists and its ticket file reads; the report
+  parses; its word is the gate's bounce word; for review, --text agrees with the report's `text-only`
+  key; it has a Required fixes item for the task (for suite, under `### <id>`); each `criterion: <n>:`
+  is within the Acceptance criteria list."

@@ -96,3 +96,11 @@ none
 - Underspecified: how the model function tells a new ticket from a re-spec, whether `runlog`'s importable create writes the header (and so whether the driver's `start_status` and buffered lines survive), that `run-pass.py` must keep `log_name`, which commit `gate-skip.py` diffs, and what happens when `acceptanceHarness` does not start with a path.
 - Changed: the model function's ticket input is `new|mechanical|other` with the CLI and `choose_model` mappings stated; `runlog` exposes a header-free no-clobber create the driver calls while keeping its own header, and `run-pass.py` keeps `log_name`; `gate-skip.py` diffs to the row's `branchTip` (exit 2 when it is not a commit), an unparsable harness gives `run default`, rule 2 is a whole-path match and rule 3 a substring match; criteria 1 and 4 cite the Scope table and the driver's behavior, and two `gate-skip.py` criteria were added.
 - No branch work exists yet.
+
+## Rework 1 - 2026-12-20 (review)
+
+Source: reports/ENG-255-review-6.md; bounced tip: 3559cee63f10571df95bd6cf2789f99b73a3f043
+
+### Required fixes
+
+- [x] tests/acceptance/test_gate_skip.py:93 - In the `spec-added` row of `test_each_reason_in_order`, set the task to `{"risk": "low", "criteria": ["- [ ] An acceptance test covers the widget."] + PLAIN}` so that rules 2 and 3 both hold. Moving the rule 3 check (`scripts/gate-skip.py:168-169`) above rule 2 (`:166-167`) must then fail the row: before, `acceptance: run spec-added`; after, `acceptance: run criteria`. Record that break as a claim row for `test_gate_skip.py:89` "in order".
