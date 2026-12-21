@@ -54,7 +54,8 @@ named); NOT_LINEAR and EMPTY are needs-you stops. Each `body: <pr> rewritten|sav
 runs `stale-body.sh resolve ... rewritten|superseded` or `unsaved`, then `stale-body.sh check` for
 the PRs not rewritten. Each pushed branch is synced with `checkout.sh task` (Record origin's tip); a
 failure or a tip other than the pushed head is a needs-you line. Then the stack start: an update PR
-whose branch has an open PR above it outside the batch gives `rebases update-push`; else with REPO.md
+whose branch has an open PR above it outside the batch gives `rebases update-push` (every pushed
+branch as a --pushed flag); else with REPO.md
 babysit true, `babysit` at the lowest pushed PR; else, with autoMerge.maxMergeRisk set, the merge
 queue (the opened PRs, bottom-up). An unparsed report gets one `continue tech-lead`, then a stop.
 next / checked: the merge queue, one PR at a time: with requireChecks true, the foreground
@@ -71,7 +72,8 @@ action ends the gate:
   action: continue tech-lead <report> <reason>  resume the agent with the unparsed-report message
   action: wait foreground <command>             Bash tool timeout 360000 ms
   action: qualify <merge.sh qualify command, with the literal <gate>>
-  action: rebases update-push <branch> <old head> <child branch>...     ends the gate
+  action: rebases update-push <branch> <old head> --pushed <branch>... <child branch>...
+                                                rebases.py start's caller arguments; ends the gate
   action: babysit <pr>                          Mode babysit's start call; ends the gate
   action: done                                  ends the gate
 Exit 0 whenever an action is printed. Exit 2: usage, no state file, an unreadable state, graph, or
@@ -529,7 +531,8 @@ def led(g, report):
             cur = above[0]
         if chain:
             old = g.d["old_heads"].get(n) or "none"
-            return g.action("rebases update-push %s %s %s" % (branch, old, " ".join(chain)))
+            flags = "".join(" --pushed %s" % b for _, _, _, _, b in pushed)
+            return g.action("rebases update-push %s %s%s %s" % (branch, old, flags, " ".join(chain)))
     if read_babysit(g):
         return g.action("babysit %s" % pushed[0][1])
     if v.word == "OPENED" and nx.max_merge_risk(g.factory) is not None:

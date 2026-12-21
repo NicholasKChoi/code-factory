@@ -10,7 +10,8 @@
 #   --with-prs allows pr.sh, which the tech-lead gate uses to open draft PRs and set their bodies, push.sh,
 #   which pushes branches and passes any argument to `git push` (so it can force-push or delete), and
 #   rebase.sh, which rebases and force-pushes the open PR branches of a stack, or one standalone or
-#   milestone PR branch that fell behind the base.
+#   milestone PR branch that fell behind the base, and rebases.py, the manager's Rebases step that
+#   runs rebase.sh.
 #   --with-merge allows merge.sh, which readies and merges PRs for Auto-merge and merges the base
 #     into a checks-failed PR's branch (REPO.md autoMerge);
 #   without it a headless pass is denied and every green PR waits on the owner.
@@ -102,7 +103,8 @@ if $with_run; then
   rules+=("Bash(bash $scripts/run.sh *)" "Bash(bash $scripts/serve.sh start *)")
 fi
 if $with_prs; then
-  rules+=("Bash(bash $scripts/pr.sh *)" "Bash(bash $scripts/push.sh *)" "Bash(bash $scripts/rebase.sh *)")
+  rules+=("Bash(bash $scripts/pr.sh *)" "Bash(bash $scripts/push.sh *)" "Bash(bash $scripts/rebase.sh *)"
+    "Bash(python3 $scripts/rebases.py *)")
 fi
 if $with_merge; then rules+=("Bash(bash $scripts/merge.sh *)"); fi
 if $print; then

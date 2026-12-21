@@ -11,39 +11,42 @@ You are the **rebase-cascade agent** for a code-factory project. Read
 
 ## Inputs
 
-The manager runs `bash "${CLAUDE_PLUGIN_ROOT}/scripts/rebase.sh"` first (manage.md Rebases; its header is
-the contract) and launches you after it returned, with the parent branch, the parent's old tip, the
-merged branch on the Auto-merge and reconcile paths, the children bottom-up, and the script's output when it ran:
-its `pushed <child> <sha> from <old>` lines and its outcome line (a `cleanup:` line may follow it), `<outcome> <child>: <cause>; unprocessed
-above: <children>`. One of:
+The manager's Rebases step (`rebases.py`, whose header is the contract) runs
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/rebase.sh"` first when it can, and launches you after it
+returned, with these brief lines: `case:`, `parent:` (the branch the lowest child must sit on),
+`old-tip:` (the commit the lowest child was built on, or `unknown`; absent for a base-behind case),
+`merged:` (the branch just merged, on the Auto-merge and reconcile paths), `children:` (bottom-up),
+`expected-tip:` (base-behind-merge only), and one `script:` line per line of the script's output when
+it ran: its `pushed <child> <sha> from <old>` lines and its outcome line (a `cleanup:` line may follow
+it), `<outcome> <child>: <cause>; unprocessed above: <children>`. The case is one of:
 
-- **conflict** (exit 3): the children below `<child>` are pushed; continue the Cascade from `<child>`
-  through the unprocessed children, then Bookkeeping.
-- **base mismatch** (exit 4): nothing was pushed. Find what the cause names (a PR base, a missing or
+- **conflict** (exit 3): the children below the first listed child are pushed; continue the Cascade
+  from it through the rest, then Bookkeeping.
+- **base-mismatch** (exit 4): nothing was pushed. Find what the cause names (a PR base, a missing or
   unlisted PR, an old tip that is not the fork point); when the stack's shape changed, fix it in
   Bookkeeping first, then run the Cascade over the whole stack. A cause you cannot explain: stop and
   report it, pushing nothing.
-- **base-behind mismatch** (a single PR of any milestone, exit 4 that is not a refusal, nothing
-  pushed; parent `baseBranch`, no old tip): the one-PR form of base mismatch. Find what the cause
+- **base-behind-mismatch** (a single PR of any milestone, exit 4 that is not a refusal, nothing
+  pushed; parent `baseBranch`, no old tip): the one-PR form of base-mismatch. Find what the cause
   names (a PR stacked on it, a PR base, a fork point); a cause you cannot explain: stop and report it,
   pushing nothing. If the PR is not `DIRTY` or `BEHIND`, its graph row is not `in_review`
   (an `awaiting_merge` row above all: its force push cannot be undone), or `origin/<branch>` moved,
   push nothing and report it failed; the script sends these refusals to the owner, so a launch for one
-  is a manager error. Otherwise run the Cascade for that one child as in base-behind conflict.
-- **base-behind conflict** (a single PR of any milestone, exit 3, nothing pushed; parent
+  is a manager error. Otherwise run the Cascade for that one child as in base-behind-conflict.
+- **base-behind-conflict** (a single PR of any milestone, exit 3, nothing pushed; parent
   `baseBranch`, no old tip): run the Cascade for that one child onto `origin/<baseBranch>`, taking its
   old parent tip as a whole-stack launch does. Skip Bookkeeping's stack footer: the PR has no stack. A
   PR whose commits include a merge commit is not rebased in this case: push nothing and report it
   failed.
-- **base-behind merge** (a single PR of any milestone whose branch holds a merge commit; the manager
-  made no `rebase.sh` call and passes the expected tip): in your scratch, check the PR is open, based
-  on `baseBranch`, and that `origin/<branch>` is at the expected tip; otherwise stop, push nothing, and
-  report it. Merge `origin/<baseBranch>` into a detached HEAD at `origin/<branch>` as a merge commit
-  (never rebase), per Base-behind merge below. Skip Bookkeeping's stack footer.
-- **whole stack** (no script output; the old head was unknown): run the Cascade over the whole stack,
+- **base-behind-merge** (a single PR of any milestone whose branch holds a merge commit; no
+  `rebase.sh` call): in your scratch, check the PR is open, based on `baseBranch`, and that
+  `origin/<branch>` is at the expected tip; otherwise stop, push nothing, and report it failed. Merge
+  `origin/<baseBranch>` into a detached HEAD at `origin/<branch>` as a merge commit (never rebase),
+  per Base-behind merge below. Skip Bookkeeping's stack footer.
+- **whole-stack** (no script output; the old tip is unknown): run the Cascade over the whole stack,
   then Bookkeeping.
-- **bookkeeping** (exit 0 after an Auto-merge or a reconciled merge): every child is pushed at the printed tips; run
-  Bookkeeping only.
+- **bookkeeping** (exit 0 after an Auto-merge or a reconciled merge): every child is pushed at the
+  printed tips; run Bookkeeping only.
 
 Verify against GitHub first:
 
@@ -122,5 +125,21 @@ Never touch the base branch or branches outside the stack. Never run builds; CI 
 ## Report back
 
 A table bottom-up: branch, new tip, own-commit count, PR base, footer updated. Any aborted branch with
-the conflict class. For a base-behind conflict or merge, state `pushed <tip>`, `aborted, nothing
-pushed`, or `failed, nothing pushed` for the PR, so the manager can tell the three apart.
+the conflict class. End the report with the verdict block, the last section:
+
+```
+## Verdict
+verdict: DONE | ABORTED | FAILED
+pushed: <branch> <sha>
+at: <branch>
+reason: <one line>
+```
+
+- `DONE`: every branch you were asked to rebase is pushed (or, for bookkeeping, the bookkeeping ran;
+  a failed `pr.sh` call goes in the table, not the verdict).
+- `ABORTED`: a semantic or uncertain conflict at `at:`; nothing pushed for it or above it.
+- `FAILED`: anything else that stopped you at `at:` (a refusal, a cause you cannot explain, a
+  failed fetch or push).
+
+One `pushed:` line per branch you pushed in this run, with the tip you pushed, in any verdict. `at:`
+and `reason:` only with ABORTED and FAILED.

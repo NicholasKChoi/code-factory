@@ -68,6 +68,11 @@ VALID = {
         "ESCALATE": "## Verdict\nverdict: ESCALATE\nscope: scoped\nreason: a.py:3 assertion\n",
         "STOPPED": "## Verdict\nverdict: STOPPED\nstop: ready\nreason: PR is no longer a draft\n",
     },
+    "rebase": {
+        "DONE": "## Verdict\nverdict: DONE\npushed: eng-2 abc1234\npushed: eng-3 def5678\n",
+        "ABORTED": "## Verdict\nverdict: ABORTED\nat: eng-3\nreason: semantic conflict\n",
+        "FAILED": "## Verdict\nverdict: FAILED\nat: eng-2\nreason: fetch failed\n",
+    },
 }
 VALID["docs"] = VALID["implementer"]
 
@@ -387,6 +392,20 @@ class BabysitterRulesTest(VerdictCase):
         out = self.ok("babysitter", '## Verdict\nverdict: PENDING\ntally: {"lint": 0}\n')
         self.assertIn('tally={"lint": 0}', out)
 
+
+
+class RebaseRulesTest(VerdictCase):
+    def test_rules(self):
+        for body, reason in [
+            ("verdict: ABORTED\nreason: x\n", "ABORTED requires key at"),
+            ("verdict: FAILED\nat: eng-2\n", "FAILED requires key reason"),
+            ("verdict: DONE\nat: eng-2\n", "DONE takes no at or reason"),
+            ("verdict: DONE\npushed: eng-2\n", "pushed is not"),
+            ("verdict: DONE\npushed: eng-2 ABC1234\n", "pushed is not"),
+            ("verdict: DONE\npushed: eng-2 abc1234\npushed: eng-2 def5678\n", "more than one pushed"),
+        ]:
+            with self.subTest(body=body):
+                self.bad("rebase", "## Verdict\n" + body, reason)
 
 
 class TechLeadBodyTest(VerdictCase):

@@ -13,6 +13,7 @@ Agents and their verdict words (WORDS, case-sensitive):
   suite            PASS FAIL BLOCKER
   tech-lead        OPENED NEEDS_HUMAN_REVIEW NEEDS_SPEC NOT_LINEAR EMPTY
   babysitter       GREEN PENDING RERAN FIXED ESCALATE STOPPED
+  rebase           DONE ABORTED FAILED
 
 Report grammar (any break is "unparsed"):
   Fences: a line whose text after up to three leading spaces starts with three or more backticks or
@@ -22,7 +23,7 @@ Report grammar (any break is "unparsed"):
   Block: exactly one `## Verdict` line. Every non-blank line after it is `<key>: <value>` (key
     [a-z][a-z-]*, one space after the colon, value stripped and non-empty); the first is
     `verdict: <WORD>` with WORD in WORDS[agent]. A key appears at most once, except the repeatable
-    keys in REPEATABLE (`pr`, `fail`, `body`). Any key name is kept; values are checked only by RULES.
+    keys in REPEATABLE (`pr`, `fail`, `body`, `pushed`). Any key name is kept; values are checked only by RULES.
   Required fixes: at most one `## Required fixes`; when present it is the last `##` heading before
     `## Verdict`. Its body holds blank lines, `### <task id>` headings, and items. An item starts at
     `- [ ] ` or `- [x] ` and takes each following line indented by two or more spaces (and blank
@@ -63,6 +64,8 @@ one item, "gaps" = a Spec gaps section with at least one item):
     `tally`; `tally`, when present, is a one-line JSON object of job name to non-negative integer.
     ESCALATE needs `scope` (scoped|unscoped) and `reason`; STOPPED needs `stop` (closed|ready|moved)
     and `reason`. `scope` only with ESCALATE, `stop` only with STOPPED.
+  rebase: each `pushed:` (any word) is `<branch> <sha>` (sha 7-40 lowercase hex), each branch once.
+    ABORTED and FAILED need `at` (the branch it stopped at) and `reason`; DONE has neither.
 
 Library: parse(path, agent) -> Verdict(word, keys, lists, fixes, gaps, pairs); raises Unparsed(reason)
 on any break above (including a missing or unreadable file) and ValueError for an agent not in WORDS.
@@ -93,8 +96,9 @@ WORDS = {
     "suite": ("PASS", "FAIL", "BLOCKER"),
     "tech-lead": ("OPENED", "NEEDS_HUMAN_REVIEW", "NEEDS_SPEC", "NOT_LINEAR", "EMPTY"),
     "babysitter": ("GREEN", "PENDING", "RERAN", "FIXED", "ESCALATE", "STOPPED"),
+    "rebase": ("DONE", "ABORTED", "FAILED"),
 }
-REPEATABLE = {"pr", "fail", "body"}
+REPEATABLE = {"pr", "fail", "body", "pushed"}
 
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 KEY_LINE = re.compile(r"^([a-z][a-z-]*): (.*)$")
@@ -475,6 +479,17 @@ def rule_babysitter(v):
         need(v.keys["stop"] in ("closed", "ready", "moved"), "babysitter: stop is not closed, ready or moved")
 
 
+def rule_rebase(v):
+    require_keys(v, "rebase", ("ABORTED", "FAILED"), ("at", "reason"))
+    need(v.word != "DONE" or not {"at", "reason"} & set(v.keys), "rebase: DONE takes no at or reason")
+    branches = []
+    for value in v.lists["pushed"]:
+        m = re.fullmatch(r"(\S+) ([0-9a-f]{7,40})", value)
+        need(m, "rebase: pushed is not <branch> <sha>: %r" % value)
+        branches.append(m.group(1))
+    need(len(branches) == len(set(branches)), "rebase: a branch has more than one pushed line")
+
+
 RULES = {
     "spec-gate": rule_spec_gate,
     "ticket": rule_ticket,
@@ -485,6 +500,7 @@ RULES = {
     "suite": rule_suite,
     "tech-lead": rule_tech_lead,
     "babysitter": rule_babysitter,
+    "rebase": rule_rebase,
 }
 
 
