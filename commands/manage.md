@@ -1087,63 +1087,51 @@ ahead. Interactive only.
 After the Driver handoff (Load state), one pass over every gate, in this order, launching each gate's
 eligible tasks in parallel:
 
-0. Reconcile, so the ready set reflects PRs merged since the last pass:
-   1. **Tickets to rows**: add a `draft` row for any ticket without one.
-   2. **Merges**: `git fetch --no-auto-maintenance -q origin <baseBranch>`. If the base tip equals
-      `checkpoint.json` `lastBaseSha`, no PR can have merged; only check for un-drafted PRs with one `gh pr list` call.
-      Otherwise one batched `gh pr list --json number,state,isDraft,mergedAt,headRefName,baseRefName,mergeStateStatus`
-      for the tracked PRs. Merged → `integrated` and remove its `openPRs` entry (`headSha`, `rerunTally`) from
-      `checkpoint.json` (first keeping `headSha` as the old tip for the reconcile Rebases call below), then apply the ticket's `On merge` items and retire lessons (On merge).
-      A row that turns `integrated` in this pass, including one merged by hand on GitHub, whose PR has
-      open PRs above it: run Rebases, the reconcile caller. A row already `integrated` before the pass
-      gets no call. Auto-merge's reconcile of a PR it merged (Auto-merge exit 0) makes no reconcile call either, since its own Auto-merge caller rebases the PRs above.
-      For each PR the read reports merged, also run
-      `bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.sh" clean "$PROJECT_DIR" <n>`, which removes
-      a merge-body file an interrupted Auto-merge left. A non-zero `clean` exit logs an `issue:` line
-      naming the path it printed and changes no reconcile outcome.
-      When the merged diff adds or changes a design doc or an API schema (such as `openapi.json`),
-      delete each PROJECT.md `## Decisions` line it now states. Human review signal (`humanReviewSignal`) → `awaiting_merge`.
-      Where the repo's REPO.md Conventions say the plugin runs from the main checkout, and a PR merged
-      this pass changed a plugin directory, run
-      `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pull-main.sh" "$FACTORY_DIR" <baseBranch>` in place of the
-      Conventions' "HEAD is not the new base tip" test. Its first word decides: `current` is nothing to
-      do and no handoff; `pulled` is no handoff; `skipped` files (or extends) the single open handoff,
-      which quotes the skip reason and asks the owner to pull. A `bot/` change still files or extends
-      that handoff to restart the bot, naming it.
-      A denied call or a nonzero exit is handled like `skipped`: the handoff follows Plugin script calls,
-      Denied call, for a denied call, or quotes the script's message.
-   3. **Retire**, only when the base tip moved: `graph.sh archive <id>` each `superseded` or `discarded` row whose successor is closed, and
-      each `integrated` row that no live row depends on; the script refuses a row a live row depends on.
-      Prune PROJECT.md `## Decisions`: delete each line a merged design doc or the milestone design now
-      states, and each line that names an integrated or closed ticket or PR. List the deleted lines in
-      the report.
-   4. Update `checkpoint.json` (`lastBaseSha`, `openPRs`). When 0.2's batched read ran and reported
-      `mergeStateStatus` `UNKNOWN` for an open PR whose row is `in_review` (any milestone)
-      (GitHub has not recomputed it since the base moved), leave `lastBaseSha` at its previous value
-      and still update `openPRs`: the next pass then sees the base as moved, makes the batched read
-      again, and re-reads that PR's state. The 0.2 and 0.3 work that runs again is idempotent (merged
-      rows are already `integrated` and untracked).
-   5. **Behind PRs**, only when 0.2's batched read ran this pass: for each PR it reports open with
-      `mergeStateStatus` `DIRTY` or `BEHIND` whose row is `in_review` (any milestone), run the
-      Rebases base-behind caller. A PR whose babysitting started in this session and has not
-      returned is skipped; that skip only removes a PR from the selection.
-      This selection is a pre-filter: `rebase.sh` checks the row and the merge state itself. Log each
-      call's result, once its outcome is known, as `behind: #<n> <call> <result> at <base tip>`
-      (`<call>` and `<result>` as Rebases states them). A PR whose latest `behind:` line in the
-      project's run logs (`reports/run-*.md`) has result `failed` at the current base tip is not
-      called again, so a PR the call could not bring up to date is tried again only after the base
-      moves again; a `pushed`, `aborted`, or `deferred` result never blocks a call. A line without a
-      result field (written by an older pass) blocks when its exit is non-zero.
-      After those calls return, for each PR the batched read reports open, one call at a time and with
-      the same babysit-in-flight skip, run
-      `bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge.sh" refresh <host>/<repo> <n> "$PROJECT_DIR" <baseBranch> <base tip>`
-      (the tip 0.2 fetched), in the foreground with a Bash tool timeout of 600000 ms (the push path
-      waits for the new head, so the default timeout can kill it before it records the head). Its
-      header states which PRs it pushes a base merge into, its dedupe, and the head it records. It
-      rewrites `checkpoint.json` (`openPRs.<n>.headSha`) itself, so re-read the file after each call
-      returns and before your next write to it, never writing a copy read before the call. Exit 0 or 1: log each stdout line with your time prefix (nothing when it
-      printed nothing). Exit 2 or any other exit: one `issue:` line quoting its stderr and no other
-      call for that PR this pass. A denied call: as Auto-merge says for `merge.sh`.
+0. Reconcile, so the ready set reflects PRs merged since the last pass. One call, alone in its own
+   Bash call, does the mechanical part of 0.1 to 0.5 (its header is the contract: the reads, the
+   write order, every line, the exits, the `behind:` dedupe):
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/reconcile.py" run "$PROJECT_DIR" <host>/<repo> <baseBranch>
+   ```
+
+   1. **Tickets to rows**: a `draft` row for any ticket without one (the script).
+   2. **Merges**: the script turns merged PRs' rows `integrated`, removes their `openPRs` entries, and
+      sets `awaiting_merge` from the human review signal (`humanReviewSignal`).
+   3. **Retire**, only when the base tip moved: the script archives `integrated` rows no live row
+      depends on. You archive each `superseded` or `discarded` row whose successor is closed
+      (`graph.sh archive <id>`), and prune PROJECT.md `## Decisions`: delete each line a merged design
+      doc or the milestone design now states, and each line that names an integrated or closed ticket
+      or PR. List the deleted lines in the report.
+   4. **Checkpoint**: the script writes `lastBaseSha` last, held back while an `in_review` PR reads
+      `UNKNOWN`, so the next pass makes the batched read again.
+   5. **Behind PRs**: the script selects them (`behind` lines) and the PRs to refresh (`refresh` lines).
+
+   Act on every line it printed, whatever the exit; a non-zero exit also logs one `issue:` line
+   quoting its stderr, and the pass goes on (exit 1 printed nothing; an exit-2 stop printed only
+   completed actions, and the next pass's call finishes the rest):
+
+   | line | what you do |
+   |------|-------------|
+   | `integrated <id> #<n> old-tip <sha> base <b>` | apply the ticket's `On merge` items and retire lessons (On merge); run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.sh" clean "$PROJECT_DIR" <n>`, which removes a merge-body file an interrupted Auto-merge left (a non-zero exit logs an `issue:` line naming the path it printed and changes no reconcile outcome); when the merged diff adds or changes a design doc or an API schema (such as `openapi.json`), delete each PROJECT.md `## Decisions` line it now states. When `<b>` is not `baseBranch` (a middle or top PR of a stack merged into the branch below it), put the stack under Needs you (a handoff item in a drive pass), with no `pr.sh base` and no `rebase.sh` call |
+   | `rebase-above #<n> <branch> <old tip> <child>...` | Rebases, the `reconcile` caller |
+   | `awaiting_merge <id> #<n>`, `archived <id>`, `base <sha> ...` | nothing more |
+   | `behind #<n> <branch>` | Rebases, the `behind` caller, after the `integrated` and `rebase-above` work |
+   | `refresh #<n>` | after the `behind` calls return, one call at a time: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge.sh" refresh <host>/<repo> <n> "$PROJECT_DIR" <baseBranch> <base tip>` (the tip on the `base` line), in the foreground with a Bash tool timeout of 600000 ms (the push path waits for the new head). Its header states which PRs it pushes a base merge into, its dedupe, and the head it records; it rewrites `checkpoint.json` itself, so re-read the file after each call. Exit 0 or 1: log each stdout line with your time prefix. Exit 2 or any other exit: one `issue:` line quoting its stderr and no other call for that PR this pass. A denied call: as Auto-merge says for `merge.sh` |
+
+   A PR whose babysitting started in this session and has not returned is skipped on its `behind`
+   and `refresh` lines; that skip only removes a PR from the selection. After each `merge.sh run` exit
+   0 (Auto-merge), the reconcile of the merged PR is this call with `--skip-rebase-above <n>`, since
+   the Auto-merge caller rebases the PRs above it.
+   Where the repo's REPO.md Conventions say the plugin runs from the main checkout, and a PR merged
+   this pass changed a plugin directory, run
+   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pull-main.sh" "$FACTORY_DIR" <baseBranch>` in place of the
+   Conventions' "HEAD is not the new base tip" test. Its first word decides: `current` is nothing to
+   do and no handoff; `pulled` is no handoff; `skipped` files (or extends) the single open handoff,
+   which quotes the skip reason and asks the owner to pull. A `bot/` change still files or extends
+   that handoff to restart the bot, naming it.
+   A denied call or a nonzero exit is handled like `skipped`: the handoff follows Plugin script calls,
+   Denied call, for a denied call, or quotes the script's message.
 
    Then run backlog intake (Backlog intake), then the standalone
    pipeline's ticket stage (`${CLAUDE_PLUGIN_ROOT}/pipelines/standalone.md`) for every
@@ -1182,15 +1170,10 @@ drive ran it at its start), and does not close; the drive pass ends as it does w
 
 Steps, under phases `reconcile` and `open-pr #<n>`:
 
-1. **Reconcile**: `run` step 0, 0.1 to 0.5, with one change: 0.2 always makes the batched
-   `gh pr list --json number,state,isDraft,mergedAt,headRefName,mergeStateStatus` read, whether or
-   not the base tip equals `lastBaseSha` (that read also covers the un-drafted check). 0.3 Retire
-   still runs only when the base tip moved. 0.4's `UNKNOWN` rule is unchanged; when the base did not
-   move, 0.4 leaves `lastBaseSha` as it is. 0.5 Behind PRs then runs every `merge` pass with its own
-   selection unchanged: open, `DIRTY` or `BEHIND`, row `in_review` of any milestone (an
-   `awaiting_merge` row is never rebased; `rebase.sh` refuses it), the babysit-in-flight skip, and
-   the `behind:` dedupe at the current base tip (only a `failed` result blocks). A PR reading `UNKNOWN` is not rebased this pass.
-   Mode `merge` adds no selection of its own. Then read the candidates (Open-PR pass).
+1. **Reconcile**: `run` step 0 with `--always-read` on the `reconcile.py run` call, so the batched
+   read and the `behind` and `refresh` lines come every `merge` pass (Retire and `lastBaseSha` still
+   follow only a moved base). Mode `merge` adds no selection of its own. Then read the candidates
+   (Open-PR pass).
 2. **Intake** (Backlog intake), once.
 3. **Retry**: Open-PR pass steps 2 to 5 (Mode: `drive`) over the PRs `why:` names that step 1's
    candidates hold, with that pass's evidence rules. Run no gate and launch no agent but the rebase
@@ -1329,9 +1312,8 @@ With `REPO.md` `autoMerge.maxMergeRisk` empty, nothing could qualify under Auto-
 only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wait.sh` call, and no
 `needs-you: #<n> not auto-merged` line or handoff item.
 
-1. **Reconcile**: `run` step 0, 0.1 to 0.5, exactly as `run` does it, over every tracked PR. A
-   milestone PR found merged is recorded as in any `run`; that starts no milestone stage and runs no
-   gate. A `(rebase)` rework that reconcile's base-behind caller sets (Rebases) is not run here: its
+1. **Reconcile**: `run` step 0, exactly as `run` does it. A milestone PR found merged starts no
+   milestone stage and runs no gate. A `(rebase)` rework that reconcile's base-behind caller sets (Rebases) is not run here: its
    implementer or docs agent waits for a later pass that runs gates.
 2. **Skip in-flight babysitting**: within a single-session `drive`, a candidate whose babysitting
    started earlier in this session and has not returned its verdict is skipped, with
@@ -1716,17 +1698,11 @@ child, the output lines, the exit codes, the head record (it writes each pushed 
 - `automerge`, Auto-merge exit 0 (`merged #<n> at <pin>`): `<parent>` is `baseBranch`, `<old tip>` is
   `<pin>`, and `--merged` names the merged PR's branch.
 - `reconcile` (`run` step 0.2, a row that turned `integrated` in this pass, including a PR merged by
-  hand on GitHub): `<parent>` is `baseBranch`, `--merged` names the merged PR's branch, and `<old tip>`
-  is that PR's `openPRs.<PR>.headSha` as it stood before 0.2 removed its entry. The children are the
-  open PRs bottom-up: the PR based on the merged branch, or on `baseBranch` where GitHub already
-  re-pointed it, whose graph row depends on the merged row, then each PR based on the one below. Cases:
-  - no open PR above it: no call;
-  - the merged PR's `baseRefName` was not `baseBranch` (a middle or top PR of a stack merged into the
-    branch of the PR below it): put the stack under Needs you (a handoff item in a drive pass), with
-    no `pr.sh base` and no `rebase.sh` call;
-  - `headSha` absent: launch `code-factory:rebase` for the whole stack as the other callers do;
-  - otherwise the retarget step, then `rebase.sh --merged`. It is a direct caller of the babysitting
-    step.
+  hand on GitHub): `<parent>` is `baseBranch`, `--merged` names the merged PR's branch, `<old tip>`,
+  and the children come from its `rebase-above #<n> <branch> <old tip> <child>...` line (no line, no
+  call). Old tip `none`: launch `code-factory:rebase` for the whole stack as the other callers do;
+  otherwise the retarget step, then `rebase.sh --caller reconcile --merged`. It is a direct caller of
+  the babysitting step.
 - `behind`, base-behind (`run` step 0.5, Behind PRs): `<parent>` is `baseBranch`, `<old tip>` is
   `fork`, and the one child is the PR's branch, in the second form above. `--expect` comes from the
   task checkout: first run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" <branch>`
@@ -1804,15 +1780,14 @@ deferred` and a `deferred` result. Then by outcome:
 - Failed, or no outcome for the PR (no tip, no abort): put the script's output (when `rebase.sh`
   ran) and the agent's report under Needs you; the row is untouched.
 
-The `behind:` log line, one per base-behind call, is written once the call's outcome is known (after
-the agent returns, when one launched): `behind: #<n> <call> <result> at <base tip>`. `<call>` is
-`exit <code>` for a `rebase.sh` call, or `merge` for the merge form. `<result>` is `pushed` (exit 0,
-or the agent pushed), `aborted` (the agent aborted and the `(rebase)` rework was set), `deferred`
-(a lean pass deferred the agent launch), or `failed` (`action: needs-you`, or the agent failed or
-reported no outcome). Only a `failed` result at the current base tip stops step 0.5 from calling the
-PR again at that tip (the PR number and the base tip are the dedupe key); an aborted PR is in
-`rework`, so step 0.5 does not select it anyway. A line without a result field keeps its older
-meaning: it blocks when its exit is non-zero.
+The `behind:` log line, one per base-behind call, is logged with your time prefix once the call's
+outcome is known (after the agent returns, when one launched), as
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/reconcile.py" behind "$PROJECT_DIR" <n> exit <code>|merge <result> <base tip>`
+prints it (its header defines the line and the dedupe `run` applies to it). `<call>` is `exit <code>`
+for a `rebase.sh` call, or `merge` for the merge form. `<result>` is `pushed` (exit 0, or the agent
+pushed), `aborted` (the agent aborted and the `(rebase)` rework was set), `deferred` (a lean pass
+deferred the agent launch), or `failed` (`action: needs-you`, or the agent failed or reported no
+outcome).
 
 Every agent launch here comes after the script returned, so its scratch is gone before the agent makes
 its own. Pass the agent the parent branch, the old tip, the merged branch on the Auto-merge and reconcile paths, and
