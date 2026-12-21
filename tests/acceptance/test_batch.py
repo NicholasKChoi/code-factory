@@ -281,7 +281,7 @@ class MembersTest(BatchCase):
         self.order()
         cases = [
             ("a sync id omitted", ["--synced", "ENG-2", "--synced", "ENG-3"], "ENG-1"),
-            ("an id in both flags", ["--synced", "ENG-1", "--stopped", "ENG-1", "--synced", "ENG-2",
+            ("an id in both flags", ["--synced", "ENG-1", "--stopped", "ENG-1", "--stopped", "ENG-2",
                                      "--synced", "ENG-3"], "ENG-1"),
             ("not a sync id", ["--synced", "ENG-1", "--synced", "ENG-2", "--synced", "ENG-3",
                                "--stopped", "ENG-9"], "ENG-9"),
