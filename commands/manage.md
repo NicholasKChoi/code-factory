@@ -1408,37 +1408,15 @@ switch re-reads the whole conversation with no cache hits.
    `high`: `simplify: run`, every member `trim` apart from skipped trims, and tech-lead on `opus`, so
    a failure never weakens a gate.
 2. **Simplify**: on `simplify: none` (step 1 Risk), launch no simplify agent and run no proof
-   check; go to step 3. On `run`, one general-purpose agent (model `sonnet`) for the whole batch, with the task
-   checkouts (`$FACTORY_DIR/<worktreeRoot>/<branch>`) bottom-up. Brief: first read
-   `${CLAUDE_PLUGIN_ROOT}/references/common.md` and load what its table lists for simplify (style
-   sources and LESSONS.md), then invoke the `/simplify` skill with the Skill tool in each task
-   checkout it trims, in order (reviewing the diff by hand is not a substitute; quality only, never undoing a style-source or LESSONS rule, and never deleting or merging a sentence in `agents/`, `commands/`, `pipelines/`, or `references/` that states a rule, an exception, or a pointer to one, since a copy in another reader's file is that reader's only statement of it, plus the comment bar from
-   common.md), run only unit tests, never browser or end-to-end tests, commit the trim to that task branch, then
-   rebase the next branch up onto the new tip before moving on, in this order: record the upper
-   branch's fork point, the SHA that `git -C <upper checkout> merge-base <lower branch> <upper branch>`
-   prints (not `rev-parse <lower branch>`: a `checkout.sh task` rerun for the upper task re-fetches
-   the lower branch there, so its ref may already be the new tip), run
-   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh fetch "$PROJECT_DIR" <upper checkout> <lower branch>`,
-   then `git -C <upper checkout> rebase --onto <lower branch> <fork point SHA> <upper branch>` with
-   that SHA written out (a shell variable does not survive from one command to the next).
-   The rebase drops an upper commit whose change is already on the lower branch. When it exits
-   non-zero, run `git -C <upper checkout> rebase --abort`, confirm HEAD is back at the upper
-   branch's pre-rebase tip, simplify no further branch, and report the branch and the commit that
-   did not apply.
-   The brief names each member that has an update task above it in the batch, directly or through
-   other members (step 1 decides update): simplify does not run `/simplify` in those, so their tips
-   do not move, and its report lists each as a skipped trim. Every other member, an update task with
-   no member above it or only new tasks above it included, is trimmed, except that the brief names
-   each `skip` member (step 1 Risk) as not trimmed but still rebased onto a moved member below it;
-   an update task's trim is a commit on its tip, so tech-lead's plain push of it is a
-   fast-forward. A base-only
-   branch is not in the brief. Simplify pushes nothing.
-   The brief names the report, the path
+   check; go to step 3. On `run`, launch one `code-factory:simplify` for the whole batch (its file is
+   the brief: the trim rules, the restack sequence, and the proof lines). Pass the members bottom-up,
+   each with its task checkout (`$FACTORY_DIR/<worktreeRoot>/<branch>`) and `trim` or `skip`: `skip`
+   for each member that has an update task above it in the batch, directly or through other members
+   (step 1 decides update), so its tip does not move, and for each `skip` member of step 1 Risk;
+   every other member is `trim`. An update task's trim is a commit on its tip, so tech-lead's plain
+   push of it is a fast-forward. A base-only branch is not passed. Its report is the path
    `bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" report batch-<first id>-<last id> simplify`
-   prints (a failed call stops the simplify launch, as in Files), with the verbatim report line
-   above, since a general-purpose agent does not follow common.md's report rules unprompted. It also
-   requires one proof line per trimmed member in that report, in the form the header of
-   `simplify-proof.sh` defines.
+   prints (a failed call stops the simplify launch, as in Files).
    A non-zero exit from simplify's `checkout.sh fetch` or `git rebase --onto`, in the first run or
    the relaunch, stops the batch (a step 1 sync that exits non-zero, or a `leave <id> own-commits`,
    stops only its task and dependents): its tasks stay `tested`, nothing is pushed, and the cause
@@ -1459,11 +1437,10 @@ switch re-reads the whole conversation with no cache hits.
    | 4 stop | run no suite; every batch task stays `tested`, nothing is pushed, and the cause goes under Needs you naming each member the script reports without proof |
    | 2 or any other non-zero | as stop, with the script's message as the cause |
 
-   The relaunch is one simplify agent as above, with its own report at a new path from the same
-   `next.sh report` call. Its brief names the `rerun` members that run `/simplify` again, on top of
-   their earlier trim commits (it reverts nothing); each `rebase` member is only rebased onto the
-   new tip below it, with the steps above; members below the range are not touched. The script
-   returns pass or stop on the relaunch run, never a second relaunch.
+   The relaunch is one `code-factory:simplify` as above, with its own report at a new path from the
+   same `next.sh report` call, given only the printed range: `trim` for each `rerun` line and
+   `rebase` for each `rebase` line. The script returns pass or stop on the relaunch run, never a
+   second relaunch.
 3. **Suite** (after the proof check passes): `code-factory:suite` on the top-of-stack SHA, which contains any base-only branch.
    No PRs on a red suite. Route its report:
 

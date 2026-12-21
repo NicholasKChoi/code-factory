@@ -14,7 +14,7 @@
 # as no proof line. Only the `commit` kind is verified against git: its proof verifies only when
 # `git -C <checkout> merge-base --is-ancestor <SHA> <branch>` exits 0. `skill` and `no-change` are
 # checked for presence only (a `no-change` value must also contain `/simplify`); the script cannot
-# tell real skill output from invented text, and the manager's brief, not the script, is what asks
+# tell real skill output from invented text, and agents/simplify.md, not the script, is what asks
 # for real output. A line for a branch that is not a trimmed member is ignored. Any verified line
 # satisfies its member.
 # Output, one fact per line:
