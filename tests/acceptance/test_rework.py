@@ -261,11 +261,13 @@ class RefusalTest(ReworkCase):
 
     def test_unparsed_report(self):
         self.setup_task()
-        for name, path in (("no verdict block", self.report("# Gate\n\n## Required fixes\n" + ITEM + "\n")),
-                           ("missing file", os.path.join(self.s.project, "reports", "none.md"))):
+        cases = (
+            ("no verdict block", self.report("# Gate\n\n## Required fixes\n" + ITEM + "\n"), "no ## Verdict heading"),
+            ("missing file", os.path.join(self.s.project, "reports", "none.md"), "cannot read report"),
+        )
+        for name, path, reason in cases:
             with self.subTest(name):
-                self.assert_refused(self.rework(path, "review"), 2, "unparsed" if name != "missing file"
-                                    else "none.md")
+                self.assert_refused(self.rework(path, "review"), 2, reason)
 
     def test_non_bounce_word_exits_3(self):
         self.setup_task()

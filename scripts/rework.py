@@ -10,10 +10,11 @@ Its bounce word is REQUEST_CHANGES, IMPL_DEFECT, or FAIL. --text is valid only w
 only when the report holds `text-only: yes`; a report with `text-only: yes` needs it. There is no
 flag for a (rebase) Rework: it has no report, so the manager writes it by hand.
 
-Checks, all before anything is written: the row exists and its ticket file reads; --text agrees with
-the gate and the report; the report parses; its word is the gate's bounce word; it has a Required
-fixes item for the task (for suite, under `### <id>`); each `criterion: <n>:` is within the
-Acceptance criteria list.
+Checks, in this order, all before anything is written: the gate is review, acceptance-test, or
+suite, and --text comes only with review; the row exists and its ticket file reads; the report
+parses; its word is the gate's bounce word; for review, --text agrees with the report's `text-only`
+key; it has a Required fixes item for the task (for suite, under `### <id>`); each `criterion: <n>:`
+is within the Acceptance criteria list.
 
 The section appended after the ticket body, one blank line before it:
   ## Rework N - <today> (<gate>)            `(<gate>, text)` with --text
