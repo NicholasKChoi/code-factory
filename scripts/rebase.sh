@@ -143,6 +143,7 @@ on_exit() {
 cleanup() { :; }
 children=()
 trap on_exit EXIT
+trap 'exit 1' INT TERM
 
 (($# >= 4)) || usage
 project=$1 parent=$2 old=$3 merged="" expect=""
@@ -217,8 +218,6 @@ cleanup() {
   out=$(bash "$here/checkout.sh" remove "$project" "$name" 2>&1) ||
     echo "cleanup: checkout.sh remove $name failed: $(first_line "$out")"
 }
-trap 'exit 1' INT TERM
-
 # Writes openPRs.<PR>.headSha for a pushed child (header, Head record); stdout stays the script's.
 record_head() {
   python3 - "$here" "$project" "$1" "$2" <<'PY' >&2

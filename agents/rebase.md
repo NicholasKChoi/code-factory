@@ -26,7 +26,7 @@ above: <children>`. One of:
 - **base-behind mismatch** (a single PR of any milestone, exit 4 that is not a refusal, nothing
   pushed; parent `baseBranch`, no old tip): the one-PR form of base mismatch. Find what the cause
   names (a PR stacked on it, a PR base, a fork point); a cause you cannot explain: stop and report it,
-  pushing nothing. If the PR is not open, not `DIRTY` or `BEHIND`, its graph row is not `in_review`
+  pushing nothing. If the PR is not `DIRTY` or `BEHIND`, its graph row is not `in_review`
   (an `awaiting_merge` row above all: its force push cannot be undone), or `origin/<branch>` moved,
   push nothing and report it failed; the script sends these refusals to the owner, so a launch for one
   is a manager error. Otherwise run the Cascade for that one child as in base-behind conflict.

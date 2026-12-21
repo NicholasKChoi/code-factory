@@ -1106,7 +1106,7 @@ eligible tasks in parallel:
 
    | line | what you do |
    |------|-------------|
-   | `integrated <id> #<n> old-tip <sha> base <b>` | apply the ticket's `On merge` items and retire lessons (On merge); run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.sh" clean "$PROJECT_DIR" <n>`, which removes a merge-body file an interrupted Auto-merge left (a non-zero exit logs an `issue:` line naming the path it printed and changes no reconcile outcome); when the merged diff adds or changes a design doc or an API schema (such as `openapi.json`), delete each PROJECT.md `## Decisions` line it now states. When `<b>` is not `baseBranch` (a middle or top PR of a stack merged into the branch below it), put the stack under Needs you (a handoff item in a drive pass), with no `pr.sh base` and no `rebase.sh` call |
+   | `integrated <id> #<n> old-tip <sha> base <b>` | apply the ticket's `On merge` items and retire lessons (On merge); run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.sh" clean "$PROJECT_DIR" <n>`, which removes a merge-body file an interrupted Auto-merge left (a non-zero exit logs an `issue:` line naming the path it printed and changes no reconcile outcome); when the merged diff adds or changes a design doc or an API schema (such as `openapi.json`), delete each PROJECT.md `## Decisions` line it now states. When `<b>` is not `baseBranch` (a middle or top PR of a stack merged into the branch below it) and an open PR is based on its branch, put the stack under Needs you (a handoff item in a drive pass), with no `pr.sh base` and no `rebase.sh` call |
    | `rebase-above #<n> <branch> <old tip> <child>...` | Rebases, the `reconcile` caller |
    | `awaiting_merge <id> #<n>`, `archived <id>`, `base <sha> ...` | nothing more |
    | `behind #<n> <branch>` | Rebases, the `behind` caller, after the `integrated` and `rebase-above` work |
@@ -1666,7 +1666,8 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/rebase.sh" "$PROJECT_DIR" --caller behind <p
 Its header is the contract: the stack check before any push, the replay, verify, and lease push per
 child, the output lines, the exit codes, the head record (it writes each pushed child's
 `openPRs.<PR>.headSha` itself), and the one `action:` line it ends with. After the call, re-read
-`checkpoint.json`. Per caller, its `--caller` value and inputs:
+`checkpoint.json`; for each `rebase.sh: head of <child> not recorded` stderr line, write that child's
+`pushed` SHA as its PR's `headSha` yourself. Per caller, its `--caller` value and inputs:
 
 - `update-push`, tech-lead update push (Batch gate step 4, the no-blockers path and the
   non-fast-forward path): `<parent>` is the pushed branch; `<old tip>` is that PR's

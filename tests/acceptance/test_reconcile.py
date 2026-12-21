@@ -346,6 +346,20 @@ class ArchiveTest(ReconcileCase):
         self.assertEqual(self.cp()["lastBaseSha"], self.tip)
 
 
+class ArchiveNewTicketTest(ReconcileCase):
+    def test_a_row_a_new_ticket_depends_on_is_not_archived(self):
+        self.row("ENG-3", status="integrated")
+        os.makedirs(self.path("tickets"), exist_ok=True)
+        with open(self.path("tickets/ENG-9-x.md"), "w") as f:
+            f.write("# ENG-9: t\n\n- **Component**: s\n- **Milestone**: none\n- **Risk**: low\n"
+                    "- **Depends on**: ENG-3\n")
+        self.checkpoint({"openPRs": {}, "lastBaseSha": "0" * 40})
+        out = self.reconcile()
+        self.assertNotIn("archived ENG-3", out)
+        self.assertEqual(self.status("ENG-3"), "integrated")
+        self.assertEqual(out[-1], "base %s moved" % self.tip)
+
+
 class TicketRowTest(ReconcileCase):
     def ticket(self, tid, milestone="M1", source="design, M1.2 and M1.4", deps="ENG-1, ENG-2", risk="standard",
                slug="x", title=None):

@@ -16,7 +16,8 @@ run
   `label:<name>`. The signal an open PR carries: undraft, `isDraft` false; approve, `reviewDecision`
   APPROVED; label:<name>, a `labels` entry whose `name` equals <name>.
 
-  Reads, all before any write: TASK-GRAPH.md, ARCHIVE.md, checkpoint.json, tickets/, run logs (state.py);
+  Reads, all before any write: TASK-GRAPH.md, ARCHIVE.md, checkpoint.json, tickets/, run logs (state.py;
+  an unreadable one is exit 2);
   then `git fetch --no-auto-maintenance -q origin <baseBranch>` in the code repo code-repo.sh prints;
   then one `gh pr list`. Tracked PRs: the `pr` cell (a bare PR number) of every graph row, plus every
   openPRs key. The base moved when the fetched tip differs from checkpoint.json lastBaseSha.
@@ -272,7 +273,7 @@ def new_tickets(project, known):
         tid = m.group(1)
         try:
             cells, bad = ticket_row(path, tid)
-        except OSError as e:
+        except (OSError, ValueError) as e:
             cells, bad = None, "unreadable (%s)" % e
         if cells is None:
             print("reconcile.py: no row for %s: %s field missing or unparseable" % (tid, bad), file=sys.stderr)
@@ -308,17 +309,24 @@ def behind_line(line, pr):
     return None
 
 
-def blocked(logs, pr, tip):
-    latest = None
-    for path in logs:
-        try:
+def read_logs(project):
+    """Every run-log line, logs in name order; read before any write (exit 2 when unreadable)."""
+    lines = []
+    try:
+        for path in state.run_logs(project):
             with open(path, errors="replace") as f:
-                for line in f:
-                    got = behind_line(line.rstrip("\n"), pr)
-                    if got:
-                        latest = got
-        except OSError:
-            continue
+                lines.extend(line.rstrip("\n") for line in f)
+    except OSError as e:
+        raise Usage("cannot read run logs: %s" % e)
+    return lines
+
+
+def blocked(lines, pr, tip):
+    latest = None
+    for line in lines:
+        got = behind_line(line, pr)
+        if got:
+            latest = got
     if not latest:
         return False
     code, result, at = latest
@@ -375,10 +383,7 @@ def run(project, repo, base, always_read, skip):
     signal = signal_setting(project)
     cols, rows, cp, archived = read_state(project)
     known = {r["id"] for r in rows} | archived
-    try:
-        logs = state.run_logs(project)
-    except OSError as e:
-        raise Usage(str(e))
+    logs = read_logs(project)
     tracked = list(dict.fromkeys([r["pr"] for r in rows if PR.fullmatch(r.get("pr", ""))]
                                  + [k for k in cp.get("openPRs", {}) if PR.fullmatch(k)]))
     row_of = {}
@@ -453,7 +458,7 @@ def run(project, repo, base, always_read, skip):
 
     # 4. archive on a moved base
     if moved:
-        live = [r for r in rows if status.get(r["id"]) not in LIVE_NOT]
+        live = [r for r in rows if status.get(r["id"]) not in LIVE_NOT] + tickets
         needed = {d for r in live for d in state.deps(r)}
         for r in rows:
             if status.get(r["id"]) == "integrated" and r["id"] not in needed:
