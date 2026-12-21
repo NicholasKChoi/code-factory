@@ -488,8 +488,9 @@ bytes:
 - `DRIVE_PASS_LIMIT`: the sum of `commands/manage.md` and the files in `DRIVE_PASS`, the heaviest single
   pass.
 
-Each cap is a round figure about 10% above its file's (or sum's) size when it was set, not the exact
-size, so ordinary edits fit under it. A change keeps every capped file and sum at or under its cap and
+Each cap is a round figure above its file's or sum's size when it was set, not the exact size, so
+ordinary edits fit under it: about 10% above for a file cap, and less for `TOTAL_LIMIT` and
+`DRIVE_PASS_LIMIT`. A change keeps every capped file and sum at or under its cap and
 does not edit the caps. Only a split or trim ticket changes a constant, lowering it after a substantial
 shrink to a round figure that again leaves headroom. Raising any cap is an owner decision.
 
