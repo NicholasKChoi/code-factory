@@ -233,7 +233,10 @@ status; 1, 2, or a denied call, continue, logging one `issue:` line
 per pass that names the exit or the denial.
 
 A loop session also denies some `Agent` launches while the context is over the cap
-(`agent-cap-guard.sh`; its header lists them and why). On a denial, act as for exit 3.
+(`agent-cap-guard.sh`; its header lists them and why). On a denial, act as for exit 3. The same hook
+denies them while plan usage is at the loop's usage cap: launch nothing more, log the `usage:` line the
+denial names, and end through the Final summary order with the terminal condition **usage cap**,
+every row keeping its status.
 
 LSP diagnostics that arrive after an agent's edit in a checkout are not yours to act on or relay;
 ignore them. The agent's `lint` run catches those errors.
@@ -486,7 +489,7 @@ from memory:
 ```
 
 Log every gate return and status change, every owner question or decision you need (`needs-you:`,
-with its `Q<n>` when it is on the board), a context cap stop (`cap:`, Files),
+with its `Q<n>` when it is on the board), a context cap stop (`cap:`, Files), a usage cap stop (`usage:`),
 and every problem with the factory itself (`issue:`): a blocked command, a workaround, an agent that
 could not do its job, leftovers on disk. Not issue lines: a failed `checkout.sh remove`
 (deferred cleanup, common.md Checkouts) and a `.git/config.lock` error that a retry clears; log
@@ -1336,6 +1339,9 @@ Terminal conditions:
 - **Context cap**: the pass ended at a context cap checkpoint over the cap (Files), with
   `ended <HH:MM> context cap`. It is not a human-stop, unlike a rework cap hit (Cap), and files no
   handoff of its own; other Needs you items of the pass still follow Handoffs.
+- **Usage cap**: the pass ended at an `Agent` denial for plan usage at the loop's usage cap, with
+  `ended <HH:MM> usage cap`. Like context cap, it is not a human-stop and files no handoff of its own;
+  the loop waits for the usage window to reset and resumes.
 
 A pass with no state change and no eligible work is drained. Never loop on an unchanged graph.
 
@@ -1481,7 +1487,10 @@ A pass loads only code-factory and Claude Code's builtin plugins: no MCP servers
 connectors included) and every other enabled plugin disabled; the loop logs an `issue:` line when the
 session's `init` event still lists another plugin (builtins aside) or an MCP server. The loop exports
 its context cap (`CODE_FACTORY_DRIVE_CONTEXT_CAP`, default `400000`, `0` off) and the stream path to
-the pass, which checks them at its Context cap checkpoints. A pass that ended
+the pass, which checks them at its Context cap checkpoints. It also exports its usage cap
+(`CODE_FACTORY_DRIVE_USAGE_CAP`, default `0.9`, `off` off): no pass starts while a plan usage window
+is at or over it (the loop pauses until the window resets), and a pass stops launching new work there
+(terminal condition **usage cap**). A pass that ended
 there (terminal condition **context cap**) gets a `cap:` line and counts as changed, so the next pass
 resumes it; two such passes in a row that change no state stop the loop with exit 1. A failed pass (CLI error,
 error result, or `/code-factory:manage` not loaded) never counts as unchanged: it is retried once, and

@@ -17,7 +17,7 @@ Usage: drive-end.py classify <drive log> [<QUESTIONS.md>]
            board cannot be read. The board is <QUESTIONS.md> when given, else the mark's path.
   notify   yes | no: whether the owner is needed (ended with stop or cap, or with wait, drained,
            nochange, or none while `new` is not `-`; interrupted; running with class `pause`)
-  pauses   count of `paused until` lines
+  pauses   count of `paused until` lines (a usage-limit or usage-cap pause)
 
 `end` is `ended` when a line is `HH:MM ended`; else `interrupted` when no live manager lock of the
 project (the log's grandparent directory) has an owner starting with `drive-` and the log was last
@@ -67,7 +67,7 @@ STOP = re.compile(rf"^{STAMP}(stopped\b.*)$")
 NOT_RUN = re.compile(rf"^{STAMP}pass \d+ not run: next\.sh pick (wait|drained) \((.*)\)$")
 PASS = re.compile(rf"^{STAMP}pass \d+: ")
 CHANGED = re.compile(r"\bchanged=(yes|no)\b")
-PAUSE = re.compile(rf"^{STAMP}(pass \d+ hit the usage limit; paused until .*)$")
+PAUSE = re.compile(rf"^{STAMP}((?:pass \d+ hit the usage limit|usage cap before pass \d+: [^;]*); paused until .*)$")
 COST = re.compile(rf"^{STAMP}total cost: (.*)$")
 MARK = re.compile(rf"^{STAMP}board: (?:Q(\d+) (.+)|none)$")
 

@@ -22,6 +22,17 @@ import fcntl, json, os, subprocess, sys, time
 if sys.argv[1:3] == ["plugin", "list"]:
     print(os.environ.get("STUB_PLUGINS", "[]"))
     sys.exit(int(os.environ.get("STUB_PLUGINS_RC", "0")))
+if sys.argv[1:3] == ["-p", "Reply with the single word ok."]:
+    # The usage probe: answers with the STUB_PROBE utilization (five_hour, an hour from reset), counted
+    # in STUB_PROBES, and takes no step.
+    with open(os.environ["STUB_PROBES"], "a") as f:
+        f.write(json.dumps(sys.argv[1:]) + "\\n")
+    if os.environ.get("STUB_PROBE"):
+        print(json.dumps({"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {"five_hour": {
+            "utilization": float(os.environ["STUB_PROBE"]), "resetsAt": int(time.time()) + 3600}}}}))
+    print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "total_cost_usd": 0.001,
+                      "result": "ok"}))
+    sys.exit(0)
 # Whether this session holds a descriptor on the discovery lock file, and whether a fresh open of it
 # can take the flock (None: no lock file).
 dlock, dlock_fds, dlock_free = os.environ["STUB_DLOCK"], None, None
@@ -36,6 +47,7 @@ if os.path.isfile(dlock):
 with open(os.environ["STUB_CALLS"], "a") as f:
     f.write(json.dumps({"argv": sys.argv[1:], "env": {k: os.environ.get(k) for k in (
         "CODE_FACTORY_DRIVE_PASS", "CODE_FACTORY_DRIVE_STREAM", "CODE_FACTORY_DRIVE_CONTEXT_CAP",
+        "CODE_FACTORY_DRIVE_USAGE_CAP", "CODE_FACTORY_DRIVE_PROJECT", "CODE_FACTORY_DRIVE_PHASE",
         "ENABLE_CLAUDEAI_MCP_SERVERS")}, "lock_owner": os.environ.get("CODE_FACTORY_LOCK_OWNER"),
         "dlock_fds": dlock_fds, "dlock_free": dlock_free,
         "claude_args_env": os.environ.get("CODE_FACTORY_DRIVE_CLAUDE_ARGS")}) + "\\n")
@@ -249,10 +261,13 @@ class DriveLoopTest(unittest.TestCase):
             "STUB_MARKER": state_file(s, "out.cap"),
             "STUB_DLOCK": discovery_lock(s),
             "STUB_LINGER_PID": os.path.join(s.root, "linger.pid"),
+            "STUB_PROBES": os.path.join(s.root, "probes.jsonl"),
             "CODE_FACTORY_DRIVE_RETRY_WAIT": "0",
             "CODE_FACTORY_DRIVE_DEBOUNCE": "0",
             # Most cases pin the cap they assert; CapValidationTest passes None to test the default.
             "CODE_FACTORY_DRIVE_CONTEXT_CAP": "120000",
+            # UsageCapTest turns the usage cap on; elsewhere it is off, so no probe runs.
+            "CODE_FACTORY_DRIVE_USAGE_CAP": "off",
             **env,
         }
         env = {k: v for k, v in env.items() if v is not None}
@@ -1021,7 +1036,7 @@ PLUGIN_LIST_CASES = [
 
 def session_hooks():
     guards = ["bash " + os.path.join(PLUGIN_ROOT, "scripts", name)
-              for name in ("agent-cap-guard.sh", "agent-foreground-guard.sh")]
+              for name in ("agent-cap-guard.sh", "agent-foreground-guard.sh", "agent-phase.sh")]
     return {"PreToolUse": [{"matcher": "Agent", "hooks": [{"type": "command", "command": g} for g in guards]}]}
 
 
@@ -1062,8 +1077,81 @@ class SessionLaunchTest(unittest.TestCase):
                     "CODE_FACTORY_DRIVE_PASS": "1",
                     "CODE_FACTORY_DRIVE_STREAM": state_file(s, "out"),
                     "CODE_FACTORY_DRIVE_CONTEXT_CAP": "120000",
+                    "CODE_FACTORY_DRIVE_USAGE_CAP": "off",
+                    "CODE_FACTORY_DRIVE_PROJECT": s.project,
+                    "CODE_FACTORY_DRIVE_PHASE": "drive-loop pass 1 of 20",
                     "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
                 })
+
+
+def usage_event(utilization):
+    return json.dumps({"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {"five_hour": {
+        "utilization": utilization, "resetsAt": int(time.time()) + 3600}}}})
+
+
+def probes(s):
+    path = os.path.join(s.root, "probes.jsonl")
+    if not os.path.exists(path):
+        return 0
+    with open(path) as f:
+        return len(f.read().splitlines())
+
+
+class UsageCapTest(unittest.TestCase):
+    """No pass starts while a usage window is at or over the cap; waits are capped at LIMIT_WAIT."""
+
+    def drive(self, steps, probe, **env):
+        s = Scratch()
+        self.addCleanup(s.cleanup)
+        env = {"CODE_FACTORY_DRIVE_USAGE_CAP": "0.9", "CODE_FACTORY_DRIVE_LIMIT_WAIT": "0",
+               "STUB_PROBE": probe, **env}
+        code, lines, _ = DriveLoopTest.drive(self, s, steps, **env)
+        return s, code, lines
+
+    @staticmethod
+    def pauses(lines):
+        return [line[6:] for line in lines if "paused until" in line or "stopped:" in line]
+
+    def test_a_pass_that_ends_over_the_cap_waits_then_resumes(self):
+        over = {"agents": [["raw", usage_event(0.95)]]}
+        s, code, lines = self.drive([over, UNCHANGED], "0.1")
+        self.assertEqual(code, 0, lines)
+        self.assertEqual(len(calls(s)), 2, lines)
+        self.assertEqual(changed_values(lines), ["yes", "no"])
+        pauses = self.pauses(lines)
+        self.assertEqual(len(pauses), 1, lines)
+        self.assertTrue(pauses[0].startswith("usage cap before pass 2: five_hour at 95% of 90%; paused until "),
+                        lines)
+        # One probe before pass 1 (no reading yet), one after the wait; none after pass 2 ended the loop.
+        self.assertEqual(probes(s), 2)
+
+    def test_a_reading_under_the_cap_needs_no_probe(self):
+        under = {**CHANGED, "agents": [["raw", usage_event(0.5)]]}
+        s, code, lines = self.drive([under, UNCHANGED], "0.1")
+        self.assertEqual((code, self.pauses(lines)), (0, []), lines)
+        self.assertEqual(probes(s), 1)
+
+    def test_three_waits_in_a_row_stop_the_loop_before_any_pass(self):
+        s, code, lines = self.drive([UNCHANGED], "0.97")
+        self.assertEqual(code, 1, lines)
+        self.assertEqual(calls(s), [])
+        pauses = self.pauses(lines)
+        self.assertEqual(len(pauses), 4, lines)
+        self.assertEqual(pauses[-1], "stopped: usage cap before pass 1: five_hour at 97% of 90% after 3 waits")
+        self.assertEqual(probes(s), 4)
+
+    def test_cap_off_runs_no_probe(self):
+        over = {"agents": [["raw", usage_event(0.99)]]}
+        s, code, lines = self.drive([over], "0.99", CODE_FACTORY_DRIVE_USAGE_CAP="off")
+        self.assertEqual((code, self.pauses(lines), probes(s)), (0, [], 0), lines)
+
+    def test_a_bad_cap_exits_before_any_lock(self):
+        s = Scratch()
+        self.addCleanup(s.cleanup)
+        done = DriveLoopTest.start(s, [UNCHANGED], CODE_FACTORY_DRIVE_USAGE_CAP="1.5")
+        self.assertEqual(done.returncode, 2, done.stderr)
+        self.assertIn("CODE_FACTORY_DRIVE_USAGE_CAP", done.stderr)
+        self.assertEqual(calls(s), [])
 
 
 class CapValidationTest(unittest.TestCase):
