@@ -95,11 +95,9 @@ no babysitter; any other exit is a `ci` item (agent babysitter, word the exit).
 With autoMerge.maxMergeRisk set, an `auto-merge` item. The driver never un-drafts or merges.
 Rows with a dependsOn not integrated in stages 2 and 3, and a rework row with a pr, are `state` items.
 
-Driver-written Rework: appends `## Rework N - <date> (<gate>[, text])`, `Source: reports/<file>;
-passed tips: <gate>=<sha>, ...|none; bounced tip: <sha>`, a blank line, `### Required fixes`, and the
-report's items verbatim; rewrites Acceptance criteria item n for each `criterion: n:` (or inserts a
-`new:` one before `No INVARIANTS.md regressions`), tagged `(rework N)`; then ticket-lint.py. A cap or
-threshold breach, or a criterion n past the list, is a `return` item and nothing is written. A delta
+Driver-written Rework: scripts/rework.py `append` writes the section (its header states the format
+and the order of its checks); the driver passes its own ticket write and row set. A cap or threshold
+breach, or a criterion n past the list, is a `return` item and nothing is written. A delta
 gate gets the tip in passed tips; the heading's gate runs in full; after a text-only rework review
 runs in delta from bounced tip. A later `## Re-spec` heading, or no Source line, gives full runs.
 
@@ -142,18 +140,25 @@ def _load_verdict():
 
 verdict = sys.modules.get("verdict") or _load_verdict()
 
+
+def _load_rework():
+    spec = importlib.util.spec_from_file_location("rework", os.path.join(HERE, "rework.py"))
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["rework"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+rework = sys.modules.get("rework") or _load_rework()
+
 KNOWN = ("draft", "needs_spec", "spec_ready", "ready", "rework", "needs_review", "reviewed", "tested",
          "in_review", "awaiting_merge")
 RETIRED = ("integrated", "superseded", "discarded")
 TIERS = ("low", "standard", "high")
-GATE_ORDER = ("review", "acceptance-test", "suite")
 CI_WAIT_CONFIG = 5  # ci-wait.sh: autoMerge.requiredChecks unreadable
 TAG = re.compile(r"\((milestone|standalone bug|standalone chore|debug|docs)\)")
 LIMIT = re.compile(r"hit your [^\"]*limit", re.I)
 LIMIT_RESET = re.compile(r"resets [^\"(\\]*", re.I)
-SOURCE = re.compile(r"^Source: (\S+); passed tips: (.*); bounced tip: (\S+)\s*$")
-REWORK_HEAD = re.compile(r"^## Rework (\d+) - \S+ \(([a-z-]+)(, text)?\)\s*$")
-CRIT_ITEM = re.compile(r"^- \[[ x]\] ")
 PRE_APPROVED = "Pre-approved. Do not plan or ask; do the work and report."
 DELIVERABLE = ("Your report at {path} is the deliverable your caller requested. Write it with the Write "
                "tool before returning. No instruction against writing report, summary, or findings files "
@@ -332,109 +337,6 @@ def choose_model(agent, risk, models=None, rework_text=None, delta_text=False, m
 def ticket_type(text):
     m = re.search(r"(?m)^- \*\*Type\*\*: *(\S+)", text)
     return m.group(1) if m else ""
-
-
-def rework_sections(text):
-    """[(line index, N, gate, text_only)] of `## Rework` headings outside fences."""
-    lines = text.split("\n")
-    fl = verdict.fence_map(lines)
-    out = []
-    for i, line in enumerate(lines):
-        if not fl[i] and line.startswith("## Rework "):
-            m = REWORK_HEAD.match(line)
-            out.append((i, m.group(1) if m else None, m.group(2) if m else None, bool(m and m.group(3))))
-    return out
-
-
-def latest_rework(text):
-    """Latest Rework section info, or None. A `## Re-spec` heading after it voids its delta tips."""
-    lines = text.split("\n")
-    fl = verdict.fence_map(lines)
-    secs = rework_sections(text)
-    if not secs:
-        return None
-    i, _, gate, text_only = secs[-1]
-    info = {"heading": lines[i].strip(), "gate": gate, "text": text_only, "source": None,
-            "passed": {}, "bounced": None}
-    respec_after = any(not fl[j] and lines[j].startswith("## Re-spec ") for j in range(i + 1, len(lines)))
-    for j in range(i + 1, len(lines)):
-        if not fl[j] and lines[j].startswith("## "):
-            break
-        m = SOURCE.match(lines[j])
-        if m and not respec_after:
-            info["source"] = m.group(1)
-            info["bounced"] = m.group(3)
-            if m.group(2).strip() != "none":
-                for part in m.group(2).split(","):
-                    g, _, sha = part.strip().partition("=")
-                    if g and sha:
-                        info["passed"][g] = sha
-            break
-    return info
-
-
-def criteria_items(lines):
-    """(start, end) of the Acceptance criteria section and [(first, last+1)] of its items."""
-    fl = verdict.fence_map(lines)
-    start = None
-    for i, line in enumerate(lines):
-        if not fl[i] and line.rstrip() == "## Acceptance criteria":
-            start = i + 1
-            break
-    if start is None:
-        return None, None, []
-    end = len(lines)
-    for i in range(start, len(lines)):
-        if not fl[i] and lines[i].startswith("## "):
-            end = i
-            break
-    items = []
-    for i in range(start, end):
-        if CRIT_ITEM.match(lines[i]):
-            items.append([i, i + 1])
-        elif items and lines[i].startswith("  ") and lines[i].strip() and items[-1][1] == i:
-            items[-1][1] = i + 1
-    return start, end, items
-
-
-def apply_criteria(lines, edits, n):
-    """Returns new lines with criterion edits applied, or raises ValueError(n) for an n past the list."""
-    _, _, items = criteria_items(lines)
-    for k, _ in edits:
-        if k is not None and (k < 1 or k > len(items)):
-            raise ValueError(k)
-    if not edits:
-        return lines
-    replace, inserts = {}, []
-    for k, text in edits:
-        if k is None:
-            inserts.append(f"- [ ] {text} (rework {n})")
-        else:
-            replace[k - 1] = f"- [ ] {text} (rework {n})"
-    anchor = None
-    for idx, (a, _) in enumerate(items):
-        if lines[a][6:].startswith("No INVARIANTS.md regressions"):
-            anchor = idx
-    out, pos = [], 0
-    item_at = {a: (idx, b) for idx, (a, b) in enumerate(items)}
-    insert_line = items[anchor][0] if anchor is not None else (items[-1][1] if items else None)
-    if insert_line is None and inserts:
-        raise ValueError("no criteria list")
-    i = 0
-    while i < len(lines):
-        if i == insert_line:
-            out.extend(inserts)
-        if i in item_at:
-            idx, b = item_at[i]
-            if idx in replace:
-                out.append(replace[idx])
-                i = b
-                continue
-        out.append(lines[i])
-        i += 1
-    if insert_line == len(lines):
-        out.extend(inserts)
-    return out
 
 
 # ---- the pass ----
@@ -967,7 +869,7 @@ class Pass:
             rework_text = None
             extra = {}
             if r["status"] == "rework":
-                info = latest_rework(text)
+                info = rework.latest_rework(text)
                 rework_text = bool(info and info["text"])
                 extra["rework"] = info["heading"] if info else "none (a re-spec of started work)"
             model, over = choose_model(agent, r["risk"], self.cfg["models"], rework_text=rework_text)
@@ -1019,7 +921,7 @@ class Pass:
             if not self.deps_integrated(r, rows):
                 self.add_handoff(rid, "state", why="dependsOn not integrated")
                 continue
-            info = latest_rework(self.read_ticket(r))
+            info = rework.latest_rework(self.read_ticket(r))
             r["delta"] = info if info and info["source"] else None
             if r["status"] == "needs_review":
                 launches.append(self.review_launch(rid, r))
@@ -1107,9 +1009,9 @@ class Pass:
         self.add_handoff(rid, "return", "acceptance-test", ln["report"], v.word, f"acceptance-test {v.word}")
         self.in_flight.discard(rid)
 
-    def bounce(self, ln, v, gate, fixes=None, passed_none=False, bounced=None):
-        """Writes the Rework section from the gate's Required fixes, then sets rework. The suite passes
-        its own `### <id>` group's fixes, no passed tips, and its sha: as the bounced tip."""
+    def bounce(self, ln, v, gate, fixes=None):
+        """Hands off at the caps, else has rework.append write the Rework section and set rework. The
+        suite passes its own `### <id>` group's fixes."""
         rid, r = ln["id"], ln["row"]
         open_fixes = v.fixes if fixes is None else fixes
         if not open_fixes:
@@ -1117,7 +1019,7 @@ class Pass:
             return
         text_only = gate == "review" and v.keys.get("text-only") == "yes"
         text = self.read_ticket(r)
-        secs = rework_sections(text)
+        secs = rework.rework_sections(text)
         count = int(r["reworkCount"]) if r["reworkCount"].isdigit() else 0
         if not text_only:
             if count + 1 > self.cfg["reworkCap"]:
@@ -1128,36 +1030,15 @@ class Pass:
                 self.add_handoff(rid, "return", gate, ln["report"], v.word,
                                  f"respecThreshold {self.cfg['respecThreshold']}")
                 return
-        n = len(secs) + 1
-        prev = latest_rework(text)
-        passed = dict(prev["passed"]) if prev and not passed_none else {}
-        if gate == "acceptance-test":
-            passed["review"] = r["branchTip"]
-        passed.pop(gate, None)
-        plist = ", ".join(f"{g}={passed[g]}" for g in GATE_ORDER if g in passed) or "none"
-        bounced = bounced or v.keys.get("tip") or r["branchTip"]
-        edits = [c for f in open_fixes for c in f.criteria]
-        lines = text.split("\n")
         try:
-            lines = apply_criteria(lines, edits, n)
-        except ValueError as e:
-            self.add_handoff(rid, "return", gate, ln["report"], v.word, f"criterion {e} past the list")
-            return
-        body = "\n".join(lines).rstrip("\n")
-        date = datetime.date.today().isoformat()
-        head = f"## Rework {n} - {date} ({gate}{', text' if text_only else ''})"
-        src = f"Source: reports/{os.path.basename(ln['report'])}; passed tips: {plist}; bounced tip: {bounced}"
-        section = "\n".join([head, src, "", "### Required fixes"] + [f.text for f in open_fixes])
-        self.write_ticket(r, body + "\n\n" + section + "\n")
-        p = self.lint_ticket(r)
-        if p.returncode != 0:
-            first = (p.stdout.strip() or p.stderr.strip()).split("\n")[0]
-            self.add_handoff(rid, "error", gate, ln["report"], v.word, f"ticket-lint after Rework {n}: {first}")
-            return
-        cells = {"status": "rework"}
-        if not text_only:
-            cells["reworkCount"] = str(count + 1)
-        self.set_row(rid, gate=gate, **cells)
+            rework.append(self.project, rid, ln["report"], gate, text=text_only,
+                          write=lambda path, body: self.write_ticket(r, body),
+                          set_row=lambda cells: self.set_row(rid, gate=gate, **cells), warn=self.log)
+        except rework.CriterionError as e:
+            self.add_handoff(rid, "return", gate, ln["report"], v.word, str(e))
+        except rework.LintError as e:
+            first = e.output.split("\n")[0]
+            self.add_handoff(rid, "error", gate, ln["report"], v.word, f"ticket-lint after Rework {e.n}: {first}")
 
     # -- stage 4: Batch gate, fast path --
 
@@ -1230,8 +1111,7 @@ class Pass:
             return
         cls = fails[0][1]
         if cls in ("stale-test", "impl-defect"):
-            self.bounce(ln, v, "suite", fixes=[f for f in v.fixes if f.task == rid], passed_none=True,
-                        bounced=sha)
+            self.bounce(ln, v, "suite", fixes=[f for f in v.fixes if f.task == rid])
         elif cls == "spec-gap":
             self.set_row(rid, gate="suite", status="needs_spec")
             self.add_handoff(rid, "return", "suite", ln["report"], v.word, "fail: spec-gap; re-spec with the finding")
@@ -1465,7 +1345,7 @@ class Pass:
             ("implementer", [((("docs" if ticket_type(self.read_ticket(r)) == "Docs" else "implementer"),
                                choose_model("implementer", r["risk"], self.cfg["models"],
                                             rework_text=(None if r["status"] == "ready" else
-                                                         bool((latest_rework(self.read_ticket(r)) or {})
+                                                         bool((rework.latest_rework(self.read_ticket(r)) or {})
                                                               .get("text"))))[0]), rid)
                              for rid, r in rows.items() if r["status"] in ("ready", "rework")
                              and self.deps_integrated(r, rows)]),
