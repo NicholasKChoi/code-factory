@@ -1213,11 +1213,9 @@ eligible tasks in parallel:
 2. implementer on the ready set (one per task, each in its own task checkout).
 3. review on `needs_review`.
 4. acceptance-test on `reviewed`.
-5. Batch gate on any batch of `tested` tasks whose dependencies are each in the batch, `integrated`,
-   or, for an update task, a base-only branch (Batch gate step 1), or on any `tested` task step 1
-   would skip. Launch it as soon as such a batch
-   exists, without waiting for other gates of the pass to return (in a drive pass, with the next
-   foreground group, per the drive pass launch rule in Files); tasks that reach `tested` later form the next batch.
+5. Batch gate on a group's `tested` tasks; `batch.py members` decides which join the batch and
+   which are skipped (Batch gate step 1). Launch it as soon as a group has one, without waiting
+   for other gates of the pass to return (in a drive pass, with the next foreground group, per the drive pass launch rule in Files); tasks that reach `tested` later form the next batch.
 
 Route every return per the gate table. Then report and return to the user.
 
@@ -1517,75 +1515,42 @@ help either.
 
 ## Batch gate
 
-1. **Batch**: `tested` tasks whose dependencies are each satisfied (below), either all
-   standalone tasks or all of one milestone (Graph rules).
-   **Sync** first, before anything below decides new, update, or skipped: for every `tested`
-   candidate whose row has an open PR, bottom-up through each stack, run
-   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" <branch>`. It brings the
-   branch onto an `origin/<branch>` that a rebase cascade or a babysitter fix moved: a fast-forward,
-   a reset when the branch tip is the `origin/<branch>` the checkout held before the call fetched (no
-   commit since that fetch, so a rebase `rebase.sh` or the rebase agent pushed is taken as is), a
-   reset when every local-only commit is patch-identical to one on origin, or a rebase of the
-   local-only commits onto it (commits patch-identical to one on origin are dropped). The rebase runs
-   only when the script's replay guard passes: the checkout held an `origin/<branch>` before the call
-   fetched, the branch descends from it, and every local-only commit is above it. Otherwise the call
-   exits 4 with nothing moved, as for a squash-merged lower branch whose individual commits the
-   checkout still holds, or a branch rewritten locally (a rebase) while `origin/<branch>` stayed put;
-   when this call's fetch did not move `origin/<branch>`, the stop's message says so and names both
-   possible causes: a local rewrite, or an earlier call that fetched an origin move and stopped before
-   reconciling. Before each call, take the task's pre-call record, and run the own-commit check
-   right after the call, before the next task's sync, as `references/common.md` Checkouts defines
-   them (the pre-call tip is the pre-sync tip). Everything below decides on
-   the post-sync tips: a task whose tip now equals its PR's recorded head (every local commit
-   dropped as patch-identical to one on origin) is skipped by the skip rule, and a changed tip is recorded as the
-   row's branch tip. After a sync moves a tip only tests re-run (the suite, step 3); no review or
-   acceptance-test re-runs, and a sync that changed the task's own commits is a human-stop instead.
-   A non-zero exit (exit 4 on a replay the guard stopped or a rebase that conflicted, or any other) stops that task only, not the
-   batch: it stays `tested`, leaves the batch, nothing is pushed for it, and the script's message
-   goes under Needs you (filed on the board when `questionBoard` is true). Every candidate that
-   depends on it, directly or through another candidate, is not synced and leaves the batch this
-   pass, staying `tested`.
-   **Own-commit check** additions: besides the generic skips, skip the check when the post-sync tip
-   equals the PR's recorded head. Equal lists keep the task in the batch. A failed check is a
-   human-stop: the task stays `tested`, leaves the batch, nothing is pushed for it, and it goes under
-   Needs you naming the branch and that the sync changed its own commits; its dependents leave the
-   batch as for a stopped sync.
-   A task whose row has no PR joins as
-   **new**. A task whose row has an open PR joins as an **update** when its branch tip
-   (`git -C <task checkout> rev-parse <branch>`) differs from that PR's recorded head (below), and is
-   **skipped** when the two are equal and its dependencies allow it (below).
-   A dependency is satisfied when it is in the batch or `integrated`. For an update task only, it is
-   also satisfied as a **base-only** branch when all of these hold: its row is `in_review` or
-   `awaiting_merge` with an open PR; its branch tip equals that PR's recorded head, filled first
-   when absent (Recorded PR head); and none of its own dependencies is in the batch, so it sits
-   below every batch member and does not move in this run. A new task whose dependency is neither in the batch nor
-   `integrated` stays unbatched, also when that dependency is `in_review` or `awaiting_merge`: it
-   waits until the dependency is `integrated`, and its PR then bases on the base branch. The Graph
-   rule for `spec_ready` to `ready` is unchanged. Any other dependency leaves the task unbatched
-   this pass: another status (`rework`, `in_progress`, `needs_review`, `blocked`, ...), or an
-   `in_review` or `awaiting_merge` row whose tip differs from its recorded head.
-   A base-only branch is not a batch member: it is not simplified, nothing is rebased onto it, it is
-   not suite-tested on its own, not pushed, gets no PR created or edited, is not re-marked new or
-   update, is not recorded as pushed, and is not counted in the batch name `<first id>-<last id>`
-   or the risk list.
-   A task with an open PR and its tip equal to that PR's recorded head is skipped when each of its
-   dependencies is `integrated`, a candidate, or `in_review` or `awaiting_merge` with an open PR
-   whose recorded head equals the dependency's branch tip. A **candidate**, for the skip decision
-   only, is any `tested` task of the same standalone or milestone group, whether it ends up a batch
-   member, skipped, or unbatched. Unlike the base-only rule, the skipped task need not be an update.
-   Batch membership keeps the rule above; the candidate wording does not apply to it.
-   A same-head task with any other dependency stays `tested` and unbatched.
-   Decide skips bottom-up: set a skipped task `in_review` at once, before checking the dependencies
-   of the tasks above it, so they see an `in_review` dependency with an unchanged tip (base-only for
-   an update, the skip rule for a same-head task). Its open PR already has this code: no agent runs
-   and nothing is pushed for it, and its PR and recorded `headSha` stay as they are. It leaves the
-   batch: it is not passed to simplify, suite, or tech-lead, and the status change starts no
-   babysitter. When every `tested` task of the group is skipped, the Batch gate ends after the
-   status changes: no simplify, suite, tech-lead, or auto-merge runs.
-   **Risk**: once the members are settled, run
+1. **Batch**: the `tested` tasks of one group, all standalone tasks (group `none`) or all of one
+   milestone (Graph rules). `scripts/batch.py` decides this step, its header being the contract: the
+   sync order, the recorded-head fill, the own-commit check, and each task's line.
+   **Order**: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/batch.py" order "$PROJECT_DIR" <host>/<repo> <group>`,
+   once per gate, before any sync. It takes each sync's pre-call record (`references/common.md`
+   Checkouts, Own-commit check) and fills absent recorded heads (Recorded PR head); re-read
+   `checkpoint.json` after it.
+   **Sync**: for each `sync <id> <branch> [<dep id>...]` line, bottom-up, run
+   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" <branch>`; it brings the
+   branch onto an `origin/<branch>` a rebase or a babysitter fix moved (its header states the replay
+   guard and exit 4). Skip a line whose dep ids name a task whose sync exited non-zero. Take no
+   pre-call record and run no own-commit check yourself: `members` runs the check. A non-zero exit
+   stops that task only: nothing is pushed for it, and the script's message goes under Needs you
+   (filed on the board when `questionBoard` is true). Record each tip a sync moved as the row's
+   branch tip; after a sync moves a tip only tests re-run (the suite, step 3), no review or
+   acceptance-test.
+   **Members**, after the last sync:
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/batch.py" members "$PROJECT_DIR" <group> [--synced <id>]... [--stopped <id>]...`,
+   with `--synced <id>` for each sync that exited 0 and `--stopped <id>` for each that exited
+   non-zero; a skipped line's id goes in neither. Exit 2 from `order` or `members`, or a denied
+   call, stops the whole gate: one `issue:` line with the script's message, every candidate stays
+   `tested`, nothing is pushed. Act on each line:
+
+   | Line | Action |
+   |------|--------|
+   | `skip <id> #<pr>` | `graph.sh set <id> status=in_review` now: no agent runs, nothing is pushed, its PR and `headSha` stay, and no babysitter starts |
+   | `new`, `update` | a batch member, with the printed base |
+   | `base-only <id> <branch> #<pr>` | a base for tech-lead (step 4), not a member: not simplified, suite-tested on its own, pushed, recorded as pushed, or counted in the batch name or risk list; nothing is rebased onto it and no PR is created or edited |
+   | `leave <id> own-commits` | human-stop: stays `tested`, nothing is pushed, and Needs you names the branch and that the sync changed its own commits |
+   | `leave <id>` any other reason | stays `tested`, out of the batch this pass |
+   | `batch: <first id>-<last id> <id>...` | the batch name and its members, bottom-up; `batch: none` ends the gate after the status changes, with no simplify, suite, tech-lead, or auto-merge |
+
+   **Risk**: after the batch line, run
    `bash "${CLAUDE_PLUGIN_ROOT}/scripts/batch-risk.sh" <branch> <risk> [<branch> <risk> ...]` with
-   every member bottom-up and its confirmed risk (the graph's `risk` column after the Risk and model
-   choice check), and record its output for steps 2 and 4. It prints `risk:`, `tech-lead:`,
+   every member of the `batch:` line bottom-up and its confirmed risk (the graph's `risk` column
+   after the Risk and model choice check), and record its output for steps 2 and 4. It prints `risk:`, `tech-lead:`,
    `simplify:`, and one `member: <branch> <trim|skip>` line per member. Pass its `tech-lead:`,
    `simplify:`, and `member:` lines through unchanged (step 2's skipped-trim rule still applies on
    top of the `member:` lines); make no risk decision of your own beyond the
@@ -1627,9 +1592,9 @@ help either.
    requires one proof line per trimmed member in that report, in the form the header of
    `simplify-proof.sh` defines.
    A non-zero exit from simplify's `checkout.sh fetch` or `git rebase --onto`, in the first run or
-   the relaunch, stops the batch (a step 1 sync that exits non-zero stops only its task and
-   dependents): its tasks stay `tested`, nothing is pushed, and the cause goes under Needs you (filed
-   on the board when `questionBoard` is true). This stop wins over the script's `relaunch`: a stopped
+   the relaunch, stops the batch (a step 1 sync that exits non-zero, or a `leave <id> own-commits`,
+   stops only its task and dependents): its tasks stay `tested`, nothing is pushed, and the cause
+   goes under Needs you (filed on the board when `questionBoard` is true). This stop wins over the script's `relaunch`: a stopped
    batch runs no proof check and no relaunch, but its tips are recorded as below.
    **Proof check**: after each simplify run, the first and the relaunch, record each member's tip as
    it stands as the row's branch tip, on every path below, so each row's branch tip matches its
@@ -1663,7 +1628,7 @@ help either.
    | `verdict: BLOCKER` | `blocked` |
    | `environment: mismatch` | Needs you with the install command from the report's Environment; it does not block the batch |
 4. **Tech-lead**: first **re-check** each update task, bottom-up: take a fresh pre-call record
-   (as in step 1), then run `checkout.sh task "$PROJECT_DIR" <branch>` again. A **move** is an
+   (`references/common.md` Checkouts), then run `checkout.sh task "$PROJECT_DIR" <branch>` again. A **move** is an
    `updated` output line, or a printed tip that differs from the tip the suite ran on for that
    branch. A human-stop here leaves the tasks `tested`, pushes nothing, and puts the cause under
    Needs you.
@@ -1724,9 +1689,9 @@ implementer commits locally, and the rework reaches its open PR only through an 
 string; absent means unknown. Write it each time you learn the PR head moved: after tech-lead pushes
 (new or update), after a babysitter FIXED (the new SHA it reports), and after each rebase of the
 PR's branch (Rebases: each tip `rebase.sh` prints, and each tip the rebase agent reports);
-`merge.sh refresh` (`run` step 0.5) writes it itself. When it is absent for an open PR, fill it once from
-`gh pr view <n> --json headRefOid` before step 1 decides, also for a dependency's PR whose task is
-not itself a batch candidate. Never fill it for a merged PR. The row's `branchTip` cannot stand in for
+`merge.sh refresh` (`run` step 0.5) writes it itself. When it is absent for an open PR, it is filled once from
+`gh pr view <n> --json headRefOid`: by `batch.py order` before step 1 decides (its header lists the
+PRs), and by babysit before its first CI wait. Never fill it for a merged PR. The row's `branchTip` cannot stand in for
 it: simplify's new tips are recorded there before any push. Babysit's expected head SHA is this value.
 
 **Stale PR body**: when tech-lead's `pr.sh body` cannot rewrite a PR body, it saves the body or

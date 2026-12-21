@@ -132,7 +132,7 @@ its old head. "no PRs opened" covers that.
    a standalone PR whose base is a graph row's branch with exit 2 and a stderr message, which you
    report like any failed `create`: `verdict: NEEDS_HUMAN_REVIEW` with the script's message.
    An update task gets no `pr.sh create`; it keeps its PR. A new task never stacks on a
-   base-only branch (the manager batches it only when its dependencies are in the batch or
+   base-only branch (Batch gate step 1 batches it only when its dependencies are in the batch or
    integrated).
 5. Write each body to a file in your scratch, then set it once the number is known with
    `bash ${CLAUDE_PLUGIN_ROOT}/scripts/pr.sh body <host>/<repo> "$PROJECT_DIR" <n> <body file> <pushed head SHA> [<task ids>]`.
