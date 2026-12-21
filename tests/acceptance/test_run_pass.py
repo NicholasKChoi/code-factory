@@ -110,7 +110,8 @@ def suite_fail(cls, rid="ENG-7", items=()):
 
 
 def tech_lead(word, *prs):
-    return f"# Tech lead\n\n## Verdict\nverdict: {word}\n" + "".join(f"pr: {x}\n" for x in prs)
+    bodies = "".join(f"body: {x.split()[1]} rewritten\n" for x in prs if x.endswith(" update"))
+    return f"# Tech lead\n\n## Verdict\nverdict: {word}\n" + "".join(f"pr: {x}\n" for x in prs) + bodies
 
 
 def opened(*prs):

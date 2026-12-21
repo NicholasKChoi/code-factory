@@ -87,6 +87,7 @@ rules=(
   "Bash(python3 $scripts/link.py *)"
   "Bash(python3 $scripts/babysit.py *)"
   "Bash(python3 $scripts/batch.py *)"
+  "Bash(python3 $scripts/gate.py *)"
   "Bash(python3 $scripts/backlog.py *)"
   "Bash(python3 $scripts/reconcile.py *)"
   "Bash(python3 $scripts/rework.py *)"

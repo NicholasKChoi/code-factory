@@ -22,7 +22,7 @@ Report grammar (any break is "unparsed"):
   Block: exactly one `## Verdict` line. Every non-blank line after it is `<key>: <value>` (key
     [a-z][a-z-]*, one space after the colon, value stripped and non-empty); the first is
     `verdict: <WORD>` with WORD in WORDS[agent]. A key appears at most once, except the repeatable
-    keys in REPEATABLE (`pr`, `fail`). Any key name is kept; values are checked only by RULES.
+    keys in REPEATABLE (`pr`, `fail`, `body`). Any key name is kept; values are checked only by RULES.
   Required fixes: at most one `## Required fixes`; when present it is the last `##` heading before
     `## Verdict`. Its body holds blank lines, `### <task id>` headings, and items. An item starts at
     `- [ ] ` or `- [x] ` and takes each following line indented by two or more spaces (and blank
@@ -56,7 +56,9 @@ one item, "gaps" = a Spec gaps section with at least one item):
     `### <task id>` groups of Required fixes are exactly the task ids of stale-test and impl-defect
     `fail:` lines; every fix sits under a group and no group is empty.
   tech-lead: OPENED needs a `pr:`. Each `pr:` (any word) is `<task id> <number> <sha> <new|update>`,
-    number a positive integer, sha 7-40 lowercase hex. NEEDS_SPEC needs gaps.
+    number a positive integer, sha 7-40 lowercase hex. NEEDS_SPEC needs gaps. Each `body:` (any word)
+    is `<number> rewritten`, `<number> saved`, or `<number> unsaved <next.sh exit>`, its number that of
+    an `update` `pr:` line; every `update` `pr:` line has one.
   babysitter: GREEN and FIXED need `head` (7-40 lowercase hex; FIXED: the pushed SHA). RERAN needs
     `tally`; `tally`, when present, is a one-line JSON object of job name to non-negative integer.
     ESCALATE needs `scope` (scoped|unscoped) and `reason`; STOPPED needs `stop` (closed|ready|moved)
@@ -92,7 +94,7 @@ WORDS = {
     "tech-lead": ("OPENED", "NEEDS_HUMAN_REVIEW", "NEEDS_SPEC", "NOT_LINEAR", "EMPTY"),
     "babysitter": ("GREEN", "PENDING", "RERAN", "FIXED", "ESCALATE", "STOPPED"),
 }
-REPEATABLE = {"pr", "fail"}
+REPEATABLE = {"pr", "fail", "body"}
 
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 KEY_LINE = re.compile(r"^([a-z][a-z-]*): (.*)$")
@@ -431,11 +433,22 @@ def rule_suite(v):
          f"suite: ### groups {sorted(v.groups)} differ from stale-test/impl-defect fail: tasks {sorted(fixable)}")
 
 
+BODY_VALUE = re.compile(r"^([1-9][0-9]*) (rewritten|saved|unsaved [0-9]+)$")
+
+
 def rule_tech_lead(v):
+    updates = [m.group(2) for m in map(PR_VALUE.match, v.lists["pr"]) if m and m.group(4) == "update"]
+    bodies = []
+    for value in v.lists["body"]:
+        m = BODY_VALUE.match(value)
+        need(m, f"tech-lead: body value is not '<number> rewritten|saved|unsaved <exit>': {value}")
+        bodies.append(m.group(1))
     if v.word == "OPENED":
         need(v.lists["pr"], "tech-lead: OPENED requires a pr: line")
     for value in v.lists["pr"]:
         need(PR_VALUE.match(value), f"tech-lead: pr value is not '<task id> <number> <sha> <new|update>': {value}")
+    need(sorted(bodies) == sorted(updates),
+         f"tech-lead: body lines {sorted(bodies)} differ from update pr lines {sorted(updates)}")
     if v.word == "NEEDS_SPEC":
         need(v.gaps, "tech-lead: NEEDS_SPEC requires a ## Spec gaps item")
 

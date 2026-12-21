@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Decides manage.md Batch gate step 1: which `tested` tasks to sync, the recorded heads to fill, the
+"""Decides Batch gate step 1 (scripts/gate.py start): which `tested` tasks to sync, the recorded heads to fill, the
 own-commit check around each sync, and which tasks join the batch as new or update, are skipped, are
 base-only branches, or leave. Stdlib only. The manager calls `order` once per gate, runs
 `checkout.sh task` for each `sync` line, then calls `members`.

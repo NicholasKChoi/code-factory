@@ -117,7 +117,7 @@ its old head. "no PRs opened" covers that.
    was created: an already-open update PR may have a new head and body. Never retry the push
    with force (the script retries only a transport failure, over HTTPS, never a rejection). After a
    rebase (the rebase script or the rebase agent) or a babysitter fix moves `origin/<branch>`, a plain push suffices only because the
-   manager syncs each open-PR task onto it with `checkout.sh task` in Batch gate step 1, before
+   manager syncs each open-PR task onto it with `checkout.sh task` in the Batch gate (`gate.py start`), before
    simplify and suite, makes a sync that changed the task's own commits a human-stop, and syncs each
    update task again before launching you. It holds for a branch origin has not moved since that
    last sync; a later move reaches you as a non-fast-forward rejection, the human-stop above. After
@@ -132,7 +132,7 @@ its old head. "no PRs opened" covers that.
    a standalone PR whose base is a graph row's branch with exit 2 and a stderr message, which you
    report like any failed `create`: `verdict: NEEDS_HUMAN_REVIEW` with the script's message.
    An update task gets no `pr.sh create`; it keeps its PR. A new task never stacks on a
-   base-only branch (Batch gate step 1 batches it only when its dependencies are in the batch or
+   base-only branch (the Batch gate batches it only when its dependencies are in the batch or
    integrated).
 5. Write each body to a file in your scratch, then set it once the number is known with
    `bash ${CLAUDE_PLUGIN_ROOT}/scripts/pr.sh body <host>/<repo> "$PROJECT_DIR" <n> <body file> <pushed head SHA> [<task ids>]`.
@@ -261,6 +261,9 @@ End with the verdict block (common.md Reports), after any `## Spec gaps`:
 - On any word, one `pr: <task id> <number> <head sha> new|update` per PR this run pushed, bottom up.
   A pushed new branch with no PR yet gets no `pr:` line; the report text above still lists it with
   its SHA.
+- For each `update` `pr:` line, one `body: <number> rewritten` (its body was rewritten), `body:
+  <number> saved` (`pr.sh body` exit 3 saved a stale-body file), or `body: <number> unsaved <next.sh
+  exit>` (exit 4, nothing saved).
 
 Run the common.md self-check with agent `tech-lead`.
 

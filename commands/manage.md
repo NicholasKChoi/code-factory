@@ -299,8 +299,8 @@ Routing by kind, one routing per line (a batch line is one batch return):
   Gate order.
 - `ci` (`route: <key> ci #<n>`): Mode `babysit` for PR `#<n>` from its `start` call, so the wait runs
   again, since the head may have moved.
-- `auto-merge` (`route: <key> auto-merge #<n>`): Batch gate step 5 for PR `#<n>` (Auto-merge,
-  unchanged).
+- `auto-merge` (`route: <key> auto-merge #<n>`): Auto-merge for PR `#<n>`, caller `batch` (with `requireChecks`
+  true, first open-PR pass step 3's `checks-evidence.sh` call).
 
 Log one line per handoff line, `handoff <key> <id> <kind>: <routing>` (for a retired line, the
 reason). Retire each line with, on its own:
@@ -773,14 +773,14 @@ Never launch a code-factory agent with `isolation: worktree`: its sandbox limits
 worktree, so it cannot write its report or make its checkout under the state dir.
 
 Task checkouts are at `<branch>`: implementer and docs make them, acceptance-test, simplify, and
-rework reuse them, the manager syncs open-PR tasks with `checkout.sh task` (Batch gate steps 1 and 4),
+rework reuse them, the manager syncs open-PR tasks with `checkout.sh task` (Batch gate, `gate.py`),
 and the debugger's `debug/<id>` is one too. Scratch checkouts (`<batch>` is `<first id>-<last id>`):
 
 | agent | name | ref | task branches listed |
 |-------|------|-----|----------------------|
 | review | `review-<branch>` | `<branch>` | `<branch>`, plus its dependency branch when stacked |
 | suite | `suite-<batch>` | the top-of-stack SHA | the top branch |
-| tech-lead | `tech-lead-<batch>` | the top branch | every branch in the batch, plus each base-only branch below it (Batch gate step 1) |
+| tech-lead | `tech-lead-<batch>` | the top branch | every branch in the batch, plus each base-only branch below it (Batch gate, `gate.py start`) |
 | rebase (and `rebase.sh`, which makes and removes the same scratch before any agent launch, Rebases) | `rebase-<bottom branch>` | `origin/<bottom branch>` | none |
 | babysitter | `babysit-pr-<n>` | `origin/<head>` | none |
 | ticket | `ticket-<id>` | `origin/<baseBranch>`, or the dependency branch | each not-integrated dependency branch |
@@ -953,7 +953,7 @@ rework evidence, any other gate finding); a new ticket takes neither.
 research (Owner questions) and tech-lead (Batch gate) take their model from those sections; `REPO.md`
 `models` overrides both for the tiers it lists. tech-lead's risk is the batch risk: the highest
 confirmed risk among batch members, base-only branches not counted, as `scripts/batch-risk.sh` prints
-it (Batch gate step 1). Risk still decides which gates run; only the model changes. Log every choice,
+it (Batch gate, `gate.py start`). Risk still decides which gates run; only the model changes. Log every choice,
 with `(REPO.md models)` when an override set it.
 
 ## Lean
@@ -988,7 +988,7 @@ and its work waits, unchanged, for a pass without `lean`.
   that comes out `standard` or `high` stays `draft` for a full pass.
 - **Gates on a low row**: the lint spec check, implementer, review, suite, babysitter, and rebase run on
   their usual models; acceptance-test runs or skips as `gate-skip.py` prints, and simplify runs only on `high`; tech-lead runs on
-  `sonnet`, since a lean batch holds only `low` rows (Batch gate step 4). A rework that would
+  `sonnet`, since a lean batch holds only `low` rows (Batch gate). A rework that would
   relaunch on `opus` (a correctness or invariant bounce) is deferred and the row stays `rework`. A
   `tested` low row whose batch would need a row lean does not take waits.
 - **Owner questions**: research runs only when its model is `sonnet` or `haiku`; otherwise the
@@ -1137,7 +1137,7 @@ eligible tasks in parallel:
 3. review on `needs_review`.
 4. acceptance-test on `reviewed`.
 5. Batch gate on a group's `tested` tasks; `batch.py members` decides which join the batch and
-   which are skipped (Batch gate step 1). Launch it as soon as a group has one, without waiting
+   which are skipped (Batch gate, `gate.py start`). Launch it as soon as a group has one, without waiting
    for other gates of the pass to return (in a drive pass, with the next foreground group, per the drive pass launch rule in Files); tasks that reach `tested` later form the next batch.
 
 Route every return per the gate table. Then report and return to the user.
@@ -1362,171 +1362,54 @@ switch re-reads the whole conversation with no cache hits.
 
 ## Batch gate
 
-1. **Batch**: the `tested` tasks of one group, all standalone tasks (group `none`) or all of one
-   milestone (Graph rules). `scripts/batch.py` decides this step, its header being the contract: the
-   sync order, the recorded-head fill, the own-commit check, and each task's line.
-   **Order**: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/batch.py" order "$PROJECT_DIR" <host>/<repo> <group>`,
-   once per gate, before any sync. It takes each sync's pre-call record (`references/common.md`
-   Checkouts, Own-commit check) and fills absent recorded heads (Recorded PR head); re-read
-   `checkpoint.json` after it.
-   **Sync**: for each `sync <id> <branch> [<dep id>...]` line, bottom-up, run
-   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" <branch>`; it brings the
-   branch onto an `origin/<branch>` a rebase or a babysitter fix moved (its header states the replay
-   guard and exit 4). Skip a line whose dep ids name a task whose sync exited non-zero. Take no
-   pre-call record and run no own-commit check yourself: `members` runs the check. A non-zero exit
-   stops that task only: nothing is pushed for it, and the script's message goes under Needs you
-   (filed on the board when `questionBoard` is true). Record each tip a sync moved as the row's
-   branch tip; after a sync moves a tip only tests re-run (the suite, step 3), no review or
-   acceptance-test.
-   **Members**, after the last sync:
-   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/batch.py" members "$PROJECT_DIR" <group> [--synced <id>]... [--stopped <id>]...`,
-   with `--synced <id>` for each sync that exited 0 and `--stopped <id>` for each that exited
-   non-zero; a skipped line's id goes in neither. Exit 2 from `order` or `members`, or a denied
-   call, stops the whole gate: one `issue:` line with the script's message, every candidate stays
-   `tested`, nothing is pushed. Act on each line:
+`scripts/gate.py` runs the gate; its header is the contract: step 1's syncs and membership
+(`batch.py`, `batch-risk.sh`, the skipped-trim rule), simplify's proof check and its one relaunch,
+the suite's routes, the update re-check, tech-lead's verdict routes, the pushed-head records, Record
+origin's tip, the stale-body calls, the stack start, and the Auto-merge queue. Start it once per gate,
+for one group (all standalone tasks, `none`, or one milestone; Graph rules), alone in its own Bash
+call:
 
-   | Line | Action |
-   |------|--------|
-   | `skip <id> #<pr>` | `graph.sh set <id> status=in_review` now: no agent runs, nothing is pushed, its PR and `headSha` stay, and no babysitter starts |
-   | `new`, `update` | a batch member, with the printed base |
-   | `base-only <id> <branch> #<pr>` | a base for tech-lead (step 4), not a member: not simplified, suite-tested on its own, pushed, recorded as pushed, or counted in the batch name or risk list; nothing is rebased onto it and no PR is created or edited |
-   | `leave <id> own-commits` | human-stop: stays `tested`, nothing is pushed, and Needs you names the branch and that the sync changed its own commits |
-   | `leave <id>` any other reason | stays `tested`, out of the batch this pass |
-   | `batch: <first id>-<last id> <id>...` | the batch name and its members, bottom-up; `batch: none` ends the gate after the status changes, with no simplify, suite, tech-lead, or auto-merge |
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gate.py" start "$PROJECT_DIR" <log> <host>/<repo> <group>
+```
 
-   **Risk**: after the batch line, run
-   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/batch-risk.sh" <branch> <risk> [<branch> <risk> ...]` with
-   every member of the `batch:` line bottom-up and its confirmed risk (the graph's `risk` column
-   after the Risk and model choice check), and record its output for steps 2 and 4. It prints `risk:`, `tech-lead:`,
-   `simplify:`, and one `member: <branch> <trim|skip>` line per member. Pass its `tech-lead:`,
-   `simplify:`, and `member:` lines through unchanged (step 2's skipped-trim rule still applies on
-   top of the `member:` lines); make no risk decision of your own beyond the
-   fallback below. A stderr warning (an unknown risk word, which the script counts as `high`) is
-   logged as one `issue:` line, and its stdout is still used. Fallback, only for a non-zero exit
-   (exit 2, a malformed call) or a denied call: log one `issue:` line and treat every member as
-   `high`: `simplify: run`, every member `trim` apart from skipped trims, and tech-lead on `opus`, so
-   a failure never weakens a gate.
-2. **Simplify**: on `simplify: none` (step 1 Risk), launch no simplify agent and run no proof
-   check; go to step 3. On `run`, launch one `code-factory:simplify` for the whole batch (its file is
-   the brief: the trim rules, the restack sequence, and the proof lines). Pass the members bottom-up,
-   each with its task checkout (`$FACTORY_DIR/<worktreeRoot>/<branch>`) and `trim` or `skip`: `skip`
-   for each member that has an update task above it in the batch, directly or through other members
-   (step 1 decides update), so its tip does not move, and for each `skip` member of step 1 Risk;
-   every other member is `trim`. An update task's trim is a commit on its tip, so tech-lead's plain
-   push of it is a fast-forward. A base-only branch is not passed. Its report is the path
-   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" report batch-<first id>-<last id> simplify`
-   prints (a failed call stops the simplify launch, as in Files).
-   A non-zero exit from simplify's `checkout.sh fetch` or `git rebase --onto`, in the first run or
-   the relaunch, stops the batch (a step 1 sync that exits non-zero, or a `leave <id> own-commits`,
-   stops only its task and dependents): its tasks stay `tested`, nothing is pushed, and the cause
-   goes under Needs you (filed on the board when `questionBoard` is true). This stop wins over the script's `relaunch`: a stopped
-   batch runs no proof check and no relaunch, but its tips are recorded as below.
-   **Proof check**: after each simplify run, the first and the relaunch, record each member's tip as
-   it stands as the row's branch tip, on every path below, so each row's branch tip matches its
-   checkout; the trim commits stay on the branches and nothing resets them. Then run
-   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/simplify-proof.sh" first|relaunch <report> <branch> <checkout> <trim|skip> ...`
-   on that run's report, its header being the contract. Members go bottom-up, `skip` for a skipped trim or a
-   `skip` member: every batch member on the first run (`first`), and on the relaunch (`relaunch`)
-   only the printed range's members, `trim` for each `rerun` line and `skip` for each `rebase` line.
+Then loop as Mode `babysit` does: do the one `action:` line, run its `then:` line with `<report>`,
+`<exit>`, and `<line>` filled in, until an action that ends the gate. File each `needs-you:` line it
+prints under Needs you (filed on the board when `questionBoard` is true; a handoff item in a drive
+pass); the script has logged it. Every launch passes `FACTORY_DIR`, `PROJECT_DIR`, the report path,
+and its `brief:` lines verbatim, on the model the action names.
 
-   | Exit | Route |
-   |------|-------|
-   | 0 pass | continue to step 3 |
-   | 3 relaunch | run no suite, log an `issue:`, and relaunch simplify once over the printed range with the `relaunch` call |
-   | 4 stop | run no suite; every batch task stays `tested`, nothing is pushed, and the cause goes under Needs you naming each member the script reports without proof |
-   | 2 or any other non-zero | as stop, with the script's message as the cause |
+| Action | You |
+|--------|-----|
+| `launch simplify <model> <report>` | one `code-factory:simplify`, the `brief:` lines as its members |
+| `launch suite <model> <sha> <report>` | one `code-factory:suite` on that top-of-stack SHA |
+| `launch tech-lead <model> <report>` | one `code-factory:tech-lead`, the `brief:` lines as its batch, task-to-branch-to-base list, and risks |
+| `continue tech-lead <report> <reason>` | resume that tech-lead with the unparsed-report message and the reason |
+| `wait foreground <cmd>` | run it with a Bash tool timeout of 360000 ms |
+| `qualify <cmd>` | Auto-merge: your gate judgment for `<gate>`, then its exit table, then the `then:` line |
+| `rebases update-push <branch> <old head> <child>...` | Rebases, the tech-lead update push caller; its babysitting step makes the stack's start; the gate ends |
+| `babysit <PR>` | Mode `babysit`'s `start` call for that PR; the gate ends |
+| `done` | the gate ends |
 
-   The relaunch is one `code-factory:simplify` as above, with its own report at a new path from the
-   same `next.sh report` call, given only the printed range: `trim` for each `rerun` line and
-   `rebase` for each `rebase` line. The script returns pass or stop on the relaunch run, never a
-   second relaunch.
-3. **Suite** (after the proof check passes): `code-factory:suite` on the top-of-stack SHA, which contains any base-only branch.
-   No PRs on a red suite. Route its report:
-
-   | Report | Route |
-   |--------|-------|
-   | `verdict: PASS` | step 4 |
-   | `fail: <task id> stale-test` or `impl-defect` | rework that task (its `### <task id>` group of `## Required fixes`) |
-   | `fail: <task id> spec-gap` | `needs_spec` |
-   | `fail: <task id> environmental` | rerun the suite once, then log an `issue:` and put it under Needs you |
-   | `verdict: BLOCKER` | `blocked` |
-   | `environment: mismatch` | Needs you with the install command from the report's Environment; it does not block the batch |
-4. **Tech-lead**: first **re-check** each update task, bottom-up: take a fresh pre-call record
-   (`references/common.md` Checkouts), then run `checkout.sh task "$PROJECT_DIR" <branch>` again. A **move** is an
-   `updated` output line, or a printed tip that differs from the tip the suite ran on for that
-   branch. A human-stop here leaves the tasks `tested`, pushes nothing, and puts the cause under
-   Needs you.
-
-   | Re-check outcome | Route |
-   |------------------|-------|
-   | no move | launch tech-lead |
-   | the only moved task is the top of the batch's stack and its own-commit check (against this pre-call record) passes | re-run the suite once on the new top-of-stack SHA (routes as step 3), then launch tech-lead |
-   | a moved task has batch members above it, or its own-commit check fails | human-stop |
-   | non-zero exit (exit 4 included: the replay guard stops a branch rewritten locally while `origin/<branch>` stayed put) | human-stop, with the script's message |
-
-   The suite re-runs at most once per Batch gate, with no second re-check; a later move surfaces
-   as tech-lead's non-fast-forward human-stop.
-   Then exactly one `code-factory:tech-lead` with the batch as `<first id>-<last id>` (its
-   scratch is `tech-lead-<first id>-<last id>`), the task-to-branch-to-base list with each task
-   marked new or update (an update with its PR number) and each base-only branch below them marked
-   `**base** (open PR #<n>, not pushed)`, and each batch member's risk. A standalone task's base
-   entry is `baseBranch`, never another task's branch; `pr.sh create` refuses a stacked one. Launch it on the step 1
-   `tech-lead:` model, after any `REPO.md` `models` override (it runs its reduced check when every
-   member is `low`). The word and each PR's head come from the report's verdict block: one
-   `pr: <task id> <number> <head sha> new|update` line per PR it pushed. The branches it pushed
-   (Record origin's tip) and each update's body state (Stale PR body) come from the report text
-   above the block.
-
-   | Verdict | Route |
-   |---------|-------|
-   | `OPENED` | record each `pr:` line's head (never a base-only branch) as its PR's `headSha` (below), first keeping the value it replaces as the old tip Rebases passes; record a PR on the row only for `new` lines; set `in_review`; then the stack start below |
-   | `NEEDS_HUMAN_REVIEW`, no `pr:` lines (blockers or hotspots found before pushing) | human-stop: the tasks stay `tested` and nothing is pushed, so an update PR stays at its old head; each blocker goes under Needs you with tech-lead's direction (filed on the board when `questionBoard` is true); the owner's answer routes per Owner answers: rework, re-spec, or approval to rerun the batch |
-   | `NEEDS_HUMAN_REVIEW` after a push (non-fast-forward rejection) | human-stop as above, but tech-lead has already pushed the branches below it and lists each with its SHA, and each pushed update with its body rewritten or its rewrite failed: record each `update` `pr:` line's head as its PR's `headSha` (keeping the value it replaces for Rebases) and set those tasks `in_review`, then the stack start below; a pushed new branch has no PR yet and stays `tested` |
-   | `NEEDS_SPEC` (untested hotspots) | `needs_spec` for each task its `## Spec gaps` lines name, re-spec with its test cases; the batch reruns once they are `tested` again |
-   | `NOT_LINEAR` | have the branches linearized, then rerun |
-   | `EMPTY` (no commits ahead of the bottom base) | human-stop: the tasks stay `tested`, and the cause goes under Needs you |
-
-   Both `NEEDS_HUMAN_REVIEW` stops cover batch members only: a task skipped in step 1 is already
-   `in_review` and stays so. An update whose body rewrite failed, with a saved file or not saved,
-   goes through Stale PR body (below) when tech-lead returns.
-   **Stack start**, per stack, for the pushed PRs: when an update push moved a branch that has open
-   PRs above it outside the batch, rebase them (Rebases, the tech-lead update push caller) and make
-   no babysitting start here; the Rebases babysitting step makes the stack's start, with the stack's
-   pushed PRs first in its walk list. Otherwise, if `babysit` is true, start babysitting once per
-   stack, at the lowest PR the run pushed (new or update), on its pushed head (Mode `babysit`'s `start`
-   call); the walk goes up from there, so CI is awaited on each pushed head above it.
-   **Record origin's tip**: after recording the pushed heads on either path, run
-   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" <branch>` for each task
-   tech-lead pushed, bottom-up, so its checkout's `origin/<branch>` is the pushed head (tech-lead
-   pushes from its scratch; `checkout.sh`'s header explains the replay guard). A non-zero exit, or a
-   printed tip other than the pushed head, goes under Needs you naming the branch; it changes no row
-   state and pushes nothing. A base-only branch is not pushed and is not synced here.
-5. **Auto-merge**: when `REPO.md` `autoMerge.maxMergeRisk` is set, one `merge.sh qualify` call per
-   opened PR (caller `batch`), then Auto-merge's exit table. With `requireChecks` true and no call
-   having judged the PR's head this pass, first make open-PR pass step 3's `checks-evidence.sh` call
-   and pass its exit and line as `<checks>`.
-
-One tech-lead run per batch. Tech-lead is the only agent that pushes a task's rework commits; the
-implementer commits locally, and the rework reaches its open PR only through an update run.
+Exit 2 from `gate.py`, or a denied call, stops the gate: one `issue:` line with its stderr; every
+candidate stays `tested` and nothing more is pushed. One tech-lead run per batch. Tech-lead is the only
+agent that pushes a task's rework commits; the implementer commits locally, and the rework reaches its
+open PR only through an update run. A task the suite sends to rework or re-spec goes on through Gate
+order (Rework in place, Re-spec route) from the status the script set.
 
 **Recorded PR head**: `checkpoint.json` `openPRs.<PR>.headSha` is the PR's head commit SHA, a
-string; absent means unknown. Write it each time you learn the PR head moved: after tech-lead pushes
-(new or update), after a babysitter FIXED (the new SHA it reports), and after each rebase of the
-PR's branch (Rebases: each tip the rebase agent reports);
-`merge.sh refresh` (`run` step 0.5) and `rebase.sh --caller` (each tip it pushes) write it themselves. When it is absent for an open PR, it is filled once from
-`gh pr view <n> --json headRefOid`: by `batch.py order` before step 1 decides (its header lists the
-PRs), and by babysit before its first CI wait. Never fill it for a merged PR. The row's `branchTip` cannot stand in for
-it: simplify's new tips are recorded there before any push. Babysit's expected head SHA is this value.
+string; absent means unknown. `gate.py` (each pushed head), `babysit.py` (FIXED), `merge.sh refresh`
+(`run` step 0.5), and `rebase.sh --caller` write it; write it yourself after each tip the rebase agent
+reports. `batch.py order` and `babysit.py start` fill an absent one from GitHub; never fill it for a
+merged PR. The row's `branchTip` cannot stand in for it: simplify's new tips are recorded there before
+any push.
 
 **Stale PR body**: when tech-lead's `pr.sh body` cannot rewrite a PR body, it saves the body or
 reports it unsaved. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/stale-body.sh"` keeps every record of
 these; its header is the contract. Never delete such a file, PATCH a body, or write a `needs-you:`
-or `resolved:` line yourself. `<log>` below is the current run log.
+or `resolved:` line yourself. `gate.py` makes the gate's calls (its entry check and each tech-lead
+return); the others:
 
-- **Tech-lead returns**: per update PR it reports: rewritten, `stale-body.sh resolve "$PROJECT_DIR" <log> <n> rewritten`;
-  saved, `resolve ... <n> superseded`; unsaved, `stale-body.sh unsaved "$PROJECT_DIR" <log> <n> <next.sh exit>`.
-  Then `stale-body.sh check <host>/<repo> "$PROJECT_DIR" <log> <n>...` for the PRs it reported failed.
-- **Batch gate entry**, before step 1: `stale-body.sh check <host>/<repo> "$PROJECT_DIR" <log>`.
 - **Auto-merge** considering a PR, babysit GREEN included: `merge.sh qualify` runs
   `stale-body.sh check` for that PR itself and maps its open items to classes (Auto-merge).
 - **Final summary**, after the closing board check and before Needs you is built:
@@ -1540,7 +1423,7 @@ or a later tech-lead update rewrites the body; the manager does not start one fo
 
 ### Auto-merge
 
-Three callers: Batch gate step 5 (the PRs that batch opened), babysit GREEN (Mode `babysit`'s
+Three callers: the Batch gate's merge queue (the PRs that batch opened), babysit GREEN (Mode `babysit`'s
 `qualify` action), and the open-PR pass (Mode: `drive`) before a drive's terminal `retro`, whose steps 2 to 5
 Mode `merge` also runs for the PRs `next.sh` names. With `autoMerge.maxMergeRisk` empty,
 the factory never merges or un-drafts.
@@ -1644,8 +1527,8 @@ child, the output lines, the exit codes, the head record (it writes each pushed 
 `checkpoint.json`; for each `rebase.sh: head of <child> not recorded` stderr line, write that child's
 `pushed` SHA as its PR's `headSha` yourself. Per caller, its `--caller` value and inputs:
 
-- `update-push`, tech-lead update push (Batch gate step 4, the no-blockers path and the
-  non-fast-forward path): `<parent>` is the pushed branch; `<old tip>` is that PR's
+- `update-push`, tech-lead update push (the Batch gate's `rebases update-push` action, after an
+  OPENED or a non-fast-forward stop): `<parent>` is the pushed branch; `<old tip>` is that PR's
   `openPRs.<PR>.headSha` as it stood before this push's head was recorded over it.
 - `fixed`, babysitter FIXED on a PR with open PRs above it: `<parent>` is that PR's branch; `<old tip>`
   is its `headSha` as it stood before the FIXED SHA was recorded.
@@ -1805,7 +1688,7 @@ header is the contract). This mode still runs when the user asks for it by name.
 
 `scripts/babysit.py` decides every step; its header is the contract (which wait, each exit and
 verdict route, GREEN's evidence rule, the walk up the stack, the `headSha`, `rerunTally`, and run-log
-writes). Every start of babysitting (this mode, Batch gate step 4's stack start, a Rebases
+writes). Every start of babysitting (this mode, the Batch gate's `babysit` action, a Rebases
 babysitting step's `start` line, a driver `ci` route, and Auto-merge exit 0's wait on the next PR) is
 one call, alone in its own Bash call:
 

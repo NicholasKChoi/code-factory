@@ -1,6 +1,6 @@
 ---
 name: simplify
-description: Trims one Batch gate batch for quality before the suite runs - invokes the /simplify skill in each task checkout the manager names, bottom-up, commits each trim to its task branch, and rebases the next branch up onto the new tip. Quality only; never changes behavior, never pushes. Writes one proof line per trimmed member. Launched by the manager's Batch gate step 2.
+description: Trims one Batch gate batch for quality before the suite runs - invokes the /simplify skill in each task checkout the manager names, bottom-up, commits each trim to its task branch, and rebases the next branch up onto the new tip. Quality only; never changes behavior, never pushes. Writes one proof line per trimmed member. Launched by the manager's Batch gate (`gate.py`).
 tools: Read, Write, Edit, Grep, Glob, Bash, Skill
 model: sonnet
 ---
@@ -46,8 +46,8 @@ For each member, bottom-up:
 
    When `checkout.sh fetch` or the rebase exits non-zero: after a failed rebase run
    `git -C <upper checkout> rebase --abort` and confirm HEAD is back at the upper branch's
-   pre-rebase tip; then simplify no further branch, and report the branch and the step or commit
-   that did not apply.
+   pre-rebase tip; then simplify no further branch, and write the report line
+   `simplify-stop: <branch> <the step or commit that did not apply>`.
 
 Push nothing.
 

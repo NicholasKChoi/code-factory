@@ -176,7 +176,7 @@ class ValuesTest(VerdictCase):
         self.assertEqual(v.keys["extra"], "x")
         self.assertEqual([f.task for f in v.fixes], ["ENG-2", "ENG-1"])
 
-        body = "## Verdict\nverdict: OPENED\npr: ENG-1 12 abc1234 new\npr: ENG-2 13 def5678 update\n"
+        body = "## Verdict\nverdict: OPENED\npr: ENG-1 12 abc1234 new\npr: ENG-2 13 def5678 update\nbody: 13 rewritten\n"
         self.assertEqual(self.ok("tech-lead", body)[1:3], ["pr=ENG-1 12 abc1234 new", "pr=ENG-2 13 def5678 update"])
         v = verdict.parse(self.write(body), "tech-lead")
         self.assertEqual(v.lists["pr"], ["ENG-1 12 abc1234 new", "ENG-2 13 def5678 update"])
@@ -387,6 +387,20 @@ class BabysitterRulesTest(VerdictCase):
         out = self.ok("babysitter", '## Verdict\nverdict: PENDING\ntally: {"lint": 0}\n')
         self.assertIn('tally={"lint": 0}', out)
 
+
+
+class TechLeadBodyTest(VerdictCase):
+    PRS = "## Verdict\nverdict: OPENED\npr: ENG-1 12 abc1234 update\n"
+
+    def test_each_update_needs_one_body_line(self):
+        self.bad("tech-lead", self.PRS, "body lines [] differ")
+        self.bad("tech-lead", self.PRS + "body: 13 rewritten\n", "differ")
+        for value in ("12 rewritten", "12 saved", "12 unsaved 4"):
+            self.ok("tech-lead", self.PRS + "body: %s\n" % value)
+
+    def test_body_value_form(self):
+        for value in ("12 unsaved", "12 lost", "x rewritten"):
+            self.bad("tech-lead", self.PRS + "body: %s\n" % value, "body value is not")
 
 if __name__ == "__main__":
     unittest.main()

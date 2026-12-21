@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks a Batch gate simplify report (commands/manage.md Batch gate step 2) for a proof line per
+# Checks a Batch gate simplify report (scripts/gate.py simplified) for a proof line per
 # trimmed member, and decides whether the gate passes, relaunches simplify, or stops.
 # Usage: simplify-proof.sh first|relaunch <report> <branch> <checkout> trim|skip [<branch> <checkout> trim|skip ...]
 #   first:    the first simplify run of the batch; relaunch: the one relaunch over a printed range.
