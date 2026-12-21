@@ -57,6 +57,7 @@ What each missing rule costs, one entry per line:
 - `next.sh`, `fold-knowledge.sh`, `discovery.sh`, or `question-bot.sh start`: the drive pass's call to that script is denied.
 - `decided.sh`: the research agent's call is denied and its board items carry no `Decided so far` lines.
 - `simplify-proof.sh`: the batch gate's proof-check call is denied.
+- `batch.py`: the batch gate's `order` and `members` calls are denied, so the gate cannot decide membership and the pass stops that gate with an `issue:` line.
 - `batch-risk.sh`: the batch gate's risk call is denied and the gate treats every member as `high` (manage.md Batch gate).
 - `push.sh`: the push of a task branch is denied.
 - `pr.sh`: tech-lead cannot open a PR or set its body.

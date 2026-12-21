@@ -36,7 +36,7 @@ such a PR whose latest Auto-merge decline can change on a retry (manage.md Mode:
 3. **Apply** approved and auto-filed proposals:
    - **project** and **repo** layers, approved: edit the files in the state dir (or a style source,
      lint config, or exemplar in the code repo, which goes through a normal ticket and PR).
-   - **repo** layer, auto-filed: add a `BACKLOG.md` item (manage.md Backlog intake) with the file,
+   - **repo** layer, auto-filed: add a `BACKLOG.md` item (manage.md Backlog intake; a `match` line from `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/backlog.py" match "$PROJECT_DIR" '<item text>'` files nothing) with the file,
      the exact edit, the evidence, and `retro <date>, <confidence>`, tagged `(docs)` when the edit is
      to a doc in the code repo (docs pipeline). Log `retro-backlog: <title>`.
    - **engine** layer, approved or auto-filed: file the report's issue draft:

@@ -233,7 +233,10 @@ status; 1, 2, or a denied call, continue, logging one `issue:` line
 per pass that names the exit or the denial.
 
 A loop session also denies some `Agent` launches while the context is over the cap
-(`agent-cap-guard.sh`; its header lists them and why). On a denial, act as for exit 3.
+(`agent-cap-guard.sh`; its header lists them and why). On a denial, act as for exit 3. The same hook
+denies them while plan usage is at the loop's usage cap: launch nothing more, log the `usage:` line the
+denial names, and end through the Final summary order with the terminal condition **usage cap**,
+every row keeping its status.
 
 LSP diagnostics that arrive after an agent's edit in a checkout are not yours to act on or relay;
 ignore them. The agent's `lint` run catches those errors.
@@ -361,31 +364,20 @@ existing item. Such a bullet starts with the marker `[follow-up <id>]`, `<id>` b
 ticket, so triage can group it (Follow-ups, below); a tag written later goes before the marker.
 Items from discovery, a retro, the owner, or the question bot carry no marker.
 
-A finding matches an item by file and symbol, never by wording or title similarity alone. The items
-compared are BACKLOG.md bullets, open tickets (a row in a project's `TASK-GRAPH.md` that is not
-`integrated`, `superseded`, or `discarded`), and open board items, the last only when `PROJECT.md`
-`questionBoard` is true. The text compared is the whole bullet; a ticket's title and Scope section; a
-board item's title and body. A symbol is a function, type, constant, command, or flag named with its
-file. A finding naming several files, or an item naming several, is compared file by file, and a match
-on any one file is a match.
+A finding matches an item by file and symbol, never by wording or title similarity alone. Decide it
+with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/backlog.py" match "$PROJECT_DIR" '<finding text>'`, the
+finding passed as one literal argument. It compares the BACKLOG.md bullets, the open tickets of every
+project, and the open board items (the last only when `questionBoard` is true) under the match table
+its header states, and prints `match backlog <line>`, `match ticket <id>`, `match board Q<n>`, or
+`file`. Exit 2: the state is unreadable; log an `issue:` line and file the finding.
 
-- Same file and at least one shared symbol (several symbols on either side are fine): match.
-- Same file, both name symbols, none in common: no match, filed.
-- The finding names a symbol in a file and the item names only that file: no match, filed.
-- The finding names only a file and the item names that file plus a symbol in it: no match, filed.
-- Both name only the same file, neither a symbol in it: match.
-- No shared file and no shared identifier: no match, filed.
-- The finding names an external identifier (a GitHub issue number, a CI run URL, or a dependency alert
-  id) and the item names the same one (a bullet or ticket in its text or `Source`; a board item in its
-  title or body): match, whatever files either names.
-- The finding names no file and no such identifier (a milestone idea, say): no match, always filed.
-
-On a match, write no new bullet. When the match is a BACKLOG.md bullet and the finding carries evidence
+On a match, write no new bullet. When the match is `match backlog` and the finding carries evidence
 the bullet lacks (another reporting ticket, another file or symbol), add that evidence to the bullet.
-When the match is a ticket or board item, skip the finding and edit neither.
+When it is `match ticket` or `match board`, skip the finding and edit neither.
 
 A tag assigns an item to a pipeline: `(milestone)`, `(standalone bug)`, `(standalone chore)`,
-`(debug)`, or `(docs)`, written at the start of the bullet; a tag elsewhere in its first line counts too. Each
+`(debug)`, or `(docs)`. A bullet's tag is what `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/backlog.py" tag '<bullet line>'`
+prints (`none`: untagged). Each
 pipeline's first stage pulls its tagged items without asking, so the owner can start work by tagging
 an item by hand. An untagged item only gets the triage question. Items the owner files from Discord (`/bug`,
 `/chore`, `/docs`, `/feature`; the question bot writes them) or from a session (`/code-factory:file`; `control.py`
@@ -451,11 +443,8 @@ pass whose pick changes mid-pass (`milestone M1 -> run`) still does intake once,
 files no second question for an item that intake already filed or tagged in this pass.
 
 A pass that does intake and keeps a run log appends one line per pass, even when no item was
-untagged: `triage: found <n> untagged, tagged <t>, filed <f>, asked <a>, left <l>, queued <q>` (items, except
-that a follow-up group's question counts once in `filed` and `asked`),
-where `left` counts items whose question is already on the board and items a drive pass leaves
-because neither `triage.auto` nor `questionBoard` applies, and `queued` counts items held back for
-lack of free slots; and one `triage:` line per item, `triage: <item> -> <tag>
+untagged: the line `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/backlog.py" tally <found> <tagged> <filed> <asked> <left> <queued>`
+prints (the script's header defines the six counts); and one `triage:` line per item, `triage: <item> -> <tag>
 (auto)` for a tag or `triage: <item> -> Q<n> filed` for a question.
 
 ## Talking to the user
@@ -465,16 +454,13 @@ say in a line or two what launched and what came back. The run log, not the chat
 
 ### Run log
 
-`run`, `drive`, `babysit`, and `merge` (outside a drive pass, Mode: `merge`) keep a log at `$PROJECT_DIR/reports/run-$(date +%Y%m%d-%H%M%S).md`. At the
-start of the mode, resume the most recently modified run log (`ls -t reports/run-*.md | head -1`) if
-it has no `ended` line (a `/clear` mid-drive); otherwise
-create one with a no-clobber redirect (`( set -C; : > "$LOG" )`), so a session that starts in the same
-second never writes into another session's log. When the name is taken, add a two-digit counter suffix
-(`run-<time>_01.md`, then `_02`), which sorts after the plain name and before the next second's. The log's
-first lines are the mode, `questionBoard: <true|false>` from `PROJECT.md`, and the
-starting status of every live row (`graph.sh list status`). Before any owner question, check that line:
+`run`, `drive`, `babysit`, and `merge` (outside a drive pass, Mode: `merge`) keep a log under `$PROJECT_DIR/reports/`. At the
+start of the mode, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/runlog.py" open "$PROJECT_DIR" <mode>`
+(its header is the contract: which log it resumes, the no-clobber name, the first lines) and append to
+the path its `log: <path> created|resumed` line names. Exit 2 leaves no log: report its stderr line to
+the owner and end the mode. Before any owner question, check the log's `questionBoard:` line:
 it survives `/clear` and context compaction. Append with `printf '%s ...\n' "$(date +%H:%M)" >> "$LOG"`, one line per event, as it happens. Every
-time in the log, and in its name, comes from `date` (local time) in the command that writes it, never
+time in the log comes from `date` (local time) in the command that writes it, never
 from memory:
 
 ```text
@@ -486,7 +472,7 @@ from memory:
 ```
 
 Log every gate return and status change, every owner question or decision you need (`needs-you:`,
-with its `Q<n>` when it is on the board), a context cap stop (`cap:`, Files),
+with its `Q<n>` when it is on the board), a context cap stop (`cap:`, Files), a usage cap stop (`usage:`),
 and every problem with the factory itself (`issue:`): a blocked command, a workaround, an agent that
 could not do its job, leftovers on disk. Not issue lines: a failed `checkout.sh remove`
 (deferred cleanup, common.md Checkouts) and a `.git/config.lock` error that a retry clears; log
@@ -683,13 +669,13 @@ Every answer lives in exactly one place, so files stay small and agents never re
   `waiting` with the skip noted.
 - **A backlog triage item**: routed per Backlog intake.
 - **Affects one ticket**: re-spec that ticket with the answer (`code-factory:ticket`, re-spec mode, on
-  the model Risk and model choice gives a re-spec). The
+  the model `model.py` prints for `ticket <risk> --respec mechanical|other`, Risk and model choice). The
   ticket author folds it into Scope and Acceptance criteria and deletes the question. Never paste an
   answer into a ticket's Open questions section and leave the body as it was. When the ticket is
   `needs_spec`, first run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" gaps <id>`:
   - It prints a path: that spec-gate report's `## Spec gaps` are not folded in yet. Pass those gaps
-    together with the answer in the one re-spec launch, so one re-spec closes both (model per Risk and
-    model choice: an answer plus only `[mechanical]` gaps runs on `sonnet`). Gaps tagged `[owner]` that
+    together with the answer in the one re-spec launch, so one re-spec closes both (`--respec
+    mechanical` when the answer comes with only `[mechanical]` gaps). Gaps tagged `[owner]` that
     the answer does not cover stay open questions.
   - It prints nothing: re-spec with the answer only.
   - It exits non-zero: the gap list is unknown. Log an `issue:` naming the ticket and the exit, and
@@ -776,38 +762,26 @@ format fix (Re-spec route), which is not a re-spec round.
 until the dependency allows it; a task too large for one chunk, or with ambiguous scope, goes the
 Re-spec route.
 
-acceptance-test is skipped, and the task goes straight from `reviewed` to `tested`, when any of these
-hold. Log the skip and its reason.
+Before launching acceptance-test on a `reviewed` task, run
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/gate-skip.py" "$PROJECT_DIR" <id> <task checkout> origin/<baseBranch>`
+(its header gives the skip and never-skip rules, in order):
 
-- the task is `low` risk (which already rules out a public-surface change);
-- the ticket is a Chore (review checks that behavior and test assertions are unchanged);
-- `REPO.md` `acceptanceHarness` and `commands.acceptance` are both empty;
-- the diff changes only docs or comments;
-- the diff changes only unit test files, at any risk; the suite's run of them is the evidence;
-- the task builds or changes the acceptance harness itself; its own run of the harness, checked in
-  review, is the evidence.
-
-Never skip it, at any risk, when the diff adds or edits an acceptance spec (a test file where
-`acceptanceHarness` says they live) or the ticket's criteria call for one: the implementer runs only
-its own spec files, and acceptance-test covers the criteria they leave uncovered and reruns them
-with the touched component's existing specs, so a skipped one leaves those unverified. Launch it on
-those specs with its frontmatter model (`REPO.md` `models` may override).
+- `acceptance: skip <reason>`: log `acceptance-test <id>: skipped (<reason>)` and set `tested`.
+- `acceptance: run <reason>`, or exit 2 (log an `issue:` with its stderr line): launch it, on the
+  model `model.py` prints for `acceptance-test` (its frontmatter model unless `REPO.md` `models`
+  overrides it).
 
 ### Checkouts
 
 Every checkout is a standalone clone under `$FACTORY_DIR/<worktreeRoot>/`, made and removed only by
-`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh` (common.md Checkouts). Ticket branches move between
-checkouts by local fetch and stay off origin until tech-lead pushes them.
+`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh` (common.md Checkouts). `checkout.sh`'s header is the contract for each subcommand.
 
-Never launch a code-factory agent with `isolation: worktree`. Its sandbox limits writes to that
-worktree, so the agent cannot write its report to `$PROJECT_DIR/reports/` or make its checkout under
-the state dir.
+Never launch a code-factory agent with `isolation: worktree`: its sandbox limits writes to that
+worktree, so it cannot write its report or make its checkout under the state dir.
 
-Task checkouts are at `<branch>`: implementer and docs make them with `checkout.sh task`, and
-acceptance-test, simplify, and rework reuse them; the manager runs `checkout.sh task` on them too, to
-sync open-PR tasks (Batch gate steps 1 and 4); the debugger's `debug/<id>` is one too. Scratch
-checkouts are made with `checkout.sh scratch` (`<batch>` is `<first id>-<last id>`, as in batch
-report names):
+Task checkouts are at `<branch>`: implementer and docs make them, acceptance-test, simplify, and
+rework reuse them, the manager syncs open-PR tasks with `checkout.sh task` (Batch gate steps 1 and 4),
+and the debugger's `debug/<id>` is one too. Scratch checkouts (`<batch>` is `<first id>-<last id>`):
 
 | agent | name | ref | task branches listed |
 |-------|------|-----|----------------------|
@@ -821,16 +795,14 @@ report names):
 | debugger, designer, planner, research, discovery (lint drift; none with no project) | `debug-<id>`, `design-<milestone>`, `plan-<milestone>`, `research-<id>`, `discovery-lint` | `origin/<baseBranch>` | none |
 | implementer (Bug regression check, only when a regression test runs; none for a prose-only Bug) | `regress-<id>` | `<base>` | the dependency branch when stacked |
 
-Each agent removes its scratch after its report. When an agent returns, remove any scratch it left
-by its name from the table:
+When an agent returns, remove any scratch it left, by its name from the table:
 
 ```bash
 bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" <name>
 ```
 
 A non-zero exit leaves the path as it is; note it in the `cleanup:` line and never delete it by
-other means. Exit 1 is deferred cleanup; exit 2 is a refused target (an untagged clone, a dir
-holding checkouts, a non-directory, or a path inside another checkout); exit 5 is the legacy handoff below. Never remove a task's
+other means. Exit 1 is deferred cleanup and exit 5 is the legacy handoff below. Never remove a task's
 implementer checkout this way; simplify and rework still use it.
 
 `debug/<id>` branches belong to the debug pipeline. `clean` keeps their checkouts (`debug branch`);
@@ -838,18 +810,12 @@ when you delete the branch (debug pipeline, Confirmed), remove its checkout with
 `checkout.sh remove "$PROJECT_DIR" debug/<id>`. Never stack on a debug branch, and never let
 tech-lead or babysit act on it.
 
-At the start of `run`, `drive`, `babysit`, and `merge` outside a drive pass (Mode: `merge`), under
+At the start of `run`, `drive`, `babysit`, and `merge` outside a drive pass, under
 the lock and before any agent launches, run
-`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh clean "$PROJECT_DIR"`. It removes this project's
-scratch checkouts and in-progress creates left by an interrupted pass, and task checkouts whose rows
-are all retired. Log its output as one `cleanup:` line, not an `issue:`. Every `kept <path>
-(<reason>)` line goes in that `cleanup:` line whatever the reason (`live row`, `debug branch`,
-`no graph row`, `legacy worktree`, `no checkout tag`, `remove failed`), and you never remove a kept
-path by other means. `remove failed` is deferred cleanup; `legacy worktree` is the legacy handoff
-below. When the code repo holds stale `.git/worktrees` admin dirs, `clean` also prints a `cleanup:`
-line with their count and the `git -C <code repo> worktree prune` command; it prints it on every
-pass until the owner runs that from a normal shell, so put it in the same `cleanup:` log line. No step
-removes `.claude/worktrees` entries or runs `git worktree prune`.
+`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh clean "$PROJECT_DIR"`. Log its output as one
+`cleanup:` line, not an `issue:`: every `kept <path> (<reason>)` line whatever the reason, and its
+stale-admin-dir line. You never remove a kept path by other means. `remove failed` is deferred cleanup; `legacy worktree` is the
+legacy handoff below. No step removes `.claude/worktrees` entries or runs `git worktree prune`.
 
 Legacy handoff: a `checkout.sh` exit 5, a `clean` `legacy worktree` line, or a `normal-shell:` line
 from migration 005 means a task worktree from before checkouts were clones is still on disk. Put
@@ -885,30 +851,35 @@ For a defect in the same unit of work:
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py" --graph "$PROJECT_DIR/TASK-GRAPH.md" <ticket>` and fix what it reports.
    Record the gate that bounced it and the branch tip each earlier gate passed. Required fixes hold
    only the gate's blocking findings; its non-blocking notes are routed as in Owner answers, never into the rework.
-   For a review, acceptance-test, or suite bounce, the Required-fixes checklist is the report's
-   `## Required fixes` items copied verbatim under the Rework's `### Required fixes`; for a suite
-   FAIL, only the items of that task's `### <task id>` group, without the group heading. Each
-   `criterion: <n>: <text>` line in a copied item replaces Acceptance criteria item n in place, and
-   each `criterion: new: <text>` line appends a criterion, both tagged `(rework N)`. Every other
-   gate (tech-lead via an owner answer, babysit, owner, rebase) builds the checklist from its
-   findings as above.
-2. Set `rework` (`graph.sh` refuses it until step 1's Rework section, with an unticked Required-fixes item,
-   is appended), bump `reworkCount` (not for the two kinds below), relaunch the implementer on the
-   same branch. The base-behind route (Rebases) only sets the status here and launches nothing: its
-   implementer (or docs agent) runs at the next gate step, `run` step 2 of the same pass when the pass
-   reaches it.
+   Every gate without a report (tech-lead via an owner answer, babysit, owner, rebase) builds the
+   checklist from its findings as above.
+   Then set `rework` (`graph.sh` refuses it until the Rework section, with an unticked Required-fixes
+   item, is appended) and bump `reworkCount` (not for the two kinds below).
+
+   For a review, acceptance-test, or suite bounce, one call does both, the section, the lint, and the
+   row, and is alone in its own Bash call:
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/rework.py" append "$PROJECT_DIR" <id> <report> <gate>`
+   (`<gate>` is review, acceptance-test, or suite; add `--text` for a text-only review bounce, below).
+   Exit 0: it printed `rework <id> <N> <reworkCount>`; go on to step 2's relaunch. Exit 2 (usage,
+   an unparsed report, a flag that disagrees with the report, a `criterion:` past the list): nothing
+   is written; fix the call, or write the section by hand as above. Exit 3 (the report's word is not
+   the gate's bounce word, or it has no Required fixes): nothing is written; the report is not a
+   rework. Exit 4 (lint errors, on stderr): the section is in the ticket and the row is unchanged;
+   fix the ticket as the lint says, then set the row by hand. Its header states the rest.
+2. Relaunch the implementer on the same branch. The base-behind route (Rebases) only sets the status
+   and launches nothing: its implementer (or docs agent) runs at the next gate step, `run` step 2 of
+   the same pass when the pass reaches it.
 3. After the implementer, the rework re-enters at review. The gate that bounced the task runs in full,
    except after a text-only rework.
    Every gate that had already passed the task runs in delta mode: pass it the tip it passed, and it
    checks only the change since then.
 
-A Rework section the pass driver (`run-pass.py`) wrote has a `Source: reports/<file>; passed tips:
-<gate>=<sha>, ...|none; bounced tip: <sha>` line and `### Required fixes` with the report's items, and
-no Findings; the driver already rewrote each changed Acceptance criteria item in place (or appended
-it), tagged `(rework N)`, and left Scope alone. Add no Findings to it, and do not redo its Acceptance
-criteria edits. Its `Source:` line is step 1's record of the gate that bounced the task (the
-heading's gate), the tips earlier gates passed, and the tip it bounced (the delta base after a
-text-only rework). A Rework the manager writes keeps step 1 as it stands.
+A Rework section `rework.py` wrote (through the manager's call or the pass driver) has a `Source:`
+line (format in the script's header) and no Findings; its Acceptance criteria edits are done and Scope
+is untouched. Add no Findings to it, and do not redo its criteria edits. Its `Source:` line is step
+1's record of the gate that bounced the task (the heading's gate), the tips earlier gates passed, and
+the tip it bounced (the delta base after a text-only rework). A Rework the manager writes by hand
+keeps step 1 as it stands.
 
 Two kinds of rework leave `reworkCount` alone; the heading suffix marks them:
 
@@ -943,10 +914,10 @@ Send a task to `needs_spec` instead of rework when any of these hold:
   different gates;
 - the owner changes the design.
 
-Then re-spec it with the findings, on the model Risk and model choice gives (a re-spec that follows an owner answer carries what Owner answers,
+Then re-spec it with the findings, on the model `model.py` prints for `ticket <risk> --respec mechanical|other` (Risk and model choice says which; a re-spec that follows an owner answer carries what Owner answers,
 Affects one ticket, says). Log every ticket launch as `ticket <id>: agent <agent id> (<model>)`. When
-this session launched the ticket agent that last wrote or re-specced this ticket, and the re-spec's
-model (Risk and model choice) is that agent's model, continue it with SendMessage, saying it is a
+this session launched the ticket agent that last wrote or re-specced this ticket, and the model that
+call prints is that agent's model, continue it with SendMessage, saying it is a
 re-spec and giving the findings: it already holds the code and docs it read. Otherwise (another
 model, or no such agent in this session, as in each new drive-loop pass) launch `code-factory:ticket`
 in re-spec mode. Gaps tagged `[owner]` go to the user
@@ -975,34 +946,28 @@ signature changes) makes it `high`
 regardless of what the ticket says. Copy the risk into the graph's `risk` column. Unsure means the
 higher tier.
 
-| agent | low | standard | high |
-|-------|-----|----------|------|
-| implementer | sonnet | sonnet | opus |
-| review | sonnet | opus | opus |
-| tech-lead | sonnet (reduced check) | sonnet | opus |
-| ticket | sonnet (new; re-spec when every finding in the launch is a decided owner answer, a design change, a tech-lead test case, or a spec-gate gap tagged `[mechanical]`), opus (re-spec when the launch holds anything else: an untagged or `[owner]` gap, rework evidence, any other gate finding) | same | same |
+Pass the model in each launch: the one
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/model.py" "$PROJECT_DIR" <agent> <risk> [--text-delta] [--bounce correctness] [--respec mechanical|other]`
+prints (its header is the contract: the agent and tier table, the frontmatter fallback, the flags, and
+the `REPO.md` `models` override). Exit 2 is a bad call, a missing `REPO.md`, or an unreadable `models`: log an `issue:` with
+its stderr line and make no launch for that step. A rework re-evaluates risk against the bounce
+reason: a correctness or invariant bounce takes `--bounce correctness`. The delta review after a
+text-only rework takes `--text-delta`. A ticket re-spec takes `--respec mechanical` when every finding
+in the launch is a decided owner answer, a design change, a tech-lead test case, or a spec-gate gap
+tagged `[mechanical]`, and `--respec other` when it holds anything else (an untagged or `[owner]` gap,
+rework evidence, any other gate finding); a new ticket takes neither.
 
-tech-lead's column is the batch risk: the highest confirmed risk among batch members, base-only
-branches not counted, as `scripts/batch-risk.sh` prints it (Batch gate step 1).
-
-Pass the model in the launch. research (Owner questions) and tech-lead (Batch gate) also take a
-model from you; every other agent uses the model in its own frontmatter. A rework
-re-evaluates risk against the bounce reason: a correctness or invariant bounce on a `sonnet`
-implementation relaunches on `opus`. A delta review after a text-only rework runs on `sonnet` at any
-risk.
-
-`REPO.md` `models` overrides all of this per repo. `review: sonnet` sets every review launch, at
-every risk; `review: {high: opus}` sets only the listed tiers. It wins over the table, the
-frontmatter, the `questionResearch` model, and the rework and delta rules above, for the agents and
-tiers it lists (agent names without the `code-factory:` prefix, `simplify` for the simplify pass). Risk still
-decides which gates run; only the model changes. Log every choice, with `(REPO.md models)` when an
-override set it.
+research (Owner questions) and tech-lead (Batch gate) take their model from those sections; `REPO.md`
+`models` overrides both for the tiers it lists. tech-lead's risk is the batch risk: the highest
+confirmed risk among batch members, base-only branches not counted, as `scripts/batch-risk.sh` prints
+it (Batch gate step 1). Risk still decides which gates run; only the model changes. Log every choice,
+with `(REPO.md models)` when an override set it.
 
 ## Lean
 
 A trailing `lean` on `next`, `run`, or `drive` (so `drive once lean`, and `drive-loop.sh --lean`)
 runs a low-cost pass: it works only on `low` risk tickets, and within them runs only the steps whose
-model, resolved as Risk and model choice says (`REPO.md` `models` included), is `sonnet` or
+model (`model.py`, Risk and model choice) is `sonnet` or
 `haiku`. It never lowers a model to make a step cheap: a step that resolves to `opus` is deferred,
 and its work waits, unchanged, for a pass without `lean`.
 
@@ -1026,10 +991,10 @@ and its work waits, unchanged, for a pass without `lean`.
   so the next pass without `lean` calls the PR again at the same base tip. A non-`low` row that
   reconcile sets to `rework` (a `(rebase)` rework, Rebases) keeps that status and waits for a full
   pass.
-- **Tickets**: backlog intake and the ticket stage run (a new ticket is `sonnet`). A ticket that
-  comes out `standard` or `high` stays `draft` for a full pass. A re-spec on `opus` is deferred.
+- **Tickets**: backlog intake and the ticket stage run, a launch on `opus` deferred as above. A ticket
+  that comes out `standard` or `high` stays `draft` for a full pass.
 - **Gates on a low row**: the lint spec check, implementer, review, suite, babysitter, and rebase run on
-  their usual models; acceptance-test skips `low` risk and simplify runs only on `high`; tech-lead runs on
+  their usual models; acceptance-test runs or skips as `gate-skip.py` prints, and simplify runs only on `high`; tech-lead runs on
   `sonnet`, since a lean batch holds only `low` rows (Batch gate step 4). A rework that would
   relaunch on `opus` (a correctness or invariant bounce) is deferred and the row stays `rework`. A
   `tested` low row whose batch would need a row lean does not take waits.
@@ -1048,10 +1013,7 @@ pipeline has any.
    `MILESTONES.md` has no milestone section (or is missing), there is none: skip every milestone pick
    below.
 2. **Pick the mode**, first match, and say it in one line ("next: M2 -> run"). Start from the
-   script, which applies the rules below through the merge one from the state files (a
-   `needs_spec` row whose latest `reports/<id>-ticket-<n>.md` is newer than its latest
-   `<id>-spec-gate-<n>.md`, a higher `n` on the counter an id's reports share (Files), was
-   re-specced and is gate-eligible):
+   script, which decides the early picks from the state files:
 
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR"
@@ -1059,35 +1021,18 @@ pipeline has any.
 
    In a lean pass, run it with a trailing `lean` (Lean); its `drained` pick ends the pass drained.
    Its `pick:` is the mode unless it is `continue`; then go on from "No active milestone". Never
-   pick from a previous run log or summary, and never override a `pick:` other than `continue`:
+   pick from a previous run log, and never override a `pick:` other than `continue`:
    a pass that drains past a `forced: yes` pick has skipped work, and `drive-loop.sh` reruns it.
    Log `pick: <mode> (next.sh: <why>)`. When `why:` names a stale checkpoint milestone record,
-   delete `checkpoint.json` `milestone` and commit the state. The rules:
-   - `checkpoint.json` `milestone` at a stage `0 criteria` to `4 questions` step: `milestone <id>`,
-     resuming there. It is blocked while every `waiting` board item is open, or, in a drive-loop
-     pass under `designQuestions: chat`, while its stage is before `3 tickets` and its **design**
-     handoff is open: the rules below pick first; with nothing able to move, `pick: wait` (or
-     `merge`, `then: wait`). Take no lock, say the project waits on the owner (naming the items),
-     and stop; in a drive this is the Drained end. A `next` holding its `next` lock for an
-     auto-upgrade runs `lock.sh release` first.
-   - A `reports/*-rca.md` has Status `investigating`, or `waiting` on board items now answered:
-     `debug <id>`.
-   - A `(debug)` item in `BACKLOG.md`: `debug <item>`, for the first one.
-   - `discovery.sh due $FACTORY_DIR` exits 0: `discover` (pipelines/discovery.md). In a
-     drive-loop session (`CODE_FACTORY_DRIVE_PASS=1`) `next.sh` skips this rule, since
-     `drive-loop.sh` runs due scanners at its start; an interactive `next` and a single-session
-     `drive` keep it.
-   - A `(standalone bug)`, `(standalone chore)`, or `(docs)` item in `BACKLOG.md`, a standalone row
-     (`milestone=none`) in a gate-eligible status, or a pending `tested` standalone batch: `run`.
-   - With `autoMerge.maxMergeRisk` set, a `next.sh candidates` row (any milestone) whose PR's
-     latest decline line (Auto-merge, Decline line) can change on a
-     retry: `checks-pending`, `merge-failed`, or `stack`, or `risk`, `gate`, `stale-body`, or
-     `checks-failed` carrying a head that is not the recorded `openPRs.<PR>.headSha`, or whose PR no run log names
-     in a decline or `resolved:` line at all (`unconsidered`: a pass ended before Auto-merge judged
-     it) (`scripts/next.sh` header): `merge` (Mode: `merge`), `forced: no`, `why:` naming each such
-     PR. It comes after the forced `run` picks above and before every other pick the script makes
-     (its header lists them), so ready rows waiting on unmerged PRs never starve the merge that frees them; the script prints a fourth line,
-     `then: <pick>`, the pick the same state gives without this rule. Mode `merge` goes on with it.
+   delete `checkpoint.json` `milestone` and commit the state. `scripts/next.py`'s docstring is the
+   contract for the picks the script decides (milestone record, RCA, `(debug)` item, due discovery,
+   standalone `run`, `merge`). What they ask of the manager:
+   - `pick: wait` (or `merge` with `then: wait`): take no lock, say the project waits on the owner
+     (naming the items), and stop; in a drive this is the Drained end. A `next` holding its `next`
+     lock for an auto-upgrade runs `lock.sh release` first.
+   - `pick: merge` goes on with Mode `merge`.
+
+   When the pick is `continue`, the first match of these decides:
    - No active milestone: take no lock, say so, point the owner at `/code-factory:manage <new slug>` or
      adding a milestone to `MILESTONES.md`, and stop. A `next` that took its `next` lock for an
      auto-upgrade (Load state) runs `lock.sh release` before it stops.
@@ -1097,13 +1042,11 @@ pipeline has any.
      bash "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.sh" trigger "$PROJECT_DIR"
      ```
 
-     It decides both `retro` branches below, including which milestone each checks, from the state
-     files and the state branch's history, never from dates (its header is the contract). Exit 0
-     prints one line: `retro: yes <m> opening <reason>`, `retro: yes <m> closing <reason>`, or
-     `retro: no <reason>`; log it. A non-zero exit (1 undecided, 2 usage) or a denied call stops the
-     pass like "No active milestone" does, with the script's message (or the denied call, Plugin
-     script calls, Denied call) under Needs you; it never falls through to the rules below or to
-     **Next milestone**.
+     It decides both `retro` branches below (its header is the contract). Exit 0 prints one line,
+     `retro: yes <m> opening <reason>`, `retro: yes <m> closing <reason>`, or `retro: no <reason>`;
+     log it. A non-zero exit or a denied call stops the pass like "No active milestone" does, with the
+     script's message (or the denied call, Plugin script calls, Denied call) under Needs you; it never
+     falls through to the rules below or to **Next milestone**.
    - No graph row has `milestone=<id>` and the milestone has a criterion not `done` (or an
      exit-criteria table with no filled row): `retro` when the trigger line is `retro: yes <m>
      opening` (in a drive, after the open-PR pass, Mode: `drive`); otherwise `milestone <id>` from
@@ -1117,9 +1060,8 @@ pipeline has any.
      `MILESTONES.md`, and `BACKLOG.md` has a `(milestone)` item: `milestone M<n+1>` from stage 0,
      where `M<n>` is the active milestone. Stage `0 criteria` appends its section
      (`pipelines/milestone.md`). In a drive this is the table's "starting it" row (Mode: `drive`).
-   - Otherwise: `run` (its reconcile records merges and rebases `in_review` PRs of any milestone behind the base; a
-     declined PR whose decline can change on a retry is retried by the `merge` rule above; the
-     drained report names what waits on a human: open PRs, `ops`/`evidence` criteria, board items). When every criterion of the last
+   - Otherwise: `run` (the drained report names what waits on a human: open PRs, `ops`/`evidence`
+     criteria, board items). When every criterion of the last
      milestone is `done` and no `(milestone)` item is queued, Needs you says no next milestone is
      queued: tag a backlog item `(milestone)`, or let the milestone scanner file one
      (`discovery.autoFile.milestone`).
@@ -1209,15 +1151,13 @@ eligible tasks in parallel:
    (`${CLAUDE_PLUGIN_ROOT}/pipelines/docs.md`) for every `(docs)` item, so their rows reach the spec check
    this pass. Standalone items run before docs items, and ticket agents for items that name the same
    file run one after another; those two pipeline files own the launch order.
-1. the spec check (Gate order) on `draft` and re-specced `needs_spec` tasks.
+1. the spec check (Gate order) on `draft` and re-specced `needs_spec` tasks (latest `ticket` report newer than its latest `spec-gate` report, Files).
 2. implementer on the ready set (one per task, each in its own task checkout).
 3. review on `needs_review`.
 4. acceptance-test on `reviewed`.
-5. Batch gate on any batch of `tested` tasks whose dependencies are each in the batch, `integrated`,
-   or, for an update task, a base-only branch (Batch gate step 1), or on any `tested` task step 1
-   would skip. Launch it as soon as such a batch
-   exists, without waiting for other gates of the pass to return (in a drive pass, with the next
-   foreground group, per the drive pass launch rule in Files); tasks that reach `tested` later form the next batch.
+5. Batch gate on a group's `tested` tasks; `batch.py members` decides which join the batch and
+   which are skipped (Batch gate step 1). Launch it as soon as a group has one, without waiting
+   for other gates of the pass to return (in a drive pass, with the next foreground group, per the drive pass launch rule in Files); tasks that reach `tested` later form the next batch.
 
 Route every return per the gate table. Then report and return to the user.
 
@@ -1228,8 +1168,7 @@ Retries Auto-merge for the open PRs `next.sh` names on `why:`. It runs only when
 Lock name `merge`.
 
 **Log and close**: outside a drive pass (an interactive `next` that picks `merge`), Mode `merge`
-keeps a run log (Run log: resume or create it at its start, with the mode line, `questionBoard`, and
-the live row statuses), runs `checkout.sh clean` (Checkouts) under the lock before step 1, since the
+keeps a run log (Run log: `runlog.py open` at its start), runs `checkout.sh clean` (Checkouts) under the lock before step 1, since the
 base-behind caller creates task checkouts, and never stops for a question (Question board). It is
 the session's mode until the session ends: the `then:` mode of step 4 runs inside it, in the same run
 log and under the same lock (the acquire only updates the lock's mode name), and the session ends
@@ -1278,24 +1217,21 @@ line at that head (filed per Handoffs in a drive pass, as for a final class).
 
 ## Mode: `drive`
 
-Repeat drive passes without returning until a terminal condition. If `babysit` is true, start babysitting (below) for each batch that opens or updates PRs (for a stack whose update push runs Rebases, through the Rebases babysitting step), without blocking on it, except in a pass run with `CODE_FACTORY_DRIVE_PASS=1` (each `drive-loop.sh` pass), where the CI wait runs in the foreground (Mode `babysit`); an interactive or single-session `drive`, and a `drive once` typed in an interactive session, do not set it and wait in the background. `drive once` runs a single pass and returns;
-`drive-loop.sh` runs each pass that way, except a `run` pick under `REPO.md` `passDriver: script`
-outside `--lean`, which the pass driver runs with no manager session (Fresh-session loop).
+Repeat drive passes without returning until a terminal condition. If `babysit` is true, start babysitting (below) for each batch that opens or updates PRs (for a stack whose update push runs Rebases, through the Rebases babysitting step), without blocking on it, except in a pass run with `CODE_FACTORY_DRIVE_PASS=1` (each `drive-loop.sh` pass), where the CI wait runs in the foreground (Mode `babysit`); an interactive or single-session `drive`, and a `drive once` typed in an interactive session, do not set it and wait in the background. `drive once` runs a single pass and returns; `drive-loop.sh` runs each pass that way except a pass-driver `run` pass (Fresh-session loop).
 
 A **drive pass** is `next` step 2's pick, run as that mode with backlog intake once per pass (Backlog
 intake, terminal picks included), unless the pipeline stage the pick
 would run ends the drive: its `drive` column (Pipelines) says `interactive`, `board` while
 `questionBoard` is false, or `chat` while `PROJECT.md` `designQuestions` is `chat` (milestone stages
-`0 criteria` through `2b design questions`; terminal phase **design**, and Needs you names
-`/code-factory:manage <slug> milestone <id>` to run in an interactive session, from a phone through
-Remote Control if the owner wants; its handoff is filed with `blocks=<milestone id>`). That gives:
+`0 criteria` through `2b design questions`; terminal phase **design**; its handoff, filed with `blocks=<milestone id>`, names the command to
+run in an interactive session, Handoffs). That gives:
 
 | pick | stage | drive |
 |------|-------|-------|
 | `run` | standalone ticket, delivery | runs |
 | `merge` | open-PR retry (Mode: `merge`), then its `then:` pick's row | runs |
 | `debug <id>` or `debug <item>` | debug open, pass | runs |
-| `discover` | discover | runs; a `drive-loop.sh` pass never picks it (the loop runs due scanners at its start), while a single-session `drive` and a `drive once` outside the loop still do |
+| `discover` | discover | runs (`next.sh` skips it in a `drive-loop.sh` pass; its header says why) |
 | `milestone <id>` resuming `checkpoint.json` `milestone` | its recorded stage | runs; `designQuestions: chat` at a stage before `3 tickets`: terminal: **design** |
 | `milestone <id>` covering a `code` criterion of a milestone that already has graph rows | `1 design` or `2 plan` | runs; `designQuestions: chat`: terminal: **design** |
 | `milestone <id>` for a milestone with no graph rows and no `checkpoint.json` record (starting it) | `0 criteria` (`board`) | `questionBoard` true: runs; false: terminal: **new milestone**; `designQuestions: chat`: terminal: **design** |
@@ -1303,20 +1239,15 @@ Remote Control if the owner wants; its handoff is filed with `blocks=<milestone 
 | no milestone in `MILESTONES.md` | milestone `project` (`interactive`) | terminal: **no milestone** |
 
 So a drive takes a milestone from its criteria through design, plan, tickets, and questions, then
-through the gates, and stops when the milestone closes: the retro and its proposals stay with the
-owner, because they change the engine and the repo profile. `retro` is terminal only for the
-milestone pipeline: gate-eligible standalone, docs, and debug work still runs while a retro is
+through the gates, and stops when the milestone closes: the retro stays with the owner, because it
+changes the engine and the repo profile. `retro` is terminal only for the milestone pipeline: gate-eligible standalone, docs, and debug work still runs while a retro is
 pending (`next` picks it as `run` or `debug` before `retro`), open PRs are
-reconciled by every `run` and `merge` pick, every open PR by the open-PR pass, a declined PR whose decline can
-change on a retry is retried by a `merge` pick before and after milestone close (each auto-merging
-when `autoMerge.maxMergeRisk` is set), and the next milestone does not start while `retro-gather.sh
-trigger` prints `retro: yes` (it prints `no` once `record` has moved `retro.sha` past every
-integration of the milestone it checks). With `questionBoard` true and `designQuestions` not `chat`, a drive starts the next milestone itself: stage 0 files the
+reconciled by every `run` and `merge` pick, every open PR by the open-PR pass, and the next milestone
+does not start while `retro-gather.sh trigger` prints `retro: yes`. With `questionBoard` true and `designQuestions` not `chat`, a drive starts the next milestone itself: stage 0 files the
 criteria confirmation, the pass drains, and the owner's
 answer resumes it at design. With `questionBoard` false, it stops before a milestone starts. Inside a drive, `milestone` follows the drive
 rules for questions (Question board): it files every question of its stage, records them in
-`milestone.waiting`, and the pass ends instead of returning to the user. A step whose `waiting`
-items are all still open changes nothing, so it drains the pass. Log each pick as
+`milestone.waiting`, and the pass ends instead of returning to the user. Log each pick as
 `pick: <mode> (<why>)`; a terminal pick ends the drive through the Final summary order, whose `ended`
 line carries the terminal phase, and the final summary's Needs you names the mode the owner runs next (`milestone <id>` or `retro`).
 
@@ -1328,14 +1259,16 @@ Terminal conditions:
   prerequisite, or any design ambiguity. In the final summary's Needs you, give the task, findings,
   what was tried, and what the human must decide. Leave the graph accurate.
 - **Drained**: no task is in a gate-eligible status, no batch is pending, and no merge candidate is
-  left for this pass to retry (a firing candidate is work a pass can do: `next` picks `merge`, which
-  retries it before the pass drains). The final summary adds
+  left for this pass to retry (`next` picks `merge` while one fires). The final summary adds
   blocked tasks with reasons and milestone coverage. A drained graph with uncovered milestone
   criteria is not done: say under Needs you which criteria need tickets (`milestone <id>`) or human
   action.
 - **Context cap**: the pass ended at a context cap checkpoint over the cap (Files), with
   `ended <HH:MM> context cap`. It is not a human-stop, unlike a rework cap hit (Cap), and files no
   handoff of its own; other Needs you items of the pass still follow Handoffs.
+- **Usage cap**: the pass ended at an `Agent` denial for plan usage at the loop's usage cap, with
+  `ended <HH:MM> usage cap`. Like context cap, it is not a human-stop and files no handoff of its own;
+  the loop waits for the usage window to reset and resumes.
 
 A pass with no state change and no eligible work is drained. Never loop on an unchanged graph.
 
@@ -1458,134 +1391,57 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
 ### Fresh-session loop
 
 `drive` keeps one session, so its context grows pass by pass. `scripts/drive-loop.sh <PROJECT_DIR>`
-(`--lean` for `drive once lean` passes, Lean)
-instead runs each pass as a new headless `drive once` session (`claude -p`, Sonnet by default), since all
-state lives in files, except under the pass driver below. It stops after a pass that changes none of the graph, the board, BACKLOG.md,
-`discovery.json`, the tickets, the RCAs (`reports/*-rca.md`), the stale-body files
-(`reports/pr-*-stale-body-*.md`), and `checkpoint.json` `milestone`, at a cap of
-20 passes, and logs each pass's session, cost, running cost total, context peak, and headline, then the
-loop total, to `reports/drive-<time>.md`, which opens with a `board:` line (the board's next question id and path when the loop started, or `none`). A pass that changes nothing while `scripts/next.sh`, run before it,
-printed `forced: yes` does not end the loop: it skipped work it could see, so the loop runs it again,
-and stops with exit 1 after a second such pass. When `scripts/next.sh` prints `pick: wait`, or
-`pick: drained` in a `--lean` loop, the loop ends before that pass and starts no session. While a
-merge candidate fires, `next.sh` prints `pick: merge` (`forced: no`) in place of `wait` or `drained`,
-so the loop runs that pass; a retry that declines again with no new line changes nothing, and the
-loop ends after it (Mode: `merge`, Accepted cost). Before its
-first pass the loop runs the due discovery scanners once, in one `/code-factory:manage <slug>
-discover` session under the manager lock and the repo's discovery lock (a flock in the per-user
-state dir shared by every project of the repo); it skips them when another loop of the repo holds
-that lock, and its passes never pick `discover`. That session is not a pass: it logs a
-`discovery:` line, adds its cost to the loop total, and counts toward no pass cap or retry; when it
-does not load the plugin the loop stops with exit 1 and runs no pass. When code-factory is not installed, it loads its own plugin with `--plugin-dir`.
-A pass loads only code-factory and Claude Code's builtin plugins: no MCP servers (claude.ai
-connectors included) and every other enabled plugin disabled; the loop logs an `issue:` line when the
-session's `init` event still lists another plugin (builtins aside) or an MCP server. The loop exports
-its context cap (`CODE_FACTORY_DRIVE_CONTEXT_CAP`, default `400000`, `0` off) and the stream path to
-the pass, which checks them at its Context cap checkpoints. A pass that ended
-there (terminal condition **context cap**) gets a `cap:` line and counts as changed, so the next pass
-resumes it; two such passes in a row that change no state stop the loop with exit 1. A failed pass (CLI error,
-error result, or `/code-factory:manage` not loaded) never counts as unchanged: it is retried once, and
-a second failure, a missing plugin, or a pass whose final result text holds `ERR_PROXY_TUNNEL` (the
-sandbox proxy refused the model API; the stop line names `allow.sh --with-network`) stops the loop
-with exit 1. Only one loop
-runs per project. Each pass, and the discovery session, runs with `CODE_FACTORY_DRIVE_PASS=1`, so the session's `lock.sh release` leaves
-the loop's lock in place. Use it with `questionBoard: true`, so a question waits on the board instead of
-ending the loop. With `driveOnAnswer: true` too, the question bot starts the loop when the owner
-answers, and for each such project when the bot starts. It waits a minute so answers sent together
-share a pass. An answer that arrives while a loop runs queues one more pass, including one that arrives as the loop ends.
-A loop ends before its next pass when an interactive session is waiting for the lock (`acquire --wait`).
+(`--lean` for `drive once lean` passes, Lean) instead runs each pass as a new headless `drive once`
+session, except under the pass driver below. Its header is the contract for everything else it does. Use it with `questionBoard: true`, so a question waits on the board instead of
+ending the loop; with `driveOnAnswer: true` too, the question bot starts it when the owner answers.
 
-**Pass driver** (`REPO.md` `passDriver: script`; the default `session` runs every pass as a `drive
-once` session): a pass of a loop without `--lean` whose `next.sh` pick is `run` runs
-`${CLAUDE_PLUGIN_ROOT}/scripts/run-pass.py` with no manager session. It walks the fast path of the
-gates (spec check, implementer, review, acceptance-test, and a Batch gate of one new row that does not
-stack), each agent its own headless session, and hands everything else to `reports/driver-handoff.md`.
-The loop logs one `agent: <agent> <id> session=<sid> cost=<usd> model=<m>` line per agent session,
-then, unless the driver exits 10, the pass line with `session=driver`; it judges `changed` by its own fingerprint of the state, not
-the driver's output. A driver exit 10 (needs-manager: its prescan found work off the fast path, or it
-wrote the handoff file) starts a `drive once` session in the same pass number, which routes the
-handoff at load (Driver handoff). A driver `reason: usage-limit` result takes the loop's usage-limit
-wait; any other error is a failed pass. Every other pick, every `--lean` pass, and loop-start
-discovery run sessions.
+**Pass driver** (`REPO.md` `passDriver: script`): a pass of a loop without `--lean` whose `next.sh` pick is `run` runs
+`${CLAUDE_PLUGIN_ROOT}/scripts/run-pass.py` with no manager session (its header is the contract). A driver exit 10 (needs-manager)
+starts a `drive once` session in the same pass, which routes the handoff at load (Driver handoff).
 
 Keep every stage a pipeline marks `interactive` (a new project, retro), and, without the
 board, starting a milestone in an interactive session; they need judgment the routing table does
-not cover. A drive runs an open milestone's steps: the designer and planner bring
-their own models, and every owner decision waits on the board. Do not put `model:` on this command to save cost: a model
-switch re-reads the whole conversation with no cache hits. `/loop` reuses one session, so it does not
-help either.
+not cover. Do not put `model:` on this command to save cost: a model
+switch re-reads the whole conversation with no cache hits.
 
 ## Batch gate
 
-1. **Batch**: `tested` tasks whose dependencies are each satisfied (below), either all
-   standalone tasks or all of one milestone (Graph rules).
-   **Sync** first, before anything below decides new, update, or skipped: for every `tested`
-   candidate whose row has an open PR, bottom-up through each stack, run
-   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" <branch>`. It brings the
-   branch onto an `origin/<branch>` that a rebase cascade or a babysitter fix moved: a fast-forward,
-   a reset when the branch tip is the `origin/<branch>` the checkout held before the call fetched (no
-   commit since that fetch, so a rebase `rebase.sh` or the rebase agent pushed is taken as is), a
-   reset when every local-only commit is patch-identical to one on origin, or a rebase of the
-   local-only commits onto it (commits patch-identical to one on origin are dropped). The rebase runs
-   only when the script's replay guard passes: the checkout held an `origin/<branch>` before the call
-   fetched, the branch descends from it, and every local-only commit is above it. Otherwise the call
-   exits 4 with nothing moved, as for a squash-merged lower branch whose individual commits the
-   checkout still holds, or a branch rewritten locally (a rebase) while `origin/<branch>` stayed put;
-   when this call's fetch did not move `origin/<branch>`, the stop's message says so and names both
-   possible causes: a local rewrite, or an earlier call that fetched an origin move and stopped before
-   reconciling. Before each call, take the task's pre-call record, and run the own-commit check
-   right after the call, before the next task's sync, as `references/common.md` Checkouts defines
-   them (the pre-call tip is the pre-sync tip). Everything below decides on
-   the post-sync tips: a task whose tip now equals its PR's recorded head (every local commit
-   dropped as patch-identical to one on origin) is skipped by the skip rule, and a changed tip is recorded as the
-   row's branch tip. After a sync moves a tip only tests re-run (the suite, step 3); no review or
-   acceptance-test re-runs, and a sync that changed the task's own commits is a human-stop instead.
-   A non-zero exit (exit 4 on a replay the guard stopped or a rebase that conflicted, or any other) stops that task only, not the
-   batch: it stays `tested`, leaves the batch, nothing is pushed for it, and the script's message
-   goes under Needs you (filed on the board when `questionBoard` is true). Every candidate that
-   depends on it, directly or through another candidate, is not synced and leaves the batch this
-   pass, staying `tested`.
-   **Own-commit check** additions: besides the generic skips, skip the check when the post-sync tip
-   equals the PR's recorded head. Equal lists keep the task in the batch. A failed check is a
-   human-stop: the task stays `tested`, leaves the batch, nothing is pushed for it, and it goes under
-   Needs you naming the branch and that the sync changed its own commits; its dependents leave the
-   batch as for a stopped sync.
-   A task whose row has no PR joins as
-   **new**. A task whose row has an open PR joins as an **update** when its branch tip
-   (`git -C <task checkout> rev-parse <branch>`) differs from that PR's recorded head (below), and is
-   **skipped** when the two are equal and its dependencies allow it (below).
-   A dependency is satisfied when it is in the batch or `integrated`. For an update task only, it is
-   also satisfied as a **base-only** branch when all of these hold: its row is `in_review` or
-   `awaiting_merge` with an open PR; its branch tip equals that PR's recorded head, filled first
-   when absent (Recorded PR head); and none of its own dependencies is in the batch, so it sits
-   below every batch member and does not move in this run. A new task whose dependency is neither in the batch nor
-   `integrated` stays unbatched, also when that dependency is `in_review` or `awaiting_merge`: it
-   waits until the dependency is `integrated`, and its PR then bases on the base branch. The Graph
-   rule for `spec_ready` to `ready` is unchanged. Any other dependency leaves the task unbatched
-   this pass: another status (`rework`, `in_progress`, `needs_review`, `blocked`, ...), or an
-   `in_review` or `awaiting_merge` row whose tip differs from its recorded head.
-   A base-only branch is not a batch member: it is not simplified, nothing is rebased onto it, it is
-   not suite-tested on its own, not pushed, gets no PR created or edited, is not re-marked new or
-   update, is not recorded as pushed, and is not counted in the batch name `<first id>-<last id>`
-   or the risk list.
-   A task with an open PR and its tip equal to that PR's recorded head is skipped when each of its
-   dependencies is `integrated`, a candidate, or `in_review` or `awaiting_merge` with an open PR
-   whose recorded head equals the dependency's branch tip. A **candidate**, for the skip decision
-   only, is any `tested` task of the same standalone or milestone group, whether it ends up a batch
-   member, skipped, or unbatched. Unlike the base-only rule, the skipped task need not be an update.
-   Batch membership keeps the rule above; the candidate wording does not apply to it.
-   A same-head task with any other dependency stays `tested` and unbatched.
-   Decide skips bottom-up: set a skipped task `in_review` at once, before checking the dependencies
-   of the tasks above it, so they see an `in_review` dependency with an unchanged tip (base-only for
-   an update, the skip rule for a same-head task). Its open PR already has this code: no agent runs
-   and nothing is pushed for it, and its PR and recorded `headSha` stay as they are. It leaves the
-   batch: it is not passed to simplify, suite, or tech-lead, and the status change starts no
-   babysitter. When every `tested` task of the group is skipped, the Batch gate ends after the
-   status changes: no simplify, suite, tech-lead, or auto-merge runs.
-   **Risk**: once the members are settled, run
+1. **Batch**: the `tested` tasks of one group, all standalone tasks (group `none`) or all of one
+   milestone (Graph rules). `scripts/batch.py` decides this step, its header being the contract: the
+   sync order, the recorded-head fill, the own-commit check, and each task's line.
+   **Order**: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/batch.py" order "$PROJECT_DIR" <host>/<repo> <group>`,
+   once per gate, before any sync. It takes each sync's pre-call record (`references/common.md`
+   Checkouts, Own-commit check) and fills absent recorded heads (Recorded PR head); re-read
+   `checkpoint.json` after it.
+   **Sync**: for each `sync <id> <branch> [<dep id>...]` line, bottom-up, run
+   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" <branch>`; it brings the
+   branch onto an `origin/<branch>` a rebase or a babysitter fix moved (its header states the replay
+   guard and exit 4). Skip a line whose dep ids name a task whose sync exited non-zero. Take no
+   pre-call record and run no own-commit check yourself: `members` runs the check. A non-zero exit
+   stops that task only: nothing is pushed for it, and the script's message goes under Needs you
+   (filed on the board when `questionBoard` is true). Record each tip a sync moved as the row's
+   branch tip; after a sync moves a tip only tests re-run (the suite, step 3), no review or
+   acceptance-test.
+   **Members**, after the last sync:
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/batch.py" members "$PROJECT_DIR" <group> [--synced <id>]... [--stopped <id>]...`,
+   with `--synced <id>` for each sync that exited 0 and `--stopped <id>` for each that exited
+   non-zero; a skipped line's id goes in neither. Exit 2 from `order` or `members`, or a denied
+   call, stops the whole gate: one `issue:` line with the script's message, every candidate stays
+   `tested`, nothing is pushed. Act on each line:
+
+   | Line | Action |
+   |------|--------|
+   | `skip <id> #<pr>` | `graph.sh set <id> status=in_review` now: no agent runs, nothing is pushed, its PR and `headSha` stay, and no babysitter starts |
+   | `new`, `update` | a batch member, with the printed base |
+   | `base-only <id> <branch> #<pr>` | a base for tech-lead (step 4), not a member: not simplified, suite-tested on its own, pushed, recorded as pushed, or counted in the batch name or risk list; nothing is rebased onto it and no PR is created or edited |
+   | `leave <id> own-commits` | human-stop: stays `tested`, nothing is pushed, and Needs you names the branch and that the sync changed its own commits |
+   | `leave <id>` any other reason | stays `tested`, out of the batch this pass |
+   | `batch: <first id>-<last id> <id>...` | the batch name and its members, bottom-up; `batch: none` ends the gate after the status changes, with no simplify, suite, tech-lead, or auto-merge |
+
+   **Risk**: after the batch line, run
    `bash "${CLAUDE_PLUGIN_ROOT}/scripts/batch-risk.sh" <branch> <risk> [<branch> <risk> ...]` with
-   every member bottom-up and its confirmed risk (the graph's `risk` column after the Risk and model
-   choice check), and record its output for steps 2 and 4. It prints `risk:`, `tech-lead:`,
+   every member of the `batch:` line bottom-up and its confirmed risk (the graph's `risk` column
+   after the Risk and model choice check), and record its output for steps 2 and 4. It prints `risk:`, `tech-lead:`,
    `simplify:`, and one `member: <branch> <trim|skip>` line per member. Pass its `tech-lead:`,
    `simplify:`, and `member:` lines through unchanged (step 2's skipped-trim rule still applies on
    top of the `member:` lines); make no risk decision of your own beyond the
@@ -1627,9 +1483,9 @@ help either.
    requires one proof line per trimmed member in that report, in the form the header of
    `simplify-proof.sh` defines.
    A non-zero exit from simplify's `checkout.sh fetch` or `git rebase --onto`, in the first run or
-   the relaunch, stops the batch (a step 1 sync that exits non-zero stops only its task and
-   dependents): its tasks stay `tested`, nothing is pushed, and the cause goes under Needs you (filed
-   on the board when `questionBoard` is true). This stop wins over the script's `relaunch`: a stopped
+   the relaunch, stops the batch (a step 1 sync that exits non-zero, or a `leave <id> own-commits`,
+   stops only its task and dependents): its tasks stay `tested`, nothing is pushed, and the cause
+   goes under Needs you (filed on the board when `questionBoard` is true). This stop wins over the script's `relaunch`: a stopped
    batch runs no proof check and no relaunch, but its tips are recorded as below.
    **Proof check**: after each simplify run, the first and the relaunch, record each member's tip as
    it stands as the row's branch tip, on every path below, so each row's branch tip matches its
@@ -1663,7 +1519,7 @@ help either.
    | `verdict: BLOCKER` | `blocked` |
    | `environment: mismatch` | Needs you with the install command from the report's Environment; it does not block the batch |
 4. **Tech-lead**: first **re-check** each update task, bottom-up: take a fresh pre-call record
-   (as in step 1), then run `checkout.sh task "$PROJECT_DIR" <branch>` again. A **move** is an
+   (`references/common.md` Checkouts), then run `checkout.sh task "$PROJECT_DIR" <branch>` again. A **move** is an
    `updated` output line, or a printed tip that differs from the tip the suite ran on for that
    branch. A human-stop here leaves the tasks `tested`, pushes nothing, and puts the cause under
    Needs you.
@@ -1724,9 +1580,9 @@ implementer commits locally, and the rework reaches its open PR only through an 
 string; absent means unknown. Write it each time you learn the PR head moved: after tech-lead pushes
 (new or update), after a babysitter FIXED (the new SHA it reports), and after each rebase of the
 PR's branch (Rebases: each tip `rebase.sh` prints, and each tip the rebase agent reports);
-`merge.sh refresh` (`run` step 0.5) writes it itself. When it is absent for an open PR, fill it once from
-`gh pr view <n> --json headRefOid` before step 1 decides, also for a dependency's PR whose task is
-not itself a batch candidate. Never fill it for a merged PR. The row's `branchTip` cannot stand in for
+`merge.sh refresh` (`run` step 0.5) writes it itself. When it is absent for an open PR, it is filled once from
+`gh pr view <n> --json headRefOid`: by `batch.py order` before step 1 decides (its header lists the
+PRs), and by babysit before its first CI wait. Never fill it for a merged PR. The row's `branchTip` cannot stand in for
 it: simplify's new tips are recorded there before any push. Babysit's expected head SHA is this value.
 
 **Stale PR body**: when tech-lead's `pr.sh body` cannot rewrite a PR body, it saves the body or

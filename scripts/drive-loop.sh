@@ -16,6 +16,9 @@
 #      CODE_FACTORY_DRIVE_CONTEXT_CAP (default 400000 tokens; 0 turns the cap off; any other value
 #      below 100000, or a value that is not a decimal integer of at most 18 significant digits,
 #      exits 2 before any lock is taken),
+#      CODE_FACTORY_DRIVE_USAGE_CAP (default 0.9: the share of a plan usage window a drive may reach;
+#      off or 0 turns it off; any other value that usage-cap.py rejects exits 2 before any lock is
+#      taken; see Usage cap below),
 #      CLAUDE_BIN (default claude). Each pass is logged to <PROJECT_DIR>/reports/drive-<time>.md
 #      (<time> is YYYYMMDD-HHMMSS, plus _NN when that name is taken) with its cost, the running total of pass costs (USD, 4 decimal places at most), and
 #      `context=<peak|->`, the largest top-level context (input plus cache tokens) in its stream; the
@@ -23,9 +26,13 @@
 #      board's `next:` id when the loop started), or `HH:MM board: none` when the board has no such line.
 # Every session starts in run_claude, without the loop's lock descriptor: with --plugin-dir when
 # code-factory is not an installed plugin, --strict-mcp-config with an empty --mcp-config, every
-# other enabled plugin disabled and the agent-cap-guard.sh and agent-foreground-guard.sh PreToolUse
-# hooks registered for the Agent tool, all through one --settings value, and env CODE_FACTORY_DRIVE_PASS=1, CODE_FACTORY_DRIVE_STREAM (the stream file),
-# CODE_FACTORY_DRIVE_CONTEXT_CAP (the cap, 0 when off), and ENABLE_CLAUDEAI_MCP_SERVERS=false. A
+# other enabled plugin disabled and the agent-cap-guard.sh, agent-foreground-guard.sh, and
+# agent-phase.sh PreToolUse hooks registered for the Agent tool, all through one --settings value, and
+# env CODE_FACTORY_DRIVE_PASS=1, CODE_FACTORY_DRIVE_STREAM (the stream file),
+# CODE_FACTORY_DRIVE_CONTEXT_CAP (the cap, 0 when off), CODE_FACTORY_DRIVE_USAGE_CAP (the usage cap,
+# `off` when off), CODE_FACTORY_DRIVE_PROJECT (the project dir), CODE_FACTORY_DRIVE_PHASE (`drive-loop
+# pass <n> of <max>`, or `drive-loop discovery`: agent-phase.sh's phase prefix), and
+# ENABLE_CLAUDEAI_MCP_SERVERS=false. A
 # session whose init event still lists a plugin other than code-factory and builtins, or an MCP
 # server, gets an `issue:` line. Before each session the loop removes the cap marker <stream>.cap
 # (a path there that is not a regular file is left alone, logged as an `issue:`, and not read).
@@ -95,6 +102,18 @@
 # do not apply to it. Exit 0 is an ok pass; exit 1 with `reason: usage-limit` takes the usage-limit
 # wait, its reset the `limit:` epoch when that is in the future, else an hour from now; any other
 # exit is a failed pass.
+# Usage cap: no pass starts while a plan usage window is at or over the cap. After next.sh's pick and
+# before the pass, the loop runs usage-cap.py on the latest usage reading: the last session's stream,
+# or, when that holds no current reading (a driver pass, a loop start, a window that has reset since),
+# the usage probe's. The probe is one `claude -p` turn on haiku (--max-turns 1, the sessions' MCP and
+# plugin flags, no hook, stream-json into <state>/drive-<key>.usage); its cost is in the loop total,
+# and it is not a pass. It runs at most once between two sessions or waits. An over reading logs
+# `usage cap before pass <n>: <window> at <pct>% of <cap>%; paused until HH:MM`, sleeps until two
+# minutes after the window's reset (at most CODE_FACTORY_DRIVE_LIMIT_WAIT), then probes again and
+# redoes the pick. A fourth over reading in a row with no pass between logs `stopped: usage cap before
+# pass <n>: <window> at <pct>% of <cap>% after 3 waits` and exits 1. In a pass, agent-cap-guard.sh denies new units of work at the cap; an ok
+# pass whose stream ends at or over the cap counts as changed, so the next pass resumes it after the
+# wait. The cap leaves the 100% usage-limit handling below as it is.
 set -euo pipefail
 
 from_answer=false
@@ -131,6 +150,12 @@ else
 fi
 cap_shown=$cap
 (( cap == 0 )) && cap_shown=off
+usage_cap=${CODE_FACTORY_DRIVE_USAGE_CAP:-0.9}
+if ! usage_out=$(python3 "$plugin_root/scripts/usage-cap.py" /dev/null "$usage_cap" 2>/dev/null); then
+  echo "drive-loop.sh: CODE_FACTORY_DRIVE_USAGE_CAP must be off, 0, or a fraction in (0, 1]: $usage_cap" >&2
+  exit 2
+fi
+[[ $usage_out == off ]] && usage_cap=off
 
 state=${XDG_STATE_HOME:-$HOME/.local/state}/code-factory
 mkdir -p "$state"
@@ -139,6 +164,10 @@ lock=$state/drive-$key.lock
 rerun=$state/drive-$key.rerun   # set by a --from-answer start that found the loop running
 stream=$state/drive-$key.out    # the current pass's stream-json output
 marker=$stream.cap              # written by pass-context.sh check when the session reached the cap
+probe=$state/drive-$key.usage   # the usage probe's stream-json output
+usage_src=$stream               # the latest usage reading: the last session's stream, or the probe's
+pass_phase="drive-loop"         # agent-phase.sh's prefix for the next session
+usage_waits=0                   # Usage cap waits in a row with no session between
 
 leave_request() {
   local request=$state/drive-$key.request tmp=""
@@ -254,7 +283,7 @@ session_settings=$(python3 -c '
 import json, shlex, sys
 settings = json.loads(sys.argv[1] or "{}")
 guards = ["bash " + shlex.quote(sys.argv[2] + "/scripts/" + name)
-          for name in ("agent-cap-guard.sh", "agent-foreground-guard.sh")]
+          for name in ("agent-cap-guard.sh", "agent-foreground-guard.sh", "agent-phase.sh")]
 settings["hooks"] = {"PreToolUse": [{"matcher": "Agent",
                                      "hooks": [{"type": "command", "command": g} for g in guards]}]}
 print(json.dumps(settings))
@@ -275,8 +304,11 @@ run_claude() {
     rm -f "$marker"
   fi
   rc=0
+  usage_src=$stream
+  usage_waits=0
   CODE_FACTORY_DRIVE_PASS=1 CODE_FACTORY_DRIVE_STREAM="$stream" CODE_FACTORY_DRIVE_CONTEXT_CAP="$cap" \
-    ENABLE_CLAUDEAI_MCP_SERVERS=false \
+    CODE_FACTORY_DRIVE_USAGE_CAP="$usage_cap" CODE_FACTORY_DRIVE_PROJECT="$project" \
+    CODE_FACTORY_DRIVE_PHASE="$pass_phase" ENABLE_CLAUDEAI_MCP_SERVERS=false \
     "$claude" -p "$1" --model "$model" "${plugin_args[@]}" "${mcp_args[@]}" --settings "$session_settings" \
     --output-format stream-json --verbose 9>&- > "$stream" 2>&1 || rc=$?
 }
@@ -284,6 +316,8 @@ run_claude() {
 # Runs the pass driver, its output in $stream, and sets rc.
 run_driver() {
   rc=0
+  usage_src=$stream
+  usage_waits=0
   CODE_FACTORY_DRIVE_PASS=1 ENABLE_CLAUDEAI_MCP_SERVERS=false CODE_FACTORY_DRIVE_CLAUDE_ARGS="$driver_args" \
     python3 "$plugin_root/scripts/run-pass.py" "$project" 9>&- > "$stream" 2>&1 || rc=$?
 }
@@ -483,6 +517,50 @@ limit_reset() {
   echo "$t"
 }
 
+# Runs the usage probe (Usage cap, above) and adds its cost to the total.
+probe_usage() {
+  local probe_cost
+  ENABLE_CLAUDEAI_MCP_SERVERS=false "$claude" -p "Reply with the single word ok." --model haiku \
+    --max-turns 1 "${mcp_args[@]}" "${settings_args[@]}" --output-format stream-json --verbose \
+    9>&- > "$probe" 2>&1 || true
+  usage_src=$probe
+  read -r _ probe_cost _ < <(summarize "$probe" 0)
+  read -r total shown < <(add_cost "$total" "$probe_cost")
+}
+
+# The Usage cap check before pass $n. Returns 0 to run the pass, 2 after waiting out a window (redo
+# the pick), and 1 after logging a stop line (sets status).
+usage_gate() {
+  local out window pct reset cap_pct wait_s resume
+  [[ $usage_cap == off ]] && return 0
+  if [[ -z $usage_src ]]; then
+    probe_usage
+  fi
+  out=$(python3 "$plugin_root/scripts/usage-cap.py" "$usage_src" "$usage_cap" 2>/dev/null) || true
+  if [[ $out == "ok -" && $usage_src != "$probe" ]]; then
+    probe_usage
+    out=$(python3 "$plugin_root/scripts/usage-cap.py" "$usage_src" "$usage_cap" 2>/dev/null) || true
+  fi
+  [[ $out == over\ * ]] || return 0
+  read -r _ window pct reset cap_pct <<< "$out"
+  if (( usage_waits >= 3 )); then
+    printf '%s stopped: usage cap before pass %d: %s at %s%% of %s%% after 3 waits\n' \
+      "$(date +%H:%M)" "$n" "$window" "$pct" "$cap_pct" >> "$log"
+    status=1
+    return 1
+  fi
+  usage_waits=$((usage_waits + 1))
+  wait_s=$(( reset - $(date +%s) + 120 ))
+  (( wait_s <= limit_cap )) || wait_s=$limit_cap
+  resume=$(date -d "@$(( $(date +%s) + wait_s ))" +%H:%M)
+  printf '%s usage cap before pass %d: %s at %s%% of %s%%; paused until %s\n' \
+    "$(date +%H:%M)" "$n" "$window" "$pct" "$cap_pct" "$resume" >> "$log"
+  phase "drive-loop paused at the usage cap until $resume"
+  sleep "$wait_s"
+  usage_src=""   # the reading is stale after the wait: probe again
+  return 2
+}
+
 status=0
 total=0
 shown=0
@@ -519,6 +597,7 @@ discover_at_start() {
       mapfile -t scanners <<< "$due"
       joined=$(IFS=,; echo "${scanners[*]}")
       phase "drive-loop discovery ${scanners[*]}"
+      pass_phase="drive-loop discovery"
       run_claude "/code-factory:manage $slug discover" 8>&-
       { read -r result cost peak line; IFS= read -r extras || extras=""; } < <(summarize "$stream" "$rc")
       read -r total shown < <(add_cost "$total" "$cost")
@@ -572,7 +651,15 @@ fi
       "$(sed -n 's/^why: //p' <<< "$pick")" >> "$log"
     break
   fi
+  gate=0
+  usage_gate || gate=$?
+  (( gate == 1 )) && break
+  if (( gate == 2 )); then
+    n=$((n - 1))
+    continue
+  fi
   phase "drive-loop pass $n of $max starting"
+  pass_phase="drive-loop pass $n of $max"
   driven=""
   if [[ $pass_driver == script && -z $lean && $pick_line == run ]]; then
     run_driver
@@ -611,6 +698,11 @@ fi
       hit=yes
       [[ $result == ok ]] && changed=yes
     fi
+  fi
+  # A pass the usage cap ended early is resumed after the Usage cap wait, never counted unchanged.
+  if [[ $usage_cap != off && $result == ok ]] &&
+    [[ $(python3 "$plugin_root/scripts/usage-cap.py" "$stream" "$usage_cap" 2>/dev/null) == over\ * ]]; then
+    changed=yes
   fi
   printf '%s pass %d: %s changed=%s total=%s %s\n' "$(date +%H:%M)" "$n" "$result" "$changed" "$shown" "$line" >> "$log"
   if [[ -n $hit ]]; then

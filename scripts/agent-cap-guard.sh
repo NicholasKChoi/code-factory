@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # A Claude Code PreToolUse hook command for the `Agent` tool: denies the launch of an agent that starts
-# a new unit of work once the drive-loop pass's context is over its cap. drive-loop.sh registers it
+# a new unit of work once the drive-loop pass's plan usage is at its usage cap or its context is over
+# its context cap. drive-loop.sh registers it
 # for every pass session, so an over-cap launch of an agent it denies (below) does not rest on the
 # manager remembering the Context cap checkpoints.
 # Usage: agent-cap-guard.sh   (the hook JSON on stdin)
@@ -17,13 +18,18 @@
 #   after the RCA Status is `confirmed`, and a pass ended there strands that RCA, so ticket rests on
 #   the manager's `check ticket-stage`), the `batch-gate` and `babysit` first launches (suite,
 #   tech-lead, babysitter), and anything a skill launches.
-# The measurement is `pass-context.sh check gate`, with this process's env (CODE_FACTORY_DRIVE_STREAM,
-#   CODE_FACTORY_DRIVE_CONTEXT_CAP); its over result also writes the stream's `.cap` marker.
-# Stdout: on over, one JSON line, a PreToolUse decision with permissionDecision deny whose reason
-#   tells the manager to launch nothing more, log `cap: context <tokens> of <cap>`, and end with the
-#   terminal condition context cap. Otherwise nothing.
-# Exit: always 0. Anything but an over result (ok, off, a pass-context.sh error, unparseable stdin, a
-#   missing field) allows the launch, so a broken hook never blocks a pass.
+# Usage first: `usage-cap.py <CODE_FACTORY_DRIVE_STREAM>` (its cap from CODE_FACTORY_DRIVE_USAGE_CAP,
+#   default 0.9; skipped when the stream env is empty). Its over result denies with a reason that tells
+#   the manager to launch nothing more, log `usage: <window> <pct>% of <cap>%`, and end with the
+#   terminal condition usage cap; drive-loop.sh then waits for the window's reset before the next pass.
+# Then context: `pass-context.sh check gate`, with this process's env (CODE_FACTORY_DRIVE_STREAM,
+#   CODE_FACTORY_DRIVE_CONTEXT_CAP); its over result also writes the stream's `.cap` marker, and denies
+#   with a reason that tells the manager to launch nothing more, log `cap: context <tokens> of <cap>`,
+#   and end with the terminal condition context cap.
+# Stdout: on a denial, one JSON line, a PreToolUse decision with permissionDecision deny and the reason
+#   above. Otherwise nothing.
+# Exit: always 0. Anything but an over result (ok, off, a usage-cap.py or pass-context.sh error,
+#   unparseable stdin, a missing field) allows the launch, so a broken hook never blocks a pass.
 set -uo pipefail
 
 here=$(dirname "${BASH_SOURCE[0]}")
@@ -43,18 +49,25 @@ case $agent in
   *) exit 0 ;;
 esac
 
+deny() {
+  python3 -c '
+import json, sys
+print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                         "permissionDecisionReason": sys.argv[1]}}))
+' "$1"
+  exit 0
+}
+
+if [[ -n ${CODE_FACTORY_DRIVE_STREAM:-} ]]; then
+  usage=$(python3 "$here/usage-cap.py" "$CODE_FACTORY_DRIVE_STREAM" 2>/dev/null)
+  if [[ $? == 1 && $usage == over\ * ]]; then
+    read -r _ window pct _ cap_pct <<< "$usage"
+    deny "Plan usage is at ${pct}% of the ${window} window, at or over the drive's usage cap of ${cap_pct}%. Launch nothing more: log \`usage: ${window} ${pct}% of ${cap_pct}%\`, then end through the Final summary with the terminal condition usage cap, every row keeping its current status for the next pass to resume after the window resets."
+  fi
+fi
+
 out=$(bash "$here/pass-context.sh" check gate 2>/dev/null) && exit 0
 [[ $out == over\ * ]] || exit 0
 read -r _ tokens cap <<< "$out"
+deny "The pass context is $tokens tokens, over the cap of $cap. Launch nothing more: log \`cap: context $tokens of $cap\`, then end through the Final summary with the terminal condition context cap, every row keeping its current status for the next pass to resume."
 
-python3 -c '
-import json, sys
-tokens, cap = sys.argv[1:3]
-reason = ("The pass context is %s tokens, over the cap of %s. Launch nothing more: log `cap: context "
-          "%s of %s`, then end through the Final summary with the terminal condition context cap, "
-          "every row keeping its current status for the next pass to resume."
-          % (tokens, cap, tokens, cap))
-print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-                                         "permissionDecisionReason": reason}}))
-' "$tokens" "$cap"
-exit 0

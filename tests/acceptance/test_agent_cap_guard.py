@@ -1,6 +1,7 @@
 import json
 import os
 import subprocess
+import time
 import unittest
 
 from fixture import PLUGIN_ROOT, ScratchCase
@@ -32,8 +33,10 @@ class GuardCase(ScratchCase):
         with open(path + ".cap") as f:
             return f.read()
 
-    def guard(self, stdin, stream=None, cap=CAP):
+    def guard(self, stdin, stream=None, cap=CAP, usage_cap=None):
         env = {}
+        if usage_cap is not None:
+            env["CODE_FACTORY_DRIVE_USAGE_CAP"] = usage_cap
         if stream is not None:
             env["CODE_FACTORY_DRIVE_STREAM"] = stream
         if cap is not None:
@@ -85,6 +88,35 @@ class DecisionTest(GuardCase):
     def test_sub_agent_events_do_not_count(self):
         path = self.stream(top(50000), sub_agent(300000))
         self.assert_allowed(self.guard(payload("implementer"), path))
+
+
+def usage(utilization):
+    return json.dumps({"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {
+        "five_hour": {"utilization": utilization, "resetsAt": int(time.time()) + 3600}}}})
+
+
+class UsageTest(GuardCase):
+    def test_start_of_unit_agents_are_denied_at_the_usage_cap(self):
+        path = self.stream(top(50000), usage(0.92))
+        for agent in START_OF_UNIT:
+            with self.subTest(agent):
+                reason = self.assert_denied(self.guard(payload(agent), path))
+                self.assertIn("usage cap", reason)
+                self.assertIn("usage: five_hour 92% of 90%", reason)
+        self.assertEqual(self.marker(path), OLD_MARKER)
+
+    def test_other_agents_are_allowed_at_the_usage_cap(self):
+        path = self.stream(usage(0.99))
+        for agent in ALWAYS_ALLOWED:
+            with self.subTest(agent):
+                self.assert_allowed(self.guard(payload(agent), path))
+
+    def test_below_the_cap_or_off_is_allowed(self):
+        rows = {"below": (0.89, None), "cap raised": (0.92, "0.95"), "off": (1, "off"), "bad cap": (1, "x")}
+        for name, (utilization, cap) in rows.items():
+            with self.subTest(name):
+                self.assert_allowed(self.guard(payload("implementer"), self.stream(usage(utilization)),
+                                               usage_cap=cap))
 
 
 class FailOpenTest(GuardCase):

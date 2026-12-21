@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import sys
+import types
 import unittest
 from unittest import mock
 
@@ -218,6 +219,7 @@ class RunPassCase(ScratchCase):
         path = os.path.join(self.s.factory, "REPO.md")
         text = self.read(path)
         text = re.sub(r"(?m)^pushState:.*$", f"pushState: {push}", text)
+        text = re.sub(r"(?m)^acceptanceHarness:.*$", 'acceptanceHarness: "tests/acceptance/test_<name>.py"', text)
         if models is not None:
             text = re.sub(r"(?m)^models:.*$", models, text)
         text = re.sub(r"(?m)^repo:.*$", "repo: owner/name" + extra, text)
@@ -356,6 +358,21 @@ class PrescanTest(RunPassCase):
     def test_backlog_tagged_standalone(self):
         self.write(os.path.join(self.s.factory, "BACKLOG.md"), "- (standalone bug) broken (milestone)\n")
         self.assert_refused("backlog")
+
+    def test_backlog_milestone_tag_later_in_the_first_line_passes(self):
+        self.write(os.path.join(self.s.factory, "BACKLOG.md"), "- later idea (milestone)\n- (milestone) tidy (docs)\n")
+        self.commit_state()
+        self.run_driver()
+        self.assertIn("pick: run (driver)", self.err)
+
+    def test_backlog_milestone_tag_off_the_first_line_or_right_of_another_tag_refuses(self):
+        for name, text in (
+            ("continuation line only", "- idea\n  (milestone) continued\n"),
+            ("another tag left of milestone", "- (docs) tidy (milestone)\n"),
+        ):
+            with self.subTest(name):
+                self.write(os.path.join(self.s.factory, "BACKLOG.md"), text)
+                self.assert_refused("backlog")
 
     def test_base_moved(self):
         self.s.commit(self.s.code, "new.txt", "x\n", "moved")
@@ -624,11 +641,49 @@ class ReviewStageTest(RunPassCase):
         self.reply("review", APPROVE)
         self.run_driver()
         self.assertEqual(self.calls("acceptance-test"), [])
-        self.assertIn("acceptance-test ENG-1: skipped (low risk)", self.err)
-        self.assertIn("acceptance-test ENG-2: skipped (Chore)", self.err)
+        self.assertIn("acceptance-test ENG-1: skipped (low)", self.err)
+        self.assertIn("acceptance-test ENG-2: skipped (chore)", self.err)
         self.assertEqual(self.calls("review", "ENG-1")[0]["model"], "sonnet")
         for rid in ("ENG-1", "ENG-2"):
             self.assertEqual(self.get(rid)["status"], "tested")
+
+    def reviewed_with(self, rid, path, **kw):
+        br = f"eng-{rid.split('-')[1]}-add-widget"
+        self.s.run("scripts/checkout.sh", "task", self.s.project, br, "origin/main", check=True)
+        tip = self.s.commit(os.path.join(self.s.factory, "worktrees", br), path, "x\n", "change " + path)
+        self.row(rid, status="reviewed", branch=br, branchTip=tip, **kw)
+
+    def test_skip_list_reasons(self):
+        self.reviewed_with("ENG-1", "tests/acceptance/test_widget.py", risk="low")
+        self.reviewed_with("ENG-2", "docs/widget.md")
+        self.reviewed_with("ENG-3", "src/widget_test.go")
+        self.reviewed_with("ENG-4", "src/widget.py", risk="low")
+        self.reply("acceptance-test", PASS)
+        self.run_driver()
+        self.assertEqual([c["id"] for c in self.calls("acceptance-test")], ["ENG-1"])
+        self.assertIn("acceptance-test ENG-2: skipped (docs-only)", self.err)
+        self.assertIn("acceptance-test ENG-3: skipped (unit-tests-only)", self.err)
+        self.assertIn("acceptance-test ENG-4: skipped (low)", self.err)
+        for rid in ("ENG-1", "ENG-2", "ENG-3", "ENG-4"):
+            self.assertEqual(self.get(rid)["status"], "tested")
+
+    def test_no_harness_skips_a_high_risk_task(self):
+        path = os.path.join(self.s.factory, "REPO.md")
+        self.write(path, re.sub(r"(?m)^acceptanceHarness:.*$", 'acceptanceHarness: ""', self.read(path)))
+        self.reviewed_with("ENG-1", "src/widget.py", risk="high")
+        self.run_driver()
+        self.assertEqual(self.calls("acceptance-test"), [])
+        self.assertIn("acceptance-test ENG-1: skipped (no-harness)", self.err)
+        self.assertEqual(self.get("ENG-1")["status"], "tested")
+
+    def test_skip_check_error_logs_an_issue_and_launches(self):
+        self.built_row(status="reviewed", risk="low")
+        self.s.run("scripts/graph.sh", os.path.join(self.s.project, "TASK-GRAPH.md"), "set", "ENG-7",
+                   "branchTip=" + "0" * 40, check=True)
+        self.reply("acceptance-test", PASS)
+        self.run_driver()
+        self.assertRegex(self.err, r"(?m) issue: acceptance-test ENG-7: skip check failed, launching: .*branchTip")
+        self.assertEqual(len(self.calls("acceptance-test", "ENG-7")), 1)
 
     def test_reviewed_row_gets_acceptance_only(self):
         self.built_row(status="reviewed")
@@ -823,6 +878,29 @@ class FakePluginCase(RunPassCase):
         self.assertRegex(self.handoff()[0], r"^h1 ENG-7 error review \S+ REQUEST_CHANGES ticket-lint")
         self.assertEqual(p.returncode, 10)
         self.assertTrue(self.state_clean())
+
+    def test_bounce_sets_row_once(self):
+        calls = os.path.join(self.s.root, "graph-calls")
+        script = self.fake_plugin("graph.sh", f'#!/usr/bin/env bash\necho "$*" >> {calls}\nexec bash REAL "$@"\n')
+        self.built_row(reworkCount="0")
+        self.reply("review", request_changes(["- [ ] a.py:1 - fix"]))
+        p = self.run_driver(script=script)
+        self.assertEqual(p.returncode, 0, self.out + self.err)
+        sets = [ln for ln in self.read(calls).splitlines() if " set ENG-7 " in ln]
+        self.assertEqual([ln.split(" set ", 1)[1] for ln in sets], ["ENG-7 status=rework reworkCount=1"])
+        log = self.read(os.path.join(self.s.project, "reports", self.run_logs()[0])).splitlines()
+        self.assertEqual(len([ln for ln in log if " set ENG-7 rework" in ln]), 1)
+
+    def test_no_required_fixes_hands_off_before_the_cap(self):
+        mod = load_module()
+        d = mod.Pass(self.s.project)
+        d.cfg = {"reworkCap": 3, "respecThreshold": 9}
+        rel = self.row(reworkCount="3")
+        ln = {"id": "ENG-7", "row": {"reworkCount": "3", "ticket": rel},
+              "report": os.path.join(self.s.project, "reports", "r.md")}
+        d.bounce(ln, types.SimpleNamespace(fixes=[], word="REQUEST_CHANGES", keys={}), "review")
+        self.assertEqual(d.handoff, [["ENG-7", "return", "review", "reports/r.md", "REQUEST_CHANGES",
+                                      "no Required fixes"]])
 
     def respec_written(self, risk="standard", **ticket):
         self.row(status="draft")

@@ -51,6 +51,7 @@ YIELD = "10:09 stopped before pass 3: an interactive session is waiting for the 
 WAIT = "10:09 pass 2 not run: next.sh pick wait (every ticket waits on an answer)"
 DRAINED = "10:09 pass 2 not run: next.sh pick drained (nothing low risk left)"
 PAUSE = "10:05 pass 1 hit the usage limit; paused until 12:30"
+CAP_PAUSE = "10:05 usage cap before pass 2: five_hour at 93% of 90%; paused until 12:30"
 ENDED = ["10:10 total cost: 1.92", "10:10 ended"]
 
 
@@ -162,6 +163,7 @@ class ClassifyTest(DriveEndCase):
             ("empty log body", [*ENDED], "none", "-"),
             ("wait with no reason", ["10:09 pass 2 not run: next.sh pick wait ()", *ENDED], "wait", "-"),
             ("pause in the loop's own shape", [PASS_NO, PAUSE], "pause", PAUSE[6:]),
+            ("usage cap pause", [PASS_NO, CAP_PAUSE], "pause", CAP_PAUSE[6:]),
             ("pause then passes", [PASS_YES, PAUSE, "10:30 pass 1: ok changed=yes total=0.2 s"], "pause",
              PAUSE[6:]),
         ]
@@ -203,9 +205,9 @@ class ClassifyTest(DriveEndCase):
     def test_counts_and_cost(self):
         lines = [PASS_YES, "10:02 pass 2 hit the usage limit; paused until 11:00", WAIT,
                  "10:03 pass 3: ok changed=yes total=0.2 s", "10:04 pass 3 hit the usage limit; paused until 11:30",
-                 "10:05 total cost: 0.5", "10:06 total cost: 0.75"]
+                 CAP_PAUSE, "10:05 total cost: 0.5", "10:06 total cost: 0.75"]
         got = self.fields(self.log(lines))
-        self.assertEqual((got["passes"], got["pauses"], got["cost"]), ("2", "2", "0.75"))
+        self.assertEqual((got["passes"], got["pauses"], got["cost"]), ("2", "3", "0.75"))
         self.assertEqual(self.fields(self.log([PASS_YES]))["cost"], "-")
 
 

@@ -29,10 +29,8 @@ Config: REPO.md (FACTORY_DIR) host, repo, baseBranch, pushState, worktreeRoot, m
 (default 2), babysit, and autoMerge's two-space-indented maxMergeRisk (empty or absent is unset;
 autoMerge.requiredChecks is read by ci-wait.sh through required-checks.sh, not here); PROJECT.md reworkCap, respecThreshold, branchPrefix, questionBoard. Each is a column-0
 `key: value` line of the frontmatter (the whole file when it has none); text from ` #` on is dropped;
-one pair of surrounding quotes is stripped. `models` is a flow map `{}` / `{agent: model | {tier:
-model, ...}, ...}` (one nesting level, tier low|standard|high), or `models:` then lines indented two
-spaces `agent: model` / `agent: {tier: model, ...}` up to the next column-0 line (comment-only and blank
-lines skipped). Any other form: exit 10 `reason: config models`. A missing or malformed field the
+one pair of surrounding quotes is stripped. `models` is parsed by model.py (its header gives the
+forms); any other form: exit 10 `reason: config models`. A missing or malformed field the
 driver needs: exit 10 `reason: config <field>` (host and repo are needed only for a gh call;
 branchPrefix only to name a branch, and a missing one is an `error` handoff item for that row). Every
 gh call takes `--repo <host>/<repo>`.
@@ -60,18 +58,20 @@ timeout`). An error result, a missing report, or an unparsed one reruns once (te
 failure is an `error` handoff item. A `result` text matching drive-loop's usage-limit message stops new launches;
 rows planned and not started get `state` items (why `usage-limit`); exit 1, `reason: usage-limit`.
 
-Models (row risk): implementer/docs low,standard sonnet, high opus, opus for a rework whose latest
-Rework heading is not `(..., text)`; review low sonnet else opus, sonnet for the delta review after a
-text-only rework; spec-gate and acceptance-test their frontmatter model; ticket sonnet only for a
-re-spec from spec-gate NEEDS_SPEC whose every gap is mechanical, else opus; suite its frontmatter
-model; tech-lead batch-risk.sh's `tech-lead:` line. REPO.md models wins after.
+Models (row risk): model.py's choose (its header is the contract). A rework whose latest Rework
+heading is not `(..., text)` is a correctness bounce; review after a text-only rework is the delta
+review; the ticket agent runs only for a re-spec, mechanical when it comes from spec-gate NEEDS_SPEC
+and every gap is mechanical; tech-lead takes batch-risk.sh's `tech-lead:` line as its table model.
 
 Stages: 1 spec check on draft and needs_spec rows (low: ticket-lint --spec; else spec-gate, NEEDS_SPEC
 re-specs via the ticket agent unless a gap is [owner]); pass -> rework (row has a branch) or
 spec_ready, then ready when every dependsOn is integrated; other spec_ready rows are promoted the
 same way. 2 implementer on ready and rework rows (chore budget, derived branch, checkout.sh task,
 in_progress, needs_review with a tip cat-file finds). 3 review on needs_review and acceptance-test on
-reviewed rows; APPROVE -> reviewed -> acceptance-test (skipped for low risk and Chores) -> tested;
+reviewed rows; APPROVE -> reviewed -> acceptance-test -> tested. Before each acceptance-test launch,
+gate-skip.py's decide on the task checkout, the row's branchTip, and origin/<baseBranch> (its header
+gives the rules): skip logs `acceptance-test <id>: skipped (<reason>)` and sets tested; an error logs an
+`issue:` line and launches;
 REQUEST_CHANGES / IMPL_DEFECT -> driver-written Rework (below) then rework; NEEDS_SPEC / SPEC_GAP ->
 needs_spec and a re-spec on opus. 4 Batch gate, fast path only: exactly one live `tested` row, with an
 empty pr, every dependsOn integrated, and `batch-risk.sh <branch> <risk>` exiting 0 with `simplify:
@@ -95,18 +95,16 @@ no babysitter; any other exit is a `ci` item (agent babysitter, word the exit).
 With autoMerge.maxMergeRisk set, an `auto-merge` item. The driver never un-drafts or merges.
 Rows with a dependsOn not integrated in stages 2 and 3, and a rework row with a pr, are `state` items.
 
-Driver-written Rework: appends `## Rework N - <date> (<gate>[, text])`, `Source: reports/<file>;
-passed tips: <gate>=<sha>, ...|none; bounced tip: <sha>`, a blank line, `### Required fixes`, and the
-report's items verbatim; rewrites Acceptance criteria item n for each `criterion: n:` (or inserts a
-`new:` one before `No INVARIANTS.md regressions`), tagged `(rework N)`; then ticket-lint.py. A cap or
-threshold breach, or a criterion n past the list, is a `return` item and nothing is written. A delta
+Driver-written Rework: scripts/rework.py `append` writes the section (its header states the format
+and the order of its checks); the driver passes its own ticket write and row set. A cap or threshold
+breach, or a criterion n past the list, is a `return` item and nothing is written. A delta
 gate gets the tip in passed tips; the heading's gate runs in full; after a text-only rework review
 runs in delta from bounced tip. A later `## Re-spec` heading, or no Source line, gives full runs.
 
-Run log reports/run-<YYYYMMDD-HHMMSS>.md, created no-clobber at the first change, with a two-digit
-`_01` to `_99` suffix when the name is taken (past `_99` a driver error, nothing overwritten):
-`mode: run (driver)`,
-`questionBoard: <v>`, the `graph.sh list status` lines, then `HH:MM <line>` events, last `ended HH:MM
+Run log: a fresh one at the first change, named and made no-clobber by runlog.py's create (its header
+gives the names; every name taken is a driver error, nothing overwritten), never resumed:
+`mode: run (driver)`, `questionBoard: <v>`, the `graph.sh list status` lines taken at pass start, then
+the events buffered before the change and `HH:MM <line>` events, last `ended HH:MM
 <ok|handoff|error>`. Handoff reports/driver-handoff.md, written once at the end: `h<k> <id> <kind>
 <agent|-> <report|-> <word|-> <why>`, kind return|error|state|ci|auto-merge. End: commit the changed
 paths `code-factory: driver pass: <headline>`, push when pushState is true (a failure is an `issue:`).
@@ -117,7 +115,6 @@ before it: `result: error`, `changed: no`, `reason: driver error at <step>: <tex
 """
 import concurrent.futures
 import datetime
-import functools
 import importlib.util
 import json
 import os
@@ -130,30 +127,45 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN_ROOT = os.path.dirname(HERE)
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import backlog  # noqa: E402
 
 
-def _load_verdict():
-    spec = importlib.util.spec_from_file_location("verdict", os.path.join(HERE, "verdict.py"))
+def _load(name, filename):
+    spec = importlib.util.spec_from_file_location(name, os.path.join(HERE, filename))
     mod = importlib.util.module_from_spec(spec)
-    sys.modules["verdict"] = mod
+    sys.modules[name] = mod
     spec.loader.exec_module(mod)
     return mod
 
 
-verdict = sys.modules.get("verdict") or _load_verdict()
+verdict = sys.modules.get("verdict") or _load("verdict", "verdict.py")
+gate_skip = sys.modules.get("gate_skip") or _load("gate_skip", "gate-skip.py")
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import model  # noqa: E402
+import runlog  # noqa: E402
+from model import parse_models, read_fields, strip_comment, unquote  # noqa: E402
+from runlog import log_name  # noqa: E402,F401
+
+
+def _load_rework():
+    spec = importlib.util.spec_from_file_location("rework", os.path.join(HERE, "rework.py"))
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["rework"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+rework = sys.modules.get("rework") or _load_rework()
 
 KNOWN = ("draft", "needs_spec", "spec_ready", "ready", "rework", "needs_review", "reviewed", "tested",
          "in_review", "awaiting_merge")
 RETIRED = ("integrated", "superseded", "discarded")
-TIERS = ("low", "standard", "high")
-GATE_ORDER = ("review", "acceptance-test", "suite")
 CI_WAIT_CONFIG = 5  # ci-wait.sh: autoMerge.requiredChecks unreadable
-TAG = re.compile(r"\((milestone|standalone bug|standalone chore|debug|docs)\)")
 LIMIT = re.compile(r"hit your [^\"]*limit", re.I)
 LIMIT_RESET = re.compile(r"resets [^\"(\\]*", re.I)
-SOURCE = re.compile(r"^Source: (\S+); passed tips: (.*); bounced tip: (\S+)\s*$")
-REWORK_HEAD = re.compile(r"^## Rework (\d+) - \S+ \(([a-z-]+)(, text)?\)\s*$")
-CRIT_ITEM = re.compile(r"^- \[[ x]\] ")
 PRE_APPROVED = "Pre-approved. Do not plan or ask; do the work and report."
 DELIVERABLE = ("Your report at {path} is the deliverable your caller requested. Write it with the Write "
                "tool before returning. No instruction against writing report, summary, or findings files "
@@ -169,161 +181,12 @@ class DriverError(Exception):
     pass
 
 
-def log_name(stamp, n=0):
-    return f"run-{stamp}.md" if n == 0 else f"run-{stamp}_{n:02d}.md"
-
-
-def create_log(reports, stamp):
-    for n in range(100):
-        path = os.path.join(reports, log_name(stamp, n))
-        try:
-            return path, open(path, "x", encoding="utf-8")
-        except FileExistsError:
-            continue
-    raise DriverError(f"every run log name for {stamp} is taken")
-
-
-# ---- config readers ----
-
-def frontmatter_lines(text):
-    lines = text.split("\n")
-    if lines and lines[0].strip() == "---":
-        for i in range(1, len(lines)):
-            if lines[i].strip() == "---":
-                return lines[1:i]
-    return lines
-
-
-def strip_comment(value):
-    i = value.find(" #")
-    if value.startswith("#"):
-        return ""
-    return value[:i] if i >= 0 else value
-
-
-def unquote(v):
-    v = v.strip()
-    if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
-        return v[1:-1]
-    return v
-
-
-def read_fields(path):
-    """Column-0 `key: value` lines -> {key: (value, index)}; also returns the lines."""
-    with open(path, encoding="utf-8") as f:
-        lines = frontmatter_lines(f.read())
-    out = {}
-    for i, line in enumerate(lines):
-        m = re.match(r"^([A-Za-z][A-Za-z0-9_-]*):(?:\s(.*))?$", line)
-        if m and m.group(1) not in out:
-            out[m.group(1)] = (unquote(strip_comment(m.group(2) or "")), i)
-    return out, lines
-
-
-MODEL_NAME = re.compile(r"^[A-Za-z0-9._-]+$")
-AGENT_NAME = re.compile(r"^[a-z][a-z-]*$")
-
-
-def split_top(s):
-    parts, depth, cur = [], 0, ""
-    for ch in s:
-        if ch in "{[":
-            depth += 1
-        elif ch in "}]":
-            depth -= 1
-        if ch == "," and depth == 0:
-            parts.append(cur)
-            cur = ""
-        else:
-            cur += ch
-    if cur.strip():
-        parts.append(cur)
-    return parts
-
-
-def parse_model_value(v):
-    v = v.strip()
-    if v.startswith("{"):
-        if not v.endswith("}"):
-            raise ValueError(v)
-        tiers = {}
-        for part in split_top(v[1:-1]):
-            k, sep, m = part.partition(":")
-            k, m = k.strip(), m.strip()
-            if not sep or k not in TIERS or not MODEL_NAME.match(m) or k in tiers:
-                raise ValueError(part)
-            tiers[k] = m
-        return tiers
-    if not MODEL_NAME.match(v):
-        raise ValueError(v)
-    return v
-
-
-def parse_models(fields, lines):
-    """REPO.md models -> {agent: model | {tier: model}}; ValueError on any other form."""
-    if "models" not in fields:
-        return {}
-    value, idx = fields["models"]
-    out = {}
-
-    def entry(text):
-        agent, sep, val = text.partition(":")
-        agent = agent.strip()
-        if not sep or not AGENT_NAME.match(agent) or agent in out:
-            raise ValueError(text)
-        out[agent] = parse_model_value(val)
-
-    if value:
-        if not (value.startswith("{") and value.endswith("}")):
-            raise ValueError(value)
-        for part in split_top(value[1:-1]):
-            entry(part)
-        return out
-    for line in lines[idx + 1:]:
-        if not line.strip() or line.strip().startswith("#"):
-            continue
-        if not line.startswith(" "):
-            break
-        if not line.startswith("  ") or line[2] == " ":
-            raise ValueError(line)
-        entry(strip_comment(line[2:]).strip())
-    return out
-
-
-@functools.lru_cache(maxsize=None)
-def frontmatter_model(agent):
-    try:
-        with open(os.path.join(PLUGIN_ROOT, "agents", agent + ".md"), encoding="utf-8") as f:
-            for line in frontmatter_lines(f.read()):
-                if line.startswith("model:"):
-                    return line.split(":", 1)[1].strip()
-    except OSError:
-        pass
-    return "sonnet"
-
-
 def choose_model(agent, risk, models=None, rework_text=None, delta_text=False, mechanical_only=False,
                  table=None):
-    """Model for one launch (manage.md Risk and model choice). rework_text: None (not a rework), True
-    (latest heading text-only), False. table: the model a script decided (tech-lead from
-    batch-risk.sh). Returns (model, overridden)."""
-    tier = risk if risk in TIERS else "high"
-    if table:
-        model = table
-    elif agent in ("implementer", "docs"):
-        model = "opus" if tier == "high" or rework_text is False else "sonnet"
-    elif agent == "review":
-        model = "sonnet" if tier == "low" or delta_text else "opus"
-    elif agent == "ticket":
-        model = "sonnet" if mechanical_only else "opus"
-    else:
-        model = frontmatter_model(agent)
-    over = (models or {}).get(agent)
-    if isinstance(over, str):
-        return over, True
-    if isinstance(over, dict) and tier in over:
-        return over[tier], True
-    return model, False
+    """model.choose with the ticket agent launched only for a re-spec; returns (model, overridden)."""
+    m, source = model.choose(agent, risk, models, rework_text=rework_text, delta_text=delta_text,
+                             ticket="mechanical" if mechanical_only else "other", table=table)
+    return m, source == "REPO.md models"
 
 
 # ---- ticket helpers ----
@@ -332,109 +195,6 @@ def choose_model(agent, risk, models=None, rework_text=None, delta_text=False, m
 def ticket_type(text):
     m = re.search(r"(?m)^- \*\*Type\*\*: *(\S+)", text)
     return m.group(1) if m else ""
-
-
-def rework_sections(text):
-    """[(line index, N, gate, text_only)] of `## Rework` headings outside fences."""
-    lines = text.split("\n")
-    fl = verdict.fence_map(lines)
-    out = []
-    for i, line in enumerate(lines):
-        if not fl[i] and line.startswith("## Rework "):
-            m = REWORK_HEAD.match(line)
-            out.append((i, m.group(1) if m else None, m.group(2) if m else None, bool(m and m.group(3))))
-    return out
-
-
-def latest_rework(text):
-    """Latest Rework section info, or None. A `## Re-spec` heading after it voids its delta tips."""
-    lines = text.split("\n")
-    fl = verdict.fence_map(lines)
-    secs = rework_sections(text)
-    if not secs:
-        return None
-    i, _, gate, text_only = secs[-1]
-    info = {"heading": lines[i].strip(), "gate": gate, "text": text_only, "source": None,
-            "passed": {}, "bounced": None}
-    respec_after = any(not fl[j] and lines[j].startswith("## Re-spec ") for j in range(i + 1, len(lines)))
-    for j in range(i + 1, len(lines)):
-        if not fl[j] and lines[j].startswith("## "):
-            break
-        m = SOURCE.match(lines[j])
-        if m and not respec_after:
-            info["source"] = m.group(1)
-            info["bounced"] = m.group(3)
-            if m.group(2).strip() != "none":
-                for part in m.group(2).split(","):
-                    g, _, sha = part.strip().partition("=")
-                    if g and sha:
-                        info["passed"][g] = sha
-            break
-    return info
-
-
-def criteria_items(lines):
-    """(start, end) of the Acceptance criteria section and [(first, last+1)] of its items."""
-    fl = verdict.fence_map(lines)
-    start = None
-    for i, line in enumerate(lines):
-        if not fl[i] and line.rstrip() == "## Acceptance criteria":
-            start = i + 1
-            break
-    if start is None:
-        return None, None, []
-    end = len(lines)
-    for i in range(start, len(lines)):
-        if not fl[i] and lines[i].startswith("## "):
-            end = i
-            break
-    items = []
-    for i in range(start, end):
-        if CRIT_ITEM.match(lines[i]):
-            items.append([i, i + 1])
-        elif items and lines[i].startswith("  ") and lines[i].strip() and items[-1][1] == i:
-            items[-1][1] = i + 1
-    return start, end, items
-
-
-def apply_criteria(lines, edits, n):
-    """Returns new lines with criterion edits applied, or raises ValueError(n) for an n past the list."""
-    _, _, items = criteria_items(lines)
-    for k, _ in edits:
-        if k is not None and (k < 1 or k > len(items)):
-            raise ValueError(k)
-    if not edits:
-        return lines
-    replace, inserts = {}, []
-    for k, text in edits:
-        if k is None:
-            inserts.append(f"- [ ] {text} (rework {n})")
-        else:
-            replace[k - 1] = f"- [ ] {text} (rework {n})"
-    anchor = None
-    for idx, (a, _) in enumerate(items):
-        if lines[a][6:].startswith("No INVARIANTS.md regressions"):
-            anchor = idx
-    out, pos = [], 0
-    item_at = {a: (idx, b) for idx, (a, b) in enumerate(items)}
-    insert_line = items[anchor][0] if anchor is not None else (items[-1][1] if items else None)
-    if insert_line is None and inserts:
-        raise ValueError("no criteria list")
-    i = 0
-    while i < len(lines):
-        if i == insert_line:
-            out.extend(inserts)
-        if i in item_at:
-            idx, b = item_at[i]
-            if idx in replace:
-                out.append(replace[idx])
-                i = b
-                continue
-        out.append(lines[i])
-        i += 1
-    if insert_line == len(lines):
-        out.extend(inserts)
-    return out
 
 
 # ---- the pass ----
@@ -498,7 +258,10 @@ class Pass:
             return
         reports = os.path.join(self.project, "reports")
         os.makedirs(reports, exist_ok=True)
-        self.log_path, f = create_log(reports, self.now("%Y%m%d-%H%M%S"))
+        try:
+            self.log_path, f = runlog.create(reports, self.now("%Y%m%d-%H%M%S"))
+        except runlog.NamesTaken as e:
+            raise DriverError(str(e))
         self.dirty = True
         status = self.start_status
         with f:
@@ -652,8 +415,7 @@ class Pass:
             with open(bpath, encoding="utf-8") as f:
                 for line in f:
                     if line.startswith("- "):
-                        m = TAG.search(line)
-                        need(not m or m.group(1) != "milestone", "backlog item not (milestone)")
+                        need(backlog.tag(line) != "milestone", "backlog item not (milestone)")
         try:
             with open(os.path.join(self.project, "checkpoint.json"), encoding="utf-8") as f:
                 cp = json.load(f)
@@ -967,7 +729,7 @@ class Pass:
             rework_text = None
             extra = {}
             if r["status"] == "rework":
-                info = latest_rework(text)
+                info = rework.latest_rework(text)
                 rework_text = bool(info and info["text"])
                 extra["rework"] = info["heading"] if info else "none (a re-spec of started work)"
             model, over = choose_model(agent, r["risk"], self.cfg["models"], rework_text=rework_text)
@@ -1019,7 +781,7 @@ class Pass:
             if not self.deps_integrated(r, rows):
                 self.add_handoff(rid, "state", why="dependsOn not integrated")
                 continue
-            info = latest_rework(self.read_ticket(r))
+            info = rework.latest_rework(self.read_ticket(r))
             r["delta"] = info if info and info["source"] else None
             if r["status"] == "needs_review":
                 launches.append(self.review_launch(rid, r))
@@ -1047,10 +809,16 @@ class Pass:
                 "on_result": self.on_review}
 
     def acceptance_launch(self, rid, r):
-        ttype = ticket_type(self.read_ticket(r))
-        if r["risk"] == "low" or ttype == "Chore":
+        try:
+            word, reason = gate_skip.decide(self.project, rid, self.checkout_dir(r["branch"]),
+                                            f"origin/{self.cfg['baseBranch']}")
+        except gate_skip.GateError as e:
             self.mark_dirty()
-            self.log(f"acceptance-test {rid}: skipped ({'low risk' if r['risk'] == 'low' else 'Chore'})")
+            self.log(f"issue: acceptance-test {rid}: skip check failed, launching: {e}")
+            word = "run"
+        if word == "skip":
+            self.mark_dirty()
+            self.log(f"acceptance-test {rid}: skipped ({reason})")
             self.set_row(rid, status="tested")
             self.in_flight.discard(rid)
             return None
@@ -1107,9 +875,9 @@ class Pass:
         self.add_handoff(rid, "return", "acceptance-test", ln["report"], v.word, f"acceptance-test {v.word}")
         self.in_flight.discard(rid)
 
-    def bounce(self, ln, v, gate, fixes=None, passed_none=False, bounced=None):
-        """Writes the Rework section from the gate's Required fixes, then sets rework. The suite passes
-        its own `### <id>` group's fixes, no passed tips, and its sha: as the bounced tip."""
+    def bounce(self, ln, v, gate, fixes=None):
+        """Hands off at the caps, else has rework.append write the Rework section and set rework. The
+        suite passes its own `### <id>` group's fixes."""
         rid, r = ln["id"], ln["row"]
         open_fixes = v.fixes if fixes is None else fixes
         if not open_fixes:
@@ -1117,7 +885,7 @@ class Pass:
             return
         text_only = gate == "review" and v.keys.get("text-only") == "yes"
         text = self.read_ticket(r)
-        secs = rework_sections(text)
+        secs = rework.rework_sections(text)
         count = int(r["reworkCount"]) if r["reworkCount"].isdigit() else 0
         if not text_only:
             if count + 1 > self.cfg["reworkCap"]:
@@ -1128,36 +896,15 @@ class Pass:
                 self.add_handoff(rid, "return", gate, ln["report"], v.word,
                                  f"respecThreshold {self.cfg['respecThreshold']}")
                 return
-        n = len(secs) + 1
-        prev = latest_rework(text)
-        passed = dict(prev["passed"]) if prev and not passed_none else {}
-        if gate == "acceptance-test":
-            passed["review"] = r["branchTip"]
-        passed.pop(gate, None)
-        plist = ", ".join(f"{g}={passed[g]}" for g in GATE_ORDER if g in passed) or "none"
-        bounced = bounced or v.keys.get("tip") or r["branchTip"]
-        edits = [c for f in open_fixes for c in f.criteria]
-        lines = text.split("\n")
         try:
-            lines = apply_criteria(lines, edits, n)
-        except ValueError as e:
-            self.add_handoff(rid, "return", gate, ln["report"], v.word, f"criterion {e} past the list")
-            return
-        body = "\n".join(lines).rstrip("\n")
-        date = datetime.date.today().isoformat()
-        head = f"## Rework {n} - {date} ({gate}{', text' if text_only else ''})"
-        src = f"Source: reports/{os.path.basename(ln['report'])}; passed tips: {plist}; bounced tip: {bounced}"
-        section = "\n".join([head, src, "", "### Required fixes"] + [f.text for f in open_fixes])
-        self.write_ticket(r, body + "\n\n" + section + "\n")
-        p = self.lint_ticket(r)
-        if p.returncode != 0:
-            first = (p.stdout.strip() or p.stderr.strip()).split("\n")[0]
-            self.add_handoff(rid, "error", gate, ln["report"], v.word, f"ticket-lint after Rework {n}: {first}")
-            return
-        cells = {"status": "rework"}
-        if not text_only:
-            cells["reworkCount"] = str(count + 1)
-        self.set_row(rid, gate=gate, **cells)
+            rework.append(self.project, rid, ln["report"], gate, text=text_only,
+                          write=lambda path, body: self.write_ticket(r, body),
+                          set_row=lambda cells: self.set_row(rid, gate=gate, **cells), warn=self.log)
+        except rework.CriterionError as e:
+            self.add_handoff(rid, "return", gate, ln["report"], v.word, str(e))
+        except rework.LintError as e:
+            first = e.output.split("\n")[0]
+            self.add_handoff(rid, "error", gate, ln["report"], v.word, f"ticket-lint after Rework {e.n}: {first}")
 
     # -- stage 4: Batch gate, fast path --
 
@@ -1230,8 +977,7 @@ class Pass:
             return
         cls = fails[0][1]
         if cls in ("stale-test", "impl-defect"):
-            self.bounce(ln, v, "suite", fixes=[f for f in v.fixes if f.task == rid], passed_none=True,
-                        bounced=sha)
+            self.bounce(ln, v, "suite", fixes=[f for f in v.fixes if f.task == rid])
         elif cls == "spec-gap":
             self.set_row(rid, gate="suite", status="needs_spec")
             self.add_handoff(rid, "return", "suite", ln["report"], v.word, "fail: spec-gap; re-spec with the finding")
@@ -1465,7 +1211,7 @@ class Pass:
             ("implementer", [((("docs" if ticket_type(self.read_ticket(r)) == "Docs" else "implementer"),
                                choose_model("implementer", r["risk"], self.cfg["models"],
                                             rework_text=(None if r["status"] == "ready" else
-                                                         bool((latest_rework(self.read_ticket(r)) or {})
+                                                         bool((rework.latest_rework(self.read_ticket(r)) or {})
                                                               .get("text"))))[0]), rid)
                              for rid, r in rows.items() if r["status"] in ("ready", "rework")
                              and self.deps_integrated(r, rows)]),
