@@ -475,15 +475,26 @@ Load a working copy into a session with `claude --plugin-dir ~/code-factory`.
 
 ### Load budget
 
-Every manager pass reads `commands/manage.md` in full, so its size is a fixed cost of each pass.
-`tests/acceptance/test_load_budget.py` caps its size in bytes at `MANAGE_LIMIT`.
+Every manager pass reads `commands/manage.md` in full, so its size is a fixed cost of each pass. The
+files under `references/manage/` are read on demand (`commands/manage.md` Reference files), so each has
+its own cap, and the heaviest pass has its own sum. `tests/acceptance/test_load_budget.py` caps sizes in
+bytes:
 
-`MANAGE_LIMIT` is a round figure above the file's size, not its exact size, so ordinary edits fit under
-it. A change keeps `commands/manage.md` at or under `MANAGE_LIMIT` and does not edit it. Only a split or
-trim ticket changes the constant, lowering it to a round figure that again leaves headroom. Raising it
-is an owner decision.
+- `MANAGE_LIMIT`: `commands/manage.md`.
+- `REFERENCE_LIMITS`: each file under `references/manage/`, one entry per file. A new reference file
+  needs its own entry.
+- `TOTAL_LIMIT`: the sum of `commands/manage.md` and every reference file, so moving text between files
+  must not grow the whole.
+- `DRIVE_PASS_LIMIT`: the sum of `commands/manage.md` and the files in `DRIVE_PASS`, the heaviest single
+  pass.
 
-When a change puts the file over, trim redundancy only: a sentence that restates a rule given elsewhere
-in the file, a duplicated example, filler. Never cut a rule, an exception, or a pointer to one that no
-other agent, pipeline, or reference file also states. When redundancy cannot reach the limit, move or
-split the content in a design change instead of raising the limit.
+Each cap is a round figure above its file's or sum's size when it was set, not the exact size, so
+ordinary edits fit under it: about 10% above for a file cap, and less for `TOTAL_LIMIT` and
+`DRIVE_PASS_LIMIT`. A change keeps every capped file and sum at or under its cap and
+does not edit the caps. Only a split or trim ticket changes a constant, lowering it after a substantial
+shrink to a round figure that again leaves headroom. Raising any cap is an owner decision.
+
+When a change puts a capped file over, trim redundancy only: a sentence that restates a rule given
+elsewhere in the file, a duplicated example, filler. Never cut a rule, an exception, or a pointer to one
+that no other agent, pipeline, or reference file also states. When redundancy cannot reach the limit,
+move or split the content in a design change instead of raising the limit.
