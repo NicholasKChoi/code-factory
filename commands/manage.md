@@ -198,9 +198,8 @@ files applies to it. If that path exists, use the n one above the highest n of a
 id, whatever its kind."
 
 Delegate reads of PRs, CI logs, and large files to subagents that return summaries (the biggest
-context cost). Agents write full reports to `$PROJECT_DIR/reports/` and return a short summary. Route a
-gate agent's return (spec-gate, ticket, implementer, docs, review, acceptance-test, suite, tech-lead)
-by its report's `## Verdict` block and its `## Required fixes` or `## Spec gaps` section (common.md
+context cost). Agents write full reports to `$PROJECT_DIR/reports/` and return a short summary. Route the
+return of each agent `scripts/verdict.py` WORDS lists by its report's `## Verdict` block and its `## Required fixes` or `## Spec gaps` section (common.md
 Reports). Route every other agent by its summary. Open the rest of
 a report only when routing needs more. Every launch prompt names the report as an absolute path,
 `$PROJECT_DIR/reports/<id>-<agent>-<n>.md`, the line
@@ -740,8 +739,8 @@ Change nothing.
 - Never open a PR outside the tech-lead gate. Never merge or un-draft except under Auto-merge.
 - An agent that returns without its output (its report, or the design, plan, or retro file; common.md,
   Reports) is rerun once with the same inputs; log an `issue:`. If the rerun also has no report,
-  stop that step and put it under Needs you. For the eight agents that write a verdict block
-  (spec-gate, ticket, implementer, docs, review, acceptance-test, suite, tech-lead), also run
+  stop that step and put it under Needs you. For each agent `scripts/verdict.py` WORDS lists
+  except babysitter and rebase (their scripts parse the report), also run
   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verdict.py" <agent> <report>` alone in its own Bash call
   (Plugin script calls, Call shape) on the report. An exit 3 (unparsed, common.md Reports) with the
   reason `no ## Verdict heading` from an agent this session launched is continued with SendMessage

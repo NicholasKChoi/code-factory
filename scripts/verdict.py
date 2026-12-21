@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Parses the verdict block a gate agent's report ends with, plus its Required fixes and Spec gaps
+"""Parses the verdict block an agent's report ends with, plus its Required fixes and Spec gaps
 sections, and checks the agent's cross-field rules. Read-only. Stdlib only.
 
 Usage: verdict.py <agent> <report>

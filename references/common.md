@@ -284,8 +284,8 @@ reports are named by their ticket range (`batch-SGS-107-110-suite-1.md`), not a 
 
 ### Verdict block
 
-Spec-gate, ticket, implementer, docs, review, acceptance-test, suite, and tech-lead end their report
-with a verdict block; no other agent writes one. Each of these agents' Report section names its
+Spec-gate, ticket, implementer, docs, review, acceptance-test, suite, tech-lead, babysitter, and rebase
+(the agents `scripts/verdict.py` lists) end their report with a verdict block; no other agent writes one. Each of these agents' Report section names its
 words and keys and when each key is written.
 
 - The block is the report's last lines: `## Verdict`, then `verdict: <WORD>`, then one
@@ -293,11 +293,14 @@ words and keys and when each key is written.
 - Each key appears at most once, except the repeatable `pr:` and `fail:`. No value holds a newline.
 - A report with no block, two blocks, or a word outside its agent's set, or one that fails its
   agent's cross-field rules (the keys and section a word requires; the header of
-  `${CLAUDE_PLUGIN_ROOT}/scripts/verdict.py` states them), is unparsed. For these eight agents the
-  manager continues the agent to fix only the report when the block is missing (`no ## Verdict
+  `${CLAUDE_PLUGIN_ROOT}/scripts/verdict.py` states them), is unparsed. For the first eight agents named
+  above, the manager continues the agent to fix only the report when the block is missing (`no ## Verdict
   heading`) and this session launched it, and otherwise, or when the continued agent's report is
-  still unparsed, treats it like a missing report (rerun once; manage.md Rules). Other agents write
-  no block, and only the missing-output rule applies to them.
+  still unparsed, treats it like a missing report (rerun once; manage.md Rules). Babysitter and
+  rebase reports are read by `scripts/babysit.py` and `scripts/rebases.py`, which apply no such
+  condition: on any unparsed report the babysitter is launched once more, and the rebase agent is
+  continued once; a second failure goes under Needs you. Other agents write no block, and only the
+  missing-output rule applies to them.
 
 `## Required fixes` is written by a REQUEST_CHANGES review, an IMPL_DEFECT acceptance-test, and a
 suite FAIL with any `stale-test` or `impl-defect` task, as the last `##` section before
