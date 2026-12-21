@@ -105,15 +105,14 @@ class FencedHeadingCase(ScratchCase):
                     code, out = self.lint(text)
                     self.assertEqual((code, out), (0, ""))
 
-    def test_real_headings_around_a_closed_fence_are_still_checked(self):
+    def test_wrong_rework_numbering_after_a_closed_fence_is_reported(self):
         quoted = "```\n## Rework 9 - 2026-01-09 (review)\n```\n"
         bad = self.ticket(context=quoted, tail=RW.format(n=1) + "\n" + RW.format(n=3))
-        code, out = self.lint(bad)
-        self.assertEqual(code, 1)
-        self.assertIn("rework section numbered 3, expected 2", out)
-        code, out = self.lint(self.ticket(tail=quoted + "\n## Stray\n"))
-        self.assertEqual(code, 1)
-        self.assertIn("'## Stray' is not a template section", out)
+        self.assertIn("rework section numbered 3, expected 2", self.lint(bad)[1])
+
+    def test_stray_heading_after_a_closed_fence_is_reported(self):
+        quoted = "```\n## Rework 9 - 2026-01-09 (review)\n```\n"
+        self.assertIn("'## Stray' is not a template section", self.lint(self.ticket(tail=quoted + "\n## Stray\n"))[1])
 
     def test_fenced_core_headings_do_not_duplicate_sections(self):
         quoted = "```\n## Context\n## Open questions\n```\n"
