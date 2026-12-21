@@ -157,6 +157,28 @@ class ChecksEvidenceDecisionTest(ChecksEvidenceCase):
         except ProcessLookupError:
             pass
 
+    def test_head_length_matches_what_merge_accepts(self):
+        self.write_run_log("#12 babysit: started")
+        cases = [
+            ("7 digits", "a" * 7, 0, True),
+            ("40 digits", A, 0, True),
+            ("41 digits", "a" * 41, 1, False),
+            ("64 digits", "a" * 64, 1, False),
+        ]
+        for name, head, code, qualified in cases:
+            with self.subTest(name):
+                if os.path.exists(self.calls):
+                    os.remove(self.calls)
+                self.stub_gh(head=head, checks=0)
+                done = self.evidence("12", head)
+                self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+                self.assertEqual("pr checks" in self.gh_calls(), qualified, self.gh_calls())
+                if qualified:
+                    self.assert_pin("12", head, done.stdout, True)
+                else:
+                    self.assertIn("no current head", done.stdout)
+                    self.assertNotIn("qualified at", done.stdout)
+
     def test_8_failed_or_empty_gh_pr_view_fails_closed(self):
         self.write_run_log(f"#12 babysit: GREEN at {A}")
         for name, head, view_code in [("view fails", A, 1), ("empty head", "", 0)]:
