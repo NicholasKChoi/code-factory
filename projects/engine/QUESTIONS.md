@@ -68,4 +68,15 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q223
+next: Q224
+
+## Q223: Close cancelled M6 and start M7 (shell-to-Python port)?
+kind: handoff
+options: A) Done | B) Not now
+thread: 1584713635044003840
+
+Why you: only you can say whether M6 counts as closed or what drives next. Nothing else is eligible, so drives drain until then.
+
+M6 was cancelled 2026-12-21 but its exit criteria (M6.1-M6.6) still show open, so the drive sees an unfinished milestone with no work. To go on: mark M6 closed in MILESTONES.md (or tell me to), then start M7 (the shell-to-Python port) with `/code-factory:manage engine milestone M7` in an interactive session in the code repo. Nothing else proceeds without it.
+
+### Answer
