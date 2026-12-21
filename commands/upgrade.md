@@ -67,6 +67,7 @@ What each missing rule costs, one entry per line:
 - `pass-context.sh`: every context-cap check in a drive pass is denied, so the pass logs an `issue:` and runs past the cap.
 - `code-repo.sh`: the nested call in the `ticket-lint.py --spec` lint of spec-gate, the ticket agent, and manage.md's low-risk spec check is denied in a drive pass.
 - `verdict.py`: every gate agent's verdict check is denied in a drive pass.
+- `babysit.py`: every babysitting step is denied in a drive pass, so no PR is babysat and CI failures reach the owner through GitHub.
 - `babysit-start.sh`: the babysitting start after an update push or FIXED push that rebased PRs above it, and after a `direct` Rebases run, is denied, so nothing starts there.
 - `drive-cost.py`: an interactive retro's cost call stops for the owner's approval.
 - `run-pass.py`: an interactive call of the pass driver stops for the owner's approval.

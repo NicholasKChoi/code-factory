@@ -224,7 +224,7 @@ handoff line's routing included). Outside a drive-loop session, make no call.
   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.sh" check ticket-stage`
 - a debug pipeline's debugger launch:
   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.sh" check debug`
-- a babysitter launch in Mode `babysit`, after `ci-wait.sh` returned:
+- a babysitter launch in Mode `babysit` (its `launch babysitter` action):
   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.sh" check babysit`
 
 On its exit: 0, continue; 3, launch nothing more, log `cap: context <tokens> of <cap>`, and end
@@ -297,8 +297,8 @@ Routing by kind, one routing per line (a batch line is one batch return):
   stopped, or left in flight): launch the implementer as Gate order does for a `ready` or `rework` row,
   on the row's recorded branch, resuming its existing checkout (Checkouts), and route its return per
   Gate order.
-- `ci` (`route: <key> ci #<n>`): Mode `babysit` for PR `#<n>`, its CI wait included (in a drive pass,
-  the foreground wait, then the babysitter). The wait runs again, since the head may have moved.
+- `ci` (`route: <key> ci #<n>`): Mode `babysit` for PR `#<n>` from its `start` call, so the wait runs
+  again, since the head may have moved.
 - `auto-merge` (`route: <key> auto-merge #<n>`): Batch gate step 5 for PR `#<n>` (Auto-merge,
   unchanged).
 
@@ -1311,8 +1311,7 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
 2. **Skip in-flight babysitting**: within a single-session `drive`, a candidate whose babysitting
    started earlier in this session and has not returned its verdict is skipped, with
    `open-pr: #<n> skipped (babysit in flight)` logged; babysit's own GREEN merges it under
-   Auto-merge (a babysitter GREEN only after its `checks-evidence.sh` call exits 0 with
-   `requireChecks` true, Mode `babysit`, On GREEN). A pass run with `CODE_FACTORY_DRIVE_PASS=1` (each `drive-loop.sh` pass) is a new session, so it skips none.
+   Auto-merge (Mode `babysit`'s `qualify` action). A pass run with `CODE_FACTORY_DRIVE_PASS=1` (each `drive-loop.sh` pass) is a new session, so it skips none.
    When the pass reached this `retro` through Mode `merge` (`then: continue`), it starts here, after
    the reconcile and intake Mode `merge` ran, and skips steps 2 to 5 for every PR Mode `merge` step 3
    considered this pass, logging `open-pr: #<n> skipped (merge considered)`, so no PR gets a second
@@ -1494,9 +1493,8 @@ switch re-reads the whole conversation with no cache hits.
    PRs above it outside the batch, rebase them (Rebases, the tech-lead update push caller) and make
    no babysitting start here; the Rebases babysitting step makes the stack's start, with the stack's
    pushed PRs first in its walk list. Otherwise, if `babysit` is true, start babysitting once per
-   stack, at the lowest PR the run pushed (new or update), on its pushed head; Mode `babysit` walks
-   up from there, so CI is awaited on each pushed head above it (in a pass run with
-   `CODE_FACTORY_DRIVE_PASS=1`, in the foreground, as Mode `babysit` states).
+   stack, at the lowest PR the run pushed (new or update), on its pushed head (Mode `babysit`'s `start`
+   call); the walk goes up from there, so CI is awaited on each pushed head above it.
    **Record origin's tip**: after recording the pushed heads on either path, run
    `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" <branch>` for each task
    tech-lead pushed, bottom-up, so its checkout's `origin/<branch>` is the pushed head (tech-lead
@@ -1542,8 +1540,8 @@ or a later tech-lead update rewrites the body; the manager does not start one fo
 
 ### Auto-merge
 
-Three callers: Batch gate step 5 (the PRs that batch opened), babysit GREEN (Mode `babysit`, On
-GREEN), and the open-PR pass (Mode: `drive`) before a drive's terminal `retro`, whose steps 2 to 5
+Three callers: Batch gate step 5 (the PRs that batch opened), babysit GREEN (Mode `babysit`'s
+`qualify` action), and the open-PR pass (Mode: `drive`) before a drive's terminal `retro`, whose steps 2 to 5
 Mode `merge` also runs for the PRs `next.sh` names. With `autoMerge.maxMergeRisk` empty,
 the factory never merges or un-drafts.
 
@@ -1564,9 +1562,8 @@ The `scripts/merge.sh` and `scripts/automerge.py` headers are the contract. `<ca
   script runs (Stale PR body, Batch gate) once `risk` and `gate` hold.
 - the `stack` condition: every PR below it in the stack is merged.
 - the checks condition (`no-head`, `checks-pending`, `checks-failed`): with `requireChecks` true,
-  `<checks>` is `<exit>:<line>` from the call that judged the PR's head: `ci-wait.sh`, babysit's
-  `checks-evidence.sh` call (in a drive pass, or on a babysitter GREEN; the verdict is never
-  evidence), or open-PR pass step 3's call. A caller with none this pass makes the step 3 call
+  `<checks>` is `<exit>:<line>` from the call that judged the PR's head: the wait `babysit.py` named (it
+  fills `<checks>` itself; a babysitter verdict is never evidence), or open-PR pass step 3's call. A caller with none this pass makes the step 3 call
   first; never pass a made-up value. With `requireChecks` false, it is `none`.
 
 | exit | meaning | you |
@@ -1591,7 +1588,8 @@ ready`, then `gh pr merge` pinned to `<pin>`; no retry); never run them yourself
   `--skip-rebase-above <n>` (act on its lines as step 0 does; exit 1 logs an `issue:` and the pass
   goes on), then rebase
   the open PRs above it (Rebases, the Auto-merge caller) and, outside the open-PR pass and Mode
-  `merge`, wait on the next PR's checks before merging it; its pin is the `openPRs.<PR>.headSha`
+  `merge`, wait on the next PR's checks before merging it (Mode `babysit`'s `start` call for the lowest
+  child Rebases rebased); its pin is the `openPRs.<PR>.headSha`
   Rebases recorded for its rewritten branch.
 - 3 (`declined #<n> merge-failed: <detail>`): a Failed merge (below); PRs above it fail the `stack`
   condition.
@@ -1787,13 +1785,10 @@ judging the PR's current head; and each GREEN merges only through Auto-merge, as
 
 By exit:
 
-- 0 with `start #<PR> <branch> <sha>`: start Mode `babysit`'s wait at that PR on that head (for
-  `fixed`, the FIXED PR's restarted wait), with the same call Mode `babysit` uses for every start: in
-  a pass run with `CODE_FACTORY_DRIVE_PASS=1`, the foreground `checks-evidence.sh` call, never a
-  background command. The walk moves up the stack from there, and its GREEN merges only through
-  Auto-merge, under its conditions and Head pin (the recorded `headSha`, which the script checked
-  against each tip passed); a babysitter GREEN first gets its `checks-evidence.sh` call with
-  `requireChecks` true (Mode `babysit`, On GREEN).
+- 0 with `start #<PR> <branch> <sha>`: Mode `babysit`'s `start` call at that PR (for `fixed`, the
+  FIXED PR's restarted wait). The walk moves up the stack from there, and its GREEN merges only
+  through Auto-merge, under its conditions and Head pin (the recorded `headSha`, which the script
+  checked against each tip passed).
 - 0 with `skip: <reason>`: start nothing.
 - 1, 2, or 3: log an `issue:` line with the output, start nothing, and list the walk list's PRs under
   Needs you (a handoff item in a drive pass). For `fixed`, this ends babysitting of the FIXED PR and
@@ -1808,92 +1803,35 @@ When `REPO.md` `babysit` is false, the factory starts no babysitting on its own 
 CI failures reach the owner through GitHub; Auto-merge still judges checks (`checks-evidence.sh`, its
 header is the contract). This mode still runs when the user asks for it by name.
 
-No model runs while CI is in flight. Every start of the CI wait in this mode (the first, each restart
-after a babysitter verdict, the restart from an update push, and the start a Rebases babysitting step
-prints) is the same call, chosen by where it runs.
-
-Outside a pass run with `CODE_FACTORY_DRIVE_PASS=1` (an interactive or single-session `drive`, or a `drive once` typed in an interactive session), wait with a background shell command, which notifies you when it exits:
-
-```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/ci-wait.sh" <host>/<repo> <PR> <interval> --factory "$FACTORY_DIR" --bound 3600   # run_in_background
-```
-
-Match the interval to CI duration (default 60s). The bound is the driver's `CODE_FACTORY_DRIVER_CI_TIMEOUT`
-default, so both background CI waits share one ceiling. Exit 124 (checks, or a required check, still
-pending or absent at the bound) ends babysitting of that PR for this pass, as the drive-pass wait's 124
-below does: record no GREEN and launch no babysitter.
-
-In a drive pass (`CODE_FACTORY_DRIVE_PASS=1`), `claude -p` ends the session when the pass ends its turn
-and kills a background shell command still running, so the wait is never a background command. Run it in
-the foreground at the script's default bound (300 s, no bound
-argument) with the Bash tool timeout above it (6 minutes), and do not end the pass's turn while it runs:
+`scripts/babysit.py` decides every step; its header is the contract (which wait, each exit and
+verdict route, GREEN's evidence rule, the walk up the stack, the `headSha`, `rerunTally`, and run-log
+writes). Every start of babysitting (this mode, Batch gate step 4's stack start, a Rebases
+babysitting step's `start` line, a driver `ci` route, and Auto-merge exit 0's wait on the next PR) is
+one call, alone in its own Bash call:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/checks-evidence.sh" <host>/<repo> <PR> <recorded head> "$PROJECT_DIR"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/babysit.py" start "$PROJECT_DIR" <log> <host>/<repo> <PR>
 ```
 
-with the recorded head from `openPRs.<PR>.headSha`. The script polls every 30 s, so the interval above
-does not apply. Exit 124 (checks, or a required check, still pending or absent at the bound) ends babysitting of that PR for this pass, on the
-first wait or any restart: record no GREEN and launch no babysitter. Nothing new re-checks the PR, which is
-accepted: a later open-PR pass, or a `merge` pick once a `checks-pending` decline line stands for
-the PR (Mode: `merge`), checks it again only when `autoMerge.maxMergeRisk` is set and `requireChecks`
-is true; otherwise no later pass waits on its CI, and a failure after the bound reaches the owner through
-GitHub, as with `babysit` false. Exit 0 is GREEN, and any other non-zero exit but 5 is the failure case below.
+Then loop: do the one `action:` line it printed, and run its `then:` line with the outcome filled in
+(`<exit>` the integer exit, `<line>` the last non-empty output line, single-quoted, `''` for none;
+`<report>` the report path), until `action: done`. File each `needs-you:` line it prints under Needs
+you (a handoff item in a drive pass). No model runs while CI is in flight.
 
-From either call, exit 5 is the config exit (`autoMerge.requiredChecks` in REPO.md unreadable or
-malformed), not a CI failure: launch no babysitter, record no GREEN, log an `issue:` naming the
-malformed value as an owner mistake to fix in REPO.md, and add a handoff item (Needs you outside a drive
-pass); the PR does not qualify, and babysitting of it ends for this pass.
+| Action | You |
+|--------|-----|
+| `wait foreground <cmd>` | run it in the foreground with a Bash tool timeout of 360000 ms; in a drive pass do not end the turn while it runs |
+| `wait background <cmd>` | run it as a background command and take its exit when notified |
+| `launch babysitter <pr> <head> <tally> <report>` | first the `check babysit` context check (Files); then one `code-factory:babysitter` with `FACTORY_DIR`, `PROJECT_DIR`, the PR, the expected head, the tally, and the report path |
+| `rebases fixed <branch> <old head>` | Rebases, the babysitter FIXED caller; the wait restarts only through its babysitting step |
+| `rework <task id> <report>` | Rework in place: append a `## Rework N` with the failing check from the report, set `in_review → rework`, relaunch the implementer; the fix reaches the PR only through a tech-lead update push, which starts babysitting again |
+| `qualify <cmd>` | Auto-merge: replace `<gate>` with your gate judgment and run it, then its exit table; on any exit but 0, run the `then:` line; on 0, Auto-merge's exit 0 bullet continues the walk |
+| `done` | babysitting of this stack ends for this pass |
 
-If the permission check denies the `checks-evidence.sh` call (no exit code), handle it as the end of
-Auto-merge does: log an `issue:` and add the handoff item Plugin script calls, Denied call, gives for it. Then end babysitting for this pass: record no GREEN, launch no babysitter, and make no further
-`checks-evidence.sh` call for that PR or any PR above it in the stack.
-
-When the wait exits:
-
-- Exit 0: GREEN, and the wait's exit 0 is itself checks evidence. Record it in the run log as
-  `#<PR> babysit: GREEN at <SHA>`, with the PR's recorded head (`openPRs.<PR>.headSha`), handle it
-  per On GREEN (below), and move to the next PR up the stack.
-- Anything else (any exit but 0, 5, and 124): launch one `code-factory:babysitter` with `FACTORY_DIR`,
-  `PROJECT_DIR`, the PR, the expected head SHA (`checkpoint.json` `openPRs.<PR>.headSha`, Batch
-  gate), and `checkpoint.json` `openPRs.<PR>.rerunTally`. On its verdict:
-  - GREEN: record it as above (the failure had already been retried, or there were no checks), but
-    it is not itself checks evidence: with `requireChecks` true, On GREEN (below) judges the head
-    with `checks-evidence.sh` before any merge.
-  - PENDING, RERAN, FIXED: persist the tally or log the fix and new SHA (FIXED: record it as
-    `openPRs.<PR>.headSha`, keeping the value it replaces as the old tip for Rebases when open PRs
-    are above it), then start the wait again (the same call as above). FIXED with open PRs above the
-    PR: run Rebases (the babysitter FIXED caller) instead, and restart the wait only through its
-    babysitting step's `start`, never directly.
-  - ESCALATE with a scoped defect tied to the diff: append a `## Rework N` with the failing check, set the
-    task `in_review → rework`, relaunch the implementer. The fix reaches the PR only through a
-    tech-lead update push (Batch gate); babysitting restarts from that push, on the pushed head, as
-    Batch gate step 4 starts it (through the Rebases babysitting step when the push runs Rebases).
-  - ESCALATE otherwise: stop and surface it to the user.
-  - No verdict word, and the text reports one of the babysitter's three step-1 stops (PR not `OPEN`,
-    no longer a draft, head SHA changed; match the case, not the exact wording): ends babysitting of that PR for this pass. Record no GREEN, restart no wait, launch no further
-    babysitter, and do not merge, un-draft, or rework it. Log `#<PR> babysit: <the report's text>`,
-    keep `openPRs.<PR>.headSha` as is, add no handoff item and no `issue:`, and move to the next PR up
-    the stack.
-  - No verdict word and none of those three stops (garbled, truncated, or unrelated text): a malformed
-    report, not a quiet end. Handle it as a missing report (Rules): rerun the babysitter once with the
-    same inputs and log an `issue:`; when the rerun is also malformed, stop that step and put it under
-    Needs you.
-
-On GREEN, with `autoMerge.maxMergeRisk` set, make one `merge.sh qualify` call (caller `babysit`), then
-Auto-merge's exit table; never merge or un-draft outside Auto-merge. Its `<checks>`, with
-`requireChecks` true, is the `<exit>:<line>` of the call that judged the head:
-
-- the wait's exit 0: that call.
-- a `code-factory:babysitter` GREEN verdict (the wait exited non-zero): the verdict is never evidence
-  (the babysitter reads `gh pr checks` without `autoMerge.requiredChecks`). After the GREEN line is
-  logged, make the foreground `checks-evidence.sh` call above (recorded head, default bound, Bash
-  tool timeout of 6 minutes) and pass its exit and line; exit 5 is also an `issue:` and a handoff
-  item as above, and a denied call ends babysitting as above.
-
-With `requireChecks` false, `<checks>` is `none`. A PR declined on GREEN ends the walk's work on it,
-and the walk moves up the stack as after any PR that does not qualify (whose PRs above then fail the
-`stack` condition).
+A permission denial of a wait, `babysit.py`, or `merge.sh` ends babysitting of the PR and every PR
+above it for this pass: log an `issue:` and add the handoff item Plugin script calls, Denied call,
+gives. Exit 2 from `babysit.py` does the same with its stderr line. Never merge or un-draft outside
+Auto-merge.
 
 ## Mode: `retro`
 

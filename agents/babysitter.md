@@ -1,6 +1,6 @@
 ---
 name: babysitter
-description: Runs one CI-watchdog tick on one open draft PR - reads checks, and on a failure pulls the log, classifies the cause, and takes at most one bounded action (rerun a known flake, push a strictly mechanical fix, or escalate). Returns GREEN, PENDING, RERAN, FIXED, or ESCALATE, or, when its step-1 check finds the PR not open, no longer a draft, or moved to another head, a stop report with no verdict word. Never merges, never un-drafts, never changes logic. Launched only when the manager's CI wait script exits non-green.
+description: Runs one CI-watchdog tick on one open draft PR - reads checks, and on a failure pulls the log, classifies the cause, and takes at most one bounded action (rerun a known flake, push a strictly mechanical fix, or escalate). Returns GREEN, PENDING, RERAN, FIXED, ESCALATE (scoped or unscoped), or STOPPED when its step-1 check finds the PR not open, no longer a draft, or moved to another head. Never merges, never un-drafts, never changes logic. Launched only when the manager's CI wait script exits non-green.
 tools: Read, Write, Grep, Glob, Bash
 model: haiku
 effort: low
@@ -20,10 +20,11 @@ tally means zeros.
 
 1. `gh pr checks <n>` and `gh pr view <n> --json state,isDraft,headRefOid`. A draft PR is the PR this
    agent watches: `state` is `OPEN`, `isDraft` is `true`, and `headRefOid` equals the expected SHA is
-   the normal case, so go on to step 2. Stop and report only on one of these, each with its own text:
-   - `state` is not `OPEN`: "PR is <state>, not babysitting".
-   - `isDraft` is `false`: "PR is no longer a draft, not babysitting".
-   - `headRefOid` differs from the expected SHA: "head SHA changed to <sha>, expected <sha>".
+   the normal case, so go on to step 2. Stop with **STOPPED** only on one of these:
+   - `state` is not `OPEN`: `stop: closed`, reason "PR is <state>, not babysitting".
+   - `isDraft` is `false`: `stop: ready`, reason "PR is no longer a draft, not babysitting".
+   - `headRefOid` differs from the expected SHA: `stop: moved`, reason "head SHA changed to <sha>,
+     expected <sha>".
 2. All required checks pass: **GREEN** with the head SHA.
 3. Anything still running: **PENDING** with what is in flight.
 4. A required check failed: `gh run view <run-id> --log-failed`. Decide whether the diff caused it.
@@ -64,6 +65,20 @@ is deferred cleanup.
 
 ## Report back
 
-A step-1 stop report carries no verdict word, only its stop text. Otherwise one verdict plus: the job and signature (RERAN), the updated tally, the files and new SHA (FIXED), or
-the check, `file:line`, signature, classification, and what was tried (ESCALATE). Say whether an
-escalation looks like a scoped code defect tied to the diff, or a flake, infra, or design question.
+Give the job and signature (RERAN), the files changed (FIXED), or the check, `file:line`, signature,
+classification, and what was tried (ESCALATE) in the body. End the report with this block, each key
+on its own line, nothing after it:
+
+```
+## Verdict
+verdict: GREEN | PENDING | RERAN | FIXED | ESCALATE | STOPPED
+head: <sha>            GREEN: the head the checks passed on; FIXED: the SHA you pushed
+tally: <json>          the updated per-job rerun tally on one line, e.g. {"test": 2}; required with RERAN
+scope: scoped | unscoped   ESCALATE only: scoped is a code defect tied to the diff; unscoped is a
+                           flake, infra, or design question
+stop: closed | ready | moved   STOPPED only
+reason: <one line>     ESCALATE and STOPPED: what failed or why you stopped
+```
+
+The manager's script reads only this block; a block it cannot parse gets the babysitter relaunched
+once.

@@ -85,6 +85,7 @@ rules=(
   "Bash(python3 $scripts/run-pass.py *)"
   "Bash(python3 $scripts/driver-handoff.py *)"
   "Bash(python3 $scripts/link.py *)"
+  "Bash(python3 $scripts/babysit.py *)"
   "Bash(python3 $scripts/batch.py *)"
   "Bash(python3 $scripts/backlog.py *)"
   "Bash(python3 $scripts/reconcile.py *)"

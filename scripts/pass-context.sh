@@ -9,7 +9,7 @@
 #     milestone-stage  a milestone stage's agent launch (designer, planner)
 #     ticket-stage     a ticket-stage launch group (standalone, docs, a milestone's tickets stage)
 #     debug            a debug pipeline's debugger launch
-#     babysit          a babysitter launch in Mode `babysit`, after `ci-wait.sh` returned
+#     babysit          a babysitter launch in Mode `babysit` (babysit.py's launch babysitter action)
 #   No unit exists, by design, for a point where ending the pass is unsafe: between the agents of one
 #   Batch gate (simplify, suite, tech-lead, and the push, babysitting start, Auto-merge, and Rebases
 #   that follow), a Rebases step (each one routes a push, a babysitter FIXED, a merge, a PR of any

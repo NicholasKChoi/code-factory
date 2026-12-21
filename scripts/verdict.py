@@ -12,6 +12,7 @@ Agents and their verdict words (WORDS, case-sensitive):
   acceptance-test  PASS IMPL_DEFECT SPEC_GAP BLOCKER SKIPPED
   suite            PASS FAIL BLOCKER
   tech-lead        OPENED NEEDS_HUMAN_REVIEW NEEDS_SPEC NOT_LINEAR EMPTY
+  babysitter       GREEN PENDING RERAN FIXED ESCALATE STOPPED
 
 Report grammar (any break is "unparsed"):
   Fences: a line whose text after up to three leading spaces starts with three or more backticks or
@@ -56,6 +57,10 @@ one item, "gaps" = a Spec gaps section with at least one item):
     `fail:` lines; every fix sits under a group and no group is empty.
   tech-lead: OPENED needs a `pr:`. Each `pr:` (any word) is `<task id> <number> <sha> <new|update>`,
     number a positive integer, sha 7-40 lowercase hex. NEEDS_SPEC needs gaps.
+  babysitter: GREEN and FIXED need `head` (7-40 lowercase hex; FIXED: the pushed SHA). RERAN needs
+    `tally`; `tally`, when present, is a one-line JSON object of job name to non-negative integer.
+    ESCALATE needs `scope` (scoped|unscoped) and `reason`; STOPPED needs `stop` (closed|ready|moved)
+    and `reason`. `scope` only with ESCALATE, `stop` only with STOPPED.
 
 Library: parse(path, agent) -> Verdict(word, keys, lists, fixes, gaps, pairs); raises Unparsed(reason)
 on any break above (including a missing or unreadable file) and ValueError for an agent not in WORDS.
@@ -71,6 +76,7 @@ CLI stdout on success (exit 0): `verdict=<WORD>`, each block key after it in ord
 Unparsed: exit 3, empty stdout, stderr `verdict.py: unparsed: <reason>`.
 Wrong argument count or unknown agent: exit 2, usage line on stderr.
 """
+import json
 import re
 import sys
 from dataclasses import dataclass, field
@@ -84,6 +90,7 @@ WORDS = {
     "acceptance-test": ("PASS", "IMPL_DEFECT", "SPEC_GAP", "BLOCKER", "SKIPPED"),
     "suite": ("PASS", "FAIL", "BLOCKER"),
     "tech-lead": ("OPENED", "NEEDS_HUMAN_REVIEW", "NEEDS_SPEC", "NOT_LINEAR", "EMPTY"),
+    "babysitter": ("GREEN", "PENDING", "RERAN", "FIXED", "ESCALATE", "STOPPED"),
 }
 REPEATABLE = {"pr", "fail"}
 
@@ -433,6 +440,28 @@ def rule_tech_lead(v):
         need(v.gaps, "tech-lead: NEEDS_SPEC requires a ## Spec gaps item")
 
 
+def rule_babysitter(v):
+    require_keys(v, "babysitter", ("GREEN", "FIXED"), ("head",))
+    require_keys(v, "babysitter", ("RERAN",), ("tally",))
+    require_keys(v, "babysitter", ("ESCALATE",), ("scope", "reason"))
+    require_keys(v, "babysitter", ("STOPPED",), ("stop", "reason"))
+    if "head" in v.keys:
+        need(re.fullmatch(r"[0-9a-f]{7,40}", v.keys["head"]), "babysitter: head is not 7-40 lowercase hex")
+    if "tally" in v.keys:
+        try:
+            t = json.loads(v.keys["tally"])
+        except ValueError:
+            t = None
+        need(isinstance(t, dict) and all(isinstance(k, str) and type(n) is int and n >= 0 for k, n in t.items()),
+             "babysitter: tally is not a JSON object of job name to non-negative integer")
+    need(v.word == "ESCALATE" or "scope" not in v.keys, "babysitter: scope appears only with ESCALATE")
+    need(v.word == "STOPPED" or "stop" not in v.keys, "babysitter: stop appears only with STOPPED")
+    if "scope" in v.keys:
+        need(v.keys["scope"] in ("scoped", "unscoped"), "babysitter: scope is not scoped or unscoped")
+    if "stop" in v.keys:
+        need(v.keys["stop"] in ("closed", "ready", "moved"), "babysitter: stop is not closed, ready or moved")
+
+
 RULES = {
     "spec-gate": rule_spec_gate,
     "ticket": rule_ticket,
@@ -442,6 +471,7 @@ RULES = {
     "acceptance-test": rule_acceptance,
     "suite": rule_suite,
     "tech-lead": rule_tech_lead,
+    "babysitter": rule_babysitter,
 }
 
 

@@ -60,6 +60,14 @@ VALID = {
         "NOT_LINEAR": "## Verdict\nverdict: NOT_LINEAR\n",
         "EMPTY": "## Verdict\nverdict: EMPTY\n",
     },
+    "babysitter": {
+        "GREEN": "## Verdict\nverdict: GREEN\nhead: abc1234\n",
+        "PENDING": "## Verdict\nverdict: PENDING\n",
+        "RERAN": '## Verdict\nverdict: RERAN\ntally: {"test": 1}\n',
+        "FIXED": "## Verdict\nverdict: FIXED\nhead: def5678\n",
+        "ESCALATE": "## Verdict\nverdict: ESCALATE\nscope: scoped\nreason: a.py:3 assertion\n",
+        "STOPPED": "## Verdict\nverdict: STOPPED\nstop: ready\nreason: PR is no longer a draft\n",
+    },
 }
 VALID["docs"] = VALID["implementer"]
 
@@ -345,6 +353,39 @@ class VerdictAllowTest(ScratchCase):
             allow = json.load(f)["permissions"]["allow"]
         self.assertIn(rule, out)
         self.assertIn(rule, allow)
+
+
+
+class BabysitterRulesTest(VerdictCase):
+    def test_required_keys(self):
+        for body, reason in [
+            ("verdict: GREEN\n", "GREEN requires key head"),
+            ("verdict: FIXED\n", "FIXED requires key head"),
+            ("verdict: RERAN\n", "RERAN requires key tally"),
+            ("verdict: ESCALATE\nreason: x\n", "ESCALATE requires key scope"),
+            ("verdict: ESCALATE\nscope: scoped\n", "ESCALATE requires key reason"),
+            ("verdict: STOPPED\nreason: x\n", "STOPPED requires key stop"),
+        ]:
+            with self.subTest(body=body):
+                self.bad("babysitter", "## Verdict\n" + body, reason)
+
+    def test_values(self):
+        for body, reason in [
+            ("verdict: GREEN\nhead: ABC1234\n", "head is not"),
+            ('verdict: RERAN\ntally: {"test": -1}\n', "tally is not"),
+            ("verdict: RERAN\ntally: [1]\n", "tally is not"),
+            ("verdict: RERAN\ntally: {bad\n", "tally is not"),
+            ("verdict: ESCALATE\nscope: maybe\nreason: x\n", "scope is not"),
+            ("verdict: STOPPED\nstop: gone\nreason: x\n", "stop is not"),
+            ("verdict: PENDING\nscope: scoped\n", "scope appears only with ESCALATE"),
+            ("verdict: PENDING\nstop: ready\n", "stop appears only with STOPPED"),
+        ]:
+            with self.subTest(body=body):
+                self.bad("babysitter", "## Verdict\n" + body, reason)
+
+    def test_tally_on_pending_is_kept(self):
+        out = self.ok("babysitter", '## Verdict\nverdict: PENDING\ntally: {"lint": 0}\n')
+        self.assertIn('tally={"lint": 0}', out)
 
 
 if __name__ == "__main__":
