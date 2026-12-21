@@ -1594,10 +1594,8 @@ or `resolved:` line yourself. `<log>` below is the current run log.
   saved, `resolve ... <n> superseded`; unsaved, `stale-body.sh unsaved "$PROJECT_DIR" <log> <n> <next.sh exit>`.
   Then `stale-body.sh check <host>/<repo> "$PROJECT_DIR" <log> <n>...` for the PRs it reported failed.
 - **Batch gate entry**, before step 1: `stale-body.sh check <host>/<repo> "$PROJECT_DIR" <log>`.
-- **Auto-merge** considering a PR, babysit GREEN included (a babysitter GREEN merges only once its
-  `checks-evidence.sh` call meets the checks condition, Mode `babysit`, On GREEN): `stale-body.sh check <host>/<repo>
-  "$PROJECT_DIR" <log> <n>`. An `open #<n> stale-body` line in its output fails the `stale-body`
-  condition; `open #<n> unsaved` fails `gate`.
+- **Auto-merge** considering a PR, babysit GREEN included: `merge.sh qualify` runs
+  `stale-body.sh check` for that PR itself and maps its open items to classes (Auto-merge).
 - **Final summary**, after the closing board check and before Needs you is built:
   `stale-body.sh sweep "$PROJECT_DIR" <log>`, then `stale-body.sh open "$PROJECT_DIR"` for the open
   lines Needs you lists.
@@ -1609,141 +1607,89 @@ or a later tech-lead update rewrites the body; the manager does not start one fo
 
 ### Auto-merge
 
-Three callers consider PRs here: Batch gate step 5 (the PRs that batch opened), babysit GREEN (a
-babysitter's GREEN verdict first re-judged by `checks-evidence.sh` with `requireChecks` true, Mode
-`babysit`, On GREEN), and
-the open-PR pass (Mode: `drive`) before a drive's terminal `retro`,
-whose steps 2 to 5 Mode `merge` also runs for the PRs `next.sh` names (only with `maxMergeRisk` set;
-the pass skips the step otherwise).
+Three callers: Batch gate step 5 (the PRs that batch opened), babysit GREEN (Mode `babysit`, On
+GREEN), and the open-PR pass (Mode: `drive`) before a drive's terminal `retro`, whose steps 2 to 5
+Mode `merge` also runs for the PRs `next.sh` names. With `autoMerge.maxMergeRisk` empty,
+the factory never merges or un-drafts.
 
-With `autoMerge.maxMergeRisk` empty, the factory never merges or un-drafts. Otherwise a PR qualifies
-when all of these hold:
+For each PR, bottom-up, decide with one call, alone in its own Bash call (Plugin script calls):
 
-- the merge risk the tech-lead wrote in its body is at or below `maxMergeRisk` (low < medium < high);
-  the ticket's risk tier does not count;
-- every gate passed it (review, acceptance-test or a logged skip, suite, tech-lead with no blockers),
-  and no human-stop or `needs-you:` line is open on it (a stale-body `needs-you:` line is open while
-  `stale-body.sh open` prints it; a `not auto-merged:` decline line, below, is never open);
-- no stale-body file exists for it after its `stale-body.sh check` (Stale PR body, Batch gate);
-- every PR below it in the stack is merged;
-- with `requireChecks` true, one of these judged its current head and passed: `ci-wait.sh` exited 0; in a
-  drive pass (`CODE_FACTORY_DRIVE_PASS=1`), babysit's foreground `checks-evidence.sh` call exited 0;
-  after a babysitter GREEN verdict, babysit's `checks-evidence.sh` call on that GREEN exited 0 (Mode
-  `babysit`, On GREEN; the verdict itself is never evidence); or, for the open-PR pass, its own step 3
-  `checks-evidence.sh` call exited 0 (step 3 decides it alone).
-  Exit 0 covers the checks that exist on the head; with `autoMerge.requiredChecks` set, it also means
-  every required check (matched whole by check or workflow name) was present and passed, a logged GREEN
-  does not shortcut it, and a required check still absent at the bound is exit 124.
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge.sh" qualify <host>/<repo> <n> "$PROJECT_DIR" <caller> <log> <gate> <checks>`
 
-Merge bottom-up. For each qualified PR, run
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge.sh" run <host>/<repo> <n> "$PROJECT_DIR" <method> <pin> <admin> '<trailer>'`,
-`<method>` and `<admin>` being `autoMerge.method` and `autoMerge.admin`, `<pin>` the Head pin (below),
-and `<trailer>` the co-author trailer your own commit attribution gives, single-quoted with each `'`
-written as `'\''` (`''` when it gives none). The script's header defines every step: it prepares the
-commit message (`merge-message.sh prepare`), refuses a PR not based on `baseBranch`, runs `gh pr ready`, then `gh pr merge` pinned to `<pin>`,
-and always removes the body file; it retries nothing. Never run those steps yourself. By its exit:
+The `scripts/merge.sh` and `scripts/automerge.py` headers are the contract. `<caller>` is `batch`,
+`babysit`, or `open-pr`; `<log>` the current run log. Its conditions, one class each, in order:
+
+- `risk`: the merge risk tech-lead wrote in the PR body is at or below `maxMergeRisk`; the ticket's
+  risk tier does not count.
+- `gate`, your judgment, passed as `pass` or `fail`: every gate passed it (review, acceptance-test or
+  a logged skip, suite, tech-lead with no blockers), and no human-stop or other `needs-you:` line is
+  open on it (a stale-body line is open while `stale-body.sh open` prints it; a decline line never
+  is); `qualify` adds an unsaved body.
+- the `stale-body` condition: no stale-body file is left after `stale-body.sh check`, which the
+  script runs (Stale PR body, Batch gate) once `risk` and `gate` hold.
+- the `stack` condition: every PR below it in the stack is merged.
+- the checks condition (`no-head`, `checks-pending`, `checks-failed`): with `requireChecks` true,
+  `<checks>` is `<exit>:<line>` from the call that judged the PR's head: `ci-wait.sh`, babysit's
+  `checks-evidence.sh` call (in a drive pass, or on a babysitter GREEN; the verdict is never
+  evidence), or open-PR pass step 3's call. A caller with none this pass makes the step 3 call
+  first; never pass a made-up value. With `requireChecks` false, it is `none`.
+
+| exit | meaning | you |
+|------|---------|-----|
+| 0 | `qualified #<n> <pin>` | `merge.sh run` at that pin (below) |
+| 3 | not qualified | log each line it prints with your time prefix (none: log nothing) |
+| 4 | `maxMergeRisk` empty | nothing qualifies; no decline line or handoff item |
+| 2 | usage, REPO.md value, or state file | one `issue:` with its stderr; no decline line or retry |
+
+**Head pin**: the pin `qualify` prints is the head the qualifying evidence judged: for the open-PR
+pass with `requireChecks` true, the SHA after `qualified at` in its step 3 line; otherwise the
+recorded `openPRs.<PR>.headSha` (Recorded PR head, Batch gate; filled when absent by babysit before
+its first CI wait and by the open-PR pass before `qualify`). It stays the pin when a wait passed on
+a newer head; GitHub then refuses the merge (a failed merge).
+
+Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge.sh" run <host>/<repo> <n> "$PROJECT_DIR" <method> <pin> <admin> '<trailer>'`
+(`autoMerge.method` and `autoMerge.admin`; `<trailer>` the co-author trailer your commit attribution
+gives, single-quoted with each `'` as `'\''`, `''` for none). Its header defines every step (`gh pr
+ready`, then `gh pr merge` pinned to `<pin>`; no retry); never run them yourself. By its exit:
 
 - 0 (`merged #<n> at <pin>`): log the merge, reconcile the row per `run` step 0 (Merges), then rebase
   the open PRs above it (Rebases, the Auto-merge caller) and, outside the open-PR pass and Mode
-  `merge`, wait on the next PR's checks before merging it; its pin is the `openPRs.<PR>.headSha` Rebases recorded for its rewritten branch (a tip
-  `rebase.sh` printed or the rebase agent reported), not the head recorded before the rebase.
-- 3 (`declined #<n> merge-failed: <detail>`): a Failed merge (below). PRs above it in the stack then
-  fail the `stack` condition.
-- any other exit: log an `issue:` line with its output, and handle it as exit 3 with the output's
-  first line as the detail.
-- a permission denial of the call: the permission paragraph at the end of this section.
+  `merge`, wait on the next PR's checks before merging it; its pin is the `openPRs.<PR>.headSha`
+  Rebases recorded for its rewritten branch.
+- 3 (`declined #<n> merge-failed: <detail>`): a Failed merge (below); PRs above it fail the `stack`
+  condition.
+- any other exit: an `issue:` line with its output, then as exit 3 with its first line as the detail.
 
-Log an `issue:` line the script prints as is; it changes no outcome.
+Log an `issue:` line either script prints as is. A title without the `feat:`/`fix:`/`chore:`/`docs:`
+badge still merges: the badge is a style rule, not a condition.
 
-A PR whose title lacks the `feat:`/`fix:`/`chore:`/`docs:` badge still merges: the badge is a style
-rule, not a condition, and the subject is then the title as it is.
+A PR that does not qualify keeps its state (a draft stays a draft, a ready PR stays ready); list it
+under Needs you with the reason. A failed `gh pr merge` leaves the PR ready and open; do not re-draft
+it. A failed preparation or `gh pr ready` ran no merge.
 
-A PR that does not qualify keeps its current state (a draft stays a draft, a PR already ready for
-review stays ready); list it under Needs you with the reason. A failed `gh pr merge` comes after
-`gh pr ready`, so that PR is ready for review and open; the manager does not re-draft it. A failed
-preparation or `gh pr ready` ran no merge, and the PR keeps its state.
+**Failed merge**: `merge.sh run` exit 3: do not run it again for the PR this call, with or without
+`--admin`; move on as for a PR that does not qualify. A head after `head moved from` in the detail is
+a diagnostic, never a pin or an `openPRs.<PR>.headSha`. Log it with
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge.sh" decline "$PROJECT_DIR" <n> merge-failed '<detail>' <head>`
+(`<head>` the recorded head, omitted when none), each printed line as for `qualify` exit 3; a
+non-zero exit or denial: one `issue:`, no retry.
 
-**Head pin**: `<pin>` is the head the qualifying evidence judged:
+**Decline line**: `needs-you: #<n> not auto-merged: <class>[ <detail>][ head <head>]`. The
+`automerge.py` header maps each `<checks>` exit to its class (124 `checks-pending`; 1 naming `no
+current head` `no-head`; other non-zero, config exit 5 included, `checks-failed`). The repeat rule
+(`declines.py`; `merge.sh` decline) prints a line only for a new class, a new recorded head for
+`risk`, `gate`, `stale-body`, and `checks-failed`, or after a later `resolved: PR #<n> <file>
+(merged)` or `(closed)` line. Handoffs (Mode: `drive`) decides which become handoff items. Such a
+line is never open: no caller reads it as a human-stop or open `needs-you:` line, and every later
+consideration re-checks the conditions.
 
-- open-PR pass with `requireChecks` true: the SHA after `qualified at` on the one output line of the
-  `checks-evidence.sh` call that qualified the PR in this pass, taken from that call's own output,
-  never from another call or a later read;
-- Batch gate step 5 and babysit GREEN, whatever `requireChecks` is: the recorded
-  `openPRs.<PR>.headSha` (Recorded PR head, Batch gate); babysit fills it per Recorded PR head when
-  absent, before its first CI wait. It stays the pin even when the wait, or the `checks-evidence.sh`
-  call on a babysitter GREEN (whose `qualified at` head is never the pin here), passed on a newer
-  head; GitHub then refuses the merge, which is a failed merge;
-- open-PR pass with `requireChecks` false: the recorded `openPRs.<PR>.headSha`, filled per Recorded
-  PR head when absent, read before the conditions are judged.
-
-The pin is never empty, and never a head read after the qualifying evidence was taken.
-
-**Failed merge**: `merge.sh run` exit 3 means the PR is not auto-merged this call. Do not run it
-again for the PR this call, with or without `--admin`; move on as for a PR that does not qualify. A
-head the detail names after `head moved from` is a diagnostic only: it is never a pin and is never
-written to `openPRs.<PR>.headSha`, so a later merge of the PR needs fresh qualifying evidence, from a
-later pass or the next gate. The failure is logged under Decline line with the `merge-failed` class
-and the script's detail; the never-open and repeat rules apply to it as to any decline line.
-
-**Decline line**: with `maxMergeRisk` set, every caller logs a PR that does not qualify as
-`needs-you: #<n> not auto-merged: <reason>`, through
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge.sh" decline "$PROJECT_DIR" <n> <class> '<detail>' <head>`
-(detail single-quoted as above; `<head>` the PR's recorded `openPRs.<PR>.headSha` when one is
-recorded, omitted otherwise). The script ends the line with ` head <head>` when given one, and drops
-a detail that itself ends in ` head <hex>`, printing an `issue:` line for it, so only the head
-argument carries a head. Log every line it prints, with your time prefix (that `issue:` line
-included), and nothing when it prints nothing, since it applies the repeat rule below. On a non-zero
-exit (exit 2, a malformed call) or a denied call, log one `issue:`
-line quoting the script's stderr (or the denial, Plugin script calls), log no decline line, and the
-PR's Auto-merge outcome stays not merged; do not retry the call in that pass. The PR's latest decline
-is then unchanged, so `next.sh` may pick `merge` for it again next pass; that is accepted, since such
-an exit comes only from a caller bug, which the `issue:` line surfaces under
-Factory issues. With it empty, no PR qualifies, and no caller logs a
-decline line or files a handoff item for one. Such a line is never open: it records the decision at
-that moment, no caller reads it as a human-stop or an open `needs-you:` line, and every later
-Auto-merge consideration of the PR re-checks the conditions. Any other `needs-you:` line on the PR (a
-human-stop, an open stale-body line, an owner decision) still blocks it.
-
-`<reason>` starts with one class label, then any detail (for the open-PR pass and babysit's call on a
-babysitter GREEN, the `checks-evidence.sh` output line). There is one class per unmet condition or checks-evidence outcome,
-plus `merge-failed`, last, for a merge or its `gh pr ready` that ran after every condition held and
-failed, or whose commit message could not be prepared after every condition held. When several
-apply, the class is the first in this order, which follows the conditions above:
-
-- `risk`: merge risk above `maxMergeRisk`;
-- `gate`: a gate did not pass it, or a human-stop or open `needs-you:` line is on it;
-- `stale-body`: a stale-body file exists for it;
-- `stack`: a PR below it in the stack is unmerged;
-- `no-head`: no current head (the PR view failed; `checks-evidence.sh` exit 1 with a `no current
-  head` line);
-- `checks-pending`: checks, or a required check (`autoMerge.requiredChecks`), still pending or absent
-  at the bound (`ci-wait.sh` or `checks-evidence.sh` exit 124);
-- `checks-failed`: a check failed or is missing, a required check failed, was cancelled, or was
-  skipped, `autoMerge.requiredChecks` is unreadable (the config exit 5), or the check call errored (any
-  other non-zero `ci-wait.sh` or `checks-evidence.sh` exit, whatever the code);
-- `merge-failed`: `merge.sh run` exited 3 (its preparation, base check, `gh pr ready`, or `gh pr merge` failed);
-  the detail is what the script printed after `merge-failed: `.
-
-Repeat rule: two reasons are the same when their class is the same; a duration or bound, an exit
-code, and the detail's wording are ignored. Log a decline line for a PR only when the latest decline
-line for that PR in any run log of the project (`$PROJECT_DIR/reports/run-*.md`, read in name order)
-has a different class, or none exists; a decline line whose class cannot be read counts as a
-different class. For `stack`, `no-head`, `checks-pending`, and `merge-failed`, the head is ignored
-too, so a push alone is not a new reason. For the final classes `risk`, `gate`, and `stale-body`,
-and for `checks-failed`, a same-class decline compares heads (`merge.sh` header, decline): one at a
-new head logs a new line (and, in a drive pass, is filed per Handoffs, skipped while an open item
-covers the same action). A
-`resolved: PR #<n> <file> (merged)` or `(closed)` line for the PR later than its latest decline line
-counts as none existing, so a PR closed and reopened logs a line on its first decline after the
-reopen even with the class unchanged. Whether a decline becomes a handoff item is decided by Handoffs
-(Mode: `drive`).
-
-When the permission check denies `merge.sh` or `checks-evidence.sh`, stop merging (for babysit's call, end
-babysitting for the pass, Mode `babysit`), log an `issue:`, and
-put under Needs you (a handoff item in a drive pass) the handoff Plugin script calls, Denied call,
-gives for the denied script. Name the PRs that qualified. When the tech-lead, rebase, babysitter, or
-debugger agent reports `pr.sh` or `push.sh` denied, the debug pipeline's own `push.sh` call is denied,
-or your own `rebase.sh` call (Rebases) is denied, do the same for that script.
+When the permission check denies `merge.sh` (`qualify`, `open`, `run`, or `decline`) or
+`checks-evidence.sh`, stop merging (for babysit's call, end babysitting for the pass, Mode
+`babysit`), log an `issue:`, and put under Needs you (a handoff item in a drive pass) the handoff
+Plugin script calls, Denied call, gives for the denied script. Name the PRs that qualified. When the
+tech-lead, rebase, babysitter, or debugger agent reports `pr.sh` or `push.sh` denied, the debug
+pipeline's own `push.sh` call is denied, or your own `rebase.sh` call (Rebases) is denied, do the
+same for that script.
 
 ### Rebases
 
