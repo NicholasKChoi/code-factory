@@ -47,6 +47,7 @@ usability is in scope, not only their correctness.
      Answers about one ticket go into that ticket; answers about contracts go into the milestone
      design. No ticket keys, PR numbers, or history. `run` deletes a line once a design doc states it. -->
 
+- 2026-12-21: The manager prompt is held to byte caps in `tests/acceptance/test_load_budget.py` (core manage.md 55 KB, each references/manage/ file its own cap, 125 KB in all, 100 KB for a drive pass); a cap is raised only by an owner decision.
 - 2026-11-23: plugin scripts are stdlib-only Python (no third-party library such as pydantic); they read REPO.md, PROJECT.md, and state JSON with hand readers that reject any form they do not know, which stands in for common.md Input validation's schema-library rule.
 
 ## Open questions

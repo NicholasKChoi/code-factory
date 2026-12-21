@@ -147,6 +147,8 @@ Control.
 
 ## M6: manage.md shrinks by moving its mechanical steps into tested scripts
 
+**Cancelled 2026-12-21 by the owner:** poorly scoped for the factory. ENG-246..257 are merged; ENG-258 (M6.1, the 120,000-byte limit) is discarded, and the rest of the shrink continues interactively.
+
 **Outcome:** every drive pass loads a `commands/manage.md` about a third smaller, because the steps
 that are fixed decision tables or command sequences (Batch gate membership, Rebases caller routing,
 Auto-merge qualification and decline lines, backlog finding matching) live in scripts under
