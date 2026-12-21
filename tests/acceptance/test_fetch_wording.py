@@ -37,7 +37,8 @@ class FetchWordingTest(unittest.TestCase):
 
     def test_every_git_fetch_command_skips_auto_maintenance(self):
         found = self.fetch_commands()
-        self.assertGreaterEqual(len(found), 3, found)
+        # A floor so a broken extractor cannot pass vacuously; run step 0's fetch moved into reconcile.py.
+        self.assertGreaterEqual(len(found), 2, found)
         for path, command in found:
             with self.subTest(path=path, command=command):
                 self.assertIn("--no-auto-maintenance", command)
