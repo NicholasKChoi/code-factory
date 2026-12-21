@@ -32,7 +32,8 @@
   | 0 | update-push, fixed, direct | `action: babysit-start` |
   | 3 | behind | `action: rebase-agent one-pr <branch>` (the same child) |
   | 3 | other | `action: rebase-agent from <child>` (the child the outcome line names) |
-  | 4 | behind | `action: rebase-agent whole-stack` (owner decision, board Q218: a changed behavior, today exit 4 of this caller goes to Needs you; the launch is the one-PR launch below, not a whole-stack one) |
+  | 4 | behind, a refusal (owner answer Q219 A) | `action: needs-you` (the PR's merge state is not DIRTY or BEHIND, its graph rows are not one `in_review` row, or `origin/<branch>` is missing or not the `--expect` tip) |
+  | 4 | behind, other causes | `action: rebase-agent whole-stack` (owner decision Q218: the one-PR launch below) |
   | 4 | other | `action: rebase-agent whole-stack` |
   | 1, 2, other | any | `action: needs-you` |
 
@@ -49,7 +50,7 @@ Docs and comments the change makes untrue, as a rule: every statement that the m
 Tests: extend `tests/acceptance/test_rebase.py` (`RebaseCase`, `RebaseTest`, `ForkTest`):
 
 - one table row per cell (the behind caller's exit 4 row asserts `action: rebase-agent whole-stack`, which differs from the base's Needs-you handling; script-side it is a line, the launch is manage.md prose) of the mapping above (caller by exit), driving the real exit (0 clean, 3 conflict, 4 mismatch, 1 failure, 2 usage) with the `action:` line asserted as the last stdout line and the only one;
-- `--caller behind` fork form exit 4 for a graph row that is `awaiting_merge` (the script's refusal, nothing pushed): `action: rebase-agent whole-stack` last, no push, `checkpoint.json` unchanged;
+- `--caller behind` fork form exit 4 for each refusal cause: `action: needs-you` last, no push, `checkpoint.json` unchanged; and for a PR stacked on the child: `action: rebase-agent whole-stack`;
 - a run without `--caller`: no `action:` line anywhere and `checkpoint.json` byte-identical;
 - the head written for each pushed child in a two-child stack, with unrelated keys kept; a partial push (conflict on the second child) writes only the first child's head;
 - a pushed child with no graph row, one with an empty `pr` cell, and one whose `pr` cell is not a bare number: stderr line, no write, exit code and `action:` unchanged;
@@ -86,7 +87,7 @@ flowchart LR
 ## Acceptance criteria
 
 - [ ] With `--caller`, every (caller, exit) cell of the design table prints its `action:` line (`bookkeeping`, `resync <branch>`, `babysit-start`, `rebase-agent one-pr <branch>`, `rebase-agent from <child>` naming the stopped child, `rebase-agent whole-stack`, `needs-you`), and the line is the last stdout line and the only `action:` line, also when a `cleanup:` line is printed and on a signal exit. A test fails if any cell prints another line, two lines, or the line before the outcome or cleanup line.
-- [ ] (respec 1) Exit 1 and a usage error (exit 2 after `--caller` parsed) print `action: needs-you` for every caller, and the exit code is the one the script returns without `--caller`; a `--caller` value outside the six, or one with no value, exits 2 with empty stdout before any checkout or `gh` call. (respec 2) The behind caller's exit 4 prints `action: rebase-agent whole-stack`, also when the script refused the PR for a graph row that is not `in_review` (an `awaiting_merge` row): the script pushes nothing and leaves `checkpoint.json` unchanged in that case. A test fails if that run pushes or writes, or prints `needs-you`. `--caller behind` without the fork form, and the fork form with any other `--caller`, exit 2 with `action: needs-you` before any checkout or `gh` call; a test fails if either runs the rebase or names a child in a `behind` action line.
+- [ ] (respec 1) Exit 1 and a usage error (exit 2 after `--caller` parsed) print `action: needs-you` for every caller, and the exit code is the one the script returns without `--caller`; a `--caller` value outside the six, or one with no value, exits 2 with empty stdout before any checkout or `gh` call. (respec 3) The behind caller's exit 4 prints `action: needs-you` for each refusal cause (one test row per cause: `awaiting_merge`, no row, two rows, CLEAN, unexpected tip, a tip naming no commit), pushing nothing and leaving `checkpoint.json` unchanged, and `action: rebase-agent whole-stack` for another fork-form mismatch (a PR stacked on the child). `--caller behind` without the fork form, and the fork form with any other `--caller`, exit 2 with `action: needs-you` before any checkout or `gh` call; a test fails if either runs the rebase or names a child in a `behind` action line.
 - [ ] Each pushed child's `openPRs.<PR>.headSha` equals the SHA on its `pushed` line when the run ends, for a full stack and for a partial one (the children pushed before a conflict, failure, or lease rejection are recorded, the others are not); other keys and other PRs' entries in `checkpoint.json` are unchanged. A test fails if the head is written before the push, or only for the last child, or overwrites other entries.
 - [ ] (respec 1) A pushed child with no graph row, with more than one row for its branch, or with a `pr` cell that is not a bare PR number (empty or other text) writes no head and adds no `openPRs` key, prints a stderr line naming the child, and leaves the exit code and `action:` line as they would be otherwise; an unreadable graph or checkpoint does the same.
 - [ ] Without `--caller`, stdout, exit code, and `checkpoint.json` (byte for byte) match the base for a clean run, a conflict, a mismatch, and a push rejection; no `action:` line is printed. A test fails if the head is recorded or a line printed without `--caller`.
@@ -110,3 +111,9 @@ none
 - Underspecified: the behind caller's exit 4 (design row `rebase-agent whole-stack`) had no launch arguments, `behind:` result, or treatment of the script's refusals (`awaiting_merge`, not DIRTY or BEHIND, unexpected tip); the `bookkeeping` row dropped the Babysitting step that the reconcile caller still makes.
 - Changed: per owner answer Q218 (B), Scope defines the exit 4 launch (one PR, no old tip, outcomes as exit 3, `behind:` result by outcome), requires the `awaiting_merge` refusal case to be stated in manage.md and `agents/rebase.md`, adds a test row and criterion, and the `bookkeeping` row keeps the Babysitting step for the reconcile caller.
 - Branch work: none exists yet (the ticket has not been implemented).
+
+## Re-spec 3 - 2026-12-20
+
+- Owner answer Q219 (A): a refused fork-form PR goes to Needs you and launches no agent; the script decides.
+- Changed: the behind exit 4 row splits into refusal (`needs-you`) and other causes (`rebase-agent whole-stack`); criterion 2 and the test list follow; `agents/rebase.md` gains the base-behind mismatch case, which pushes nothing for a refusal.
+- Branch work: none; implemented directly on `main` in the owner's session.

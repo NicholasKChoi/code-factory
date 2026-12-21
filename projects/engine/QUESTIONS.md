@@ -69,20 +69,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q221
-
-## Q219: Should a refused rebase of a PR ever launch the rebase agent? No: the script sends it to you instead
-kind: decision
-blocks: ENG-251 (rebase.sh --caller prints the next action and records pushe…)
-options: A) Refusals go to Needs you, no agent launch: the script decides, with a test per cause | B) Refusals still launch the agent behind a tested check script: one extra launch per base change
-recommendation: A: the script already knows why it refused, and a force-push of a PR awaiting merge cannot be undone by a revert
-research: reports/ENG-251-research-8.md
-priority: low
-thread: 1584398473581690970
-
-You decide how much risk to accept on a PR awaiting merge; the rebase-caller ticket (ENG-251, action lines for the rebase callers) is stalled until this is settled.
-Decided so far: scripts print what to do and the manager acts; bookkeeping writes stay in the script.
-- Today only a written rule in the rebase agent's prompt stops it force-pushing a refused PR, with no test behind it.
-- Refusal causes: PR not in review, already clean (not behind or conflicting), or expected tip is not the branch tip.
-- Under B, an already-clean PR launches one cheap agent per base change; under A it goes to Needs you, as today.
-
-### Answer
