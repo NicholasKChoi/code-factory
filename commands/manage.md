@@ -508,18 +508,11 @@ Use these sections in the message, in this order, and omit a section that would 
 1. **Headline**: one sentence on where things stand and whether the user is needed.
 2. **Needs you**: numbered, most urgent first. Each item names the PR or task, the decision or action,
    and where to do it. With nothing open, write "Nothing." A stale-body `needs-you:` line is listed
-   only while `stale-body.sh open` prints it, after that sweep. For Auto-merge
-   decline lines (`not auto-merged:`), each PR's latest one across every run log of the project is
-   listed, once, and only while the PR is open, judged after the session's last reconcile with no new
-   `gh` call:
-   - not open: its task row is `integrated`, whatever any run log says; or a run log holds, later than
-     that decline line (further down the same log, or in a log whose name sorts after it), a `resolved: PR #<n> <file> (merged)` or
-     `resolved: PR #<n> <file> (closed)` line for the PR. No other log line counts as a merge or close
-     record.
-   - open: any other case, including a row still `in_review` or `awaiting_merge`, a reopened PR
-     whose latest decline line is later than its `(closed)` line, and a PR closed unmerged with no
-     such line.
-     `checkpoint.json` `openPRs` decides neither way.
+   only while `stale-body.sh open` prints it, after that sweep. For Auto-merge decline lines
+   (`not auto-merged:`), with `maxMergeRisk` set, after the session's last reconcile and that sweep,
+   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge.sh" open "$PROJECT_DIR"` gives one item per `open #<n>`
+   line (its header decides which are open, with no new `gh` call); with it empty, no call and no
+   decline items.
 
    A PR with an open stale-body line and a listed decline line gets two items, one for each.
 3. **PRs**: opened or changed this session, in stack order: link, task (glossed), base, then the
@@ -1325,42 +1318,24 @@ only steps 1, 6, and 7. It skips steps 2 to 5: no `checks-evidence.sh` or `ci-wa
    considered this pass, logging `open-pr: #<n> skipped (merge considered)`, so no PR gets a second
    Auto-merge consideration or a second `checks-evidence.sh` wait in one pass; every other candidate
    still gets them, and step 6 does not run again.
-3. **Auto-merge** (`maxMergeRisk` set) each other candidate still open, under the unchanged Auto-merge
-   conditions, reading the evidence for a PR opened in an earlier pass from:
-   - merge risk: the tech-lead merge risk in the PR body;
-   - gates and human-stops: the row's status, the ticket, and the project's run logs
-     (`reports/run-*.md`), with open stale-body `needs-you:` lines as `stale-body.sh open` prints them and
-     decline lines never open (Auto-merge, Decline line);
-   - stale body: the Stale PR body check point Auto-merge already includes;
-   - stack: holds for every candidate (each `dependsOn` row is `integrated`); `merge.sh run`
-     refuses a PR not based on `baseBranch`;
-   - checks, with `requireChecks` true: decided only by this call, once per candidate, in the
-     foreground with the Bash tool timeout above its 5-minute bound (6 minutes):
-     `bash "${CLAUDE_PLUGIN_ROOT}/scripts/checks-evidence.sh" <host>/<repo> <PR> <recorded head> "$PROJECT_DIR"`,
-     with the recorded head from `openPRs.<PR>.headSha` (`""` when none). The script judges the PR's
-     current head on GitHub, accepts a logged babysit GREEN only at that head when it equals the
-     recorded head, and otherwise runs `ci-wait.sh` under the bound, whatever `babysit` is. Exit 0
-     meets the condition. With `autoMerge.requiredChecks` set, exit 0 also means every required
-     check was present on the head and passed, a logged GREEN does not shortcut it, and a required
-     check still absent or pending at the bound is exit 124. Every other exit (1 no current head or a
-     failed or missing check, 124 checks or a required check still pending or absent at the bound, any
-     other a failed or missing check) means the PR does not qualify this pass, and a later pass checks
-     it again. Exit 5 is the config exit (`autoMerge.requiredChecks` unreadable or malformed), not a CI
-     failure: log an `issue:` naming the value as an owner mistake to fix in REPO.md, and add a handoff
-     item (Needs you outside a drive pass); the PR does not qualify. Its one output line is the detail
-     of the step 5 decline reason; on exit 0, the SHA after `qualified at` in that line is the merge
-     pin (Auto-merge, Head pin).
-
-     With `requireChecks` false the pass does not call the script, and the pin is the recorded head
-     (Auto-merge, Head pin).
+3. **Auto-merge** (`maxMergeRisk` set) each other candidate still open: one `merge.sh qualify` call
+   per candidate (caller `open-pr`), then Auto-merge's exit table. You supply `<gate>` from the row's
+   status, the ticket, and the project's run logs (`reports/run-*.md`), with open stale-body
+   `needs-you:` lines as `stale-body.sh open` prints them and decline lines never open; and, with
+   `requireChecks` true, `<checks>` from this call, once per candidate, in the foreground with a Bash
+   tool timeout of 6 minutes (above its 5-minute bound):
+   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/checks-evidence.sh" <host>/<repo> <PR> <recorded head> "$PROJECT_DIR"`,
+   with the recorded head from `openPRs.<PR>.headSha` (`""` when none). Its header is the contract
+   (what it judges, when a logged GREEN counts, each exit). Exit 5, the config exit, also logs an
+   `issue:` naming the `autoMerge.requiredChecks` value as an owner mistake to fix in REPO.md and adds
+   a handoff item (Needs you outside a drive pass). With `requireChecks` false, `<checks>` is `none`.
 
    Launch no babysitter, no agent but in steps 1 and 4, and run no gate in this pass.
-4. **Merged**: a candidate that merges is reconciled per `run` step 0 (Merges): its row turns
-   `integrated`, its `openPRs` entry is removed, and its `On merge` items are applied. Open PRs above
+4. **Merged**: a candidate that merges is reconciled as Auto-merge exit 0 says. Open PRs above
    it get Rebases' Auto-merge caller (its rebase-agent launches and abort rules; a `(rebase)` rework
    waits for a gate pass) and are not waited on, judged, or merged this pass.
 5. **Not qualified**: a candidate that does not qualify, or whose `merge.sh run` declines it, is
-   logged and listed per Auto-merge (Decline line), and keeps the state Auto-merge gives it; with
+   logged (the lines `qualify` or `merge.sh decline` printed) and listed per Auto-merge (Decline line), and keeps the state Auto-merge gives it; with
    `questionBoard` true it becomes a handoff item only where Handoffs says so. The drive still ends
    on **milestone close**.
 6. **Intake**: Backlog intake, once, after the reconcile.
@@ -1551,9 +1526,10 @@ switch re-reads the whole conversation with no cache hits.
    pushes from its scratch; `checkout.sh`'s header explains the replay guard). A non-zero exit, or a
    printed tip other than the pushed head, goes under Needs you naming the branch; it changes no row
    state and pushes nothing. A base-only branch is not pushed and is not synced here.
-5. **Auto-merge**: when `REPO.md` `autoMerge.maxMergeRisk` is set, merge the opened PRs that qualify,
-   each pinned per Auto-merge (Head pin), and log each one that does not, or that `merge.sh run`
-   declines, per Auto-merge (Decline line).
+5. **Auto-merge**: when `REPO.md` `autoMerge.maxMergeRisk` is set, one `merge.sh qualify` call per
+   opened PR (caller `batch`), then Auto-merge's exit table. With `requireChecks` true and no call
+   having judged the PR's head this pass, first make open-PR pass step 3's `checks-evidence.sh` call
+   and pass its exit and line as `<checks>`.
 
 One tech-lead run per batch. Tech-lead is the only agent that pushes a task's rework commits; the
 implementer commits locally, and the rework reaches its open PR only through an update run.
@@ -1634,7 +1610,9 @@ Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge.sh" run <host>/<repo> <n> "$PROJE
 gives, single-quoted with each `'` as `'\''`, `''` for none). Its header defines every step (`gh pr
 ready`, then `gh pr merge` pinned to `<pin>`; no retry); never run them yourself. By its exit:
 
-- 0 (`merged #<n> at <pin>`): log the merge, reconcile the row per `run` step 0 (Merges), then rebase
+- 0 (`merged #<n> at <pin>`): log the merge, reconcile with the `run` step 0 call plus
+  `--skip-rebase-above <n>` (act on its lines as step 0 does; exit 1 logs an `issue:` and the pass
+  goes on), then rebase
   the open PRs above it (Rebases, the Auto-merge caller) and, outside the open-PR pass and Mode
   `merge`, wait on the next PR's checks before merging it; its pin is the `openPRs.<PR>.headSha`
   Rebases recorded for its rewritten branch.
@@ -1849,9 +1827,8 @@ By exit:
 ## Mode: `babysit <PR>`
 
 When `REPO.md` `babysit` is false, the factory starts no babysitting on its own after a push, so
-CI failures reach the owner through GitHub. Auto-merge's checks step still waits on CI
-(open-PR pass step 3, with `requireChecks` true, and on each `autoMerge.requiredChecks` name). This mode still runs when the user asks for it by
-name.
+CI failures reach the owner through GitHub; Auto-merge still judges checks (`checks-evidence.sh`, its
+header is the contract). This mode still runs when the user asks for it by name.
 
 No model runs while CI is in flight. Every start of the CI wait in this mode (the first, each restart
 after a babysitter verdict, the restart from an update push, and the start a Rebases babysitting step
@@ -1870,7 +1847,7 @@ below does: record no GREEN and launch no babysitter.
 
 In a drive pass (`CODE_FACTORY_DRIVE_PASS=1`), `claude -p` ends the session when the pass ends its turn
 and kills a background shell command still running, so the wait is never a background command. Run it in
-the foreground, as the open-PR pass's checks step does, at the script's default bound (300 s, no bound
+the foreground at the script's default bound (300 s, no bound
 argument) with the Bash tool timeout above it (6 minutes), and do not end the pass's turn while it runs:
 
 ```bash
@@ -1925,28 +1902,20 @@ When the wait exits:
     same inputs and log an `issue:`; when the rerun is also malformed, stop that step and put it under
     Needs you.
 
-On GREEN, with `autoMerge.maxMergeRisk` set, merge the PR, pinned per Auto-merge (Head pin), if it
-qualifies under Auto-merge, or log its decline per Auto-merge (Decline line) if it does not or
-`merge.sh run` declines it. Never merge or un-draft outside Auto-merge. Its checks condition, with
-`requireChecks` true, comes from where the GREEN came from:
+On GREEN, with `autoMerge.maxMergeRisk` set, make one `merge.sh qualify` call (caller `babysit`), then
+Auto-merge's exit table; never merge or un-draft outside Auto-merge. Its `<checks>`, with
+`requireChecks` true, is the `<exit>:<line>` of the call that judged the head:
 
-- the wait's exit 0: that exit is the evidence.
-- a `code-factory:babysitter` GREEN verdict (the wait exited non-zero): the verdict is not evidence,
-  since the babysitter reads `gh pr checks` without `autoMerge.requiredChecks` and can return GREEN
-  for a required check that was skipped or failed. In or outside a drive pass, after the GREEN line is
-  logged and before any `merge.sh run`, always make the foreground call open-PR pass step 3 makes,
-  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/checks-evidence.sh" <host>/<repo> <PR> <recorded head> "$PROJECT_DIR"`,
-  with the recorded head from `openPRs.<PR>.headSha`, at its default 300 s bound with the Bash tool
-  timeout above it (6 minutes). The script decides whether the logged GREEN counts (only with
-  `autoMerge.requiredChecks` empty, at an unmoved head) and otherwise runs `ci-wait.sh`. Exit 0 meets
-  the checks condition. Any non-zero exit means the PR does not qualify: log its decline under the
-  Decline line class for that exit, with the call's output line as the detail; exit 5 is also
-  handled as open-PR pass step 3 handles it (an `issue:` and a handoff item), and a denied call as
-  the denied `checks-evidence.sh` call above.
+- the wait's exit 0: that call.
+- a `code-factory:babysitter` GREEN verdict (the wait exited non-zero): the verdict is never evidence
+  (the babysitter reads `gh pr checks` without `autoMerge.requiredChecks`). After the GREEN line is
+  logged, make the foreground `checks-evidence.sh` call above (recorded head, default bound, Bash
+  tool timeout of 6 minutes) and pass its exit and line; exit 5 is also an `issue:` and a handoff
+  item as above, and a denied call ends babysitting as above.
 
-With `requireChecks` false, no call is made, and a GREEN of either kind merges when the other
-conditions hold. A PR declined on GREEN ends the walk's work on it, and the walk moves up the stack
-as after any PR that does not qualify (whose PRs above then fail the `stack` condition).
+With `requireChecks` false, `<checks>` is `none`. A PR declined on GREEN ends the walk's work on it,
+and the walk moves up the stack as after any PR that does not qualify (whose PRs above then fail the
+`stack` condition).
 
 ## Mode: `retro`
 

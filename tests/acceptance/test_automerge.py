@@ -498,5 +498,61 @@ class OpenTest(AutomergeCase):
         self.assertIn("merge.sh open <project-dir>", done.stderr)
 
 
+class CallChainTest(AutomergeCase):
+    """The open-PR pass order: checks-evidence.sh, its exit and line as qualify's <checks>, then
+    merge.sh run at qualify's pin, against one gh stub."""
+
+    def chain_stub(self, checks="exit 0"):
+        path = os.path.join(self.s.root, "bin", "gh")
+        meta = shlex.quote(json.dumps({"title": "feat: chain", "body": pr_body(risk="**low** - prose")}))
+        with open(path, "w") as f:
+            f.write("#!/usr/bin/env bash\n"
+                    f"printf '%s\\x1f' \"$@\" >> {shlex.quote(self.calls)}; echo >> {shlex.quote(self.calls)}\n"
+                    'case "$1 $2 $*" in\n'
+                    f"  'pr checks'*) {checks} ;;\n"
+                    "  'pr ready'*|'pr merge'*) exit 0 ;;\n"
+                    f"  *headRefOid*) echo {NEW} ;;\n"
+                    "  *baseRefName*) echo main ;;\n"
+                    f"  'pr view'*) printf '%s\\n' {meta} ;;\n"
+                    "  *) exit 0 ;;\n"
+                    "esac\n")
+        os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
+        self.write(os.path.join(self.s.factory, "REPO.md"),
+                   "---\nhost: github.com\nbaseBranch: main\nautoMerge:\n  maxMergeRisk: high\n"
+                   "  requireChecks: true\n---\n")
+        self.write(os.path.join(self.s.project, "PROJECT.md"), "---\nslug: test\nidPrefix: ENG\n---\n")
+        self.write(os.path.join(self.s.project, "tickets", "ENG-2-x.md"),
+                   "# ENG-2: chain\n\n- **Type**: Chore\n- **Source**: chain test\n")
+        self.write(os.path.join(self.s.project, "TASK-GRAPH.md"), "# Task graph\n\n" + GRAPH_HEADER +
+                   "| ENG-2 | x | none | | scripts | low | ENG-1 | | b | | in_review | 0 | 12 | tickets/ENG-2-x.md |\n"
+                   "| ENG-1 | x | none | | scripts | low | | | b | | integrated | 0 | 11 | |\n")
+
+    def evidence(self, *bound):
+        done = self.s.run("scripts/checks-evidence.sh", REPO, "12", HEAD, self.s.project, *bound)
+        return "%d:%s" % (done.returncode, done.stdout.strip())
+
+    def test_the_pin_merge_sh_run_gets_is_qualifys_pin_from_the_live_head(self):
+        self.chain_stub()
+        checks = self.evidence()
+        self.assertTrue(checks.startswith("0:"), checks)
+        done = self.qualify(caller="open-pr", checks=checks)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(done.stdout, "qualified #12 %s\n" % NEW)
+        pin = done.stdout.split()[-1]
+        done = self.s.run("scripts/merge.sh", "run", REPO, "12", self.s.project, "squash", pin, "false", "")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(done.stdout.splitlines()[0], "merged #12 at %s" % NEW)
+        merge = [c for c in self.gh_calls() if c[:2] == ["pr", "merge"]]
+        self.assertEqual(merge[0][merge[0].index("--match-head-commit") + 1], NEW)
+
+    def test_checks_pending_at_the_bound_declines_with_no_merge_call(self):
+        self.chain_stub(checks="exec sleep 30")
+        checks = self.evidence("1")
+        self.assertTrue(checks.startswith("124:"), checks)
+        done = self.qualify(caller="open-pr", checks=checks)
+        self.assertEqual(self.declined(done), "checks-pending")
+        self.assertFalse([c for c in self.gh_calls() if c[:2] in (["pr", "merge"], ["pr", "ready"])])
+
+
 if __name__ == "__main__":
     unittest.main()
