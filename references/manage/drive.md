@@ -12,81 +12,50 @@ right after the mode opens its run log (Run log) and before any other mode work.
 routes it; `status` lists it. First, on its own:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/driver-handoff.py" list "$PROJECT_DIR"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/driver-handoff.py" next "$PROJECT_DIR" <log> <host>/<repo>
 ```
 
-`driver-handoff.py`'s docstring is the contract for the line grammar
-(`h<k> <id> <kind> <agent|-> <report|-> <word|-> <why>`, the report relative to `$PROJECT_DIR`) and for
-the exits of `list`, `route`, and `done`. Act on `list`'s exit:
+Its docstring is the contract: it retires the lines that need no routing, routes `error` and malformed
+lines to `needs-you:`, logs every decision, and prints the rest as actions. Exit 1: nothing to do. Exit
+0: carry each `needs-you:` line under Needs you (Mode: `drive`, Handoffs), then route each action in
+order, one routing per line (a batch line is one batch return). Any other exit or a denied call (Plugin
+script calls, Denied call): an `issue:` with the script's message, under Needs you, and route nothing.
 
-- Exit 1: nothing to do.
-- Exit 0 or 3: route each `line:` in order, as below. Exit 3 also logs an `issue:` and puts the
-  `malformed:` lines under Needs you (Mode: `drive`, Handoffs); the owner fixes them in the file.
-- Exit 2 or any other: log an `issue:` naming the exit and the script's message, put it under Needs
-  you, and route nothing. A denied call follows Plugin script calls, Denied call.
-
-Per `line:`, first the decision (`route` changes no file), on its own:
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/driver-handoff.py" route "$PROJECT_DIR" <key> [<pr state>]
-```
-
-For a `ci` or `auto-merge` line, first run `gh pr view <n> --repo <host>/<repo> --json state` for
-the why's `#<n>` and pass its `state` field as `<pr state>` (none for the other kinds); when that `gh`
-call fails, log an `issue:`, keep the line for the next pass, and go on to the next line. Act on what
-`route` prints:
-
-- `retire: <key> <reason>`: retire the line (`done`, below) with no routing, and log the reason.
-- `relaunch: <key> <id>` or `route: <key> <kind> [#<n>]`: the routing below for the line's kind.
-- Exit 1 (the line is gone): log an `issue:` and go on to the next line.
-- Any other exit or a denied call: log an `issue:` naming the exit and the script's message, put it
-  under Needs you, keep the line, and go on to the next line.
-
-Routing by kind, one routing per line (a batch line is one batch return):
-
-- `return`: route the report as if `<agent>` had just returned it, per Gate order and that gate's
-  routing (Rework in place, Re-spec route, Batch gate, Rules), reading its verdict block. The driver
-  already made two state changes: a suite `fail: spec-gap` line's row is `needs_spec` (the routing's own
-  `needs_spec` step finds it made), and a batch tech-lead line's rows already `in_review` are not routed
-  again, only rows still `tested`.
-- `error`: the driver already made its rerun, so Rules' second-failure branch applies: an `issue:`
-  naming the line's why, and the item under Needs you; no relaunch.
-- `state` (`relaunch:`; the driver set the row `in_progress` before an implementer launch it skipped,
+- `return <key> <id> <agent> <report>`: route the report as if `<agent>` had just returned it, per
+  Gate order and that gate's routing (Rework in place, Re-spec route, Batch gate, Rules), reading its
+  verdict block. The driver already made two state changes: a suite `fail: spec-gap` line's row is
+  `needs_spec` (the routing's own `needs_spec` step finds it made), and a batch tech-lead line's rows
+  already `in_review` are not routed again, only rows still `tested`.
+- `relaunch <key> <id>` (the driver set the row `in_progress` before an implementer launch it skipped,
   stopped, or left in flight): launch the implementer as Gate order does for a `ready` or `rework` row,
   on the row's recorded branch, resuming its existing checkout (Checkouts), and route its return per
   Gate order.
-- `ci` (`route: <key> ci #<n>`): Mode `babysit` for PR `#<n>` from its `start` call, so the wait runs
-  again, since the head may have moved.
-- `auto-merge` (`route: <key> auto-merge #<n>`): Auto-merge for PR `#<n>`, caller `batch` (with `requireChecks`
-  true, first open-PR pass step 3's `checks-evidence.sh` call).
+- `babysit <key> <id> <n>`: Mode `babysit` for PR `#<n>` from its `start` call, so the wait runs again,
+  since the head may have moved.
+- `auto-merge <key> <id> <n>`: Auto-merge for PR `#<n>`, caller `batch` (with `requireChecks` true,
+  first open-PR pass step 3's `checks-evidence.sh` call).
 
-Log one line per handoff line, `handoff <key> <id> <kind>: <routing>` (for a retired line, the
-reason). Retire each line with, on its own:
+Retire each routed line with, on its own:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/driver-handoff.py" done "$PROJECT_DIR" <key>
 ```
 
-When it runs, per kind, so a pass that stops partway loses no line:
+No script sees the manager's launches, so when to call it is prose, set so a pass that stops partway
+loses no line:
 
-- A line `route` printed `retire:` for: first, before anything else; it routes nothing.
-- `return`, `error`: as soon as the routing has recorded its state change (graph row, ticket, board
-  item, or Needs you item) and before any agent launch it starts.
-- `state` (`relaunch:`): after the relaunched implementer's return is routed (the row has left
-  `in_progress`).
-- `ci`, `auto-merge` (`route:`): after the routing ends for that PR this pass. For `ci`, babysit has
-  ended with any result (an ESCALATE with a scoped defect: before its implementer launch starts). For
-  `auto-merge`, the merge outcome is recorded: a merge reconciled, a decline logged, or the PR listed
-  under Needs you as not qualifying.
+- `return`: as soon as the routing has recorded its state change (graph row, ticket, board item, or
+  Needs you item) and before any agent launch it starts.
+- `relaunch`: after the relaunched implementer's return is routed (the row has left `in_progress`).
+- `babysit`: after babysit ends with any result (an ESCALATE with a scoped defect: before its
+  implementer launch starts). `auto-merge`: once the merge outcome is recorded (a merge reconciled, a
+  decline logged, or the PR under Needs you as not qualifying).
 
-No script sees the manager's launches, so this timing is prose. A repeat after a stop meets `route`
-again, and a second `done` of a key is a no-op. A repeated `ci` routing may launch a second babysitter
-on a PR that is still red, which is accepted.
-
-`done` exit 0: go on. Exit 1 (no such line or no file): log an `issue:` and go on. Any other non-zero
-exit or a denied call: log an `issue:`, put it under Needs you, start no launch of that line's routing,
-and route no further line this pass. The last `done` deletes the file; the deletion lands in the pass's
-state commit (Commits).
+A repeat after a stop meets `next` again, and a second `done` of a key is a no-op; a repeated
+`babysit` may launch a second babysitter on a PR that is still red, which is accepted. `done` exit 1
+(no such line): an `issue:`, and go on. Any other non-zero exit or a denied call: an `issue:`, under
+Needs you, start no launch of that line's routing, and route no further line this pass. The last
+`done` deletes the file; the deletion lands in the pass's state commit (Commits).
 
 ## Mode: `drive`
 

@@ -168,11 +168,15 @@ class DoneTest(HandoffCase):
         self.assertEqual(os.listdir(os.path.dirname(self.path)), ["driver-handoff.md"])
 
 
-class RouteTest(HandoffCase):
+class NextTest(HandoffCase):
+    REPO = "github.com/o/r"
+
     def setUp(self):
         super().setUp()
         self.graph_path = os.path.join(self.project, "TASK-GRAPH.md")
         self.checkpoint_path = os.path.join(self.project, "checkpoint.json")
+        self.log = os.path.join(self.project, "reports", "run-1.md")
+        self.gh_log = os.path.join(self.s.root, "gh-calls")
 
     def state(self, statuses, open_prs=(), checkpoint=None):
         rows = "".join(f"| {rid} | {status} |\n" for rid, status in statuses.items())
@@ -183,42 +187,74 @@ class RouteTest(HandoffCase):
         with open(self.checkpoint_path, "w", encoding="utf-8") as f:
             f.write(checkpoint)
 
-    def snapshot(self):
-        out = {}
-        for path in (self.path, self.graph_path, self.checkpoint_path):
-            if os.path.exists(path):
-                with open(path, "rb") as f:
-                    out[path] = f.read()
-        return out
+    def gh(self, state="OPEN", code=0):
+        path = os.path.join(self.s.root, "bin", "gh")
+        with open(path, "w") as f:
+            f.write(f'#!/usr/bin/env bash\necho "$*" >> {self.gh_log}\n')
+            if code == 0:
+                f.write(f"echo {state}\n")
+            else:
+                f.write(f"echo gh broke >&2\nexit {code}\n")
+        os.chmod(path, 0o755)
 
-    def route(self, key, *state):
-        before = self.snapshot()
-        done = self.handoff("route", self.project, key, *state)
-        self.assertEqual(self.snapshot(), before, "route changed a file")
-        return done
+    def gh_calls(self):
+        if not os.path.exists(self.gh_log):
+            return []
+        with open(self.gh_log) as f:
+            return f.read().splitlines()
 
-    def assert_retired(self, done, key):
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertRegex(done.stdout, rf"\Aretire: {key} \S[^\n]*\n\Z")
+    def next(self):
+        return self.handoff("next", self.project, self.log, self.REPO)
+
+    def logged(self):
+        if not os.path.exists(self.log):
+            return []
+        with open(self.log) as f:
+            return [line.split(" ", 1)[1] for line in f.read().splitlines()]
+
+    def remaining(self):
+        if not os.path.exists(self.path):
+            return None
+        with open(self.path) as f:
+            return [line for line in f.read().splitlines() if line.strip()]
 
     def test_state_line_relaunches_only_an_in_progress_row(self):
         for status in ("in_progress", "ready", "rework", "tested"):
             with self.subTest(status):
                 self.write(STATE)
                 self.state({"ENG-3": status})
-                done = self.route("h3")
+                done = self.next()
+                self.assertEqual(done.returncode, 0, done.stderr)
                 if status == "in_progress":
-                    self.assertEqual((done.returncode, done.stdout), (0, "relaunch: h3 ENG-3\n"), done.stderr)
+                    self.assertEqual(done.stdout, "action: relaunch h3 ENG-3\n")
+                    self.assertEqual(self.remaining(), [STATE])
                 else:
-                    self.assert_retired(done, "h3")
+                    self.assertEqual(done.stdout, "")
+                    self.assertIsNone(self.remaining())
+                    self.assertIn(f"handoff h3 ENG-3 state: retired (row ENG-3 is {status})", self.logged())
 
-    def test_return_and_error_lines_route_by_kind(self):
-        for line, expected in ((RETURN, "route: h1 return\n"), (ERROR, "route: h2 error\n")):
-            with self.subTest(expected):
-                self.write(line)
-                self.state({"ENG-1": "in_review", "ENG-2": "in_review"})
-                done = self.route(line.split(" ")[0])
-                self.assertEqual((done.returncode, done.stdout), (0, expected), done.stderr)
+    def test_return_line_prints_its_agent_and_report_and_stays(self):
+        self.write(RETURN, BATCH)
+        self.state({})
+        done = self.next()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.splitlines(), [
+            "action: return h1 ENG-1 review reports/ENG-1-review-2.md",
+            "action: return h4 batch-ENG-4-ENG-5 tech-lead reports/batch-ENG-4-ENG-5-tech-lead-1.md",
+        ])
+        self.assertEqual(self.remaining(), [RETURN, BATCH])
+
+    def test_error_line_goes_to_needs_you_and_is_retired(self):
+        self.write(ERROR)
+        self.state({})
+        done = self.next()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertRegex(done.stdout, r"\Aneeds-you: ENG-2: [^\n]*driver error at review[^\n]*\n\Z")
+        self.assertIsNone(self.remaining())
+        logged = self.logged()
+        self.assertIn("handoff h2 ENG-2 error: needs you", logged)
+        self.assertIn(done.stdout.strip(), logged)
+        self.assertTrue(any(line.startswith("issue:") and "driver error at review" in line for line in logged))
 
     def test_ci_and_auto_merge_route_only_a_live_pr(self):
         cases = [
@@ -228,44 +264,64 @@ class RouteTest(HandoffCase):
             ("row moved off in_review", "tested", True, "OPEN"),
             ("no openPRs entry for the PR", "in_review", False, "OPEN"),
         ]
-        for line, kind in ((CI, "ci"), (AUTO_MERGE, "auto-merge")):
+        for line, word in ((CI, "babysit"), (AUTO_MERGE, "auto-merge")):
             key, rid, n = line.split(" ")[0], line.split(" ")[1], line.split(" ")[-1][1:]
             for name, status, recorded, pr_state in cases:
-                with self.subTest(kind=kind, case=name):
+                with self.subTest(kind=word, case=name):
+                    if os.path.exists(self.gh_log):
+                        os.remove(self.gh_log)
                     self.write(line)
                     self.state({rid: status}, open_prs=[n if recorded else "99"])
-                    done = self.route(key, pr_state)
+                    self.gh(pr_state)
+                    done = self.next()
+                    self.assertEqual(done.returncode, 0, done.stderr)
                     if name == "live":
-                        self.assertEqual((done.returncode, done.stdout), (0, f"route: {key} {kind} #{n}\n"),
-                                         done.stderr)
+                        self.assertEqual(done.stdout, f"action: {word} {key} {rid} {n}\n")
+                        self.assertEqual(self.remaining(), [line])
                     else:
-                        self.assert_retired(done, key)
+                        self.assertEqual(done.stdout, "")
+                        self.assertIsNone(self.remaining())
+                    calls = self.gh_calls()
+                    if status == "in_review" and recorded:
+                        self.assertEqual(calls, [f"pr view {n} --repo {self.REPO} --json state -q .state"])
+                    else:
+                        self.assertEqual(calls, [], "gh called for a line already retired")
 
-    def test_exits(self):
+    def test_a_failed_decision_keeps_the_line_and_goes_on(self):
+        self.write(CI, H10, STATE)
+        self.state({"ENG-6": "in_review", "ENG-3": "in_progress"}, open_prs=["12"])
+        self.gh(code=1)
+        done = self.next()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        out = done.stdout.splitlines()
+        self.assertEqual(out[-1], "action: relaunch h3 ENG-3")
+        self.assertEqual(len([line for line in out if line.startswith("needs-you: ")]), 2)
+        self.assertEqual(self.remaining(), [CI, H10, STATE])
+        self.assertEqual(len([line for line in self.logged() if line.startswith("issue:")]), 2)
+
+    def test_malformed_lines_go_to_needs_you_and_valid_ones_still_route(self):
         malformed = "h9 ENG-9 retry - - - why"
-        cases = [
-            ("no handoff file", None, ("h1",), None, 1),
-            ("key absent", [RETURN], ("h7",), None, 1),
-            ("key only a malformed line holds", [RETURN, malformed], ("h9",), None, 1),
-            ("ci without a PR state", [CI], ("h5",), None, 2),
-            ("auto-merge without a PR state", [AUTO_MERGE], ("h6",), None, 2),
-            ("ci with an unknown PR state", [CI], ("h5", "open"), None, 2),
-            ("return given a PR state", [RETURN], ("h1", "OPEN"), None, 2),
-            ("state given a PR state", [STATE], ("h3", "OPEN"), None, 2),
-            ("state line with no graph row", [H10], ("h10",), None, 4),
-            ("unparsable checkpoint.json", [CI], ("h5", "OPEN"), "{not json", 4),
-        ]
-        for name, lines, args, checkpoint, code in cases:
-            with self.subTest(name):
-                if os.path.exists(self.path):
-                    os.remove(self.path)
-                if lines:
-                    self.write(*lines)
-                self.state({"ENG-1": "in_review", "ENG-3": "in_progress", "ENG-6": "in_review"},
-                           open_prs=["12"], checkpoint=checkpoint)
-                done = self.route(*args)
-                self.assertEqual(done.returncode, code, done.stdout + done.stderr)
-                self.assertEqual(done.stdout, "")
+        self.write(malformed, STATE)
+        self.state({"ENG-3": "in_progress"})
+        done = self.next()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        out = done.stdout.splitlines()
+        self.assertRegex(out[0], r"^needs-you: driver handoff line 1 is malformed")
+        self.assertEqual(out[1:], ["action: relaunch h3 ENG-3"])
+        self.assertEqual(self.remaining(), [malformed, STATE])
+
+    def test_no_file_exits_1_and_logs_nothing(self):
+        done = self.next()
+        self.assertEqual((done.returncode, done.stdout), (1, ""))
+        self.assertEqual(self.logged(), [])
+
+    def test_an_unwritable_log_exits_4_with_no_stdout(self):
+        self.write(RETURN)
+        self.state({})
+        os.makedirs(self.log)
+        done = self.next()
+        self.assertEqual((done.returncode, done.stdout), (4, ""))
+        self.assertEqual(self.remaining(), [RETURN])
 
 
 class UsageTest(HandoffCase):
@@ -277,8 +333,9 @@ class UsageTest(HandoffCase):
             ("done without PROJECT_DIR", ("done",)),
             ("done without key", ("done", self.project)),
             ("list with an extra argument", ("list", self.project, "h1")),
-            ("route without key", ("route", self.project)),
-            ("route with an extra argument", ("route", self.project, "h7", "OPEN", "x")),
+            ("next without repo", ("next", self.project, "log")),
+            ("next with an extra argument", ("next", self.project, "log", "o/r", "x")),
+            ("the retired route subcommand", ("route", self.project, "h1")),
         ]
         self.write(RETURN)
         for name, args in cases:

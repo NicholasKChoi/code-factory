@@ -3,8 +3,8 @@
 run-pass.py writes for the manager to route. Stdlib only.
 
 Usage:
-  driver-handoff.py list <PROJECT_DIR>                      read only
-  driver-handoff.py route <PROJECT_DIR> <key> [<pr state>]  read only
+  driver-handoff.py list <PROJECT_DIR>                         read only
+  driver-handoff.py next <PROJECT_DIR> <log> <host/owner/repo>
   driver-handoff.py done <PROJECT_DIR> <key>
 
 Line grammar, single-space separated: `h<k> <id> <kind> <agent|-> <report|-> <word|-> <why>`.
@@ -27,21 +27,34 @@ invalid one, in file order (line numbers count from 1, blank lines included); bl
   3 at least one malformed line (the valid ones still printed); 2 usage, or PROJECT_DIR is not a
   directory; 4 the file cannot be read (one stderr line).
 
-route: the routing decision for the valid line (one `list` prints as `line:`) whose key is <key>.
-Changes no file. Prints exactly one line:
-  `route: <key> <kind>`        return, error
-  `relaunch: <key> <id>`       state, the row's status in TASK-GRAPH.md is in_progress
-  `retire: <key> <reason>`     state on any other status; ci or auto-merge whose PR is not live
-  `route: <key> <kind> #<n>`   ci or auto-merge whose PR #<n> (the why) is live: the row's status is
-                               in_review, checkpoint.json openPRs has the key <n>, and <pr state> is OPEN
-  The row is read with `graph.sh <PROJECT_DIR>/TASK-GRAPH.md get <id>` beside this script. <pr state> is
-  the `state` field of `gh pr view <n> --json state` (OPEN, MERGED, or CLOSED), required for ci and
-  auto-merge and refused for the other kinds.
-  Exits: 0 one line printed; 1 no handoff file, or no valid line with that key (a key only a
-  malformed line holds included), nothing printed; 2 usage: PROJECT_DIR is not a directory, a
-  <pr state> missing for ci or auto-merge, given for another kind, or not one of the three; 4 the
-  handoff file, TASK-GRAPH.md, or checkpoint.json cannot be read or parsed, or the line's id has no
-  graph row (one stderr line).
+next: plans the routing of every valid line, in file order, in one call. <log> is the current run
+log; each line this script appends to it is `HH:MM ` prefixed. Per line it does one of:
+  malformed           logs `issue: driver handoff line <n> malformed: <text>` and prints a needs-you
+                      line; the line stays for the owner to fix
+  retire              logs `handoff <key> <id> <kind>: retired (<reason>)` and removes the line, for:
+                      a state line whose row is not in_progress; a ci or auto-merge line whose PR is
+                      not live (row not in_review, no checkpoint.json openPRs.<n>, or gh state not OPEN)
+  error               logs `handoff <key> <id> error: needs you`, an `issue:` naming the why, prints a
+                      needs-you line, and removes the line (the driver already made its rerun)
+  route               logs `handoff <key> <id> <kind>: <action word>` and prints the action:
+                        action: return <key> <id> <agent> <report>    route the report as <agent>'s return
+                        action: relaunch <key> <id>                   state line, row in_progress
+                        action: babysit <key> <id> <n>                ci line, PR #<n> live
+                        action: auto-merge <key> <id> <n>             auto-merge line, PR #<n> live
+                      the manager removes these lines with `done` when their routing is far enough
+  kept                a line whose decision fails (no graph row, an unreadable TASK-GRAPH.md or
+                      checkpoint.json, or a failed `gh pr view <n> --repo <host/owner/repo> --json
+                      state`) logs an `issue:` and prints a needs-you line; the line stays for the
+                      next pass
+  A live PR: the row's status in TASK-GRAPH.md (`graph.sh get <id>` beside this script) is in_review,
+  checkpoint.json openPRs has the key <n>, and gh reports state OPEN. gh is called only for a ci or
+  auto-merge line whose row and openPRs entry are live.
+  Stdout: zero or more `needs-you: <text>` lines (already logged as `needs-you:` in <log>; the manager
+  carries each under Needs you, a handoff item in a drive pass), then zero or more action lines.
+  Exits: 0 planned (also when nothing is printed); 1 no handoff file, nothing printed or logged;
+  2 usage, or PROJECT_DIR is not a directory; 4 the handoff file or <log> cannot be read or written, or
+  a retire's rewrite fails (one stderr line; stdout empty, so the manager routes nothing; lines
+  retired before the failure stay retired and logged).
 
 done: removes every line whose first field is <key>, keeping the other lines in order, and deletes
 the file when no non-blank line remains. That includes a later line that reuses the key, which `list`
@@ -57,6 +70,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 
 KINDS = ("return", "error", "state", "ci", "auto-merge")
 AGENTS = ("-", "babysitter", "spec-gate", "ticket", "implementer", "docs", "review", "acceptance-test",
@@ -64,9 +78,8 @@ AGENTS = ("-", "babysitter", "spec-gate", "ticket", "implementer", "docs", "revi
 KEY = re.compile(r"h[0-9]+")
 PR = re.compile(r"#[0-9]+")
 FILE = os.path.join("reports", "driver-handoff.md")
-PR_STATES = ("OPEN", "MERGED", "CLOSED")
 GRAPH_SH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "graph.sh")
-USAGE = ("usage: driver-handoff.py list <PROJECT_DIR> | route <PROJECT_DIR> <key> [<pr state>]"
+USAGE = ("usage: driver-handoff.py list <PROJECT_DIR> | next <PROJECT_DIR> <log> <host/owner/repo>"
          " | done <PROJECT_DIR> <key>")
 
 
@@ -161,36 +174,81 @@ def open_prs(project):
     return prs
 
 
-def cmd_route(project, path, key, state):
+def pr_state(repo, n):
+    try:
+        p = subprocess.run(["gh", "pr", "view", n, "--repo", repo, "--json", "state", "-q", ".state"],
+                           capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise Fail(f"gh pr view #{n}: {e}")
+    if p.returncode != 0:
+        raise Fail(f"gh pr view #{n}: {p.stderr.strip() or f'exit {p.returncode}'}")
+    return p.stdout.strip()
+
+
+def decide(project, repo, rid, kind, why):
+    """(action word, rest) for a routed line, or ("retired", reason)."""
+    if kind == "state":
+        status = row_status(project, rid)
+        return ("relaunch", "") if status == "in_progress" else ("retired", f"row {rid} is {status}")
+    n = why[1:]
+    status = row_status(project, rid)
+    if status != "in_review":
+        return "retired", f"row {rid} is {status}, not in_review"
+    if n not in open_prs(project):
+        return "retired", f"checkpoint.json openPRs has no #{n}"
+    state = pr_state(repo, n)
+    if state != "OPEN":
+        return "retired", f"PR #{n} is {state}"
+    return ("babysit" if kind == "ci" else "auto-merge"), n
+
+
+def cmd_next(project, path, log, repo):
     text = read(path)
     if text is None:
         return 1
-    line = next((ln for _, ln, valid in entries(text) if valid and ln.split(" ", 1)[0] == key), None)
-    if line is None:
-        return 1
-    _, rid, kind, _, _, _, why = line.split(" ", 6)
-    wants_state = kind in ("ci", "auto-merge")
-    if wants_state != (state is not None) or (wants_state and state not in PR_STATES):
-        print(f"driver-handoff.py: {kind} line {key}: a <pr state> ({', '.join(PR_STATES)}) is given "
-              "for ci and auto-merge lines only", file=sys.stderr)
-        return 2
-    if kind in ("return", "error"):
-        print(f"route: {key} {kind}")
-        return 0
-    status = row_status(project, rid)
-    if kind == "state":
-        print(f"relaunch: {key} {rid}" if status == "in_progress" else f"retire: {key} row {rid} is {status}")
-        return 0
-    n = why[1:]
-    prs = open_prs(project)
-    if status != "in_review":
-        print(f"retire: {key} row {rid} is {status}, not in_review")
-    elif n not in prs:
-        print(f"retire: {key} checkpoint.json openPRs has no #{n}")
-    elif state != "OPEN":
-        print(f"retire: {key} PR #{n} is {state}")
-    else:
-        print(f"route: {key} {kind} {why}")
+    out = []
+
+    def logline(line):
+        try:
+            with open(log, "a", encoding="utf-8") as f:
+                f.write(f"{time.strftime('%H:%M')} {line}\n")
+        except OSError as e:
+            raise Fail(f"driver-handoff.py: cannot write {log}: {e}")
+
+    def needs_you(line):
+        logline(f"needs-you: {line}")
+        out.append(f"needs-you: {line}")
+
+    for number, line, valid in list(entries(text)):
+        if not valid:
+            logline(f"issue: driver handoff line {number} malformed: {line}")
+            needs_you(f"driver handoff line {number} is malformed; fix or delete it in {FILE}: {line}")
+            continue
+        key, rid, kind, agent, report, _, why = line.split(" ", 6)
+        if kind == "return":
+            logline(f"handoff {key} {rid} return: route {agent} return")
+            out.append(f"action: return {key} {rid} {agent} {report}")
+            continue
+        if kind == "error":
+            logline(f"handoff {key} {rid} error: needs you")
+            logline(f"issue: driver handoff {key} {rid}: {why}")
+            needs_you(f"{rid}: the pass driver failed twice ({why}); see the run log")
+            cmd_done(path, key)
+            continue
+        try:
+            word, rest = decide(project, repo, rid, kind, why)
+        except Fail as e:
+            logline(f"issue: driver handoff {key} {rid} {kind}: {e}; line kept")
+            needs_you(f"driver handoff {key} ({rid} {kind}) could not be routed: {e}")
+            continue
+        if word == "retired":
+            logline(f"handoff {key} {rid} {kind}: retired ({rest})")
+            cmd_done(path, key)
+            continue
+        logline(f"handoff {key} {rid} {kind}: {word}")
+        out.append(f"action: {word} {key} {rid}" + (f" {rest}" if rest else ""))
+    for line in out:
+        print(line)
     return 0
 
 
@@ -220,7 +278,7 @@ def cmd_done(path, key):
 
 
 def main(argv):
-    arity = {"list": (2,), "done": (3,), "route": (3, 4)}
+    arity = {"list": (2,), "done": (3,), "next": (4,)}
     if not argv or len(argv) not in arity.get(argv[0], ()):
         print(USAGE, file=sys.stderr)
         return 2
@@ -229,8 +287,8 @@ def main(argv):
         return 2
     path = os.path.join(argv[1], FILE)
     try:
-        if argv[0] == "route":
-            return cmd_route(argv[1], path, argv[2], argv[3] if len(argv) == 4 else None)
+        if argv[0] == "next":
+            return cmd_next(argv[1], path, argv[2], argv[3])
         return cmd_list(path) if argv[0] == "list" else cmd_done(path, argv[2])
     except Fail as e:
         print(e, file=sys.stderr)
