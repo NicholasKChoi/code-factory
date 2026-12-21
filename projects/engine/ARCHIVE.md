@@ -257,3 +257,5 @@ Retired task-graph rows. The ready-set scan ignores this file.
 | ENG-018 | Correct the REPO.md "CI behavior" section | none | none | templates | low | | | | | discarded | | | tickets/ENG-018-repo-md-ci-behavior.md |
 | ENG-019 | Add scripts/checkout.sh to REPO.md criticalPaths | none | none | scripts | low | | | | | discarded | | | tickets/ENG-019-checkout-sh-critical-path.md |
 | ENG-262 | Verdict agent list names babysitter and rebase | none | none | | standard | ENG-261 | | eng-262-verdict-agent-list-stale | 2b40941318609cc169bd9d58806871f5eb0ca688 | integrated | | 349 | tickets/ENG-262-verdict-agent-list-stale.md |
+| ENG-261 | Planner: rule inventory for hub-file refactor milestones | none | none | | standard | | | eng-261-planner-hub-file-rule-inventory | 2e1ee13d803d5503621b362dcd73ea77582cdcd1 | integrated | | 348 | tickets/ENG-261-planner-hub-file-rule-inventory.md |
+| ENG-263 | guide.md Load budget covers every cap | none | none | | standard | ENG-261 | | eng-263-guide-load-budget-caps | a533fe788e7a477f7a5c8ef3deb697bbcc96becf | integrated | | 350 | tickets/ENG-263-guide-load-budget-caps.md |
