@@ -68,7 +68,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q220
+next: Q221
 
 ## Q219: Should a refused rebase of a PR ever launch the rebase agent? No: the script sends it to you instead
 kind: decision
@@ -84,5 +84,18 @@ Decided so far: scripts print what to do and the manager acts; bookkeeping write
 - Today only a written rule in the rebase agent's prompt stops it force-pushing a refused PR, with no test behind it.
 - Refusal causes: PR not in review, already clean (not behind or conflicting), or expected tip is not the branch tip.
 - Under B, an already-clean PR launches one cheap agent per base change; under A it goes to Needs you, as today.
+
+### Answer
+
+## Q220: #347 not auto-merged: CI still pending
+kind: handoff
+blocks: ENG-260 (checks-evidence head length 7-40)
+options: A) Done | B) Not now
+recommendation: B: the next pass retries
+links: https://github.com/NicholasKChoi/code-factory/pull/347
+thread: 1584411331275137085
+
+PR #347 (ENG-260, checks-evidence head length 7-40) is open and gates passed, but one CI check (acceptance 4) was still pending at the 5-minute wait.
+- The next drive pass retries Auto-merge on its own; nothing needed unless it stays red.
 
 ### Answer

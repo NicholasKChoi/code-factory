@@ -100,4 +100,4 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-257 | reconcile.py does run step 0 bookkeeping and the behind dedupe | M6 | M6.6,M6.5 | | high | ENG-246,ENG-251 | | | | spec_ready | | | tickets/ENG-257-reconcile-py-run-step-0-and-behind-dedupe.md |
 | ENG-258 | Lower MANAGE_LIMIT to 120000 | M6 | M6.1,M6.5 | | standard | ENG-246,ENG-247,ENG-248,ENG-249,ENG-250,ENG-251,ENG-252,ENG-253,ENG-254,ENG-255,ENG-256,ENG-257 | | | | spec_ready | | | tickets/ENG-258-lower-manage-limit-to-120000.md |
 | ENG-259 | ticket-lint skips fenced headings | none | none | | standard | ENG-254 | | eng-259-ticket-lint-skip-fenced-headings | e82b5c5080cefc741f463ab5d94376b25d92cbcd | integrated | | 345 | tickets/ENG-259-ticket-lint-skip-fenced-headings.md |
-| ENG-260 | checks-evidence head length 7-40 | none | none | | standard | ENG-252 | | | | spec_ready | | | tickets/ENG-260-checks-evidence-head-length.md |
+| ENG-260 | checks-evidence head length 7-40 | none | none | | standard | ENG-252 | | eng-260-checks-evidence-head-length | 82a4b1c24e858ded25050105dd20cf221164cf2e | in_review | | 347 | tickets/ENG-260-checks-evidence-head-length.md |
