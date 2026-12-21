@@ -107,7 +107,8 @@
 #   that is not host/owner/repo; for refresh, an empty base branch, a base tip that is not 7 to 40
 #   lowercase hex digits, or a refresh environment variable that is not a number of the kind above;
 #   for qualify, a bad caller, gate, or <checks>, an empty log, or checks 2 to 4 above; for open, an
-#   unreadable TASK-GRAPH.md, ARCHIVE.md, or run log), with a stderr message; no gh call and no file written.
+#   unreadable TASK-GRAPH.md, ARCHIVE.md, or run log), with a stderr message; no gh call and no file
+#   written.
 set -uo pipefail
 
 here=$(dirname "${BASH_SOURCE[0]}")
