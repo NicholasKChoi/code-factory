@@ -373,7 +373,7 @@ class RebaseTest(RebaseCase):
                 self.assertFalse(os.path.exists(os.path.join(self.s.factory, WORKTREE_ROOT)))
 
 
-class ForkTest(RebaseCase):
+class ForkCase(RebaseCase):
     """The fork form: one PR on main, with no PR below or above it, that fell behind main."""
 
     def standalone(self, conflict=False, behind=True, state="DIRTY", milestone="none", status="in_review"):
@@ -401,6 +401,8 @@ class ForkTest(RebaseCase):
     def fork(self, *tail, env=None):
         return self.s.run("scripts/rebase.sh", self.s.project, "main", "fork", *tail, env=env)
 
+
+class ForkTest(ForkCase):
     def test_behind_pr_of_any_milestone_lands_its_own_commits_on_the_new_base(self):
         for milestone in MILESTONES:
             with self.subTest(milestone):
@@ -573,6 +575,250 @@ class ForkTest(RebaseCase):
                 self.assertIn(message, done.stderr)
                 self.assertFalse(os.path.exists(self.calls))
                 self.assertFalse(os.path.exists(os.path.join(self.s.factory, WORKTREE_ROOT)))
+
+
+class CallerTest(ForkCase):
+    """--caller: one action line last on every exit path, and the head record of each pushed child."""
+
+    STACK_CALLERS = {"update-push": "babysit-start", "fixed": "babysit-start", "direct": "babysit-start",
+                     "automerge": "bookkeeping", "reconcile": "bookkeeping"}
+
+    def checkpoint_path(self):
+        return os.path.join(self.s.project, "checkpoint.json")
+
+    def write_checkpoint(self, data):
+        with open(self.checkpoint_path(), "w") as f:
+            json.dump(data, f)
+        with open(self.checkpoint_path()) as f:
+            return f.read()
+
+    def read_checkpoint(self):
+        with open(self.checkpoint_path()) as f:
+            return f.read()
+
+    def rows(self, *branches):
+        """One in_review graph row per branch, the PR numbers set_prs gives (A is 10, then 11, ...)."""
+        for n, b in enumerate(branches, 11):
+            self.s.add_row(id=f"T-{n}", title="t", milestone="M1", status="in_review", branch=b, pr=str(n))
+
+    def call(self, caller, *args, env=None):
+        return self.s.run("scripts/rebase.sh", self.s.project, "--caller", caller, *args, env=env)
+
+    def assert_action(self, done, line):
+        out = done.stdout.splitlines()
+        self.assertEqual(out[-1:], [line], done.stdout + done.stderr)
+        self.assertEqual([o for o in out if o.startswith("action:")], [line])
+
+    def test_each_stack_caller_and_exit_prints_its_action_line_last(self):
+        for caller, clean in self.STACK_CALLERS.items():
+            cases = {
+                "clean": (OK, clean, lambda: (self.stack(("B", "C"))[0], {})),
+                "conflict": (CONFLICT, "action: rebase-agent from C",
+                             lambda: (self.stack(("B", "C"), conflict="C")[0], {})),
+                "verify failure": (FAILED, "action: needs-you",
+                                   lambda: (self.stack(("B", "C"))[0], RebaseTest.verify_breaker(self))),
+            }
+            for name, (code, line, build) in cases.items():
+                with self.subTest(caller=caller, case=name):
+                    self.setUp()
+                    a1, env = build()
+                    done = self.call(caller, "A", a1, "B", "C", env=env)
+                    self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+                    self.assert_action(done, line if line.startswith("action:") else "action: " + line)
+            with self.subTest(caller=caller, case="mismatch"):
+                self.setUp()
+                a1, _ = self.stack(("B", "C"))
+                self.set_prs(("A", "main"), ("B", "main"), ("C", "B"))
+                done = self.call(caller, "A", a1, "B", "C")
+                self.assertEqual(done.returncode, MISMATCH, done.stdout + done.stderr)
+                self.assertRegex(done.stdout, r"\Abase-mismatch B: ")
+                self.assert_action(done, "action: rebase-agent whole-stack")
+            with self.subTest(caller=caller, case="usage after --caller"):
+                self.setUp()
+                done = self.call(caller, "A", "nothex", "B")
+                self.assertEqual(done.returncode, USAGE, done.stdout + done.stderr)
+                self.assertEqual(done.stdout, "action: needs-you\n")
+                self.assertFalse(os.path.exists(self.calls))
+
+    def test_behind_caller_routes_each_fork_exit(self):
+        old = self.standalone()
+        done = self.call("behind", "main", "fork", "--expect", old, "B")
+        self.assertEqual(done.returncode, OK, done.stdout + done.stderr)
+        self.assert_action(done, "action: resync B")
+        self.setUp()
+        old = self.standalone(conflict=True)
+        done = self.call("behind", "main", "fork", "--expect", old, "B")
+        self.assertEqual(done.returncode, CONFLICT, done.stdout + done.stderr)
+        self.assert_action(done, "action: rebase-agent one-pr B")
+
+    def test_behind_caller_sends_each_refusal_to_needs_you_and_pushes_nothing(self):
+        def two_rows():
+            old = self.standalone()
+            self.s.add_row(id="T-2", title="t", milestone="none", status="in_review", branch="B")
+            return old
+
+        def unexpected_tip():
+            self.standalone()
+            self.on("B")
+            return self.put("l.txt", "l\n", "local only")
+
+        cases = {
+            "awaiting_merge": (lambda: self.standalone(status="awaiting_merge"), "graph row status is 'awaiting_merge'"),
+            "no row": (lambda: self.standalone(status=None), "0 graph rows have branch B"),
+            "two rows": (two_rows, "2 graph rows have branch B"),
+            "CLEAN": (lambda: self.standalone(state="CLEAN"), "PR merge state is CLEAN"),
+            "unexpected tip": (unexpected_tip, r"origin/B is \w+, not the expected tip"),
+            "tip names no commit": (lambda: (self.standalone(), "0123456789abcdef")[1],
+                                    r"origin/B is \w+, not the expected tip"),
+        }
+        for name, (build, cause) in cases.items():
+            with self.subTest(name):
+                self.setUp()
+                old = build()
+                cp = self.write_checkpoint({"openPRs": {"7": {"headSha": "a" * 40}}, "other": 1})
+                before = self.refs()
+                done = self.call("behind", "main", "fork", "--expect", old, "B")
+                self.assertEqual(done.returncode, MISMATCH, done.stdout + done.stderr)
+                self.assertEqual(self.refs(), before)
+                self.assertEqual(self.read_checkpoint(), cp)
+                self.assertRegex(done.stdout, r"\Abase-mismatch B: " + cause)
+                self.assert_action(done, "action: needs-you")
+
+    def test_behind_caller_launches_the_agent_for_a_mismatch_that_is_not_a_refusal(self):
+        old = self.standalone()
+        self.on("C", "B")
+        self.put("c.txt", "1\n", "c1")
+        self.push("C")
+        with open(self.prs_file, "w") as f:
+            json.dump([{"number": 7, "headRefName": "B", "baseRefName": "main", "mergeStateStatus": "DIRTY"},
+                       {"number": 8, "headRefName": "C", "baseRefName": "B", "mergeStateStatus": "CLEAN"}], f)
+        before = self.refs()
+        done = self.call("behind", "main", "fork", "--expect", old, "B")
+        self.assertEqual(done.returncode, MISMATCH, done.stdout + done.stderr)
+        self.assertEqual(self.refs(), before)
+        self.assert_action(done, "action: rebase-agent whole-stack")
+
+    def test_behind_caller_with_an_unreadable_graph_is_needs_you(self):
+        old = self.standalone()
+        with open(os.path.join(self.s.project, "TASK-GRAPH.md"), "a") as f:
+            f.write("| broken |\n")
+        done = self.call("behind", "main", "fork", "--expect", old, "B")
+        self.assertEqual(done.returncode, FAILED, done.stdout + done.stderr)
+        self.assert_action(done, "action: needs-you")
+
+    def test_caller_and_form_must_agree(self):
+        old = self.standalone()
+        cases = {
+            "behind with a hex old tip": ("behind", ("main", old[:12], "B")),
+            "fork with update-push": ("update-push", ("main", "fork", "--expect", old, "B")),
+            "fork with reconcile": ("reconcile", ("main", "fork", "--expect", old, "B")),
+        }
+        for name, (caller, args) in cases.items():
+            with self.subTest(name):
+                done = self.call(caller, *args)
+                self.assertEqual(done.returncode, USAGE, done.stdout + done.stderr)
+                self.assertEqual(done.stdout, "action: needs-you\n")
+                self.assertFalse(os.path.exists(self.calls))
+                self.assertFalse(os.path.exists(os.path.join(self.s.factory, WORKTREE_ROOT)))
+
+    def test_a_bad_caller_value_is_a_usage_error_with_empty_stdout(self):
+        old = self.standalone()
+        for args in (("--caller", "babysit", "main", "fork", "--expect", old, "B"), ("--caller",)):
+            with self.subTest(args):
+                done = self.s.run("scripts/rebase.sh", self.s.project, *args)
+                self.assertEqual(done.returncode, USAGE, done.stdout + done.stderr)
+                self.assertEqual(done.stdout, "")
+                self.assertIn("--caller takes", done.stderr)
+                self.assertFalse(os.path.exists(self.calls))
+
+    def test_each_pushed_head_is_recorded_and_other_entries_kept(self):
+        a1, _ = self.stack(("B", "C"))
+        self.rows("B", "C")
+        self.write_checkpoint({"openPRs": {"11": {"headSha": "b" * 40, "x": 1}, "99": {"headSha": "c" * 40}},
+                               "lastBaseSha": "d" * 40})
+        done = self.call("fixed", "A", a1, "B", "C")
+        self.assertEqual(done.returncode, OK, done.stdout + done.stderr)
+        cp = json.loads(self.read_checkpoint())
+        self.assertEqual(cp, {"openPRs": {"11": {"headSha": self.tip("B"), "x": 1},
+                                          "12": {"headSha": self.tip("C")},
+                                          "99": {"headSha": "c" * 40}},
+                              "lastBaseSha": "d" * 40})
+        self.assertEqual(done.stderr, "")
+
+    def test_a_partial_push_records_only_the_children_pushed(self):
+        a1, _ = self.stack(("B", "C"), conflict="C")
+        self.rows("B", "C")
+        done = self.call("reconcile", "A", a1, "B", "C")
+        self.assertEqual(done.returncode, CONFLICT, done.stdout + done.stderr)
+        self.assertEqual(json.loads(self.read_checkpoint()), {"openPRs": {"11": {"headSha": self.tip("B")}}})
+        self.assert_action(done, "action: rebase-agent from C")
+
+    def test_a_child_with_no_usable_pr_cell_is_not_recorded(self):
+        cases = {
+            "no row": ([], "0 graph rows have branch B"),
+            "two rows": ([("T-1", "11"), ("T-2", "11")], "2 graph rows have branch B"),
+            "empty pr": ([("T-1", "")], "pr cell '' is not a PR number"),
+            "hash pr": ([("T-1", "#11")], "pr cell '#11' is not a PR number"),
+            "leading zero": ([("T-1", "011")], "pr cell '011' is not a PR number"),
+        }
+        for name, (rows, cause) in cases.items():
+            with self.subTest(name):
+                self.setUp()
+                a1, _ = self.stack(("B",))
+                for rid, pr in rows:
+                    self.s.add_row(id=rid, title="t", milestone="M1", status="in_review", branch="B", pr=pr)
+                cp = self.write_checkpoint({"openPRs": {}})
+                done = self.call("update-push", "A", a1, "B")
+                self.assertEqual(done.returncode, OK, done.stdout + done.stderr)
+                self.assertEqual(self.read_checkpoint(), cp)
+                self.assertIn("head of B not recorded: " + cause, done.stderr)
+                self.assert_action(done, "action: babysit-start")
+
+    def test_an_unreadable_checkpoint_records_nothing_and_keeps_the_exit(self):
+        a1, _ = self.stack(("B",))
+        self.rows("B")
+        with open(self.checkpoint_path(), "w") as f:
+            f.write("{not json")
+        done = self.call("automerge", "A", a1, "B")
+        self.assertEqual(done.returncode, OK, done.stdout + done.stderr)
+        self.assertEqual(self.read_checkpoint(), "{not json")
+        self.assertIn("head of B not recorded: checkpoint.json", done.stderr)
+        self.assert_action(done, "action: bookkeeping")
+
+    def test_without_caller_nothing_is_recorded_and_no_action_line(self):
+        a1, _ = self.stack(("B", "C"))
+        self.rows("B", "C")
+        cp = self.write_checkpoint({"openPRs": {"11": {"headSha": "b" * 40}}})
+        done = self.rebase("A", a1, "B", "C")
+        self.assertEqual(done.returncode, OK, done.stdout + done.stderr)
+        self.assertEqual(self.read_checkpoint(), cp)
+        self.assertNotIn("action:", done.stdout)
+
+    def test_the_action_line_follows_a_cleanup_line(self):
+        a1, _ = self.stack(("B",))
+        root = os.path.join(self.s.factory, WORKTREE_ROOT)
+        self.addCleanup(lambda: os.path.isdir(root) and os.chmod(root, 0o755))
+        with open(self.on_list, "w") as f:
+            f.write(f"chmod a-w {shlex.quote(root)}\n")
+        done = self.call("direct", "A", a1, "B")
+        out = done.stdout.splitlines()
+        self.assertRegex(out[-2], r"^cleanup: ", done.stdout + done.stderr)
+        self.assert_action(done, "action: babysit-start")
+
+    def test_the_action_line_is_printed_on_a_signal_exit(self):
+        a1, _ = self.stack(("B",))
+        with open(self.on_list, "w") as f:
+            f.write("p=$PPID t=\n"
+                    "while [ \"$p\" -gt 1 ]; do\n"
+                    "  tr '\\0' ' ' < /proc/$p/cmdline | grep -Eq '^bash [^ ]*/scripts/rebase\\.sh ' && t=$p\n"
+                    "  p=$(ps -o ppid= -p \"$p\" | tr -d ' ')\n"
+                    "done\n"
+                    "[ -n \"$t\" ] && kill -TERM \"$t\"\n")
+        before = self.refs()
+        done = self.call("update-push", "A", a1, "B")
+        self.assertEqual(done.returncode, FAILED, done.stdout + done.stderr)
+        self.assertEqual(self.refs(), before)
+        self.assertEqual(done.stdout, "action: needs-you\n")
 
 
 if __name__ == "__main__":

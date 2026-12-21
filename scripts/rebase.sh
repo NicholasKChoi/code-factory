@@ -3,10 +3,15 @@
 # no PR below or above it, standalone or milestone, onto the base it fell behind (manage.md,
 # Rebases): checks the whole stack, then replays, verifies, and force-pushes each child bottom-up,
 # stopping at the first failure. It never resolves a conflict, edits a PR, re-points a base, or merges.
-# Usage: rebase.sh <project-dir> <parent> <old-tip> [--merged <merged>] <child>...
-#        rebase.sh <project-dir> <parent> fork --expect <tip> <child>
+# Usage: rebase.sh <project-dir> [--caller <caller>] <parent> <old-tip> [--merged <merged>] <child>...
+#        rebase.sh <project-dir> [--caller behind] <parent> fork --expect <tip> <child>
 #   <project-dir>  the project's state dir; REPO.md is read from realpath <project-dir>/../.. for
 #                  host, repo, prAuthor, and baseBranch
+#   --caller <caller>  the manage.md Rebases caller: update-push, fixed, automerge, reconcile, behind,
+#                  or direct. With it the script records each pushed head and ends stdout with one
+#                  `action:` line (below). `behind` is accepted only with the fork form, and the fork
+#                  form with --caller only with `behind`. Without it, output and checkpoint.json are
+#                  what they were before --caller existed.
 #   <parent>       the branch the lowest child must now sit on; the new parent tip is origin/<parent>
 #                  as this script's own fetch sees it
 #   <old-tip>      the commit the lowest child was built on (7 to 40 hex digits), or `fork`: the
@@ -59,12 +64,35 @@
 #                                   pushed lines and before any cleanup line; <child> is where it
 #                                   stopped and <outcome> is `failed`, `conflict`, or `base-mismatch`
 #   cleanup: <text>                 the scratch could not be removed; the exit code is unchanged
+#   action: <next>                  with --caller only: exactly one, the last line, on every exit
+#                                   path after --caller parsed (a signal exit included), from the
+#                                   exit code:
+#                                   0 automerge, reconcile    action: bookkeeping
+#                                   0 behind                  action: resync <child>
+#                                   0 update-push, fixed, direct  action: babysit-start
+#                                   3 behind                  action: rebase-agent one-pr <child>
+#                                   3 other callers           action: rebase-agent from <child stopped at>
+#                                   4 behind, a refusal       action: needs-you
+#                                   4 behind, other causes    action: rebase-agent whole-stack
+#                                   4 other callers           action: rebase-agent whole-stack
+#                                   1, 2, any other           action: needs-you
+#                                   A refusal (owner answer Q219: no agent launch) is a fork-form
+#                                   check on the PR itself: its merge state is not DIRTY or BEHIND,
+#                                   its graph rows are not exactly one `in_review` row (an
+#                                   `awaiting_merge` row included), or origin/<child> is missing or is
+#                                   not the --expect tip.
+# Head record, with --caller only: after each `pushed` line, openPRs.<PR>.headSha in
+#   <project-dir>/checkpoint.json is set to the pushed SHA, the PR being the `pr` cell of the one graph
+#   row whose branch is the child (state.py update_checkpoint; other keys kept). No such row, several,
+#   a `pr` cell that is not a bare PR number, or a graph or checkpoint that cannot be read or written:
+#   one stderr line naming the child, nothing written, exit code and action line unchanged.
 # Exit codes:
 #   0  every child was rebased, verified, and pushed
 #   1  other failure: the checkout call, the fetch, gh, reading the graph (fork form), a rebase that
 #      stopped without a conflict, verify, or a push rejected for any reason (lease included); that
 #      child and those above it are not pushed, those below it were
-#   2  usage error (argument count or form, a bad branch name, old tip, or --expect tip, a child
+#   2  usage error (a --caller value outside the six or missing: nothing on stdout; --caller behind
+#      without fork, or fork with another --caller; argument count or form, a bad branch name, old tip, or --expect tip, a child
 #      repeated or equal to <parent>, <merged>, or baseBranch, a missing project dir or REPO.md, an
 #      empty host, repo, or prAuthor; `fork` without --expect, with --merged anywhere, or with other
 #      than one child after `--expect <tip>`; --expect with a hex <old-tip>), with a stderr message,
@@ -78,12 +106,43 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 usage() {
   [[ -n ${1-} ]] && echo "rebase.sh: $1" >&2
-  echo "usage: rebase.sh <project-dir> <parent> <old-tip> [--merged <merged>] <child>..." >&2
-  echo "       rebase.sh <project-dir> <parent> fork --expect <tip> <child>" >&2
+  echo "usage: rebase.sh <project-dir> [--caller <caller>] <parent> <old-tip> [--merged <merged>] <child>..." >&2
+  echo "       rebase.sh <project-dir> [--caller behind] <parent> fork --expect <tip> <child>" >&2
   exit 2
 }
 
 first_line() { sed -n '/./{p;q}' <<< "$1"; }
+
+caller="" stopped="" refused=""
+if [[ ${2-} == --caller ]]; then
+  case ${3-} in
+    update-push | fixed | automerge | reconcile | behind | direct) caller=$3 ;;
+    *) usage "--caller takes update-push, fixed, automerge, reconcile, behind, or direct" ;;
+  esac
+  set -- "$1" "${@:4}"
+fi
+
+# The one action line, from the exit code; printed after cleanup so it is the last stdout line.
+action() {
+  case $1:$caller in
+    0:automerge | 0:reconcile) echo "action: bookkeeping" ;;
+    0:behind) echo "action: resync ${children[0]}" ;;
+    0:*) echo "action: babysit-start" ;;
+    3:behind) echo "action: rebase-agent one-pr ${children[0]}" ;;
+    3:*) echo "action: rebase-agent from $stopped" ;;
+    4:behind) if [[ -n $refused ]]; then echo "action: needs-you"; else echo "action: rebase-agent whole-stack"; fi ;;
+    4:*) echo "action: rebase-agent whole-stack" ;;
+    *) echo "action: needs-you" ;;
+  esac
+}
+on_exit() {
+  local code=$?
+  cleanup
+  [[ -z $caller ]] || action "$code"
+}
+cleanup() { :; }
+children=()
+trap on_exit EXIT
 
 (($# >= 4)) || usage
 project=$1 parent=$2 old=$3 merged="" expect=""
@@ -103,6 +162,11 @@ else
   fi
 fi
 children=("$@")
+if [[ $caller == behind && $old != fork ]]; then
+  usage "--caller behind takes only the fork form"
+elif [[ -n $caller && $caller != behind && $old == fork ]]; then
+  usage "the fork form takes only --caller behind"
+fi
 
 valid_branch() { [[ $1 != -* ]] && git check-ref-format --branch "$1" >/dev/null 2>&1; }
 for b in "$parent" ${merged:+"$merged"} "${children[@]}"; do
@@ -130,6 +194,7 @@ done
 stop() {
   local outcome=$1 code=$2 i=$3 cause=$4 above
   above=${children[*]:i+1}
+  stopped=${children[i]}
   printf '%s %s: %s; unprocessed above: %s\n' "$outcome" "${children[i]}" "${cause//$'\n'/ }" "${above:-none}"
   exit "$code"
 }
@@ -152,8 +217,48 @@ cleanup() {
   out=$(bash "$here/checkout.sh" remove "$project" "$name" 2>&1) ||
     echo "cleanup: checkout.sh remove $name failed: $(first_line "$out")"
 }
-trap cleanup EXIT
 trap 'exit 1' INT TERM
+
+# Writes openPRs.<PR>.headSha for a pushed child (header, Head record); stdout stays the script's.
+record_head() {
+  python3 - "$here" "$project" "$1" "$2" <<'PY' >&2
+import re, sys
+
+here, project, child, sha = sys.argv[1:5]
+sys.path.insert(0, here)
+
+
+def skip(why):
+    print("rebase.sh: head of %s not recorded: %s" % (child, why), file=sys.stderr)
+    sys.exit(0)
+
+
+try:
+    import mdtable
+    import state
+
+    _, rows = state.graph(project)
+    mine = [r for r in rows if r.get("branch") == child]
+    if len(mine) != 1:
+        skip("%d graph rows have branch %s" % (len(mine), child))
+    pr = mine[0].get("pr", "")
+    if not re.fullmatch(r"[1-9][0-9]*", pr):
+        skip("pr cell '%s' is not a PR number" % pr)
+
+    def put(cp):
+        prs = cp.setdefault("openPRs", {})
+        if not isinstance(prs, dict):
+            raise state.StateError("checkpoint.json openPRs is not an object")
+        entry = prs.setdefault(pr, {})
+        if not isinstance(entry, dict):
+            raise state.StateError("checkpoint.json openPRs.%s is not an object" % pr)
+        entry["headSha"] = sha
+
+    state.update_checkpoint(project, put)
+except (ImportError, ValueError, OSError) as e:  # mdtable.TableError and StateError are ValueErrors
+    skip(e)
+PY
+}
 
 out=$(bash "$here/checkout.sh" scratch "$project" "$name" "origin/$parent" 2>&1) ||
   stop failed 1 0 "checkout.sh scratch: $(first_line "$out")"
@@ -202,12 +307,16 @@ for number, head, base in rows:
     if i is not None and (i == len(children) - 1 or head != children[i + 1]):
         mismatch(i, "unlisted PR #%s (%s) is based on %s" % (number, head, base))
 if form and states[children[0]] not in ("DIRTY", "BEHIND"):
+    print("refused")
     mismatch(0, "PR merge state is %s, not DIRTY or BEHIND" % states[children[0]])
 PY
 )
 case $? in
   0) ;;
-  1) stop base-mismatch 4 "${check%%$'\t'*}" "${check#*$'\t'}" ;;
+  1)
+    if [[ $check == refused$'\n'* ]]; then refused=1 check=${check#refused$'\n'}; fi
+    stop base-mismatch 4 "${check%%$'\t'*}" "${check#*$'\t'}"
+    ;;
   *) stop failed 1 0 "${check#*$'\t'}" ;;
 esac
 
@@ -217,10 +326,12 @@ if [[ -n $expect ]]; then
   graph=$(bash "$here/graph.sh" "$project/TASK-GRAPH.md" list branch status 2>&1) ||
     stop failed 1 0 "graph.sh list: $(first_line "$graph")"
   rows=$(awk -F '\t' -v b="$c" '$2 == b' <<< "$graph")
-  [[ -n $rows && $rows != *$'\n'* ]] ||
+  [[ -n $rows && $rows != *$'\n'* ]] || refused=1
+  [[ -z $refused ]] ||
     stop base-mismatch 4 0 "$(grep -c . <<< "$rows") graph rows have branch $c, not one"
   IFS=$'\t' read -r _ _ row_status <<< "$rows"
-  [[ $row_status == in_review ]] || stop base-mismatch 4 0 "graph row status is '$row_status', not in_review"
+  [[ $row_status == in_review ]] || refused=1
+  [[ -z $refused ]] || stop base-mismatch 4 0 "graph row status is '$row_status', not in_review"
 fi
 
 rev() { git -C "$dir" rev-parse -q --verify "$1^{commit}" 2>/dev/null; }
@@ -234,9 +345,10 @@ ancestor() {
 
 new=$(rev "refs/remotes/origin/$parent") || stop failed 1 0 "no origin/$parent"
 if [[ -n $expect ]]; then
-  tip=$(rev "refs/remotes/origin/${children[0]}") || stop base-mismatch 4 0 "no origin/${children[0]}"
+  tip=$(rev "refs/remotes/origin/${children[0]}") || { refused=1; stop base-mismatch 4 0 "no origin/${children[0]}"; }
   want=$(rev "$expect") || want="none"
-  [[ $tip == "$want" ]] ||
+  [[ $tip == "$want" ]] || refused=1
+  [[ -z $refused ]] ||
     stop base-mismatch 4 0 "origin/${children[0]} is $tip, not the expected tip $expect"
   old=$(git -C "$dir" merge-base "$new" "$tip" 2>/dev/null) ||
     stop base-mismatch 4 0 "origin/$parent and origin/${children[0]} have no merge base"
@@ -330,6 +442,7 @@ for i in "${!children[@]}"; do
   out=$(bash "$here/push.sh" "$dir" "--force-with-lease=$c:${tips[i]}" "HEAD:refs/heads/$c" 2>&1) ||
     stop failed 1 "$i" "push: $(push_error "${out:-push.sh exited non-zero}")"
   echo "pushed $c $head from ${tips[i]}"
+  [[ -z $caller ]] || record_head "$c" "$head" || echo "rebase.sh: head of $c not recorded: python3 failed" >&2
   new=$head
 done
 exit 0

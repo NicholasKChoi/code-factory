@@ -23,6 +23,13 @@ above: <children>`. One of:
   unlisted PR, an old tip that is not the fork point); when the stack's shape changed, fix it in
   Bookkeeping first, then run the Cascade over the whole stack. A cause you cannot explain: stop and
   report it, pushing nothing.
+- **base-behind mismatch** (a single PR of any milestone, exit 4 that is not a refusal, nothing
+  pushed; parent `baseBranch`, no old tip): the one-PR form of base mismatch. Find what the cause
+  names (a PR stacked on it, a PR base, a fork point); a cause you cannot explain: stop and report it,
+  pushing nothing. If the PR is not open, not `DIRTY` or `BEHIND`, its graph row is not `in_review`
+  (an `awaiting_merge` row above all: its force push cannot be undone), or `origin/<branch>` moved,
+  push nothing and report it failed; the script sends these refusals to the owner, so a launch for one
+  is a manager error. Otherwise run the Cascade for that one child as in base-behind conflict.
 - **base-behind conflict** (a single PR of any milestone, exit 3, nothing pushed; parent
   `baseBranch`, no old tip): run the Cascade for that one child onto `origin/<baseBranch>`, taking its
   old parent tip as a whole-stack launch does. Skip Bookkeeping's stack footer: the PR has no stack. A

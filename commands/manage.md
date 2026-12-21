@@ -1579,8 +1579,8 @@ implementer commits locally, and the rework reaches its open PR only through an 
 **Recorded PR head**: `checkpoint.json` `openPRs.<PR>.headSha` is the PR's head commit SHA, a
 string; absent means unknown. Write it each time you learn the PR head moved: after tech-lead pushes
 (new or update), after a babysitter FIXED (the new SHA it reports), and after each rebase of the
-PR's branch (Rebases: each tip `rebase.sh` prints, and each tip the rebase agent reports);
-`merge.sh refresh` (`run` step 0.5) writes it itself. When it is absent for an open PR, it is filled once from
+PR's branch (Rebases: each tip the rebase agent reports);
+`merge.sh refresh` (`run` step 0.5) and `rebase.sh --caller` (each tip it pushes) write it themselves. When it is absent for an open PR, it is filled once from
 `gh pr view <n> --json headRefOid`: by `batch.py order` before step 1 decides (its header lists the
 PRs), and by babysit before its first CI wait. Never fill it for a merged PR. The row's `branchTip` cannot stand in for
 it: simplify's new tips are recorded there before any push. Babysit's expected head SHA is this value.
@@ -1699,21 +1699,23 @@ above it, bottom-up (the children), and when a merge `run` step 0.2 discovers (a
 of 600000 ms (it pushes each child through `push.sh`, whose timeout is 30 s per attempt):
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/rebase.sh" "$PROJECT_DIR" <parent> <old tip> [--merged <merged branch>] <child>...
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/rebase.sh" "$PROJECT_DIR" <parent> fork --expect <tip> <child>
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/rebase.sh" "$PROJECT_DIR" --caller <caller> <parent> <old tip> [--merged <merged branch>] <child>...
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/rebase.sh" "$PROJECT_DIR" --caller behind <parent> fork --expect <tip> <child>
 ```
 
 Its header is the contract: the stack check before any push, the replay, verify, and lease push per
-child, the output lines, and the exit codes. Per caller:
+child, the output lines, the exit codes, the head record (it writes each pushed child's
+`openPRs.<PR>.headSha` itself), and the one `action:` line it ends with. After the call, re-read
+`checkpoint.json`. Per caller, its `--caller` value and inputs:
 
-- tech-lead update push (Batch gate step 4, the no-blockers path and the non-fast-forward path):
-  `<parent>` is the pushed branch; `<old tip>` is that PR's `openPRs.<PR>.headSha` as it stood before
-  this push's head was recorded over it.
-- babysitter FIXED on a PR with open PRs above it: `<parent>` is that PR's branch; `<old tip>` is its
-  `headSha` as it stood before the FIXED SHA was recorded.
-- Auto-merge exit 0 (`merged #<n> at <pin>`): `<parent>` is `baseBranch`, `<old tip>` is `<pin>`, and
-  `--merged` names the merged PR's branch.
-- reconcile (`run` step 0.2, a row that turned `integrated` in this pass, including a PR merged by
+- `update-push`, tech-lead update push (Batch gate step 4, the no-blockers path and the
+  non-fast-forward path): `<parent>` is the pushed branch; `<old tip>` is that PR's
+  `openPRs.<PR>.headSha` as it stood before this push's head was recorded over it.
+- `fixed`, babysitter FIXED on a PR with open PRs above it: `<parent>` is that PR's branch; `<old tip>`
+  is its `headSha` as it stood before the FIXED SHA was recorded.
+- `automerge`, Auto-merge exit 0 (`merged #<n> at <pin>`): `<parent>` is `baseBranch`, `<old tip>` is
+  `<pin>`, and `--merged` names the merged PR's branch.
+- `reconcile` (`run` step 0.2, a row that turned `integrated` in this pass, including a PR merged by
   hand on GitHub): `<parent>` is `baseBranch`, `--merged` names the merged PR's branch, and `<old tip>`
   is that PR's `openPRs.<PR>.headSha` as it stood before 0.2 removed its entry. The children are the
   open PRs bottom-up: the PR based on the merged branch, or on `baseBranch` where GitHub already
@@ -1725,12 +1727,10 @@ child, the output lines, and the exit codes. Per caller:
   - `headSha` absent: launch `code-factory:rebase` for the whole stack as the other callers do;
   - otherwise the retarget step, then `rebase.sh --merged`. It is a direct caller of the babysitting
     step.
-- base-behind (`run` step 0.5, Behind PRs): `<parent>` is `baseBranch`, `<old tip>` is `fork`, and the
-  one child is the PR's branch, in the second form above. The script resolves `fork` to the merge base
-  after its own fetch and refuses, before any push, a PR not reading `DIRTY` or `BEHIND` or whose
-  graph row is not `in_review` (its milestone is not checked). `--expect` comes from the task checkout:
-  first run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" <branch>` (it creates
-  the checkout when absent), with the pre-call record and own-commit check of
+- `behind`, base-behind (`run` step 0.5, Behind PRs): `<parent>` is `baseBranch`, `<old tip>` is
+  `fork`, and the one child is the PR's branch, in the second form above. `--expect` comes from the
+  task checkout: first run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" <branch>`
+  (it creates the checkout when absent), with the pre-call record and own-commit check of
   `references/common.md` Checkouts when the checkout existed, so a tip a babysitter FIXED push left
   only on origin is taken in. A non-zero exit or a failed check logs an `issue:` line, lists the task
   under Needs you, and makes no `rebase.sh` call for it. Then read the tip in its own Bash call
@@ -1741,14 +1741,16 @@ child, the output lines, and the exit codes. Per caller:
   - **Merge form**, when the history holds a merge commit: make no `rebase.sh` call, since a linear
     replay drops the merge and re-raises the conflict it resolved. Launch `code-factory:rebase` in
     its base-behind merge case with `baseBranch`, the branch, and the tip just read as the expected
-    tip. The outcomes below apply, except that a pushed merge is a fast-forward of the PR's branch,
-    pushed without force.
+    tip, as for `rebase-agent one-pr` below, except that a pushed merge is a fast-forward of the PR's
+    branch, pushed without force.
   - **Fork form**, when it holds none: write the printed SHA literally into the `rebase.sh` call (no
-    command substitution, Plugin script calls). The script refuses an expected tip that is not
-    `origin/<branch>` as it fetched it, so a local commit origin lacks is never overwritten.
-- any other Rebases run, such as one an owner answer directs or one the user asks for in a session
-  (its phase label is `rebase #41-#43`, as for every Rebases run): `<parent>`, `<old tip>`, and the
-  children are the moved branch, its tip before the move, and the open PRs above it. It is the
+    command substitution, Plugin script calls). The script refuses a PR not reading `DIRTY` or
+    `BEHIND`, a graph row that is not one `in_review` row (an `awaiting_merge` row included), and an
+    expected tip that is not `origin/<branch>` as it fetched it, so a local commit origin lacks is
+    never overwritten; a refusal prints `action: needs-you`, and no agent is launched for it.
+- `direct`, any other Rebases run, such as one an owner answer directs or one the user asks for in a
+  session (its phase label is `rebase #41-#43`, as for every Rebases run): `<parent>`, `<old tip>`, and
+  the children are the moved branch, its tip before the move, and the open PRs above it. It is the
   `direct` caller of the babysitting step.
 
 **Retarget step**, before the `rebase.sh` call on the Auto-merge and reconcile callers (both pass
@@ -1763,66 +1765,54 @@ or not known on the `direct` path),
 do not run it either: launch `code-factory:rebase` for the whole stack with the moved branch, its new
 tip, and the children.
 
-Record each `pushed <child> <sha> from <old>` line's `<sha>` as that PR's `openPRs.<PR>.headSha` on
-every exit, before any launch. The base-behind caller handles its exits on its own and launches the
-rebase agent only on exit 3 and in the merge form:
+Act on the `action:` line (a permission denial of the call: the permission paragraph at the end of
+Auto-merge):
 
-- 0: run `checkout.sh task` on the task again, with the pre-call record and own-commit check; a
-  non-zero exit or a failed check logs an `issue:` line with the message and lists it under Needs you
-  for that task only, and is not a human-stop on the PR. The row stays `in_review` with no `rework`,
-  gate, or `reworkCount` change. A clean base-behind rebase re-runs no gate: the PR's next Auto-merge
-  consideration judges it at the new head under the unchanged conditions, so with `requireChecks`
-  true its checks on the new head gate the merge.
-- 1, 4, or any other exit: put the script's output under Needs you (a handoff item in a drive
-  pass).
-- 3 (conflict, nothing pushed), and the merge form: launch `code-factory:rebase` for the one PR with
-  `baseBranch` as the parent, the PR's branch as the child, and the script's output (none in the merge
-  form, which also passes the expected tip). No old tip is passed (the fork form never printed it as
-  a SHA); the agent derives it as for a whole-stack launch. A lean pass launches it for any row when
-  the agent's model resolves to `sonnet` or `haiku`, and defers it when it resolves to `opus`
-  (Lean), logging `lean: deferred` and a `deferred` result. Then by outcome:
-  - Pushed (the agent resolved a mechanical conflict and pushed with `--force-with-lease`, or merged
-    the base without force in the merge form): record the
-    reported tip as the PR's `headSha`, then handle it as exit 0 (re-sync the task with the pre-call
-    record and own-commit check).
-  - Aborted (a semantic or uncertain conflict, nothing pushed for the PR): append a `(rebase)` Rework
-    (Rework in place step 1) and set the row to `rework` with `reworkCount` unchanged, for a Docs
-    ticket as for any other row, and launch no agent here. The agent the Gate order `ready, rework`
-    row names (the implementer, or `code-factory:docs` for a Docs ticket) runs at a gate step: `run`
-    step 2 of the same pass when the pass reaches it, else the next pass that runs gates. Its Required
-    fixes say to merge `origin/<baseBranch>` into the branch as a merge commit, resolve the
-    conflicts, fix what the base change broke, and run the tests. The rework re-enters at review and
-    ends in tech-lead's plain update push, so nothing is force-pushed. It is no human-stop and no
-    Needs you item; the third `(rebase)` rework of a task is the cap's human-stop. Needs you only when
-    the implementer or docs agent reports `bounced`, `blocked`, or `needs_spec` (handled as for any
-    rework) or that cap is reached.
-  - Failed, or no outcome for the PR (no tip, no abort): put the script's output (when `rebase.sh`
-    ran) and the agent's report under Needs you, as for the other exits.
+| `action:` | what you do |
+|-----------|-------------|
+| `babysit-start` | launch no agent; the babysitting step (below) |
+| `bookkeeping` | the stack lost a rung: launch `code-factory:rebase` for Bookkeeping only (footers; the base retarget is the call above), with the printed tips as the stack's current heads. The babysitting step follows for the reconcile caller, not the Auto-merge caller |
+| `resync <branch>` | run `checkout.sh task` on the task again, with the pre-call record and own-commit check; a non-zero exit or a failed check logs an `issue:` line and lists it under Needs you for that task only, no human-stop on the PR. The row stays `in_review` with no `rework`, gate, or `reworkCount` change, and no gate re-runs: the PR's next Auto-merge consideration judges it at the new head, so with `requireChecks` true its checks on the new head gate the merge |
+| `rebase-agent from <child>` | launch `code-factory:rebase` with the script's output, for `<child>` and the unprocessed branches above it |
+| `rebase-agent whole-stack` | launch `code-factory:rebase` with the script's output, for the whole stack; for the `behind` caller, for the one PR as `rebase-agent one-pr` |
+| `rebase-agent one-pr <branch>` | the one-PR launch below |
+| `needs-you` | launch no agent; put the script's output under Needs you (a handoff item in a drive pass) |
 
-  The `behind:` log line, one per base-behind call, is written once the call's outcome is known (after
-  the agent returns, when one launched): `behind: #<n> <call> <result> at <base tip>`. `<call>` is
-  `exit <code>` for a `rebase.sh` call, or `merge` for the merge form. `<result>` is `pushed` (exit 0,
-  or the agent pushed), `aborted` (the agent aborted and the `(rebase)` rework was set), `deferred`
-  (a lean pass deferred the agent launch), or `failed` (exit 1, 4, or any other exit, or the agent
-  failed or reported no outcome). Only a `failed` result at the current base tip stops step 0.5
-  from calling the PR again at that tip (the PR number and the base tip are the dedupe key); an
-  aborted PR is in `rework`, so step 0.5 does not select it anyway. A line without a result field
-  keeps its older meaning: it blocks when its exit is non-zero.
-- a permission denial of the call: the permission paragraph at the end of Auto-merge.
+**One-PR launch** (`behind`: `rebase-agent one-pr`, a `rebase-agent whole-stack` that is not a
+refusal, and the merge form): launch `code-factory:rebase` for the one PR with `baseBranch` as the
+parent, the PR's branch as the child, and the script's output (none in the merge form, which passes
+the expected tip). No old tip is passed (the fork form never printed it as a SHA); the agent derives it
+as for a whole-stack launch. It pushes nothing for a PR the script would refuse (an `awaiting_merge`
+row among them) and reports it failed. A lean pass launches it for any row when the agent's model
+resolves to `sonnet` or `haiku`, and defers it when it resolves to `opus` (Lean), logging `lean:
+deferred` and a `deferred` result. Then by outcome:
 
-The other callers, by exit:
+- Pushed (the agent resolved a mechanical conflict and pushed with `--force-with-lease`, or merged
+  the base without force in the merge form): record the reported tip as the PR's `headSha`, then
+  handle it as `resync`.
+- Aborted (a semantic or uncertain conflict, nothing pushed for the PR): append a `(rebase)` Rework
+  (Rework in place step 1) and set the row to `rework` with `reworkCount` unchanged, for a Docs
+  ticket as for any other row, and launch no agent here. The agent the Gate order `ready, rework`
+  row names (the implementer, or `code-factory:docs` for a Docs ticket) runs at a gate step: `run`
+  step 2 of the same pass when the pass reaches it, else the next pass that runs gates. Its Required
+  fixes say to merge `origin/<baseBranch>` into the branch as a merge commit, resolve the
+  conflicts, fix what the base change broke, and run the tests. The rework re-enters at review and
+  ends in tech-lead's plain update push, so nothing is force-pushed. It is no human-stop and no
+  Needs you item; the third `(rebase)` rework of a task is the cap's human-stop. Needs you only when
+  the implementer or docs agent reports `bounced`, `blocked`, or `needs_spec` (handled as for any
+  rework) or that cap is reached.
+- Failed, or no outcome for the PR (no tip, no abort): put the script's output (when `rebase.sh`
+  ran) and the agent's report under Needs you; the row is untouched.
 
-- 0: every child is rebased and pushed; launch no agent, except on the Auto-merge path, where the
-  stack lost a rung (the Auto-merge and reconcile callers): launch `code-factory:rebase` for Bookkeeping
-  only (footers; the base retarget is the script call above), with the printed tips as the stack's
-  current heads. The babysitting step (below) follows for the callers that make its call.
-- 3 (conflict): launch `code-factory:rebase` with the script's output, for the branch it stopped at and
-  the unprocessed branches above it.
-- 4 (base mismatch, nothing pushed): launch `code-factory:rebase` with the script's output, for the
-  whole stack.
-- 1, 2, or any other exit: launch no agent; put the script's output under Needs you (a handoff item in
-  a drive pass).
-- a permission denial of the call: the permission paragraph at the end of Auto-merge.
+The `behind:` log line, one per base-behind call, is written once the call's outcome is known (after
+the agent returns, when one launched): `behind: #<n> <call> <result> at <base tip>`. `<call>` is
+`exit <code>` for a `rebase.sh` call, or `merge` for the merge form. `<result>` is `pushed` (exit 0,
+or the agent pushed), `aborted` (the agent aborted and the `(rebase)` rework was set), `deferred`
+(a lean pass deferred the agent launch), or `failed` (`action: needs-you`, or the agent failed or
+reported no outcome). Only a `failed` result at the current base tip stops step 0.5 from calling the
+PR again at that tip (the PR number and the base tip are the dedupe key); an aborted PR is in
+`rework`, so step 0.5 does not select it anyway. A line without a result field keeps its older
+meaning: it blocks when its exit is non-zero.
 
 Every agent launch here comes after the script returned, so its scratch is gone before the agent makes
 its own. Pass the agent the parent branch, the old tip, the merged branch on the Auto-merge and reconcile paths, and
@@ -1830,10 +1820,10 @@ the children, with the script's output when it ran. Record each tip the agent re
 `headSha`. A stack child with an open PR the rebase agent aborted goes to the human, or to a
 `(rebase)` rework only when the fix is a new commit on top of `origin/<branch>` (Rework in place). A
 PR of any milestone it aborted on a base-behind conflict goes to a `(rebase)` rework whose fix is a
-merge of `origin/<baseBranch>` into the branch (the base-behind exit 3 bullet).
+merge of `origin/<baseBranch>` into the branch (One-PR launch).
 
 **Babysitting step**: the tech-lead update push, babysitter FIXED, and `direct` callers end the
-Rebases step with one call, after its last record of tips (the script's `pushed` lines on every exit,
+Rebases step with one call, after its last record of tips (the script's head record on every exit,
 then the tips the rebase agent reports when one was launched). The Auto-merge caller makes no call,
 since its exit 0 bullet waits on the next PR's checks or leaves it to a later pass; nor does base-behind, whose
 PR the open-PR pass re-checks.
