@@ -69,17 +69,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q223
-
-## Q222: Plan a way to skip spec checks on prose-only moves?
-kind: triage
-options: A) Standalone bug | B) Standalone chore | C) Debug: cause unknown | D) Milestone: design it first | E) Docs | F) Drop it
-recommendation: D: it changes a gate trigger and needs a design decision
-priority: low
-thread: 1584704117077577789
-
-Only you can decide whether this is worth building and how. Nothing waits on it.
-- Idea: skip the spec check re-run when a re-spec only moves prose around. In the last milestone, 12 of 22 re-specs were the spec check finding one unlisted rule at a time; prose-only tickets cost $2.5-5 each.
-- Changes when a check runs (manage.md and the spec-gate agent), so it needs a design choice, not a quick fix.
-- My recommendation: milestone, low priority.
-
-### Answer
