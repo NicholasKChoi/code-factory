@@ -43,3 +43,9 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-12-21 (review, text)
+Source: reports/ENG-263-review-4.md; passed tips: none; bounced tip: bb1619872b04cc0b5cd5cb6d64220627838222de
+
+### Required fixes
+- [x] docs/guide.md:491 - (text) Replace "Each cap is a round figure about 10% above its file's (or sum's) size when it was set, not the exact size, so ordinary edits fit under it." with exactly: "Each cap is a round figure above its file's or sum's size when it was set, not the exact size, so ordinary edits fit under it: about 10% above for a file cap, and less for `TOTAL_LIMIT` and `DRIVE_PASS_LIMIT`."

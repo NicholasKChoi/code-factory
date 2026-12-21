@@ -254,3 +254,6 @@ Retired task-graph rows. The ready-set scan ignores this file.
 | ENG-253 | backlog.py matches findings, reads tags, writes the triage line | M6 | M6.4,M6.5 | | standard | ENG-246 | | eng-253-backlog-py-match-tag-tally | 682f98be393e85d0bcb4c88a4a92e52ab7dfb754 | integrated | 1 | 342 | tickets/ENG-253-backlog-py-match-tag-tally.md |
 | ENG-256 | Auto-merge callers call merge.sh qualify and open | M6 | M6.3,M6.6 | | high | ENG-252,ENG-257 | | | | integrated | | | tickets/ENG-256-manage-callers-call-merge-qualify-open.md |
 | ENG-257 | reconcile.py does run step 0 bookkeeping and the behind dedupe | M6 | M6.6,M6.5 | | high | ENG-246,ENG-251 | | | | integrated | | | tickets/ENG-257-reconcile-py-run-step-0-and-behind-dedupe.md |
+| ENG-018 | Correct the REPO.md "CI behavior" section | none | none | templates | low | | | | | discarded | | | tickets/ENG-018-repo-md-ci-behavior.md |
+| ENG-019 | Add scripts/checkout.sh to REPO.md criticalPaths | none | none | scripts | low | | | | | discarded | | | tickets/ENG-019-checkout-sh-critical-path.md |
+| ENG-262 | Verdict agent list names babysitter and rebase | none | none | | standard | ENG-261 | | eng-262-verdict-agent-list-stale | 2b40941318609cc169bd9d58806871f5eb0ca688 | integrated | | 349 | tickets/ENG-262-verdict-agent-list-stale.md |
