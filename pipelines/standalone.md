@@ -27,8 +27,8 @@ remove the item from BACKLOG.md. Route the ticket's open questions per Owner ans
 After a ticket agent returns for a Bug ticket (including the debug CONFIRMED launch and a re-spec),
 judged by the Type in the ticket file it wrote, not the launch Type (a `(standalone chore)` item the
 author retyped to Bug counts), file each `## Proposed docs item` in its report as a `(docs)`-tagged BACKLOG.md bullet per
-`manage.md` Backlog intake, carrying the proposal's title, `file:symbol`, and claim. Its match rule
-applies, so a proposal matching an open item files nothing.
+`manage.md` Backlog intake, carrying the proposal's title, `file:symbol`, and claim. Intake's
+`backlog.py match` call applies, so a proposal it matches to an open item files nothing.
 
 Launch order: the ticket stage launches ticket agents in this order, not all together. This is the
 exception to `manage.md`'s rule to launch parallel agents together in one message.

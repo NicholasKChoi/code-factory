@@ -128,6 +128,9 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN_ROOT = os.path.dirname(HERE)
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import backlog  # noqa: E402
 
 
 def _load_verdict():
@@ -156,7 +159,6 @@ KNOWN = ("draft", "needs_spec", "spec_ready", "ready", "rework", "needs_review",
 RETIRED = ("integrated", "superseded", "discarded")
 TIERS = ("low", "standard", "high")
 CI_WAIT_CONFIG = 5  # ci-wait.sh: autoMerge.requiredChecks unreadable
-TAG = re.compile(r"\((milestone|standalone bug|standalone chore|debug|docs)\)")
 LIMIT = re.compile(r"hit your [^\"]*limit", re.I)
 LIMIT_RESET = re.compile(r"resets [^\"(\\]*", re.I)
 PRE_APPROVED = "Pre-approved. Do not plan or ask; do the work and report."
@@ -554,8 +556,7 @@ class Pass:
             with open(bpath, encoding="utf-8") as f:
                 for line in f:
                     if line.startswith("- "):
-                        m = TAG.search(line)
-                        need(not m or m.group(1) != "milestone", "backlog item not (milestone)")
+                        need(backlog.tag(line) != "milestone", "backlog item not (milestone)")
         try:
             with open(os.path.join(self.project, "checkpoint.json"), encoding="utf-8") as f:
                 cp = json.load(f)

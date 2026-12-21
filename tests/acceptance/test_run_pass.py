@@ -358,6 +358,21 @@ class PrescanTest(RunPassCase):
         self.write(os.path.join(self.s.factory, "BACKLOG.md"), "- (standalone bug) broken (milestone)\n")
         self.assert_refused("backlog")
 
+    def test_backlog_milestone_tag_later_in_the_first_line_passes(self):
+        self.write(os.path.join(self.s.factory, "BACKLOG.md"), "- later idea (milestone)\n- (milestone) tidy (docs)\n")
+        self.commit_state()
+        self.run_driver()
+        self.assertIn("pick: run (driver)", self.err)
+
+    def test_backlog_milestone_tag_off_the_first_line_or_right_of_another_tag_refuses(self):
+        for name, text in (
+            ("continuation line only", "- idea\n  (milestone) continued\n"),
+            ("another tag left of milestone", "- (docs) tidy (milestone)\n"),
+        ):
+            with self.subTest(name):
+                self.write(os.path.join(self.s.factory, "BACKLOG.md"), text)
+                self.assert_refused("backlog")
+
     def test_base_moved(self):
         self.s.commit(self.s.code, "new.txt", "x\n", "moved")
         self.s.git("push", "-q", "origin", "main")

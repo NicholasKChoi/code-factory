@@ -364,31 +364,20 @@ existing item. Such a bullet starts with the marker `[follow-up <id>]`, `<id>` b
 ticket, so triage can group it (Follow-ups, below); a tag written later goes before the marker.
 Items from discovery, a retro, the owner, or the question bot carry no marker.
 
-A finding matches an item by file and symbol, never by wording or title similarity alone. The items
-compared are BACKLOG.md bullets, open tickets (a row in a project's `TASK-GRAPH.md` that is not
-`integrated`, `superseded`, or `discarded`), and open board items, the last only when `PROJECT.md`
-`questionBoard` is true. The text compared is the whole bullet; a ticket's title and Scope section; a
-board item's title and body. A symbol is a function, type, constant, command, or flag named with its
-file. A finding naming several files, or an item naming several, is compared file by file, and a match
-on any one file is a match.
+A finding matches an item by file and symbol, never by wording or title similarity alone. Decide it
+with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/backlog.py" match "$PROJECT_DIR" '<finding text>'`, the
+finding passed as one literal argument. It compares the BACKLOG.md bullets, the open tickets of every
+project, and the open board items (the last only when `questionBoard` is true) under the match table
+its header states, and prints `match backlog <line>`, `match ticket <id>`, `match board Q<n>`, or
+`file`. Exit 2: the state is unreadable; log an `issue:` line and file the finding.
 
-- Same file and at least one shared symbol (several symbols on either side are fine): match.
-- Same file, both name symbols, none in common: no match, filed.
-- The finding names a symbol in a file and the item names only that file: no match, filed.
-- The finding names only a file and the item names that file plus a symbol in it: no match, filed.
-- Both name only the same file, neither a symbol in it: match.
-- No shared file and no shared identifier: no match, filed.
-- The finding names an external identifier (a GitHub issue number, a CI run URL, or a dependency alert
-  id) and the item names the same one (a bullet or ticket in its text or `Source`; a board item in its
-  title or body): match, whatever files either names.
-- The finding names no file and no such identifier (a milestone idea, say): no match, always filed.
-
-On a match, write no new bullet. When the match is a BACKLOG.md bullet and the finding carries evidence
+On a match, write no new bullet. When the match is `match backlog` and the finding carries evidence
 the bullet lacks (another reporting ticket, another file or symbol), add that evidence to the bullet.
-When the match is a ticket or board item, skip the finding and edit neither.
+When it is `match ticket` or `match board`, skip the finding and edit neither.
 
 A tag assigns an item to a pipeline: `(milestone)`, `(standalone bug)`, `(standalone chore)`,
-`(debug)`, or `(docs)`, written at the start of the bullet; a tag elsewhere in its first line counts too. Each
+`(debug)`, or `(docs)`. A bullet's tag is what `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/backlog.py" tag '<bullet line>'`
+prints (`none`: untagged). Each
 pipeline's first stage pulls its tagged items without asking, so the owner can start work by tagging
 an item by hand. An untagged item only gets the triage question. Items the owner files from Discord (`/bug`,
 `/chore`, `/docs`, `/feature`; the question bot writes them) or from a session (`/code-factory:file`; `control.py`
@@ -454,11 +443,8 @@ pass whose pick changes mid-pass (`milestone M1 -> run`) still does intake once,
 files no second question for an item that intake already filed or tagged in this pass.
 
 A pass that does intake and keeps a run log appends one line per pass, even when no item was
-untagged: `triage: found <n> untagged, tagged <t>, filed <f>, asked <a>, left <l>, queued <q>` (items, except
-that a follow-up group's question counts once in `filed` and `asked`),
-where `left` counts items whose question is already on the board and items a drive pass leaves
-because neither `triage.auto` nor `questionBoard` applies, and `queued` counts items held back for
-lack of free slots; and one `triage:` line per item, `triage: <item> -> <tag>
+untagged: the line `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/backlog.py" tally <found> <tagged> <filed> <asked> <left> <queued>`
+prints (the script's header defines the six counts); and one `triage:` line per item, `triage: <item> -> <tag>
 (auto)` for a tag or `triage: <item> -> Q<n> filed` for a question.
 
 ## Talking to the user
