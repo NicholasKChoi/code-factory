@@ -90,7 +90,8 @@ class ReasonTest(GateSkipCase):
         spec = ("tests/acceptance/test_widget.py", "x\n")
         cases = [
             ("no-harness", "skip no-harness", [spec], {"risk": "low"}),
-            ("spec-added", "run spec-added", [spec, ("README.md", "x\n")], {"risk": "low"}),
+            ("spec-added", "run spec-added", [spec, ("README.md", "x\n")],
+             {"risk": "low", "criteria": ["- [ ] An acceptance test covers the widget."] + PLAIN}),
             ("criteria", "run criteria", [("src/a.py", "x\n")],
              {"risk": "low", "criteria": ["- [ ] An acceptance test covers the widget."] + PLAIN}),
             ("low", "skip low", [("README.md", "x\n")], {"risk": "low", "ttype": "Chore"}),
