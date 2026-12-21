@@ -51,7 +51,7 @@ named, run only that one, due or not.
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/backlog.py" match "$PROJECT_DIR" '<item text>'` (manage.md
    Backlog intake) and skip on a `match` line; on exit 2, file the item and log an `issue:` line. With no
    `PROJECT_DIR` (init's First runs), never call the script: no project exists, so compare the item with
-   the BACKLOG.md bullets by hand under the match rule in the header of `scripts/backlog.py`, in order,
+   the BACKLOG.md bullets by hand under the match rule in the header of `${CLAUDE_PLUGIN_ROOT}/scripts/backlog.py`, in order,
    against BACKLOG.md as this step appends to it, so two scanners returning the same item file it once.
    Otherwise append it to BACKLOG.md with its source (`discovery <scanner> <date>, <confidence>`)
    and evidence. An item from a GitHub issue keeps `GitHub issue #<n>` in its bullet:
