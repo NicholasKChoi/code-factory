@@ -4,12 +4,34 @@ import unittest
 
 from fixture import PLUGIN_ROOT
 
-# Caps a file every manager pass reads in full. Not tied to the file's exact size: ordinary edits fit
-# under it. Lower it only after a change that shrinks the file substantially (a split or trim), to a
-# round figure that again leaves headroom; raise it only by an owner decision.
-MANAGE_LIMIT = 60000
-# Each file under references/manage/, which the manager reads on demand (manage.md, Reference files).
-REFERENCE_LIMIT = 25000
+# Caps on the manager prompt: commands/manage.md, which every manager pass reads in full, and the files
+# under references/manage/ it reads on demand (manage.md, Reference files). Each cap sits about 10% above
+# the file's size when it was set, so ordinary edits fit and growth shows. Lower a cap after a change
+# that shrinks its file substantially, to a round figure that again leaves headroom; raise one only by
+# an owner decision (the owner set these on 2026-12-21, after the split, in place of the 120 KB target).
+MANAGE_LIMIT = 55000
+REFERENCE_LIMITS = {
+    "drive.md": 22000,
+    "prs.md": 18000,
+    "questions.md": 13000,
+    "intake.md": 8500,
+    "rework.md": 8500,
+    "merge.md": 5000,
+    "lean.md": 4000,
+}
+# Moving text between the core and a reference file, or into a new one, must not grow the whole.
+TOTAL_LIMIT = 125000
+# The heaviest single pass: a drive pass that opens PRs reads the core, drive.md, prs.md, and intake.md.
+DRIVE_PASS = ("drive.md", "prs.md", "intake.md")
+DRIVE_PASS_LIMIT = 100000
+
+MANAGE = os.path.join(PLUGIN_ROOT, "commands", "manage.md")
+REFERENCES = os.path.join(PLUGIN_ROOT, "references", "manage")
+
+
+def size(path):
+    with open(path, "rb") as f:
+        return len(f.read())
 
 
 def budget_failure(path, limit):
@@ -49,16 +71,28 @@ class LoadBudgetTest(unittest.TestCase):
         self.assertIsNotNone(budget_failure(self.write(text), 10))
 
     def test_manage_md_is_within_its_limit(self):
-        path = os.path.join(PLUGIN_ROOT, "commands", "manage.md")
-        self.assertIsNone(budget_failure(path, MANAGE_LIMIT))
+        self.assertIsNone(budget_failure(MANAGE, MANAGE_LIMIT))
 
-    def test_each_manage_reference_is_within_its_limit(self):
-        folder = os.path.join(PLUGIN_ROOT, "references", "manage")
-        names = sorted(n for n in os.listdir(folder) if n.endswith(".md"))
-        self.assertTrue(names)
-        for name in names:
+    def test_every_reference_file_has_its_own_cap(self):
+        names = {n for n in os.listdir(REFERENCES) if n.endswith(".md")}
+        self.assertEqual(names, set(REFERENCE_LIMITS),
+                         "each file under references/manage/ needs an entry in REFERENCE_LIMITS, and each "
+                         "entry a file")
+
+    def test_each_reference_file_is_within_its_limit(self):
+        for name, limit in REFERENCE_LIMITS.items():
             with self.subTest(name=name):
-                self.assertIsNone(budget_failure(os.path.join(folder, name), REFERENCE_LIMIT))
+                self.assertIsNone(budget_failure(os.path.join(REFERENCES, name), limit))
+
+    def test_the_whole_manager_prompt_is_within_its_limit(self):
+        total = size(MANAGE) + sum(size(os.path.join(REFERENCES, n)) for n in REFERENCE_LIMITS)
+        self.assertLessEqual(total, TOTAL_LIMIT,
+                             f"manage.md plus references/manage/ is {total} bytes, over {TOTAL_LIMIT}")
+
+    def test_a_drive_pass_load_is_within_its_limit(self):
+        total = size(MANAGE) + sum(size(os.path.join(REFERENCES, n)) for n in DRIVE_PASS)
+        self.assertLessEqual(total, DRIVE_PASS_LIMIT,
+                             f"a drive pass reads {total} bytes of manager prompt, over {DRIVE_PASS_LIMIT}")
 
 
 if __name__ == "__main__":
