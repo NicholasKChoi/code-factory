@@ -59,6 +59,17 @@ full.
 - An outline that adds a tool (a test runner, a browser harness, a service) lists what the machine
   needs to run it: system packages, browsers, services, credentials. Check whether each is present now
   (`command -v`, the tool's own dependency check, a dry run).
+- A milestone whose criteria mostly cut, split, or move the content of one hub file (for example,
+  shrinking `commands/manage.md`) gets three extra steps; any other milestone skips them:
+  - Before outlining, read the file at `origin/<baseBranch>` and write a numbered `## Rule inventory`
+    section into the plan, after `## Criteria coverage`: the file's rules, its edge cases, and the other
+    files that cite its headings. Each ticket's spec would otherwise re-discover part of this list one
+    re-spec at a time.
+  - Plan fewer, larger outlines. The unit a split would tear is one section family of the hub file, up
+    to the ~800-line ceiling above. Each outline lists the rule ids it moves.
+  - Each outline maps every rule id it moves to the acceptance test case or script test that will prove
+    the rule still holds, so the ticket author and review check the mapping instead of re-reading
+    prose. Mark a rule no test can prove `review-read`.
 
 Write the plan to `$PROJECT_DIR/plans/<milestone>-<YYYYMMDD>.md`:
 
