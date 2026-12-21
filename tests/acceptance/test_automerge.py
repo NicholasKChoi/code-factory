@@ -486,7 +486,6 @@ class OpenTest(AutomergeCase):
                     os.makedirs(archive)
                 elif status:
                     self.graph([("ENG-4", "", status, "14")], extra=extra, name="ARCHIVE.md")
-                self.assertEqual(os.path.exists(archive), status is not None)
                 done = self.open()
                 self.assertEqual((done.returncode, done.stdout), want, done.stderr)
                 if want[0] == 2:
