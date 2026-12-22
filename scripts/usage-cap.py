@@ -19,7 +19,7 @@ Stdout and exit:
                        of those, the one with the latest resetsAt (the loop must wait for every one).
   2 a usage line on stderr: wrong arguments or a CAP that is not one of the forms above.
 Percents round half up to a whole number. Callers: drive-loop.sh (between passes) and
-agent-cap-guard.sh (before an agent launch in a pass).
+agent-cap-guard.py (before an agent launch in a pass).
 """
 import json
 import math

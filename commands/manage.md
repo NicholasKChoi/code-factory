@@ -250,7 +250,7 @@ status; 1, 2, or a denied call, continue, logging one `issue:` line
 per pass that names the exit or the denial.
 
 A loop session also denies some `Agent` launches while the context is over the cap
-(`agent-cap-guard.sh`; its header lists them and why). On a denial, act as for exit 3. The same hook
+(`agent-cap-guard.py`; its header lists them and why). On a denial, act as for exit 3. The same hook
 denies them while plan usage is at the loop's usage cap: launch nothing more, log the `usage:` line the
 denial names, and end through the Final summary order with the terminal condition **usage cap**,
 every row keeping its status.

@@ -2284,7 +2284,7 @@ class PluginUpdateTest(unittest.TestCase):
         self.assertIn("an answer arrived as the loop ended; starting again", done.stdout.splitlines())
 
     def test_guard_hooks_are_built_per_session(self):
-        swapped = "agent-cap-guard"
+        swapped = "agent-phase"
 
         def hooks(form):
             commands = [guard_command(self.root, g) if g != swapped
