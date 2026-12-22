@@ -220,8 +220,10 @@ class AllowCoverageTest(ScratchCase):
         for interp, ext in (("python3", "py"), ("bash", "sh")):
             with self.subTest(interp):
                 serve = f"serve.{ext}"
-                self.assertEqual(sorted(r.sub for r in base[serve]), ["status", "stop"])
-                self.assertEqual(sorted(r.sub for r in run[serve]), ["start", "status", "stop"])
+                self.assertEqual(sorted(base[serve], key=repr),
+                                 [Rule(interp, sub, True) for sub in ("status", "stop")])
+                self.assertEqual(sorted(run[serve], key=repr),
+                                 [Rule(interp, sub, True) for sub in ("start", "status", "stop")])
                 self.assertEqual(base[f"question-bot.{ext}"], [Rule(interp, "start", True)])
                 self.assertEqual(base[f"locate.{ext}"], [Rule(interp, None, False)])
 
