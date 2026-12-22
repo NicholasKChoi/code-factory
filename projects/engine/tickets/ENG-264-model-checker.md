@@ -61,3 +61,10 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-12-21 (review)
+Source: reports/ENG-264-review-5.md; passed tips: none; bounced tip: b8b37525e7b18ffc1d66b71efac63e84bf706a94
+
+### Required fixes
+- [ ] tests/acceptance/test_modelcheck.py:330 - Merge the same-shape tests at :314, :320, :326, :330, :335, :340, :344 into one table test (e.g. `test_a_broken_toy_method_fails_its_tests`). Each row is `(name, overrides, outcome "error"|"failure", failing_test or None, message)`: `outcome` "error" checks `errors_of(result)`, "failure" checks `report(result)`, and `failing_test` is checked in `failed(result)` when set. Run each row under `subTest`, with the seven rows listed in finding 1. Record one claim row per row in the mutation checks.
+- [ ] tests/acceptance/test_modelcheck.py:155 - After the glob, assert `self.assertIn(os.path.join(MODELS, "toy.json"), paths)`, so the loop cannot pass over an empty or misdirected models dir. It fails when `tests/acceptance/models/toy.json` is deleted or `MODELS` points elsewhere (before: `paths` holds toy.json; after: `[]`). Record it in the mutation checks.
