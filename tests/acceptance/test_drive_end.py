@@ -439,6 +439,7 @@ class FooterTest(DriveEndCase):
         super().setUp()
         self.fac = os.path.join(self.s.root, "fac")
         os.makedirs(os.path.join(self.fac, "projects"))
+        self.s.git("init", "-q", self.fac)
         self.logs = 0
 
     def project(self, name, board=None, log=None, age=0):

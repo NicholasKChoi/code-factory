@@ -209,6 +209,8 @@ class SweepCase(ScratchCase):
         self.env = dict(self.s.env, CF_BOT=BOT, CF_CALLED=self.called)
         self.state = os.path.join(root, "state", "code-factory")
         os.makedirs(self.state)
+        os.makedirs(os.path.join(root, "projects"))
+        self.s.git("init", "-q", os.path.join(root, "projects"))
         self.logs = 0
 
     @staticmethod

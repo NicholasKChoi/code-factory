@@ -99,6 +99,8 @@ class TakeRequestCase(ScratchCase):
         with open(self.drive, "w") as f:
             f.write(STUB_DRIVE)
         os.makedirs(os.path.join(root, "state", "code-factory"))
+        os.makedirs(os.path.join(root, "projects"))
+        self.s.git("init", "-q", os.path.join(root, "projects"))
         self.env = dict(self.s.env, CF_BOT=BOT, CF_DRIVER=DRIVER, CF_CALLED=self.called)
         self.state = os.path.join(root, "state", "code-factory")
 
