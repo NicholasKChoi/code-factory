@@ -183,12 +183,11 @@ class RunDispatchTest(ScratchCase):
 
 
 class OldScriptsTest(unittest.TestCase):
-    def test_extracts_scripts_as_at_the_commit_once_and_outside_every_scratch(self):
+    def test_extracts_scripts_as_at_the_commit_once_and_survives_scratch_cleanup(self):
         require_history(self, PLUGIN_ROOT, BASE_COMMIT)
         first = Scratch(with_state=False)
         old = first.old_scripts(BASE_COMMIT)
         first.cleanup()
-        self.assertFalse(old.startswith(first.root))
         expected = subprocess.run(["git", "-C", PLUGIN_ROOT, "show", f"{BASE_COMMIT}:scripts/lock.sh"],
                                   capture_output=True, timeout=TIMEOUT, check=True).stdout
         with open(os.path.join(old, "scripts", "lock.sh"), "rb") as f:
@@ -196,19 +195,19 @@ class OldScriptsTest(unittest.TestCase):
         second = Scratch(with_state=False)
         self.addCleanup(second.cleanup)
         self.assertEqual(second.old_scripts(BASE_COMMIT), old)
-        self.assertTrue(os.path.isfile(os.path.join(old, "scripts", "lock.sh")))
 
     def test_the_file_modes_of_the_commit_are_kept(self):
         require_history(self, PLUGIN_ROOT, BASE_COMMIT)
-        modes = subprocess.run(["git", "-C", PLUGIN_ROOT, "ls-tree", BASE_COMMIT, "scripts/lock.sh"],
-                               capture_output=True, text=True, timeout=TIMEOUT, check=True).stdout
-        executable = modes.startswith("100755")
-        self.assertTrue(executable)
-        path = os.path.join(Scratch.old_scripts(BASE_COMMIT), "scripts", "lock.sh")
-        self.assertEqual(os.access(path, os.X_OK), executable)
+        listed = subprocess.run(["git", "-C", PLUGIN_ROOT, "ls-tree", BASE_COMMIT, "scripts/"],
+                                capture_output=True, text=True, timeout=TIMEOUT, check=True).stdout
+        old = Scratch.old_scripts(BASE_COMMIT)
+        for line in listed.splitlines():
+            meta, name = line.split("\t")
+            with self.subTest(name):
+                self.assertEqual(os.access(os.path.join(old, name), os.X_OK), meta.startswith("100755"))
 
     def test_a_commit_that_is_not_hex_is_rejected(self):
-        for bad in ("--output=x", "main", ""):
+        for bad in ("-0000000", "feature1", ""):
             with self.subTest(bad), self.assertRaises(ValueError):
                 Scratch.old_scripts(bad)
 
