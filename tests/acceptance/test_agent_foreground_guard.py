@@ -1,11 +1,14 @@
 import json
 import os
 import subprocess
+import sys
 import unittest
 
-from fixture import PLUGIN_ROOT, ScratchCase
+from fixture import PLUGIN_ROOT, Scratch, ScratchCase
+from modelcheck import require_history
 
-SCRIPT = "scripts/agent-foreground-guard.sh"
+SCRIPT = "scripts/agent-foreground-guard.py"
+ORIGIN = "c4a1099df1b306d8d2d0c2dd2762187f0e46f759"
 AGENTS = ("implementer", "code-factory:implementer", "review", "code-factory:ticket", "general-purpose",
           "Explore")
 
@@ -18,7 +21,7 @@ class GuardCase(ScratchCase):
     with_state = False
 
     def guard(self, stdin):
-        return subprocess.run(["bash", os.path.join(PLUGIN_ROOT, SCRIPT)], input=stdin, env=self.s.env,
+        return subprocess.run([sys.executable, os.path.join(PLUGIN_ROOT, SCRIPT)], input=stdin, env=self.s.env,
                               cwd=self.s.code, capture_output=True, text=True, timeout=60)
 
     def assert_allowed(self, done):
@@ -59,6 +62,19 @@ class DecisionTest(GuardCase):
     def test_payload_without_subagent_type_is_still_denied(self):
         stdin = json.dumps({"tool_input": {"prompt": "p", "run_in_background": True}})
         self.assert_denied(self.guard(stdin))
+
+
+class ArchivedShellTest(GuardCase):
+    def test_deny_output_is_byte_equal_to_the_shell_original(self):
+        require_history(self, PLUGIN_ROOT, ORIGIN)
+        old = os.path.join(Scratch.old_scripts(ORIGIN), "scripts", "agent-foreground-guard.sh")
+        for stdin in (payload(run_in_background=True), payload(), payload(run_in_background=None),
+                      payload(run_in_background="false")):
+            with self.subTest(stdin=stdin):
+                shell = subprocess.run(["bash", old], input=stdin.encode(), env=self.s.env, capture_output=True,
+                                       timeout=60)
+                port = self.guard(stdin)
+                self.assertEqual(port.stdout.encode(), shell.stdout)
 
 
 class FailOpenTest(GuardCase):

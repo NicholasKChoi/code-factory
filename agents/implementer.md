@@ -171,7 +171,7 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
   an earlier assertion, a setup error, a timeout, or another row leaves the item's row without one. A
   row's failing-line cell is never empty, `none`, or `gap`; such a row is rewritten or deleted before
   you report, never handed off as a stated gap.
-  Say the checks ran in the `mutate-<id>` scratch, give the `tree-record.sh` output (status listing and
+  Say the checks ran in the `mutate-<id>` scratch, give the `tree-record.py` output (status listing and
   content hash) taken before and after and that the two match, and name the provisioning commands run in
   the scratch.
 - Codegen, build, lint results; any stage you could not reproduce, and each acceptance spec you could

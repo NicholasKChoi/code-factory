@@ -48,7 +48,7 @@ it is in the next window. Any other state file you read for the window is read a
    say what went right.
 2. **Tickets** (`tickets.md`): every `## Rework` and `## Re-spec` section added in the window, each
    labelled with its project slug. Record source gate, finding, and fix.
-3. **PR comments** (`pr-comments.jsonl`): `pr-comments.sh` output (compact JSON lines) for the PRs
+3. **PR comments** (`pr-comments.jsonl`): `pr-comments.py` output (compact JSON lines) for the PRs
    recorded in any project's TASK-GRAPH.md or merged in the window. Separate bot
    (`reviewBot.botLogin`) from humans. Ignore the author's own replies except as signals that a
    finding was accepted or declined.

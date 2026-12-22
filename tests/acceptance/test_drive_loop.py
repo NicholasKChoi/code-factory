@@ -1050,9 +1050,16 @@ PLUGIN_LIST_CASES = [
 ]
 
 
+def guard_command(root, name):
+    """The hook command the loop builds for a guard: the `.py` through python3 when `root` holds it, else the `.sh`."""
+    py = os.path.join(root, "scripts", name + ".py")
+    if os.path.isfile(py):
+        return "python3 " + py
+    return "bash " + os.path.join(root, "scripts", name + ".sh")
+
+
 def session_hooks():
-    guards = ["bash " + os.path.join(PLUGIN_ROOT, "scripts", name)
-              for name in ("agent-cap-guard.sh", "agent-foreground-guard.sh", "agent-phase.sh")]
+    guards = [guard_command(PLUGIN_ROOT, name) for name in ("agent-cap-guard", "agent-foreground-guard", "agent-phase")]
     return {"PreToolUse": [{"matcher": "Agent", "hooks": [{"type": "command", "command": g} for g in guards]}]}
 
 
@@ -2057,8 +2064,24 @@ class PluginUpdateTest(unittest.TestCase):
                 pass
 
     def script(self, name):
-        """The path of a script in the copy: a literal file, or a resolved name's .sh."""
-        return os.path.join(self.root, "scripts", name if "." in name else name + ".sh")
+        """The path of a script in the copy: a literal file, or a resolved name's file in the form the copy holds."""
+        if "." in name:
+            return os.path.join(self.root, "scripts", name)
+        py = os.path.join(self.root, "scripts", name + ".py")
+        return py if os.path.isfile(py) else os.path.join(self.root, "scripts", name + ".sh")
+
+    def as_form(self, name, form):
+        """Makes the copy hold a resolved name only in `form` (`sh` or `py`), as a stand-in file."""
+        current = self.script(name)
+        if current.endswith("." + form):
+            return
+        os.remove(current)
+        if form == "py":
+            path, text = self.py_form(name)
+        else:
+            path, text = os.path.join(self.root, "scripts", name + ".sh"), "#!/usr/bin/env bash\n"
+        with open(path, "w") as f:
+            f.write(text)
 
     def py_form(self, name):
         path = os.path.join(self.root, "scripts", name + ".py")
@@ -2141,12 +2164,9 @@ class PluginUpdateTest(unittest.TestCase):
                 with self.subTest(name=name, form=form):
                     s = self.scratch()
                     first = dict(CHANGED)
-                    if form == "py":
-                        os.remove(self.script(name))
-                        path, text = self.py_form(name)
-                        with open(path, "w") as f:
-                            f.write(text)
-                    elif form == "neither":
+                    if form != "neither":
+                        self.as_form(name, form)
+                    else:
                         first["remove"] = [self.script(name)]
                     code, lines, _ = DriveLoopTest.drive(self, s, [first, UNCHANGED], plugin=self.root, **self.env,
                                                          FAST_RENEW="1", CODE_FACTORY_LOCK_LEASE="2")
@@ -2263,11 +2283,12 @@ class PluginUpdateTest(unittest.TestCase):
         self.assertIn("an answer arrived as the loop ended; starting again", done.stdout.splitlines())
 
     def test_guard_hooks_are_built_per_session(self):
-        swapped = "agent-foreground-guard"
+        swapped = "agent-cap-guard"
 
         def hooks(form):
-            commands = ["python3 " + self.py_form(g)[0] if g == swapped and form == "py"
-                        else "bash " + self.script(g) for g in GUARDS]
+            commands = [guard_command(self.root, g) if g != swapped
+                        else "python3 " + self.py_form(g)[0] if form == "py"
+                        else "bash " + os.path.join(self.root, "scripts", g + ".sh") for g in GUARDS]
             return {"PreToolUse": [{"matcher": "Agent", "hooks": [{"type": "command", "command": c}
                                                                   for c in commands]}]}
         # name, scanners due, prompts of the two sessions

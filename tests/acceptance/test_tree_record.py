@@ -1,9 +1,11 @@
 import os
 import unittest
 
-from fixture import ScratchCase
+from fixture import PLUGIN_ROOT, Scratch, ScratchCase
+from modelcheck import require_history
 
-SCRIPT = "scripts/tree-record.sh"
+SCRIPT = "scripts/tree-record.py"
+ORIGIN = "c4a1099df1b306d8d2d0c2dd2762187f0e46f759"
 
 
 class TreeRecordTest(ScratchCase):
@@ -54,6 +56,30 @@ class TreeRecordTest(ScratchCase):
             self.write("ignored.txt", "two\n")
             self.assertEqual(before, self.hash_of())
 
+    def test_hash_equals_the_shell_original_for_each_kind_of_tree(self):
+        require_history(self, PLUGIN_ROOT, ORIGIN)
+        old = os.path.join(Scratch.old_scripts(ORIGIN), "scripts", "tree-record.sh")
+
+        def binary_edit():
+            with open(os.path.join(self.s.code, "README.md"), "wb") as f:
+                f.write(b"\x00\xff\x01binary\n")
+
+        trees = {
+            "clean": lambda: None,
+            "tracked edit": lambda: self.write("README.md", "edited\n"),
+            "binary tracked edit": binary_edit,
+            "untracked file": lambda: self.write("new.txt", "x\n"),
+            "untracked name with a space": lambda: self.write("with space.txt", "x\n"),
+        }
+        for name, build in trees.items():
+            with self.subTest(name):
+                self.s.git("checkout", "--", ".")
+                self.s.git("clean", "-fdq")
+                build()
+                shell = self.s.run(old, self.s.code)
+                self.assertEqual(shell.returncode, 0, shell.stderr)
+                self.assertEqual(self.record().stdout, shell.stdout)
+
     def test_status_listing_names_untracked_files(self):
         self.write("new.txt", "x\n")
         self.assertIn("?? new.txt", self.record().stdout.splitlines())
@@ -79,8 +105,10 @@ class TreeRecordTest(ScratchCase):
         self.assertEqual(done.returncode, 1)
         self.assertNotIn("hash ", done.stdout)
 
-    def test_usage_error(self):
-        self.assertEqual(self.s.run(SCRIPT).returncode, 2)
+    def test_usage_error_names_the_script(self):
+        done = self.s.run(SCRIPT)
+        self.assertEqual(done.returncode, 2)
+        self.assertEqual(done.stderr, "usage: tree-record.py <dir>\n")
 
     def test_empty_dir_is_a_usage_error_not_the_cwd(self):
         done = self.s.run(SCRIPT, "")

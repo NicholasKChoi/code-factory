@@ -39,7 +39,7 @@
 #     gate-reports   gate-reports.md    for each window ticket, its
 #                                       projects/<slug>/reports/<id>-*.md files at the pin, each after
 #                                       `=== <path>`
-#     pr-comments    pr-comments.jsonl  pr-comments.sh output for the union of the PR numbers in every
+#     pr-comments    pr-comments.jsonl  pr-comments.py output for the union of the PR numbers in every
 #                                       projects/*/TASK-GRAPH.md `pr` column at the pin and the PRs gh
 #                                       lists merged on or after the since-date (every merged PR, up to
 #                                       1000, without one), each number fetched once; host and repo

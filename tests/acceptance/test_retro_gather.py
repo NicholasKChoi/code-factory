@@ -109,7 +109,7 @@ class RetroCase(ScratchCase):
         os.mkdir(self.d)
         self.plugin = os.path.join(self.s.root, "plugin", "scripts")
         os.makedirs(self.plugin)
-        for name in ("retro-gather.sh", "pr-comments.sh", "mdtable.py", "plugin.py"):
+        for name in ("retro-gather.sh", "pr-comments.py", "mdtable.py", "plugin.py"):
             shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), self.plugin)
         self.write(os.path.join(self.plugin, "drive-cost.py"), FAKE_COST)
         self.write(os.path.join(self.s.root, "bin", "gh"), FAKE_GH, mode=0o755)
@@ -447,7 +447,6 @@ class PrCommentsTest(RetroCase):
                       self.source(bundle, "pr-comments"))
 
     def test_a_pr_comments_py_alone_runs_and_its_output_is_the_source(self):
-        os.remove(os.path.join(self.plugin, "pr-comments.sh"))
         argv = os.path.join(self.d, "stub-argv")
         self.write(os.path.join(self.plugin, "pr-comments.py"),
                    "import json, sys\nopen(%r, 'w').write(json.dumps(sys.argv[1:]))\n"
