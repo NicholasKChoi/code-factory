@@ -9,7 +9,7 @@
     "bad-encoding": "a readable PROJECT.md, and a TASK-GRAPH.md that is not valid UTF-8",
     "bad-table": "a readable PROJECT.md, and a TASK-GRAPH.md with a row whose cell count differs from its header's",
     "empty": "a PROJECT.md with a Decisions section holding no entries, and no other state file",
-    "full": "PROJECT.md with two decisions; design/M1.md with three defaults; TASK-GRAPH.md rows ENG-1 (M1), ENG-2 (none), ENG-3 (M9); ARCHIVE.md row ENG-4 (M1); QUESTIONS.md items Q1 (answered, blocks ENG-1), Q2 (unanswered, blocks ENG-1), Q3 (answered, blocks `ENG-175 (the title)`)",
+    "full": "PROJECT.md with two decisions; design/M1.md and design/none.md with three defaults each; TASK-GRAPH.md rows ENG-1 (M1), ENG-2 (none), ENG-3 (M9); ARCHIVE.md row ENG-4 (M1); QUESTIONS.md items Q1 (answered, blocks ENG-1), Q2 (unanswered, blocks ENG-1), Q3 (answered, blocks `ENG-175 the title`)",
     "no-design": "full, without design/M1.md"
   },
   "inputs": {
@@ -24,7 +24,7 @@
     "no-milestone": "<project> ENG-2, a task whose milestone is none",
     "several": "<project> ENG-1 ENG-4 M1, three ids reaching the same design lines",
     "first-token": "<project> ENG-175, named as the first token of a blocks entry",
-    "gloss-word": "<project> title, a word of a blocks entry's gloss but not its first token"
+    "gloss-word": "<project> title, a word of a blocks entry's gloss, not its first token"
   },
   "transitions": [
     {"id": "usage-none", "from": "*", "input": "usage-none", "to": "=", "exit": 2, "stdout": [], "stderr": ["^usage: {script} <PROJECT_DIR> <id>\\.\\.\\.$"]},

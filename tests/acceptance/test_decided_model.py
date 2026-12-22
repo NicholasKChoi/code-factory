@@ -16,11 +16,12 @@ from test_decided import DESIGN, GRAPH_HEAD, PROJECT, item, row
 SPACED = PROJECT.replace("Keep the bot on one server", "Keep the   bot\ton  one server")
 NO_ENTRIES = "## Decisions\n\n<!-- nothing -->\n\n## Open questions\n"
 QUESTIONS = ("# Q\n\n" + item("Q1", "Which db?", "ENG-1", "Postgres please\nmore")
-             + item("Q2", "Open one?", "ENG-1") + item("Q3", "glossed", "ENG-175 (the title)", "yes"))
+             + item("Q2", "Open one?", "ENG-1") + item("Q3", "glossed", "ENG-175 the title", "yes"))
 GRAPH = GRAPH_HEAD + row("ENG-1", "M1") + row("ENG-2", "none") + row("ENG-3", "M9")
 FULL = {
     "PROJECT.md": SPACED,
     "design/M1.md": DESIGN,
+    "design/none.md": DESIGN,
     "TASK-GRAPH.md": GRAPH,
     "ARCHIVE.md": GRAPH_HEAD + row("ENG-4", "M1"),
     "QUESTIONS.md": QUESTIONS,
