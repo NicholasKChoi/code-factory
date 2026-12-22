@@ -1,7 +1,7 @@
 """State-machine models of scripts: loading, validation, and `ModelCase`, which runs every transition.
 
 A model is `models/<name>.json`. `load_model` reads it by hand (stdlib only) and rejects any key it does
-not know, any missing key, and any model that is not total: every (state, input) pair is covered by
+not know, any missing required key, and any model that is not total: every (state, input) pair is covered by
 exactly one transition or one `impossible` entry, and every state is reachable from `initial`.
 
 A test class subclasses `ModelCase`, sets `MODEL`, and defines `state_<id>`, `is_<id>` for each state

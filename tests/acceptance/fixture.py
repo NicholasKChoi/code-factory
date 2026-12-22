@@ -104,8 +104,8 @@ class Scratch:
 
     @staticmethod
     def old_scripts(commit, repo=PLUGIN_ROOT):
-        """The directory holding `scripts/` as at `commit` in `repo`. Extracted once per commit per
-        process, outside every Scratch root, and removed at process exit."""
+        """The directory holding `scripts/` as at `commit` in `repo`. Extracted once per repo and
+        commit in a process, outside every Scratch root, and removed at process exit."""
         if not re.fullmatch(r"[0-9a-f]{7,40}", commit):
             raise ValueError(f"commit must be 7 to 40 lowercase hex digits: {commit!r}")
         key = (os.path.realpath(repo), commit)
