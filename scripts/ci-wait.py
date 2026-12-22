@@ -117,10 +117,12 @@ class Run:
                 self.at_bound()
             cmd = ["timeout", str(left), *cmd]
         try:
-            code = subprocess.run(cmd, stdout=stdout, stderr=stderr).returncode
+            proc = subprocess.Popen(cmd, stdout=stdout, stderr=stderr)
         except OSError as e:
             print(f"ci-wait.py: {cmd[0]}: {e}", file=sys.stderr)
             return 127
+        # Not subprocess.run: on KeyboardInterrupt it SIGKILLs `timeout`, which orphans gh.
+        code = proc.wait()
         if self.bound is not None and code == BOUND_REACHED:
             self.at_bound()
         return 128 - code if code < 0 else code
