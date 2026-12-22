@@ -292,7 +292,7 @@ class AllowMergeTest(ScratchCase):
         with open(self.settings) as f:
             data = json.load(f)
         allow = data["permissions"]["allow"]
-        self.assertEqual((data["model"], data["permissions"]["deny"]), ("x", ["Bash(rm)"]))
+        self.assertEqual((data.get("model"), data["permissions"].get("deny")), ("x", ["Bash(rm)"]))
         self.assertEqual(allow[:len(kept)], kept)
         self.assertEqual(allow.count(kept[3]), 1)
         self.assertIn(f"Bash(python3 {SCRIPTS}/graph.py *)", allow[len(kept):])
