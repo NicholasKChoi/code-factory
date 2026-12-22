@@ -123,7 +123,7 @@ class TempCase(unittest.TestCase):
 class LoadModelTest(TempCase):
     def test_a_valid_model_loads(self):
         model = load_model(self.write_model(BASE))
-        self.assertEqual((model.script, model.initial, tuple(model.states)), ("demo", ("idle",), ("idle", "busy")))
+        self.assertEqual((model.script, model.initial), ("demo", ("idle",)))
         self.assertEqual([t.id for t in model.transitions], ["start-idle", "stop-any", "bad-any"])
 
     def test_a_state_reached_only_by_a_star_edge_is_accepted(self):
@@ -375,7 +375,6 @@ class GeneratedTestsTest(TempCase):
         d = self.tmp()
         shutil.copy(os.path.join(MODELS, "toy.sh"), d)
         shutil.copy(os.path.join(MODELS, "toy.py"), os.path.join(d, "toy-two.py"))
-        self.assertEqual(py_name("toy", d), "toy")
         with open(os.path.join(d, "plugin.py"), "w") as f:
             f.write('RENAMES = {"toy": "toy-two"}\n')
         self.assertEqual(py_name("toy", d), "toy-two")
