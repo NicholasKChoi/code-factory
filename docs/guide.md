@@ -344,9 +344,12 @@ A drive runs passes until nothing can move without you.
 - **Starts** when you run `/drive`. With `driveOnAnswer: true`, each answer and each bot start also
   starts one. To start one by hand, run `scripts/drive-loop.sh <state dir>/projects/<slug>`.
 - **Stops** when only you can move the work, a milestone closes, or a pass fails. It also stops for
-  an interactive session, and resumes once that session is done.
-- **Messages you** when it stops for anything but an interactive session, is interrupted, pauses for
-  the usage limit, or ends with items waiting on you.
+  an interactive session, and resumes once that session is done. When a plugin update removes a
+  script it calls, it stops between passes and leaves a drive request, from which the bot starts it again on the
+  updated scripts; if
+  the script is still missing at that start, the drive stops for good and messages you.
+- **Messages you** when it stops for anything but an interactive session or a plugin update, is
+  interrupted, pauses for the usage limit, or ends with items waiting on you.
 - **Loads** only code-factory and Claude Code's built-in plugins: no MCP servers, claude.ai
   connectors, or other plugins.
 - **Lean mode:** add `--lean` to `drive-loop.sh` for a cheaper drive. It leaves milestone, debug,

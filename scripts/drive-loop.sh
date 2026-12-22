@@ -26,8 +26,9 @@
 #      board's `next:` id when the loop started), or `HH:MM board: none` when the board has no such line.
 # Every session starts in run_claude, without the loop's lock descriptor: with --plugin-dir when
 # code-factory is not an installed plugin, --strict-mcp-config with an empty --mcp-config, every
-# other enabled plugin disabled and the agent-cap-guard.sh, agent-foreground-guard.sh, and
-# agent-phase.sh PreToolUse hooks registered for the Agent tool, all through one --settings value, and
+# other enabled plugin disabled and the agent-cap-guard, agent-foreground-guard, and agent-phase
+# PreToolUse hooks registered for the Agent tool (each hook command names the guard's .py or .sh as
+# plugin.py resolves it at that session's start), all through one --settings value, and
 # env CODE_FACTORY_DRIVE_PASS=1, CODE_FACTORY_DRIVE_STREAM (the stream file),
 # CODE_FACTORY_DRIVE_CONTEXT_CAP (the cap, 0 when off), CODE_FACTORY_DRIVE_USAGE_CAP (the usage cap,
 # `off` when off), CODE_FACTORY_DRIVE_PROJECT (the project dir), CODE_FACTORY_DRIVE_PHASE (`drive-loop
@@ -51,9 +52,11 @@
 # shows an agent launched in the background with no completion notification by its result event gets
 # an `issue:` line in the log; when the pass succeeded it also counts as a pass that changed something,
 # so the next pass runs at once (within the pass cap). An answer queued after the last pass
-# (while the loop was ending) starts the loop again. A `pick: wait` from next.sh (nothing can move
-# until the owner answers), or `pick: drained` from next.sh lean, ends the loop before the pass with
-# exit 0 and no claude session started, logged as `pass <n> not run: next.sh pick <pick> (<why>)`.
+# (while the loop was ending) starts the loop again: the loop resolves drive-loop (.py or .sh, through
+# plugin.py) by its absolute path and execs it with the same --lean flag and project; with neither form
+# present it prints a stderr line naming drive-loop, leaves a drive request, and exits 1. A
+# `pick: wait` from next.sh (nothing can move until the owner answers), or `pick: drained` from
+# next.sh lean, ends the loop before the pass with exit 0 and no claude session started, logged as `pass <n> not run: next.sh pick <pick> (<why>)`.
 # Loop-start discovery: after the locks, the debounce, and a yield check, and before pass 1, the
 # loop takes a non-blocking flock on <state>/discovery-<fkey>.lock (fkey: the first 16 hex digits of
 # the SHA-1 of the factory dir's real path, the project dir's grandparent), created when absent, and
@@ -74,14 +77,30 @@
 # for this loop's lock) ends the loop before its next pass, or before its first, with exit 0; the
 # running pass and any retry or usage-limit sleep finish first. The loop does not restart for a
 # queued answer; it leaves a drive request instead.
+# Plugin check: the loop checks that every plugin script it calls exists, its own file included (the
+# literal-path files in plugin_files, and lock and the three guards, either form, in plugin_resolved),
+# always under the plugin root's absolute path. Each lock call resolves lock.py or lock.sh at that call.
+# At start, before code-repo.sh and any lock, a missing script stops the loop: it writes a log
+# holding `stopped: the plugin install is incomplete: <name> is missing from <dir>`, `total cost: 0`,
+# and `ended`, prints the log path, prints one stderr line naming the script, and exits 1, with no lock
+# taken, no session, and no drive request. After the locks, the debounce, and the log (before the
+# yield check and discovery), and again at the top of every pass iteration (so before every session
+# and usage probe), a missing script ends the loop like a yield: it logs `plugin-updated: <name> is
+# missing from <dir>; ...`, ends with the usual total, releases its locks, and leaves a drive request,
+# so the bot starts it again on the updated plugin; exit 0, or 1 when the request write fails. When
+# the missing script is lock or plugin.py, the release fails. A plugin-updated end whose release
+# fails goes on: with its renewer stopped, it waits CODE_FACTORY_LOCK_LEASE seconds (a positive
+# integer, else 60) before it writes the request, so the lease has lapsed by then; an end whose
+# release succeeds writes it at once.
 # Drive request: the file control.py leaves (<state>/drive-<key>.request, here with source=drive-loop,
 # plus lean=yes from a --lean loop), from which the question bot starts the loop again, with --lean
 # for lean=yes, once no interactive manager holds or waits for the lock. A request without lean=yes
 # is a full drive and wins: a loop without --lean replaces any request atomically, and a --lean loop
 # creates one only where none exists (a hard link), leaving one already there as it is. The loop
-# writes it only after it has released its flock and, at a yield stop, the manager lock, so no start
-# after the write finds this loop's flock held. A write that fails prints a stderr line naming the
-# request path and exits 1.
+# writes it only after it has released its flock and, at a yield or plugin-updated stop, the manager
+# lock (a plugin-updated stop that cannot release it waits out the lease instead), so no start
+# after the write finds this loop's flock or manager lock held. A write that fails prints a stderr
+# line naming the request path and exits 1.
 # Pass driver: the loop reads `passDriver` once, at start, from the front matter of the factory's
 # REPO.md (a trailing `# comment` and surrounding whitespace dropped). With the value `script`, a pass
 # of a loop without --lean whose next.sh pick is `run` runs `python3 scripts/run-pass.py <PROJECT_DIR>`
@@ -130,8 +149,69 @@ project=$(realpath "${1:?usage: drive-loop.sh [--from-answer] [--lean] <PROJECT_
 [[ -f $project/TASK-GRAPH.md ]] || { echo "not a project dir: $project" >&2; exit 1; }
 slug=$(basename "$project")
 factory=$(dirname "$(dirname "$project")")
-repo=$(bash "$(dirname "${BASH_SOURCE[0]}")/code-repo.sh" "$project")
 plugin_root=$(realpath "$(dirname "${BASH_SOURCE[0]}")/..")
+
+# The scripts this loop calls by literal path, and those it reaches through plugin.py's script_cmd
+# (either form serves). A port that changes a call line edits these lists with it.
+plugin_files=(drive-loop.sh code-repo.sh next.sh discovery.sh usage-cap.py run-pass.py plugin.py)
+guards=(agent-cap-guard agent-foreground-guard agent-phase)   # in hook order
+plugin_resolved=(lock "${guards[@]}")
+
+# Prints the first plugin script the loop calls that is missing, and fails when none is. The literal
+# files, plugin.py among them, are checked before plugin.py resolves the rest; a resolver that fails
+# for another reason prints plugin.py.
+plugin_missing() {
+  local f out rc=0
+  for f in "${plugin_files[@]}"; do
+    [[ -f $plugin_root/scripts/$f ]] || { echo "$f"; return 0; }
+  done
+  out=$(python3 - "$plugin_root/scripts" "${plugin_resolved[@]}" 2>/dev/null <<'EOF'
+import sys
+sys.path.insert(0, sys.argv[1])
+import plugin
+for name in sys.argv[2:]:
+    try:
+        plugin.script_cmd(name)
+    except FileNotFoundError:
+        print(name + " (.py or .sh)")
+        break
+EOF
+  ) || rc=$?
+  (( rc == 0 )) || { echo plugin.py; return 0; }
+  [[ -n $out ]] || return 1
+  echo "$out"
+}
+
+# Creates this run's log, drive-<time>.md (_NN when taken), and sets log.
+new_log() {
+  mkdir -p "$project/reports"
+  # Created with a no-clobber redirect so a second loop starting in the same second never writes into
+  # this one's log. A taken name gets a two-digit counter suffix: "_" sorts after "." so the suffixed
+  # names follow the plain one in counter order, and before the next second's name.
+  local stamp suffix=0
+  stamp=$(date +%Y%m%d-%H%M%S)
+  log=$project/reports/drive-$stamp.md
+  until ( set -C; : > "$log" ) 2>/dev/null; do
+    suffix=$((suffix + 1))
+    if (( suffix > 99 )); then
+      echo "drive-loop.sh: no free log name for $stamp under $project/reports" >&2
+      exit 1
+    fi
+    log=$(printf '%s/reports/drive-%s_%02d.md' "$project" "$stamp" "$suffix")
+  done
+}
+
+if missing=$(plugin_missing); then
+  new_log
+  printf '%s stopped: the plugin install is incomplete: %s is missing from %s/scripts\n' \
+    "$(date +%H:%M)" "$missing" "$plugin_root" >> "$log"
+  printf '%s total cost: 0\n%s ended\n' "$(date +%H:%M)" "$(date +%H:%M)" >> "$log"
+  echo "$log"
+  echo "drive-loop.sh: the plugin install is incomplete: $missing is missing from $plugin_root/scripts" >&2
+  exit 1
+fi
+
+repo=$(bash "$plugin_root/scripts/code-repo.sh" "$project")
 model=${CODE_FACTORY_DRIVE_MODEL:-sonnet}
 max=${CODE_FACTORY_DRIVE_MAX:-20}
 retry_wait=${CODE_FACTORY_DRIVE_RETRY_WAIT:-60}
@@ -202,8 +282,9 @@ fi
 # The lock is a lease: a background renewer keeps it alive while the loop runs.
 CODE_FACTORY_LOCK_OWNER="drive-$(hostname)-$$-$(date +%s)"
 export CODE_FACTORY_LOCK_OWNER
-lock_sh=$plugin_root/scripts/lock.sh
-if ! held=$(bash "$lock_sh" acquire "$project" drive-loop); then
+# Runs lock, resolved to lock.py or lock.sh at each call, so a port mid-run never breaks one.
+lock_cmd() { python3 "$plugin_root/scripts/plugin.py" exec lock "$@"; }
+if ! held=$(lock_cmd acquire "$project" drive-loop); then
   if $from_answer && [[ $held == "HELD interactive "* ]]; then
     exec 9>&-
     leave_request || exit 1
@@ -218,28 +299,14 @@ if ! held=$(bash "$lock_sh" acquire "$project" drive-loop); then
   exit 1
 fi
 ( exec 9>&- >/dev/null 2>&1   # hold neither the loop's flock nor its stdout and stderr past the loop
-  while sleep 20; do bash "$lock_sh" renew "$CODE_FACTORY_LOCK_OWNER" || true; done ) &
+  while sleep 20; do lock_cmd renew "$CODE_FACTORY_LOCK_OWNER" || true; done ) &
 renewer=$!
-trap 'kill "$renewer" 2>/dev/null; bash "$lock_sh" release "$project" >/dev/null' EXIT
-phase() { bash "$lock_sh" phase "$project" "$1" >/dev/null || true; }
+trap 'kill "$renewer" 2>/dev/null; lock_cmd release "$project" >/dev/null' EXIT
+phase() { lock_cmd phase "$project" "$1" >/dev/null || true; }
 $from_answer && phase "waiting ${CODE_FACTORY_DRIVE_DEBOUNCE:-60}s for more answers"
 $from_answer && sleep "${CODE_FACTORY_DRIVE_DEBOUNCE:-60}"
 
-mkdir -p "$project/reports"
-# Created with a no-clobber redirect so a second loop starting in the same second never writes into
-# this one's log. A taken name gets a two-digit counter suffix: "_" sorts after "." so the suffixed
-# names follow the plain one in counter order, and before the next second's name.
-stamp=$(date +%Y%m%d-%H%M%S)
-log=$project/reports/drive-$stamp.md
-suffix=0
-until ( set -C; : > "$log" ) 2>/dev/null; do
-  suffix=$((suffix + 1))
-  if (( suffix > 99 )); then
-    echo "drive-loop.sh: no free log name for $stamp under $project/reports" >&2
-    exit 1
-  fi
-  log=$(printf '%s/reports/drive-%s_%02d.md' "$project" "$stamp" "$suffix")
-done
+new_log
 # The board's next id, so drive-end.py can tell the items this loop's passes added. An unreadable or
 # id-less board marks `none`; a failed read never ends the loop.
 board_next=$(sed -n 's/^next: Q\([0-9][0-9]*\)[[:space:]]*$/\1/p' "$project/QUESTIONS.md" 2>/dev/null | head -n 1) || board_next=""
@@ -279,15 +346,20 @@ if [[ -n $other_plugins && $other_plugins != '{"enabledPlugins": {}}' ]]; then
   settings_args=(--settings "$other_plugins")
 fi
 mcp_args=(--strict-mcp-config --mcp-config '{"mcpServers":{}}')
-session_settings=$(python3 -c '
-import json, shlex, sys
+# Prints the --settings value of a session starting now: the other-plugin map plus the guard hooks,
+# each the command for the guard's current form.
+session_settings() {
+  python3 - "${settings_args[1]:-}" "$plugin_root/scripts" "${guards[@]}" <<'EOF'
+import json, sys
+sys.path.insert(0, sys.argv[2])
+import plugin
 settings = json.loads(sys.argv[1] or "{}")
-guards = ["bash " + shlex.quote(sys.argv[2] + "/scripts/" + name)
-          for name in ("agent-cap-guard.sh", "agent-foreground-guard.sh", "agent-phase.sh")]
+guards = [plugin.printed(name) for name in sys.argv[3:]]
 settings["hooks"] = {"PreToolUse": [{"matcher": "Agent",
                                      "hooks": [{"type": "command", "command": g} for g in guards]}]}
 print(json.dumps(settings))
-' "${settings_args[1]:-}" "$plugin_root")
+EOF
+}
 driver_args=$(python3 -c 'import json, sys; print(json.dumps(sys.argv[1:]))' "${plugin_args[@]}" \
   "${mcp_args[@]}" "${settings_args[@]}")
 printf '# drive loop: %s (model %s, plugin %s, context cap %s)\n\n' "$slug" "$model" \
@@ -306,10 +378,16 @@ run_claude() {
   rc=0
   usage_src=$stream
   usage_waits=0
+  local settings
+  # A guard gone since the last check: no unguarded session; the failed pass's retry hits the check.
+  if ! settings=$(session_settings 2> "$stream"); then
+    rc=1
+    return 0
+  fi
   CODE_FACTORY_DRIVE_PASS=1 CODE_FACTORY_DRIVE_STREAM="$stream" CODE_FACTORY_DRIVE_CONTEXT_CAP="$cap" \
     CODE_FACTORY_DRIVE_USAGE_CAP="$usage_cap" CODE_FACTORY_DRIVE_PROJECT="$project" \
     CODE_FACTORY_DRIVE_PHASE="$pass_phase" ENABLE_CLAUDEAI_MCP_SERVERS=false \
-    "$claude" -p "$1" --model "$model" "${plugin_args[@]}" "${mcp_args[@]}" --settings "$session_settings" \
+    "$claude" -p "$1" --model "$model" "${plugin_args[@]}" "${mcp_args[@]}" --settings "$settings" \
     --output-format stream-json --verbose 9>&- > "$stream" 2>&1 || rc=$?
 }
 
@@ -569,6 +647,7 @@ limit_waits=0
 skipped=0
 capped=0
 yielded=0
+updated=0
 passes=yes
 
 # Runs due discovery scanners once, in one discover session under the repo's discovery flock (fd 8).
@@ -621,9 +700,22 @@ discover_at_start() {
   exec 8>&-
 }
 
+# Logs the plugin-updated end and sets updated and yielded when a script the loop calls is missing;
+# fails when none is.
+plugin_updated() {
+  local missing
+  missing=$(plugin_missing) || return 1
+  printf '%s plugin-updated: %s is missing from %s/scripts; %s\n' "$(date +%H:%M)" "$missing" "$plugin_root" \
+    "the loop ends and starts again from its drive request" >> "$log"
+  updated=1
+  yielded=1
+}
+
 n=1
 # Before discovery, so a waiting interactive session does not also wait out a scan.
-if bash "$lock_sh" yield-requested "$project"; then
+if plugin_updated; then
+  passes=no
+elif lock_cmd yield-requested "$project"; then
   printf '%s stopped before pass 1: an interactive session is waiting for the manager lock\n' \
     "$(date +%H:%M)" >> "$log"
   yielded=1
@@ -633,7 +725,8 @@ else
 fi
 [[ $passes == yes ]] && for ((n = 1; n <= max; n++)); do
   # Before the rerun marker is cleared, so a queued answer survives a yield.
-  if bash "$lock_sh" yield-requested "$project"; then
+  plugin_updated && break
+  if lock_cmd yield-requested "$project"; then
     printf '%s stopped before pass %d: an interactive session is waiting for the manager lock\n' \
       "$(date +%H:%M)" "$n" >> "$log"
     yielded=1
@@ -790,14 +883,42 @@ if (( yielded || (status == 0 && n <= max) )); then
   # a pass. Drop both locks first, then check (or, after a yield, leave the drive request), so a later
   # start runs its own loop instead of queueing on this one.
   kill "$renewer" 2>/dev/null || true
-  bash "$lock_sh" release "$project" >/dev/null
+  release_rc=0
+  lock_cmd release "$project" >/dev/null || release_rc=$?
+  (( release_rc == 0 || updated )) || exit "$release_rc"
+  if (( release_rc != 0 )); then
+    # With lock itself gone the release fails, so the stopped renewer's lease must lapse before the
+    # request exists: a start from it that met this loop's stale lease would drop it as routed.
+    lease=${CODE_FACTORY_LOCK_LEASE:-60}
+    if [[ $lease =~ ^[0-9]{1,18}$ ]] && (( 10#$lease >= 1 )); then
+      lease=$((10#$lease))
+    else
+      lease=60
+    fi
+    sleep "$lease"
+  fi
   trap - EXIT
   exec 9>&-
   if (( yielded )); then
     leave_request || exit 1
   elif [[ -f $rerun ]]; then
     echo "an answer arrived as the loop ended; starting again"
-    exec bash "${BASH_SOURCE[0]}" ${lean:+--lean} "$project"
+    # Resolved before the exec, so a missing drive-loop takes this branch instead of ending the shell.
+    restart=()
+    mapfile -d '' -t restart < <(python3 - "$plugin_root/scripts" ${lean:+--lean} "$project" 2>/dev/null <<'EOF'
+import sys
+sys.path.insert(0, sys.argv[1])
+import plugin
+sys.stdout.write("".join(a + "\0" for a in plugin.script_cmd("drive-loop", *sys.argv[2:])))
+EOF
+    ) && wait $! || restart=()
+    if (( ${#restart[@]} == 0 )); then
+      echo "drive-loop.sh: cannot start again: no drive-loop script (.py or .sh) in" \
+        "$plugin_root/scripts; leaving a drive request" >&2
+      leave_request || exit 1
+      exit 1
+    fi
+    exec "${restart[@]}"
   fi
 fi
 exit "$status"

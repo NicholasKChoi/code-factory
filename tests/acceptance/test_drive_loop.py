@@ -1,9 +1,11 @@
 import fcntl
+import glob
 import hashlib
 import json
 import os
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -55,6 +57,18 @@ counter = os.environ["STUB_COUNTER"]
 n = int(open(counter).read()) if os.path.exists(counter) else 0
 open(counter, "w").write(str(n + 1))
 step = json.load(open(os.environ["STUB_STEPS"]))[n]
+# Plugin files the session removes or writes, as a pull-main under the running loop would.
+for path in step.get("remove", []):
+    os.remove(path)
+for path, text in step.get("write", {}).items():
+    with open(path, "w") as f:
+        f.write(text)
+time.sleep(step.get("pause", 0))
+if step.get("lock_status"):
+    done = subprocess.run(["bash", os.path.join(os.environ["STUB_PLUGIN_ROOT"], "scripts", "lock.sh"), "status",
+                           os.environ["STUB_PROJECT"]], capture_output=True, text=True)
+    with open(step["lock_status"], "a") as f:
+        f.write(done.stdout)
 if not step.get("no_init"):
     init = {"type": "system", "subtype": "init",
             "slash_commands": [] if step.get("noplugin") else ["code-factory:manage"]}
@@ -237,9 +251,9 @@ class DriveLoopTest(unittest.TestCase):
             return done.returncode, f.read().splitlines(), out
 
     @staticmethod
-    def start(s, steps, flags=(), due=(), plugin=PLUGIN_ROOT, **env):
-        """Runs plugin's loop on a stubbed claude, with the scanners in due due, and returns the
-        finished process."""
+    def start(s, steps, flags=(), due=(), plugin=PLUGIN_ROOT, cwd=None, script=None, **env):
+        """Runs plugin's loop (or script, a path from cwd, default the code repo) on a stubbed claude,
+        with the scanners in due due, and returns the finished process."""
         discovery_off(s, due)
         stub = os.path.join(s.root, "bin", "claude-stub")
         with open(stub, "w") as f:
@@ -272,8 +286,8 @@ class DriveLoopTest(unittest.TestCase):
         }
         env = {k: v for k, v in env.items() if v is not None}
         return subprocess.run(
-            ["bash", os.path.join(plugin, "scripts/drive-loop.sh"), *flags, s.project],
-            cwd=s.code, env=env, capture_output=True, text=True, timeout=CAPTURE_TIMEOUT)
+            ["bash", script or os.path.join(plugin, "scripts/drive-loop.sh"), *flags, s.project],
+            cwd=cwd or s.code, env=env, capture_output=True, text=True, timeout=CAPTURE_TIMEOUT)
 
     @staticmethod
     def pass_totals(lines):
@@ -1641,12 +1655,18 @@ def limit_step(limit, cost="0.4"):
     return {"stdout": driver_out("error", cost, "", LIMIT_REASON, limit, AGENTS[:1]), "exit": 1}
 
 
-def driver_plugin(s):
-    """A plugin root holding this plugin's scripts and bot, with run-pass.py replaced by the stub."""
+def plugin_copy(s):
+    """A plugin root holding a copy of this plugin's scripts and bot."""
     root = os.path.join(s.root, "plugin")
     ignore = shutil.ignore_patterns("__pycache__")
     shutil.copytree(os.path.join(PLUGIN_ROOT, "scripts"), os.path.join(root, "scripts"), ignore=ignore)
     shutil.copytree(os.path.join(PLUGIN_ROOT, "bot"), os.path.join(root, "bot"), ignore=ignore)
+    return root
+
+
+def driver_plugin(s):
+    """A plugin root holding this plugin's scripts and bot, with run-pass.py replaced by the stub."""
+    root = plugin_copy(s)
     with open(os.path.join(root, "scripts", "run-pass.py"), "w") as f:
         f.write(DRIVER_STUB)
     return root
@@ -1934,3 +1954,394 @@ class PassDriverTest(unittest.TestCase):
             s, [{**DRIVER_OK, "graph": True, "set_field": "session"}, DRIVER_OK], [UNCHANGED])
         self.assertEqual(len(driver_calls(s)), 2)
         self.assertEqual(code, 0, lines)
+
+
+# Stands in for lock.py: records its argv, then runs the real lock.sh, kept outside the plugin copy.
+LOCK_PY = """#!/usr/bin/env python3
+import json, os, sys
+with open(os.environ["LOCK_CALLS"], "a") as f:
+    f.write(json.dumps(sys.argv[1:]) + "\\n")
+os.execvp("bash", ["bash", os.environ["REAL_LOCK_SH"], *sys.argv[1:]])
+"""
+
+# Stands in for drive-loop.py at a restart: records its argv and exits 0.
+LOOP_PY = """#!/usr/bin/env python3
+import json, os, sys
+with open(os.environ["RESTART_CALLS"], "a") as f:
+    f.write(json.dumps(sys.argv[1:]) + "\\n")
+"""
+
+# Stands in for sleep on the loop's PATH: with FAST_RENEW set the lock renewer's 20 s wait takes 0.2 s,
+# the debounce wait (its length is DEBOUNCE) first removes DEBOUNCE_REMOVE, and with LEASE_SLEEPS set
+# a wait of CODE_FACTORY_LOCK_LEASE seconds is recorded there and skipped.
+FAST_SLEEP = """#!/usr/bin/env bash
+[[ $1 == 20 && -n ${FAST_RENEW:-} ]] && exec "$REAL_SLEEP" 0.2
+[[ -n ${LEASE_SLEEPS:-} && $1 == "$CODE_FACTORY_LOCK_LEASE" ]] && { echo "$1" >> "$LEASE_SLEEPS"; exit 0; }
+[[ -n ${DEBOUNCE:-} && $1 == "$DEBOUNCE" ]] && rm -f -- "$DEBOUNCE_REMOVE"
+exec "$REAL_SLEEP" "$@"
+"""
+DEBOUNCE = "0.05"
+
+# The scripts the loop calls by literal path, and those it resolves (either form serves).
+LITERAL = ["drive-loop.sh", "code-repo.sh", "next.sh", "discovery.sh", "usage-cap.py", "run-pass.py", "plugin.py"]
+GUARDS = ["agent-cap-guard", "agent-foreground-guard", "agent-phase"]
+RESOLVED = ["lock", *GUARDS]
+ANSWERED = "\n\nnext: Q2\n\n## Q1: q\nkind: decision\nanswered: 2026-11-18T00:00Z test\n\n### Answer\nyes\n"
+
+
+def classified(log):
+    done = subprocess.run([sys.executable, os.path.join(PLUGIN_ROOT, "scripts", "drive-end.py"), "classify", log],
+                          capture_output=True, text=True, timeout=30)
+    assert done.returncode == 0, done.stderr
+    return dict(line.split(": ", 1) for line in done.stdout.splitlines())
+
+
+def loop_pids(root):
+    """Pids of the live processes running root's drive-loop.sh: a loop and its lock renewer."""
+    script = os.path.join(root, "scripts", "drive-loop.sh").encode()
+    found = []
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            with open("/proc/%s/cmdline" % pid, "rb") as f:
+                argv = f.read().split(b"\0")
+        except OSError:
+            continue
+        if script in argv:
+            found.append(int(pid))
+    return found
+
+
+def shown(name):
+    """How the loop names a missing script: a literal file by its name, a resolved one by both forms."""
+    return name if "." in name else name + " (.py or .sh)"
+
+
+class PluginUpdateTest(unittest.TestCase):
+    """A plugin script the loop calls that is missing stops it at start, and later ends it like a yield
+    with a drive request; lock calls, guard hooks, and the restart resolve the script at each use."""
+
+    def scratch(self):
+        s = Scratch()
+        self.addCleanup(s.cleanup)
+        self.root = plugin_copy(s)
+        self.addCleanup(self.kill_loops)
+        shim = os.path.join(s.root, "bin", "sleep")
+        with open(shim, "w") as f:
+            f.write(FAST_SLEEP)
+        os.chmod(shim, 0o755)
+        for name in ("mv", "ln"):
+            shim = os.path.join(s.root, "bin", name)
+            with open(shim, "w") as f:
+                f.write(WRITE_SHIM)
+            os.chmod(shim, 0o755)
+        hidden = os.path.join(s.root, "hidden")
+        os.mkdir(hidden)
+        for name in ("lock.sh", "code-repo.sh"):
+            shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), hidden)
+        self.env = {
+            **DeferredDriveTest.env(s),
+            "REAL_SLEEP": shutil.which("sleep"),
+            "REAL_LOCK_SH": os.path.join(hidden, "lock.sh"),
+            "LOCK_CALLS": os.path.join(s.root, "lock-calls.jsonl"),
+            "RESTART_CALLS": os.path.join(s.root, "restart-calls.jsonl"),
+        }
+        return s
+
+    def kill_loops(self):
+        for pid in loop_pids(self.root):
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+
+    def script(self, name):
+        """The path of a script in the copy: a literal file, or a resolved name's .sh."""
+        return os.path.join(self.root, "scripts", name if "." in name else name + ".sh")
+
+    def py_form(self, name):
+        path = os.path.join(self.root, "scripts", name + ".py")
+        return path, LOCK_PY if name == "lock" else "#!/usr/bin/env python3\n"
+
+    def assert_updated_end(self, lines, name):
+        """The log holds one plugin-updated line, naming name, then only the total and `ended`."""
+        found = [i for i, line in enumerate(lines) if " plugin-updated: " in line]
+        self.assertEqual(len(found), 1, lines)
+        at = found[0]
+        self.assertRegex(lines[at], r"^\d\d:\d\d plugin-updated: %s is missing from %s/scripts; "
+                         % (re.escape(shown(name)), re.escape(self.root)))
+        tail = [line[6:] for line in lines[at + 1:]]
+        self.assertRegex(tail[0] if tail else "", r"^total cost: ")
+        self.assertEqual(tail[1:], ["ended"])
+
+    def assert_request(self, s, lean=False):
+        self.assertTrue(os.path.exists(request_path(s)), "no drive request")
+        with open(request_path(s)) as f:
+            self.assertRegex(f.read(), DeferredDriveTest.own_request(lean))
+
+    def lock_calls(self):
+        if not os.path.exists(self.env["LOCK_CALLS"]):
+            return []
+        with open(self.env["LOCK_CALLS"]) as f:
+            return [json.loads(line) for line in f]
+
+    def test_a_script_missing_at_start_stops_the_loop_loudly(self):
+        for name, broken in [*((n, False) for n in [*LITERAL[1:], *RESOLVED]), ("plugin.py", True)]:
+            with self.subTest(name, broken=broken):
+                s = self.scratch()
+                self.make_missing(name, broken)
+                done = DriveLoopTest.start(s, [CHANGED], due=("standalone",), plugin=self.root, **self.env)
+                self.assertEqual(done.returncode, 1, done.stderr)
+                self.assertEqual(done.stderr.splitlines(), [
+                    "drive-loop.sh: the plugin install is incomplete: %s is missing from %s/scripts"
+                    % (shown(name), self.root)])
+                self.assertEqual(calls(s), [], "no claude session ran")
+                self.assertFalse(os.path.exists(state_file(s, "lock")), "the loop took no lock")
+                self.assertFalse(os.path.exists(request_path(s)))
+                got = classified(done.stdout.splitlines()[-1])
+                self.assertEqual((got["class"], got["notify"]), ("stop", "yes"))
+                self.assertIn(shown(name), got["reason"])
+
+    def test_a_script_removed_during_pass_1_ends_the_loop_with_a_request(self):
+        for name in LITERAL:
+            with self.subTest(name):
+                s = self.scratch()
+                # Pass 3 lets a loop that misses the removal end on its own.
+                steps = [{**CHANGED, "remove": [self.script(name)]}, CHANGED, UNCHANGED]
+                # A short lease, so the plugin.py row's wait for its unreleased lease stays short.
+                code, lines, out = DriveLoopTest.drive(self, s, steps, plugin=self.root, **self.env,
+                                                       FAST_RENEW="1", CODE_FACTORY_LOCK_LEASE="2")
+                self.assertEqual(code, 0, lines)
+                self.assertEqual(YieldTest.passes_run(s), 1)
+                self.assert_updated_end(lines, name)
+                got = classified(out[-1])
+                self.assertEqual((got["class"], got["reason"], got["notify"]),
+                                 ("yield", lines_with(lines, " plugin-updated: ")[0], "no"))
+                self.assert_request(s)
+                self.assertEqual(DeferredDriveTest.watched(s), ["flock=free manager=free"])
+
+    def test_a_script_removed_during_the_debounce_runs_no_session(self):
+        for name in [*LITERAL, *RESOLVED]:
+            with self.subTest(name):
+                s = self.scratch()
+                code, lines, _ = DriveLoopTest.drive(
+                    self, s, [CHANGED], ("--from-answer",), ("standalone",), self.root, **self.env,
+                    CODE_FACTORY_DRIVE_DEBOUNCE=DEBOUNCE, DEBOUNCE=DEBOUNCE, DEBOUNCE_REMOVE=self.script(name),
+                    FAST_RENEW="1", CODE_FACTORY_LOCK_LEASE="2")
+                self.assertFalse(os.path.exists(self.script(name)), "the debounce removed it")
+                self.assertEqual(code, 0, lines)
+                self.assertEqual(calls(s), [], "no claude session ran")
+                self.assert_updated_end(lines, name)
+                self.assert_request(s)
+
+    def test_lock_and_guards_serve_in_either_form(self):
+        for name in RESOLVED:
+            for form in ("sh", "py", "neither"):
+                with self.subTest(name=name, form=form):
+                    s = self.scratch()
+                    first = dict(CHANGED)
+                    if form == "py":
+                        os.remove(self.script(name))
+                        path, text = self.py_form(name)
+                        with open(path, "w") as f:
+                            f.write(text)
+                    elif form == "neither":
+                        first["remove"] = [self.script(name)]
+                    code, lines, _ = DriveLoopTest.drive(self, s, [first, UNCHANGED], plugin=self.root, **self.env,
+                                                         FAST_RENEW="1", CODE_FACTORY_LOCK_LEASE="2")
+                    self.assertEqual(code, 0, lines)
+                    if form == "neither":
+                        self.assert_updated_end(lines, name)
+                    else:
+                        self.assertEqual(YieldTest.passes_run(s), 2)
+                        self.assertEqual(lines_with(lines, "plugin-updated"), [])
+
+    def test_an_end_without_lock_or_plugin_py_writes_its_request_once_the_lease_lapsed(self):
+        # name, whether lock.py lands after the loop ends (a port of lock finishing its pull)
+        for name, lands in [("lock", True), ("plugin.py", False)]:
+            with self.subTest(name):
+                s = self.scratch()
+                env = {**self.env, "FAST_RENEW": "1", "CODE_FACTORY_LOCK_LEASE": "2"}
+                steps = [{**CHANGED, "remove": [self.script(name)]}, CHANGED]
+                code, lines, _ = DriveLoopTest.drive(self, s, steps, plugin=self.root, **env)
+                if lands:
+                    path, text = self.py_form("lock")
+                    with open(path, "w") as f:
+                        f.write(text)
+                self.assertEqual(code, 0, lines)
+                self.assert_updated_end(lines, name)
+                self.assert_request(s)
+                # Read as the request was written: the loop's unreleased lease had lapsed by then.
+                self.assertEqual(DeferredDriveTest.watched(s), ["flock=free manager=free"])
+                time.sleep(1)
+                done = s.run("scripts/lock.sh", "acquire", s.project, "build",
+                             env={"CLAUDE_CODE_SESSION_ID": "bob", "CODE_FACTORY_LOCK_LEASE": "2"})
+                self.assertEqual((done.returncode, done.stdout), (0, "ACQUIRED\n"), done.stderr)
+                self.assertEqual(loop_pids(self.root), [], "the renewer was stopped")
+
+    def test_only_an_end_whose_release_fails_waits_for_the_lease(self):
+        # name removed in pass 1, the lease waits the loop takes
+        for name, waits in [("plugin.py", ["60"]), ("next.sh", [])]:
+            with self.subTest(name):
+                s = self.scratch()
+                sleeps = os.path.join(s.root, "lease-sleeps")
+                steps = [{**CHANGED, "remove": [self.script(name)]}, CHANGED]
+                code, lines, _ = DriveLoopTest.drive(self, s, steps, plugin=self.root, **self.env,
+                                                     FAST_RENEW="1", CODE_FACTORY_LOCK_LEASE="60",
+                                                     LEASE_SLEEPS=sleeps)
+                self.assertEqual(code, 0, lines)
+                self.assert_updated_end(lines, name)
+                self.assert_request(s)
+                got = []
+                if os.path.exists(sleeps):
+                    with open(sleeps) as f:
+                        got = f.read().splitlines()
+                self.assertEqual(got, waits)
+
+    def test_lock_calls_resolve_at_each_call(self):
+        s = self.scratch()
+        status = os.path.join(s.root, "status.jsonl")
+        path, text = self.py_form("lock")
+        steps = [{**CHANGED, "write": {path: text}, "remove": [self.script("lock")]},
+                 {**CHANGED, "pause": 3, "lock_status": status}, UNCHANGED]
+        code, lines, _ = DriveLoopTest.drive(self, s, steps, plugin=self.root, **self.env,
+                                             FAST_RENEW="1", CODE_FACTORY_LOCK_LEASE="2")
+        self.assertEqual(YieldTest.passes_run(s), 3)
+        got = self.lock_calls()
+        for call in (["phase", s.project, "drive-loop pass 2 of 20 starting"], ["yield-requested", s.project],
+                     ["release", s.project]):
+            self.assertIn(call, got)
+        # Pass 2 read the lock after a pause longer than the lease, so only renews through lock.py kept it.
+        with open(status) as f:
+            self.assertEqual([json.loads(line)["owner"] for line in f], [calls(s)[0]["lock_owner"]])
+        self.assertEqual(code, 0, lines)
+        self.assertEqual(lines_with(lines, "plugin-updated"), [])
+
+    def test_the_restart_resolves_drive_loop(self):
+        for form in ("py", "neither"):
+            for flags in ((), ("--lean",)):
+                with self.subTest(form=form, flags=flags):
+                    s = self.scratch()
+                    with open(os.path.join(s.project, "QUESTIONS.md"), "w") as f:
+                        f.write(ANSWERED)
+                    flock = os.path.join(s.root, "bin", "flock")
+                    with open(flock, "w") as f:
+                        f.write(FLOCK_STUB)
+                    os.chmod(flock, 0o755)
+                    step = {**UNCHANGED, "remove": [self.script("drive-loop.sh")]}
+                    if form == "py":
+                        step["write"] = {os.path.join(self.root, "scripts", "drive-loop.py"): LOOP_PY}
+                    done = DriveLoopTest.start(s, [step], flags, plugin=self.root, **self.env,
+                                               REAL_FLOCK=shutil.which("flock"))
+                    self.assertIn("an answer arrived as the loop ended; starting again", done.stdout.splitlines())
+                    if form == "py":
+                        self.assertEqual(done.returncode, 0, done.stderr)
+                        with open(self.env["RESTART_CALLS"]) as f:
+                            self.assertEqual([json.loads(line) for line in f], [[*flags, s.project]])
+                    else:
+                        self.assertEqual(done.returncode, 1, done.stderr)
+                        self.assertEqual(done.stderr.splitlines(), [
+                            "drive-loop.sh: cannot start again: no drive-loop script (.py or .sh) in "
+                            "%s/scripts; leaving a drive request" % self.root])
+                        self.assert_request(s, lean=bool(flags))
+
+    def test_a_loop_started_by_a_relative_path_restarts(self):
+        s = self.scratch()
+        flock = os.path.join(s.root, "bin", "flock")
+        with open(flock, "w") as f:
+            f.write(FLOCK_STUB)
+        os.chmod(flock, 0o755)
+        # FLOCK_STUB queues the rerun once, so the restarted loop ends without restarting again.
+        done = DriveLoopTest.start(s, [UNCHANGED, UNCHANGED], plugin=self.root, cwd=self.root,
+                                   script="scripts/drive-loop.sh", **self.env, REAL_FLOCK=shutil.which("flock"))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(YieldTest.passes_run(s), 2, "the restarted loop ran its pass")
+        for log in glob.glob(os.path.join(s.project, "reports", "drive-*.md")):
+            with open(log) as f:
+                self.assertNotIn("plugin-updated", f.read())
+        self.assertIn("an answer arrived as the loop ended; starting again", done.stdout.splitlines())
+
+    def test_guard_hooks_are_built_per_session(self):
+        swapped = "agent-foreground-guard"
+
+        def hooks(form):
+            commands = ["python3 " + self.py_form(g)[0] if g == swapped and form == "py"
+                        else "bash " + self.script(g) for g in GUARDS]
+            return {"PreToolUse": [{"matcher": "Agent", "hooks": [{"type": "command", "command": c}
+                                                                  for c in commands]}]}
+        # name, scanners due, prompts of the two sessions
+        for name, due, want in [("between pass 1 and pass 2", (), [PASS, PASS]),
+                                ("between discovery and pass 1", ("standalone",), [DISCOVER, PASS])]:
+            with self.subTest(name):
+                s = self.scratch()
+                path, text = self.py_form(swapped)
+                first = {**CHANGED, "write": {path: text}, "remove": [self.script(swapped)]}
+                code, lines, _ = DriveLoopTest.drive(self, s, [first, UNCHANGED], due=due, plugin=self.root,
+                                                     **self.env)
+                self.assertEqual(code, 0, lines)
+                self.assertEqual(prompts(s), want)
+                got = [json.loads(flag_value(c["argv"], "--settings"))["hooks"] for c in calls(s)]
+                self.assertEqual(got, [hooks("sh"), hooks("py")])
+
+    def make_missing(self, name, broken):
+        """Removes a script from the copy, or keeps it (broken) and makes it fail to import."""
+        if not broken:
+            os.remove(self.script(name))
+            return
+        self.assertTrue(os.path.isfile(self.script(name)))
+        with open(self.script(name), "w") as f:
+            f.write("def script_cmd(:\n")
+
+
+class PluginUpdateRequestTest(unittest.TestCase):
+    """The drive request a plugin-updated end leaves follows the yield stop's rules."""
+
+    scratch = PluginUpdateTest.scratch
+    kill_loops = PluginUpdateTest.kill_loops
+    script = PluginUpdateTest.script
+    assert_request = PluginUpdateTest.assert_request
+
+    FULL = "at=2026-11-18T17:02:11-0800\nsource=Discord\n"
+
+    def end(self, flags, **env):
+        """A loop whose pass 1 removes discovery.sh; returns the scratch and the finished process."""
+        s = self.scratch()
+        # An answered item, so next.sh lean has a pick and a lean loop runs pass 1.
+        with open(os.path.join(s.project, "QUESTIONS.md"), "w") as f:
+            f.write("\n\nnext: Q2\n\n## Q1: q\nkind: decision\nanswered: 2026-11-18T00:00Z test\n\n"
+                    "### Answer\nyes\n")
+        steps = [{**CHANGED, "remove": [self.script("discovery.sh")]}, CHANGED, UNCHANGED]
+        return s, DriveLoopTest.start(s, steps, flags, plugin=self.root, **self.env, **env)
+
+    def test_a_lean_loop_leaves_a_lean_request(self):
+        for flags in ((), ("--lean",)):
+            with self.subTest(flags=flags):
+                s, done = self.end(flags)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(YieldTest.passes_run(s), 1)
+                [log] = glob.glob(os.path.join(s.project, "reports", "drive-*.md"))
+                with open(log) as f:
+                    self.assertIn(" plugin-updated: ", f.read())
+                self.assert_request(s, lean=bool(flags))
+
+    def test_a_full_request_is_not_downgraded(self):
+        s = self.scratch()
+        with open(os.path.join(s.project, "QUESTIONS.md"), "w") as f:
+            f.write("\n\nnext: Q2\n\n## Q1: q\nkind: decision\nanswered: 2026-11-18T00:00Z test\n\n"
+                    "### Answer\nyes\n")
+        os.makedirs(os.path.dirname(request_path(s)), exist_ok=True)
+        with open(request_path(s), "w") as f:
+            f.write(self.FULL)
+        steps = [{**CHANGED, "remove": [self.script("discovery.sh")]}, CHANGED, UNCHANGED]
+        done = DriveLoopTest.start(s, steps, ("--lean",), plugin=self.root, **self.env)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(YieldTest.passes_run(s), 1)
+        with open(request_path(s)) as f:
+            self.assertEqual(f.read(), self.FULL)
+
+    def test_a_failed_request_write_exits_1_naming_the_path(self):
+        s, done = self.end((), FAIL_REQUEST="1")
+        self.assertEqual(YieldTest.passes_run(s), 1)
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn("drive-loop.sh: could not write the drive request %s; the drive will not "
+                      "resume from it" % request_path(s), done.stderr.splitlines())
+        self.assertFalse(os.path.exists(request_path(s)))
