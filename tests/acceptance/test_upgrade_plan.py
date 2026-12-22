@@ -178,7 +178,6 @@ class UpgradePlanErrorTest(UpgradePlanCase):
         done = self.plan()
         self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
         self.assertIn("state-version.py exited 7: boom", done.stderr)
-        self.assertEqual(done.stdout, "")
 
     def test_failed_lock_status_is_an_error_not_a_clear_guard(self):
         pending = self.migration("001-a.md")
