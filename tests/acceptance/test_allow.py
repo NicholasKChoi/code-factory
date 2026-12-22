@@ -296,6 +296,7 @@ class AllowMergeTest(ScratchCase):
         self.assertEqual(allow[:len(kept)], kept)
         self.assertEqual(allow.count(kept[3]), 1)
         self.assertIn(f"Bash(python3 {SCRIPTS}/graph.py *)", allow[len(kept):])
+        self.assertIn(f"Bash(bash {SCRIPTS}/lock.sh *)", allow[len(kept):])
         self.assertEqual(first[0], f"{self.settings}: added {len(allow) - len(kept)} rule(s)")
         self.assertEqual(first[1:], ["  " + r for r in allow[len(kept):]])
         with open(self.settings, "rb") as f:

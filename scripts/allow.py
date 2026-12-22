@@ -3,7 +3,7 @@
 --user, ~/.claude/settings.json), so spawned agents' routine calls and headless drive passes never
 stop for the owner's approval.
 Usage: allow.py [--with-run] [--with-prs] [--with-merge] [--with-network] [--user] [--print] [repo-dir]
-  The base group, always allowed, is the BASE table below: the plugin's bookkeeping scripts
+  The base group, always allowed, is the plugin's bookkeeping scripts in the BASE table below
   and Read/Write/Edit inside the factory state dir. `--print` lists it.
   Each script in a group gets a `Bash(python3 <scripts>/<name>.py ...)` rule always (`run` as
   run-command.py), whether or not that `.py` exists yet, and a `Bash(bash <scripts>/<name>.sh ...)`
