@@ -325,7 +325,7 @@ mode in this order, so the state every
 step writes is in the commit:
 
 1. The closing board check (Question board).
-2. `stale-body.sh sweep` (Stale PR body, Batch gate).
+2. `stale-body.py sweep` (Stale PR body, Batch gate).
 3. Build the message from the run log, not from memory, so it covers every pass of the session.
 4. In a drive pass with `questionBoard` true, first make the `retro-gather.sh handoff` call (Mode:
    `drive`, Handoffs), then file the handoff items for the message's Needs you list, skipping any
@@ -347,7 +347,7 @@ Use these sections in the message, in this order, and omit a section that would 
 1. **Headline**: one sentence on where things stand and whether the user is needed.
 2. **Needs you**: numbered, most urgent first. Each item names the PR or task, the decision or action,
    and where to do it. With nothing open, write "Nothing." A stale-body `needs-you:` line is listed
-   only while `stale-body.sh open` prints it, after that sweep. For Auto-merge decline lines
+   only while `stale-body.py open` prints it, after that sweep. For Auto-merge decline lines
    (`not auto-merged:`), with `maxMergeRisk` set, after the session's last reconcile and that sweep,
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge.py" open "$PROJECT_DIR"` gives one item per `open #<n>`
    line (its header decides which are open, with no new `gh` call); with it empty, no call and no

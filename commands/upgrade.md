@@ -64,7 +64,7 @@ What each missing rule costs, one entry per line:
 - `push.sh`: the push of a task branch is denied.
 - `pr.sh`: tech-lead cannot open a PR or set its body.
 - `rebase.sh` or `rebases.py`: the manager's stack rebase and its rebase of a standalone or milestone PR behind the base are denied.
-- `stale-body.sh`: every stale-body check is denied.
+- `stale-body.py`: every stale-body check is denied.
 - `pull-main.sh`: the reconcile's pull call is denied.
 - `pass-context.py`: every context-cap check in a drive pass is denied, so the pass logs an `issue:` and runs past the cap.
 - `code-repo.py`: the nested call in the `ticket-lint.py --spec` lint of spec-gate, the ticket agent, and manage.md's low-risk spec check is denied in a drive pass.

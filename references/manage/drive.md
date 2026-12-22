@@ -186,7 +186,7 @@ Steps, under phases `reconcile` and `open-pr #<n>`:
      exit and last non-empty output line.
    - `qualify <n> <command>`: replace `<gate>` with your judgment from the row's status, the ticket,
      and the project's run logs (`reports/run-*.md`), with open stale-body `needs-you:` lines as
-     `stale-body.sh open` prints them and decline lines never open; run it and act on its exit per
+     `stale-body.py open` prints them and decline lines never open; run it and act on its exit per
      Auto-merge. A merge is reconciled as Auto-merge exit 0 says, and the open PRs above it get
      Rebases' Auto-merge caller (a `(rebase)` rework waits for a gate pass). A decline is logged and
      listed per Auto-merge (Decline line); it becomes a handoff item only where Handoffs says so.

@@ -20,7 +20,7 @@ State: <FACTORY_DIR>/<worktreeRoot>/.batch-gate-<slug>-<group>.json, written ato
 call and replaced whole by `start`; the other calls read it and exit 2 without it. A gate that a
 pass leaves unfinished is begun again by the next `start` (its tasks are still `tested`).
 
-start, in order: `stale-body.sh check <repo> <PROJECT_DIR> <log>` (its exit is not routed);
+start, in order: `stale-body.py check <repo> <PROJECT_DIR> <log>` (its exit is not routed);
 `batch.py order`; for each `sync` line bottom-up, `checkout.sh task <PROJECT_DIR> <branch>` unless a
 dep id's sync exited non-zero (a non-zero exit is a needs-you line naming the task and the script's
 message; nothing is pushed for it); the row's branchTip set to each synced tip; `batch.py members`;
@@ -51,7 +51,7 @@ NEEDS_HUMAN_REVIEW with `pr:` lines sets only the `update` tasks in_review (a pu
 stays tested) and is a needs-you stop; without `pr:` lines it is a needs-you stop pointing at the
 report. NEEDS_SPEC sets needs_spec on each member its Spec gaps name (every member when none is
 named); NOT_LINEAR and EMPTY are needs-you stops. Each `body: <pr> rewritten|saved|unsaved <exit>`
-runs `stale-body.sh resolve ... rewritten|superseded` or `unsaved`, then `stale-body.sh check` for
+runs `stale-body.py resolve ... rewritten|superseded` or `unsaved`, then `stale-body.py check` for
 the PRs not rewritten. Each pushed branch is synced with `checkout.sh task` (Record origin's tip); a
 failure or a tip other than the pushed head is a needs-you line. Then the stack start: an update PR
 whose branch has an open PR above it outside the batch gives `rebases update-push` (every pushed

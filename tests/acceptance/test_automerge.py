@@ -18,8 +18,14 @@ UNSAVED = ("09:00 needs-you: PR #12 body rewrite unsaved (next.sh exit 1): repla
            "with one written for the current head, then tell the manager")
 ROWS = [("ENG-2", "ENG-1", "in_review", "12"), ("ENG-1", "", "integrated", "11")]
 BLOCKED = [ROWS[0], ("ENG-1", "", "in_review", "11")]
-STALE_STUB = ('#!/usr/bin/env bash\nprintf "$STUB_OUT"; printf "$STUB_ERR" >&2; '
-              'printf "%s\\n" "$*" >> "$STUB_CALLS"; exit "$STUB_CODE"\n')
+STALE_STUB = r'''#!/usr/bin/env python3
+import os, sys
+sys.stdout.write(os.environ["STUB_OUT"].replace("\\n", "\n"))
+sys.stderr.write(os.environ["STUB_ERR"].replace("\\n", "\n"))
+with open(os.environ["STUB_CALLS"], "a") as f:
+    f.write(" ".join(sys.argv[1:]) + "\n")
+sys.exit(int(os.environ["STUB_CODE"]))
+'''
 
 
 def read(path):
@@ -257,13 +263,13 @@ class QualifyStaleBodyTest(AutomergeCase):
     def test_any_other_failure_is_gate_with_one_line_of_its_output(self):
         scripts = os.path.join(self.s.root, "scripts")
         shutil.copytree(os.path.join(PLUGIN_ROOT, "scripts"), scripts)
-        self.write(os.path.join(scripts, "stale-body.sh"), STALE_STUB)
+        self.write(os.path.join(scripts, "stale-body.py"), STALE_STUB)
         stub_calls = os.path.join(self.s.root, "stale-calls")
         # stdout, stderr, exit, detail
         rows = [
             ("", "first err\\nsecond err\\n", "1", "first err"),
             ("\\n  out line  \\nmore\\n", "", "1", "out line"),
-            ("", "", "7", "stale-body.sh check exited 7"),
+            ("", "", "7", "stale-body.py check exited 7"),
             ("open #12 stale-body\\n", "\\n  spaced err  \\n", "2", "spaced err"),
         ]
         for out, err, code, detail in rows:
