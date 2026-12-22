@@ -166,18 +166,18 @@ class AllowCoverageTest(ScratchCase):
 
     def test_a_nested_script_is_checked_against_the_rules(self):
         lint = collect_calls('python3 ${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py --spec '
-                             '"$(bash ${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.sh "$P")" t')
+                             '"$(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.py "$P")" t')
         self.assertEqual(len(lint), 2)
         covering = {"ticket-lint.py": [Rule("python3", None, True)]}
         self.assertEqual(len(problems(lint, covering, {})), 1)
-        self.assertIn("code-repo.sh", problems(lint, covering, {})[0])
+        self.assertIn("code-repo.py", problems(lint, covering, {})[0])
         self.assertEqual(problems(lint, self.rules(), {}), [])
 
     def test_code_repo_rule_is_in_the_base_group_and_written_to_settings(self):
         out = self.s.run("scripts/allow.py", self.s.code, check=True).stdout
         with open(os.path.join(self.s.code, ".claude", "settings.local.json")) as f:
             allow = json.load(f)["permissions"]["allow"]
-        rule = f"Bash(bash {os.path.join(PLUGIN_ROOT, 'scripts')}/code-repo.sh *)"
+        rule = f"Bash(python3 {os.path.join(PLUGIN_ROOT, 'scripts')}/code-repo.py *)"
         self.assertIn("  " + rule + "\n", out)
         self.assertIn(rule, allow)
 

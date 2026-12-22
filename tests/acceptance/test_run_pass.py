@@ -1013,7 +1013,8 @@ class FakePluginCase(RunPassCase):
 
     def test_a_failed_callee_names_the_py_only_once_ported(self):
         self.row(status="draft")
-        for name, code, shown in (("graph", 3, "graph.py"), ("code-repo", 4, "code-repo.sh")):
+        for name, code, shown in (("graph", 3, "graph.py"), ("code-repo", 4, "code-repo.py"),
+                                   ("stale-body", 5, "stale-body.sh")):
             with self.subTest(name):
                 shutil.rmtree(os.path.join(self.s.root, "plugin"), ignore_errors=True)
                 script = self.fake_plugin(name + ".py",

@@ -11,7 +11,7 @@ from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase, slow_shim
 
 ALICE = {"CLAUDE_CODE_SESSION_ID": "alice"}
 BOB = {"CLAUDE_CODE_SESSION_ID": "bob"}
-COPIED = ("upgrade-plan.sh", "state-version.py", "lock.sh", "code-repo.sh")
+COPIED = ("upgrade-plan.sh", "state-version.py", "lock.sh", "code-repo.py")
 SAFE = "required: no\n\nDo it.\n"
 
 

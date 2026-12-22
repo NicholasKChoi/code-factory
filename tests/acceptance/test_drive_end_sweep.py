@@ -202,7 +202,7 @@ class SweepCase(ScratchCase):
         root = self.s.root
         scripts = os.path.join(root, "scripts")
         os.makedirs(scripts)
-        for name in ("lock.sh", "code-repo.sh"):
+        for name in ("lock.sh", "code-repo.py"):
             shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), scripts)
         self.drive = self.write(os.path.join(scripts, "drive-loop.sh"), STUB_DRIVE)
         self.called = os.path.join(root, "called")

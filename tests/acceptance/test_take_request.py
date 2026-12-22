@@ -93,7 +93,7 @@ class TakeRequestCase(ScratchCase):
         self.called = os.path.join(root, "called")
         scripts = os.path.join(root, "scripts")
         os.makedirs(scripts)
-        for name in ("lock.sh", "code-repo.sh"):
+        for name in ("lock.sh", "code-repo.py"):
             shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), scripts)
         self.drive = os.path.join(scripts, "drive-loop.sh")
         with open(self.drive, "w") as f:
