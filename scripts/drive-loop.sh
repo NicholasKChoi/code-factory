@@ -163,7 +163,7 @@ plugin_missing() {
   for f in "${plugin_files[@]}"; do
     [[ -f $plugin_root/scripts/$f ]] || { echo "$f"; return 0; }
   done
-  out=$(python3 - "$plugin_root/scripts" "${plugin_resolved[@]}" <<'EOF'
+  out=$(python3 - "$plugin_root/scripts" "${plugin_resolved[@]}" 2>/dev/null <<'EOF'
 import sys
 sys.path.insert(0, sys.argv[1])
 import plugin
@@ -894,7 +894,7 @@ if (( yielded || (status == 0 && n <= max) )); then
     echo "an answer arrived as the loop ended; starting again"
     # Resolved before the exec, so a missing drive-loop takes this branch instead of ending the shell.
     restart=()
-    mapfile -d '' -t restart < <(python3 - "$plugin_root/scripts" ${lean:+--lean} "$project" <<'EOF'
+    mapfile -d '' -t restart < <(python3 - "$plugin_root/scripts" ${lean:+--lean} "$project" 2>/dev/null <<'EOF'
 import sys
 sys.path.insert(0, sys.argv[1])
 import plugin

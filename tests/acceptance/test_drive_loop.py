@@ -2072,6 +2072,7 @@ class PluginUpdateTest(unittest.TestCase):
         self.assertEqual(tail[1:], ["ended"])
 
     def assert_request(self, s, lean=False):
+        self.assertTrue(os.path.exists(request_path(s)), "no drive request")
         with open(request_path(s)) as f:
             self.assertRegex(f.read(), DeferredDriveTest.own_request(lean))
 
@@ -2088,8 +2089,9 @@ class PluginUpdateTest(unittest.TestCase):
                 os.remove(self.script(name))
                 done = DriveLoopTest.start(s, [CHANGED], due=("standalone",), plugin=self.root, **self.env)
                 self.assertEqual(done.returncode, 1, done.stderr)
-                self.assertIn("drive-loop.sh: the plugin install is incomplete: %s is missing from %s/scripts"
-                              % (shown(name), self.root), done.stderr.splitlines())
+                self.assertEqual(done.stderr.splitlines(), [
+                    "drive-loop.sh: the plugin install is incomplete: %s is missing from %s/scripts"
+                    % (shown(name), self.root)])
                 self.assertEqual(calls(s), [], "no claude session ran")
                 self.assertFalse(os.path.exists(state_file(s, "lock")), "the loop took no lock")
                 self.assertFalse(os.path.exists(request_path(s)))
@@ -2101,10 +2103,11 @@ class PluginUpdateTest(unittest.TestCase):
         for name in LITERAL:
             with self.subTest(name):
                 s = self.scratch()
-                steps = [{**CHANGED, "remove": [self.script(name)]}, CHANGED]
+                # Pass 3 lets a loop that misses the removal end on its own.
+                steps = [{**CHANGED, "remove": [self.script(name)]}, CHANGED, UNCHANGED]
                 code, lines, out = DriveLoopTest.drive(self, s, steps, plugin=self.root, **self.env)
                 self.assertEqual(code, 0, lines)
-                self.assertEqual(passes_run(s), 1)
+                self.assertEqual(YieldTest.passes_run(s), 1)
                 self.assert_updated_end(lines, name)
                 got = classified(out[-1])
                 self.assertEqual((got["class"], got["reason"], got["notify"]),
@@ -2121,8 +2124,8 @@ class PluginUpdateTest(unittest.TestCase):
                 code, lines, _ = DriveLoopTest.drive(
                     self, s, [CHANGED], ("--from-answer",), ("standalone",), self.root, **self.env,
                     CODE_FACTORY_DRIVE_DEBOUNCE=DEBOUNCE, DEBOUNCE=DEBOUNCE, DEBOUNCE_REMOVE=self.script(name))
-                self.assertEqual(code, 0, lines)
                 self.assertFalse(os.path.exists(self.script(name)), "the debounce removed it")
+                self.assertEqual(code, 0, lines)
                 self.assertEqual(calls(s), [], "no claude session ran")
                 self.assert_updated_end(lines, name)
                 self.assert_request(s)
@@ -2145,7 +2148,7 @@ class PluginUpdateTest(unittest.TestCase):
                     if form == "neither":
                         self.assert_updated_end(lines, name)
                     else:
-                        self.assertEqual(passes_run(s), 2)
+                        self.assertEqual(YieldTest.passes_run(s), 2)
                         self.assertEqual(lines_with(lines, "plugin-updated"), [])
 
     def test_an_end_without_lock_or_plugin_py_lets_the_lease_lapse(self):
@@ -2178,7 +2181,7 @@ class PluginUpdateTest(unittest.TestCase):
                  {**CHANGED, "pause": 3, "lock_status": status}, UNCHANGED]
         code, lines, _ = DriveLoopTest.drive(self, s, steps, plugin=self.root, **self.env,
                                              FAST_RENEW="1", CODE_FACTORY_LOCK_LEASE="2")
-        self.assertEqual(passes_run(s), 3)
+        self.assertEqual(YieldTest.passes_run(s), 3)
         got = self.lock_calls()
         for call in (["phase", s.project, "drive-loop pass 2 of 20 starting"], ["yield-requested", s.project],
                      ["release", s.project]):
@@ -2212,8 +2215,9 @@ class PluginUpdateTest(unittest.TestCase):
                             self.assertEqual([json.loads(line) for line in f], [[*flags, s.project]])
                     else:
                         self.assertEqual(done.returncode, 1, done.stderr)
-                        self.assertIn("drive-loop.sh: cannot start again: no drive-loop script (.py or .sh) in "
-                                      "%s/scripts; leaving a drive request" % self.root, done.stderr.splitlines())
+                        self.assertEqual(done.stderr.splitlines(), [
+                            "drive-loop.sh: cannot start again: no drive-loop script (.py or .sh) in "
+                            "%s/scripts; leaving a drive request" % self.root])
                         self.assert_request(s, lean=bool(flags))
 
     def test_a_loop_started_by_a_relative_path_restarts(self):
@@ -2226,7 +2230,7 @@ class PluginUpdateTest(unittest.TestCase):
         done = DriveLoopTest.start(s, [UNCHANGED, UNCHANGED], plugin=self.root, cwd=self.root,
                                    script="scripts/drive-loop.sh", **self.env, REAL_FLOCK=shutil.which("flock"))
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(passes_run(s), 2, "the restarted loop ran its pass")
+        self.assertEqual(YieldTest.passes_run(s), 2, "the restarted loop ran its pass")
         for log in glob.glob(os.path.join(s.project, "reports", "drive-*.md")):
             with open(log) as f:
                 self.assertNotIn("plugin-updated", f.read())
