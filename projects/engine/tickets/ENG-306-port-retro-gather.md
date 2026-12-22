@@ -72,3 +72,11 @@ Source: reports/ENG-306-review-4.md; passed tips: none; bounced tip: cb520952aa6
 
 ### Required fixes
 - [ ] agents/retro.md:31 - (text) Replace the sentence with: "Run, in its own Bash call with nothing in front of `python3`, so the base `allow.py` rule matches:"
+
+## Rework 2 - 2026-12-22 (review, text)
+Source: reports/ENG-306-review-6.md; passed tips: none; bounced tip: 360f93fb59fc3bc0fdc097535f2b3a99c22d67d9
+
+### Required fixes
+- [ ] reports/ENG-306-implementer-5.md:12 - (text) The next implementer report holds a `## Mutation checks` section whose body is these two lines verbatim, and `mutation-items.sh check` over all implementer reports of the ticket then exits 0:
+  "`mutation-items.sh` run: `at 360f93fb59fc3bc0fdc097535f2b3a99c22d67d9 2c551edb614dee56`"
+  "No test file changed since ENG-306-implementer-3.md; its item and claim rows stand."

@@ -69,7 +69,7 @@ stateDiagram-v2
 - [ ] No parser of a line naming `ci-wait` rejects the old form: a test (in `test_checks_evidence.py` or beside it) feeds the `sed`'s `ci-wait.sh:` form and passes
 - [ ] `scripts/ci-wait.py`'s module docstring is the old header with the script's own name changed to `.py` and the other scripts' names as at the base; review reads it against the base header (text no test can run)
 - [ ] With no --bound, a gh that exits 124 is not the bound, as at the base: a watch exiting 124 with no required names exits 124 with no bound line on stderr, and a --json read exiting 124 that lists every required name passing exits 0; model rows for both pass on the sh and py impls (rework 1)
-- [ ] When ci-wait.py's process group is killed while gh hangs under --bound, no gh process is left running past the bound (a test records gh's pid, kills the run's group, and asserts the pid is gone within a small margin of the bound) (rework 1)
+- [ ] When ci-wait.py's process group is killed by SIGTERM or SIGINT while gh hangs under --bound, no gh process is left running past the bound (a test records gh's pid, kills the run's group with each signal, and asserts the pid is gone within a small margin of the bound) (rework 2)
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
@@ -98,3 +98,14 @@ Source: reports/ENG-275-review-6.md; passed tips: none; bounced tip: 347c08fad09
   - Assert the gh pid is gone (a zombie counts as gone) within 4 s of the start. It is alive at the current tip.
   - Register an `addCleanup` that kills the group and the pid, ignoring `ProcessLookupError`.
   criterion: new: When ci-wait.py's process group is killed while gh hangs under --bound, no gh process is left running past the bound (a test records gh's pid, kills the run's group, and asserts the pid is gone within a small margin of the bound)
+
+## Rework 2 - 2026-12-22 (review)
+Source: reports/ENG-275-review-8.md; passed tips: none; bounced tip: 2612b763026868a08aa2b4d0520a9f00f010090e
+
+### Required fixes
+- [x] scripts/ci-wait.py:120 - Replace `subprocess.run(...)` with `proc = subprocess.Popen(cmd, stdout=stdout, stderr=stderr)` inside the `try`/`except OSError`, then `code = proc.wait()`, with no `with` block, so a KeyboardInterrupt does not SIGKILL `timeout` and gh still ends at the bound. Make `test_no_gh_outlives_the_bound_after_the_run_is_killed` a table over `signal.SIGTERM` and `signal.SIGINT`, one `subTest` each:
+  - Before each row, remove the `pids` file.
+  - Give each row its own Popen, cleanups, and `start`.
+  - Kill the group with each row's signal.
+  - Precondition: gh is alive at 0.5 s. At the 4 s check, the SIGINT row has gh alive at the current tip and gone with the fix.
+  criterion: 10: When ci-wait.py's process group is killed by SIGTERM or SIGINT while gh hangs under --bound, no gh process is left running past the bound (a test records gh's pid, kills the run's group with each signal, and asserts the pid is gone within a small margin of the bound)
