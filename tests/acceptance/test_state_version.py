@@ -30,9 +30,9 @@ class StateVersionCase(ScratchCase):
             f.write(text)
         return os.path.realpath(path)
 
-    def call(self, *args):
+    def call(self, *args, cwd=None):
         return subprocess.run([sys.executable, os.path.join(self.plugin, "scripts", "state-version.py"), *args],
-                              env=self.s.env, capture_output=True, text=True, timeout=TIMEOUT)
+                              env=self.s.env, cwd=cwd, capture_output=True, text=True, timeout=TIMEOUT)
 
     def run_state(self, code):
         done = self.call(self.state)
@@ -70,6 +70,11 @@ class OutputTest(StateVersionCase):
                          [second, os.path.join(self.migrations, "003-c.md"),
                           os.path.join(self.migrations, "005-e.md"), top])
 
+    def test_an_empty_argument_ignores_a_repo_md_in_the_working_directory(self):
+        done = self.call("", cwd=self.state)
+        self.assertEqual((os.path.exists("/REPO.md"), done.returncode, done.stdout),
+                         (False, 2, "no REPO.md in \n"), done.stderr)
+
     def test_no_argument_exits_1_with_a_message_on_stderr_and_nothing_on_stdout(self):
         done = self.call()
         self.assertEqual(done.returncode, 1)
@@ -86,21 +91,33 @@ class KindTest(StateVersionCase):
         self.assertEqual(self.pending(), [f"{top} required", f"{fifth} required",
                                           f"{sixth} optional", f"{none} optional"])
 
-    def test_the_marker_is_a_substring_of_a_longer_line_and_short_files_work(self):
-        inside = self.migration("001-a.md", "not required: yesterday\n")
-        short = self.migration("002-b.md", "required: yes")
-        empty = self.migration("003-c.md", "")
-        self.assertEqual(self.pending(), [f"{inside} required", f"{short} required", f"{empty} optional"])
-
-    def test_a_py_migration_is_classified_from_its_first_five_lines(self):
-        yes = self.migration("001-a.py", "#!/usr/bin/env python3\n# required: yes\nprint(1)\n")
-        no = self.migration("002-b.py", "#!/usr/bin/env python3\n# required: no\nprint(1)\n")
-        self.assertEqual(self.pending(), [f"{yes} required", f"{no} optional"])
-
-    def test_invalid_utf8_does_not_fail_the_run(self):
-        bad = self.migration("001-a.md", b"\xff\xfe required: yes\n\x80\n")
-        late = self.migration("002-b.md", b"x\n\xff\n")
-        self.assertEqual(self.pending(), [f"{bad} required", f"{late} optional"])
+    def test_kind_by_content_and_extension(self):
+        cases = [
+            ("the marker is a substring of a longer line and short files work", [
+                ("001-a.md", "not required: yesterday\n", "required"),
+                ("002-b.md", "required: yes", "required"),
+                ("003-c.md", "", "optional"),
+            ]),
+            ("a py migration is classified from its first five lines", [
+                ("001-a.py", "#!/usr/bin/env python3\n# required: yes\nprint(1)\n", "required"),
+                ("002-b.py", "#!/usr/bin/env python3\n# required: no\nprint(1)\n", "optional"),
+            ]),
+            ("invalid utf8 does not fail the run", [
+                ("001-a.md", b"\xff\xfe required: yes\n\x80\n", "required"),
+                ("002-b.md", b"x\n\xff\n", "optional"),
+            ]),
+            ("md, sh and py migrations are all listed", [
+                ("001-a.md", "x\n", "optional"),
+                ("002-b.sh", "x\n", "optional"),
+                ("003-c.py", "x\n", "optional"),
+            ]),
+        ]
+        for name, files in cases:
+            with self.subTest(name):
+                shutil.rmtree(self.migrations)
+                os.makedirs(self.migrations)
+                expected = [f"{self.migration(file, text)} {kind}" for file, text, kind in files]
+                self.assertEqual(self.pending(), expected)
 
 
 class VersionTest(StateVersionCase):
@@ -138,12 +155,6 @@ class EntryTest(StateVersionCase):
             self.migration(name, "x\n")
         kept = self.migration("002-ok.md", "x\n")
         self.assertEqual(self.run_state(1), ["current 0 target 2", f"{kept} optional"])
-
-    def test_md_sh_and_py_migrations_are_all_listed(self):
-        md = self.migration("001-a.md", "x\n")
-        sh = self.migration("002-b.sh", "x\n")
-        py = self.migration("003-c.py", "x\n")
-        self.assertEqual(self.pending(), [f"{md} optional", f"{sh} optional", f"{py} optional"])
 
 
 class OriginTest(unittest.TestCase):

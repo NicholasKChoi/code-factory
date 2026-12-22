@@ -37,7 +37,8 @@ def main(argv):
         print("state-version.py: usage: state-version.py <state-dir>", file=sys.stderr)
         return 1
     state = argv[1]
-    repo_md = os.path.join(state, "REPO.md")
+    # Not os.path.join: an empty argument checks /REPO.md, never one in the working directory.
+    repo_md = f"{state}/REPO.md"
     if not os.path.isfile(repo_md):
         print(f"no REPO.md in {state}")
         return 2
