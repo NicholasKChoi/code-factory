@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import unittest
 
@@ -69,14 +70,14 @@ class GateCase(ScratchCase):
         with open(self.repo_md, "w") as f:
             f.write(text)
 
-    def gate(self, *args, code=0):
-        done = subprocess.run(["python3", SCRIPT, *args], cwd=self.s.code, env=self.s.env,
+    def gate(self, *args, code=0, script=SCRIPT):
+        done = subprocess.run(["python3", script, *args], cwd=self.s.code, env=self.s.env,
                               capture_output=True, text=True, timeout=TIMEOUT)
         self.assertEqual(done.returncode, code, done.stderr)
         return done.stdout.splitlines()
 
-    def start(self):
-        return self.gate("start", self.s.project, self.log, REPO, GROUP)
+    def start(self, script=SCRIPT):
+        return self.gate("start", self.s.project, self.log, REPO, GROUP, script=script)
 
     def call(self, sub, *args):
         return self.gate(sub, self.s.project, GROUP, *args)
@@ -120,6 +121,28 @@ class StartTest(GateCase):
         self.assertTrue(self.action(out).startswith("launch simplify sonnet "))
         self.assertEqual(self.brief(out), ["eng-1 %s trim" % self.checkout("eng-1"),
                                            "eng-2 %s trim" % self.checkout("eng-2")])
+
+    def stubbed_gate(self, body):
+        root = os.path.join(self.s.root, "plugin")
+        shutil.copytree(os.path.join(PLUGIN_ROOT, "scripts"), os.path.join(root, "scripts"))
+        with open(os.path.join(root, "scripts", "batch-risk.py"), "w") as f:
+            f.write(body)
+        return os.path.join(root, "scripts", "gate.py")
+
+    def test_failing_batch_risk_treats_every_member_as_high(self):
+        self.two("low")
+        out = self.start(self.stubbed_gate("import sys\nprint('boom', file=sys.stderr)\nsys.exit(3)\n"))
+        self.assertIn("issue: batch-risk.py exit 3: boom; every member treated as high", self.logged())
+        self.assertIn("risk high, simplify run", self.logged())
+        self.assertTrue(self.action(out).startswith("launch simplify "))
+        self.assertEqual(self.brief(out), ["eng-1 %s trim" % self.checkout("eng-1"),
+                                           "eng-2 %s trim" % self.checkout("eng-2")])
+
+    def test_unknown_risk_word_warning_names_the_script(self):
+        self.row("ENG-1", "hgih")
+        out = self.start()
+        self.assertIn("issue: batch-risk.py: batch-risk.py: unknown risk 'hgih' for eng-1; counted as high", self.logged())
+        self.assertTrue(self.action(out).startswith("launch simplify "))
 
 
 class SimplifyTest(GateCase):

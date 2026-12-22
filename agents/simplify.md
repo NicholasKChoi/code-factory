@@ -16,7 +16,7 @@ bottom-up, each with its task checkout (`$FACTORY_DIR/<worktreeRoot>/<branch>`) 
 
 - **trim**: run `/simplify` in it, then rebase the next member up onto its new tip.
 - **skip**: do not run `/simplify` (a skipped trim: an update task with an update task above it in
-  the batch, or a `skip` member of `batch-risk.sh`); still rebase it onto a moved member below it.
+  the batch, or a `skip` member of `batch-risk.py`); still rebase it onto a moved member below it.
 - **rebase** (relaunch only): only rebase it onto the new tip below it.
 
 On a relaunch, `trim` members run `/simplify` again on top of their earlier trim commits; revert

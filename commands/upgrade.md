@@ -60,7 +60,7 @@ What each missing rule costs, one entry per line:
 - `simplify-proof.sh`: the batch gate's proof-check call is denied.
 - `gate.py`: every batch gate call is denied, so the pass stops each gate with an `issue:` line and opens no PR.
 - `batch.py`: the batch gate's `order` and `members` calls are denied, so the gate cannot decide membership and the pass stops that gate with an `issue:` line.
-- `batch-risk.sh`: the batch gate's risk call is denied and the gate treats every member as `high` (manage.md Batch gate).
+- `batch-risk.py`: the batch gate's risk call is denied and the gate treats every member as `high` (manage.md Batch gate).
 - `push.sh`: the push of a task branch is denied.
 - `pr.sh`: tech-lead cannot open a PR or set its body.
 - `rebase.sh` or `rebases.py`: the manager's stack rebase and its rebase of a standalone or milestone PR behind the base are denied.

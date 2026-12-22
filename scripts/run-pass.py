@@ -61,7 +61,7 @@ rows planned and not started get `state` items (why `usage-limit`); exit 1, `rea
 Models (row risk): model.py's choose (its header is the contract). A rework whose latest Rework
 heading is not `(..., text)` is a correctness bounce; review after a text-only rework is the delta
 review; the ticket agent runs only for a re-spec, mechanical when it comes from spec-gate NEEDS_SPEC
-and every gap is mechanical; tech-lead takes batch-risk.sh's `tech-lead:` line as its table model.
+and every gap is mechanical; tech-lead takes batch-risk.py's `tech-lead:` line as its table model.
 
 Stages: 1 spec check on draft and needs_spec rows (low: ticket-lint --spec; else spec-gate, NEEDS_SPEC
 re-specs via the ticket agent unless a gap is [owner]); pass -> rework (row has a branch) or
@@ -74,7 +74,7 @@ gives the rules): skip logs `acceptance-test <id>: skipped (<reason>)` and sets 
 `issue:` line and launches;
 REQUEST_CHANGES / IMPL_DEFECT -> driver-written Rework (below) then rework; NEEDS_SPEC / SPEC_GAP ->
 needs_spec and a re-spec on opus. 4 Batch gate, fast path only: exactly one live `tested` row, with an
-empty pr, every dependsOn integrated, and `batch-risk.sh <branch> <risk>` exiting 0 with `simplify:
+empty pr, every dependsOn integrated, and `batch-risk.py <branch> <risk>` exiting 0 with `simplify:
 none`; any other tested set is one `state` item per tested row naming the first failing condition.
 Batch id `<id>-<id>`; report paths from `next.sh report batch-<id>-<id> <agent>` (manage.md Files).
 Suite on branchTip (its frontmatter model, then REPO.md models): a `sha:` other than branchTip is a
@@ -932,12 +932,12 @@ class Pass:
                 return None, f"dependency {d} not integrated"
         p = self.script("batch-risk", r["branch"], r["risk"], check=False)
         if p.returncode != 0:
-            return None, f"batch-risk.sh exit {p.returncode}"
+            return None, f"batch-risk.py exit {p.returncode}"
         risk = dict(line.split(": ", 1) for line in p.stdout.splitlines() if ": " in line)
         if risk.get("simplify") != "none":
             return None, f"simplify: {risk.get('simplify', 'missing')}"
         if risk.get("tech-lead") not in ("sonnet", "opus"):
-            return None, "batch-risk.sh printed no tech-lead model"
+            return None, "batch-risk.py printed no tech-lead model"
         return rid, risk
 
     def stage4(self, rows):
