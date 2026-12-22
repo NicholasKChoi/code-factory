@@ -107,17 +107,18 @@ class PullMainTest(PullMainCase):
         outside = os.path.join(self.s.root, "outside")
         os.mkdir(outside)
         cases = [
-            ([self.s.code], {}),
-            ([self.s.code, "bad..name"], {}),
-            ([os.path.join(self.s.root, "nowhere"), "main"], {}),
-            ([outside, "main"], {"GIT_CEILING_DIRECTORIES": self.s.root}),
+            ([self.s.code], {}, r"^usage: pull-main\.py "),
+            ([self.s.code, "bad..name"], {}, r"^pull-main\.py: invalid branch name 'bad\.\.name'$"),
+            ([os.path.join(self.s.root, "nowhere"), "main"], {}, r"^pull-main\.py: no directory at .+/nowhere$"),
+            ([outside, "main"], {"GIT_CEILING_DIRECTORIES": self.s.root},
+             r"^pull-main\.py: no code repo found for .+/outside$"),
         ]
-        for argv, env in cases:
+        for argv, env, message in cases:
             with self.subTest(argv=argv[1:]):
                 done = self.s.run(SCRIPT, *argv, env=env)
                 self.assertEqual(done.returncode, 2, done.stderr)
                 self.assertEqual(done.stdout, "")
-                self.assertIn("pull-main.py", done.stderr)
+                self.assertRegex(done.stderr.strip(), message)
 
 
 class PullMainSourceTest(unittest.TestCase):
