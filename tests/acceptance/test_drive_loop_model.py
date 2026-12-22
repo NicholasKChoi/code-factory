@@ -337,12 +337,14 @@ def loop_pids(root):
 
 def names_removed(f, text):
     """Whether the plugin-updated line names the file the world removed, in either spelling, and no
-    session ran after the removal (pass 1's own, or none when the removal came before it)."""
+    pass ran after the removal (pass 1's own, or none when the removal came before it)."""
     if not f["name"]:
         return True
     found = re.search(LOG["updated"], text, re.M).group(1).split()[0]
     expected = 1 if f["name"].startswith("pass1-") else 0
-    return re.sub(r"\.(sh|py)$", "", found) == re.sub(r"\.(sh|py)$", "", f["removed"]) and f["sessions"] == expected
+    passes = len(re.findall(r"^\S+ pass \d+: ", text, re.M))
+    same = re.sub(r"\.(sh|py)$", "", found) == re.sub(r"\.(sh|py)$", "", f["removed"])
+    return same and f["sessions"] == expected and passes == expected
 
 
 def stopped_as(f, text):
