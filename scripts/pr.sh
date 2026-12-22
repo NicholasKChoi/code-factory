@@ -21,10 +21,10 @@
 # body: `gh api -X PATCH repos/<owner>/<repo>/pulls/<pr> -F body=@<body-file>`, plus
 #   `-f title=<title>` (a raw string field) when ids are given (an update, so a change in ticket
 #   types reaches the title). Prints `body #<pr> rewritten`. When the PATCH fails, saves the body to
-#   the path `next.sh <project-dir> report pr-<pr> stale-body` prints, its first line
+#   the path `next.py <project-dir> report pr-<pr> stale-body` prints, its first line
 #   `<!-- stale-body head: <head-sha> -->` and the rest the body file, and prints
-#   `body #<pr> failed: <first stderr line>; saved <path>`; when next.sh exits non-zero or prints no
-#   path, saves nothing and prints `body #<pr> failed: <first stderr line>; unsaved (next.sh exit <c>)`.
+#   `body #<pr> failed: <first stderr line>; saved <path>`; when next.py exits non-zero or prints no
+#   path, saves nothing and prints `body #<pr> failed: <first stderr line>; unsaved (next.py exit <c>)`.
 #   The title is never saved; a later rewrite sets it.
 # footer: reads the PR body with `gh pr view <pr> --json body --jq .body` (dropping the one newline jq
 #   adds), keeps every character before the first `<!-- <marker> -->` (the marker is matched as plain
@@ -236,10 +236,10 @@ if err=$(gh "${args[@]}" 2>&1 >/dev/null); then
   exit 0
 fi
 why=$(first_line "${err:-gh api exited non-zero}")
-path=$(bash "$here/next.sh" "$project" report "pr-$pr" stale-body 2>/dev/null)
+path=$(python3 "$here/next.py" "$project" report "pr-$pr" stale-body 2>/dev/null)
 code=$?
 if ((code != 0)) || [[ -z $path ]]; then
-  echo "body #$pr failed: $why; unsaved (next.sh exit $code)"
+  echo "body #$pr failed: $why; unsaved (next.py exit $code)"
   exit 4
 fi
 mkdir -p "$(dirname "$path")"

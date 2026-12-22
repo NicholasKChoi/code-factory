@@ -8,7 +8,7 @@
 # prepare with rebase: no gh call, no file, no output (each commit keeps its own message).
 # prepare with squash or merge: reads `gh pr view <pr> --json title,body`, the graph rows whose `pr`
 # cell is <pr>, and each row's ticket file (the `ticket` cell, relative to <project-dir>); writes the
-# body to the path `next.sh <project-dir> report pr-<pr> merge-body` prints, and prints two lines:
+# body to the path `next.py <project-dir> report pr-<pr> merge-body` prints, and prints two lines:
 #   subject: <the PR title as read, no suffix>
 #   body-file: <absolute path>
 # The body file holds, in order: the summary lines, a blank line, `Source: <kinds>` (omitted when
@@ -211,10 +211,10 @@ fi
 title=${body%%$'\n'*}
 body=${body#*$'\n'}
 
-path=$(bash "$(dirname "${BASH_SOURCE[0]}")/next.sh" "$project" report "pr-$pr" merge-body)
+path=$(python3 "$(dirname "${BASH_SOURCE[0]}")/next.py" "$project" report "pr-$pr" merge-body)
 code=$?
-((code == 0)) || fail "counter call" "next.sh exited $code"
-[[ -n $path ]] || fail "counter call" "next.sh printed no path"
+((code == 0)) || fail "counter call" "next.py exited $code"
+[[ -n $path ]] || fail "counter call" "next.py printed no path"
 
 if ! printf '%s\n' "$body" 2>/dev/null >"$path"; then
   rm -f -- "$path"

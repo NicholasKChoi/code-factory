@@ -78,7 +78,7 @@ run in an interactive session, Handoffs). That gives:
 | `run` | standalone ticket, delivery | runs |
 | `merge` | open-PR retry (Mode: `merge`), then its `then:` pick's row | runs |
 | `debug <id>` or `debug <item>` | debug open, pass | runs |
-| `discover` | discover | runs (`next.sh` skips it in a `drive-loop.sh` pass; its header says why) |
+| `discover` | discover | runs (`next.py` skips it in a `drive-loop.sh` pass; its header says why) |
 | `milestone <id>` resuming `checkpoint.json` `milestone` | its recorded stage | runs; `designQuestions: chat` at a stage before `3 tickets`: terminal: **design** |
 | `milestone <id>` covering a `code` criterion of a milestone that already has graph rows | `1 design` or `2 plan` | runs; `designQuestions: chat`: terminal: **design** |
 | `milestone <id>` for a milestone with no graph rows and no `checkpoint.json` record (starting it) | `0 criteria` (`board`) | `questionBoard` true: runs; false: terminal: **new milestone**; `designQuestions: chat`: terminal: **design** |
@@ -160,7 +160,7 @@ you, and the Final summary order goes on with the filing.
 A drive pass whose `next` step 2 pick is `retro` (either branch) runs this pass under the drive lock
 the pick holds, then ends on **milestone close**. An interactive `next` that picks `retro` runs the
 retro in the session instead, and the owner's next `next` or `run` reconciles. Mode `merge` runs step
-2 for the PRs `next.sh` names, so a decline a retry can change does not wait for a retro.
+2 for the PRs `next.py` names, so a decline a retry can change does not wait for a retro.
 
 Steps, under phases `reconcile` and `open-pr #<n>`:
 
@@ -205,7 +205,7 @@ Steps, under phases `reconcile` and `open-pr #<n>`:
 session, except under the pass driver below. Its header is the contract for everything else it does. Use it with `questionBoard: true`, so a question waits on the board instead of
 ending the loop; with `driveOnAnswer: true` too, the question bot starts it when the owner answers.
 
-**Pass driver** (`REPO.md` `passDriver: script`): a pass of a loop without `--lean` whose `next.sh` pick is `run` runs
+**Pass driver** (`REPO.md` `passDriver: script`): a pass of a loop without `--lean` whose `next.py` pick is `run` runs
 `${CLAUDE_PLUGIN_ROOT}/scripts/run-pass.py` with no manager session (its header is the contract). A driver exit 10 (needs-manager)
 starts a `drive once` session in the same pass, which routes the handoff at load (Driver handoff).
 

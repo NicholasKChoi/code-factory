@@ -148,8 +148,8 @@ class AllowCoverageTest(ScratchCase):
     def test_base_rules_cover_the_prompt_scripts_and_push_and_rebase_need_with_prs(self):
         base, prs = self.printed(), self.printed("--with-prs")
         calls = collect_calls(
-            "bash ${CLAUDE_PLUGIN_ROOT}/scripts/next.sh\n"
-            "bash ${CLAUDE_PLUGIN_ROOT}/scripts/next.sh $P\n"
+            "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/next.py\n"
+            "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/next.py $P\n"
             "bash ${CLAUDE_PLUGIN_ROOT}/scripts/fold-knowledge.sh\n"
             "bash ${CLAUDE_PLUGIN_ROOT}/scripts/discovery.sh due\n"
             "bash ${CLAUDE_PLUGIN_ROOT}/scripts/discovery.sh record x\n"

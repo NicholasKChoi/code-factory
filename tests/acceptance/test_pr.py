@@ -1,7 +1,10 @@
+import json
 import os
 import shlex
+import shutil
 import stat
 
+from fixture import PLUGIN_ROOT
 from test_merge_message import GRAPH_HEADER, REPO, MergeMessageCase
 
 SHA = "c" * 40
@@ -154,6 +157,43 @@ class BodyTest(PrCase):
         self.assertEqual(done.stdout.strip(), f"body #57 failed: boom; saved {saved[0]}")
         with open(saved[0]) as f:
             self.assertEqual(f.read(), f"<!-- stale-body head: {SHA} -->\n## Summary\nhello\n")
+
+    def counter_copy(self, code, out):
+        """Runs a copy of pr.sh beside a recording `next.py` stub (no `next.sh`) that exits `code` and prints
+        `out`; returns the file the stub appends its argv to, one JSON list per call."""
+        scripts = os.path.join(self.s.root, "scripts-copy")
+        os.makedirs(scripts)
+        self.script = shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "pr.sh"), scripts)
+        shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "mdtable.py"), scripts)
+        record = os.path.join(self.s.root, "counter-calls")
+        with open(os.path.join(scripts, "next.py"), "w") as f:
+            f.write("import json, sys\n"
+                    f"with open({record!r}, 'a') as f:\n"
+                    "    f.write(json.dumps(sys.argv[1:]) + '\\n')\n"
+                    f"if {out!r}:\n    print({out!r})\n"
+                    f"sys.exit({code})\n")
+        self.assertFalse(os.path.exists(os.path.join(scripts, "next.sh")))
+        return record
+
+    def test_the_stale_body_path_is_next_py_called_with_the_report_arguments(self):
+        self.gh(code=1)
+        path = os.path.join(self.reports, "pr-57-stale-body-1.md")
+        record = self.counter_copy(0, path)
+        done = self.run_body("ENG-1")
+        self.assertEqual((done.returncode, done.stdout.strip()), (3, f"body #57 failed: boom; saved {path}"))
+        with open(record) as f:
+            self.assertEqual([json.loads(line) for line in f], [[self.s.project, "report", "pr-57", "stale-body"]])
+
+    def test_an_unsaved_body_names_next_py_and_its_exit(self):
+        self.gh(code=1)
+        for code, out in [(5, ""), (0, "")]:
+            with self.subTest(code=code):
+                self.counter_copy(code, out)
+                done = self.run_body("ENG-1")
+                self.assertEqual((done.returncode, done.stdout.strip()),
+                                 (4, f"body #57 failed: boom; unsaved (next.py exit {code})"))
+                self.assertEqual(self.bodies_saved(), [])
+                shutil.rmtree(os.path.join(self.s.root, "scripts-copy"))
 
     def bodies_saved(self):
         return sorted(os.path.join(self.reports, f) for f in os.listdir(self.reports)

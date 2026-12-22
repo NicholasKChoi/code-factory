@@ -11,7 +11,7 @@ class NextStateReadsTest(ScratchCase):
         self.path = os.path.join(self.s.project, "checkpoint.json")
 
     def pick(self):
-        return self.s.run("scripts/next.sh", self.s.project)
+        return self.s.run("scripts/next.py", self.s.project)
 
     def write_checkpoint(self, text):
         with open(self.path, "w") as f:

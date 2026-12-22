@@ -107,12 +107,12 @@ its old head. "no PRs opened" covers that.
    (Merge risk, Review focus, and the step 6 stack footer regenerated) and with step 5's `pr.sh body`
    call. A new-task branch pushed earlier has no PR and gets no body; a base-only branch was not
    pushed and its PR is not touched. On a failed PATCH, `pr.sh body` saves the body as a stale-body
-   file for the manager to retry (exit 3) or reports it unsaved with the `next.sh` exit (exit 4).
+   file for the manager to retry (exit 3) or reports it unsaved with the `next.py` exit (exit 4).
    Then report
    `NEEDS_HUMAN_REVIEW` (no PRs opened) with the branch and git's message, plus each branch this run
    already pushed, with the SHA pushed, whether it was new or update, and for each update whether its body was
    rewritten or the rewrite failed, with the saved file or, when no file was saved, that it was not
-   saved and the `next.sh` exit, so the manager can record those heads and
+   saved and the `next.py` exit, so the manager can record those heads and
    retry the failed bodies (`${CLAUDE_PLUGIN_ROOT}/references/manage/prs.md` Batch gate, Stale PR body). Here "no PRs opened" means no PR
    was created: an already-open update PR may have a new head and body. Never retry the push
    with force (the script retries only a transport failure, over HTTPS, never a rejection). After a
@@ -262,7 +262,7 @@ End with the verdict block (common.md Reports), after any `## Spec gaps`:
   A pushed new branch with no PR yet gets no `pr:` line; the report text above still lists it with
   its SHA.
 - For each `update` `pr:` line, one `body: <number> rewritten` (its body was rewritten), `body:
-  <number> saved` (`pr.sh body` exit 3 saved a stale-body file), or `body: <number> unsaved <next.sh
+  <number> saved` (`pr.sh body` exit 3 saved a stale-body file), or `body: <number> unsaved <next.py
   exit>` (exit 4, nothing saved).
 
 Run the common.md self-check with agent `tech-lead`.

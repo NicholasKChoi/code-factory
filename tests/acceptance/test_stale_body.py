@@ -130,7 +130,7 @@ class LinesTest(StaleBodyCase):
         self.sb("unsaved", "57", "1")
         self.sb("unsaved", "57", "1")
         self.assertEqual(len(self.logged()), 1)
-        self.assertIn("body rewrite unsaved (next.sh exit 1)", self.sb("open", "57").stdout)
+        self.assertIn("body rewrite unsaved (next.py exit 1)", self.sb("open", "57").stdout)
         self.sb("resolve", "57", "rewritten")
         self.assertEqual(self.logged()[-1], "resolved: PR #57 unsaved (rewritten)")
         self.assertEqual(self.sb("open").stdout, "")

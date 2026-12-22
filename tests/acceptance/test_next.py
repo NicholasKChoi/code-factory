@@ -30,7 +30,7 @@ class NextTest(ScratchCase):
         scanners_off(self.s.factory)
 
     def pick(self, env=None):
-        done = self.s.run("scripts/next.sh", self.s.project, env=env)
+        done = self.s.run("scripts/next.py", self.s.project, env=env)
         self.assertEqual(done.returncode, 0, done.stderr)
         return dict(line.split(": ", 1) for line in done.stdout.splitlines())
 
@@ -220,7 +220,7 @@ class NextTest(ScratchCase):
         self.board(("Q1", False), ("Q2", False))
 
     def lean(self, env=None):
-        done = self.s.run("scripts/next.sh", self.s.project, "lean", env=env)
+        done = self.s.run("scripts/next.py", self.s.project, "lean", env=env)
         self.assertEqual(done.returncode, 0, done.stderr)
         return dict(line.split(": ", 1) for line in done.stdout.splitlines())
 
@@ -250,7 +250,7 @@ class NextTest(ScratchCase):
         self.assertNotIn("ENG-001", got["why"])
 
     def test_lean_rejects_extra_args(self):
-        done = self.s.run("scripts/next.sh", self.s.project, "lean", "x")
+        done = self.s.run("scripts/next.py", self.s.project, "lean", "x")
         self.assertEqual(done.returncode, 2)
 
     def scanner_on(self, scanner, interval="24h"):
@@ -351,7 +351,7 @@ class NextTest(ScratchCase):
                 self.assertEqual(got["pick"], want, got)
 
     def sub(self, *args):
-        return self.s.run("scripts/next.sh", self.s.project, *args)
+        return self.s.run("scripts/next.py", self.s.project, *args)
 
     def path_of(self, *args):
         done = self.sub(*args)
@@ -481,8 +481,8 @@ class NextTest(ScratchCase):
                 self.assertTrue(done.stderr.strip())
 
     def test_missing_project_exits_1_and_non_directory_exits_2(self):
-        self.assertEqual(self.s.run("scripts/next.sh").returncode, 1)
-        self.assertEqual(self.s.run("scripts/next.sh", os.path.join(self.s.project, "nope")).returncode, 2)
+        self.assertEqual(self.s.run("scripts/next.py").returncode, 1)
+        self.assertEqual(self.s.run("scripts/next.py", os.path.join(self.s.project, "nope")).returncode, 2)
 
 
 class MergePickTest(ScratchCase):
@@ -657,7 +657,7 @@ class MergePickTest(ScratchCase):
                 self.assertEqual(got["pick"], want, got)
         self.write(os.path.join(self.s.factory, "REPO.md"), template)
         self.risk("hgh")
-        done = self.s.run("scripts/next.sh", self.s.project)
+        done = self.s.run("scripts/next.py", self.s.project)
         self.assertEqual((done.returncode, done.stdout), (1, ""))
         self.assertIn("hgh", done.stderr)
         self.fresh()
@@ -777,7 +777,7 @@ class MergePickTest(ScratchCase):
                 self.assertEqual((again.returncode, again.stdout), (0, ""), again.stderr)
 
     def test_shared_parsing_merge_and_next_agree(self):
-        """Each run-log fixture through merge.sh decline (same class, head C) and next.sh (recorded C)."""
+        """Each run-log fixture through merge.sh decline (same class, head C) and next.py (recorded C)."""
         rows = []
         for cls in ("risk", "gate", "stale-body", "checks-failed"):
             rows.append((cls + " carrying a head", [self.declined(cls + " x head " + A)], cls, True, "merge"))
@@ -815,7 +815,7 @@ class MergePickTest(ScratchCase):
                    "status=" + status, check=True)
 
     def candidates(self):
-        done = self.s.run("scripts/next.sh", self.s.project, "candidates")
+        done = self.s.run("scripts/next.py", self.s.project, "candidates")
         self.assertEqual(done.returncode, 0, done.stderr)
         return done.stdout.splitlines()
 
@@ -850,7 +850,7 @@ class MergePickTest(ScratchCase):
         self.risk("")
         self.rows(("ENG-001", "none", "integrated", "221", ""), ("ENG-002", "M1", "ready", "222", ""),
                   ("ENG-003", "M1", "in_review", "23a", ""))
-        done = self.s.run("scripts/next.sh", self.s.project, "candidates")
+        done = self.s.run("scripts/next.py", self.s.project, "candidates")
         self.assertEqual((done.returncode, done.stdout), (0, ""), done.stderr)
         self.rows(("ENG-004", "none", "in_review", "224", ""), ("ENG-005", "M1", "awaiting_merge", "225", ""),
                   ("ENG-006", "M1", "in_review", "227", "ENG-005"), ("ENG-007", "none", "in_review", "228", "ENG-099"))
@@ -863,7 +863,7 @@ class MergePickTest(ScratchCase):
         self.rows(("ENG-004", "M1", "in_review", "224", ""))
         with open(os.path.join(self.s.project, "TASK-GRAPH.md"), "a") as f:
             f.write("| ENG-005 | x |\n")
-        done = self.s.run("scripts/next.sh", self.s.project, "candidates")
+        done = self.s.run("scripts/next.py", self.s.project, "candidates")
         self.assertEqual((done.returncode, done.stdout), (1, ""))
         self.assertIn("has 2 cells", done.stderr)
 

@@ -229,7 +229,7 @@ def discovery_lock(s):
 
 
 def discovery_off(s, due=()):
-    """Turns every discovery scanner but those in due off, so next.sh forces no pick unless a test
+    """Turns every discovery scanner but those in due off, so next.py forces no pick unless a test
     adds one. A factory without REPO.md is left as it is."""
     path = os.path.join(s.factory, "REPO.md")
     if not os.path.exists(path):
@@ -417,7 +417,7 @@ if __name__ == "__main__":
 
 
 class ForcedPickTest(unittest.TestCase):
-    """A pass that changes nothing while next.sh forced a pick skipped visible work."""
+    """A pass that changes nothing while next.py forced a pick skipped visible work."""
 
     def run_loop(self, steps):
         s = Scratch()
@@ -430,8 +430,9 @@ class ForcedPickTest(unittest.TestCase):
         code, lines, _ = self.run_loop([UNCHANGED, UNCHANGED, UNCHANGED])
         self.assertEqual(code, 1)
         self.assertEqual(re.findall(r" pass \d+: .* changed=(\w+) ", "\n".join(lines)), ["no", "no"])
-        self.assertTrue(any("pass 1 skipped next.sh pick run" in line for line in lines), lines)
-        self.assertTrue(any("stopped: two passes in a row" in line for line in lines), lines)
+        self.assertTrue(any("pass 1 skipped next.py pick run" in line for line in lines), lines)
+        self.assertTrue(any("stopped: two passes in a row changed nothing despite next.py pick run" in line
+                            for line in lines), lines)
 
     def test_changed_pass_resets_the_skip_count(self):
         code, lines, _ = self.run_loop([UNCHANGED, CHANGED, UNCHANGED, UNCHANGED, UNCHANGED])
@@ -441,7 +442,7 @@ class ForcedPickTest(unittest.TestCase):
 
 
 class LeanLoopTest(unittest.TestCase):
-    """--lean takes forced picks from `next.sh lean`, which defers a (debug) item."""
+    """--lean takes forced picks from `next.py lean`, which defers a (debug) item."""
 
     answered = False
 
@@ -459,12 +460,12 @@ class LeanLoopTest(unittest.TestCase):
     def test_plain_loop_reruns_the_forced_debug_pick(self):
         code, lines, _ = self.run_loop(())
         self.assertEqual(code, 1)
-        self.assertTrue(any("skipped next.sh pick debug item" in line for line in lines), lines)
+        self.assertTrue(any("skipped next.py pick debug item" in line for line in lines), lines)
 
     def test_lean_loop_on_a_drained_pick_runs_no_pass(self):
         code, lines, _ = self.run_loop(("--lean",))
         self.assertEqual(code, 0, lines)
-        self.assertTrue(any("pass 1 not run: next.sh pick drained (lean: no low-risk work" in line
+        self.assertTrue(any("pass 1 not run: next.py pick drained (lean: no low-risk work" in line
                             for line in lines), lines)
         self.assertEqual(re.findall(r" pass \d+: .* changed=(\w+) ", "\n".join(lines)), [])
         self.assertFalse(os.path.exists(os.path.join(self.s.root, "counter")), "no claude session ran")
@@ -478,7 +479,7 @@ class LeanLoopTest(unittest.TestCase):
 
 
 class WaitPickTest(unittest.TestCase):
-    """A `pick: wait` from next.sh ends the loop before any claude session starts."""
+    """A `pick: wait` from next.py ends the loop before any claude session starts."""
 
     def test_wait_pick_runs_no_pass(self):
         s = Scratch()
@@ -489,7 +490,7 @@ class WaitPickTest(unittest.TestCase):
             f.write("\n\nnext: Q2\n\n## Q1: q\nkind: decision\n\n### Answer\n")
         code, lines, _ = DriveLoopTest.drive(self, s, [CHANGED])
         self.assertEqual(code, 0, lines)
-        self.assertTrue(any("pass 1 not run: next.sh pick wait (milestone M2 waits on open Q1" in line
+        self.assertTrue(any("pass 1 not run: next.py pick wait (milestone M2 waits on open Q1" in line
                             for line in lines), lines)
         self.assertFalse(os.path.exists(os.path.join(s.root, "counter")), "no claude session ran")
 
@@ -510,11 +511,11 @@ class MergePickTest(unittest.TestCase):
         with open(path, "w") as f:
             f.write(re.sub(r"(?m)^(  maxMergeRisk:).*$", r"\1 high", text, count=1))
         discovery_off(s)
-        done = s.run("scripts/next.sh", s.project, env={"CODE_FACTORY_DRIVE_PASS": "1"})
+        done = s.run("scripts/next.py", s.project, env={"CODE_FACTORY_DRIVE_PASS": "1"})
         got = dict(line.split(": ", 1) for line in done.stdout.splitlines())
         self.assertEqual((got.get("pick"), got.get("forced")), ("merge", "no"), done.stdout + done.stderr)
         code, lines, _ = DriveLoopTest.drive(self, s, [UNCHANGED, UNCHANGED])
-        self.assertEqual(lines_with(lines, "skipped next.sh pick"), [])
+        self.assertEqual(lines_with(lines, "skipped next.py pick"), [])
         self.assertEqual(code, 0, lines)
         self.assertEqual(re.findall(r" pass \d+: .* changed=(\w+) ", "\n".join(lines)), ["no"])
 
@@ -738,7 +739,7 @@ class DeferredDriveTest(unittest.TestCase):
             open(state_file(s, "yield"), "w").close()
         else:
             steps = [{**CHANGED, "yield_age": 0}, UNCHANGED]
-            # An answered item, so next.sh lean has a pick and a lean loop runs pass 1.
+            # An answered item, so next.py lean has a pick and a lean loop runs pass 1.
             with open(os.path.join(s.project, "QUESTIONS.md"), "w") as f:
                 f.write("\n\nnext: Q2\n\n## Q1: q\nkind: decision\nanswered: 2026-11-18T00:00Z test\n\n"
                         "### Answer\nyes\n")
@@ -911,7 +912,7 @@ class UnfinishedAgentTest(unittest.TestCase):
         s = self.scratch(forced=True)
         code, lines, _ = DriveLoopTest.drive(
             self, s, [unfinished("a1"), unfinished("a2"), UNCHANGED], CODE_FACTORY_DRIVE_MAX="2")
-        skipped = any("skipped next.sh pick" in line for line in lines)
+        skipped = any("skipped next.py pick" in line for line in lines)
         self.assertEqual((code, passes_run(s), skipped), (0, 2, False), lines)
 
     def test_every_pass_unfinished_stops_at_the_cap(self):
@@ -1258,7 +1259,7 @@ class ContextCapTest(unittest.TestCase):
                 code, lines, _ = DriveLoopTest.drive(
                     self, s, [over() if capped else UNCHANGED], CODE_FACTORY_DRIVE_MAX="1")
                 self.assertEqual(len(cap_lines(lines)), int(capped), lines)
-                self.assertEqual(any("pass 1 skipped next.sh pick" in line for line in lines), not capped, lines)
+                self.assertEqual(any("pass 1 skipped next.py pick" in line for line in lines), not capped, lines)
 
     def test_failed_cap_pass_keeps_its_path(self):
         for name, steps in [
@@ -1569,7 +1570,7 @@ class DiscoveryTest(unittest.TestCase):
             self, s, [UNCHANGED, UNCHANGED, UNCHANGED, UNCHANGED], ("--from-answer",), due=("standalone",))
         self.assertEqual(code, 0, lines)
         self.assertEqual(prompts(s), [DISCOVER, PASS])
-        self.assertEqual(lines_with(lines, "skipped next.sh pick"), [])
+        self.assertEqual(lines_with(lines, "skipped next.py pick"), [])
 
     def test_second_start_while_a_loop_runs_makes_no_discover_call(self):
         for flags, code in ((("--from-answer",), 0), ((), 1)):
@@ -1985,7 +1986,7 @@ exec "$REAL_SLEEP" "$@"
 DEBOUNCE = "0.05"
 
 # The scripts the loop calls by literal path, and those it resolves (either form serves).
-LITERAL = ["drive-loop.sh", "code-repo.sh", "next.sh", "discovery.sh", "usage-cap.py", "run-pass.py", "plugin.py"]
+LITERAL = ["drive-loop.sh", "code-repo.sh", "next.py", "discovery.sh", "usage-cap.py", "run-pass.py", "plugin.py"]
 GUARDS = ["agent-cap-guard", "agent-foreground-guard", "agent-phase"]
 RESOLVED = ["lock", *GUARDS]
 ANSWERED = "\n\nnext: Q2\n\n## Q1: q\nkind: decision\nanswered: 2026-11-18T00:00Z test\n\n### Answer\nyes\n"
@@ -2182,7 +2183,7 @@ class PluginUpdateTest(unittest.TestCase):
 
     def test_only_an_end_whose_release_fails_waits_for_the_lease(self):
         # name removed in pass 1, the lease waits the loop takes
-        for name, waits in [("plugin.py", ["60"]), ("next.sh", [])]:
+        for name, waits in [("plugin.py", ["60"]), ("next.py", [])]:
             with self.subTest(name):
                 s = self.scratch()
                 sleeps = os.path.join(s.root, "lease-sleeps")
@@ -2307,7 +2308,7 @@ class PluginUpdateRequestTest(unittest.TestCase):
     def end(self, flags, **env):
         """A loop whose pass 1 removes discovery.sh; returns the scratch and the finished process."""
         s = self.scratch()
-        # An answered item, so next.sh lean has a pick and a lean loop runs pass 1.
+        # An answered item, so next.py lean has a pick and a lean loop runs pass 1.
         with open(os.path.join(s.project, "QUESTIONS.md"), "w") as f:
             f.write("\n\nnext: Q2\n\n## Q1: q\nkind: decision\nanswered: 2026-11-18T00:00Z test\n\n"
                     "### Answer\nyes\n")

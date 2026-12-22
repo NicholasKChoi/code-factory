@@ -4,7 +4,7 @@
 # Usage: stale-body.sh check <host/owner/repo> <project-dir> <log> [<pr>...]
 #        stale-body.sh sweep <project-dir> <log>
 #        stale-body.sh resolve <project-dir> <log> <pr> <rewritten|superseded|replaced>
-#        stale-body.sh unsaved <project-dir> <log> <pr> <next.sh exit>
+#        stale-body.sh unsaved <project-dir> <log> <pr> <next.py exit>
 #        stale-body.sh open <project-dir> [<pr>]
 #   <log>   the current run log; every line this script logs is appended there as `HH:MM <line>`
 #           and also printed. Run logs are <project-dir>/reports/run-*.md, read in name order.
@@ -35,7 +35,7 @@
 #   (`rewritten`). superseded (a new file was saved): closes every file but the highest <k>, and an
 #   open unsaved line (`superseded`). replaced (the owner replaced the body): closes an open unsaved
 #   line (`replaced by owner`).
-# unsaved: logs `needs-you: PR #<n> body rewrite unsaved (next.sh exit <code>): replace the PR body
+# unsaved: logs `needs-you: PR #<n> body rewrite unsaved (next.py exit <code>): replace the PR body
 #   by hand with one written for the current head, then tell the manager`.
 # open: prints every open needs-you line (without its time prefix), for <pr> or every PR. Logs nothing.
 # Exit 0: done, and for check no checked PR has an open item. 3: check left an open item. 2: usage
@@ -146,7 +146,7 @@ if cmd == "sweep":
 if cmd == "unsaved":
     pr, code = args[2], args[3]
     once(pr, "unsaved", "unsaved",
-         "needs-you: PR #%s body rewrite unsaved (next.sh exit %s): replace the PR body by hand with "
+         "needs-you: PR #%s body rewrite unsaved (next.py exit %s): replace the PR body by hand with "
          "one written for the current head, then tell the manager" % (pr, code))
     sys.exit(0)
 

@@ -15,7 +15,7 @@ When `REPO.md` `questionResearch` is not `none`, launch one `code-factory:resear
 question, all in parallel, and wait for them before the single ask. Pass the question, why it is
 asked, the ticket or milestone it blocks, the depth, and a report path. Right before the launches,
 take the paths for each ticket or milestone id from one call,
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" report <ticket id or milestone id> research <launches>`,
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/next.py" "$PROJECT_DIR" report <ticket id or milestone id> research <launches>`,
 `<launches>` the number of research agents you launch for that id. It prints that many paths
 (`$PROJECT_DIR/reports/<ticket id or milestone id>-research-<n>.md`, consecutive `n`); give the k-th
 path to the k-th research launch, so no two research agents write to one path. A failed call stops
@@ -128,7 +128,7 @@ Every answer lives in exactly one place, so files stay small and agents never re
   the model `model.py` prints for `ticket <risk> --respec mechanical|other`, Risk and model choice). The
   ticket author folds it into Scope and Acceptance criteria and deletes the question. Never paste an
   answer into a ticket's Open questions section and leave the body as it was. When the ticket is
-  `needs_spec`, first run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" gaps <id>`:
+  `needs_spec`, first run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/next.py" "$PROJECT_DIR" gaps <id>`:
   - It prints a path: that spec-gate report's `## Spec gaps` are not folded in yet. Pass those gaps
     together with the answer in the one re-spec launch, so one re-spec closes both (`--respec
     mechanical` when the answer comes with only `[mechanical]` gaps). Gaps tagged `[owner]` that

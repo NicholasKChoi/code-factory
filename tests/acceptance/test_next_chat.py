@@ -1,4 +1,4 @@
-"""next.sh in a drive pass under PROJECT.md `designQuestions: chat`: a design-stage milestone record
+"""next.py in a drive pass under PROJECT.md `designQuestions: chat`: a design-stage milestone record
 whose handoff is still open is blocked, so other work runs first and an idle loop waits. Also the
 property module's guard for a missing hypothesis package, and where a malformed graph row stops
 the pick."""
@@ -51,7 +51,7 @@ class ChatDesignStageTest(ScratchCase):
         self.write(os.path.join(self.s.project, "QUESTIONS.md"), text)
 
     def next(self, env=DRIVE, *args):
-        return self.s.run("scripts/next.sh", self.s.project, *args, env=env)
+        return self.s.run("scripts/next.py", self.s.project, *args, env=env)
 
     def pick(self, env=DRIVE):
         done = self.next(env)
@@ -184,10 +184,10 @@ class GraphErrorTest(ScratchCase):
         path = os.path.join(self.s.project, "TASK-GRAPH.md")
         with open(path, "a") as f:
             f.write("| ENG-001 | t | none | extra |\n")
-        done = self.s.run("scripts/next.sh", self.s.project)
+        done = self.s.run("scripts/next.py", self.s.project)
         self.assertEqual((done.returncode, done.stdout), (1, ""))
         self.assertIn("TASK-GRAPH.md", done.stderr)
         with open(os.path.join(self.s.factory, "BACKLOG.md"), "w") as f:
             f.write("- (standalone chore) tidy\n")
-        done = self.s.run("scripts/next.sh", self.s.project)
+        done = self.s.run("scripts/next.py", self.s.project)
         self.assertEqual((done.returncode, done.stdout.splitlines()[0]), (0, "pick: run"), done.stderr)

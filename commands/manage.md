@@ -204,11 +204,11 @@ return of each agent `scripts/verdict.py` WORDS lists by its report's `## Verdic
 Reports). Route every other agent by its summary. Open the rest of
 a report only when routing needs more. Every launch prompt names the report as an absolute path,
 `$PROJECT_DIR/reports/<id>-<agent>-<n>.md`, the line
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" report <id> <agent>` prints, run right
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/next.py" "$PROJECT_DIR" report <id> <agent>` prints, run right
 before each launch (it only reads, so two calls before either agent writes return the same `n`). A
 parallel set of launches with one id and one agent (the Owner questions research launches) takes all
 its paths from one call,
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR" report <id> <agent> <count>`, which
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/next.py" "$PROJECT_DIR" report <id> <agent> <count>`, which
 prints `<count>` paths with consecutive `n`, the k-th for the k-th launch. Parallel launches of one id
 with different agents (review and acceptance-test) each make their own call and may share an `n`.
 When the call exits non-zero or prints fewer paths than the launches it serves, do not launch those
@@ -557,14 +557,14 @@ pipeline has any.
    script, which decides the early picks from the state files:
 
    ```bash
-   bash "${CLAUDE_PLUGIN_ROOT}/scripts/next.sh" "$PROJECT_DIR"
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/next.py" "$PROJECT_DIR"
    ```
 
    In a lean pass, run it with a trailing `lean` (Lean); its `drained` pick ends the pass drained.
    Its `pick:` is the mode unless it is `continue`; then go on from "No active milestone". Never
    pick from a previous run log, and never override a `pick:` other than `continue`:
    a pass that drains past a `forced: yes` pick has skipped work, and `drive-loop.sh` reruns it.
-   Log `pick: <mode> (next.sh: <why>)`. When `why:` names a stale checkpoint milestone record,
+   Log `pick: <mode> (next.py: <why>)`. When `why:` names a stale checkpoint milestone record,
    delete `checkpoint.json` `milestone` and commit the state. `scripts/next.py`'s docstring is the
    contract for the picks the script decides (milestone record, RCA, `(debug)` item, due discovery,
    standalone `run`, `merge`). What they ask of the manager:
@@ -615,7 +615,7 @@ pipeline has any.
 
 Run the milestone pipeline (`${CLAUDE_PLUGIN_ROOT}/pipelines/milestone.md`) for `<id>`: from stage
 `0 criteria`, or from the stage `checkpoint.json` `milestone` records. With no such record, first
-run `design-ahead.sh adopt` (milestone.md, Design ahead, Adopting it), which may give a later stage.
+run `design-ahead.py adopt` (milestone.md, Design ahead, Adopting it), which may give a later stage.
 Stage `project` runs only for a new slug (New project).
 
 ## Mode: `design-ahead [<id>]`

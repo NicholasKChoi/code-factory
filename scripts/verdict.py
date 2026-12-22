@@ -58,7 +58,7 @@ one item, "gaps" = a Spec gaps section with at least one item):
     `fail:` lines; every fix sits under a group and no group is empty.
   tech-lead: OPENED needs a `pr:`. Each `pr:` (any word) is `<task id> <number> <sha> <new|update>`,
     number a positive integer, sha 7-40 lowercase hex. NEEDS_SPEC needs gaps. Each `body:` (any word)
-    is `<number> rewritten`, `<number> saved`, or `<number> unsaved <next.sh exit>`, its number that of
+    is `<number> rewritten`, `<number> saved`, or `<number> unsaved <next.py exit>`, its number that of
     an `update` `pr:` line; every `update` `pr:` line has one.
   babysitter: GREEN and FIXED need `head` (7-40 lowercase hex; FIXED: the pushed SHA). RERAN needs
     `tally`; `tally`, when present, is a one-line JSON object of job name to non-negative integer.

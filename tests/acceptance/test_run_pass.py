@@ -880,6 +880,27 @@ class FakePluginCase(RunPassCase):
         self.assertEqual(p.returncode, 10)
         self.assertTrue(self.state_clean())
 
+    def test_report_launches_run_next_py_of_the_plugin_copy(self):
+        calls = os.path.join(self.s.root, "next-calls")
+        body = ("import os, sys\n"
+                f"open({calls!r}, 'a').write(' '.join(sys.argv[2:]) + '\\n')\n"
+                "os.execv(sys.executable, [sys.executable, 'REAL', *sys.argv[1:]])\n")
+        script = self.fake_plugin("next.py", body)
+        self.assertFalse(os.path.exists(os.path.join(os.path.dirname(script), "next.sh")))
+        self.built_row(reworkCount="0")
+        self.reply("review", request_changes(["- [ ] a.py:1 - fix"]))
+        p = self.run_driver(script=script)
+        self.assertEqual(p.returncode, 0, self.out + self.err)
+        self.assertIn("report ENG-7 review 2", self.read(calls).splitlines())
+
+    def test_a_report_path_missing_is_named_by_next_py(self):
+        script = self.fake_plugin("next.py", "print('/p/reports/ENG-7-review-1.md')\n")
+        self.built_row(reworkCount="0")
+        self.reply("review", request_changes(["- [ ] a.py:1 - fix"]))
+        self.run_driver(script=script)
+        log = self.read(os.path.join(self.s.project, "reports", self.run_logs()[0]))
+        self.assertIn("DriverError: next.py report ENG-7 review: no path", log)
+
     def test_bounce_sets_row_once(self):
         calls = os.path.join(self.s.root, "graph-calls")
         script = self.fake_plugin("graph.sh", f'#!/usr/bin/env bash\necho "$*" >> {calls}\nexec bash REAL "$@"\n')

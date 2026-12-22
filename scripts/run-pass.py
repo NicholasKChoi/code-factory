@@ -40,13 +40,13 @@ Prescan (after `checkout.sh clean`, before any change; the first that holds is e
 (`board.py list`); FACTORY_DIR/BACKLOG.md has a `- ` line whose first known tag is not `(milestone)`
 or that has none; origin/<baseBranch> (after `git fetch --no-auto-maintenance origin` in the code repo
 from code-repo.sh) differs from checkpoint.json lastBaseSha; an openPRs entry gh reports not a draft or
-not OPEN; a live row `blocked`, `bounced`, `in_progress`, or `needs_spec` while `next.sh gaps <id>`
+not OPEN; a live row `blocked`, `bounced`, `in_progress`, or `needs_spec` while `next.py gaps <id>`
 prints a path; a live row in a status outside draft needs_spec spec_ready ready rework needs_review
 reviewed tested in_review awaiting_merge (`unknown status <id> <status>`); a `rework` row whose
 reworkCount is above reworkCap; checkpoint.json `milestone` set; `stale-body.sh open` prints a line.
 A failing read is exit 10 naming it. Live = not integrated, superseded, or discarded.
 
-Launches: report path from `next.sh report <id> <agent>` right before each launch (a rerun takes the
+Launches: report path from `next.py report <id> <agent>` right before each launch (a rerun takes the
 next path). Prompt from LAUNCH_INPUTS only. Command: ${CLAUDE_BIN:-claude} -p <prompt> --agent
 code-factory:<agent> --model <model> --output-format json, then the JSON array in
 CODE_FACTORY_DRIVE_CLAUDE_ARGS, else --plugin-dir <root> --strict-mcp-config --mcp-config
@@ -76,7 +76,7 @@ REQUEST_CHANGES / IMPL_DEFECT -> driver-written Rework (below) then rework; NEED
 needs_spec and a re-spec on opus. 4 Batch gate, fast path only: exactly one live `tested` row, with an
 empty pr, every dependsOn integrated, and `batch-risk.sh <branch> <risk>` exiting 0 with `simplify:
 none`; any other tested set is one `state` item per tested row naming the first failing condition.
-Batch id `<id>-<id>`; report paths from `next.sh report batch-<id>-<id> <agent>` (manage.md Files).
+Batch id `<id>-<id>`; report paths from `next.py report batch-<id>-<id> <agent>` (manage.md Files).
 Suite on branchTip (its frontmatter model, then REPO.md models): a `sha:` other than branchTip is a
 `return`; PASS goes on (`environment: mismatch` logs an `issue:`); FAIL routes its fail: line:
 stale-test/impl-defect -> driver-written Rework (gate suite, `passed tips: none; bounced tip: <sha>`),
@@ -465,7 +465,7 @@ class Pass:
     def report_path(self, rid, agent, after=None):
         out = self.script("next", self.project, "report", rid, agent, "2").stdout.split()
         if len(out) < 2:
-            raise DriverError(f"next.sh report {rid} {agent}: no path")
+            raise DriverError(f"next.py report {rid} {agent}: no path")
         return out[1] if after and out[0] == after else out[0]
 
     def prompt(self, agent, rid, row, report, extra):

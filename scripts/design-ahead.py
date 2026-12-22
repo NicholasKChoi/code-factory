@@ -3,13 +3,13 @@
 milestone after the one in delivery, beside the manager, under the design-lane lock (lock.sh --lane
 design). Its record is <PROJECT_DIR>/design-ahead.json, {"id": "<milestone>", "step": "<stage>"}, the
 design lane's counterpart of checkpoint.json `milestone`; only this script writes or deletes it.
-Stdlib only. Callers run it through scripts/design-ahead.sh.
+Stdlib only. Callers run it as `python3 scripts/design-ahead.py`.
 
 Milestone sections are the `## M<n>: <title>` headings of MILESTONES.md; a section's criteria are the
 rows with a non-empty `id` cell of its first table whose header holds `id` and `status` (cells split
 on unescaped `|`, scripts/mdtable.py). Graph rows are TASK-GRAPH.md rows with a `milestone` cell.
 
-  design-ahead.sh start <PROJECT_DIR> [<id>]
+  design-ahead.py start <PROJECT_DIR> [<id>]
     Whether a design-ahead session may run, for which milestone, and from which step.
     The delivery milestone is checkpoint.json `milestone.id` when that record's step is `3 tickets`
     or `4 questions`; any other record with an id refuses (`<id> is at step <step>`: the manager runs
@@ -20,18 +20,18 @@ on unescaped `|`, scripts/mdtable.py). Graph rows are TASK-GRAPH.md rows with a 
     milestone, or when the target has a graph row.
     Prints `milestone: <target>` then `step: <step>`, exit 0: the step design-ahead.json records for
     the target, else `0 criteria`. A refusal prints `refused: <reason>`, exit 3.
-  design-ahead.sh record <PROJECT_DIR> <id> <step>
+  design-ahead.py record <PROJECT_DIR> <id> <step>
     Writes design-ahead.json for <id> at <step>: `0 criteria`, `1 design`, `1b design approval`, or
     `2 plan` (the design is approved; planning waits for the manager). Prints nothing, exit 0.
     Refuses (exit 3, `refused: ...`) when the file names another milestone.
-  design-ahead.sh adopt <PROJECT_DIR> <id>
+  design-ahead.py adopt <PROJECT_DIR> <id>
     Run by the manager when it starts milestone <id> with no checkpoint.json `milestone` record.
     With no design-ahead.json, or one naming another milestone: prints `step: 0 criteria` and changes
     nothing. While a design-lane lock on the project is live (`lock.sh status --lane design`): prints
     `held <its mode> phase <its phase>`, exit 3, and changes nothing. Otherwise sets checkpoint.json
     `milestone` to {"id": <id>, "step": <recorded step>, "waiting": []}, keeping every other key,
     deletes design-ahead.json, and prints `step: <recorded step>`.
-  design-ahead.sh commit <PROJECT_DIR> <message>
+  design-ahead.py commit <PROJECT_DIR> <message>
     Commits in the state repo only the design lane's files, so a commit never takes the manager's
     other files: design-ahead.json (its removal too), design/<id>.md, and MILESTONES.md, <id> from
     design-ahead.json. Another session's git call holding the index lock is waited out: each git step
@@ -54,7 +54,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import mdtable  # noqa: E402
 import plugin  # noqa: E402
-USAGE = ("usage: design-ahead.sh start <PROJECT_DIR> [<id>] | record <PROJECT_DIR> <id> <step> | "
+USAGE = ("usage: design-ahead.py start <PROJECT_DIR> [<id>] | record <PROJECT_DIR> <id> <step> | "
          "adopt <PROJECT_DIR> <id> | commit <PROJECT_DIR> <message>")
 SECTION_HEAD = re.compile(r"^## (M\d+): .+$")
 LANE_STEPS = ("0 criteria", "1 design", "1b design approval", "2 plan")
@@ -175,7 +175,7 @@ def start(project, wanted):
 
 def record(project, mid, step):
     if step not in LANE_STEPS:
-        print("design-ahead.sh: unknown step %r (one of: %s)" % (step, ", ".join(LANE_STEPS)),
+        print("design-ahead.py: unknown step %r (one of: %s)" % (step, ", ".join(LANE_STEPS)),
               file=sys.stderr)
         sys.exit(2)
     rid, _ = lane_record(project)
@@ -253,7 +253,7 @@ def main(argv):
         return 2
     sub, project, rest = argv[0], argv[1], argv[2:]
     if not os.path.isdir(project):
-        print("design-ahead.sh: no project dir: %s" % project, file=sys.stderr)
+        print("design-ahead.py: no project dir: %s" % project, file=sys.stderr)
         return 2
     try:
         if sub == "start":
@@ -268,7 +268,7 @@ def main(argv):
         print("refused: %s" % e)
         return 3
     except Failure as e:
-        print("design-ahead.sh: %s" % e, file=sys.stderr)
+        print("design-ahead.py: %s" % e, file=sys.stderr)
         return 1
     return 0
 
