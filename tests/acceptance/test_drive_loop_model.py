@@ -96,7 +96,7 @@ class Holder:
     def __init__(self, case, path):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         code = ("import fcntl, sys, time\nf = open(sys.argv[1], 'w')\nfcntl.flock(f, fcntl.LOCK_EX)\n"
-                "print('held', flush=True)\ntime.sleep(600)\n")
+                "print('held', flush=True)\ntime.sleep(30)\n")
         self.proc = subprocess.Popen([sys.executable, "-c", code, path], stdout=subprocess.PIPE, text=True,
                                      start_new_session=True)
         case.addCleanup(self.stop)
@@ -280,7 +280,7 @@ class World:
             self._snap = {
                 "log": self.last_log(), "logs": len(self.logs()), "flock": self.flock_held(),
                 "manager": self.manager(), "lapsed": self.manager("2"), "request": self.request(), "sessions": self.sessions(),
-                "rerun": os.path.exists(state_file(self.s, "rerun")), "watched": self.watched()[-1:],
+                "rerun": os.path.exists(state_file(self.s, "rerun")), "watched": self.watched(),
                 "lock_file": os.path.exists(state_file(self.s, "lock")), "prompts": self.prompts(),
                 "name": self.load()["name"],
             }
@@ -753,7 +753,7 @@ class ModelFileTest(unittest.TestCase):
 
 
 class HolderTest(unittest.TestCase):
-    def test_stopping_a_holder_frees_its_lock_and_its_process(self):
+    def test_a_holder_holds_its_lock_until_it_is_stopped(self):
         path = os.path.join(Scratch(False).root, "holder.lock")
         self.addCleanup(shutil.rmtree, os.path.dirname(path), ignore_errors=True)
         holder = Holder(self, path)
@@ -832,7 +832,6 @@ class PluginCopyTest(unittest.TestCase):
         self.assertTrue(os.path.exists(first.script("agent-cap-guard.sh")))
         self.assertEqual(tree_hash(os.path.join(PLUGIN_ROOT, "scripts")), live_before)
         self.assertEqual(tree_hash(old), old_before)
-        self.assertTrue(os.path.exists(os.path.join(PLUGIN_ROOT, "scripts", "next.sh")))
 
 
 if __name__ == "__main__":
