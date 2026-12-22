@@ -56,7 +56,7 @@ class StaleBodyCase(ScratchCase):
         return [cmd, self.s.project, self.log, *rest]
 
     def sb(self, *args):
-        return self.s.run("scripts/stale-body.sh", *self.argv(*args))
+        return self.s.run("scripts/stale-body.py", *self.argv(*args))
 
     def logged(self):
         with open(self.log) as f:
