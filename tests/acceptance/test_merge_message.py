@@ -455,6 +455,18 @@ class MergeMessageAllowTest(ScratchCase):
         self.assertIn(rule, out)
         self.assertIn(rule, json.load(open(settings))["permissions"]["allow"])
 
+    def test_script_resolves_to_the_python_file_and_only_its_rule_is_listed(self):
+        scripts = os.path.join(os.path.realpath(PLUGIN_ROOT), "scripts")
+        self.assertFalse(os.path.exists(os.path.join(scripts, "merge-message.sh")))
+        sys.path.insert(0, scripts)
+        self.addCleanup(sys.path.remove, scripts)
+        import plugin
+        self.assertEqual(plugin.script_cmd("merge-message", "clean")[1:],
+                         [os.path.join(scripts, "merge-message.py"), "clean"])
+        listed = self.s.run("scripts/allow.py", "--print", self.s.code, check=True).stdout.splitlines()
+        rules = [r for r in listed if "/merge-message." in r]
+        self.assertEqual(rules, ["Bash(python3 %s/merge-message.py *)" % scripts])
+
 
 if __name__ == "__main__":
     unittest.main()
