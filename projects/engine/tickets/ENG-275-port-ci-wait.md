@@ -68,6 +68,8 @@ stateDiagram-v2
 - [ ] `babysit.py`'s printed wait command names `ci-wait.py` under the `python3` word once the `.py` exists (`test_babysit.py`), and `run-pass.py`'s config-exit handoff item names `ci-wait.py`
 - [ ] No parser of a line naming `ci-wait` rejects the old form: a test (in `test_checks_evidence.py` or beside it) feeds the `sed`'s `ci-wait.sh:` form and passes
 - [ ] `scripts/ci-wait.py`'s module docstring is the old header with the script's own name changed to `.py` and the other scripts' names as at the base; review reads it against the base header (text no test can run)
+- [ ] With no --bound, a gh that exits 124 is not the bound, as at the base: a watch exiting 124 with no required names exits 124 with no bound line on stderr, and a --json read exiting 124 that lists every required name passing exits 0; model rows for both pass on the sh and py impls (rework 1)
+- [ ] When ci-wait.py's process group is killed while gh hangs under --bound, no gh process is left running past the bound (a test records gh's pid, kills the run's group, and asserts the pid is gone within a small margin of the bound) (rework 1)
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
@@ -79,3 +81,20 @@ none
 - Underspecified: the tests Scope was a list of today's tests and omitted `test_plugin_callers.py`'s `run-pass.py` handoff row and the `test_required_checks_end_to_end.py` docstring.
 - Changed: Scope 3 tests bullet is now a rule (any assertion or fake naming the old script or its printed text takes the new name) with those files as examples (respec 1); searched the tests for `ci-wait` and found no others.
 - Branch work: none yet.
+
+## Rework 1 - 2026-12-22 (review)
+Source: reports/ENG-275-review-6.md; passed tips: none; bounced tip: 347c08fad093798f32aebdd300c9fd35033e86c8
+
+### Required fixes
+- [x] scripts/ci-wait.py:134 - Count a gh exit of 124 as the bound only when `--bound` was given (`if self.bound is not None and code == BOUND_REACHED:`), as at the base. Add model states `idle-watch-exits-124` (`[]`, `{"watch": 124}`) and `ci-json-exits-124` (`[ci]`, `{"json": [check("ci", "pass")], "json_code": 124}`), each with these rows:
+  - `idle-watch-exits-124`, `unbounded`: exit 124, stderr `[]`. Fails now: 1 line vs 0.
+  - `idle-watch-exits-124`, `bounded`: exit 124, `^{script}: bound 2s reached; checks still pending$`.
+  - `ci-json-exits-124`, `unbounded`: exit 0, stderr `[]`. Fails now: exit 124 vs 0.
+  - `ci-json-exits-124`, `bounded`: exit 124, `^{script}: bound 2s reached; required checks absent or pending: ci$`.
+  criterion: new: With no --bound, a gh that exits 124 is not the bound, as at the base: a watch exiting 124 with no required names exits 124 with no bound line on stderr, and a --json read exiting 124 that lists every required name passing exits 0; model rows for both pass on the sh and py impls
+- [x] scripts/ci-wait.py:116 - Make the bound outlive a kill of ci-wait.py, as the base's `timeout` did. Either run gh under `timeout <left>`, or keep gh in ci-wait.py's process group (no `start_new_session`; at the bound terminate `proc`, then kill it after 5 s). Add a `HangingGhTest` case:
+  - Popen `ci-wait.py ... --bound 2` (`hang="watch"`) in its own session, wait for the `pids` file, and assert the gh pid is alive.
+  - `os.killpg` the run with SIGTERM.
+  - Assert the gh pid is gone (a zombie counts as gone) within 4 s of the start. It is alive at the current tip.
+  - Register an `addCleanup` that kills the group and the pid, ignoring `ProcessLookupError`.
+  criterion: new: When ci-wait.py's process group is killed while gh hangs under --bound, no gh process is left running past the bound (a test records gh's pid, kills the run's group, and asserts the pid is gone within a small margin of the bound)

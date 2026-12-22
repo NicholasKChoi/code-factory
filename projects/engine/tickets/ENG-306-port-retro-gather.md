@@ -66,3 +66,9 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-12-22 (review, text)
+Source: reports/ENG-306-review-4.md; passed tips: none; bounced tip: cb520952aa60634e8607682f3523d9266b27651c
+
+### Required fixes
+- [ ] agents/retro.md:31 - (text) Replace the sentence with: "Run, in its own Bash call with nothing in front of `python3`, so the base `allow.py` rule matches:"

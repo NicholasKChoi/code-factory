@@ -58,3 +58,9 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-12-22 (review)
+Source: reports/ENG-300-review-4.md; passed tips: none; bounced tip: bb87e5f0a7e9722cae973af254e6e9d52bbb6f27
+
+### Required fixes
+- [ ] tests/acceptance/models/simplify-proof.json:39 - In a new implementer report, add a Mutation checks row per model transition, first cell `model <transition id>`, giving the break and the failing generated test from an actual run. Cover at least `gap-top-relaunch` and `stray-relaunch` (break: `scripts/simplify-proof.py:108` `return 4` -> `return 3`), and `no-arguments`, `no-report`, `empty-report`, `no-members`, `partial-member` (break: `scripts/simplify-proof.py:45` `sys.exit(2)` -> `sys.exit(1)`). No code change expected.

@@ -68,4 +68,62 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q232
+next: Q236
+
+## Q232: ENG-280 follow-ups: 1 items
+kind: decision
+options: A) Keep defects only: file the 1 bug as a standalone ticket | B) Triage each: I pick per entry | C) Drop all: nothing is filed
+recommendation: A: wrong exit code and message on bad input, small fix; standalone bug, Low
+research: reports/backlog-triage-research-6.md
+priority: low
+thread: 1585037336880742522
+
+You decide whether this small defect is worth a ticket; nothing else waits on it.
+Decided so far: The script ports kept every old shell quirk on purpose, and bugs found were sent to the backlog.
+- Defect (recommend standalone bug, Low): the merge script rejects a merge-message trailer containing a line feed but not one containing a carriage return, so that input ends as a "declined, merge-failed" message with exit 3 instead of a plain usage error with exit 2. Harm: a confusing message on bad input only.
+
+### Answer
+
+## Q233: ENG-278 follow-ups: 1 items
+kind: decision
+options: A) Keep defects only: file the 1 bug as a standalone ticket | B) Triage each: I pick per entry | C) Drop all: nothing is filed
+recommendation: A: a crash on bad input, small fix; standalone bug, Low
+research: reports/backlog-triage-research-6.md
+priority: low
+thread: 1585037339405590678
+
+You decide whether this small defect is worth a ticket; nothing else waits on it.
+Decided so far: The script ports kept every old shell quirk on purpose, and bugs found were sent to the backlog.
+- Defect (recommend standalone bug, Low): the stale-body check crashes with exit 1 and a traceback when its repo argument has no slash, instead of a usage error. Harm: only a mistyped call.
+
+### Answer
+
+## Q234: ENG-306 follow-ups: 2 items
+kind: decision
+options: A) Keep defects only: file the drive-cost bug, drop the test-helper note | B) Triage each: I pick per entry | C) Drop all: nothing is filed
+recommendation: A: the drive-cost crash breaks a real action in new projects; standalone bug, Medium. The test-helper note harms nothing
+research: reports/backlog-triage-research-6.md
+priority: low
+thread: 1585037341863710920
+
+You decide which of these 2 entries deserve a ticket; nothing else waits on it.
+- Defect (recommend standalone bug, Medium): the drive-cost script exits 1 ("cannot list reports") for a project with no reports folder, so the first retro gather in a fresh project reports "source cost failed".
+- Nit (recommend drop): the acceptance-test helper that unpacks old shell scripts extracts only the scripts folder, so a ported script whose old shell version needs a sibling folder must override one path. Harm: a note for future porters only.
+
+### Answer
+
+## Q235: Rebase stale M7 PRs #362 #369 #371 #372-#376 onto main
+kind: handoff
+options: A) Done | B) Not now
+recommendation: A: after merging main into each branch
+priority: high
+thread: 1585045751631839283
+
+Seven open M7 PRs are stale against main and cannot merge or pass CI. The factory's base-merge refresh refuses milestone rows (backlog item scripts/refresh.py:55), and no pass rebases them.
+- #362 (ENG-302) and #369 (ENG-281): conflicts with main, merge-failed.
+- #371 (ENG-307): CI acceptance 6 fails, likely stale next.sh refs.
+- #372-#376 (ENG-278, 280, 285, 292, 305): just opened; #372 acceptance 5 fails because its branch lacks the merge-message.py port on main. Expect the same on the rest; #372/#373 also conflict with each other.
+What proceeds without it: gates on other tickets (rework, spec) continue.
+Run in a terminal in the code repo: /code-factory:manage engine babysit <PR> for each, or merge origin/main into each branch and push.
+
+### Answer
