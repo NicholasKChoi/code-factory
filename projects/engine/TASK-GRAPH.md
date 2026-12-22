@@ -9,3 +9,5 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | id | title | milestone | criteria | component | risk | dependsOn | relatesTo | branch | branchTip | status | reworkCount | pr | ticket |
 |----|-------|-----------|----------|-----------|------|-----------|-----------|--------|-----------|--------|-------------|----|--------|
 | ENG-258 | Lower MANAGE_LIMIT to 120000 | M6 | M6.1,M6.5 | | standard | ENG-246,ENG-247,ENG-248,ENG-249,ENG-250,ENG-251,ENG-252,ENG-253,ENG-254,ENG-255,ENG-256,ENG-257 | | | | discarded | | | tickets/ENG-258-lower-manage-limit-to-120000.md |
+| ENG-264 | Model checker: modelcheck.py, fixture impl and old_scripts, CI full history | M7 | M7.6 | scripts | standard | | | | | draft | | | tickets/ENG-264-model-checker.md |
+| ENG-265 | scripts/plugin.py script_cmd and every Python, bot, and hook caller through it | M7 | M7.1,M7.2 | scripts | high | | | | | draft | | | tickets/ENG-265-script-resolver.md |
