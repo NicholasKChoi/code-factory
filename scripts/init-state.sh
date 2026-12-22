@@ -20,7 +20,7 @@ if [[ $dir == "$repo_root"/* ]]; then
   grep -qxF "$entry" "$exclude" 2>/dev/null || printf '%s\n' "$entry" >> "$exclude"
 fi
 if [[ -f "$dir/.git" ]]; then
-  echo "worktree: $dir (run migrate-state.sh to convert it to a clone)"
+  echo "worktree: $dir (run migrate-state.py to convert it to a clone)"
   exit 0
 fi
 if [[ -e "$dir/.git" ]]; then
