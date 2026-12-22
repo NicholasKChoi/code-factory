@@ -3,13 +3,14 @@
   "origin": {"path": "scripts/simplify-proof.sh", "commit": "f04bd5d8268c5ed5bad76cb76831b33077750831"},
   "kind": "one-shot",
   "exits": [0, 2, 3, 4],
-  "initial": ["all-proved", "gap-middle", "gap-top", "bad-commit", "empty-value", "stray"],
+  "initial": ["all-proved", "gap-middle", "gap-top", "bad-commit", "empty-value", "unnamed-no-change", "stray"],
   "states": {
     "all-proved": "a commit proof on a's branch, b no-change naming /simplify, c skill: every trimmed member verified",
     "gap-middle": "skill proofs for a and c, none for b",
     "gap-top": "skill proofs for a and b, none for c",
     "bad-commit": "a's only proof is a commit that is not an ancestor of a; b and c have skill proofs",
     "empty-value": "a's only proof is a skill line with no alphanumeric value; b and c have skill proofs",
+    "unnamed-no-change": "b's only proof is a no-change line that does not name /simplify; a and c have skill proofs",
     "stray": "one skill proof, for the branch `other`, which is no member"
   },
   "inputs": {
@@ -43,6 +44,9 @@
     {"id": "empty-value-first", "from": "empty-value", "input": "first", "to": "=", "exit": 3, "stdout": ["^missing a$", "^rerun a$", "^rebase b$", "^rebase c$", "^verdict relaunch$"], "stderr": []},
     {"id": "empty-value-relaunch", "from": "empty-value", "input": "relaunch", "to": "=", "exit": 4, "stdout": ["^missing a$", "^verdict stop$"], "stderr": []},
     {"id": "empty-value-first-top-skipped", "from": "empty-value", "input": "first-top-skipped", "to": "=", "exit": 3, "stdout": ["^missing a$", "^rerun a$", "^rebase b$", "^rebase c$", "^verdict relaunch$"], "stderr": []},
+    {"id": "unnamed-no-change-first", "from": "unnamed-no-change", "input": "first", "to": "=", "exit": 3, "stdout": ["^missing b$", "^rerun b$", "^rebase c$", "^verdict relaunch$"], "stderr": []},
+    {"id": "unnamed-no-change-relaunch", "from": "unnamed-no-change", "input": "relaunch", "to": "=", "exit": 4, "stdout": ["^missing b$", "^verdict stop$"], "stderr": []},
+    {"id": "unnamed-no-change-first-top-skipped", "from": "unnamed-no-change", "input": "first-top-skipped", "to": "=", "exit": 3, "stdout": ["^missing b$", "^rerun b$", "^rebase c$", "^verdict relaunch$"], "stderr": []},
     {"id": "stray-first", "from": "stray", "input": "first", "to": "=", "exit": 3, "stdout": ["^missing a$", "^missing b$", "^missing c$", "^rerun a$", "^rerun b$", "^rerun c$", "^verdict relaunch$"], "stderr": []},
     {"id": "stray-relaunch", "from": "stray", "input": "relaunch", "to": "=", "exit": 4, "stdout": ["^missing a$", "^missing b$", "^missing c$", "^verdict stop$"], "stderr": []},
     {"id": "stray-first-top-skipped", "from": "stray", "input": "first-top-skipped", "to": "=", "exit": 3, "stdout": ["^missing a$", "^missing b$", "^rerun a$", "^rerun b$", "^rebase c$", "^verdict relaunch$"], "stderr": []},

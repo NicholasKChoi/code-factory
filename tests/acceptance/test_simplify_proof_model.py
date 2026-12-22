@@ -47,6 +47,12 @@ class SimplifyProofModel(ModelCase):
     def is_empty_value(self):
         return self.holds("empty-value")
 
+    def state_unnamed_no_change(self):
+        self.build("unnamed-no-change")
+
+    def is_unnamed_no_change(self):
+        return self.holds("unnamed-no-change")
+
     def state_stray(self):
         self.build("stray")
 
@@ -76,6 +82,9 @@ class SimplifyProofModel(ModelCase):
                            "simplify-proof: b skill Simplified 1 file\nsimplify-proof: c skill Simplified 1 file\n"),
             "empty-value": ("simplify-proof: a skill ...\n"
                             "simplify-proof: b skill Simplified 1 file\nsimplify-proof: c skill Simplified 1 file\n"),
+            "unnamed-no-change": ("simplify-proof: a skill Simplified 2 files\n"
+                                  "simplify-proof: b no-change reviewed the diff\n"
+                                  "simplify-proof: c skill Simplified 1 file\n"),
             "stray": "simplify-proof: other skill Simplified 1 file\n",
         }
         with open(self.report_path(), "w") as f:
