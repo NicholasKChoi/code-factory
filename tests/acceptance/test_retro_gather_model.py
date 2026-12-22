@@ -490,7 +490,7 @@ class RetroGatherModel(ModelCase):
         return self.trigger()
 
     def input_trigger_opening(self):
-        self.milestones(("M1", ["done", "done"]), ("M2", ["open"]))
+        self.milestones(("M1", ["done", "done"]), ("M2", ["open"]), ("M3", ["done"]))
         self.put_graph([("ENG-1", "a", "M1", "integrated")])
         self.retro_at(self.base)
         return self.trigger()
