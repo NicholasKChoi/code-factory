@@ -162,7 +162,7 @@ class BodyTest(PrCase):
         """Runs a copy of pr.sh beside a recording `next.py` stub (no `next.sh`) that exits `code` and prints
         `out`; returns the file the stub appends its argv to, one JSON list per call."""
         scripts = os.path.join(self.s.root, "scripts-copy")
-        os.makedirs(scripts)
+        os.makedirs(scripts, exist_ok=True)
         self.script = shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "pr.sh"), scripts)
         shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "mdtable.py"), scripts)
         record = os.path.join(self.s.root, "counter-calls")
@@ -192,7 +192,6 @@ class BodyTest(PrCase):
                 self.assertEqual((done.returncode, done.stdout.strip()),
                                  (4, f"body #57 failed: boom; unsaved (next.py exit {code})"))
                 self.assertEqual(self.bodies_saved(), [])
-                shutil.rmtree(os.path.join(self.s.root, "scripts-copy"))
 
     def bodies_saved(self):
         return sorted(os.path.join(self.reports, f) for f in os.listdir(self.reports)
