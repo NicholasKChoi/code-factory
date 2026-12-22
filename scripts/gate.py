@@ -31,7 +31,7 @@ member trim, tech-lead on opus). A member that has an update member above it thr
 among the members is a skipped trim whatever batch-risk.py says. Exit 2 from batch.py ends the gate
 with an `issue:`; every candidate stays tested.
 simplified: records each member's tip as branchTip; a report line `simplify-stop: <branch> <reason>`
-stops the gate (needs-you; tasks stay tested; no proof check). Else `simplify-proof.sh first` (or
+stops the gate (needs-you; tasks stay tested; no proof check). Else `simplify-proof.py first` (or
 `relaunch` over the stored range): 0 the suite; 3 an `issue:` and the one relaunch; 4 or other a
 needs-you stop.
 suited (verdict.py suite): PASS goes to the re-check (`environment: mismatch` adds a needs-you line
