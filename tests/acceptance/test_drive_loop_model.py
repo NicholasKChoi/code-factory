@@ -732,7 +732,10 @@ class ModelFileTest(unittest.TestCase):
     def test_the_gh_stub_fails_a_run_that_calls_it(self):
         w = fresh_world(self)
         env = w.env()
-        self.assertEqual(shutil.which("gh", path=env["PATH"]), os.path.join(w.s.root, "bin", "gh"))
+        gh = os.path.join(w.s.root, "bin", "gh")
+        self.assertEqual(shutil.which("gh", path=env["PATH"]), gh)
+        with open(gh) as f:
+            self.assertEqual(f.read(), GH_SHIM)
         self.assertEqual(w.snap()["name"], "")
         w.forget()
         subprocess.run(["gh", "pr", "merge"], env=env, capture_output=True, timeout=TIMEOUT)
