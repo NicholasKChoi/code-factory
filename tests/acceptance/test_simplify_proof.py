@@ -153,7 +153,12 @@ class SimplifyProofTest(ScratchCase):
                 self.assertNotIn("simplify-proof.sh", done.stderr)
 
     def test_usage_errors_print_the_usage_line_naming_the_py(self):
-        for name, args in {"no arguments": (), "empty report": ("first", ""), "no members": ("first", "r.md")}.items():
+        cases = {
+            "no arguments": (),
+            "empty report": ("first", "", "a", self.s.code, "trim"),
+            "no members": ("first", "r.md"),
+        }
+        for name, args in cases.items():
             with self.subTest(name):
                 done = self.s.run(SCRIPT, *args)
                 self.assertEqual(done.returncode, EXIT["error"])
@@ -169,7 +174,6 @@ class HeaderTest(unittest.TestCase):
         with open(os.path.join(PLUGIN_ROOT, SCRIPT)) as f:
             doc = ast.get_docstring(ast.parse(f.read()))
         self.assertEqual(doc, want.replace("simplify-proof.sh", "simplify-proof.py"))
-        self.assertNotIn("simplify-proof.sh", doc)
 
 
 
