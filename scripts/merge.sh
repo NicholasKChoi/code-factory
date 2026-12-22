@@ -36,12 +36,12 @@
 #   no rows), in ascending PR order; automerge.py's docstring states the rule. Reads no gh. Exit 0,
 #   also when none is open.
 #
-# run: prepares the commit message (merge-message.sh prepare), reads the PR's base branch
+# run: prepares the commit message (merge-message.py prepare), reads the PR's base branch
 #   (`gh pr view --json baseRefName`) and REPO.md `baseBranch` (<project-dir>/../../REPO.md, its
 #   column-0 frontmatter line, quotes and a ` #` comment dropped), and goes on only when both are
 #   non-empty and equal; then runs `gh pr ready`, then
 #   `gh pr merge --<method> --match-head-commit <pin>` (with `--admin` when <admin> is true, and
-#   `--subject`/`--body-file` exactly when prepare printed them), then always merge-message.sh clean.
+#   `--subject`/`--body-file` exactly when prepare printed them), then always merge-message.py clean.
 #   Every value reaches gh as one argument, never through a shell string.
 #   <pin>    the head the qualifying evidence judged: 7 to 40 hex digits
 #   <admin>  true or false (REPO.md autoMerge.admin)
@@ -184,7 +184,7 @@ first_line() { sed -n '/./{p;q}' <<< "$1"; }
 
 clean() {
   local out
-  out=$(bash "$here/merge-message.sh" clean "$project" "$pr" 2>&1) || echo "issue: ${out:-merge-message.sh clean failed}"
+  out=$(python3 "$here/merge-message.py" clean "$project" "$pr" 2>&1) || echo "issue: ${out:-merge-message.py clean failed}"
 }
 
 declined() {
@@ -193,10 +193,10 @@ declined() {
   exit 3
 }
 
-prep=$(bash "$here/merge-message.sh" prepare "$repo" "$pr" "$project" "$method" "$trailer" 2>&1)
+prep=$(python3 "$here/merge-message.py" prepare "$repo" "$pr" "$project" "$method" "$trailer" 2>&1)
 code=$?
 if ((code != 0)); then
-  echo "declined #$pr merge-failed: $(first_line "${prep:-merge-message.sh prepare exited $code}")"
+  echo "declined #$pr merge-failed: $(first_line "${prep:-merge-message.py prepare exited $code}")"
   exit 3
 fi
 subject=$(sed -n 's/^subject: //p' <<< "$prep")
