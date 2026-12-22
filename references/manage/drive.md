@@ -82,14 +82,14 @@ run in an interactive session, Handoffs). That gives:
 | `milestone <id>` resuming `checkpoint.json` `milestone` | its recorded stage | runs; `designQuestions: chat` at a stage before `3 tickets`: terminal: **design** |
 | `milestone <id>` covering a `code` criterion of a milestone that already has graph rows | `1 design` or `2 plan` | runs; `designQuestions: chat`: terminal: **design** |
 | `milestone <id>` for a milestone with no graph rows and no `checkpoint.json` record (starting it) | `0 criteria` (`board`) | `questionBoard` true: runs; false: terminal: **new milestone**; `designQuestions: chat`: terminal: **design** |
-| `retro`, from either `next` step 2 `retro` branch (`retro-gather.sh trigger` printed `retro: yes <m> closing` or `retro: yes <m> opening`) | retro (`interactive`) | the open-PR pass (below), then terminal: **milestone close** |
+| `retro`, from either `next` step 2 `retro` branch (`retro-gather.py trigger` printed `retro: yes <m> closing` or `retro: yes <m> opening`) | retro (`interactive`) | the open-PR pass (below), then terminal: **milestone close** |
 | no milestone in `MILESTONES.md` | milestone `project` (`interactive`) | terminal: **no milestone** |
 
 So a drive takes a milestone from its criteria through the gates and stops when it closes: the retro
 stays with the owner, since it changes the engine and the repo profile. `retro` ends only the
 milestone pipeline: gate-eligible standalone, docs, and debug work still runs while a retro is
 pending (`next` picks `run` or `debug` before `retro`), and the next milestone does not start while
-`retro-gather.sh trigger` prints `retro: yes`. With `questionBoard` true and `designQuestions` not
+`retro-gather.py trigger` prints `retro: yes`. With `questionBoard` true and `designQuestions` not
 `chat`, a drive starts the next milestone itself: stage 0 files the criteria confirmation, the pass
 drains, and the owner's answer resumes it at design; with `questionBoard` false it stops before a
 milestone starts. Inside a drive, `milestone` files every question of its stage (Question board),
@@ -145,7 +145,7 @@ milestone token of the trigger's `retro: yes` line. At Final summary step 4, bef
 on its own (Plugin script calls):
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.sh" handoff "$PROJECT_DIR"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.py" handoff "$PROJECT_DIR"
 ```
 
 Its header is the contract: one `handoff: clear <id>` (deleted) or `handoff: keep <id>` line per

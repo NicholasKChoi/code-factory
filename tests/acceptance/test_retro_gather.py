@@ -109,7 +109,7 @@ class RetroCase(ScratchCase):
         os.mkdir(self.d)
         self.plugin = os.path.join(self.s.root, "plugin", "scripts")
         os.makedirs(self.plugin)
-        for name in ("retro-gather.sh", "pr-comments.py", "mdtable.py", "plugin.py"):
+        for name in ("retro-gather.py", "pr-comments.py", "mdtable.py", "plugin.py"):
             shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), self.plugin)
         self.write(os.path.join(self.plugin, "drive-cost.py"), FAKE_COST)
         self.write(os.path.join(self.s.root, "bin", "gh"), FAKE_GH, mode=0o755)
@@ -180,7 +180,7 @@ class RetroCase(ScratchCase):
         for name in ("gh-calls", "cost-argv.json"):
             if os.path.exists(os.path.join(self.d, name)):
                 os.remove(os.path.join(self.d, name))
-        return subprocess.run(["bash", os.path.join(self.plugin, "retro-gather.sh"), *args],
+        return subprocess.run([sys.executable, os.path.join(self.plugin, "retro-gather.py"), *args],
                               cwd=self.s.code, env=self.s.env, capture_output=True, text=True,
                               timeout=TIMEOUT)
 
@@ -526,7 +526,7 @@ class UsageTest(RetroCase):
             with self.subTest(name):
                 p = self.cmd(*args)
                 self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
-                self.assertIn("retro-gather.sh", p.stderr)
+                self.assertIn("retro-gather.py", p.stderr)
                 self.assertEqual(p.stdout, "")
                 self.assertIsNone(self.cost_argv())
 
@@ -536,7 +536,7 @@ class InterruptTest(RetroCase):
         self.write(os.path.join(self.d, "gh-hook.sh"), 'echo $$ > "$RG_TEST_DIR/gh-pid"\nexec sleep 60\n')
         self.write(os.path.join(self.d, "cost-hook.py"), "time.sleep(60)\n")
         bundle = os.path.join(self.s.root, "bundle-term")
-        proc = subprocess.Popen(["bash", os.path.join(self.plugin, "retro-gather.sh"), "gather",
+        proc = subprocess.Popen([sys.executable, os.path.join(self.plugin, "retro-gather.py"), "gather",
                                  self.f, self.s.project, bundle], cwd=self.s.code, env=self.s.env,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                 start_new_session=True)
@@ -558,6 +558,29 @@ class InterruptTest(RetroCase):
         while any(alive(p) for p in pids) and time.time() < deadline:
             time.sleep(0.05)
         self.assertEqual([p for p in pids if alive(p)], [])
+
+
+class RunShapeTest(RetroCase):
+    def test_an_open_stdin_pipe_that_never_ends_does_not_hang_the_run(self):
+        bundle = os.path.join(self.s.root, "bundle-stdin")
+        proc = subprocess.Popen([sys.executable, os.path.join(self.plugin, "retro-gather.py"), "gather",
+                                 self.f, self.s.project, bundle], cwd=self.s.code, env=self.s.env,
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                start_new_session=True)
+        self.addCleanup(lambda: proc.poll() is None and os.killpg(proc.pid, signal.SIGKILL))
+        self.addCleanup(proc.stdin.close)
+        code = proc.wait(timeout=TIMEOUT)
+        out, err = proc.stdout.read(), proc.stderr.read()
+        self.assertEqual(code, 0, err)
+        self.assertIn("source cost ok cost.md\n", out)
+
+    def test_the_working_directory_does_not_change_the_result(self):
+        first, _ = self.ok_gather()
+        bundle = os.path.join(self.s.root, "bundle-elsewhere")
+        elsewhere = subprocess.run([sys.executable, os.path.join(self.plugin, "retro-gather.py"), "gather",
+                                    self.f, self.s.project, bundle], cwd=self.s.root, env=self.s.env,
+                                   capture_output=True, text=True, timeout=TIMEOUT)
+        self.assertEqual((elsewhere.returncode, elsewhere.stdout), (0, first.stdout), elsewhere.stderr)
 
 
 class ReapTest(RetroCase):
@@ -596,7 +619,7 @@ class ReapTest(RetroCase):
     def test_term_kills_no_reaped_collector(self):
         self.write(os.path.join(self.d, "gh-hook.sh"), f"exec sleep {3 * TIMEOUT}\n")
         self.write(os.path.join(self.d, "cost-hook.py"), f"time.sleep({3 * TIMEOUT})\n")
-        proc = subprocess.Popen(["bash", os.path.join(self.plugin, "retro-gather.sh"), "gather",
+        proc = subprocess.Popen([sys.executable, os.path.join(self.plugin, "retro-gather.py"), "gather",
                                  self.f, self.s.project, os.path.join(self.s.root, "bundle-reap")],
                                 cwd=self.s.code, env=self.s.env, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, text=True, start_new_session=True)
@@ -1121,7 +1144,7 @@ class SubcommandUsageTest(RetroCase):
             with self.subTest(args[0], n=len(args)):
                 p = self.cmd(*args)
                 self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
-                self.assertIn("retro-gather.sh", p.stderr)
+                self.assertIn("retro-gather.py", p.stderr)
 
 
 class AllowRuleTest(ScratchCase):
@@ -1129,7 +1152,7 @@ class AllowRuleTest(ScratchCase):
         out = self.s.run("scripts/allow.py", self.s.code, check=True).stdout
         with open(os.path.join(self.s.code, ".claude", "settings.local.json")) as f:
             allow = json.load(f)["permissions"]["allow"]
-        rule = f"Bash(bash {os.path.join(PLUGIN_ROOT, 'scripts')}/retro-gather.sh *)"
+        rule = f"Bash(python3 {os.path.join(PLUGIN_ROOT, 'scripts')}/retro-gather.py *)"
         self.assertIn("  " + rule + "\n", out)
         self.assertIn(rule, allow)
 
