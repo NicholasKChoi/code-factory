@@ -13,7 +13,7 @@ keeps a run log (Run log: `runlog.py open` at its start), runs `checkout.sh clea
 base-behind caller creates task checkouts, and never stops for a question (Question board). It is
 the session's mode until the session ends: the `then:` mode of step 4 runs inside it, in the same run
 log and under the same lock (the acquire only updates the lock's mode name), and the session ends
-once, in the Final summary order (closing board check, `stale-body.sh sweep`, the message from the
+once, in the Final summary order (closing board check, `stale-body.py sweep`, the message from the
 run log, `ended <HH:MM> <terminal condition>` with the condition the `then:` mode or the `wait` or
 `drained` end gives, the state commit and push when `pushState` is true, `lock.sh release`, the
 message). That order replaces the `then:` mode's own close; for `milestone <id>`, whose own close is

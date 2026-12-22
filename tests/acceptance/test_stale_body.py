@@ -166,3 +166,40 @@ class LinesTest(StaleBodyCase):
     def test_usage_errors(self):
         for args in (("resolve", "57", "maybe"), ("unsaved", "x", "1")):
             self.assertEqual(self.sb(*args).returncode, 2, args)
+
+
+class UsageTest(StaleBodyCase):
+    def test_usage_errors_name_the_script_and_touch_nothing(self):
+        self.saved(57, 3)
+        before = os.listdir(self.reports)
+        absent = os.path.join(self.s.root, "absent")
+        rows = [
+            ("no arguments", []),
+            ("unknown subcommand", ["frobnicate"]),
+            ("check without a log", ["check", REPO, self.s.project]),
+            ("check with 100 arguments", self.argv("check", *["57"] * 96)),
+            ("check with a zero PR", self.argv("check", "0")),
+            ("sweep without a log", ["sweep", self.s.project]),
+            ("resolve with a bad reason", self.argv("resolve", "57", "maybe")),
+            ("unsaved with a bad exit", self.argv("unsaved", "57", "x")),
+            ("open with a bad PR", self.argv("open", "x")),
+            ("missing project dir", ["sweep", absent, self.log]),
+            ("empty log path", ["sweep", self.s.project, ""]),
+        ]
+        for name, argv in rows:
+            with self.subTest(name):
+                done = self.s.run("scripts/stale-body.py", *argv)
+                self.assertEqual(done.returncode, 2, done.stdout)
+                self.assertIn("stale-body.py", done.stderr)
+                self.assertEqual(done.stdout, "")
+        self.assertEqual(self.gh_calls(), [])
+        self.assertEqual(sorted(os.listdir(self.reports)), sorted(before))
+
+    def test_check_takes_up_to_99_arguments(self):
+        self.assertEqual(self.sb("check", *["57"] * 95).returncode, 0)
+
+    def test_check_reports_an_unsaved_line_written_with_the_old_next_name(self):
+        with open(self.log, "w") as f:
+            f.write("09:00 needs-you: PR #57 body rewrite unsaved (next.sh exit 1): x\n")
+        done = self.sb("check")
+        self.assertEqual((done.returncode, done.stdout), (3, "open #57 unsaved\n"))

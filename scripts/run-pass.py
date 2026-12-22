@@ -43,7 +43,7 @@ from code-repo.sh) differs from checkpoint.json lastBaseSha; an openPRs entry gh
 not OPEN; a live row `blocked`, `bounced`, `in_progress`, or `needs_spec` while `next.py gaps <id>`
 prints a path; a live row in a status outside draft needs_spec spec_ready ready rework needs_review
 reviewed tested in_review awaiting_merge (`unknown status <id> <status>`); a `rework` row whose
-reworkCount is above reworkCap; checkpoint.json `milestone` set; `stale-body.sh open` prints a line.
+reworkCount is above reworkCap; checkpoint.json `milestone` set; `stale-body.py open` prints a line.
 A failing read is exit 10 naming it. Live = not integrated, superseded, or discarded.
 
 Launches: report path from `next.py report <id> <agent>` right before each launch (a rerun takes the

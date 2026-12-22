@@ -11,7 +11,7 @@ Usage: merge.py qualify <host/owner/repo> <pr> <project-dir> <caller> <log> <gat
 
 qualify: decides whether the PR qualifies (scripts/automerge.py; its docstring states each class).
   <caller>  batch | babysit | open-pr
-  <log>     the current run log; stale-body.sh check appends to it
+  <log>     the current run log; stale-body.py check appends to it
   <gate>    pass | fail: every gate passed and no human-stop or other open needs-you: line is on it
   <checks>  none, or <exit>:<line>: the integer exit and the output line of the ci-wait.sh or
             checks-evidence.sh call that judged the head; <line> holds no line break
@@ -23,12 +23,12 @@ qualify: decides whether the PR qualifies (scripts/automerge.py; its docstring s
      as true, any other value exit 2; true needs <checks> <exit>:<line>, false needs none (exit 2);
   4. checkpoint.json and TASK-GRAPH.md readable (exit 2).
   Then the classes risk, gate, stale-body, stack, no-head, checks-pending, checks-failed, in that
-  order; stale-body.sh check runs only once risk and gate hold. Output and exit:
+  order; stale-body.py check runs only once risk and gate hold. Output and exit:
     qualified #<pr> <pin>                     exit 0; the pin is never empty
     what merge.py decline prints for the first unmet class, its detail, and the recorded head
       (nothing when the repeat rule holds the line back)  exit 3
     (nothing)                                 exit 4: maxMergeRisk empty, nothing qualifies
-  It writes nothing but what stale-body.sh check writes, and never runs gh pr ready or merge.
+  It writes nothing but what stale-body.py check writes, and never runs gh pr ready or merge.
 
 open: prints `open #<pr> needs-you: #<pr> not auto-merged: ...` per PR whose latest decline is open
   (declines.latest is not None and no task row with that pr is integrated: a row of TASK-GRAPH.md,
