@@ -1,0 +1,54 @@
+{
+  "script": "pr-comments",
+  "origin": {"path": "scripts/pr-comments.sh", "commit": "c4a1099df1b306d8d2d0c2dd2762187f0e46f759"},
+  "kind": "one-shot",
+  "exits": [0, 1, 7],
+  "initial": ["gh-ok", "gh-fails-second"],
+  "states": {
+    "gh-ok": "a fake gh on PATH prints each call's arguments on one stdout line and exits 0",
+    "gh-fails-second": "the fake gh's second call prints gh: boom on stderr and exits 7; every other call behaves as in gh-ok"
+  },
+  "inputs": {
+    "no-args": "no arguments",
+    "repo-only": "github.com/owner/name and no PR numbers",
+    "one-pr": "github.com/owner/name 11",
+    "two-prs": "github.com/owner/name 11 12"
+  },
+  "transitions": [
+    {"id": "no-args", "from": "*", "input": "no-args", "to": "=",
+     "exit": 1, "stdout": [], "stderr": ["{script}"]},
+    {"id": "repo-only", "from": "*", "input": "repo-only", "to": "=",
+     "exit": 0, "stdout": [], "stderr": []},
+    {"id": "one-pr", "from": "gh-ok", "input": "one-pr", "to": "=",
+     "exit": 0,
+     "stdout": [
+       "^api --hostname github\\.com --paginate repos/owner/name/pulls/11/comments --jq \\.\\[\\] \\| \\{pr: 11, kind: \"comment\", user: \\.user\\.login, path, line, body, inReplyTo: \\.in_reply_to_id\\}$",
+       "^api --hostname github\\.com --paginate repos/owner/name/pulls/11/reviews --jq \\.\\[\\] \\| select\\(\\.body != \"\"\\) \\| \\{pr: 11, kind: \"review\", user: \\.user\\.login, state, body\\}$",
+       "^api --hostname github\\.com --paginate repos/owner/name/issues/11/comments --jq \\.\\[\\] \\| \\{pr: 11, kind: \"conversation\", user: \\.user\\.login, body\\}$"
+     ],
+     "stderr": []},
+    {"id": "two-prs", "from": "gh-ok", "input": "two-prs", "to": "=",
+     "exit": 0,
+     "stdout": [
+       "^api --hostname github\\.com --paginate repos/owner/name/pulls/11/comments --jq \\.\\[\\] \\| \\{pr: 11, kind: \"comment\", user: \\.user\\.login, path, line, body, inReplyTo: \\.in_reply_to_id\\}$",
+       "^api --hostname github\\.com --paginate repos/owner/name/pulls/11/reviews --jq \\.\\[\\] \\| select\\(\\.body != \"\"\\) \\| \\{pr: 11, kind: \"review\", user: \\.user\\.login, state, body\\}$",
+       "^api --hostname github\\.com --paginate repos/owner/name/issues/11/comments --jq \\.\\[\\] \\| \\{pr: 11, kind: \"conversation\", user: \\.user\\.login, body\\}$",
+       "^api --hostname github\\.com --paginate repos/owner/name/pulls/12/comments --jq \\.\\[\\] \\| \\{pr: 12, kind: \"comment\", user: \\.user\\.login, path, line, body, inReplyTo: \\.in_reply_to_id\\}$",
+       "^api --hostname github\\.com --paginate repos/owner/name/pulls/12/reviews --jq \\.\\[\\] \\| select\\(\\.body != \"\"\\) \\| \\{pr: 12, kind: \"review\", user: \\.user\\.login, state, body\\}$",
+       "^api --hostname github\\.com --paginate repos/owner/name/issues/12/comments --jq \\.\\[\\] \\| \\{pr: 12, kind: \"conversation\", user: \\.user\\.login, body\\}$"
+     ],
+     "stderr": []},
+    {"id": "one-pr-gh-fails", "from": "gh-fails-second", "input": "one-pr", "to": "=",
+     "exit": 7,
+     "stdout": [
+       "^api --hostname github\\.com --paginate repos/owner/name/pulls/11/comments --jq \\.\\[\\] \\| \\{pr: 11, kind: \"comment\", user: \\.user\\.login, path, line, body, inReplyTo: \\.in_reply_to_id\\}$"
+     ],
+     "stderr": ["^gh: boom$"]},
+    {"id": "two-prs-gh-fails", "from": "gh-fails-second", "input": "two-prs", "to": "=",
+     "exit": 7,
+     "stdout": [
+       "^api --hostname github\\.com --paginate repos/owner/name/pulls/11/comments --jq \\.\\[\\] \\| \\{pr: 11, kind: \"comment\", user: \\.user\\.login, path, line, body, inReplyTo: \\.in_reply_to_id\\}$"
+     ],
+     "stderr": ["^gh: boom$"]}
+  ]
+}

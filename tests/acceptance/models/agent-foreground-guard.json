@@ -1,0 +1,44 @@
+{
+  "script": "agent-foreground-guard",
+  "origin": {"path": "scripts/agent-foreground-guard.sh", "commit": "c4a1099df1b306d8d2d0c2dd2762187f0e46f759"},
+  "kind": "one-shot",
+  "exits": [0],
+  "initial": ["hook"],
+  "states": {
+    "hook": "the script has no state: each call reads only its stdin"
+  },
+  "inputs": {
+    "flag-false": "an Agent payload whose run_in_background is the boolean false",
+    "flag-true": "an Agent payload whose run_in_background is true",
+    "flag-absent": "an Agent payload with no run_in_background",
+    "flag-null": "an Agent payload whose run_in_background is null",
+    "flag-string-false": "an Agent payload whose run_in_background is the string \"false\"",
+    "empty-stdin": "empty stdin",
+    "not-json": "stdin that is not JSON",
+    "json-array": "stdin that is a JSON array",
+    "no-tool-input": "a JSON object with no tool_input",
+    "tool-input-not-object": "a JSON object whose tool_input is a string"
+  },
+  "transitions": [
+    {"id": "allow-flag-false", "from": "hook", "input": "flag-false", "to": "=",
+     "exit": 0, "stdout": [], "stderr": []},
+    {"id": "deny-flag-true", "from": "hook", "input": "flag-true", "to": "=",
+     "exit": 0, "stdout": ["^\\{\"hookSpecificOutput\": \\{\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"[^\"]*run_in_background false[^\"]*\"\\}\\}$"], "stderr": []},
+    {"id": "deny-flag-absent", "from": "hook", "input": "flag-absent", "to": "=",
+     "exit": 0, "stdout": ["^\\{\"hookSpecificOutput\": \\{\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"[^\"]*run_in_background false[^\"]*\"\\}\\}$"], "stderr": []},
+    {"id": "deny-flag-null", "from": "hook", "input": "flag-null", "to": "=",
+     "exit": 0, "stdout": ["^\\{\"hookSpecificOutput\": \\{\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"[^\"]*run_in_background false[^\"]*\"\\}\\}$"], "stderr": []},
+    {"id": "deny-flag-string-false", "from": "hook", "input": "flag-string-false", "to": "=",
+     "exit": 0, "stdout": ["^\\{\"hookSpecificOutput\": \\{\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"[^\"]*run_in_background false[^\"]*\"\\}\\}$"], "stderr": []},
+    {"id": "allow-empty-stdin", "from": "hook", "input": "empty-stdin", "to": "=",
+     "exit": 0, "stdout": [], "stderr": []},
+    {"id": "allow-not-json", "from": "hook", "input": "not-json", "to": "=",
+     "exit": 0, "stdout": [], "stderr": []},
+    {"id": "allow-json-array", "from": "hook", "input": "json-array", "to": "=",
+     "exit": 0, "stdout": [], "stderr": []},
+    {"id": "allow-no-tool-input", "from": "hook", "input": "no-tool-input", "to": "=",
+     "exit": 0, "stdout": [], "stderr": []},
+    {"id": "allow-tool-input-not-object", "from": "hook", "input": "tool-input-not-object", "to": "=",
+     "exit": 0, "stdout": [], "stderr": []}
+  ]
+}
