@@ -373,7 +373,7 @@ def rewrite_stale_unit():
 
 
 def launch(boards):
-    """Starts the wrapper in a session of its own; its pid, or None when another bot took the lock."""
+    """Starts the wrapper in a session of its own; its pid, or None when it did not report holding the lock."""
     fd, took = tempfile.mkstemp(prefix="bot.took.", dir=STATE)
     os.close(fd)
     lock = os.open(BOTLOCK, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o666)
