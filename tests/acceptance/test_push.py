@@ -169,7 +169,8 @@ class PushTest(PushCase):
                 if os.path.exists(self.log):
                     os.remove(self.log)
                 self.set_origin(origin)
-                self.push("topic")
+                done = self.push("topic")
+                self.assertEqual(done.returncode, 128, done.stderr)
                 self.assertEqual(len(self.push_calls()), 1)
 
     def test_trailing_slash_is_stripped_before_the_retry(self):
@@ -237,13 +238,14 @@ class PushTest(PushCase):
 
     def test_timeout_that_is_not_a_whole_number_runs_no_git(self):
         self.branch()
+        os.remove(self.log)
         for value in ("0", "-3", "soon", "5\n", "1.5"):
             with self.subTest(value=value):
                 done = self.push("topic", CODE_FACTORY_PUSH_TIMEOUT=value)
                 self.assertEqual(done.returncode, 2, done.stderr)
                 self.assertIn(f"CODE_FACTORY_PUSH_TIMEOUT must be a whole number of seconds, got '{value}'",
                               done.stderr)
-                self.assertEqual(self.push_calls(), [])
+                self.assertFalse(os.path.exists(self.log))
 
     def test_missing_checkout_and_no_arguments_run_no_git(self):
         missing = os.path.join(self.s.root, "nowhere")
@@ -253,7 +255,7 @@ class PushTest(PushCase):
         done = self.s.run(SCRIPT)
         self.assertEqual(done.returncode, 1)
         self.assertIn("usage: push.py <checkout dir>", done.stderr)
-        self.assertEqual(self.push_calls(), [])
+        self.assertFalse(os.path.exists(self.log))
 
     def test_hard_kill_after_timeout_is_status_137_and_retried(self):
         self.branch()
