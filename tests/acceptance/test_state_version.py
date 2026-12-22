@@ -1,12 +1,11 @@
-"""`state-version.sh` marks a migration required only when `required: yes` is in its first five lines."""
+"""`state-version.py` lists the migrations newer than REPO.md's stateVersion and classifies each by its first five lines."""
 import os
 import shutil
 import subprocess
+import sys
 import unittest
 
-from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase, slow_shim
-
-HEAD5 = '[[ $1 == -5 && $# -eq 2 ]]'
+from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase
 
 
 class StateVersionCase(ScratchCase):
@@ -16,26 +15,72 @@ class StateVersionCase(ScratchCase):
         self.migrations = os.path.join(self.plugin, "migrations")
         os.makedirs(os.path.join(self.plugin, "scripts"))
         os.makedirs(self.migrations)
-        shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "state-version.sh"), os.path.join(self.plugin, "scripts"))
+        shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "state-version.py"), os.path.join(self.plugin, "scripts"))
         self.state = os.path.join(self.s.root, "state-dir")
         os.makedirs(self.state)
+        self.repo_md("stateVersion: 0\n")
+
+    def repo_md(self, text):
         with open(os.path.join(self.state, "REPO.md"), "w") as f:
-            f.write("stateVersion: 0\n")
+            f.write(text)
 
     def migration(self, name, text):
         path = os.path.join(self.migrations, name)
-        with open(path, "w") as f:
+        with open(path, "wb" if isinstance(text, bytes) else "w") as f:
             f.write(text)
         return os.path.realpath(path)
 
-    def pending(self, path_env=None):
-        env = dict(self.s.env)
-        if path_env:
-            env["PATH"] = path_env
-        done = subprocess.run(["bash", os.path.join(self.plugin, "scripts", "state-version.sh"), self.state],
-                              env=env, capture_output=True, text=True, timeout=TIMEOUT)
-        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
-        return done.stdout.splitlines()[1:]
+    def call(self, *args):
+        return subprocess.run([sys.executable, os.path.join(self.plugin, "scripts", "state-version.py"), *args],
+                              env=self.s.env, capture_output=True, text=True, timeout=TIMEOUT)
+
+    def run_state(self, code):
+        done = self.call(self.state)
+        self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+        self.assertEqual(done.stderr, "")
+        return done.stdout.splitlines()
+
+    def pending(self):
+        return self.run_state(1)[1:]
+
+
+class OutputTest(StateVersionCase):
+    def test_missing_repo_md_prints_on_stdout_only_and_exits_2(self):
+        os.remove(os.path.join(self.state, "REPO.md"))
+        self.assertEqual(self.run_state(2), [f"no REPO.md in {self.state}"])
+
+    def test_current_state_prints_only_the_version_line_also_when_ahead(self):
+        self.migration("001-a.md", "required: yes\n")
+        self.migration("002-b.md", "x\n")
+        self.repo_md("stateVersion: 2\n")
+        self.assertEqual(self.run_state(0), ["current 2 target 2"])
+        self.repo_md("stateVersion: 9\n")
+        self.assertEqual(self.run_state(0), ["current 9 target 2"])
+
+    def test_behind_lists_only_higher_numbers_in_name_order_with_the_target_the_highest(self):
+        self.migration("003-c.md", "x\n")
+        second = self.migration("002-b.md", "x\n")
+        self.migration("001-a.md", "required: yes\n")
+        self.repo_md("stateVersion: 1\n")
+        top = self.migration("010-z.md", "x\n")
+        self.migration("005-e.md", "x\n")
+        lines = self.run_state(1)
+        self.assertEqual(lines[0], "current 1 target 10")
+        self.assertEqual([line.rsplit(" ", 1)[0] for line in lines[1:]],
+                         [second, os.path.join(self.migrations, "003-c.md"),
+                          os.path.join(self.migrations, "005-e.md"), top])
+
+    def test_the_target_is_the_highest_number_not_the_last_pending_name(self):
+        self.migration("009-a.md", "x\n")
+        self.migration("010-b.md", "x\n")
+        self.repo_md("stateVersion: 9\n")
+        self.assertEqual(self.run_state(1)[0], "current 9 target 10")
+
+    def test_no_argument_exits_1_with_a_message_on_stderr_and_nothing_on_stdout(self):
+        done = self.call()
+        self.assertEqual(done.returncode, 1)
+        self.assertEqual(done.stdout, "")
+        self.assertNotEqual(done.stderr.strip(), "")
 
 
 class KindTest(StateVersionCase):
@@ -47,11 +92,68 @@ class KindTest(StateVersionCase):
         self.assertEqual(self.pending(), [f"{top} required", f"{fifth} required",
                                           f"{sixth} optional", f"{none} optional"])
 
-    def test_a_head_that_keeps_writing_after_the_marker_does_not_hide_it(self):
-        top = self.migration("001-a.md", "required: yes\n\nDo it.\n")
-        other = self.migration("002-b.md", "required: no\n")
-        path = slow_shim(os.path.join(self.s.root, "shim"), "head", HEAD5)
-        self.assertEqual(self.pending(path), [f"{top} required", f"{other} optional"])
+    def test_the_marker_is_a_substring_of_a_longer_line_and_short_files_work(self):
+        inside = self.migration("001-a.md", "not required: yesterday\n")
+        short = self.migration("002-b.md", "required: yes")
+        empty = self.migration("003-c.md", "")
+        self.assertEqual(self.pending(), [f"{inside} required", f"{short} required", f"{empty} optional"])
+
+    def test_a_py_migration_is_classified_from_its_first_five_lines(self):
+        yes = self.migration("001-a.py", "#!/usr/bin/env python3\n# required: yes\nprint(1)\n")
+        no = self.migration("002-b.py", "#!/usr/bin/env python3\n# required: no\nprint(1)\n")
+        self.assertEqual(self.pending(), [f"{yes} required", f"{no} optional"])
+
+    def test_invalid_utf8_does_not_fail_the_run(self):
+        bad = self.migration("001-a.md", b"\xff\xfe required: yes\n\x80\n")
+        late = self.migration("002-b.md", b"x\n\xff\n")
+        self.assertEqual(self.pending(), [f"{bad} required", f"{late} optional"])
+
+
+class VersionTest(StateVersionCase):
+    def test_stateversion_parsing(self):
+        self.migration("007-a.md", "x\n")
+        cases = [
+            ("no line", "name: x\n", 0),
+            ("non-numeric", "stateVersion: abc\n", 0),
+            ("leading zeros are decimal", "stateVersion: 007\n", 7),
+            ("first matching line wins", "stateVersion: 3\nstateVersion: 5\n", 3),
+            ("blanks after the colon", "stateVersion:    \t4\n", 4),
+            ("no space after the colon", "stateVersion:6\n", 6),
+            ("an indented line is not the field", " stateVersion: 6\n", 0),
+        ]
+        for name, text, version in cases:
+            with self.subTest(name):
+                self.repo_md(text)
+                done = self.call(self.state)
+                self.assertEqual(done.stdout.splitlines()[0], f"current {version} target 7")
+
+
+class EntryTest(StateVersionCase):
+    def test_a_symlinked_migration_is_printed_by_its_real_path(self):
+        real = os.path.join(self.s.root, "elsewhere", "real.md")
+        os.makedirs(os.path.dirname(real))
+        with open(real, "w") as f:
+            f.write("required: yes\n")
+        os.symlink(real, os.path.join(self.migrations, "001-link.md"))
+        self.assertEqual(self.pending(), [f"{os.path.realpath(real)} required"])
+
+    def test_a_dangling_symlink_and_names_without_the_number_prefix_are_ignored(self):
+        os.symlink(os.path.join(self.s.root, "nowhere"), os.path.join(self.migrations, "009-dangling.md"))
+        for name in ("README.md", "10-short.md", "0001-long.md", "abc-x.md", "005x.md", "_005-a.md"):
+            self.migration(name, "x\n")
+        kept = self.migration("002-ok.md", "x\n")
+        self.assertEqual(self.run_state(1), ["current 0 target 2", f"{kept} optional"])
+
+    def test_md_sh_and_py_migrations_are_all_listed(self):
+        md = self.migration("001-a.md", "x\n")
+        sh = self.migration("002-b.sh", "x\n")
+        py = self.migration("003-c.py", "x\n")
+        self.assertEqual(self.pending(), [f"{md} optional", f"{sh} optional", f"{py} optional"])
+
+
+class OriginTest(unittest.TestCase):
+    def test_the_old_state_version_sh_is_deleted(self):
+        self.assertFalse(os.path.exists(os.path.join(PLUGIN_ROOT, "scripts", "state-version.sh")))
 
 
 if __name__ == "__main__":

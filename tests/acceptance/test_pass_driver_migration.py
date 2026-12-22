@@ -4,6 +4,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -112,7 +113,7 @@ class PassDriverMigration(unittest.TestCase):
 
     def test_listing_headers_and_template(self):
         self.write([re.sub(r"^stateVersion:\s*\d+", "stateVersion: 11", line) for line in BEFORE])
-        done = subprocess.run(["bash", os.path.join(PLUGIN_ROOT, "scripts", "state-version.sh"), self.state],
+        done = subprocess.run([sys.executable, os.path.join(PLUGIN_ROOT, "scripts", "state-version.py"), self.state],
                               capture_output=True, text=True, timeout=TIMEOUT)
         self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
         self.assertEqual(done.stdout.splitlines()[1:2], ["%s optional" % os.path.realpath(MIGRATION)])

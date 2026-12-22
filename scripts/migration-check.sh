@@ -2,7 +2,7 @@
 # Checks the plugin's migration numbering: unique, numbered from 001 (000 is rejected), contiguous, and the highest equal to the
 # stateVersion in templates/REPO.md. Reads the plugin tree this script lives in; takes no arguments.
 # A migration's number is the leading three digits (base 10) of a migrations/[0-9][0-9][0-9]-* file,
-# whatever its extension, as scripts/state-version.sh reads it.
+# whatever its extension, as scripts/state-version.py reads it.
 # Prints one line per violation naming the files or numbers. Exit 0 when all rules hold, 1 otherwise.
 set -euo pipefail
 root=$(dirname "${BASH_SOURCE[0]}")/..

@@ -4,6 +4,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -97,7 +98,7 @@ class RequiredChecksMigration(unittest.TestCase):
     def test_listed_pending_one_version_below_and_template_at_least_its_number(self):
         number = int(os.path.basename(self.migration)[:3])
         self.write([re.sub(r"^stateVersion:\s*\d+", f"stateVersion: {number - 1}", line) for line in BEFORE])
-        done = subprocess.run(["bash", os.path.join(PLUGIN_ROOT, "scripts", "state-version.sh"), self.state],
+        done = subprocess.run([sys.executable, os.path.join(PLUGIN_ROOT, "scripts", "state-version.py"), self.state],
                               capture_output=True, text=True, timeout=TIMEOUT)
         self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
         self.assertIn("%s optional" % os.path.realpath(self.migration), done.stdout.splitlines())

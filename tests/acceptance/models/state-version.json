@@ -1,0 +1,28 @@
+{
+  "script": "state-version",
+  "origin": {"path": "scripts/state-version.sh", "commit": "c4a1099df1b306d8d2d0c2dd2762187f0e46f759"},
+  "kind": "one-shot",
+  "exits": [0, 1, 2],
+  "initial": ["no-repo-md", "current", "ahead", "behind"],
+  "states": {
+    "no-repo-md": "the state dir holds no REPO.md; the plugin's migrations dir holds 001-first.md, 002-second.md (required: yes on line 1), and 003-third.sh",
+    "current": "REPO.md says stateVersion: 3, the highest migration number, with the same three migrations",
+    "ahead": "REPO.md says stateVersion: 9, above the highest migration number, with the same three migrations",
+    "behind": "REPO.md says stateVersion: 1, so migrations 002 and 003 are pending, with the same three migrations"
+  },
+  "inputs": {
+    "state-dir": "<state dir>"
+  },
+  "transitions": [
+    {"id": "no-repo-md", "from": "no-repo-md", "input": "state-dir", "to": "=", "exit": 2,
+     "stdout": ["^no REPO\\.md in \\S+$"], "stderr": []},
+    {"id": "current", "from": "current", "input": "state-dir", "to": "=", "exit": 0,
+     "stdout": ["^current 3 target 3$"], "stderr": []},
+    {"id": "ahead", "from": "ahead", "input": "state-dir", "to": "=", "exit": 0,
+     "stdout": ["^current 9 target 3$"], "stderr": []},
+    {"id": "behind", "from": "behind", "input": "state-dir", "to": "=", "exit": 1,
+     "stdout": ["^current 1 target 3$",
+                "^\\S+/migrations/002-second\\.md required$",
+                "^\\S+/migrations/003-third\\.sh optional$"], "stderr": []}
+  ]
+}

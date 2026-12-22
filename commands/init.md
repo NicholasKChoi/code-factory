@@ -28,7 +28,7 @@ commit to it; `init-state.sh` adds it to `.git/info/exclude`. It is a standalone
 the code repo's `.git/worktrees/`, which a sandbox may mount read-only.
 
 If `init-state.sh` printed `worktree:`, or `REPO.md` exists and
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/state-version.sh" "$FACTORY_DIR"` exits 1, the state is from an
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/state-version.py" "$FACTORY_DIR"` exits 1, the state is from an
 older version: run `/code-factory:upgrade` instead of re-deriving anything, then go on here only if
 the user wants REPO.md re-derived.
 

@@ -125,7 +125,7 @@ already carry, and that `$B list` does not show open for the same action, is fil
 project), a debug escalation, a cap's retro recommendation, a missing prerequisite, a `normal-shell:`
 or cleanup command, and the rest. Two are filed at once, before the pass stops (Load state): a
 required `/code-factory:upgrade` (naming what stopped the auto-upgrade, Load state Fallback) and a
-failed first `state-version.sh` call (the denied call, Plugin script calls, or the script's message).
+failed first `state-version.py` call (the denied call, Plugin script calls, or the script's message).
 
 The item names the exact command and where to run it (a terminal in the code repo, or a shell
 outside Claude Code), what waits on it, and what proceeds without it; options `A) Done | B) Not now`.

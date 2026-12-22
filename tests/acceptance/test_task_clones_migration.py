@@ -4,6 +4,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -648,12 +649,12 @@ class MigrationFiles(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with open(os.path.join(tmp, "REPO.md"), "w") as f:
                 f.write(template)
-            current = subprocess.run(["bash", os.path.join(SCRIPTS_DIR, "state-version.sh"), tmp],
+            current = subprocess.run([sys.executable, os.path.join(SCRIPTS_DIR, "state-version.py"), tmp],
                                      capture_output=True, text=True)
             self.assertEqual(current.returncode, 0, current.stdout)
             with open(os.path.join(tmp, "REPO.md"), "w") as f:
                 f.write(re.sub(r"(?m)^stateVersion:.*$", "stateVersion: 4", template))
-            behind = subprocess.run(["bash", os.path.join(SCRIPTS_DIR, "state-version.sh"), tmp],
+            behind = subprocess.run([sys.executable, os.path.join(SCRIPTS_DIR, "state-version.py"), tmp],
                                     capture_output=True, text=True)
         self.assertEqual(behind.returncode, 1)
         self.assertTrue(any(l.endswith("/005-task-clones.sh required") for l in behind.stdout.splitlines()),

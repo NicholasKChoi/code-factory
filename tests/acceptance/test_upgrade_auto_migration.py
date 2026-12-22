@@ -2,12 +2,13 @@ import glob
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 
 from fixture import PLUGIN_ROOT, TIMEOUT
 
-STATE_VERSION = os.path.join(PLUGIN_ROOT, "scripts", "state-version.sh")
+STATE_VERSION = os.path.join(PLUGIN_ROOT, "scripts", "state-version.py")
 
 
 class UpgradeAutoMigration(unittest.TestCase):
@@ -23,7 +24,7 @@ class UpgradeAutoMigration(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with open(os.path.join(tmp, "REPO.md"), "w") as f:
                 f.write(re.sub(r"(?m)^stateVersion:.*$", f"stateVersion: {below}", template))
-            done = subprocess.run(["bash", STATE_VERSION, tmp], capture_output=True, text=True,
+            done = subprocess.run([sys.executable, STATE_VERSION, tmp], capture_output=True, text=True,
                                   timeout=TIMEOUT)
         self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
         self.assertIn(f"{os.path.realpath(self.migration)} optional", done.stdout.splitlines())

@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Compares a state dir's REPO.md stateVersion with the plugin's migrations.
+Usage: state-version.py <state-dir>
+Prints `current <n> target <m>`, then one line per pending migration: `<file> required|optional`.
+A REPO.md without stateVersion is version 0. Exit 0 when current, 1 when behind, 2 when REPO.md is missing.
+"""
+import os
+import re
+import sys
+
+VERSION = re.compile(r"stateVersion:[ \t\v\f\r]*([0-9]+)", re.ASCII)
+MIGRATION = re.compile(r"[0-9]{3}-", re.ASCII)
+
+
+def current_version(repo_md):
+    with open(repo_md, "rb") as f:
+        text = f.read().decode("utf-8", "replace")
+    for line in text.split("\n"):
+        match = VERSION.match(line)
+        if match:
+            return int(match.group(1))
+    return 0
+
+
+def kind(path):
+    try:
+        with open(path, "rb") as f:
+            head = f.read().split(b"\n")[:5]
+    except OSError:
+        return "optional"
+    text = b"\n".join(head).decode("utf-8", "replace")
+    return "required" if "required: yes" in text else "optional"
+
+
+def main(argv):
+    if len(argv) < 2:
+        print("state-version.py: usage: state-version.py <state-dir>", file=sys.stderr)
+        return 1
+    state = argv[1]
+    repo_md = os.path.join(state, "REPO.md")
+    if not os.path.isfile(repo_md):
+        print(f"no REPO.md in {state}")
+        return 2
+    current = current_version(repo_md)
+    migrations = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "migrations")
+    target = 0
+    pending = []
+    names = sorted(os.listdir(migrations)) if os.path.isdir(migrations) else []
+    for name in names:
+        path = os.path.join(migrations, name)
+        if not MIGRATION.match(name) or not os.path.exists(path):
+            continue
+        number = int(name[:3])
+        target = max(target, number)
+        if number > current:
+            pending.append(f"{os.path.realpath(path)} {kind(path)}")
+    print(f"current {current} target {target}")
+    for line in pending:
+        print(line)
+    return 0 if current >= target else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

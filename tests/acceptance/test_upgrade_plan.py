@@ -4,13 +4,14 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import unittest
 
 from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase, slow_shim
 
 ALICE = {"CLAUDE_CODE_SESSION_ID": "alice"}
 BOB = {"CLAUDE_CODE_SESSION_ID": "bob"}
-COPIED = ("upgrade-plan.sh", "state-version.sh", "lock.sh", "code-repo.sh")
+COPIED = ("upgrade-plan.sh", "state-version.py", "lock.sh", "code-repo.sh")
 SAFE = "required: no\n\nDo it.\n"
 
 
@@ -40,7 +41,8 @@ class UpgradePlanCase(ScratchCase):
         return os.path.realpath(path)
 
     def run_script(self, name, *args):
-        return subprocess.run(["bash", os.path.join(self.scripts, name), *args], cwd=self.s.code,
+        interpreter = sys.executable if name.endswith(".py") else "bash"
+        return subprocess.run([interpreter, os.path.join(self.scripts, name), *args], cwd=self.s.code,
                               env=self.s.env, capture_output=True, text=True, timeout=TIMEOUT)
 
     def plan(self, *args):
@@ -93,7 +95,7 @@ class UpgradePlanRuleTest(UpgradePlanCase):
     def test_output_is_only_migration_lines_and_exit_0_while_state_version_exits_1(self):
         first = self.migration("001-a.md", "required: yes\nunattended: yes\n")
         second = self.migration("002-b.md")
-        behind = self.run_script("state-version.sh", self.s.factory)
+        behind = self.run_script("state-version.py", self.s.factory)
         self.assertEqual(behind.returncode, 1, behind.stdout + behind.stderr)
         self.assertIn("current 0 target 2", behind.stdout)
         done = self.plan()
@@ -107,7 +109,7 @@ class UpgradePlanRuleTest(UpgradePlanCase):
             text = f.read()
         with open(repo_md, "w") as f:
             f.write(text.replace("stateVersion: 0", "stateVersion: 1"))
-        self.assertEqual(self.run_script("state-version.sh", self.s.factory).returncode, 0)
+        self.assertEqual(self.run_script("state-version.py", self.s.factory).returncode, 0)
         done = self.plan()
         self.assertEqual((done.returncode, done.stdout), (0, ""), done.stderr)
 
@@ -169,6 +171,15 @@ class UpgradePlanErrorTest(UpgradePlanCase):
                 self.assertTrue(done.stderr.strip())
                 self.assertNotIn(pending, done.stdout)
 
+    def test_a_failing_state_version_is_exit_2_naming_the_script_and_its_code(self):
+        self.migration("001-a.md")
+        with open(os.path.join(self.scripts, "state-version.py"), "w") as f:
+            f.write("import sys\nprint('boom')\nsys.exit(7)\n")
+        done = self.plan()
+        self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+        self.assertIn("state-version.py exited 7: boom", done.stderr)
+        self.assertEqual(done.stdout, "")
+
     def test_failed_lock_status_is_an_error_not_a_clear_guard(self):
         pending = self.migration("001-a.md")
         self.assertEqual(self.plan().returncode, 0)
@@ -184,7 +195,7 @@ class UpgradePlanAllowTest(ScratchCase):
     def test_plain_allow_adds_rules_for_the_auto_upgrade_scripts(self):
         settings = os.path.join(self.s.code, ".claude", "settings.local.json")
         scripts = os.path.join(os.path.realpath(PLUGIN_ROOT), "scripts")
-        rules = [f"Bash(bash {scripts}/upgrade-plan.sh *)", f"Bash(bash {scripts}/state-version.sh *)"]
+        rules = [f"Bash(bash {scripts}/upgrade-plan.sh *)", f"Bash(python3 {scripts}/state-version.py *)"]
         out = self.s.run("scripts/allow.py", self.s.code, check=True).stdout
         with open(settings) as f:
             allow = json.load(f)["permissions"]["allow"]

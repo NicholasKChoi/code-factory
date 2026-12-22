@@ -80,7 +80,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/locate.sh"
 values in every later call. Then call, on its own:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/state-version.sh" "$FACTORY_DIR"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/state-version.py" "$FACTORY_DIR"
 ```
 
 When that first call is denied or exits other than 0 or 1, the state version is unknown and the pass
@@ -98,7 +98,7 @@ For a denied call or another nonzero exit, under `claude -p`, end with
 (Mode: `drive`, Handoffs), or, when false, putting it in the final output. In an interactive session,
 tell the user the item and stop.
 
-When `state-version.sh` exits 1, the state is older than the plugin. `status` only reports it. In
+When `state-version.py` exits 1, the state is older than the plugin. `status` only reports it. In
 every other mode, when `REPO.md` `upgrade.auto` is true and `$PROJECT_DIR` exists, run the
 auto-upgrade below first; otherwise, or when it leaves migrations pending, follow the fallback.
 
@@ -116,11 +116,11 @@ auto-upgrade below first; otherwise, or when it leaves migrations pending, follo
    `normal-shell:`, any other nonzero exit, or a denied call stops the auto-upgrade at that migration;
    later ones do not run.
 4. When at least one migration applied, commit the state as `upgrade.md` step 3 says, naming the
-   version `state-version.sh` reports as `current` after the run, never one taken from the plan, and
+   version `state-version.py` reports as `current` after the run, never one taken from the plan, and
    push when `pushState` is true. Log `upgrade: <migration file> applied` per migration (in the run
    log once the mode opens it) and list them in the final summary; every `cleanup:` line a migration
    printed goes under Needs you (Mode: `drive`, Handoffs, in a drive pass).
-5. Re-run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/state-version.sh" "$FACTORY_DIR"`, after any outcome of
+5. Re-run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/state-version.py" "$FACTORY_DIR"`, after any outcome of
    steps 2 to 4. Exit 0: go on with the mode in this pass. Exit 1: the
    fallback decides from the `required|optional` kinds this re-run prints, never from the plan's
    lines. A denied re-run counts as a `required` migration left.
@@ -128,7 +128,7 @@ auto-upgrade below first; otherwise, or when it leaves migrations pending, follo
 `design-ahead` never auto-upgrades (it takes no manager lock); it goes straight to the fallback.
 
 **Fallback** (migrations left after the auto-upgrade, or `upgrade.auto` false or missing), for what
-`state-version.sh` last reported pending. With a `required` migration left, do nothing else: tell the
+`state-version.py` last reported pending. With a `required` migration left, do nothing else: tell the
 user to run `/code-factory:upgrade` and stop (under `claude -p`, file it as a handoff item when
 `questionBoard` is true (Mode: `drive`, Handoffs), then end with `blocked: state upgrade required`). A
 pass that holds the lock runs `lock.sh release` before it ends, since `upgrade.md` step 1
@@ -137,12 +137,12 @@ only `optional` ones left, go on, and put "run `/code-factory:upgrade`" under Ne
 summary. The item names what stopped the auto-upgrade: the migration left (for an exit 3, with each
 printed `normal-shell:` command), a denied migration's file (to run with `/code-factory:upgrade`
 from a normal shell), the repo guard's holders (project, mode,
-phase), or the script's error message. A denied `upgrade-plan.sh` or `state-version.sh` call, Load
+phase), or the script's error message. A denied `upgrade-plan.sh` or `state-version.py` call, Load
 state's first one included, follows Plugin script calls, Denied call.
 
 ### New project
 
-With `$FACTORY_DIR/REPO.md` missing (Load state's `state-version.sh` exit 2), every mode but `status`
+With `$FACTORY_DIR/REPO.md` missing (Load state's `state-version.py` exit 2), every mode but `status`
 tells the user to run `/code-factory:init` and stops.
 Under `claude -p`, end with `blocked: new project needs an interactive session`. Otherwise, when
 `$PROJECT_DIR` does not exist, ignore any mode word, and run the milestone pipeline's stage
