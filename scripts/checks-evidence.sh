@@ -4,7 +4,7 @@
 # Usage: checks-evidence.sh <host/owner/repo> <pr> <recorded-head> <project-dir> [bound-seconds]
 #   <recorded-head>  checkpoint.json openPRs.<pr>.headSha; "" when none is recorded
 #   <project-dir>    holds the run logs, reports/run-*.md; its grandparent is the factory dir whose
-#                    REPO.md autoMerge.requiredChecks required-checks.sh reads, before any gh call
+#                    REPO.md autoMerge.requiredChecks required-checks.py reads, before any gh call
 #   [bound-seconds]  how long the CI watch may run, default 300; ci-wait.sh polls every 30 seconds
 # The current head is the PR's headRefOid from GitHub, never the recorded head. With requiredChecks
 # empty, a run-log line `#<pr> babysit: GREEN at <current head>` counts only when the current head
@@ -14,7 +14,7 @@
 # Exit 0: qualified, by a logged GREEN at the current head or a ci-wait.sh pass in this call.
 # Exit 1: gh pr view failed or returned no head (nothing else ran), or ci-wait.sh exited 1.
 # Exit 2: usage error; no gh call.
-# Exit 5: autoMerge.requiredChecks could not be read (required-checks.sh's stderr says why); no gh
+# Exit 5: autoMerge.requiredChecks could not be read (required-checks.py's stderr says why); no gh
 #   call, and the line does not read as qualified.
 # Exit 124: checks still pending at the bound, or a required check still absent or pending (the
 #   line names each).
@@ -35,7 +35,7 @@ repo=$1 pr=$2 recorded=$3 project=$4 bound=${5:-300}
 scripts=$(dirname "${BASH_SOURCE[0]}")
 factory=$(dirname "$(dirname "$project")")
 
-if ! required=$(bash "$scripts/required-checks.sh" "$factory"); then
+if ! required=$(python3 "$scripts/required-checks.py" "$factory"); then
   echo "#$pr: checks not judged (autoMerge.requiredChecks in $factory/REPO.md is unreadable)"
   exit "$CONFIG"
 fi

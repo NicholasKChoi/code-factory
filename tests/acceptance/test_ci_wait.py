@@ -1,10 +1,11 @@
 """`ci-wait.sh` waits on a PR's checks, and with autoMerge.requiredChecks set, on each required name."""
 import json
 import os
+import shutil
 import time
 import unittest
 
-from fixture import ScratchCase
+from fixture import PLUGIN_ROOT, ScratchCase
 
 REPO = "github.com/owner/repo"
 CONFIG = 5
@@ -28,6 +29,16 @@ if sys.argv[1:3] == ["pr", "checks"]:
         sys.exit(cfg.get("json_code", 0))
 sys.exit(99)
 '''.replace("NO_CHECKS", repr(NO_CHECKS))
+
+
+STUB_REQUIRED = """import os, sys
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "args"), "a") as f:
+    f.write(repr(sys.argv[1:]) + "\\n")
+code = int(os.environ["STUB_CODE"])
+if code:
+    sys.exit(code)
+print("ci")
+"""
 
 
 def check(name, bucket, workflow=""):
@@ -137,6 +148,44 @@ class RequiredNamesTest(CiWaitCase):
         done = self.bounded()
         self.assertEqual(done.returncode, CONFIG, done.stderr)
         self.assertIn("autoMerge.requiredChecks", done.stderr)
+        self.assertEqual(self.calls(), [])
+
+
+class RequiredChecksCallTest(CiWaitCase):
+    def scripts_dir(self):
+        """A scripts dir holding ci-wait.sh and a stub required-checks.py."""
+        d = os.path.join(self.s.root, "scripts-copy")
+        os.makedirs(d)
+        shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "ci-wait.sh"), d)
+        with open(os.path.join(d, "required-checks.py"), "w") as f:
+            f.write(STUB_REQUIRED)
+        return d
+
+    def run_copy(self, d, code):
+        return self.s.run(os.path.join(d, "ci-wait.sh"), REPO, "12", "1", "--factory", self.s.factory,
+                          "--bound", "2", env={"GH_STUB_DIR": self.stub_dir, "STUB_CODE": str(code)})
+
+    def stub_calls(self, d):
+        path = os.path.join(d, "args")
+        if not os.path.exists(path):
+            return []
+        with open(path) as f:
+            return f.read().splitlines()
+
+    def test_the_names_come_from_one_call_of_the_py_with_the_factory_dir(self):
+        d = self.scripts_dir()
+        self.gh(json=[check("vercel", "pass")])
+        done = self.run_copy(d, 0)
+        self.assertEqual(done.returncode, 124, done.stderr)
+        self.assertIn("required checks absent or pending: ci", done.stderr)
+        self.assertEqual(self.stub_calls(d), [repr([self.s.factory])])
+
+    def test_exit_5_of_the_py_exits_5_before_any_gh_call(self):
+        d = self.scripts_dir()
+        self.gh(json=[check("ci", "pass")])
+        done = self.run_copy(d, CONFIG)
+        self.assertEqual(done.returncode, CONFIG, done.stderr)
+        self.assertEqual(self.stub_calls(d), [repr([self.s.factory])])
         self.assertEqual(self.calls(), [])
 
 

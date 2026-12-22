@@ -3,7 +3,7 @@
 # Usage: ci-wait.sh <host/owner/repo> <pr> [interval-seconds] --factory <factory-dir> [--bound <seconds>]
 #   [interval-seconds]  poll interval, default 60
 #   --factory           the state dir whose REPO.md autoMerge.requiredChecks names the checks that must
-#                       be present (read by required-checks.sh); required
+#                       be present (read by required-checks.py); required
 #   --bound             end the whole run after this many seconds; without it there is no ceiling
 # The options come after the positionals, in either order; the first argument starting with `--` ends
 # the positionals.
@@ -17,7 +17,7 @@
 # Exit 1: a required check failed, was cancelled or skipped, or its --json read failed (stderr names it);
 #   the watch's own exit 1 (a check failed) also passes through as 1.
 # Exit 2: usage error; no gh call.
-# Exit 5: required-checks.sh could not read autoMerge.requiredChecks (its stderr says why); no gh call.
+# Exit 5: required-checks.py could not read autoMerge.requiredChecks (its stderr says why); no gh call.
 # Exit 124: --bound reached; stderr names each required name still absent or pending.
 # Any other non-zero: the watch's exit (a check failed, there are no checks, or gh errored); the
 # manager launches the babysitter to classify it.
@@ -51,7 +51,7 @@ done
 [[ $interval =~ ^[1-9][0-9]*$ ]] || usage
 [[ -z $bound || $bound =~ ^[1-9][0-9]*$ ]] || usage
 
-if ! listed=$(bash "$(dirname "${BASH_SOURCE[0]}")/required-checks.sh" "$factory"); then
+if ! listed=$(python3 "$(dirname "${BASH_SOURCE[0]}")/required-checks.py" "$factory"); then
   exit "$CONFIG"
 fi
 names=()
