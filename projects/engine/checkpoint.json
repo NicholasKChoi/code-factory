@@ -4,12 +4,5 @@
     "lastRun": "2026-12-17",
     "sha": "de77a25c2231571884ba7ea63950882d9954e01a"
   },
-  "lastBaseSha": "7ee08c42d0f692bc7a779eadc1d68a7c6ed160c3",
-  "milestone": {
-    "id": "M7",
-    "step": "4 questions",
-    "waiting": [
-      "Q224"
-    ]
-  }
+  "lastBaseSha": "7ee08c42d0f692bc7a779eadc1d68a7c6ed160c3"
 }
