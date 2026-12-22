@@ -241,6 +241,25 @@ class NotWritable(MigrationCase):
         self.assertEqual((done.returncode, done.stdout), (3, w.line("--user") + "\n"))
         self.assertEqual((slurp(w.repo_file), slurp(w.user_file)), before)
 
+    @unittest.skipIf(IS_ROOT, "root ignores permission bits")
+    def test_a_read_only_file_in_a_writable_directory_exits_3_without_writing(self):
+        w = self.world()
+        write_json(w.repo_file, {"permissions": {"allow": [w.rule("bash", "lock.sh")]}})
+        before = slurp(w.repo_file)
+        self.make_read_only(w.repo_file)
+        done = w.migrate()
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (3, w.line() + "\n", ""))
+        self.assertEqual(slurp(w.repo_file), before)
+
+    @unittest.skipIf(IS_ROOT, "root ignores permission bits")
+    def test_a_read_only_directory_without_the_file_exits_3_before_allow_runs(self):
+        w = self.world()
+        os.makedirs(os.path.dirname(w.repo_file))
+        self.make_read_only(os.path.dirname(w.repo_file))
+        done = w.migrate()
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (3, w.line() + "\n", ""))
+        self.assertFalse(os.path.exists(w.repo_file))
+
     def test_a_write_that_fails_past_the_check_exits_3_and_the_rerun_converges(self):
         w = self.world()
         write_json(w.repo_file, {"permissions": {"allow": [w.rule("bash", "lock.sh")]}})
