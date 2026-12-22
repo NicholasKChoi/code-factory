@@ -12,12 +12,16 @@ CONFIG = 5
 NO_CHECKS = "no checks reported on the 'eng-1' branch"
 
 GH_STUB = r'''#!/usr/bin/env python3
-import json, os, sys
+import json, os, sys, time
 d = os.environ["GH_STUB_DIR"]
 with open(os.path.join(d, "calls"), "a") as f:
     f.write(" ".join(sys.argv[1:]) + "\n")
 cfg = json.load(open(os.path.join(d, "gh.json")))
 if sys.argv[1:3] == ["pr", "checks"]:
+    if cfg.get("hang") == ("watch" if "--watch" in sys.argv else "json"):
+        with open(os.path.join(d, "pids"), "a") as f:
+            f.write(str(os.getpid()) + "\n")
+        time.sleep(600)
     if "--watch" in sys.argv:
         sys.stderr.write(cfg.get("watch_err", ""))
         sys.exit(cfg.get("watch", 0))
