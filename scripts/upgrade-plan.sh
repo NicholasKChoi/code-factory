@@ -8,11 +8,11 @@
 # one is printed as `stop <file>` and nothing after it is. A missing `unattended:` line counts as yes.
 # The `current`/`target` line is not printed.
 # Repo guard, checked before any migration is listed: a live lock (lock.sh status) whose `repo` equals
-# <PROJECT_DIR>'s code repo (code-repo.sh, as lock.sh acquire resolves it) and whose `project` is not
+# <PROJECT_DIR>'s code repo (code-repo.py, as lock.sh acquire resolves it) and whose `project` is not
 # <PROJECT_DIR>'s realpath, or that is a design-lane lock (`"lane"` set; lock.sh --lane) of any
 # project, <PROJECT_DIR>'s included, since a design-ahead session writes state too. Each such holder is printed as `held <project> mode <mode> phase <phase>`.
 # Exit 0: the plan (nothing printed when nothing is pending; the guard is then not checked).
-# Exit 2: usage error, no REPO.md in <FACTORY_DIR>, or a failed state-version.py, code-repo.sh, or
+# Exit 2: usage error, no REPO.md in <FACTORY_DIR>, or a failed state-version.py, code-repo.py, or
 #         lock.sh status; a message on stderr and no migration listed.
 # Exit 4: the repo guard tripped; the holders are printed and no migration is listed.
 set -euo pipefail
@@ -32,7 +32,7 @@ case $code in
   *) echo "upgrade-plan.sh: state-version.py exited $code: $versions" >&2; exit 2 ;;
 esac
 
-if ! repo=$(bash "$scripts/code-repo.sh" "$project"); then
+if ! repo=$(python3 "$scripts/code-repo.py" "$project"); then
   echo "upgrade-plan.sh: cannot resolve the code repo of $project" >&2
   exit 2
 fi

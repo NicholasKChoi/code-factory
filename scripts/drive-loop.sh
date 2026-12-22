@@ -80,7 +80,7 @@
 # Plugin check: the loop checks that every plugin script it calls exists, its own file included (the
 # literal-path files in plugin_files, and lock and the three guards, either form, in plugin_resolved),
 # always under the plugin root's absolute path. Each lock call resolves lock.py or lock.sh at that call.
-# At start, before code-repo.sh and any lock, a missing script stops the loop: it writes a log
+# At start, before code-repo.py and any lock, a missing script stops the loop: it writes a log
 # holding `stopped: the plugin install is incomplete: <name> is missing from <dir>`, `total cost: 0`,
 # and `ended`, prints the log path, prints one stderr line naming the script, and exits 1, with no lock
 # taken, no session, and no drive request. After the locks, the debounce, and the log (before the
@@ -153,7 +153,7 @@ plugin_root=$(realpath "$(dirname "${BASH_SOURCE[0]}")/..")
 
 # The scripts this loop calls by literal path, and those it reaches through plugin.py's script_cmd
 # (either form serves). A port that changes a call line edits these lists with it.
-plugin_files=(drive-loop.sh code-repo.sh next.py discovery.sh usage-cap.py run-pass.py plugin.py)
+plugin_files=(drive-loop.sh code-repo.py next.py discovery.sh usage-cap.py run-pass.py plugin.py)
 guards=(agent-cap-guard agent-foreground-guard agent-phase)   # in hook order
 plugin_resolved=(lock "${guards[@]}")
 
@@ -211,7 +211,7 @@ if missing=$(plugin_missing); then
   exit 1
 fi
 
-repo=$(bash "$plugin_root/scripts/code-repo.sh" "$project")
+repo=$(python3 "$plugin_root/scripts/code-repo.py" "$project")
 model=${CODE_FACTORY_DRIVE_MODEL:-sonnet}
 max=${CODE_FACTORY_DRIVE_MAX:-20}
 retry_wait=${CODE_FACTORY_DRIVE_RETRY_WAIT:-60}

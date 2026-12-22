@@ -184,7 +184,7 @@ fi
 
 repo=""
 if [[ $cmd == acquire && -n ${1:-} ]]; then
-  repo=$(bash "$(dirname "${BASH_SOURCE[0]}")/code-repo.sh" "$1")
+  repo=$(python3 "$(dirname "${BASH_SOURCE[0]}")/code-repo.py" "$1")
 fi
 
 exec 8> "$state/manager.mutex"   # serializes check-then-write across callers

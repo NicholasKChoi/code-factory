@@ -297,7 +297,7 @@ of the self-check are met. In Re-spec mode, when a finding names one site of a p
 pattern and fold in every site, not only the named one.
 
 Last, in both modes, run
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.sh" "$PROJECT_DIR"`, then, with the path it printed as `<code repo path>`, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py" --graph "$PROJECT_DIR/TASK-GRAPH.md" --spec <code repo path> origin/<baseBranch> <ticket file>`, each as its own call
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.py" "$PROJECT_DIR"`, then, with the path it printed as `<code repo path>`, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py" --graph "$PROJECT_DIR/TASK-GRAPH.md" --spec <code repo path> origin/<baseBranch> <ticket file>`, each as its own call
 (`<baseBranch>` from REPO.md) and fix every error it prints before you report. It checks the
 template's header fields, section order, history headings and numbering, tags, On merge, Open
 questions, and the `Invariants` field against INVARIANTS.md (it must name every entry whose `Paths:`

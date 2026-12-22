@@ -1993,7 +1993,7 @@ exec "$REAL_SLEEP" "$@"
 DEBOUNCE = "0.05"
 
 # The scripts the loop calls by literal path, and those it resolves (either form serves).
-LITERAL = ["drive-loop.sh", "code-repo.sh", "next.py", "discovery.sh", "usage-cap.py", "run-pass.py", "plugin.py"]
+LITERAL = ["drive-loop.sh", "code-repo.py", "next.py", "discovery.sh", "usage-cap.py", "run-pass.py", "plugin.py"]
 GUARDS = ["agent-cap-guard", "agent-foreground-guard", "agent-phase"]
 RESOLVED = ["lock", *GUARDS]
 ANSWERED = "\n\nnext: Q2\n\n## Q1: q\nkind: decision\nanswered: 2026-11-18T00:00Z test\n\n### Answer\nyes\n"
@@ -2046,7 +2046,7 @@ class PluginUpdateTest(unittest.TestCase):
             os.chmod(shim, 0o755)
         hidden = os.path.join(s.root, "hidden")
         os.mkdir(hidden)
-        for name in ("lock.sh", "code-repo.sh"):
+        for name in ("lock.sh", "code-repo.py"):
             shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), hidden)
         self.env = {
             **DeferredDriveTest.env(s),

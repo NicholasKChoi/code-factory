@@ -22,7 +22,7 @@ set -euo pipefail
 
 cmd=${1:?usage: discovery.sh due|record|base|uncovered <state dir> ...}
 dir=${2:?usage: discovery.sh due|record|base|uncovered <state dir> ...}
-repo=$(bash "$(dirname "${BASH_SOURCE[0]}")/code-repo.sh" "$dir")
+repo=$(python3 "$(dirname "${BASH_SOURCE[0]}")/code-repo.py" "$dir")
 base=$(sed -n 's/^baseBranch:[[:space:]]*\([^[:space:]#]*\).*/\1/p' "$dir/REPO.md" | head -1)
 base=${base:-main}
 if [[ $cmd == due ]]; then git -C "$repo" fetch --no-auto-maintenance -q origin "$base" 2>/dev/null || true; fi

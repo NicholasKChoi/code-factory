@@ -39,7 +39,7 @@ Prescan (after `checkout.sh clean`, before any change; the first that holds is e
 <condition>`, nothing written): reports/driver-handoff.md exists; QUESTIONS.md has an `answered` item
 (`board.py list`); FACTORY_DIR/BACKLOG.md has a `- ` line whose first known tag is not `(milestone)`
 or that has none; origin/<baseBranch> (after `git fetch --no-auto-maintenance origin` in the code repo
-from code-repo.sh) differs from checkpoint.json lastBaseSha; an openPRs entry gh reports not a draft or
+from code-repo.py) differs from checkpoint.json lastBaseSha; an openPRs entry gh reports not a draft or
 not OPEN; a live row `blocked`, `bounced`, `in_progress`, or `needs_spec` while `next.py gaps <id>`
 prints a path; a live row in a status outside draft needs_spec spec_ready ready rework needs_review
 reviewed tested in_review awaiting_merge (`unknown status <id> <status>`); a `rework` row whose
@@ -167,7 +167,7 @@ RETIRED = ("integrated", "superseded", "discarded")
 CI_WAIT_CONFIG = 5  # ci-wait.sh: autoMerge.requiredChecks unreadable
 # Callees whose failure text names the .py. Not derived from the file script_cmd resolves: an unported
 # callee keeps its .sh name even while a stub .py runs.
-PORTED = ("graph",)
+PORTED = ("graph", "code-repo")
 LIMIT = re.compile(r"hit your [^\"]*limit", re.I)
 LIMIT_RESET = re.compile(r"resets [^\"(\\]*", re.I)
 PRE_APPROVED = "Pre-approved. Do not plan or ask; do the work and report."

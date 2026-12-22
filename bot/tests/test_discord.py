@@ -45,12 +45,12 @@ CHANNEL, OWNER, ME = 500, "42", 7
 
 def scripts_dir(parent, drive_loop):
     """A scripts dir for run.SCRIPTS_DIR: a drive-loop.sh stub with the given body beside copies of the
-    real lock.sh and the code-repo.sh it calls."""
+    real lock.sh and the code-repo.py it calls."""
     scripts = os.path.join(parent, "scripts")
     os.makedirs(scripts)
     with open(os.path.join(scripts, "drive-loop.sh"), "w") as f:
         f.write(drive_loop)
-    for name in ("lock.sh", "code-repo.sh"):
+    for name in ("lock.sh", "code-repo.py"):
         shutil.copy(os.path.join(os.path.dirname(LOCK_SH), name), scripts)
     return scripts
 

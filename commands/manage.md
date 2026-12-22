@@ -432,7 +432,7 @@ repeats the check.
 
 **Spec check**: spec-gate runs on `standard` and `high` tickets. A `low` ticket was checked
 against spec-gate's list by its own ticket agent, so it passes when
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.sh" "$PROJECT_DIR"`, then
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.py" "$PROJECT_DIR"`, then
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py" --graph "$PROJECT_DIR/TASK-GRAPH.md" --spec <code repo path> origin/<baseBranch> <ticket file>`
 exits 0: log `spec check <id>: lint clean (<risk>)`. Lint errors go back to the same ticket agent as a
 format fix (Re-spec route), which is not a re-spec round.
