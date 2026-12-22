@@ -12,7 +12,7 @@
     "empty-files": "projects/alpha holds PROJECT.md and four knowledge files with no content: INVARIANTS.md of headings and a comment, spec-checklist.md of table rules, LESSONS.md of zero bytes, CONTEXT.md of a heading and a comment",
     "context-new": "projects/alpha holds only a CONTEXT.md with the repo sections in three heading cases, project sections, a section of only a comment, and a heading that merely starts with a repo section's name; no PROJECT.md, no root CONTEXT.md",
     "context-onto": "context-new, with an alpha PROJECT.md and a root CONTEXT.md already there",
-    "context-project-only": "projects/alpha holds only a CONTEXT.md with one project section; no root CONTEXT.md",
+    "context-project-only": "projects/alpha holds only a CONTEXT.md with one project section and a Design docs section holding only a comment; no root CONTEXT.md",
     "two-projects": "projects/beta and projects/alpha each hold a LESSONS.md, and projects/NOTES.txt is a file; no root LESSONS.md",
     "folded-new": "fold-new after a fold: the root files hold the entries under the alpha marker; the alpha knowledge files are gone",
     "folded-onto": "fold-onto after a fold: the entries appended under the alpha marker; the alpha knowledge files are gone",

@@ -150,7 +150,7 @@ class AllowCoverageTest(ScratchCase):
         calls = collect_calls(
             "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/next.py\n"
             "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/next.py $P\n"
-            "bash ${CLAUDE_PLUGIN_ROOT}/scripts/fold-knowledge.sh\n"
+            "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/fold-knowledge.py\n"
             "bash ${CLAUDE_PLUGIN_ROOT}/scripts/discovery.sh due\n"
             "bash ${CLAUDE_PLUGIN_ROOT}/scripts/discovery.sh record x\n"
             "bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start x\n"

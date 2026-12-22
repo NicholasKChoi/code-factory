@@ -58,7 +58,7 @@ TREES = {
     "context-new": {"projects/alpha/CONTEXT.md": CONTEXT},
     "context-onto": {"projects/alpha/CONTEXT.md": CONTEXT, "projects/alpha/PROJECT.md": "# alpha\n\n## Decisions\nx\n",
                      "CONTEXT.md": ROOT_CTX},
-    "context-project-only": {"projects/alpha/CONTEXT.md": "# Context\n\n## Purpose\nWhy.\n"},
+    "context-project-only": {"projects/alpha/CONTEXT.md": "# Context\n\n## Purpose\nWhy.\n\n## Design docs\n<!-- none -->\n"},
     "two-projects": TWO,
     "folded-new": {
         "projects/alpha/PROJECT.md": PROJECT,
