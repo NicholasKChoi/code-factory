@@ -2290,3 +2290,58 @@ class PluginUpdateTest(unittest.TestCase):
         self.assertTrue(os.path.isfile(self.script(name)))
         with open(self.script(name), "w") as f:
             f.write("def script_cmd(:\n")
+
+
+class PluginUpdateRequestTest(unittest.TestCase):
+    """The drive request a plugin-updated end leaves follows the yield stop's rules."""
+
+    scratch = PluginUpdateTest.scratch
+    kill_loops = PluginUpdateTest.kill_loops
+    script = PluginUpdateTest.script
+    assert_request = PluginUpdateTest.assert_request
+
+    FULL = "at=2026-11-18T17:02:11-0800\nsource=Discord\n"
+
+    def end(self, flags, **env):
+        """A loop whose pass 1 removes discovery.sh; returns the scratch and the finished process."""
+        s = self.scratch()
+        # An answered item, so next.sh lean has a pick and a lean loop runs pass 1.
+        with open(os.path.join(s.project, "QUESTIONS.md"), "w") as f:
+            f.write("\n\nnext: Q2\n\n## Q1: q\nkind: decision\nanswered: 2026-11-18T00:00Z test\n\n"
+                    "### Answer\nyes\n")
+        steps = [{**CHANGED, "remove": [self.script("discovery.sh")]}, CHANGED, UNCHANGED]
+        return s, DriveLoopTest.start(s, steps, flags, plugin=self.root, **self.env, **env)
+
+    def test_a_lean_loop_leaves_a_lean_request(self):
+        for flags in ((), ("--lean",)):
+            with self.subTest(flags=flags):
+                s, done = self.end(flags)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(YieldTest.passes_run(s), 1)
+                [log] = glob.glob(os.path.join(s.project, "reports", "drive-*.md"))
+                with open(log) as f:
+                    self.assertIn(" plugin-updated: ", f.read())
+                self.assert_request(s, lean=bool(flags))
+
+    def test_a_full_request_is_not_downgraded(self):
+        s = self.scratch()
+        with open(os.path.join(s.project, "QUESTIONS.md"), "w") as f:
+            f.write("\n\nnext: Q2\n\n## Q1: q\nkind: decision\nanswered: 2026-11-18T00:00Z test\n\n"
+                    "### Answer\nyes\n")
+        os.makedirs(os.path.dirname(request_path(s)), exist_ok=True)
+        with open(request_path(s), "w") as f:
+            f.write(self.FULL)
+        steps = [{**CHANGED, "remove": [self.script("discovery.sh")]}, CHANGED, UNCHANGED]
+        done = DriveLoopTest.start(s, steps, ("--lean",), plugin=self.root, **self.env)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(YieldTest.passes_run(s), 1)
+        with open(request_path(s)) as f:
+            self.assertEqual(f.read(), self.FULL)
+
+    def test_a_failed_request_write_exits_1_naming_the_path(self):
+        s, done = self.end((), FAIL_REQUEST="1")
+        self.assertEqual(YieldTest.passes_run(s), 1)
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn("drive-loop.sh: could not write the drive request %s; the drive will not "
+                      "resume from it" % request_path(s), done.stderr.splitlines())
+        self.assertFalse(os.path.exists(request_path(s)))
