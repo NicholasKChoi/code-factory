@@ -28,7 +28,7 @@ PROJECT.md goes under Not acted on, addressed to that project.
 
 ## Gather
 
-Run, in its own Bash call with nothing in front of `bash`, so the base `allow.py` rule matches:
+Run, in its own Bash call with nothing in front of `python3`, so the base `allow.py` rule matches:
 
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.py" gather "$FACTORY_DIR" "$PROJECT_DIR" <bundle dir> [--since-sha <sha>] [--since-date <YYYY-MM-DD>]`
 
