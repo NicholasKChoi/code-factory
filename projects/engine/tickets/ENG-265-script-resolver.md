@@ -6,7 +6,7 @@
 - **Priority**: high
 - **Risk**: high
 - **Invariants**: No owner answer is lost; Merging stays gated
-- **Unverified assumptions**: the plugin root as `allow` writes it into rules (`$(cd "$(dirname "$0")" && pwd)`, the logical path) equals `Path(__file__).resolve().parent` of `plugin.py`, so a printed command string matches its allow rule when no component of the plugin root is a symlink; the hook runtime's `$.fs.exists(path)` (already used in `hooks/register.ts` for `REPO.md`) is true for a regular file and false for a missing one, and may be called per poll without caching; `asyncio.create_subprocess_exec` with `sys.executable` as argv[0] runs a `.py` the same way the bot runs `bash` today (detached, own session, stdout and stderr to the log)
+- **Unverified assumptions**: the hook runtime's `$.fs.exists(path)` (already used in `hooks/register.ts` for `REPO.md`) is true for a regular file and false for a missing one, and may be called per poll without caching; `asyncio.create_subprocess_exec` with `sys.executable` as argv[0] runs a `.py` the same way the bot runs `bash` today (detached, own session, stdout and stderr to the log)
 - **LOC estimate**: 150 (`plugin.py` about 30; `plugin_cmd` in `bot/run.py` about 10; `scriptCmd` in `hooks/register.ts` about 15; about 95 across the 15 Python callers and the embedded Python in `retro-gather.sh`; tests excluded)
 - **Depends on**: none
 - **On merge**: none
@@ -21,7 +21,7 @@ Each of the 42 `scripts/*.sh` is ported to `scripts/<name>.py` one at a time, an
 **New file `scripts/plugin.py`** (importable, stdlib only, `#!/usr/bin/env python3`). A header docstring states the contract (below). Its public names are exactly `script_cmd` and `RENAMES`; a helper a caller needs stays private.
 
 - `RENAMES = {"run": "run-command"}`.
-- `script_cmd(name, *args) -> list[str]`; `name` is the base name without an extension; the scripts dir is `Path(__file__).resolve().parent`.
+- `script_cmd(name, *args) -> list[str]`; `name` is the base name without an extension; the scripts dir is `os.path.dirname(os.path.abspath(__file__))`, never `Path.resolve()` or `os.path.realpath`, so the path stays logical like allow's `cd ... && pwd` rules and a printed command under a symlinked plugin root still matches its allow rule (design M7, Contracts, `plugin.script_cmd`).
 
 | case | returns |
 |------|---------|
@@ -61,7 +61,7 @@ Rules for these edits:
 - Error text, log lines, and messages that name a callee (`lock.sh status failed`, `graph.sh set <id> failed`, run-pass's `"<name> exit N"`, `checkout.sh exit N`, `batch-risk.sh exit N`) stay byte-identical, written as explicit text at the call site and not built from the base name. Each callee's own port changes its names (owner decision in the design, "Script names in other scripts' output").
 - Parsers of a line that names a callee accept both forms in this ticket: `drive-end.py` `NOT_RUN` (`next.sh pick` and `next.py pick`) and `rebases.py`'s match of `rebase.sh: head of <branch> not recorded` (`rebase.sh` and its `.py` form). The search for other parsers found no more; the implementer re-greps `scripts/` and `bot/` for a regex or `startswith` that holds a callee's file name and widens each it finds.
 
-**Bot, `bot/run.py`.** A `plugin_cmd(name, *args)` of about six lines, a copy of the `script_cmd` rule for the plugin's `scripts/` dir beside `bot/` (the bot does not import from `scripts/`; no `RENAMES` needed: only `drive-loop` and `lock`), resolved at each call. `start_drive` and `lock_sh` launch `plugin_cmd("drive-loop", ...)` and `plugin_cmd("lock", ...)` in place of the `DRIVE` and `LOCK` constants; both launches stay detached as today. The scripts dir stays overridable by tests (the tests that set `run.DRIVE` and `run.LOCK` to a stub today move to the new seam).
+**Bot, `bot/run.py`.** A `plugin_cmd(name, *args)` of about six lines, a copy of the `script_cmd` rule for the plugin's `scripts/` dir beside `bot/`, derived the same logical way (`abspath`, not `resolve`) (the bot does not import from `scripts/`; no `RENAMES` needed: only `drive-loop` and `lock`), resolved at each call. `start_drive` and `lock_sh` launch `plugin_cmd("drive-loop", ...)` and `plugin_cmd("lock", ...)` in place of the `DRIVE` and `LOCK` constants; both launches stay detached as today. The scripts dir stays overridable by tests (the tests that set `run.DRIVE` and `run.LOCK` to a stub today move to the new seam).
 
 **Hook, `hooks/register.ts`.** `scriptCmd(name)` returns `['python3', '<root>/scripts/<name>.py']` when that file exists, else `['bash', '<root>/scripts/<name>.sh']`, checked at each call with the file's existing `$.fs.exists`. It replaces the six literal `bash <root>/scripts/*.sh` argv's: code-repo, locate, lock (`renew`, `status`, `end`), question-bot (`status`). The thrown error `lock.sh status failed` names the base name instead (`lock status failed`). The header comment's `lock.sh` mentions stay (the file still exists).
 
@@ -89,6 +89,7 @@ flowchart LR
 ## Acceptance criteria
 
 - [ ] `script_cmd` returns `[sys.executable, <abs .py>, *args]` when the `.py` exists, `["bash", <abs .sh>, *args]` when only the `.sh` exists, and raises `FileNotFoundError` naming the base name when neither does. With both present it returns the `.py`. A `.py` that is a symlink to a file counts as present, and a directory named `x.py` counts as absent (falls through to the `.sh`). `script_cmd("run")` returns `scripts/run-command.py` when that file exists and `scripts/run.sh` when only `run.sh` exists. The test creates and removes files between two calls and gets a different answer, so a resolver that caches at import or per name fails. (`test_plugin.py`)
+- [ ] (respec 1) With the plugin root reached through a symlinked directory (the test loads `plugin.py` through the symlink path), the returned path keeps the symlinked prefix and does not equal the symlink's real target path. A resolver that uses `Path.resolve()` or `realpath` fails. (`test_plugin.py`)
 - [ ] For each call site in Scope's table, a test runs the caller in a fake plugin copy in which the callee exists only as `<name>.py`, a stub that records its argv, and observes that the stub ran with the caller's arguments and that the caller's normal result follows. These calls fail at the base, which names `<name>.sh` and so cannot find the callee. One row per caller file and callee base name; the `next` and `design-ahead` callees are included (the copy holds no wrapper `.sh`).
 - [ ] With the callee present only as `.sh`, and with both forms present, a caller runs the `.py` in the second case and the `.sh` in the first, so the stubs of existing tests keep working. Pre-existing tests of the callers keep their assertions, including every message that names a callee, `lock.sh status failed`, `graph.sh set <id> failed`, and run-pass's `<name> exit N`.
 - [ ] A command string that `gate.py`, `babysit.py`, or `open-pr.py` prints for the manager to run begins with the literal word `python3` when the callee's `.py` exists and `bash` when only the `.sh` exists, followed by the absolute path of that file. The test runs under an interpreter whose `sys.executable` is not the string `python3`, so a string that begins with `sys.executable` fails. `control.py`'s printed drive-loop and question-bot commands name the resolved file, `.py` when it exists.
@@ -102,3 +103,9 @@ flowchart LR
 ## Open questions
 
 none
+
+## Re-spec 1 - 2026-12-21
+
+- Underspecified: how `plugin.py` derives the scripts dir; `Path.resolve()` breaks allow-rule matching under a symlinked plugin root.
+- Changed: Scope fixes `os.path.dirname(os.path.abspath(__file__))` (also for the bot's `plugin_cmd`); the symlink Unverified assumption is dropped; a symlinked-root criterion is added.
+- Stands: all other Scope, callers, and criteria; no branch work exists yet.
