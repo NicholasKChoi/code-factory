@@ -37,7 +37,9 @@ class Failed(Exception):
 
 
 def awk_value(s):
-    """`s` as an awk program sees it when passed with `-v`: gawk's escape sequences replaced."""
+    """`s` with awk string escapes replaced, as gawk replaces them in a `-v` value: `\\t` is a tab, `\\\\`
+    one backslash, up to three octal or two `\\x` hex digits a byte, any other escaped byte itself, and a
+    trailing backslash is dropped."""
     out = bytearray()
     i = 0
     while i < len(s):
@@ -69,7 +71,8 @@ def awk_value(s):
 
 
 def awk_equal(a, b):
-    """gawk's `==` on two values that may look numeric, where gawk compares numbers (NaN equal to NaN)."""
+    """`==` as gawk compares two values that may look numeric: as numbers when both do (NaN equal to
+    NaN), else as bytes."""
     if NUMBER.fullmatch(a) and NUMBER.fullmatch(b):
         x, y = float(a), float(b)
         return x == y or (x != x and y != y)
@@ -114,8 +117,8 @@ def dirname(path):
 
 
 class Table:
-    """The table of a graph file, read as the awk program reads it: the first `| id |` line is the
-    header, the line after it is skipped, and every later line starting with `|` is a row."""
+    """The table of a graph file: the first `| id |` line is the header, the line after it is skipped,
+    and every later line starting with `|` is a row."""
 
     def __init__(self, path, data, row_id):
         self.lines = data.split(b"\n")
@@ -209,8 +212,8 @@ class Table:
         if at <= len(self.lines):
             self.lines.insert(at, self.render(c))
         else:
-            # A header with no separator line: awk writes an empty line where the separator would be
-            # and drops the row.
+            # A header with no separator line: the row is dropped and an empty line takes the
+            # separator's place.
             self.lines.append(b"")
 
     def text(self):
