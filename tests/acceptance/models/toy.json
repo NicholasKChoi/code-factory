@@ -1,0 +1,30 @@
+{
+  "script": "toy",
+  "origin": {"path": "scripts/toy.sh", "commit": "42dbe684f8ce2fb9f6349991b82937d2ef2b260c"},
+  "kind": "stateful",
+  "exits": [0, 1, 2],
+  "initial": ["off"],
+  "states": {
+    "off": "no toy-flag file in the working directory",
+    "on": "a toy-flag file exists"
+  },
+  "inputs": {
+    "set": "set, with TOY_WORD in the environment",
+    "clear": "clear",
+    "show": "show",
+    "put": "put, with a line on stdin",
+    "bad-args": "no arguments"
+  },
+  "transitions": [
+    {"id": "set-off", "from": "off", "input": "set", "to": "on", "exit": 0, "stdout": ["^set flag$"], "stderr": []},
+    {"id": "set-on", "from": "on", "input": "set", "to": "=", "exit": 0, "stdout": ["^already set$"], "stderr": []},
+    {"id": "clear-on", "from": "on", "input": "clear", "to": "off", "exit": 0, "stdout": [], "stderr": []},
+    {"id": "clear-off", "from": "off", "input": "clear", "to": "=", "exit": 1, "stdout": [], "stderr": ["^toy: nothing to clear$"]},
+    {"id": "show", "from": "*", "input": "show", "to": "=", "exit": 0, "stdout": ["^flag: (on|off)$", "^script: {script}$"], "stderr": []},
+    {"id": "put-off", "from": "off", "input": "put", "to": "on", "exit": 0, "stdout": ["^put hello$"], "stderr": []},
+    {"id": "usage", "from": "*", "input": "bad-args", "to": "=", "exit": 2, "stdout": [], "stderr": ["^usage: {script} \\(set\\|clear\\|show\\|put\\)$"]}
+  ],
+  "impossible": [
+    {"from": "on", "input": "put", "why": "put overwrites the flag; the toy does not model its content"}
+  ]
+}

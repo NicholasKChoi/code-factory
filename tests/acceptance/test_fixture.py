@@ -1,9 +1,11 @@
 import os
 import subprocess
+import sys
 import unittest
 from unittest import mock
 
-from fixture import Scratch, ScratchCase
+from fixture import PLUGIN_ROOT, TIMEOUT, Scratch, ScratchCase
+from modelcheck import BASE_COMMIT, require_history
 
 LEAKED = {
     "CODE_FACTORY_DIR": "/leaked/dir",
@@ -148,6 +150,67 @@ class StateHelpersTest(ScratchCase):
         self.assertEqual(path, os.path.join(self.s.factory, "worktrees", "scratch-legacy"))
         self.assertTrue(os.path.isfile(os.path.join(path, ".git")))
         self.assertEqual(self.s.git("branch", "--show-current", cwd=path), "")
+
+
+class RunDispatchTest(ScratchCase):
+    def script(self, name, text):
+        path = os.path.join(self.s.root, name)
+        with open(path, "w") as f:
+            f.write(text)
+        return path
+
+    def test_a_py_path_runs_under_the_test_interpreter_and_a_sh_path_under_bash(self):
+        py = self.script("probe.py", "import sys\nprint(sys.executable)\n")
+        sh = self.script("probe.sh", 'echo "$BASH"\n')
+        self.assertEqual(self.s.run(py, check=True).stdout.strip(), sys.executable)
+        self.assertEqual(os.path.basename(self.s.run(sh, check=True).stdout.strip()), "bash")
+
+    def test_impl_forces_the_other_interpreter_on_the_same_path(self):
+        py_named_bash = self.script("shell.py", "echo from-bash\n")
+        sh_named_python = self.script("snake.sh", "print('from-python')\n")
+        self.assertNotEqual(self.s.run(py_named_bash).returncode, 0)
+        self.assertEqual(self.s.run(py_named_bash, impl="sh", check=True).stdout, "from-bash\n")
+        self.assertNotEqual(self.s.run(sh_named_python).returncode, 0)
+        self.assertEqual(self.s.run(sh_named_python, impl="py", check=True).stdout, "from-python\n")
+
+    def test_an_unknown_impl_is_rejected(self):
+        with self.assertRaises(ValueError):
+            self.s.run(self.script("x.sh", "true\n"), impl="rb")
+
+    def test_input_is_the_scripts_stdin(self):
+        sh = self.script("cat.sh", "cat\n")
+        self.assertEqual(self.s.run(sh, input="piped\n", check=True).stdout, "piped\n")
+
+
+class OldScriptsTest(unittest.TestCase):
+    def test_extracts_scripts_as_at_the_commit_once_and_outside_every_scratch(self):
+        require_history(self, PLUGIN_ROOT, BASE_COMMIT)
+        first = Scratch(with_state=False)
+        old = first.old_scripts(BASE_COMMIT)
+        first.cleanup()
+        self.assertFalse(old.startswith(first.root))
+        expected = subprocess.run(["git", "-C", PLUGIN_ROOT, "show", f"{BASE_COMMIT}:scripts/lock.sh"],
+                                  capture_output=True, timeout=TIMEOUT, check=True).stdout
+        with open(os.path.join(old, "scripts", "lock.sh"), "rb") as f:
+            self.assertEqual(f.read(), expected)
+        second = Scratch(with_state=False)
+        self.addCleanup(second.cleanup)
+        self.assertEqual(second.old_scripts(BASE_COMMIT), old)
+        self.assertTrue(os.path.isfile(os.path.join(old, "scripts", "lock.sh")))
+
+    def test_the_file_modes_of_the_commit_are_kept(self):
+        require_history(self, PLUGIN_ROOT, BASE_COMMIT)
+        modes = subprocess.run(["git", "-C", PLUGIN_ROOT, "ls-tree", BASE_COMMIT, "scripts/lock.sh"],
+                               capture_output=True, text=True, timeout=TIMEOUT, check=True).stdout
+        executable = modes.startswith("100755")
+        self.assertTrue(executable)
+        path = os.path.join(Scratch.old_scripts(BASE_COMMIT), "scripts", "lock.sh")
+        self.assertEqual(os.access(path, os.X_OK), executable)
+
+    def test_a_commit_that_is_not_hex_is_rejected(self):
+        for bad in ("--output=x", "main", ""):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                Scratch.old_scripts(bad)
 
 
 if __name__ == "__main__":
