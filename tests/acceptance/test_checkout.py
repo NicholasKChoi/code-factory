@@ -324,7 +324,7 @@ class CreateTest(CheckoutCase):
     def test_locate_and_run_work_from_inside_a_created_checkout(self):
         self.ok(self.task("eng-1", "origin/main"))
         path = self.p("eng-1")
-        self.assertEqual(self.ok(self.s.run("scripts/locate.sh", cwd=path)), self.s.factory)
+        self.assertEqual(self.ok(self.s.run("scripts/locate.py", cwd=path)), self.s.factory)
         repo = os.path.join(self.s.factory, "REPO.md")
         text = re.sub(r'(?m)^(\s*shellSetup:\s*)""', r'\1"export CF_PROBE=1"', open(repo).read())
         self.assertIn("CF_PROBE", text)

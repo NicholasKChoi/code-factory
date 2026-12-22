@@ -15,7 +15,7 @@ dir=$1
 shift
 cd "$dir"
 
-factory_dir=$(bash "$(dirname "$0")/locate.sh")
+factory_dir=$(python3 "$(dirname "$0")/locate.py")
 setup=""
 if [[ -f "$factory_dir/REPO.md" ]]; then
   setup=$(python3 -c '

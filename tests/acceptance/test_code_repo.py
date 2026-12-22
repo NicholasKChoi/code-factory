@@ -89,7 +89,7 @@ class CodeRepoCase(OutsideCase):
 
 class CallerCase(OutsideCase):
     def test_locate_exits_non_zero_and_prints_no_state_dir(self):
-        done = self.s.run("scripts/locate.sh", cwd=self.outside)
+        done = self.s.run("scripts/locate.py", cwd=self.outside)
         self.assertEqual(done.stdout, "")
         self.assertNotEqual(done.returncode, 0)
 

@@ -15,7 +15,7 @@ takes no manager lock, starts no manager, commits nothing, and runs neither `dri
 ## Resolve the project
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/locate.sh"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/locate.py"
 ```
 
 `FACTORY_DIR` is the path it prints. When that fails, show its message, point at `/code-factory:init`, and stop. List `$FACTORY_DIR/projects/`:

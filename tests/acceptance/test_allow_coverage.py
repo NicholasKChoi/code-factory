@@ -102,7 +102,7 @@ class CollectorTest(unittest.TestCase):
 
     def test_reads_the_subcommand_and_the_bare_form(self):
         serve, locate = collect_calls('bash ${CLAUDE_PLUGIN_ROOT}/scripts/serve.sh stop 80\n'
-                                      '$(bash "${CLAUDE_PLUGIN_ROOT}/scripts/locate.sh")')
+                                      '$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/locate.py")')
         self.assertEqual((serve.sub, serve.noargs), ("stop", False))
         self.assertEqual((locate.sub, locate.noargs), (None, True))
 
@@ -193,7 +193,7 @@ class AllowCoverageTest(ScratchCase):
     def test_rules_parse_for_every_bash_and_python_rule(self):
         rules = self.rules()
         self.assertIn(Rule("bash", "start", True), rules["serve.sh"])
-        self.assertIn(Rule("bash", None, False), rules["locate.sh"])
+        self.assertIn(Rule("python3", None, False), rules["locate.py"])
         self.assertIn(Rule("python3", None, True), rules["ticket-lint.py"])
         self.assertIn(Rule("python3", None, True), rules["control.py"])
 
@@ -224,8 +224,8 @@ class AllowCoverageTest(ScratchCase):
                                  [Rule(interp, sub, True) for sub in ("status", "stop")])
                 self.assertEqual(sorted(run[serve], key=repr),
                                  [Rule(interp, sub, True) for sub in ("start", "status", "stop")])
-                self.assertEqual(base[f"locate.{ext}"], [Rule(interp, None, False)])
         self.assertEqual(base["question-bot.py"], [Rule("python3", "start", True)])
+        self.assertEqual(base["locate.py"], [Rule("python3", None, False)])
 
     def test_exempt_entries_have_a_reason(self):
         for name, reason in EXEMPT.items():
