@@ -74,3 +74,13 @@ none
 - Underspecified: the docstring rule left `code-repo.sh` in the header while the criterion forbade `.sh` names.
 - Changed: Scope item 2 states the two name changes; the docstring criterion forbids `pull-main.sh` and `code-repo.sh`.
 - Stands: all other scope and criteria.
+
+## Rework 1 - 2026-12-22 (review)
+Source: reports/ENG-304-review-8.md; passed tips: none; bounced tip: 38a9bfd436c03db3862e2d9cced39a0a0c484a03
+
+### Required fixes
+- [ ] tests/acceptance/test_pull_main_model.py:6 - (text) Replace the sentence "Every state builder starts from the clean checkout on main, makes origin's main one commit (remote.txt) ahead, and then applies its own change, so a state's facts are all it differs by." with exactly:
+  "Every state builder starts from the clean checkout on main, makes origin's main one commit (remote.txt) ahead (except `ahead`, which instead commits local.txt to the checkout and leaves origin as it is), and then applies its own change, so a state's facts are all it differs by."
+- [ ] tests/acceptance/test_pull_main_model.py:69 - (text) Replace the docstring "Origin's main gets remote.txt, which `relation` says whether the checkout also holds." with exactly:
+  "Origin's main gets remote.txt unless `relation` is `ahead`; `relation` says what the checkout holds: remote.txt too (`at`), a local.txt commit origin lacks (`ahead`, `diverged`), or neither (`behind`)."
+- [ ] tests/acceptance/test_pull_main_model.py:258 - Add two claim rows to the next implementer report's Mutation checks: `claim tests/acceptance/test_pull_main_model.py:258 the live sh is gone` (break: create scripts/pull-main.sh; failing tests/acceptance/test_pull_main_model.py:259) and `claim tests/acceptance/test_pull_main_model.py:258 the py exists` (break: move pull-main.py away; failing tests/acceptance/test_pull_main_model.py:260). No code change.

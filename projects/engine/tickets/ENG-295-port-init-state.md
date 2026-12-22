@@ -60,6 +60,7 @@ Single-component change outside the core control loop; no diagram required.
 - [ ] No statement in `commands/`, `references/`, `agents/`, `pipelines/`, `docs/`, `templates/`, or `README.md` names `init-state.sh`, and the init command's call line uses the `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/init-state.py"` form. (review-checked text)
 - [ ] No message `init-state.py` prints names `init-state.sh` (the model's `{script}` patterns, run against the `.py`, fail otherwise); any reader of such a message that exists accepts both names.
 - [ ] Every other pre-existing test keeps its assertions; the edits are the file-name and call-line changes in Scope item 3. `test_load_budget.py`, `test_allow_coverage.py`, and `commands.lint` pass.
+- [ ] A code repo whose `.git/info/exclude` holds a byte that is not valid UTF-8 still gets its state dir created and the entry appended once, with exit 0, as the `.sh` does; a test fails under a port that reads the exclude file as UTF-8 text. (rework 1)
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
@@ -71,3 +72,11 @@ none
 - Underspecified: the legacy-worktree case said "changes nothing", but the script writes the exclude entry before the `.git` check.
 - Changed: Scope item 1 (worktree and exclude bullets) and criterion 4 (respec 1) state the exclude entry is still added once; stray space in criterion 12 fixed.
 - No branch work exists yet.
+
+## Rework 1 - 2026-12-22 (review)
+Source: reports/ENG-295-review-6.md; passed tips: none; bounced tip: 5f00606f6ea18c887139e1591e97d0ac44a5ed63
+
+### Required fixes
+- [ ] scripts/init-state.py:37 - Read and append `.git/info/exclude` in binary: build `entry` with `os.fsencode`, check it with `open(exclude, "rb")` and `split(b"\n")`, and append with `open(exclude, "ab")`. Add a `tests/acceptance/test_init_state.py` case. It writes `b"caf\xe9.txt\n"` to the code repo's `.git/info/exclude`, asserts the entry is absent, runs `init`, then asserts exit 0 and that the file's bytes equal `b"caf\xe9.txt\n/.claude/code-factory/\n"`. It fails at the current tip (exit 1, UnicodeDecodeError at line 38).
+  criterion: new: A code repo whose `.git/info/exclude` holds a byte that is not valid UTF-8 still gets its state dir created and the entry appended once, with exit 0, as the `.sh` does; a test fails under a port that reads the exclude file as UTF-8 text.
+- [ ] scripts/init-state.py:16 - Drop the unused `quiet` parameter from `git()` and its `stderr=subprocess.DEVNULL if quiet else None` branch, so git's stderr always passes through.

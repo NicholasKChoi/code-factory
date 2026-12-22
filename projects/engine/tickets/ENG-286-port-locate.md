@@ -65,3 +65,11 @@ none
 - Underspecified: `locate.py` was not marked new, and two tests that break on deleting `locate.sh` (`test_python_allow_rules_migration.py`, `test_code_repo.py`) were unnamed.
 - Changed: Scope items 2 and 3 and criterion 56 (tagged respec 1).
 - Standing: no branch exists; nothing to keep.
+
+## Rework 1 - 2026-12-22 (review, text)
+Source: reports/ENG-286-review-6.md; passed tips: none; bounced tip: ecb0600954c6414b5e9dc4573e6bde67f2ad6e84
+
+### Required fixes
+- [ ] scripts/locate.py:16 - (text) Replace the two comment lines above `READ_STATE_DIR` with exactly:
+  # Run as a child so a config that is not a JSON object ends the script with the interpreter's own
+  # traceback from "<string>" and exit 1, as it always has; reading it in-process would change the traceback.
