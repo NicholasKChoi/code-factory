@@ -783,8 +783,9 @@ class StartMissingTest(unittest.TestCase):
 
     def assert_stopped(self, w, done, name):
         self.assertEqual(done.returncode, 1, done.stderr)
-        [shown] = done.stdout.splitlines()
-        with open(shown) as f:
+        shown = done.stdout.splitlines()
+        self.assertEqual(len(shown), 1, done.stderr)
+        with open(shown[0]) as f:
             text = f.read()
         self.assertRegex(text, LOG["install"])
         self.assertIn(name, re.search(LOG["install"], text).group(1))
