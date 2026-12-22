@@ -2,8 +2,8 @@
 # Plans a manager pass's auto-upgrade: which pending migrations may run with no owner present, and
 # whether another project's manager on the same code repo holds a live lock. Runs no migration.
 # Usage: upgrade-plan.sh <FACTORY_DIR> <PROJECT_DIR>
-# Pending migrations, their order, and their kinds come from state-version.sh on <FACTORY_DIR>.
-# Prints one line per migration that may run, in order, as state-version.sh does
+# Pending migrations, their order, and their kinds come from state-version.py on <FACTORY_DIR>.
+# Prints one line per migration that may run, in order, as state-version.py does
 # (`<file> required|optional`), up to the first whose first five lines contain `unattended: no`; that
 # one is printed as `stop <file>` and nothing after it is. A missing `unattended:` line counts as yes.
 # The `current`/`target` line is not printed.
@@ -12,7 +12,7 @@
 # <PROJECT_DIR>'s realpath, or that is a design-lane lock (`"lane"` set; lock.sh --lane) of any
 # project, <PROJECT_DIR>'s included, since a design-ahead session writes state too. Each such holder is printed as `held <project> mode <mode> phase <phase>`.
 # Exit 0: the plan (nothing printed when nothing is pending; the guard is then not checked).
-# Exit 2: usage error, no REPO.md in <FACTORY_DIR>, or a failed state-version.sh, code-repo.sh, or
+# Exit 2: usage error, no REPO.md in <FACTORY_DIR>, or a failed state-version.py, code-repo.sh, or
 #         lock.sh status; a message on stderr and no migration listed.
 # Exit 4: the repo guard tripped; the holders are printed and no migration is listed.
 set -euo pipefail
@@ -25,11 +25,11 @@ factory=$1 project=$2
 scripts=$(dirname "${BASH_SOURCE[0]}")
 
 code=0
-versions=$(bash "$scripts/state-version.sh" "$factory") || code=$?
+versions=$(python3 "$scripts/state-version.py" "$factory") || code=$?
 case $code in
   0) exit 0 ;;
   1) ;;
-  *) echo "upgrade-plan.sh: state-version.sh exited $code: $versions" >&2; exit 2 ;;
+  *) echo "upgrade-plan.sh: state-version.py exited $code: $versions" >&2; exit 2 ;;
 esac
 
 if ! repo=$(bash "$scripts/code-repo.sh" "$project"); then

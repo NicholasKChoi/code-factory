@@ -23,7 +23,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/locate.sh"
 `FACTORY_DIR` is the path it prints. Then, each as its own call with the path written in:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/state-version.sh" "$FACTORY_DIR"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/state-version.py" "$FACTORY_DIR"
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" status
 ```
 

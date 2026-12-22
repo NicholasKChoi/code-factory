@@ -3,6 +3,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -100,7 +101,7 @@ class BoardLinksMigration(BoardLockCases, unittest.TestCase):
         self.assertGreaterEqual(int(re.search(r"(?m)^stateVersion:\s*(\d+)", template).group(1)), number)
         with open(os.path.join(self.state, "REPO.md"), "w") as f:
             f.write(re.sub(r"(?m)^stateVersion:.*$", "stateVersion: %d" % (number - 1), template))
-        done = subprocess.run(["bash", os.path.join(PLUGIN_ROOT, "scripts", "state-version.sh"),
+        done = subprocess.run([sys.executable, os.path.join(PLUGIN_ROOT, "scripts", "state-version.py"),
                                self.state], capture_output=True, text=True, timeout=TIMEOUT)
         self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
         self.assertIn("%s optional" % os.path.realpath(MIGRATION), done.stdout.splitlines()[1:])
