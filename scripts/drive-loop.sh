@@ -174,13 +174,12 @@ for name in sys.argv[2:]:
         plugin.script_cmd(name)
     except FileNotFoundError:
         print(name + " (.py or .sh)")
-        sys.exit(0)
-sys.exit(1)
+        break
 EOF
   ) || rc=$?
-  (( rc == 1 )) && return 1
-  (( rc == 0 )) && [[ -n $out ]] && { echo "$out"; return 0; }
-  echo plugin.py
+  (( rc == 0 )) || { echo plugin.py; return 0; }
+  [[ -n $out ]] || return 1
+  echo "$out"
 }
 
 # Creates this run's log, drive-<time>.md (_NN when taken), and sets log.

@@ -2085,10 +2085,10 @@ class PluginUpdateTest(unittest.TestCase):
             return [json.loads(line) for line in f]
 
     def test_a_script_missing_at_start_stops_the_loop_loudly(self):
-        for name in [*LITERAL[1:], *RESOLVED]:
-            with self.subTest(name):
+        for name, broken in [*((n, False) for n in [*LITERAL[1:], *RESOLVED]), ("plugin.py", True)]:
+            with self.subTest(name, broken=broken):
                 s = self.scratch()
-                os.remove(self.script(name))
+                self.make_missing(name, broken)
                 done = DriveLoopTest.start(s, [CHANGED], due=("standalone",), plugin=self.root, **self.env)
                 self.assertEqual(done.returncode, 1, done.stderr)
                 self.assertEqual(done.stderr.splitlines(), [
@@ -2281,3 +2281,12 @@ class PluginUpdateTest(unittest.TestCase):
                 self.assertEqual(prompts(s), want)
                 got = [json.loads(flag_value(c["argv"], "--settings"))["hooks"] for c in calls(s)]
                 self.assertEqual(got, [hooks("sh"), hooks("py")])
+
+    def make_missing(self, name, broken):
+        """Removes a script from the copy, or keeps it (broken) and makes it fail to import."""
+        if not broken:
+            os.remove(self.script(name))
+            return
+        self.assertTrue(os.path.isfile(self.script(name)))
+        with open(self.script(name), "w") as f:
+            f.write("def script_cmd(:\n")
