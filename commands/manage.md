@@ -326,7 +326,7 @@ step writes is in the commit:
 1. The closing board check (Question board).
 2. `stale-body.sh sweep` (Stale PR body, Batch gate).
 3. Build the message from the run log, not from memory, so it covers every pass of the session.
-4. In a drive pass with `questionBoard` true, first make the `retro-gather.sh handoff` calls (Mode:
+4. In a drive pass with `questionBoard` true, first make the `retro-gather.sh handoff` call (Mode:
    `drive`, Handoffs), then file the handoff items for the message's Needs you list, skipping any
    the closing board check routed or `$B list` shows open. Log `needs-you: Q<n> <question>` for each, then amend the message to name each filed item's
    `Q<n>`. Other modes, and `questionBoard` false, skip this step. A filing that fails is logged as

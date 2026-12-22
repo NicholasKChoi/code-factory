@@ -1053,6 +1053,27 @@ class HandoffTest(DueCase):
         answers = {i.id: i.answer for i in board.parse(self.read(self.board)).items}
         self.assertEqual(answers.get("Q5"), "Hold the retro")
 
+    def test_without_an_id_every_handoff_item_gets_a_line_in_board_order(self):
+        self.retro_at(self.merged)
+        retro = board_item("Q5", kind="handoff", blocks="M1", retro="M1")
+        text = (BOARD_HEAD + self.other + retro
+                + board_item("Q7", kind="handoff", blocks="M2")).rstrip("\n") + "\n"
+        self.write(self.board, text)
+        p = self.cmd("handoff", self.s.project)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        lines = p.stdout.splitlines()
+        self.assertEqual([" ".join(line.split()[1:3]) for line in lines],
+                         ["clear Q5:", "keep Q7:"])
+        after = self.read(self.board)
+        self.assertNotIn("## Q5:", after)
+        self.assertIn("## Q1:", after)
+        self.assertIn("## Q7:", after)
+
+    def test_without_an_id_a_board_with_no_handoff_item_prints_nothing(self):
+        self.write(self.board, (BOARD_HEAD + self.other).rstrip("\n") + "\n")
+        p = self.cmd("handoff", self.s.project)
+        self.assertEqual((p.returncode, p.stdout), (0, ""), p.stderr)
+
     def test_errors_exit_1_with_no_handoff_line_and_the_board_unchanged(self):
         self.retro_at(self.merged)
         retro = board_item("Q5", kind="handoff", blocks="M1", retro="M1")
@@ -1084,7 +1105,8 @@ class SubcommandUsageTest(RetroCase):
     def test_usage_errors_exit_2(self):
         missing = os.path.join(self.s.root, "missing")
         for args in (["due", self.s.project], ["due", missing, "M1"], ["trigger"],
-                     ["trigger", missing], ["handoff", self.s.project], ["handoff", missing, "Q1"]):
+                     ["trigger", missing], ["handoff", self.s.project, "Q1", "x"], ["handoff", missing, "Q1"],
+                     ["handoff", missing]):
             with self.subTest(args[0], n=len(args)):
                 p = self.cmd(*args)
                 self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)

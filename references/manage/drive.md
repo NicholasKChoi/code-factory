@@ -135,22 +135,19 @@ open for the same action. On an answer, or once its condition clears (`stateVers
 delete it; for a retro handoff the condition is the exception below.
 
 The retro handoff (a terminal `retro` pick) is filed with `blocks=<m>` and `retro=<m>`, `<m>` the
-milestone token of the trigger's `retro: yes` line. At Final summary step 4, before filing, call for
-each `handoff` item `$B list` shows, each call on its own (Plugin script calls):
+milestone token of the trigger's `retro: yes` line. At Final summary step 4, before filing, call once,
+on its own (Plugin script calls):
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.sh" handoff "$PROJECT_DIR" <item id>
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.sh" handoff "$PROJECT_DIR"
 ```
 
-and act on its line and nothing else: `handoff: clear <item id>: ... deleted` means the script deleted
-the item; `handoff: keep <item id>: ...` leaves it (an answered item, an item without a `retro` field,
-any other handoff, always gets `keep`; an answered one routes as an answer). Until the owner answers it,
-the script is the only deleter of a retro handoff: never `$B delete` it from this paragraph or as an item that no longer applies (Question board), and
-never take the retro having run, or a `retro.lastRun` existing, as its condition clearing. An owner
-answer on it still routes, and the answered item is then deleted, as any answer is (Question board). A
-non-zero exit or a
-denied call stops the pass: no further call is made, the script's message (or the denied call, Plugin
-script calls, Denied call) goes under Needs you, and the Final summary order goes on with the filing.
+Its header is the contract: one `handoff: clear <id>` (deleted) or `handoff: keep <id>` line per
+handoff item; act on those lines and nothing else. Until the owner answers it, the script is the only
+deleter of a retro handoff: never `$B delete` one, and never read the retro having run as its
+condition clearing. An answer on it routes and is deleted as any answer is (Question board). A
+non-zero exit or a denied call (Plugin script calls, Denied call): the script's message under Needs
+you, and the Final summary order goes on with the filing.
 
 ### Open-PR pass
 

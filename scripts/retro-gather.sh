@@ -132,7 +132,9 @@
 #   it reads cannot be read, or milestone.id names no section. Exit 2: usage. Callers treat any
 #   non-zero exit as not decided, never as `no`. It writes nothing.
 #
-# Usage: retro-gather.sh handoff <PROJECT_DIR> <board item id>
+# Usage: retro-gather.sh handoff <PROJECT_DIR> [<board item id>]
+#   Without an id: one line, as below, for every item of kind `handoff` on the board, in board order
+#   (none: no output, exit 0); the first item that exits 1 stops the walk after the lines before it.
 #   Keeps or clears the milestone-close retro handoff, read from <PROJECT_DIR>/QUESTIONS.md with the
 #   parser in bot/board.py (found beside this script's dir). The retro handoff is marked by the
 #   item field `retro: <milestone id>`; `blocks` is never read.
@@ -170,7 +172,7 @@ USAGE = ("usage: retro-gather.sh gather <FACTORY_DIR> <PROJECT_DIR> <bundle dir>
          "       retro-gather.sh record <PROJECT_DIR> <bundle dir>\n"
          "       retro-gather.sh due <PROJECT_DIR> <milestone id>\n"
          "       retro-gather.sh trigger <PROJECT_DIR>\n"
-         "       retro-gather.sh handoff <PROJECT_DIR> <board item id>")
+         "       retro-gather.sh handoff <PROJECT_DIR> [<board item id>]")
 SOURCES = (("window-tickets", "window-tickets.md"), ("tickets", "tickets.md"),
            ("gate-reports", "gate-reports.md"),
            ("pr-comments", "pr-comments.jsonl"), ("evidence", "evidence.md"),
@@ -942,9 +944,9 @@ def handoff_decision(project, item):
 
 
 def handoff(scripts, args):
-    if len(args) != 2:
+    if len(args) not in (1, 2):
         die(2, USAGE)
-    project, qid = args
+    project = args[0]
     if not os.path.isdir(project):
         die(2, "%s is not a directory" % project)
     path = os.path.join(project, "QUESTIONS.md")
@@ -953,11 +955,21 @@ def handoff(scripts, args):
         sys.path.insert(0, os.path.dirname(board_py))
         import board
         with open(path) as f:
-            item = board.parse(f.read()).get(qid)
+            items = board.parse(f.read())
     except (ImportError, OSError) as e:
         die(1, "cannot read the board %s: %s" % (path, e))
-    if item is None:
+    if len(args) == 1:
+        for item in list(items.items):
+            if item.fields.get("kind") == "handoff":
+                handoff_one(board_py, path, project, item.id, item)
+        return
+    qid = args[1]
+    if items.get(qid) is None:
         die(1, "no item %s on %s" % (qid, path))
+    handoff_one(board_py, path, project, qid, items.get(qid))
+
+
+def handoff_one(board_py, path, project, qid, item):
     clear, reason = handoff_decision(project, item)
     if not clear:
         print("handoff: keep %s: %s" % (qid, reason))
