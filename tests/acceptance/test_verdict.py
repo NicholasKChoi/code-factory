@@ -353,7 +353,7 @@ class VerdictAllowTest(ScratchCase):
         settings = os.path.join(self.s.code, ".claude", "settings.local.json")
         scripts = os.path.join(os.path.realpath(PLUGIN_ROOT), "scripts")
         rule = f"Bash(python3 {scripts}/verdict.py *)"
-        out = self.s.run("scripts/allow.sh", self.s.code, check=True).stdout
+        out = self.s.run("scripts/allow.py", self.s.code, check=True).stdout
         with open(settings) as f:
             allow = json.load(f)["permissions"]["allow"]
         self.assertIn(rule, out)

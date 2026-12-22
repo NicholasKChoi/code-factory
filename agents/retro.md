@@ -28,7 +28,7 @@ PROJECT.md goes under Not acted on, addressed to that project.
 
 ## Gather
 
-Run, in its own Bash call with nothing in front of `bash`, so the base `allow.sh` rule matches:
+Run, in its own Bash call with nothing in front of `bash`, so the base `allow.py` rule matches:
 
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.sh" gather "$FACTORY_DIR" "$PROJECT_DIR" <bundle dir> [--since-sha <sha>] [--since-date <YYYY-MM-DD>]`
 
@@ -69,7 +69,7 @@ it is in the next window. Any other state file you read for the window is read a
    it. The previous column comes from the previous retro's Metrics cost rows. When that retro has
    none, run
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/drive-cost.py" "$PROJECT_DIR" --since <date of the newest retros/ file dated before since-date> --until <since-date>`,
-   written with no env, `timeout`, or variable prefix in front of `python3`, so the base `allow.sh`
+   written with no env, `timeout`, or variable prefix in front of `python3`, so the base `allow.py`
    rule matches it; a file's date is the first `YYYY-MM-DD` or `YYYYMMDD` date in its name (this
    project's files are `retro-YYYY-MM-DD.md` and `retro-YYYY-MM-DD-issue-*.md`; Write names
    `retros/<YYYYMMDD>.md`), and a name with neither is ignored. With `since-date` `none` or no such

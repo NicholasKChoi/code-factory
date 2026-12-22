@@ -362,7 +362,7 @@ class PreviewTest(LinkCase):
 
 class AllowRuleTest(LinkCase):
     def test_allow_prints_a_rule_matching_a_link_call(self):
-        done = self.s.run("scripts/allow.sh", "--print", self.s.code, check=True)
+        done = self.s.run("scripts/allow.py", "--print", self.s.code, check=True)
         self.assertIn(f"Bash(python3 {PLUGIN_ROOT}/scripts/link.py *)", done.stdout.splitlines())
 
 

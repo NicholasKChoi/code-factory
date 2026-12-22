@@ -43,7 +43,7 @@
 # `issue:` line. A failed pass (CLI error, error result, or manage command not loaded) never counts as
 # a pass that changed nothing: it is retried once, and the loop stops with exit 1 on a second failure
 # in a row, or at once when the plugin did not load or the text of the pass's last result event holds
-# ERR_PROXY_TUNNEL (the sandbox proxy refused the model API; the stop line names allow.sh
+# ERR_PROXY_TUNNEL (the sandbox proxy refused the model API; the stop line names python3 allow.py
 # --with-network). Each pass runs with CODE_FACTORY_DRIVE_PASS=1,
 # so its own lock release leaves the loop's lock in place; the loop never exports it, so its own
 # release does release. Before each pass the loop runs CODE_FACTORY_DRIVE_PASS=1 next.sh, which
@@ -830,7 +830,7 @@ fi
     touch "$rerun"   # answers this pass should have handled still need a pass
     failed=$((failed + 1))
     if [[ -n $refused ]]; then
-      printf '%s stopped: pass failed (%s): the sandbox proxy refused the model API connection; from a normal shell (a ! command runs in the same sandbox), run bash %s/scripts/allow.sh --with-network %s; answers are still waiting\n' \
+      printf '%s stopped: pass failed (%s): the sandbox proxy refused the model API connection; from a normal shell (a ! command runs in the same sandbox), run python3 %s/scripts/allow.py --with-network %s; answers are still waiting\n' \
         "$(date +%H:%M)" "$result" "$plugin_root" "$repo" >> "$log"
       status=1
       break

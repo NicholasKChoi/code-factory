@@ -1127,7 +1127,7 @@ class SubcommandUsageTest(RetroCase):
 
 class AllowRuleTest(ScratchCase):
     def test_base_group_allows_retro_gather(self):
-        out = self.s.run("scripts/allow.sh", self.s.code, check=True).stdout
+        out = self.s.run("scripts/allow.py", self.s.code, check=True).stdout
         with open(os.path.join(self.s.code, ".claude", "settings.local.json")) as f:
             allow = json.load(f)["permissions"]["allow"]
         rule = f"Bash(bash {os.path.join(PLUGIN_ROOT, 'scripts')}/retro-gather.sh *)"

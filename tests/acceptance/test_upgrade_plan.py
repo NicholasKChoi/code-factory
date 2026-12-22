@@ -185,7 +185,7 @@ class UpgradePlanAllowTest(ScratchCase):
         settings = os.path.join(self.s.code, ".claude", "settings.local.json")
         scripts = os.path.join(os.path.realpath(PLUGIN_ROOT), "scripts")
         rules = [f"Bash(bash {scripts}/upgrade-plan.sh *)", f"Bash(bash {scripts}/state-version.sh *)"]
-        out = self.s.run("scripts/allow.sh", self.s.code, check=True).stdout
+        out = self.s.run("scripts/allow.py", self.s.code, check=True).stdout
         with open(settings) as f:
             allow = json.load(f)["permissions"]["allow"]
         for rule in rules:

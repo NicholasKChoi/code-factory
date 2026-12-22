@@ -35,7 +35,7 @@ found by this table.
 
 ## Plugin script calls
 
-**Call shape.** A call of an allow-listed script (one `scripts/allow.sh` writes a rule for under any
+**Call shape.** A call of an allow-listed script (one `scripts/allow.py` writes a rule for under any
 flag) is one command in its own Bash call: `bash` (`python3` for the `.py` scripts), then
 `"${CLAUDE_PLUGIN_ROOT}/scripts/<script>"` and its arguments. The exit code comes from the tool
 result. The allow rules match only that shape, so a compound call is denied even with the rule present.
@@ -49,22 +49,23 @@ result. The allow rules match only that shape, so a compound call is denied even
 - Allowed: `${CLAUDE_PLUGIN_ROOT}` in the script path; `$PROJECT_DIR`, `$FACTORY_DIR`, and
   `<placeholder>` arguments, which you write as their values (shell variables do not carry between
   Bash calls).
-- Commands the owner runs in a normal shell (the `allow.sh` commands in `init.md`, `upgrade.md`, and
+- Commands the owner runs in a normal shell (the `allow.py` commands in `init.md`, `upgrade.md`, and
   the handoffs) are not plugin calls a pass makes and keep their `$(git rev-parse --show-toplevel)`.
 
 **Denied call.** When the permission check denies a call of an allow-listed script, before choosing the
 handoff read `permissions.allow` in `<code repo>/.claude/settings.local.json` and in
-`~/.claude/settings.json` (the two files `allow.sh` writes; a committed `.claude/settings.json` is not
-read) for the denied script's current rule: the exact entry `allow.sh` would write for it now, with
-the current `${CLAUDE_PLUGIN_ROOT}` resolved (`Bash(bash <plugin root>/scripts/merge.sh *)`). A rule for
+`~/.claude/settings.json` (the two files `allow.py` writes; a committed `.claude/settings.json` is not
+read) for the denied script's current rule: the exact entry `allow.py` would write for it now in the
+denied call's form (it writes a `python3` rule for each script and a `bash` rule while its `.sh`
+exists), with the current `${CLAUDE_PLUGIN_ROOT}` resolved (`Bash(bash <plugin root>/scripts/merge.sh *)`). A rule for
 the same script under another path counts as absent, and so does a settings file that is missing or
 cannot be read.
 
-- Current rule absent from both: the handoff gives the `allow.sh` command with the flag that adds that
+- Current rule absent from both: the handoff gives the `allow.py` command with the flag that adds that
   script (none for the base group, `--with-run` for `run.sh` and `serve.sh start`, `--with-prs` for
-  `pr.sh`, `push.sh`, `rebase.sh`, and `rebases.py`, `--with-merge` for `merge.sh`): `bash "${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh" [flag]
+  `pr.sh`, `push.sh`, `rebase.sh`, and `rebases.py`, `--with-merge` for `merge.sh`): `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/allow.py" [flag]
   "$(git rev-parse --show-toplevel)"` (`init.md` Permissions).
-- Current rule present: the handoff contains no `allow.sh` command. It says the rule exists and the
+- Current rule present: the handoff contains no `allow.py` command. It says the rule exists and the
   call was denied anyway (the call's shape or the classifier), names the denied call as written, and
   asks the owner to report it or run the call by hand, since a headless pass has no way to get a call
   approved.
