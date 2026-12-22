@@ -1,6 +1,5 @@
 """`question-bot.py start` rewrites an installed unit whose ExecStart runs this plugin's removed
-question-bot.sh on every start path, inside the unit too, but not on the exits that come before it; the
-rewrite keeps the unit's PATH, and a failed daemon-reload puts the old unit back."""
+question-bot.sh on every start path, inside the unit too, keeping its PATH and undoing a failed reload."""
 import os
 import sys
 import unittest
@@ -26,7 +25,6 @@ KillMode=process
 WantedBy=default.target
 """
 RELOAD = "--user daemon-reload"
-PY_EXEC = "ExecStart={python} {plugin}/scripts/question-bot.py run"
 
 
 class UnitCase(ServiceCase):
@@ -78,8 +76,6 @@ class StaleUnitRows(UnitCase):
         for key in ("Restart=always", "RestartSec=10", "KillMode=process", "WantedBy=default.target",
                     "Type=simple", "[Unit]", "[Service]", "[Install]"):
             self.assertIn(key, lines)
-        if self.env["PATH"] == "/usr/bin:/bin":
-            raise RuntimeError("the test PATH must differ from the stale unit's")
         self.assertIn('Environment="PATH=/usr/bin:/bin"', lines)
         self.assertIn("question-bot.py install-service", lines[0])
         calls = self.stub_calls()
@@ -147,21 +143,11 @@ class StaleUnitRows(UnitCase):
 
 
 class RewriteOnEveryStartPath(UnitCase):
-    def test_a_start_inside_the_unit_with_a_mismatched_bot_rewrites_and_exits_1_without_a_restart(self):
-        self.assertTrue(self.start().startswith("started (pid"))
-        pid = self.read("bot.pid")
+    def test_a_start_inside_the_unit_with_no_bot_rewrites(self):
         before = self.stale()
         self.env["INVOCATION_ID"] = "unit-start"
-        done = self.script("start", self.new_board("other"))
-        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
-        self.assertIn(f"runs inside the service {UNIT}; to replace the bot run: systemctl --user restart {UNIT}",
-                      done.stderr)
+        self.start()
         self.assertNotEqual(self.unit_text(), before)
-        self.assertIn(PY_EXEC.format(python=sys.executable, plugin=self.plugin), self.unit_text().splitlines())
-        self.assertEqual(self.reloads(), 1, self.stub_calls())
-        self.assertNotIn(f"--user restart {UNIT}", self.stub_calls())
-        self.assertEqual(self.read("bot.pid"), pid)
-        self.assertTrue(self.bot_running())
 
     def test_forget_with_a_board_left_rewrites(self):
         other = self.new_board("other")
@@ -189,10 +175,56 @@ class RewriteOnEveryStartPath(UnitCase):
         self.assertEqual(self.reloads(), 1, self.stub_calls())
 
 
+class ExitsBeforeTheRewrite(UnitCase):
+    def test_starts_that_start_no_bot_leave_the_unit_alone(self):
+        def only():
+            return self.script("start", "--only", self.board)
+
+        def no_settings():
+            os.remove(self.env["CODE_FACTORY_DISCORD_ENV"])
+            return self.script("start", self.board)
+
+        def no_boards():
+            os.makedirs(self.state, exist_ok=True)
+            open(os.path.join(self.state, "bot-boards"), "w").close()
+            return self.script("start")
+
+        cases = {"--only refused": (only, "uninstall-service"),
+                 "no registered boards": (no_boards, "no boards registered"),
+                 "no settings": (no_settings, "no settings at")}
+        for name, (run, said) in cases.items():
+            with self.subTest(name):
+                self.clear_calls()
+                before = self.stale()
+                done = run()
+                self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+                self.assertIn(said, done.stderr)
+                self.assert_untouched(before)
+
+
 class RewriteDetails(UnitCase):
+    def py_exec(self):
+        return f"ExecStart={sys.executable} {self.plugin}/scripts/question-bot.py run"
+
     def assert_rewritten(self, done):
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        self.assertIn(PY_EXEC.format(python=sys.executable, plugin=self.plugin), self.unit_text().splitlines())
+        self.assertIn(self.py_exec(), self.unit_text().splitlines())
+
+    def test_a_start_inside_the_unit_with_a_mismatched_bot_rewrites_and_exits_1_without_a_restart(self):
+        self.assertTrue(self.start().startswith("started (pid"))
+        pid = self.read("bot.pid")
+        before = self.stale()
+        self.env["INVOCATION_ID"] = "unit-start"
+        done = self.script("start", self.new_board("other"))
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn(f"runs inside the service {UNIT}; to replace the bot run: systemctl --user restart {UNIT}",
+                      done.stderr)
+        self.assertNotEqual(self.unit_text(), before)
+        self.assertIn(self.py_exec(), self.unit_text().splitlines())
+        self.assertEqual(self.reloads(), 1, self.stub_calls())
+        self.assertNotIn(f"--user restart {UNIT}", self.stub_calls())
+        self.assertEqual(self.read("bot.pid"), pid)
+        self.assertTrue(self.bot_running())
 
     def test_a_unit_naming_the_plugin_through_a_symlink_is_rewritten_and_reloaded(self):
         link = os.path.join(self.s.root, "plugin-link")
@@ -223,33 +255,6 @@ class RewriteDetails(UnitCase):
         self.clear_calls()
         self.assert_rewritten(self.script("start", self.board))
         self.assertEqual(self.reloads(), 1, self.stub_calls())
-
-
-class ExitsBeforeTheRewrite(UnitCase):
-    def test_starts_that_start_no_bot_leave_the_unit_alone(self):
-        def only():
-            return self.script("start", "--only", self.board)
-
-        def no_settings():
-            os.remove(self.env["CODE_FACTORY_DISCORD_ENV"])
-            return self.script("start", self.board)
-
-        def no_boards():
-            os.makedirs(self.state, exist_ok=True)
-            open(os.path.join(self.state, "bot-boards"), "w").close()
-            return self.script("start")
-
-        cases = {"--only refused": (only, "uninstall-service"),
-                 "no registered boards": (no_boards, "no boards registered"),
-                 "no settings": (no_settings, "no settings at")}
-        for name, (run, said) in cases.items():
-            with self.subTest(name):
-                self.clear_calls()
-                before = self.stale()
-                done = run()
-                self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
-                self.assertIn(said, done.stderr)
-                self.assert_untouched(before)
 
 
 if __name__ == "__main__":

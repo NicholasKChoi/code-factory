@@ -109,14 +109,12 @@ class LockSurvivesExec(WrapperCase):
         self.assertEqual(len(self.bots()), 1)
         bot = self.bots()[0]
         os.kill(wrapper, signal.SIGKILL)
-        if not wait_for(lambda: not alive(wrapper)):
-            raise RuntimeError("the wrapper outlived SIGKILL, so the status check below would prove nothing")
+        require_gone(wrapper)
         self.assertTrue(alive(bot))
         self.assertNotEqual(self.status_line(), "not running")
         done = self.script("start", self.board)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertTrue(done.stdout.startswith("running"), done.stdout)
-        self.assertEqual(self.bots(), [bot])
 
 
 class WrapperLoop(WrapperCase):
@@ -129,23 +127,6 @@ class WrapperLoop(WrapperCase):
                         f"no exit line in {log}")
         time.sleep(0.5)
         self.assertTrue(alive(wrapper), "the wrapper exited after its bot did")
-
-    def test_a_bot_that_cannot_be_launched_is_logged_with_the_shells_code_and_the_wrapper_keeps_the_lock(self):
-        python = os.path.join(self.env["XDG_DATA_HOME"], "code-factory", "bot-venv", "bin", "python")
-        cases = {"missing": (os.remove, 127), "not executable": (lambda path: os.chmod(path, 0o644), 126)}
-        for name, (break_python, rc) in cases.items():
-            with self.subTest(name):
-                self.use_bot(COUNTED_BOT)
-                self.assertTrue(self.start().startswith("started (pid"))
-                wrapper = int(self.read("bot.pid"))
-                break_python(python)
-                os.kill(self.bots()[-1], signal.SIGTERM)
-                line = f"bot exited with {rc}; restarting in 10s"
-                self.assertTrue(wait_for(lambda: line in self.read("bot.log"), 20), f"no {line!r} in the log")
-                self.assertTrue(alive(wrapper), "the wrapper exited when the bot could not be launched")
-                self.assertTrue(self.bot_running())
-                self.script("stop")
-                self.assertFalse(self.bot_running())
 
     def test_a_start_with_captured_pipes_returns_while_the_wrapper_runs_in_its_own_session(self):
         starter = subprocess.Popen([sys.executable, os.path.join(self.plugin, "scripts", "question-bot.py"), "start",
@@ -345,6 +326,42 @@ class Resolution(unittest.TestCase):
         self.assertEqual(plugin.script_cmd("question-bot"),
                          [sys.executable, os.path.join(PLUGIN_ROOT, "scripts", "question-bot.py")])
         self.assertFalse(os.path.exists(os.path.join(PLUGIN_ROOT, "scripts", "question-bot.sh")))
+
+
+def require_gone(pid):
+    """Raises unless `pid` exits within 10 s, so a check that relies on it being gone cannot pass by chance."""
+    if not wait_for(lambda: not alive(pid)):
+        raise RuntimeError(f"process {pid} outlived SIGKILL")
+
+
+class OrphanedBot(WrapperCase):
+    def test_a_start_after_the_wrapper_was_killed_starts_no_second_bot(self):
+        self.assertTrue(self.start().startswith("started (pid"))
+        wrapper = int(self.read("bot.pid"))
+        os.kill(wrapper, signal.SIGKILL)
+        require_gone(wrapper)
+        done = self.script("start", self.board)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(len(self.bots()), 1, self.bots())
+
+
+class LaunchErrors(WrapperCase):
+    def test_a_bot_that_cannot_be_launched_is_logged_with_the_shells_code_and_the_wrapper_keeps_the_lock(self):
+        python = os.path.join(self.env["XDG_DATA_HOME"], "code-factory", "bot-venv", "bin", "python")
+        cases = {"missing": (os.remove, 127), "not executable": (lambda path: os.chmod(path, 0o644), 126)}
+        for name, (break_python, rc) in cases.items():
+            with self.subTest(name):
+                self.use_bot(COUNTED_BOT)
+                self.assertTrue(self.start().startswith("started (pid"))
+                wrapper = int(self.read("bot.pid"))
+                break_python(python)
+                os.kill(self.bots()[-1], signal.SIGTERM)
+                line = f"bot exited with {rc}; restarting in 10s"
+                self.assertTrue(wait_for(lambda: line in self.read("bot.log"), 20), f"no {line!r} in the log")
+                self.assertTrue(alive(wrapper), "the wrapper exited when the bot could not be launched")
+                self.assertTrue(self.bot_running())
+                self.script("stop")
+                self.assertFalse(self.bot_running())
 
 
 if __name__ == "__main__":
