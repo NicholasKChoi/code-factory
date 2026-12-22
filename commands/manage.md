@@ -57,13 +57,13 @@ handoff read `permissions.allow` in `<code repo>/.claude/settings.local.json` an
 `~/.claude/settings.json` (the two files `allow.py` writes; a committed `.claude/settings.json` is not
 read) for the denied script's current rule: the exact entry `allow.py` would write for it now in the
 denied call's form (it writes a `python3` rule for each script and a `bash` rule while its `.sh`
-exists), with the current `${CLAUDE_PLUGIN_ROOT}` resolved (`Bash(bash <plugin root>/scripts/merge.sh *)`). A rule for
+exists), with the current `${CLAUDE_PLUGIN_ROOT}` resolved (`Bash(python3 <plugin root>/scripts/merge.py *)`). A rule for
 the same script under another path counts as absent, and so does a settings file that is missing or
 cannot be read.
 
 - Current rule absent from both: the handoff gives the `allow.py` command with the flag that adds that
   script (none for the base group, `--with-run` for `run.sh` and `serve.sh start`, `--with-prs` for
-  `pr.sh`, `push.sh`, `rebase.sh`, and `rebases.py`, `--with-merge` for `merge.sh`): `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/allow.py" [flag]
+  `pr.sh`, `push.sh`, `rebase.sh`, and `rebases.py`, `--with-merge` for `merge.py`): `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/allow.py" [flag]
   "$(git rev-parse --show-toplevel)"` (`init.md` Permissions).
 - Current rule present: the handoff contains no `allow.py` command. It says the rule exists and the
   call was denied anyway (the call's shape or the classifier), names the denied call as written, and
@@ -349,7 +349,7 @@ Use these sections in the message, in this order, and omit a section that would 
    and where to do it. With nothing open, write "Nothing." A stale-body `needs-you:` line is listed
    only while `stale-body.sh open` prints it, after that sweep. For Auto-merge decline lines
    (`not auto-merged:`), with `maxMergeRisk` set, after the session's last reconcile and that sweep,
-   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge.sh" open "$PROJECT_DIR"` gives one item per `open #<n>`
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge.py" open "$PROJECT_DIR"` gives one item per `open #<n>`
    line (its header decides which are open, with no new `gh` call); with it empty, no call and no
    decline items.
 
@@ -658,10 +658,10 @@ eligible tasks in parallel:
    | `rebase-above #<n> <branch> <old tip> <child>...` | Rebases, caller `reconcile` |
    | `awaiting_merge <id> #<n>`, `archived <id>`, `base <sha> ...` | nothing more |
    | `behind #<n> <branch>` | Rebases, caller `behind`, after the `integrated` and `rebase-above` work |
-   | `refresh #<n>` | after the `behind` calls return, one call at a time: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge.sh" refresh <host>/<repo> <n> "$PROJECT_DIR" <baseBranch> <base tip>` (the tip on the `base` line), in the foreground with a Bash tool timeout of 600000 ms (the push path waits for the new head). Its header states which PRs it pushes a base merge into, its dedupe, and the head it records; it rewrites `checkpoint.json` itself, so re-read the file after each call. Exit 0 or 1: log each stdout line with your time prefix. Exit 2 or any other exit: one `issue:` line quoting its stderr and no other call for that PR this pass. A denied call: as Auto-merge says for `merge.sh` |
+   | `refresh #<n>` | after the `behind` calls return, one call at a time: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge.py" refresh <host>/<repo> <n> "$PROJECT_DIR" <baseBranch> <base tip>` (the tip on the `base` line), in the foreground with a Bash tool timeout of 600000 ms (the push path waits for the new head). Its header states which PRs it pushes a base merge into, its dedupe, and the head it records; it rewrites `checkpoint.json` itself, so re-read the file after each call. Exit 0 or 1: log each stdout line with your time prefix. Exit 2 or any other exit: one `issue:` line quoting its stderr and no other call for that PR this pass. A denied call: as Auto-merge says for `merge.py` |
 
    A PR whose babysitting started in this session and has not returned is skipped on its `behind`
-   and `refresh` lines; that skip only removes a PR from the selection. After each `merge.sh run` exit
+   and `refresh` lines; that skip only removes a PR from the selection. After each `merge.py run` exit
    0 (Auto-merge), the reconcile of the merged PR is this call with `--skip-rebase-above <n>`, since
    the Auto-merge caller rebases the PRs above it.
    Where the repo's REPO.md Conventions say the plugin runs from the main checkout, and a PR merged

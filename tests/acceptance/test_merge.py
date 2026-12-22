@@ -1,8 +1,10 @@
 import json
 import os
 import shlex
+import shutil
 import stat
 
+from fixture import PLUGIN_ROOT
 from test_merge_message import GRAPH_HEADER, REPO, TITLE, TRAILER, MergeMessageCase
 
 PIN = "a" * 40
@@ -14,7 +16,7 @@ TIP = "d" * 40
 class MergeRunTest(MergeMessageCase):
     def setUp(self):
         super().setUp()
-        self.script = "scripts/merge.sh"
+        self.script = "scripts/merge.py"
         self.repo_md("baseBranch: main")
         self.stub(title=TITLE)
 
@@ -103,6 +105,30 @@ class MergeRunTest(MergeMessageCase):
         done = self.run_merge()
         self.assertEqual(done.stdout.strip(), "declined #12 merge-failed: gh pr merge: head commit mismatch")
 
+    def test_merge_failure_at_a_head_the_short_pin_abbreviates_adds_no_head_note(self):
+        self.stub(merge=1, head=PIN)
+        done = self.run_merge(pin=PIN[:7])
+        self.assertEqual(done.stdout.splitlines(), ["declined #12 merge-failed: gh pr merge: head commit mismatch"])
+
+    def test_silent_prepare_and_clean_failures_name_merge_message_py(self):
+        scripts = os.path.join(self.s.root, "scripts")
+        shutil.copytree(os.path.join(PLUGIN_ROOT, "scripts"), scripts, ignore=shutil.ignore_patterns("__pycache__"))
+        with open(os.path.join(scripts, "merge-message.py"), "w") as f:
+            f.write("import os, sys\nsys.exit(int(os.environ['STUB_' + sys.argv[1].upper()]))\n")
+        clean_failed = "issue: merge-message.py clean failed"
+        # prepare exit, clean exit, ready exit, exit, stdout lines
+        rows = [
+            ("5", "0", 0, 3, ["declined #12 merge-failed: merge-message.py prepare exited 5"]),
+            ("0", "1", 0, 0, [f"merged #12 at {PIN}", clean_failed]),
+            ("0", "1", 1, 3, ["declined #12 merge-failed: gh pr ready: not allowed to ready", clean_failed]),
+        ]
+        for prepare, clean, ready, code, lines in rows:
+            with self.subTest(prepare=prepare, clean=clean, ready=ready):
+                self.stub(ready=ready)
+                done = self.s.run(os.path.join(scripts, "merge.py"), "run", REPO, "12", self.s.project, "squash",
+                                  PIN, "false", env={"STUB_PREPARE": prepare, "STUB_CLEAN": clean})
+                self.assertEqual((done.returncode, done.stdout.splitlines()), (code, lines), done.stderr)
+
     def test_prepare_failure_runs_no_ready(self):
         with open(self.view, "w") as f:
             f.write("{}")
@@ -157,7 +183,7 @@ class MergeRunTest(MergeMessageCase):
 class MergeDeclineTest(MergeMessageCase):
     def setUp(self):
         super().setUp()
-        self.script = "scripts/merge.sh"
+        self.script = "scripts/merge.py"
 
     def log(self, name, *lines):
         with open(os.path.join(self.reports, name), "a") as f:
@@ -210,7 +236,7 @@ class MergeDeclineHeadTest(MergeMessageCase):
 
     def setUp(self):
         super().setUp()
-        self.script = "scripts/merge.sh"
+        self.script = "scripts/merge.py"
 
     def lines(self, cls, detail="", *head):
         done = self.s.run(self.script, "decline", self.s.project, "12", cls, detail, *head)
@@ -291,13 +317,13 @@ FORBIDDEN = (["pr", "merge"], ["pr", "ready"], ["pr", "create"], ["pr", "close"]
 
 
 class MergeRefreshTest(MergeMessageCase):
-    """merge.sh refresh over a fake gh: PR #12 declined checks-failed at PIN, base main moved to TIP."""
+    """merge.py refresh over a fake gh: PR #12 declined checks-failed at PIN, base main moved to TIP."""
 
     log = MergeDeclineTest.log
 
     def setUp(self):
         super().setUp()
-        self.script = "scripts/merge.sh"
+        self.script = "scripts/merge.py"
         self.rows(("ENG-091", "none", "in_review", "12"))
         self.log("run-20261128-0900.md", DECLINED)
         self.checkpoint = os.path.join(self.s.project, "checkpoint.json")

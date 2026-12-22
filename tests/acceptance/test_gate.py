@@ -231,7 +231,7 @@ class TechLeadTest(GateCase):
         self.set_repo("maxMergeRisk", '"low"')
         self.set_repo("requireChecks", "false")
         out = self.call("led", self.opened())
-        self.assertRegex(self.action(out), r"^qualify bash \S+/merge\.sh qualify \S+ 21 \S+ batch \S+ <gate> none$")
+        self.assertRegex(self.action(out), r"^qualify python3 \S+/merge\.py qualify \S+ 21 \S+ batch \S+ <gate> none$")
         out = self.call("next")
         self.assertIn(" 22 ", self.action(out))
         self.assertEqual(self.call("next"), ["action: done"])

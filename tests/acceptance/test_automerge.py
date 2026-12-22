@@ -4,6 +4,7 @@ import shlex
 import shutil
 import stat
 import subprocess
+import sys
 import unittest
 
 from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase
@@ -104,12 +105,12 @@ class AutomergeCase(ScratchCase):
     def qualify(self, caller="batch", gate="pass", checks=PASS, script=None, env=None):
         merged = dict(self.s.env, **(env or {}))
         return subprocess.run(
-            ["bash", script or os.path.join(PLUGIN_ROOT, "scripts", "merge.sh"), "qualify", REPO, "12",
+            [sys.executable, script or os.path.join(PLUGIN_ROOT, "scripts", "merge.py"), "qualify", REPO, "12",
              self.s.project, caller, self.log, gate, checks],
             cwd=self.s.code, env=merged, capture_output=True, text=True, timeout=TIMEOUT)
 
     def decline(self, cls, detail="", head=HEAD):
-        done = self.s.run("scripts/merge.sh", "decline", self.s.project, "12", cls, detail, head or "")
+        done = self.s.run("scripts/merge.py", "decline", self.s.project, "12", cls, detail, head or "")
         self.assertEqual(done.returncode, 0, done.stderr)
         return done.stdout
 
@@ -268,7 +269,7 @@ class QualifyStaleBodyTest(AutomergeCase):
         for out, err, code, detail in rows:
             with self.subTest(detail):
                 self.world()
-                done = self.qualify(script=os.path.join(scripts, "merge.sh"),
+                done = self.qualify(script=os.path.join(scripts, "merge.py"),
                                     env={"STUB_OUT": out, "STUB_ERR": err, "STUB_CODE": code,
                                          "STUB_CALLS": stub_calls})
                 self.assertEqual(done.stdout, self.decline("gate", detail))
@@ -424,7 +425,7 @@ class QualifyDeclineTest(AutomergeCase):
 
 class OpenTest(AutomergeCase):
     def open(self):
-        return self.s.run("scripts/merge.sh", "open", self.s.project)
+        return self.s.run("scripts/merge.py", "open", self.s.project)
 
     def test_lists_each_open_latest_decline_by_pr_number(self):
         self.graph([("ENG-4", "", "integrated", "14"), ("ENG-2", "", "in_review", "12")])
@@ -492,15 +493,15 @@ class OpenTest(AutomergeCase):
                     self.assertIn("ARCHIVE.md", done.stderr)
 
     def test_usage_lists_qualify_and_open(self):
-        done = self.s.run("scripts/merge.sh")
+        done = self.s.run("scripts/merge.py")
         self.assertEqual(done.returncode, 2)
-        self.assertIn("merge.sh qualify <host/owner/repo> <pr> <project-dir>", done.stderr)
-        self.assertIn("merge.sh open <project-dir>", done.stderr)
+        self.assertIn("merge.py qualify <host/owner/repo> <pr> <project-dir>", done.stderr)
+        self.assertIn("merge.py open <project-dir>", done.stderr)
 
 
 class CallChainTest(AutomergeCase):
     """The open-PR pass order: checks-evidence.sh, its exit and line as qualify's <checks>, then
-    merge.sh run at qualify's pin, against one gh stub."""
+    merge.py run at qualify's pin, against one gh stub."""
 
     def chain_stub(self, checks="exit 0"):
         path = os.path.join(self.s.root, "bin", "gh")
@@ -531,7 +532,7 @@ class CallChainTest(AutomergeCase):
         done = self.s.run("scripts/checks-evidence.sh", REPO, "12", HEAD, self.s.project, *bound)
         return "%d:%s" % (done.returncode, done.stdout.strip())
 
-    def test_the_pin_merge_sh_run_gets_is_qualifys_pin_from_the_live_head(self):
+    def test_the_pin_merge_py_run_gets_is_qualifys_pin_from_the_live_head(self):
         self.chain_stub()
         checks = self.evidence()
         self.assertTrue(checks.startswith("0:"), checks)
@@ -539,7 +540,7 @@ class CallChainTest(AutomergeCase):
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertEqual(done.stdout, "qualified #12 %s\n" % NEW)
         pin = done.stdout.split()[-1]
-        done = self.s.run("scripts/merge.sh", "run", REPO, "12", self.s.project, "squash", pin, "false", "")
+        done = self.s.run("scripts/merge.py", "run", REPO, "12", self.s.project, "squash", pin, "false", "")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertEqual(done.stdout.splitlines()[0], "merged #12 at %s" % NEW)
         merge = [c for c in self.gh_calls() if c[:2] == ["pr", "merge"]]

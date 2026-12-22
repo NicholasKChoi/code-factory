@@ -71,7 +71,7 @@ action ends the gate:
                                                 line per member and base-only branch, bottom-up
   action: continue tech-lead <report> <reason>  resume the agent with the unparsed-report message
   action: wait foreground <command>             Bash tool timeout 360000 ms
-  action: qualify <merge.sh qualify command, with the literal <gate>>
+  action: qualify <merge.py qualify command, with the literal <gate>>
   action: rebases update-push <branch> <old head> --pushed <branch>... <child branch>...
                                                 rebases.py start's caller arguments; ends the gate
   action: babysit <pr>                          Mode babysit's start call; ends the gate

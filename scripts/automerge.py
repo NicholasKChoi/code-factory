@@ -1,5 +1,5 @@
-"""merge.sh qualify and merge.sh open: decides whether a PR qualifies for Auto-merge (manage.md,
-Auto-merge), and lists the PRs whose latest decline is still open. Stdlib only. Run only by merge.sh,
+"""merge.py qualify and merge.py open: decides whether a PR qualifies for Auto-merge (manage.md,
+Auto-merge), and lists the PRs whose latest decline is still open. Stdlib only. Run only by merge.py,
 which checks the arguments; its header states the arguments, the check order, and the exits.
 
 Usage: automerge.py qualify <host/owner/repo> <pr> <project-dir> <caller> <log> <gate> <checks>
@@ -30,7 +30,7 @@ class's reads and writes never run once an earlier one is unmet:
                  non-zero exit needs no pin and reads no recorded head.
   checks-pending <checks> exit 124; detail <line>.
   checks-failed  any other non-zero <checks> exit (5 included); detail <line>.
-All hold: prints `qualified #<pr> <pin>`, exit 0. One unmet: prints what merge.sh decline prints for
+All hold: prints `qualified #<pr> <pin>`, exit 0. One unmet: prints what merge.py decline prints for
 that class, detail, and the recorded head (never the pin): the repeat rule of declines.py, and a
 detail ending in ` head <hex>` dropped with an `issue:` line. It writes nothing but what
 stale-body.sh check writes, and never readies or merges a PR.
@@ -226,7 +226,7 @@ def qualify(repo, pr, project, caller, log, gate, checks):
     except Off:
         return 4
     except Usage as e:
-        print("merge.sh qualify: %s" % e, file=sys.stderr)
+        print("merge.py qualify: %s" % e, file=sys.stderr)
         return 2
     cls, detail = first_unmet(repo, pr, project, caller, log, gate, checks, maximum, required, cp, rows)
     if not cls:
@@ -261,7 +261,7 @@ def open_declines(project):
                         found.setdefault(m.group(1), line[m.start():].rstrip())
                     last.update(found)
     except (mdtable.TableError, OSError) as e:
-        print("merge.sh open: %s" % e, file=sys.stderr)
+        print("merge.py open: %s" % e, file=sys.stderr)
         return 2
     merged = {row.get("pr") for row in rows if row.get("status") == "integrated"}
     for pr in sorted(last, key=int):

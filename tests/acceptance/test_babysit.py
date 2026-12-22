@@ -132,7 +132,7 @@ class WaitedTest(BabysitCase):
     def test_green_qualifies_with_the_waits_evidence(self):
         self.set_merge("low")
         out = self.ok("waited", 11, "0", "#11: qualified at x")
-        self.assertRegex(self.action(out), r"^qualify bash \S+/merge\.sh qualify github\.com/o/r 11 \S+ babysit "
+        self.assertRegex(self.action(out), r"^qualify python3 \S+/merge\.py qualify github\.com/o/r 11 \S+ babysit "
                                            r"\S+ <gate> '0:#11: qualified at x'$")
         self.assertTrue(self.then(out).split()[2] == "up")
 

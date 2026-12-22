@@ -1,8 +1,8 @@
-"""merge.sh refresh: gives a checks-failed PR a new head once its base moved. Stdlib only. Run only by
-merge.sh, which checks the arguments and states the contract in its header.
+"""merge.py refresh: gives a checks-failed PR a new head once its base moved. Stdlib only. Run only by
+merge.py, which checks the arguments and states the contract in its header.
 
 Usage: refresh.py <host/owner/repo> <pr> <project-dir> <base-branch> <base-tip>
-Environment: CODE_FACTORY_REFRESH_READS, CODE_FACTORY_REFRESH_INTERVAL (merge.sh checks both).
+Environment: CODE_FACTORY_REFRESH_READS, CODE_FACTORY_REFRESH_INTERVAL (merge.py checks both).
 """
 import glob
 import json
@@ -182,7 +182,7 @@ def main(repo, pr, project, base_branch, base_tip):
     try:
         print("refresh: #%s %s" % (pr, refresh(repo, pr, project, base_branch, base_tip)))
     except Skip as e:
-        print("merge.sh refresh: #%s skipped: %s" % (pr, e), file=sys.stderr)
+        print("merge.py refresh: #%s skipped: %s" % (pr, e), file=sys.stderr)
     except Failed as e:
         print("refresh: #%s failed at %s: %s" % (pr, base_tip, e))
         return 1

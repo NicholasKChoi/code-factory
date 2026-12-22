@@ -1,6 +1,6 @@
 """Reads Auto-merge decline lines from a project's run logs and makes the two decisions on them
-(manage.md, Auto-merge, Decline line). Stdlib only. Imported by merge.sh decline and next.py, never
-run as a command; merge.sh puts this directory on sys.path first, and next.py runs from it.
+(manage.md, Auto-merge, Decline line). Stdlib only. Imported by merge.py decline and next.py, never
+run as a command; merge.py puts this directory on sys.path first, and next.py runs from it.
 
 latest(project, pr) -> Decline(cls, head) or None
   Reads <project>/reports/run-*.md in name order, lines in file order. A line holding
@@ -68,7 +68,7 @@ def latest(project, pr):
 
 
 def decline_lines(project, pr, cls, detail, head):
-    """The lines `merge.sh decline <project> <pr> <cls> <detail> <head>` prints."""
+    """The lines `merge.py decline <project> <pr> <cls> <detail> <head>` prints."""
     out = []
     dropped = bool(detail) and carried_head(" " + detail) is not None
     if dropped:
