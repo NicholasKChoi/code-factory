@@ -115,7 +115,8 @@ class DriveEndCase(ScratchCase):
         os.makedirs(os.path.join(plugin, "scripts"))
         shutil.copytree(os.path.join(PLUGIN_ROOT, "bot"), os.path.join(plugin, "bot"),
                         ignore=shutil.ignore_patterns("tests", "__pycache__"))
-        shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "mdtable.py"), os.path.join(plugin, "scripts"))
+        for name in ("mdtable.py", "plugin.py"):
+            shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), os.path.join(plugin, "scripts"))
         with open(SCRIPT) as f:
             text = f.read()
         if timeout is not None:
@@ -136,6 +137,7 @@ class DriveEndCase(ScratchCase):
 
 
 def load_module_at(path):
+    sys.modules.pop("plugin", None)  # else the copy reuses another dir's resolver
     spec = importlib.util.spec_from_file_location("drive_end_copy", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -162,6 +164,10 @@ class ClassifyTest(DriveEndCase):
             ("none", [PASS_YES, *ENDED], "none", "-"),
             ("empty log body", [*ENDED], "none", "-"),
             ("wait with no reason", ["10:09 pass 2 not run: next.sh pick wait ()", *ENDED], "wait", "-"),
+            ("wait from next.py", [WAIT.replace("next.sh", "next.py"), *ENDED], "wait",
+             "every ticket waits on an answer"),
+            ("drained from next.py", [DRAINED.replace("next.sh", "next.py"), *ENDED], "drained",
+             "nothing low risk left"),
             ("pause in the loop's own shape", [PASS_NO, PAUSE], "pause", PAUSE[6:]),
             ("usage cap pause", [PASS_NO, CAP_PAUSE], "pause", CAP_PAUSE[6:]),
             ("pause then passes", [PASS_YES, PAUSE, "10:30 pass 1: ok changed=yes total=0.2 s"], "pause",

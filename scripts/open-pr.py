@@ -54,6 +54,7 @@ if HERE not in sys.path:
 import automerge  # noqa: E402
 import mdtable  # noqa: E402
 import next as nx  # noqa: E402
+import plugin  # noqa: E402
 import state  # noqa: E402
 
 USAGE = ("usage: open-pr.py start <PROJECT_DIR> <log> <host/owner/repo> [<n>:babysit|<n>:merge]... "
@@ -74,6 +75,10 @@ class Ctx:
 
     def script(self, name):
         return os.path.join(HERE, name)
+
+    def printed(self, name):
+        cmd = plugin.script_cmd(name)
+        return "%s %s" % ("bash" if cmd[0] == "bash" else "python3", shlex.quote(cmd[1]))
 
     def call(self, sub, *rest):
         args = [sub, self.project, self.log, self.repo, *rest]
@@ -110,8 +115,8 @@ def head(ctx, pr):
 
 
 def qualify(ctx, pr, checks, rest):
-    cmd = "bash %s qualify %s %s %s open-pr %s <gate> %s" % (
-        shlex.quote(ctx.script("merge.sh")), shlex.quote(ctx.repo), pr, shlex.quote(ctx.project),
+    cmd = "%s qualify %s %s %s open-pr %s <gate> %s" % (
+        ctx.printed("merge"), shlex.quote(ctx.repo), pr, shlex.quote(ctx.project),
         shlex.quote(ctx.log), shlex.quote(checks))
     return ctx.action("qualify %s %s" % (pr, cmd), ctx.call("next", *rest))
 
@@ -123,8 +128,8 @@ def consider(ctx, prs):
     _, required = settings(ctx)
     if not required:
         return qualify(ctx, pr, "none", rest)
-    cmd = "bash %s %s %s %s %s" % tuple(map(shlex.quote, (
-        ctx.script("checks-evidence.sh"), ctx.repo, pr, head(ctx, pr), ctx.project)))
+    cmd = ctx.printed("checks-evidence") + " %s %s %s %s" % tuple(map(shlex.quote, (
+        ctx.repo, pr, head(ctx, pr), ctx.project)))
     return ctx.action("wait foreground " + cmd, ctx.call("evidence", "<exit>", "<line>", pr, *rest))
 
 

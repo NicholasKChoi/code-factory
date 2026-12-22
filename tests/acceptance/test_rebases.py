@@ -149,6 +149,15 @@ class StackTest(RebasesCase):
         self.assertEqual(call[1:], ["--caller", "update-push", "eng-1", OLD, "eng-2", "eng-3"])
         self.assertEqual(self.head(13), NEW3)
 
+    def test_a_head_not_recorded_line_of_either_name_records_the_pushed_head(self):
+        for name in ("rebase.sh", "rebase.py"):
+            with self.subTest(name):
+                self.rebase_out(0, self.pushed(("eng-2", NEW2), ("eng-3", NEW3)) + "action: babysit-start\n",
+                                "%s: head of eng-3 not recorded\n" % name)
+                self.record({11: {"headSha": NEW1}, 12: {"headSha": NEW2}, 13: {"headSha": OLD}})
+                out = self.start("update-push", "eng-1", OLD, "--pushed", "eng-1", "eng-2", "eng-3")
+                self.assertEqual(out, ["action: babysit 11"])
+
     def test_unknown_old_tip_launches_the_agent_for_the_whole_stack(self):
         out = self.start("update-push", "eng-1", "none", "eng-2", "eng-3")
         self.assertTrue(self.action(out).startswith("launch rebase sonnet "))

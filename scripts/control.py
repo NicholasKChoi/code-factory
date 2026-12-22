@@ -41,8 +41,10 @@ import time
 
 PLUGIN = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, os.path.join(PLUGIN, "bot"))
+sys.path.insert(0, os.path.join(PLUGIN, "scripts"))
 import board  # noqa: E402
 import intake  # noqa: E402
+import plugin  # noqa: E402
 
 CAP = 1900
 TASK_ORDER = ("draft spec_ready ready in_progress needs_review reviewed tested in_review awaiting_merge "
@@ -72,8 +74,11 @@ def holder_summary(lock):
 
 
 def lock_holder(project):
-    done = subprocess.run(["bash", os.path.join(PLUGIN, "scripts", "lock.sh"), "status", project],
-                          capture_output=True, text=True)
+    try:
+        cmd = plugin.script_cmd("lock", "status", project)
+    except FileNotFoundError as e:
+        raise Failed("lock.sh status", f"no script named {e}")
+    done = subprocess.run(cmd, capture_output=True, text=True)
     if done.returncode != 0:
         raise Failed("lock.sh status", done.stderr.strip() or f"exit {done.returncode}")
     try:
@@ -118,14 +123,14 @@ def waiting(project, head, text):
 
     The commands stay whole while the reply fits CAP with text cut to its minimum; past that the tail
     drops the project path, which fit cannot cut."""
-    loop = f"bash {shlex.quote(os.path.join(PLUGIN, 'scripts', 'drive-loop.sh'))} {shlex.quote(project)}"
+    loop = shlex.join(plugin.script_cmd("drive-loop", project))
     board = os.path.join(project, "QUESTIONS.md")
     has_board = os.path.exists(board)
     if not has_board:
         tail = ("\nThe drive request waits: no question bot serves this project, and it has no "
                 f"QUESTIONS.md for one. Run the drive from a normal shell:\n{loop}")
     else:
-        bot = f"bash {shlex.quote(os.path.join(PLUGIN, 'scripts', 'question-bot.sh'))} start {shlex.quote(board)}"
+        bot = shlex.join(plugin.script_cmd("question-bot", "start", board))
         tail = ("\nThe drive request waits for the question bot, which is not serving this project. "
                 f"Start it:\n{bot}\nor run the drive from a normal shell:\n{loop}")
     if len(head) + len("…" if text else "") + len(tail) + len("\n") <= CAP:
@@ -189,9 +194,11 @@ def manager_lines(project):
 
 
 def graph_rows(project):
-    done = subprocess.run(["bash", os.path.join(PLUGIN, "scripts", "graph.sh"),
-                           os.path.join(project, "TASK-GRAPH.md"), "list", "status"],
-                          capture_output=True, text=True)
+    try:
+        cmd = plugin.script_cmd("graph", os.path.join(project, "TASK-GRAPH.md"), "list", "status")
+    except FileNotFoundError as e:
+        raise Failed("graph.sh", f"no script named {e}")
+    done = subprocess.run(cmd, capture_output=True, text=True)
     if done.returncode != 0:
         raise Failed("graph.sh", done.stderr.strip() or f"exit {done.returncode}")
     return [line.split("\t") for line in done.stdout.splitlines() if line.strip()]

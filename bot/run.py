@@ -52,8 +52,7 @@ from sync import Sync
 ENV_DEFAULT = "~/.config/code-factory/discord.env"
 STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME") or "~/.local/state", "code-factory")
 log = logging.getLogger("code-factory-bot")
-DRIVE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "drive-loop.sh")
-LOCK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "lock.sh")
+SCRIPTS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts")
 DRIVE_END = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "drive-end.py")
 REQUEST_CHECK = 5  # seconds between sweeps for drive requests
 LOCK_READ_TIMEOUT = 30  # seconds; lock.sh waits on a mutex other callers hold only briefly
@@ -96,6 +95,18 @@ def state_path(board):
     return os.path.join(os.path.expanduser(STATE_DIR), f"threads-{key}.json")
 
 
+def plugin_cmd(name, *args):
+    """The argv that runs scripts/<name>.py under this interpreter, else scripts/<name>.sh under bash,
+    checked at each call; FileNotFoundError(name) when neither is a file."""
+    py = os.path.join(SCRIPTS_DIR, name + ".py")
+    if os.path.isfile(py):
+        return [sys.executable, py, *args]
+    sh = os.path.join(SCRIPTS_DIR, name + ".sh")
+    if os.path.isfile(sh):
+        return ["bash", sh, *args]
+    raise FileNotFoundError(name)
+
+
 async def start_drive(project, why, *flags):
     """Starts drive-loop.sh for the project, detached, logging why."""
     with open(os.path.join(os.path.expanduser(STATE_DIR), "drive-loop.log"), "a") as out:
@@ -104,7 +115,7 @@ async def start_drive(project, why, *flags):
                   % (time.strftime("%Y-%m-%d %H:%M:%S"), why, " ".join([*flags, project])))
         out.flush()
         # Detached, so a long loop outlives a bot restart; the loop serializes itself.
-        await asyncio.create_subprocess_exec("bash", DRIVE, *flags, project,
+        await asyncio.create_subprocess_exec(*plugin_cmd("drive-loop", *flags, project),
                                              stdout=out, stderr=out, start_new_session=True)
     log.info("drive loop requested for %s (%s)", project, why)
 
@@ -177,7 +188,7 @@ def request_lean(text):
 
 async def lock_sh(*args):
     """Runs lock.sh with args; returns its exit code, stdout, and stderr."""
-    proc = await asyncio.create_subprocess_exec("bash", LOCK, *args, stdout=asyncio.subprocess.PIPE,
+    proc = await asyncio.create_subprocess_exec(*plugin_cmd("lock", *args), stdout=asyncio.subprocess.PIPE,
                                                 stderr=asyncio.subprocess.PIPE)
     try:
         out, err = await asyncio.wait_for(proc.communicate(), LOCK_READ_TIMEOUT)

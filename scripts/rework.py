@@ -76,6 +76,7 @@ def _load_verdict():
 
 
 verdict = sys.modules.get("verdict") or _load_verdict()
+import plugin  # noqa: E402
 import state  # noqa: E402
 
 GATE_ORDER = ("review", "acceptance-test", "suite")
@@ -308,8 +309,11 @@ def append(project, rid, report, gate, text=False, write=None, set_row=None, war
 
 def _graph_set(graph_path, rid, cells):
     args = [f"{k}={v}" for k, v in cells.items()]
-    p = subprocess.run(["bash", os.path.join(HERE, "graph.sh"), graph_path, "set", rid, *args],
-                       capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    try:
+        cmd = plugin.script_cmd("graph", graph_path, "set", rid, *args)
+    except FileNotFoundError as e:
+        raise SetError("graph.sh set %s: no script named %s" % (rid, e))
+    p = subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL)
     if p.returncode != 0:
         raise SetError("graph.sh set %s: %s" % (rid, p.stderr.strip() or p.stdout.strip()))
 

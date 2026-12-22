@@ -49,9 +49,11 @@ import subprocess
 import sys
 import time
 
-import mdtable
-
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import mdtable  # noqa: E402
+import plugin  # noqa: E402
 USAGE = ("usage: design-ahead.sh start <PROJECT_DIR> [<id>] | record <PROJECT_DIR> <id> <step> | "
          "adopt <PROJECT_DIR> <id> | commit <PROJECT_DIR> <message>")
 SECTION_HEAD = re.compile(r"^## (M\d+): .+$")
@@ -183,8 +185,11 @@ def record(project, mid, step):
 
 
 def lane_holder(project):
-    done = subprocess.run(["bash", os.path.join(HERE, "lock.sh"), "status", "--lane", "design", project],
-                          capture_output=True, text=True)
+    try:
+        cmd = plugin.script_cmd("lock", "status", "--lane", "design", project)
+    except FileNotFoundError as e:
+        raise Failure("lock.sh status failed: no script named %s" % e)
+    done = subprocess.run(cmd, capture_output=True, text=True)
     if done.returncode != 0:
         raise Failure("lock.sh status failed: %s" % (done.stderr.strip() or done.returncode))
     try:

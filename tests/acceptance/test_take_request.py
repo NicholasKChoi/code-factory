@@ -32,7 +32,7 @@ sys.modules["discord.app_commands"] = stub.app_commands
 sys.path.insert(0, os.environ["CF_BOT"])
 import run
 mode, sweeps, drive, boards = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4:]
-run.DRIVE = drive
+run.SCRIPTS_DIR = os.path.dirname(drive)
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 real_open, raced = open, []
 def hooked(file, *args, **kwargs):
@@ -91,7 +91,11 @@ class TakeRequestCase(ScratchCase):
         super().setUp()
         root = self.s.root
         self.called = os.path.join(root, "called")
-        self.drive = os.path.join(root, "drive.sh")
+        scripts = os.path.join(root, "scripts")
+        os.makedirs(scripts)
+        for name in ("lock.sh", "code-repo.sh"):
+            shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), scripts)
+        self.drive = os.path.join(scripts, "drive-loop.sh")
         with open(self.drive, "w") as f:
             f.write(STUB_DRIVE)
         os.makedirs(os.path.join(root, "state", "code-factory"))

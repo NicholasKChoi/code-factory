@@ -94,6 +94,7 @@ if HERE not in sys.path:
 import automerge  # noqa: E402
 import batch  # noqa: E402
 import next as nx  # noqa: E402
+import plugin  # noqa: E402
 import state  # noqa: E402
 import verdict as vd  # noqa: E402
 
@@ -118,6 +119,14 @@ def run(*cmd):
 
 def script(name):
     return os.path.join(HERE, name)
+
+
+def run_script(name, *args):
+    try:
+        cmd = plugin.script_cmd(name, *args)
+    except FileNotFoundError as e:
+        return 1, "", "no script named %s" % e
+    return run(*cmd)
 
 
 def last_line(*texts):
@@ -202,7 +211,7 @@ class G:
         return sha if batch.SHA.fullmatch(sha) else None
 
     def set_row(self, tid, **cells):
-        code, _, err = run("bash", script("graph.sh"), self.graph_path, "set", tid,
+        code, _, err = run_script("graph", self.graph_path, "set", tid,
                            *["%s=%s" % kv for kv in cells.items()])
         if code != 0:
             raise Fail("graph.sh set %s failed: %s" % (tid, err.strip()))
@@ -220,14 +229,14 @@ class G:
         return os.path.join(reports, "%s-%s-%d.md" % (self.name, agent, n))
 
     def sync(self, branch):
-        code, out, err = run("bash", script("checkout.sh"), "task", self.project, branch)
+        code, out, err = run_script("checkout", "task", self.project, branch)
         return code, last_line(err, out)
 
 
 # ---------------------------------------------------------------------------------------------
 def start(project, log, repo, group):
     g = G(project, group, data={"log": log, "repo": repo})
-    run("bash", script("stale-body.sh"), "check", repo, project, log)
+    run_script("stale-body", "check", repo, project, log)
     try:
         lines = batch.order(g.batch, repo)
     except batch.Fail as e:
@@ -284,7 +293,7 @@ def start(project, log, repo, group):
         m["risk"] = rows[m["id"]].get("risk", "") or "high"
     g.d.update(members=members, base_only=base_only, suite_runs=0, suite_rerun_done=False,
                rechecked=False, relaunched=False, queue=[], old_heads={}, retries={})
-    code, out, err = run("bash", script("batch-risk.sh"), *[x for m in members for x in (m["branch"], m["risk"])])
+    code, out, err = run_script("batch-risk", *[x for m in members for x in (m["branch"], m["risk"])])
     if code == 0:
         if err.strip():
             g.issue("batch-risk.sh: %s" % last_line(err))
@@ -345,7 +354,7 @@ def simplified(g, report):
     marks = g.d.get("range") if kind == "relaunch" else [
         (m["branch"], m["trim"]) for m in g.d["members"]]
     args = [x for b, mark in marks for x in (b, g.checkout(b), "trim" if mark == "trim" else "skip")]
-    code, out, err = run("bash", script("simplify-proof.sh"), kind, report, *args)
+    code, out, err = run_script("simplify-proof", kind, report, *args)
     if code == 0:
         g.log("%s simplify: proof pass" % g.name)
         return launch_suite(g)
@@ -547,15 +556,15 @@ def bodies(g, v):
         f = value.split()
         n, kind = f[0], f[1]
         if kind == "rewritten":
-            run("bash", script("stale-body.sh"), "resolve", g.project, g.d["log"], n, "rewritten")
+            run_script("stale-body", "resolve", g.project, g.d["log"], n, "rewritten")
         elif kind == "saved":
-            run("bash", script("stale-body.sh"), "resolve", g.project, g.d["log"], n, "superseded")
+            run_script("stale-body", "resolve", g.project, g.d["log"], n, "superseded")
             retry.append(n)
         else:
-            run("bash", script("stale-body.sh"), "unsaved", g.project, g.d["log"], n, f[2])
+            run_script("stale-body", "unsaved", g.project, g.d["log"], n, f[2])
             retry.append(n)
     if retry:
-        run("bash", script("stale-body.sh"), "check", g.d["repo"], g.project, g.d["log"], *retry)
+        run_script("stale-body", "check", g.d["repo"], g.project, g.d["log"], *retry)
 
 
 def read_babysit(g):
@@ -568,8 +577,8 @@ def read_babysit(g):
 
 
 def qualify(g, n, checks):
-    cmd = "bash %s qualify %s %s %s batch %s <gate> %s" % (
-        shlex.quote(script("merge.sh")), shlex.quote(g.d["repo"]), n, shlex.quote(g.project),
+    cmd = "%s qualify %s %s %s batch %s <gate> %s" % (
+        plugin.printed("merge"), shlex.quote(g.d["repo"]), n, shlex.quote(g.project),
         shlex.quote(g.d["log"]), shlex.quote(checks))
     return g.action("qualify " + cmd, ("next",))
 
@@ -586,8 +595,8 @@ def next_pr(g):
         g.d["queue"].pop(0)
         return qualify(g, n, "none")
     cp = state.checkpoint(g.project)
-    cmd = "bash %s %s %s %s %s" % tuple(map(shlex.quote, (
-        script("checks-evidence.sh"), g.d["repo"], n, state.recorded_head(cp, n) or "", g.project)))
+    cmd = plugin.printed("checks-evidence") + " %s %s %s %s" % tuple(map(shlex.quote, (
+        g.d["repo"], n, state.recorded_head(cp, n) or "", g.project)))
     return g.action("wait foreground " + cmd, ("checked", "<exit>", "<line>"))
 
 

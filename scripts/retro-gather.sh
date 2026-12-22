@@ -166,6 +166,7 @@ import datetime, json, os, re, signal, subprocess, sys
 
 sys.path.insert(0, sys.argv[1])
 import mdtable  # noqa: E402
+import plugin  # noqa: E402
 
 USAGE = ("usage: retro-gather.sh gather <FACTORY_DIR> <PROJECT_DIR> <bundle dir> "
          "[--since-sha <sha>] [--since-date <YYYY-MM-DD>]\n"
@@ -441,8 +442,7 @@ def collect_pr_comments(repo, ctx):
     prs = sorted(graph_prs(repo) | merged)
     if not prs:
         return ""
-    return run(["bash", os.path.join(ctx["scripts"], "pr-comments.sh"), "%s/%s" % (host, slug),
-                *map(str, prs)])
+    return run(plugin.script_cmd("pr-comments", "%s/%s" % (host, slug), *map(str, prs)))
 
 
 def collect_evidence(repo, ctx):

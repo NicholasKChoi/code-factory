@@ -55,7 +55,9 @@ from dataclasses import dataclass
 
 PLUGIN = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, os.path.join(PLUGIN, "bot"))
+sys.path.insert(0, os.path.join(PLUGIN, "scripts"))
 import board as boardlib  # noqa: E402
+import plugin  # noqa: E402
 
 OLD_SECONDS = 120
 LOCK_TIMEOUT = 30  # seconds; lock.sh waits on a mutex that a stuck holder can keep
@@ -64,7 +66,7 @@ ENDED = re.compile(rf"^{STAMP}ended$")
 YIELD = re.compile(rf"^{STAMP}(stopped before pass \d+: an interactive session.*)$")
 CAP = re.compile(rf"^{STAMP}(stopped at the \d+-pass cap.*)$")
 STOP = re.compile(rf"^{STAMP}(stopped\b.*)$")
-NOT_RUN = re.compile(rf"^{STAMP}pass \d+ not run: next\.sh pick (wait|drained) \((.*)\)$")
+NOT_RUN = re.compile(rf"^{STAMP}pass \d+ not run: next\.(?:sh|py) pick (wait|drained) \((.*)\)$")
 PASS = re.compile(rf"^{STAMP}pass \d+: ")
 CHANGED = re.compile(r"\bchanged=(yes|no)\b")
 PAUSE = re.compile(rf"^{STAMP}((?:pass \d+ hit the usage limit|usage cap before pass \d+: [^;]*); paused until .*)$")
@@ -98,8 +100,10 @@ def read_text(path, what):
 
 def live_locks(project):
     try:
-        done = subprocess.run(["bash", os.path.join(PLUGIN, "scripts", "lock.sh"), "status", project],
+        done = subprocess.run(plugin.script_cmd("lock", "status", project),
                               capture_output=True, text=True, timeout=LOCK_TIMEOUT)
+    except FileNotFoundError as e:
+        raise DriveEndError(f"lock.sh status {project} failed: no script named {e}")
     except subprocess.TimeoutExpired:
         raise DriveEndError(f"lock.sh status {project} did not return within {LOCK_TIMEOUT} seconds")
     if done.returncode != 0:
