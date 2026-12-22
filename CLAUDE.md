@@ -8,7 +8,7 @@
 - Check a changed script with `bash -n` and `shellcheck -S warning` (CI runs both), then run it in a
   scratch repo under `$TMPDIR` before committing. A script with cases in `tests/acceptance/` is also
   checked by `commands.acceptance` (`python3 -m unittest discover -s tests/acceptance`).
-- Run the whole acceptance suite locally with `scripts/test-parallel.sh` (one process per module, `-j`
+- Run the whole acceptance suite locally with `python3 scripts/test-parallel.py` (one process per module, `-j`
   to cap it); `unittest discover` runs it on one core and takes about five times as long.
 - Before committing a change to `commands/`, `agents/`, `pipelines/`, or `references/`, run
   `python3 -m unittest discover -s tests/acceptance -p 'test_load_budget.py'` and the same command with
