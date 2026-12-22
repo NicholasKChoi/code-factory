@@ -1,0 +1,2170 @@
+{
+ "script": "drive-loop",
+ "origin": {
+  "path": "scripts/drive-loop.sh",
+  "commit": "c4a1099df1b306d8d2d0c2dd2762187f0e46f759"
+ },
+ "kind": "loop",
+ "exits": [
+  0,
+  1,
+  2
+ ],
+ "initial": [
+  "idle",
+  "pass-cap",
+  "wait-pick",
+  "backlog-debug",
+  "fail-twice",
+  "noplugin-pass",
+  "proxy-refused",
+  "limit-pass",
+  "usage-cap-pause",
+  "usage-cap-stuck",
+  "capped-twice",
+  "unfinished-agent",
+  "rerun-at-end",
+  "yield-waiting",
+  "yield-waiting-full",
+  "yield-waiting-lean",
+  "yield-after-pass",
+  "yield-write-fails",
+  "between-guard",
+  "between-lock",
+  "between-plugin-py",
+  "pass1-guard",
+  "pass1-lock",
+  "pass1-plugin-py",
+  "pass1-next",
+  "pass1-self",
+  "discovery-due",
+  "discovery-error",
+  "discovery-noplugin",
+  "discovery-locked",
+  "discovery-due-fails",
+  "driver-ok",
+  "driver-handoff",
+  "driver-limit",
+  "driver-fails",
+  "flock-held",
+  "manager-interactive",
+  "manager-other"
+ ],
+ "states": {
+  "idle": "answered board, no lock held, no log; the claude stub's one pass changes nothing",
+  "pass-cap": "three changing passes queued and a pass cap of 2",
+  "wait-pick": "a milestone waits on an open question, so next picks wait",
+  "backlog-debug": "a (debug) backlog item: a plain loop's pick is forced, a lean loop's is drained",
+  "fail-twice": "the claude stub fails two passes in a row",
+  "noplugin-pass": "the claude stub's session does not load the plugin",
+  "proxy-refused": "the claude stub's pass fails with the sandbox proxy refusing the model API",
+  "limit-pass": "the claude stub's first pass hits the plan usage limit",
+  "usage-cap-pause": "usage cap on; the first pass ends over the cap and the probe then reads under it",
+  "usage-cap-stuck": "usage cap on; every probe reads over the cap",
+  "capped-twice": "two passes in a row end at the context cap with no change",
+  "unfinished-agent": "the first pass leaves a background agent running",
+  "rerun-at-end": "an answer is queued as the loop ends, with a flock stub that queues it",
+  "yield-waiting": "a live yield request, no drive request",
+  "yield-waiting-full": "a live yield request and a full drive request from another source",
+  "yield-waiting-lean": "a live yield request and a lean drive request",
+  "yield-after-pass": "the first pass raises a yield request",
+  "yield-write-fails": "a live yield request and a drive request write that fails",
+  "between-guard": "the lock's acquire removes a guard after it takes the lock",
+  "between-lock": "the lock's acquire removes lock itself after it takes the lock",
+  "between-plugin-py": "the lock's acquire removes plugin.py after it takes the lock",
+  "pass1-guard": "the first pass removes a guard",
+  "pass1-lock": "the first pass removes lock",
+  "pass1-plugin-py": "the first pass removes plugin.py",
+  "pass1-next": "the first pass removes next",
+  "pass1-self": "the first pass removes the loop's own file",
+  "discovery-due": "a scanner is due; the discover session succeeds",
+  "discovery-error": "a scanner is due; the discover session errors",
+  "discovery-noplugin": "a scanner is due; the discover session does not load the plugin",
+  "discovery-locked": "a scanner is due and another process holds the discovery lock",
+  "discovery-due-fails": "discovery's due check exits with a code other than 0 or 1",
+  "driver-ok": "passDriver script, a ready row, the driver exits 0",
+  "driver-handoff": "passDriver script, the driver hands the pass to a session (exit 10)",
+  "driver-limit": "passDriver script, the driver hits the usage limit once, then exits 0",
+  "driver-fails": "passDriver script, the driver exits 2 twice",
+  "flock-held": "another process holds this project's loop flock; no rerun marker",
+  "flock-held-queued": "another process holds the loop flock and a rerun marker is set",
+  "manager-interactive": "an interactive session holds the manager lock; no drive request",
+  "manager-interactive-requested": "an interactive session holds the manager lock; a full drive request exists",
+  "manager-interactive-requested-lean": "an interactive session holds the manager lock; a lean drive request exists",
+  "manager-other": "another drive manager holds the manager lock",
+  "ended": "a loop ended: one pass, nothing changed, discovery not due; locks free, no request",
+  "ended-twice": "a loop ended after a second pass; locks free, no request",
+  "capped": "a loop ended at its pass cap",
+  "not-run": "a loop ended before a pass because next picked wait or drained; no session started",
+  "stopped": "a loop stopped (exit 1) and left no rerun marker",
+  "stopped-queued": "a loop stopped (exit 1) and left a rerun marker",
+  "stopped-refused": "a loop stopped because the proxy refused the model API; a rerun marker",
+  "ended-limit-wait": "a loop waited out a usage limit and ended",
+  "ended-cap-wait": "a loop paused at the usage cap, resumed, and ended",
+  "ended-driven": "a loop ended after a pass run by the pass driver",
+  "ended-handoff": "a loop ended after the driver handed a pass to a session",
+  "yielded": "a loop yielded; a full drive request exists, written with both locks free",
+  "yielded-lean": "a loop yielded; a lean drive request exists",
+  "yielded-failed": "a loop yielded and its drive request write failed; no request",
+  "updated": "a loop ended on a missing plugin script; a drive request written with both locks free",
+  "install-incomplete": "a loop refused to start: a log names the missing script; no lock, no request",
+  "restarted": "a loop ended and started again from a queued answer; two logs",
+  "restarted-lean": "a lean loop ended and started again; every session was a lean pass",
+  "discovered": "a loop ran a discover session, then pass 1",
+  "discovered-error": "a discover session errored and the loop went on to pass 1",
+  "discovery-skipped": "a loop skipped discovery because the discovery lock was held",
+  "discovery-due-failed": "a loop skipped discovery because its due check failed"
+ },
+ "inputs": {
+  "start": "start <project>",
+  "start-answer": "start --from-answer <project>",
+  "start-lean": "start --lean <project>",
+  "start-damaged": "start <project> after code-repo is removed from the plugin install",
+  "start-answer-lean": "start --from-answer --lean <project>",
+  "unknown-option": "start --bogus <project>",
+  "no-project": "no arguments",
+  "not-a-project": "start <a directory without TASK-GRAPH.md>",
+  "bad-context-cap": "start <project> with CODE_FACTORY_DRIVE_CONTEXT_CAP=99999",
+  "bad-usage-cap": "start <project> with CODE_FACTORY_DRIVE_USAGE_CAP=1.5"
+ },
+ "transitions": [
+  {
+   "id": "start-idle",
+   "from": "idle",
+   "input": "start",
+   "to": "ended",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "start-pass-cap",
+   "from": "pass-cap",
+   "input": "start",
+   "to": "capped",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "start-wait-pick",
+   "from": "wait-pick",
+   "input": "start",
+   "to": "not-run",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "start-unfinished-agent",
+   "from": "unfinished-agent",
+   "input": "start",
+   "to": "ended-twice",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "start-limit-pass",
+   "from": "limit-pass",
+   "input": "start",
+   "to": "ended-limit-wait",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "start-usage-cap-pause",
+   "from": "usage-cap-pause",
+   "input": "start",
+   "to": "ended-cap-wait",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "start-discovery-due",
+   "from": "discovery-due",
+   "input": "start",
+   "to": "discovered",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "start-discovery-error",
+   "from": "discovery-error",
+   "input": "start",
+   "to": "discovered-error",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "start-discovery-locked",
+   "from": "discovery-locked",
+   "input": "start",
+   "to": "discovery-skipped",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "start-discovery-due-fails",
+   "from": "discovery-due-fails",
+   "input": "start",
+   "to": "discovery-due-failed",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "start-driver-ok",
+   "from": "driver-ok",
+   "input": "start",
+   "to": "ended-driven",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "start-driver-handoff",
+   "from": "driver-handoff",
+   "input": "start",
+   "to": "ended-handoff",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "start-driver-limit",
+   "from": "driver-limit",
+   "input": "start",
+   "to": "ended-limit-wait",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "start-backlog-debug",
+   "from": "backlog-debug",
+   "input": "start",
+   "to": "stopped",
+   "exit": 1,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "start-capped-twice",
+   "from": "capped-twice",
+   "input": "start",
+   "to": "stopped",
+   "exit": 1,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "start-usage-cap-stuck",
+   "from": "usage-cap-stuck",
+   "input": "start",
+   "to": "stopped",
+   "exit": 1,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "start-fail-twice",
+   "from": "fail-twice",
+   "input": "start",
+   "to": "stopped-queued",
+   "exit": 1,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "start-noplugin-pass",
+   "from": "noplugin-pass",
+   "input": "start",
+   "to": "stopped-queued",
+   "exit": 1,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "start-discovery-noplugin",
+   "from": "discovery-noplugin",
+   "input": "start",
+   "to": "stopped-queued",
+   "exit": 1,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "start-driver-fails",
+   "from": "driver-fails",
+   "input": "start",
+   "to": "stopped-queued",
+   "exit": 1,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "start-proxy-refused",
+   "from": "proxy-refused",
+   "input": "start",
+   "to": "stopped-refused",
+   "exit": 1,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "lean-backlog-debug",
+   "from": "backlog-debug",
+   "input": "start-lean",
+   "to": "not-run",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "restart-answer",
+   "from": "rerun-at-end",
+   "input": "start",
+   "to": "restarted",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$",
+    "^an answer arrived as the loop ended; starting again$",
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "restart-lean",
+   "from": "rerun-at-end",
+   "input": "start-lean",
+   "to": "restarted-lean",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$",
+    "^an answer arrived as the loop ended; starting again$",
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "yield-yield-waiting",
+   "from": "yield-waiting",
+   "input": "start",
+   "to": "yielded",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "yield-yield-waiting-full",
+   "from": "yield-waiting-full",
+   "input": "start",
+   "to": "yielded",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "yield-yield-waiting-lean",
+   "from": "yield-waiting-lean",
+   "input": "start",
+   "to": "yielded",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "yield-yield-after-pass",
+   "from": "yield-after-pass",
+   "input": "start",
+   "to": "yielded",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "lean-yield-yield-waiting",
+   "from": "yield-waiting",
+   "input": "start-lean",
+   "to": "yielded-lean",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "lean-yield-yield-after-pass",
+   "from": "yield-after-pass",
+   "input": "start-lean",
+   "to": "yielded-lean",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "lean-yield-waiting-full",
+   "from": "yield-waiting-full",
+   "input": "start-lean",
+   "to": "yielded",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "yield-write-fails",
+   "from": "yield-write-fails",
+   "input": "start",
+   "to": "yielded-failed",
+   "exit": 1,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": [
+    "^{script}: could not write the drive request .*/drive-[0-9a-f]{16}\\.request; the drive will not resume from it$"
+   ]
+  },
+  {
+   "id": "install-missing",
+   "from": "idle",
+   "input": "start-damaged",
+   "to": "install-incomplete",
+   "exit": 1,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": [
+    "^{script}: the plugin install is incomplete: \\S+ is missing from .*/scripts$"
+   ]
+  },
+  {
+   "id": "updated-between-guard",
+   "from": "between-guard",
+   "input": "start",
+   "to": "updated",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "updated-pass1-guard",
+   "from": "pass1-guard",
+   "input": "start",
+   "to": "updated",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "updated-pass1-next",
+   "from": "pass1-next",
+   "input": "start",
+   "to": "updated",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "updated-pass1-self",
+   "from": "pass1-self",
+   "input": "start",
+   "to": "updated",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "updated-between-lock",
+   "from": "between-lock",
+   "input": "start",
+   "to": "updated",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": [
+    "no script named lock"
+   ]
+  },
+  {
+   "id": "updated-pass1-lock",
+   "from": "pass1-lock",
+   "input": "start",
+   "to": "updated",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": [
+    "no script named lock"
+   ]
+  },
+  {
+   "id": "updated-between-plugin-py",
+   "from": "between-plugin-py",
+   "input": "start",
+   "to": "updated",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": [
+    "plugin"
+   ]
+  },
+  {
+   "id": "updated-pass1-plugin-py",
+   "from": "pass1-plugin-py",
+   "input": "start",
+   "to": "updated",
+   "exit": 0,
+   "stdout": [
+    "^.*/drive-[0-9]{8}-[0-9]{6}(_[0-9]{2})?\\.md$"
+   ],
+   "stderr": [
+    "plugin"
+   ]
+  },
+  {
+   "id": "flock-plain",
+   "from": "flock-held",
+   "input": "start",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^loop already running for test$"
+   ]
+  },
+  {
+   "id": "flock-answer",
+   "from": "flock-held",
+   "input": "start-answer",
+   "to": "flock-held-queued",
+   "exit": 0,
+   "stdout": [
+    "^loop already running for test; queued one more pass$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "flock-lean",
+   "from": "flock-held",
+   "input": "start-lean",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^loop already running for test$"
+   ]
+  },
+  {
+   "id": "flock-answer-lean",
+   "from": "flock-held",
+   "input": "start-answer-lean",
+   "to": "flock-held-queued",
+   "exit": 0,
+   "stdout": [
+    "^loop already running for test; queued one more pass$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "flock-held-queued-plain",
+   "from": "flock-held-queued",
+   "input": "start",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^loop already running for test$"
+   ]
+  },
+  {
+   "id": "flock-held-queued-answer",
+   "from": "flock-held-queued",
+   "input": "start-answer",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^loop already running for test; queued one more pass$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "flock-held-queued-lean",
+   "from": "flock-held-queued",
+   "input": "start-lean",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^loop already running for test$"
+   ]
+  },
+  {
+   "id": "flock-held-queued-answer-lean",
+   "from": "flock-held-queued",
+   "input": "start-answer-lean",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^loop already running for test; queued one more pass$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "manager-interactive-plain",
+   "from": "manager-interactive",
+   "input": "start",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^a manager is already running for test: (interactive|drive) manager "
+   ]
+  },
+  {
+   "id": "manager-interactive-lean",
+   "from": "manager-interactive",
+   "input": "start-lean",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^a manager is already running for test: (interactive|drive) manager "
+   ]
+  },
+  {
+   "id": "manager-interactive-requested-plain",
+   "from": "manager-interactive-requested",
+   "input": "start",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^a manager is already running for test: (interactive|drive) manager "
+   ]
+  },
+  {
+   "id": "manager-interactive-requested-lean",
+   "from": "manager-interactive-requested",
+   "input": "start-lean",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^a manager is already running for test: (interactive|drive) manager "
+   ]
+  },
+  {
+   "id": "manager-interactive-requested-lean-plain",
+   "from": "manager-interactive-requested-lean",
+   "input": "start",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^a manager is already running for test: (interactive|drive) manager "
+   ]
+  },
+  {
+   "id": "manager-interactive-requested-lean-lean",
+   "from": "manager-interactive-requested-lean",
+   "input": "start-lean",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^a manager is already running for test: (interactive|drive) manager "
+   ]
+  },
+  {
+   "id": "deferred-full",
+   "from": "manager-interactive",
+   "input": "start-answer",
+   "to": "manager-interactive-requested",
+   "exit": 0,
+   "stdout": [
+    "^an interactive manager holds test; the drive is deferred until it releases the lock: interactive manager "
+   ],
+   "stderr": []
+  },
+  {
+   "id": "deferred-lean",
+   "from": "manager-interactive",
+   "input": "start-answer-lean",
+   "to": "manager-interactive-requested-lean",
+   "exit": 0,
+   "stdout": [
+    "^an interactive manager holds test; the drive is deferred until it releases the lock: interactive manager "
+   ],
+   "stderr": []
+  },
+  {
+   "id": "deferred-full-again",
+   "from": "manager-interactive-requested",
+   "input": "start-answer",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^an interactive manager holds test; the drive is deferred until it releases the lock: interactive manager "
+   ],
+   "stderr": []
+  },
+  {
+   "id": "deferred-lean-keeps-full",
+   "from": "manager-interactive-requested",
+   "input": "start-answer-lean",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^an interactive manager holds test; the drive is deferred until it releases the lock: interactive manager "
+   ],
+   "stderr": []
+  },
+  {
+   "id": "deferred-full-replaces-lean",
+   "from": "manager-interactive-requested-lean",
+   "input": "start-answer",
+   "to": "manager-interactive-requested",
+   "exit": 0,
+   "stdout": [
+    "^an interactive manager holds test; the drive is deferred until it releases the lock: interactive manager "
+   ],
+   "stderr": []
+  },
+  {
+   "id": "deferred-lean-again",
+   "from": "manager-interactive-requested-lean",
+   "input": "start-answer-lean",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^an interactive manager holds test; the drive is deferred until it releases the lock: interactive manager "
+   ],
+   "stderr": []
+  },
+  {
+   "id": "other-plain",
+   "from": "manager-other",
+   "input": "start",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^a manager is already running for test: (interactive|drive) manager "
+   ]
+  },
+  {
+   "id": "other-lean",
+   "from": "manager-other",
+   "input": "start-lean",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^a manager is already running for test: (interactive|drive) manager "
+   ]
+  },
+  {
+   "id": "other-answer",
+   "from": "manager-other",
+   "input": "start-answer",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^a manager is already running for test; it routes the answer before it ends: drive manager "
+   ],
+   "stderr": []
+  },
+  {
+   "id": "other-answer-lean",
+   "from": "manager-other",
+   "input": "start-answer-lean",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^a manager is already running for test; it routes the answer before it ends: drive manager "
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unknown-option",
+   "from": "*",
+   "input": "unknown-option",
+   "to": "=",
+   "exit": 2,
+   "stdout": [],
+   "stderr": [
+    "^{script}: unknown option: --bogus$"
+   ]
+  },
+  {
+   "id": "no-project",
+   "from": "*",
+   "input": "no-project",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "usage: {script} "
+   ]
+  },
+  {
+   "id": "not-a-project",
+   "from": "*",
+   "input": "not-a-project",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^not a project dir: "
+   ]
+  },
+  {
+   "id": "bad-context-cap",
+   "from": "*",
+   "input": "bad-context-cap",
+   "to": "=",
+   "exit": 2,
+   "stdout": [],
+   "stderr": [
+    "^{script}: CODE_FACTORY_DRIVE_CONTEXT_CAP must be 0 or at least 100000: 99999$"
+   ]
+  },
+  {
+   "id": "bad-usage-cap",
+   "from": "*",
+   "input": "bad-usage-cap",
+   "to": "=",
+   "exit": 2,
+   "stdout": [],
+   "stderr": [
+    "^{script}: CODE_FACTORY_DRIVE_USAGE_CAP must be off, 0, or a fraction in \\(0, 1\\]: 1\\.5$"
+   ]
+  }
+ ],
+ "impossible": [
+  {
+   "from": "idle",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "idle",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "idle",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "pass-cap",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "pass-cap",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "pass-cap",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "pass-cap",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "wait-pick",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "wait-pick",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "wait-pick",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "wait-pick",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "backlog-debug",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "backlog-debug",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "backlog-debug",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "fail-twice",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "fail-twice",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "fail-twice",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "fail-twice",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "noplugin-pass",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "noplugin-pass",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "noplugin-pass",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "noplugin-pass",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "proxy-refused",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "proxy-refused",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "proxy-refused",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "proxy-refused",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "limit-pass",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "limit-pass",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "limit-pass",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "limit-pass",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "usage-cap-pause",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "usage-cap-pause",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "usage-cap-pause",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "usage-cap-pause",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "usage-cap-stuck",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "usage-cap-stuck",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "usage-cap-stuck",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "usage-cap-stuck",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "capped-twice",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "capped-twice",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "capped-twice",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "capped-twice",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "unfinished-agent",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "unfinished-agent",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "unfinished-agent",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "unfinished-agent",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "rerun-at-end",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "rerun-at-end",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "rerun-at-end",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "yield-waiting",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "yield-waiting",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "yield-waiting",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "yield-waiting-full",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "yield-waiting-full",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "yield-waiting-full",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "yield-waiting-lean",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "yield-waiting-lean",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "yield-waiting-lean",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "yield-waiting-lean",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "yield-after-pass",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "yield-after-pass",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "yield-after-pass",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "yield-write-fails",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "yield-write-fails",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "yield-write-fails",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "yield-write-fails",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "between-guard",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "between-guard",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "between-guard",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "between-guard",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "between-lock",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "between-lock",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "between-lock",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "between-lock",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "between-plugin-py",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "between-plugin-py",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "between-plugin-py",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "between-plugin-py",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "pass1-guard",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "pass1-guard",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "pass1-guard",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "pass1-guard",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "pass1-lock",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "pass1-lock",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "pass1-lock",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "pass1-lock",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "pass1-plugin-py",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "pass1-plugin-py",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "pass1-plugin-py",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "pass1-plugin-py",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "pass1-next",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "pass1-next",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "pass1-next",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "pass1-next",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "pass1-self",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "pass1-self",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "pass1-self",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "pass1-self",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "discovery-due",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "discovery-due",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "discovery-due",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "discovery-due",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "discovery-error",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "discovery-error",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "discovery-error",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "discovery-error",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "discovery-noplugin",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "discovery-noplugin",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "discovery-noplugin",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "discovery-noplugin",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "discovery-locked",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "discovery-locked",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "discovery-locked",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "discovery-locked",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "discovery-due-fails",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "discovery-due-fails",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "discovery-due-fails",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "discovery-due-fails",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "driver-ok",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "driver-ok",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "driver-ok",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "driver-ok",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "driver-handoff",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "driver-handoff",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "driver-handoff",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "driver-handoff",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "driver-limit",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "driver-limit",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "driver-limit",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "driver-limit",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "driver-fails",
+   "input": "start-answer",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "driver-fails",
+   "input": "start-lean",
+   "why": "this world's case belongs to a plain loop; the lean variants of the pick, yield and request cases are covered from backlog-debug, the yield worlds, rerun-at-end and the contention worlds"
+  },
+  {
+   "from": "driver-fails",
+   "input": "start-answer-lean",
+   "why": "a --from-answer start with no loop or manager running waits the debounce (0 in the model) and then runs the same passes as a plain start, so this world's outcome is that of its start transition"
+  },
+  {
+   "from": "driver-fails",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "flock-held",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "flock-held-queued",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "manager-interactive",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "manager-interactive-requested",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "manager-interactive-requested-lean",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "manager-other",
+   "input": "start-damaged",
+   "why": "a damaged install is found by the plugin check before any lock, log, or pick is read, so the outcome is the one from idle, whatever this world holds"
+  },
+  {
+   "from": "ended",
+   "input": "start",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended",
+   "input": "start-answer",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended",
+   "input": "start-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended",
+   "input": "start-answer-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended",
+   "input": "start-damaged",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended-twice",
+   "input": "start",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended-twice",
+   "input": "start-answer",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended-twice",
+   "input": "start-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended-twice",
+   "input": "start-answer-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended-twice",
+   "input": "start-damaged",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "capped",
+   "input": "start",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "capped",
+   "input": "start-answer",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "capped",
+   "input": "start-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "capped",
+   "input": "start-answer-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "capped",
+   "input": "start-damaged",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "not-run",
+   "input": "start",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "not-run",
+   "input": "start-answer",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "not-run",
+   "input": "start-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "not-run",
+   "input": "start-answer-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "not-run",
+   "input": "start-damaged",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "stopped",
+   "input": "start",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "stopped",
+   "input": "start-answer",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "stopped",
+   "input": "start-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "stopped",
+   "input": "start-answer-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "stopped",
+   "input": "start-damaged",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "stopped-queued",
+   "input": "start",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "stopped-queued",
+   "input": "start-answer",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "stopped-queued",
+   "input": "start-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "stopped-queued",
+   "input": "start-answer-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "stopped-queued",
+   "input": "start-damaged",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "stopped-refused",
+   "input": "start",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "stopped-refused",
+   "input": "start-answer",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "stopped-refused",
+   "input": "start-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "stopped-refused",
+   "input": "start-answer-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "stopped-refused",
+   "input": "start-damaged",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended-limit-wait",
+   "input": "start",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended-limit-wait",
+   "input": "start-answer",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended-limit-wait",
+   "input": "start-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended-limit-wait",
+   "input": "start-answer-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended-limit-wait",
+   "input": "start-damaged",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended-cap-wait",
+   "input": "start",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended-cap-wait",
+   "input": "start-answer",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended-cap-wait",
+   "input": "start-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended-cap-wait",
+   "input": "start-answer-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended-cap-wait",
+   "input": "start-damaged",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended-driven",
+   "input": "start",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended-driven",
+   "input": "start-answer",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended-driven",
+   "input": "start-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended-driven",
+   "input": "start-answer-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended-driven",
+   "input": "start-damaged",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended-handoff",
+   "input": "start",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended-handoff",
+   "input": "start-answer",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended-handoff",
+   "input": "start-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended-handoff",
+   "input": "start-answer-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "ended-handoff",
+   "input": "start-damaged",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "yielded",
+   "input": "start",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "yielded",
+   "input": "start-answer",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "yielded",
+   "input": "start-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "yielded",
+   "input": "start-answer-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "yielded",
+   "input": "start-damaged",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "yielded-lean",
+   "input": "start",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "yielded-lean",
+   "input": "start-answer",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "yielded-lean",
+   "input": "start-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "yielded-lean",
+   "input": "start-answer-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "yielded-lean",
+   "input": "start-damaged",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "yielded-failed",
+   "input": "start",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "yielded-failed",
+   "input": "start-answer",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "yielded-failed",
+   "input": "start-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "yielded-failed",
+   "input": "start-answer-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "yielded-failed",
+   "input": "start-damaged",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "updated",
+   "input": "start",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "updated",
+   "input": "start-answer",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "updated",
+   "input": "start-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "updated",
+   "input": "start-answer-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "updated",
+   "input": "start-damaged",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "install-incomplete",
+   "input": "start",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "install-incomplete",
+   "input": "start-answer",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "install-incomplete",
+   "input": "start-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "install-incomplete",
+   "input": "start-answer-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "install-incomplete",
+   "input": "start-damaged",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "restarted",
+   "input": "start",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "restarted",
+   "input": "start-answer",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "restarted",
+   "input": "start-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "restarted",
+   "input": "start-answer-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "restarted",
+   "input": "start-damaged",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "restarted-lean",
+   "input": "start",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "restarted-lean",
+   "input": "start-answer",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "restarted-lean",
+   "input": "start-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "restarted-lean",
+   "input": "start-answer-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "restarted-lean",
+   "input": "start-damaged",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "discovered",
+   "input": "start",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "discovered",
+   "input": "start-answer",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "discovered",
+   "input": "start-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "discovered",
+   "input": "start-answer-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "discovered",
+   "input": "start-damaged",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "discovered-error",
+   "input": "start",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "discovered-error",
+   "input": "start-answer",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "discovered-error",
+   "input": "start-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "discovered-error",
+   "input": "start-answer-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "discovered-error",
+   "input": "start-damaged",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "discovery-skipped",
+   "input": "start",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "discovery-skipped",
+   "input": "start-answer",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "discovery-skipped",
+   "input": "start-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "discovery-skipped",
+   "input": "start-answer-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "discovery-skipped",
+   "input": "start-damaged",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "discovery-due-failed",
+   "input": "start",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "discovery-due-failed",
+   "input": "start-answer",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "discovery-due-failed",
+   "input": "start-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "discovery-due-failed",
+   "input": "start-answer-lean",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  },
+  {
+   "from": "discovery-due-failed",
+   "input": "start-damaged",
+   "why": "a finished run's world holds only a log, a request, or a marker; a later start writes a new log and ignores them except through the request and rerun rules, which the start worlds and contention worlds cover, so a start here repeats a transition from its start world"
+  }
+ ]
+}

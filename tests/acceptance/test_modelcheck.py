@@ -367,6 +367,27 @@ class GeneratedTestsTest(TempCase):
         shutil.copy(os.path.join(MODELS, "toy.py"), d)
         self.assertEqual(len(generated_names(toy_class(SCRIPTS_DIR=d))), 2 * TOY_TRANSITIONS)
 
+    def test_the_path_hook_runs_the_file_its_builder_wrote_for_both_impls(self):
+        asked = []
+
+        def builder(name):
+            def build(self):
+                getattr(ToyMethods, name)(self)
+                alt = os.path.join(self.s.root, "alt")
+                os.makedirs(alt, exist_ok=True)
+                for ext in ("sh", "py"):
+                    shutil.copy(os.path.join(MODELS, "toy." + ext), os.path.join(alt, "toy-copy." + ext))
+            return build
+
+        def run_path(self, impl, path):
+            asked.append((impl, os.path.basename(path)))
+            return os.path.join(self.s.root, "alt", "toy-copy." + impl)
+
+        result = run_suite(toy_class(state_off=builder("state_off"), state_on=builder("state_on"),
+                                     run_path=run_path))
+        self.assertTrue(result.wasSuccessful(), report(result))
+        self.assertEqual(set(asked), {("sh", "toy.sh"), ("py", "toy.py")})
+
     def test_the_py_name_follows_renames_of_the_plugin_module(self):
         d = self.tmp()
         shutil.copy(os.path.join(MODELS, "toy.sh"), d)
