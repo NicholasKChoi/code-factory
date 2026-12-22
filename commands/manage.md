@@ -540,7 +540,7 @@ rework evidence, any other gate finding); a new ticket takes neither.
 
 research (Owner questions) and tech-lead (Batch gate) take their model from those sections; `REPO.md`
 `models` overrides both for the tiers it lists. tech-lead's risk is the batch risk: the highest
-confirmed risk among batch members, base-only branches not counted, as `scripts/batch-risk.sh` prints
+confirmed risk among batch members, base-only branches not counted, as `scripts/batch-risk.py` prints
 it (Batch gate, `gate.py start`). Risk still decides which gates run; only the model changes. Log every choice,
 with `(REPO.md models)` when an override set it.
 

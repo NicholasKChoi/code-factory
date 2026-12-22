@@ -1,8 +1,10 @@
+import ast
+import os
 import unittest
 
-from fixture import ScratchCase
+from fixture import PLUGIN_ROOT, ScratchCase
 
-SCRIPT = "scripts/batch-risk.sh"
+SCRIPT = "scripts/batch-risk.py"
 
 
 def expected(risk, model, simplify, *members):
@@ -68,7 +70,19 @@ class BatchRiskTest(ScratchCase):
                 done = self.s.run(SCRIPT, *args)
                 self.assertEqual(done.returncode, 2)
                 self.assertEqual(done.stdout, "")
-                self.assertIn("usage: batch-risk.sh", done.stderr)
+                self.assertIn("usage: batch-risk.py", done.stderr)
+
+    def test_script_is_a_python3_file_run_without_the_exec_bit(self):
+        path = os.path.join(PLUGIN_ROOT, SCRIPT)
+        with open(path) as f:
+            text = f.read()
+        doc = ast.get_docstring(ast.parse(text))
+        self.assertTrue(text.startswith("#!/usr/bin/env python3\n"))
+        self.assertIn("batch-risk.py", doc)
+        self.assertNotIn(".sh", doc)
+        self.assertFalse(os.stat(path).st_mode & 0o111, "scripts/batch-risk.py has an exec bit")
+        done = self.s.run(SCRIPT, "a", "low")
+        self.assertEqual(done.returncode, 0, done.stderr)
 
 
 if __name__ == "__main__":

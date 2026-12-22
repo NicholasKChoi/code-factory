@@ -1447,11 +1447,18 @@ class BatchGateTest(FakePluginCase):
                     self.assertEqual(self.get(rid)["status"], cells.get("status", "tested"))
 
     def test_batch_risk_fails(self):
-        script = self.fake_plugin("batch-risk.sh", "#!/usr/bin/env bash\nexit 1\n")
+        script = self.fake_plugin("batch-risk.py", "import sys\nsys.exit(1)\n")
         self.make_tested()
         self.run_driver(script=script)
         self.assertEqual(self.calls(), [])
-        self.assertEqual(self.handoff(), ["h1 ENG-7 state - - - Batch gate not fast path: batch-risk.sh exit 1"])
+        self.assertEqual(self.handoff(), ["h1 ENG-7 state - - - Batch gate not fast path: batch-risk.py exit 1"])
+
+    def test_batch_risk_prints_no_tech_lead_model(self):
+        script = self.fake_plugin("batch-risk.py", "print('simplify: none')\n")
+        self.make_tested()
+        self.run_driver(script=script)
+        self.assertEqual(self.handoff(),
+                         ["h1 ENG-7 state - - - Batch gate not fast path: batch-risk.py printed no tech-lead model"])
 
     # -- suite --
 

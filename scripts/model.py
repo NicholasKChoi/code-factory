@@ -34,7 +34,7 @@ when it has none); text from ` #` on is dropped; one pair of surrounding quotes 
 
 Importable: choose(agent, risk, models=None, rework_text=None, delta_text=False, ticket="new",
 table=None) -> (model, source). rework_text False is a correctness bounce; ticket is new, mechanical,
-or other; table is a model another script decided (batch-risk.sh for tech-lead), taking the table's
+or other; table is a model another script decided (batch-risk.py for tech-lead), taking the table's
 place. parse_models raises ValueError or IndexError on a form it does not know.
 """
 import functools

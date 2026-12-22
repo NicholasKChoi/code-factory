@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Runs manage.md Batch gate as a step machine: step 1 (sync and membership, batch.py and
-batch-risk.sh), step 2's simplify proof check, step 3's suite routing, step 4's re-check, tech-lead
+batch-risk.py), step 2's simplify proof check, step 3's suite routing, step 4's re-check, tech-lead
 verdict routing, pushed-head records, and stale-body bookkeeping, and step 5's Auto-merge queue. The
 manager launches the agents and runs the waits and merges each call names; everything else runs here.
 Stdlib only.
@@ -25,10 +25,10 @@ start, in order: `stale-body.sh check <repo> <PROJECT_DIR> <log>` (its exit is n
 dep id's sync exited non-zero (a non-zero exit is a needs-you line naming the task and the script's
 message; nothing is pushed for it); the row's branchTip set to each synced tip; `batch.py members`;
 then per line: `skip` sets status=in_review; `leave <id> own-commits` is a needs-you human-stop;
-other leaves only log. `batch: none` ends the gate. Then `batch-risk.sh` over the members with their
+other leaves only log. `batch: none` ends the gate. Then `batch-risk.py` over the members with their
 graph risk (a non-zero exit logs an `issue:` and treats every member as high: simplify run, every
 member trim, tech-lead on opus). A member that has an update member above it through dependsOn
-among the members is a skipped trim whatever batch-risk.sh says. Exit 2 from batch.py ends the gate
+among the members is a skipped trim whatever batch-risk.py says. Exit 2 from batch.py ends the gate
 with an `issue:`; every candidate stays tested.
 simplified: records each member's tip as branchTip; a report line `simplify-stop: <branch> <reason>`
 stops the gate (needs-you; tasks stay tested; no proof check). Else `simplify-proof.sh first` (or
@@ -296,12 +296,12 @@ def start(project, log, repo, group):
     code, out, err = run_script("batch-risk", *[x for m in members for x in (m["branch"], m["risk"])])
     if code == 0:
         if err.strip():
-            g.issue("batch-risk.sh: %s" % last_line(err))
+            g.issue("batch-risk.py: %s" % last_line(err))
         kv = dict(line.split(": ", 1) for line in out.splitlines() if ": " in line)
         trims = dict(line.split()[1:3] for line in out.splitlines() if line.startswith("member: "))
         g.d["risk"], simplify = kv.get("risk", "high"), kv.get("simplify", "run")
     else:
-        g.issue("batch-risk.sh exit %d: %s; every member treated as high" % (code, last_line(err, out)))
+        g.issue("batch-risk.py exit %d: %s; every member treated as high" % (code, last_line(err, out)))
         trims, g.d["risk"], simplify = {m["branch"]: "trim" for m in members}, "high", "run"
     above_update = skipped_trims(rows, members)
     for m in members:

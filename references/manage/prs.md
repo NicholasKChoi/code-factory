@@ -5,7 +5,7 @@ Part of the manager prompt, `${CLAUDE_PLUGIN_ROOT}/commands/manage.md`, which th
 ## Batch gate
 
 `scripts/gate.py` runs the gate; its header is the contract: step 1's syncs and membership
-(`batch.py`, `batch-risk.sh`, the skipped-trim rule), simplify's proof check and its one relaunch,
+(`batch.py`, `batch-risk.py`, the skipped-trim rule), simplify's proof check and its one relaunch,
 the suite's routes, the update re-check, tech-lead's verdict routes, the pushed-head records, Record
 origin's tip, the stale-body calls, the stack start, and the Auto-merge queue. Start it once per gate,
 for one group (all standalone tasks, `none`, or one milestone; Graph rules), alone in its own Bash
