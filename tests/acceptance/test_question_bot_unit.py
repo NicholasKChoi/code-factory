@@ -52,6 +52,10 @@ class UnitCase(ServiceCase):
     def reloads(self):
         return self.stub_calls().count(RELOAD)
 
+    def clear_calls(self):
+        if os.path.exists(self.calls):
+            os.remove(self.calls)
+
     def assert_untouched(self, before):
         self.assertEqual(self.unit_text(), before)
         self.assertEqual(self.reloads(), 0, self.stub_calls())
@@ -105,6 +109,7 @@ class StaleUnitRows(UnitCase):
         }
         for name, (text, present) in cases.items():
             with self.subTest(name):
+                self.clear_calls()
                 if present:
                     with open(self.old_script, "w") as f:
                         f.write("# old\n")
@@ -121,10 +126,10 @@ class StaleUnitRows(UnitCase):
     def test_no_unit_file_creates_none(self):
         done = self.script("start", self.board)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        self.assertTrue(done.stdout.startswith("started (pid"), done.stdout)
-        self.wrappers.append(int(self.read("bot.pid")))
         self.assertFalse(os.path.exists(self.unit_file))
         self.assertEqual(self.reloads(), 0)
+        self.assertTrue(done.stdout.startswith("started (pid"), done.stdout)
+        self.wrappers.append(int(self.read("bot.pid")))
 
     def test_respect_manual_on_a_manual_project_skips_without_touching_a_stale_unit(self):
         board = self.new_board("manual")
@@ -189,6 +194,7 @@ class ExitsBeforeTheRewrite(UnitCase):
                  "no settings": (no_settings, "no settings at")}
         for name, (run, said) in cases.items():
             with self.subTest(name):
+                self.clear_calls()
                 before = self.stale()
                 done = run()
                 self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
