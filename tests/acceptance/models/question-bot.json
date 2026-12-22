@@ -1,0 +1,1440 @@
+{
+ "script": "question-bot",
+ "origin": {
+  "path": "scripts/question-bot.sh",
+  "commit": "c4a1099df1b306d8d2d0c2dd2762187f0e46f759"
+ },
+ "kind": "loop",
+ "exits": [
+  0,
+  1,
+  4,
+  5
+ ],
+ "initial": [
+  "idle",
+  "running",
+  "running-only",
+  "no-settings",
+  "no-boards",
+  "unit-unreachable",
+  "unit-enabled",
+  "unit-disabled",
+  "unit-bot",
+  "unit-query-fails"
+ ],
+ "states": {
+  "idle": "settings present, the registry names B, no bot holds bot.lock, no unit file",
+  "running": "settings present, a bot holds bot.lock, no bot.only record, no unit file",
+  "running-only": "settings present, a bot holds bot.lock, a bot.only record, no unit file",
+  "no-settings": "no settings file, no bot holds bot.lock, no unit file",
+  "no-boards": "settings present, the registry is empty, no bot holds bot.lock, no unit file",
+  "unit-unreachable": "a unit file, systemctl --user show-environment fails, no bot holds bot.lock",
+  "unit-enabled": "a unit file, systemd reachable and the unit enabled, no bot holds bot.lock",
+  "unit-disabled": "a unit file, systemd reachable, the unit disabled, its main PID 0",
+  "unit-bot": "a unit file, systemd reachable, the unit disabled, its main PID the one in bot.pid",
+  "unit-query-fails": "a unit file, systemd reachable, the unit disabled, systemctl show fails"
+ },
+ "inputs": {
+  "start": "start B",
+  "start-other": "start O, a board not registered",
+  "start-only": "start --only O",
+  "respect": "start --respect-manual T, T's PROJECT.md sets questionBot: auto",
+  "manual": "start --respect-manual M, M's PROJECT.md sets questionBot: manual",
+  "missing-board": "start <B's dir>/missing.md, which does not exist",
+  "bad-start": "start --respect-manual, no board",
+  "no-args": "no argument",
+  "never-login": "start B, the bot exits 1 without logging in",
+  "lost-lock": "start B, while ensure_venv's uv starts a bot for another board that takes bot.lock",
+  "in-unit": "start O with INVOCATION_ID set, as systemd runs the unit",
+  "stop": "stop",
+  "status": "status",
+  "forget": "forget B",
+  "forget-left": "forget O, which is not registered, so B is left",
+  "install": "install-service",
+  "uninstall": "uninstall-service",
+  "run": "run, the bot logs in and exits 0"
+ },
+ "transitions": [
+  {
+   "id": "idle-start",
+   "from": "idle",
+   "input": "start",
+   "to": "running",
+   "exit": 0,
+   "stdout": [
+    "^started \\(pid \\d+\\), 1 board\\(s\\); log: \\S+/code-factory/bot\\.log$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "running-start",
+   "from": "running",
+   "input": "start",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^running \\(pid \\d+\\), 1 board\\(s\\)$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "running-only-start",
+   "from": "running-only",
+   "input": "start",
+   "to": "running",
+   "exit": 0,
+   "stdout": [
+    "^started \\(pid \\d+\\), 1 board\\(s\\); log: \\S+/code-factory/bot\\.log$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "no-settings-start",
+   "from": "no-settings",
+   "input": "start",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^no settings at \\S+; see docs/guide\\.md in the code-factory plugin, Answering questions from Discord$"
+   ]
+  },
+  {
+   "id": "no-boards-start",
+   "from": "no-boards",
+   "input": "start",
+   "to": "running",
+   "exit": 0,
+   "stdout": [
+    "^started \\(pid \\d+\\), 1 board\\(s\\); log: \\S+/code-factory/bot\\.log$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-unreachable-start",
+   "from": "unit-unreachable",
+   "input": "start",
+   "to": "=",
+   "exit": 4,
+   "stdout": [
+    "^normal-shell: the bot runs as the systemd service code-factory-bot\\.service, which this session cannot reach; run from a shell outside Claude Code:$",
+    "^  systemctl --user restart code-factory-bot\\.service$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-enabled-start",
+   "from": "unit-enabled",
+   "input": "start",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^started by systemd \\(code-factory-bot\\.service\\), 1 board\\(s\\); log: \\S+/code-factory/bot\\.log$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-disabled-start",
+   "from": "unit-disabled",
+   "input": "start",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^running \\(pid \\d+\\), 1 board\\(s\\)$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-bot-start",
+   "from": "unit-bot",
+   "input": "start",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^running \\(pid \\d+\\), 1 board\\(s\\)$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-query-fails-start",
+   "from": "unit-query-fails",
+   "input": "start",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^running \\(pid \\d+\\), 1 board\\(s\\)$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "idle-start-other",
+   "from": "idle",
+   "input": "start-other",
+   "to": "running",
+   "exit": 0,
+   "stdout": [
+    "^started \\(pid \\d+\\), 2 board\\(s\\); log: \\S+/code-factory/bot\\.log$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "running-start-other",
+   "from": "running",
+   "input": "start-other",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^started \\(pid \\d+\\), 2 board\\(s\\); log: \\S+/code-factory/bot\\.log$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "running-only-start-other",
+   "from": "running-only",
+   "input": "start-other",
+   "to": "running",
+   "exit": 0,
+   "stdout": [
+    "^started \\(pid \\d+\\), 2 board\\(s\\); log: \\S+/code-factory/bot\\.log$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "no-settings-start-other",
+   "from": "no-settings",
+   "input": "start-other",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^no settings at \\S+; see docs/guide\\.md in the code-factory plugin, Answering questions from Discord$"
+   ]
+  },
+  {
+   "id": "no-boards-start-other",
+   "from": "no-boards",
+   "input": "start-other",
+   "to": "running",
+   "exit": 0,
+   "stdout": [
+    "^started \\(pid \\d+\\), 1 board\\(s\\); log: \\S+/code-factory/bot\\.log$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-unreachable-start-other",
+   "from": "unit-unreachable",
+   "input": "start-other",
+   "to": "=",
+   "exit": 4,
+   "stdout": [
+    "^normal-shell: the bot runs as the systemd service code-factory-bot\\.service, which this session cannot reach; run from a shell outside Claude Code:$",
+    "^  systemctl --user restart code-factory-bot\\.service$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-enabled-start-other",
+   "from": "unit-enabled",
+   "input": "start-other",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^started by systemd \\(code-factory-bot\\.service\\), 2 board\\(s\\); log: \\S+/code-factory/bot\\.log$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-disabled-start-other",
+   "from": "unit-disabled",
+   "input": "start-other",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^started \\(pid \\d+\\), 2 board\\(s\\); log: \\S+/code-factory/bot\\.log$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-bot-start-other",
+   "from": "unit-bot",
+   "input": "start-other",
+   "to": "=",
+   "exit": 5,
+   "stdout": [
+    "^needs-you: a bot is running that does not match this start, and the service code-factory-bot\\.service is installed but not enabled; enable it once from a shell outside Claude Code so the factory can restart the bot itself:$",
+    "^  systemctl --user enable --now code-factory-bot\\.service$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-query-fails-start-other",
+   "from": "unit-query-fails",
+   "input": "start-other",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^could not query the main process of code-factory-bot\\.service, so the running bot was left as it is$"
+   ]
+  },
+  {
+   "id": "idle-start-only",
+   "from": "idle",
+   "input": "start-only",
+   "to": "running-only",
+   "exit": 0,
+   "stdout": [
+    "^started \\(pid \\d+\\), 1 board\\(s\\); log: \\S+/code-factory/bot\\.log$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "running-start-only",
+   "from": "running",
+   "input": "start-only",
+   "to": "running-only",
+   "exit": 0,
+   "stdout": [
+    "^started \\(pid \\d+\\), 1 board\\(s\\); log: \\S+/code-factory/bot\\.log$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "running-only-start-only",
+   "from": "running-only",
+   "input": "start-only",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^running \\(pid \\d+\\), 1 board\\(s\\)$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "no-settings-start-only",
+   "from": "no-settings",
+   "input": "start-only",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^no settings at \\S+; see docs/guide\\.md in the code-factory plugin, Answering questions from Discord$"
+   ]
+  },
+  {
+   "id": "no-boards-start-only",
+   "from": "no-boards",
+   "input": "start-only",
+   "to": "running-only",
+   "exit": 0,
+   "stdout": [
+    "^started \\(pid \\d+\\), 1 board\\(s\\); log: \\S+/code-factory/bot\\.log$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-unreachable-start-only",
+   "from": "unit-unreachable",
+   "input": "start-only",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^start --only cannot serve one board while the service code-factory-bot\\.service is installed \\(it serves every registered board\\); run {script} uninstall-service first$"
+   ]
+  },
+  {
+   "id": "unit-enabled-start-only",
+   "from": "unit-enabled",
+   "input": "start-only",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^start --only cannot serve one board while the service code-factory-bot\\.service is installed \\(it serves every registered board\\); run {script} uninstall-service first$"
+   ]
+  },
+  {
+   "id": "unit-disabled-start-only",
+   "from": "unit-disabled",
+   "input": "start-only",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^start --only cannot serve one board while the service code-factory-bot\\.service is installed \\(it serves every registered board\\); run {script} uninstall-service first$"
+   ]
+  },
+  {
+   "id": "unit-bot-start-only",
+   "from": "unit-bot",
+   "input": "start-only",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^start --only cannot serve one board while the service code-factory-bot\\.service is installed \\(it serves every registered board\\); run {script} uninstall-service first$"
+   ]
+  },
+  {
+   "id": "unit-query-fails-start-only",
+   "from": "unit-query-fails",
+   "input": "start-only",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^start --only cannot serve one board while the service code-factory-bot\\.service is installed \\(it serves every registered board\\); run {script} uninstall-service first$"
+   ]
+  },
+  {
+   "id": "idle-respect",
+   "from": "idle",
+   "input": "respect",
+   "to": "running",
+   "exit": 0,
+   "stdout": [
+    "^started \\(pid \\d+\\), 2 board\\(s\\); log: \\S+/code-factory/bot\\.log$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "running-only-respect",
+   "from": "running-only",
+   "input": "respect",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^skipped: the bot serves only \\S+/other/QUESTIONS\\.md \\(start --only\\); a plain {script} start or stop ends the --only run, and \\S+/auto/QUESTIONS\\.md is served from the next start without --only$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "manual",
+   "from": "*",
+   "input": "manual",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^skipped: \\S+/manual/PROJECT\\.md sets questionBot: manual, so the owner runs the bot$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "missing-board",
+   "from": "*",
+   "input": "missing-board",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^no such board: \\S+/proj/missing\\.md$"
+   ]
+  },
+  {
+   "id": "bad-start",
+   "from": "*",
+   "input": "bad-start",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^usage: {script} start \\[--respect-manual\\] \\[--only\\] <QUESTIONS\\.md>$"
+   ]
+  },
+  {
+   "id": "no-args",
+   "from": "*",
+   "input": "no-args",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^Runs\\ the\\ Discord\\ question\\ bot\\ \\(bot/run\\.py\\)\\ in\\ the\\ background:\\ one\\ process\\ serves\\ every\\ registered$",
+    "^board\\ \\(or,\\ after\\ start\\ \\-\\-only,\\ one\\ board\\),\\ and\\ a\\ wrapper\\ restarts\\ it\\ if\\ it\\ exits\\.$",
+    "^Usage:\\ {script}\\ start\\ \\[\\[\\-\\-respect\\-manual\\]\\ \\[\\-\\-only\\]\\ QUESTIONS\\.md\\]$",
+    "^\\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ register\\ the\\ board,\\ then\\ start\\ or\\ restart\\ the\\ bot;$",
+    "^\\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ with\\ \\-\\-respect\\-manual,\\ when\\ the\\ PROJECT\\.md\\ beside\\ the$",
+    "^\\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ board\\ sets\\ questionBot:\\ manual,\\ register\\ and\\ start\\ nothing;$",
+    "^\\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ with\\ \\-\\-only,\\ serve\\ just\\ that\\ board\\ and\\ leave\\ the\\ registry$",
+    "^\\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ alone\\ \\(refused\\ with\\ exit\\ 1\\ while\\ the\\ service\\ is\\ installed\\);$",
+    "^\\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ start\\ \\-\\-respect\\-manual\\ leaves\\ a\\ running\\ \\-\\-only\\ bot\\ alone$",
+    "^\\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\(it\\ registers\\ the\\ board,\\ and\\ prints\\ skipped:\\ for\\ another$",
+    "^\\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ board\\)\\ until\\ a\\ plain\\ start,\\ forget,\\ stop,\\ or\\ install\\-service$",
+    "^\\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ ends\\ the\\ \\-\\-only\\ run,\\ or\\ the\\ bot\\ dies$",
+    "^\\ \\ \\ \\ \\ \\ \\ {script}\\ stop\\ \\|\\ status$",
+    "^\\ \\ \\ \\ \\ \\ \\ {script}\\ forget\\ <QUESTIONS\\.md>\\ \\ stop\\ serving\\ a\\ board$",
+    "^\\ \\ \\ \\ \\ \\ \\ {script}\\ install\\-service\\ \\|\\ uninstall\\-service$",
+    "^\\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ run\\ the\\ bot\\ as\\ a\\ systemd\\ user\\ service\\ \\(Linux\\),\\ which$",
+    "^\\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ starts\\ at\\ login\\ \\(or\\ boot,\\ with\\ linger\\)\\ and\\ restarts\\ it$",
+    "^\\ \\ \\ \\ \\ \\ \\ {script}\\ run\\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ \\ the\\ bot\\ in\\ the\\ foreground;\\ what\\ the\\ service\\ runs$",
+    "^With\\ the\\ service\\ installed\\ and\\ enabled,\\ start\\ restarts\\ it\\ through\\ systemctl\\ instead\\ of\\ starting\\ its$",
+    "^own\\ copy;\\ with\\ it\\ installed\\ but\\ not\\ enabled,\\ start\\ runs\\ its\\ own\\ copy,\\ and\\ replaces\\ a\\ mismatched\\ own$",
+    "^copy\\ itself\\.$",
+    "^Exit\\ codes\\ of\\ start,\\ and\\ of\\ forget\\ while\\ boards\\ remain:\\ 0\\ started,\\ already\\ running,\\ or\\ skipped;$",
+    "^1\\ failure;\\ 4\\ the\\ service\\ is\\ installed\\ but\\ this\\ session\\ cannot\\ reach\\ the\\ systemd\\ user\\ manager,\\ so$",
+    "^nothing\\ was\\ started\\ or\\ stopped:\\ a\\ normal\\-shell:\\ line,\\ then\\ the\\ command\\ to\\ run\\ from\\ a\\ shell\\ outside$",
+    "^Claude\\ Code;$",
+    "^5\\ the\\ service\\ is\\ installed\\ and\\ reachable\\ but\\ not\\ enabled,\\ and\\ the\\ running\\ bot\\ is\\ the\\ service's\\ own$",
+    "^process\\ \\(systemd\\ reports\\ the\\ unit's\\ main\\ PID\\ as\\ the\\ PID\\ in\\ bot\\.pid\\)\\ and\\ does\\ not\\ match\\ this\\ start$",
+    "^\\(board\\ set,\\ plugin\\ path,\\ or\\ committed\\ bot/\\ code\\),\\ so\\ start\\ cannot\\ restart\\ it:\\ the\\ running\\ bot,\\ bot\\.pid,\\ and\\ bot\\.signature\\ are\\ left\\ as\\ they\\ are\\ \\(the\\ board\\ registry\\ keeps\\ this\\ call's\\ change\\),\\ and$",
+    "^stdout\\ holds\\ a\\ needs\\-you:\\ line,\\ then\\ the\\ enable\\ command\\ on\\ the\\ next\\ line,\\ to\\ run\\ once\\ from\\ a\\ shell$",
+    "^outside\\ Claude\\ Code\\ so\\ later\\ starts\\ restart\\ the\\ bot\\ themselves\\.\\ A\\ unit\\ that\\ is\\ stopped,\\ or\\ whose\\ main$",
+    "^process\\ is\\ not\\ the\\ recorded\\ bot\\ \\(it\\ fails\\ on\\ the\\ bot\\ lock\\ another\\ copy\\ holds\\),\\ does\\ not\\ count\\.$",
+    "^When\\ the\\ main\\ PID\\ query\\ fails,\\ start\\ stops\\ nothing\\ and\\ exits\\ 1\\.$",
+    "^Settings\\ come\\ from\\ \\~/\\.config/code\\-factory/discord\\.env\\ \\(see\\ docs/guide\\.md\\)\\.\\ discord\\.py\\ is\\ installed\\ into$",
+    "^\\~/\\.local/share/code\\-factory/bot\\-venv\\ on\\ first\\ start,\\ with\\ uv\\ when\\ present\\.$"
+   ]
+  },
+  {
+   "id": "idle-never-login",
+   "from": "idle",
+   "input": "never-login",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^the bot did not log in to Discord \\(log: \\S+/code-factory/bot\\.log\\):$",
+    "^\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d bot exited with 1; restarting in 10s$",
+    "^in a sandboxed session the bot reaches Discord only through the HTTPS_PROXY the sandbox sets, and the sandbox must allow discord\\.com, gateway\\.discord\\.gg, \\*\\.discord\\.gg, cdn\\.discordapp\\.com; otherwise run {script} start from a normal shell$"
+   ]
+  },
+  {
+   "id": "idle-lost-lock",
+   "from": "idle",
+   "input": "lost-lock",
+   "to": "running",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^another bot took the bot lock before this start's wrapper could \\(log \\S+/code-factory/bot\\.log\\); its records were left as they are$"
+   ]
+  },
+  {
+   "id": "unit-disabled-in-unit",
+   "from": "unit-disabled",
+   "input": "in-unit",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^a bot is running that does not match this start, and this start runs inside the service code-factory-bot\\.service; to replace the bot run: systemctl --user restart code-factory-bot\\.service$"
+   ]
+  },
+  {
+   "id": "unit-bot-in-unit",
+   "from": "unit-bot",
+   "input": "in-unit",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^a bot is running that does not match this start, and this start runs inside the service code-factory-bot\\.service; to replace the bot run: systemctl --user restart code-factory-bot\\.service$"
+   ]
+  },
+  {
+   "id": "idle-stop",
+   "from": "idle",
+   "input": "stop",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^stopped$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "running-stop",
+   "from": "running",
+   "input": "stop",
+   "to": "idle",
+   "exit": 0,
+   "stdout": [
+    "^stopped$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "running-only-stop",
+   "from": "running-only",
+   "input": "stop",
+   "to": "idle",
+   "exit": 0,
+   "stdout": [
+    "^stopped$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "no-settings-stop",
+   "from": "no-settings",
+   "input": "stop",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^stopped$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "no-boards-stop",
+   "from": "no-boards",
+   "input": "stop",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^stopped$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-unreachable-stop",
+   "from": "unit-unreachable",
+   "input": "stop",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^stopped$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-enabled-stop",
+   "from": "unit-enabled",
+   "input": "stop",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^stopped \\(code-factory-bot\\.service stays enabled; it starts again at login\\)$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-disabled-stop",
+   "from": "unit-disabled",
+   "input": "stop",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^stopped$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-bot-stop",
+   "from": "unit-bot",
+   "input": "stop",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^stopped$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-query-fails-stop",
+   "from": "unit-query-fails",
+   "input": "stop",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^stopped$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "idle-status",
+   "from": "idle",
+   "input": "status",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^not running$",
+    "^\\S+/proj/QUESTIONS\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "running-status",
+   "from": "running",
+   "input": "status",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^running \\(pid \\d+\\)$",
+    "^\\S+/proj/QUESTIONS\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "running-only-status",
+   "from": "running-only",
+   "input": "status",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^running \\(pid \\d+\\)$",
+    "^\\S+/proj/QUESTIONS\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "no-settings-status",
+   "from": "no-settings",
+   "input": "status",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^not running$",
+    "^\\S+/proj/QUESTIONS\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "no-boards-status",
+   "from": "no-boards",
+   "input": "status",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^not running$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-unreachable-status",
+   "from": "unit-unreachable",
+   "input": "status",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^service: code-factory-bot\\.service \\(\\)$",
+    "^not running$",
+    "^\\S+/proj/QUESTIONS\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-enabled-status",
+   "from": "unit-enabled",
+   "input": "status",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^service: code-factory-bot\\.service \\(\\)$",
+    "^not running$",
+    "^\\S+/proj/QUESTIONS\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-disabled-status",
+   "from": "unit-disabled",
+   "input": "status",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^service: code-factory-bot\\.service \\(\\)$",
+    "^running \\(pid \\d+\\)$",
+    "^\\S+/proj/QUESTIONS\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-bot-status",
+   "from": "unit-bot",
+   "input": "status",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^service: code-factory-bot\\.service \\(\\)$",
+    "^running \\(pid \\d+\\)$",
+    "^\\S+/proj/QUESTIONS\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-query-fails-status",
+   "from": "unit-query-fails",
+   "input": "status",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^service: code-factory-bot\\.service \\(\\)$",
+    "^running \\(pid \\d+\\)$",
+    "^\\S+/proj/QUESTIONS\\.md$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "idle-forget",
+   "from": "idle",
+   "input": "forget",
+   "to": "no-boards",
+   "exit": 0,
+   "stdout": [
+    "^stopped \\(no boards left\\)$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "running-forget",
+   "from": "running",
+   "input": "forget",
+   "to": "no-boards",
+   "exit": 0,
+   "stdout": [
+    "^stopped \\(no boards left\\)$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "running-only-forget",
+   "from": "running-only",
+   "input": "forget",
+   "to": "no-boards",
+   "exit": 0,
+   "stdout": [
+    "^stopped \\(no boards left\\)$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "no-settings-forget",
+   "from": "no-settings",
+   "input": "forget",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^stopped \\(no boards left\\)$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "no-boards-forget",
+   "from": "no-boards",
+   "input": "forget",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^stopped \\(no boards left\\)$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-unreachable-forget",
+   "from": "unit-unreachable",
+   "input": "forget",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^stopped \\(no boards left\\)$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-enabled-forget",
+   "from": "unit-enabled",
+   "input": "forget",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^stopped code-factory-bot\\.service \\(no boards left\\)$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-disabled-forget",
+   "from": "unit-disabled",
+   "input": "forget",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^stopped \\(no boards left\\)$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-bot-forget",
+   "from": "unit-bot",
+   "input": "forget",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^stopped \\(no boards left\\)$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-query-fails-forget",
+   "from": "unit-query-fails",
+   "input": "forget",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^stopped \\(no boards left\\)$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "idle-forget-left",
+   "from": "idle",
+   "input": "forget-left",
+   "to": "running",
+   "exit": 0,
+   "stdout": [
+    "^started \\(pid \\d+\\), 1 board\\(s\\); log: \\S+/code-factory/bot\\.log$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "running-only-forget-left",
+   "from": "running-only",
+   "input": "forget-left",
+   "to": "running",
+   "exit": 0,
+   "stdout": [
+    "^started \\(pid \\d+\\), 1 board\\(s\\); log: \\S+/code-factory/bot\\.log$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "idle-install",
+   "from": "idle",
+   "input": "install",
+   "to": "unit-enabled",
+   "exit": 0,
+   "stdout": [
+    "^installed \\S+/systemd/user/code-factory-bot\\.service; the bot runs now and at every login, serving 1 board\\(s\\)$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "running-install",
+   "from": "running",
+   "input": "install",
+   "to": "unit-enabled",
+   "exit": 0,
+   "stdout": [
+    "^installed \\S+/systemd/user/code-factory-bot\\.service; the bot runs now and at every login, serving 1 board\\(s\\)$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "running-only-install",
+   "from": "running-only",
+   "input": "install",
+   "to": "unit-enabled",
+   "exit": 0,
+   "stdout": [
+    "^installed \\S+/systemd/user/code-factory-bot\\.service; the bot runs now and at every login, serving 1 board\\(s\\)$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "no-settings-install",
+   "from": "no-settings",
+   "input": "install",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^no settings at \\S+; see docs/guide\\.md in the code-factory plugin, Answering questions from Discord$"
+   ]
+  },
+  {
+   "id": "no-boards-install",
+   "from": "no-boards",
+   "input": "install",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^no boards registered; pass a QUESTIONS\\.md path$"
+   ]
+  },
+  {
+   "id": "unit-unreachable-install",
+   "from": "unit-unreachable",
+   "input": "install",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^no systemd user manager here \\(systemctl --user fails\\); on WSL enable systemd in /etc/wsl\\.conf, or keep using {script} start$"
+   ]
+  },
+  {
+   "id": "unit-enabled-install",
+   "from": "unit-enabled",
+   "input": "install",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^installed \\S+/systemd/user/code-factory-bot\\.service; the bot runs now and at every login, serving 1 board\\(s\\)$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-disabled-install",
+   "from": "unit-disabled",
+   "input": "install",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^installed \\S+/systemd/user/code-factory-bot\\.service; the bot runs now and at every login, serving 1 board\\(s\\)$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-bot-install",
+   "from": "unit-bot",
+   "input": "install",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^installed \\S+/systemd/user/code-factory-bot\\.service; the bot runs now and at every login, serving 1 board\\(s\\)$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-query-fails-install",
+   "from": "unit-query-fails",
+   "input": "install",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^installed \\S+/systemd/user/code-factory-bot\\.service; the bot runs now and at every login, serving 1 board\\(s\\)$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "idle-uninstall",
+   "from": "idle",
+   "input": "uninstall",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^no code-factory-bot\\.service at \\S+/systemd/user/code-factory-bot\\.service; nothing to remove$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "running-uninstall",
+   "from": "running",
+   "input": "uninstall",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^no code-factory-bot\\.service at \\S+/systemd/user/code-factory-bot\\.service; nothing to remove$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "running-only-uninstall",
+   "from": "running-only",
+   "input": "uninstall",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^no code-factory-bot\\.service at \\S+/systemd/user/code-factory-bot\\.service; nothing to remove$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "no-settings-uninstall",
+   "from": "no-settings",
+   "input": "uninstall",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^no code-factory-bot\\.service at \\S+/systemd/user/code-factory-bot\\.service; nothing to remove$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "no-boards-uninstall",
+   "from": "no-boards",
+   "input": "uninstall",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^no code-factory-bot\\.service at \\S+/systemd/user/code-factory-bot\\.service; nothing to remove$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-unreachable-uninstall",
+   "from": "unit-unreachable",
+   "input": "uninstall",
+   "to": "idle",
+   "exit": 0,
+   "stdout": [
+    "^removed code-factory-bot\\.service; {script} start runs the bot in the background again$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-enabled-uninstall",
+   "from": "unit-enabled",
+   "input": "uninstall",
+   "to": "idle",
+   "exit": 0,
+   "stdout": [
+    "^removed code-factory-bot\\.service; {script} start runs the bot in the background again$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-disabled-uninstall",
+   "from": "unit-disabled",
+   "input": "uninstall",
+   "to": "running",
+   "exit": 0,
+   "stdout": [
+    "^removed code-factory-bot\\.service; {script} start runs the bot in the background again$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-bot-uninstall",
+   "from": "unit-bot",
+   "input": "uninstall",
+   "to": "running",
+   "exit": 0,
+   "stdout": [
+    "^removed code-factory-bot\\.service; {script} start runs the bot in the background again$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "unit-query-fails-uninstall",
+   "from": "unit-query-fails",
+   "input": "uninstall",
+   "to": "running",
+   "exit": 0,
+   "stdout": [
+    "^removed code-factory-bot\\.service; {script} start runs the bot in the background again$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "idle-run",
+   "from": "idle",
+   "input": "run",
+   "to": "=",
+   "exit": 0,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "running-run",
+   "from": "running",
+   "input": "run",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^another bot is running \\(log \\S+/code-factory/bot\\.log\\); stop it first$"
+   ]
+  },
+  {
+   "id": "running-only-run",
+   "from": "running-only",
+   "input": "run",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^another bot is running \\(log \\S+/code-factory/bot\\.log\\); stop it first$"
+   ]
+  },
+  {
+   "id": "no-settings-run",
+   "from": "no-settings",
+   "input": "run",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^no settings at \\S+; see docs/guide\\.md in the code-factory plugin, Answering questions from Discord$"
+   ]
+  },
+  {
+   "id": "no-boards-run",
+   "from": "no-boards",
+   "input": "run",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^no boards registered; pass a QUESTIONS\\.md path$"
+   ]
+  },
+  {
+   "id": "unit-unreachable-run",
+   "from": "unit-unreachable",
+   "input": "run",
+   "to": "=",
+   "exit": 0,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "unit-enabled-run",
+   "from": "unit-enabled",
+   "input": "run",
+   "to": "=",
+   "exit": 0,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "unit-disabled-run",
+   "from": "unit-disabled",
+   "input": "run",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^another bot is running \\(log \\S+/code-factory/bot\\.log\\); stop it first$"
+   ]
+  },
+  {
+   "id": "unit-bot-run",
+   "from": "unit-bot",
+   "input": "run",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^another bot is running \\(log \\S+/code-factory/bot\\.log\\); stop it first$"
+   ]
+  },
+  {
+   "id": "unit-query-fails-run",
+   "from": "unit-query-fails",
+   "input": "run",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^another bot is running \\(log \\S+/code-factory/bot\\.log\\); stop it first$"
+   ]
+  }
+ ],
+ "impossible": [
+  {
+   "from": "running",
+   "input": "respect",
+   "why": "without a running --only bot, start --respect-manual of a non-manual board is a plain start of that board, which start-other pins from this state"
+  },
+  {
+   "from": "no-settings",
+   "input": "respect",
+   "why": "without a running --only bot, start --respect-manual of a non-manual board is a plain start of that board, which start-other pins from this state"
+  },
+  {
+   "from": "no-boards",
+   "input": "respect",
+   "why": "without a running --only bot, start --respect-manual of a non-manual board is a plain start of that board, which start-other pins from this state"
+  },
+  {
+   "from": "unit-unreachable",
+   "input": "respect",
+   "why": "without a running --only bot, start --respect-manual of a non-manual board is a plain start of that board, which start-other pins from this state"
+  },
+  {
+   "from": "unit-enabled",
+   "input": "respect",
+   "why": "without a running --only bot, start --respect-manual of a non-manual board is a plain start of that board, which start-other pins from this state"
+  },
+  {
+   "from": "unit-disabled",
+   "input": "respect",
+   "why": "without a running --only bot, start --respect-manual of a non-manual board is a plain start of that board, which start-other pins from this state"
+  },
+  {
+   "from": "unit-bot",
+   "input": "respect",
+   "why": "without a running --only bot, start --respect-manual of a non-manual board is a plain start of that board, which start-other pins from this state"
+  },
+  {
+   "from": "unit-query-fails",
+   "input": "respect",
+   "why": "without a running --only bot, start --respect-manual of a non-manual board is a plain start of that board, which start-other pins from this state"
+  },
+  {
+   "from": "running",
+   "input": "never-login",
+   "why": "the bot's behavior matters only once start launches it; idle pins that launch, and start pins this state's path to or around it"
+  },
+  {
+   "from": "running-only",
+   "input": "never-login",
+   "why": "the bot's behavior matters only once start launches it; idle pins that launch, and start pins this state's path to or around it"
+  },
+  {
+   "from": "no-settings",
+   "input": "never-login",
+   "why": "the bot's behavior matters only once start launches it; idle pins that launch, and start pins this state's path to or around it"
+  },
+  {
+   "from": "no-boards",
+   "input": "never-login",
+   "why": "the bot's behavior matters only once start launches it; idle pins that launch, and start pins this state's path to or around it"
+  },
+  {
+   "from": "unit-unreachable",
+   "input": "never-login",
+   "why": "the bot's behavior matters only once start launches it; idle pins that launch, and start pins this state's path to or around it"
+  },
+  {
+   "from": "unit-enabled",
+   "input": "never-login",
+   "why": "the bot's behavior matters only once start launches it; idle pins that launch, and start pins this state's path to or around it"
+  },
+  {
+   "from": "unit-disabled",
+   "input": "never-login",
+   "why": "the bot's behavior matters only once start launches it; idle pins that launch, and start pins this state's path to or around it"
+  },
+  {
+   "from": "unit-bot",
+   "input": "never-login",
+   "why": "the bot's behavior matters only once start launches it; idle pins that launch, and start pins this state's path to or around it"
+  },
+  {
+   "from": "unit-query-fails",
+   "input": "never-login",
+   "why": "the bot's behavior matters only once start launches it; idle pins that launch, and start pins this state's path to or around it"
+  },
+  {
+   "from": "running",
+   "input": "lost-lock",
+   "why": "the lock is lost only by a start that launches a wrapper; idle pins that launch, and start pins this state's path to or around it"
+  },
+  {
+   "from": "running-only",
+   "input": "lost-lock",
+   "why": "the lock is lost only by a start that launches a wrapper; idle pins that launch, and start pins this state's path to or around it"
+  },
+  {
+   "from": "no-settings",
+   "input": "lost-lock",
+   "why": "the lock is lost only by a start that launches a wrapper; idle pins that launch, and start pins this state's path to or around it"
+  },
+  {
+   "from": "no-boards",
+   "input": "lost-lock",
+   "why": "the lock is lost only by a start that launches a wrapper; idle pins that launch, and start pins this state's path to or around it"
+  },
+  {
+   "from": "unit-unreachable",
+   "input": "lost-lock",
+   "why": "the lock is lost only by a start that launches a wrapper; idle pins that launch, and start pins this state's path to or around it"
+  },
+  {
+   "from": "unit-enabled",
+   "input": "lost-lock",
+   "why": "the lock is lost only by a start that launches a wrapper; idle pins that launch, and start pins this state's path to or around it"
+  },
+  {
+   "from": "unit-disabled",
+   "input": "lost-lock",
+   "why": "the lock is lost only by a start that launches a wrapper; idle pins that launch, and start pins this state's path to or around it"
+  },
+  {
+   "from": "unit-bot",
+   "input": "lost-lock",
+   "why": "the lock is lost only by a start that launches a wrapper; idle pins that launch, and start pins this state's path to or around it"
+  },
+  {
+   "from": "unit-query-fails",
+   "input": "lost-lock",
+   "why": "the lock is lost only by a start that launches a wrapper; idle pins that launch, and start pins this state's path to or around it"
+  },
+  {
+   "from": "idle",
+   "input": "in-unit",
+   "why": "INVOCATION_ID matters only with a unit file and a running bot that does not match; the edge and service tests pin the inside-the-unit start that finds no bot"
+  },
+  {
+   "from": "running",
+   "input": "in-unit",
+   "why": "INVOCATION_ID matters only with a unit file and a running bot that does not match; the edge and service tests pin the inside-the-unit start that finds no bot"
+  },
+  {
+   "from": "running-only",
+   "input": "in-unit",
+   "why": "INVOCATION_ID matters only with a unit file and a running bot that does not match; the edge and service tests pin the inside-the-unit start that finds no bot"
+  },
+  {
+   "from": "no-settings",
+   "input": "in-unit",
+   "why": "INVOCATION_ID matters only with a unit file and a running bot that does not match; the edge and service tests pin the inside-the-unit start that finds no bot"
+  },
+  {
+   "from": "no-boards",
+   "input": "in-unit",
+   "why": "INVOCATION_ID matters only with a unit file and a running bot that does not match; the edge and service tests pin the inside-the-unit start that finds no bot"
+  },
+  {
+   "from": "unit-unreachable",
+   "input": "in-unit",
+   "why": "INVOCATION_ID matters only with a unit file and a running bot that does not match; the edge and service tests pin the inside-the-unit start that finds no bot"
+  },
+  {
+   "from": "unit-enabled",
+   "input": "in-unit",
+   "why": "INVOCATION_ID matters only with a unit file and a running bot that does not match; the edge and service tests pin the inside-the-unit start that finds no bot"
+  },
+  {
+   "from": "unit-query-fails",
+   "input": "in-unit",
+   "why": "INVOCATION_ID matters only with a unit file and a running bot that does not match; the edge and service tests pin the inside-the-unit start that finds no bot"
+  },
+  {
+   "from": "running",
+   "input": "forget-left",
+   "why": "forget with boards left runs start with no board argument; start pins that path from this state"
+  },
+  {
+   "from": "no-settings",
+   "input": "forget-left",
+   "why": "forget with boards left runs start with no board argument; start pins that path from this state"
+  },
+  {
+   "from": "no-boards",
+   "input": "forget-left",
+   "why": "forget with boards left runs start with no board argument; start pins that path from this state"
+  },
+  {
+   "from": "unit-unreachable",
+   "input": "forget-left",
+   "why": "forget with boards left runs start with no board argument; start pins that path from this state"
+  },
+  {
+   "from": "unit-enabled",
+   "input": "forget-left",
+   "why": "forget with boards left runs start with no board argument; start pins that path from this state"
+  },
+  {
+   "from": "unit-disabled",
+   "input": "forget-left",
+   "why": "forget with boards left runs start with no board argument; start pins that path from this state"
+  },
+  {
+   "from": "unit-bot",
+   "input": "forget-left",
+   "why": "forget with boards left runs start with no board argument; start pins that path from this state"
+  },
+  {
+   "from": "unit-query-fails",
+   "input": "forget-left",
+   "why": "forget with boards left runs start with no board argument; start pins that path from this state"
+  }
+ ]
+}
