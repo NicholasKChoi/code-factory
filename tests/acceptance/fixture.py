@@ -6,6 +6,7 @@ import shlex
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -86,15 +87,31 @@ class Scratch:
         if self.with_state:
             self._make_state()
 
-    def run(self, path, *args, cwd=None, env=None, check=False):
+    def run(self, path, *args, cwd=None, env=None, check=False, impl=None, input=None):
+        """Runs `path` (relative to the plugin root, or absolute) under `sys.executable` when it ends in
+        `.py`, else under bash. `impl` ("py" or "sh") forces the interpreter whatever the extension."""
+        if impl not in (None, "py", "sh"):
+            raise ValueError(f"impl must be 'py' or 'sh', not {impl!r}")
+        interpreter = sys.executable if (impl or ("py" if path.endswith(".py") else "sh")) == "py" else "bash"
         merged = dict(self.env)
         if env:
             merged.update(env)
         return subprocess.run(
-            ["bash", os.path.join(PLUGIN_ROOT, path), *args],
+            [interpreter, os.path.join(PLUGIN_ROOT, path), *args],
             cwd=cwd or self.code, env=merged, capture_output=True, text=True,
-            timeout=TIMEOUT, check=check,
+            timeout=TIMEOUT, check=check, input=input,
         )
+
+    @staticmethod
+    def old_scripts(commit, repo=PLUGIN_ROOT):
+        """The directory holding `scripts/` as at `commit` in `repo`. Extracted once per repo and
+        commit in a process, outside every Scratch root, and removed at process exit."""
+        if not re.fullmatch(r"[0-9a-f]{7,40}", commit):
+            raise ValueError(f"commit must be 7 to 40 lowercase hex digits: {commit!r}")
+        key = (os.path.realpath(repo), commit)
+        if key not in _old_scripts:
+            _old_scripts[key] = _extract_scripts(*key)
+        return _old_scripts[key]
 
     def git(self, *args, cwd=None):
         done = subprocess.run(
@@ -164,6 +181,20 @@ class Scratch:
 
 _building = False
 _templates = {}
+_old_scripts = {}
+
+
+def _extract_scripts(repo, commit):
+    dest = os.path.realpath(tempfile.mkdtemp(prefix="cf-old-scripts-"))
+    atexit.register(shutil.rmtree, dest, ignore_errors=True)
+    try:
+        archive = subprocess.run(["git", "-C", repo, "archive", commit, "scripts"], capture_output=True,
+                                 timeout=TIMEOUT, check=True).stdout
+        subprocess.run(["tar", "-x", "-C", dest], input=archive, timeout=TIMEOUT, check=True)
+    except BaseException:
+        shutil.rmtree(dest, ignore_errors=True)
+        raise
+    return dest
 
 
 class _Template:
