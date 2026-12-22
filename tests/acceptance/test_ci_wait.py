@@ -15,7 +15,7 @@ GH_STUB = r'''#!/usr/bin/env python3
 import json, os, sys
 d = os.environ["GH_STUB_DIR"]
 with open(os.path.join(d, "calls"), "a") as f:
-    f.write(" ".join(sys.argv[1:]) + "\\n")
+    f.write(" ".join(sys.argv[1:]) + "\n")
 cfg = json.load(open(os.path.join(d, "gh.json")))
 if sys.argv[1:3] == ["pr", "checks"]:
     if "--watch" in sys.argv:
@@ -23,7 +23,7 @@ if sys.argv[1:3] == ["pr", "checks"]:
         sys.exit(cfg.get("watch", 0))
     if "--json" in sys.argv:
         if cfg.get("json") is None:
-            sys.stderr.write(NO_CHECKS + "\\n")
+            sys.stderr.write(NO_CHECKS + "\n")
             sys.exit(1)
         print(json.dumps(cfg["json"]))
         sys.exit(cfg.get("json_code", 0))
