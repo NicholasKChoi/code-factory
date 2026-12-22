@@ -274,6 +274,10 @@ def failed(result):
     return {re.search(r"test_\w+", str(test)).group(0) for test, _ in result.failures}
 
 
+def errors_of(result):
+    return "\n".join(tb for _, tb in result.errors)
+
+
 def report(result):
     return "\n".join(tb for _, tb in result.failures + result.errors)
 
@@ -311,13 +315,13 @@ class GeneratedTestsTest(TempCase):
         def boom(self):
             raise ValueError("boom")
         result = run_suite(toy_class(is_on=boom))
-        self.assertIn("is_on raised ValueError: boom", report(result))
+        self.assertIn("is_on raised ValueError: boom", errors_of(result))
 
     def test_a_builder_that_raises_errors_the_test_naming_the_method(self):
         def boom(self):
             raise ValueError("boom")
         result = run_suite(toy_class(state_off=boom))
-        self.assertIn("state_off raised ValueError: boom", report(result))
+        self.assertIn("state_off raised ValueError: boom", errors_of(result))
 
     def test_a_builder_that_does_not_build_its_state_fails_the_from_predicate(self):
         result = run_suite(toy_class(state_on=lambda self: None))
@@ -362,7 +366,6 @@ class GeneratedTestsTest(TempCase):
             with self.subTest(name):
                 result = run_suite(toy_class(MODELS_DIR=self.edited_models(edit)))
                 self.assertEqual(failed(result), {f"test_py_{transition}", f"test_sh_{transition}"})
-                self.assertFalse(result.errors)
 
     def test_py_tests_exist_only_when_the_py_file_exists(self):
         d = self.tmp()

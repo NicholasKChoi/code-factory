@@ -188,6 +188,7 @@ class OldScriptsTest(unittest.TestCase):
         first = Scratch(with_state=False)
         old = first.old_scripts(BASE_COMMIT)
         first.cleanup()
+        self.assertTrue(os.path.isfile(os.path.join(old, "scripts", "lock.sh")))
         expected = subprocess.run(["git", "-C", PLUGIN_ROOT, "show", f"{BASE_COMMIT}:scripts/lock.sh"],
                                   capture_output=True, timeout=TIMEOUT, check=True).stdout
         with open(os.path.join(old, "scripts", "lock.sh"), "rb") as f:
