@@ -15,6 +15,7 @@ import unittest
 from fixture import PLUGIN_ROOT
 from modelcheck import ModelCase
 
+SCRIPTS = os.path.join(PLUGIN_ROOT, "scripts")
 ALICE = {"CLAUDE_CODE_SESSION_ID": "alice"}
 UPDATED = "2026-01-01T00:00:00+0000"
 ONE_LINE_EXCEPTHOOK = ("import sys\n"
@@ -221,6 +222,12 @@ class LockModel(ModelCase):
 
     def input_unknown(self):
         return self.as_alice(["bogus"])
+
+
+class ModelOriginTest(unittest.TestCase):
+    def test_the_live_sh_is_gone_and_the_py_exists(self):
+        self.assertFalse(os.path.exists(os.path.join(SCRIPTS, "lock.sh")))
+        self.assertTrue(os.path.isfile(os.path.join(SCRIPTS, "lock.py")))
 
 
 if __name__ == "__main__":

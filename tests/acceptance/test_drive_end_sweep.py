@@ -1,14 +1,13 @@
 """bot/run.py request_loop posts a drive's end to the owner once, and records what it posted.
 
 The bot runs in a subprocess with a stand-in for the discord package and bot/fake.py's FakeTransport,
-against fixture drive logs, the real scripts/drive-end.py, lock.sh, and a stub drive-loop.sh.
+against fixture drive logs, the real scripts/drive-end.py, lock.py, and a stub drive-loop.sh.
 """
 import hashlib
 import json
 import os
 import re
 import shutil
-import stat
 import subprocess
 import sys
 import time
@@ -58,7 +57,7 @@ def lock(project, verb):
                           env=dict(os.environ, CODE_FACTORY_LOCK_OWNER="drive-host-1-2"),
                           capture_output=True, text=True)
     if done.returncode:
-        raise SystemExit("lock.sh " + verb + " failed: " + done.stderr)
+        raise SystemExit("lock.py " + verb + " failed: " + done.stderr)
 
 
 class Transport(FakeTransport):
@@ -202,7 +201,7 @@ class SweepCase(ScratchCase):
         root = self.s.root
         scripts = os.path.join(root, "scripts")
         os.makedirs(scripts)
-        for name in ("lock.sh", "code-repo.py"):
+        for name in ("lock.py", "plugin.py", "code-repo.py"):
             shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), scripts)
         self.drive = self.write(os.path.join(scripts, "drive-loop.sh"), STUB_DRIVE)
         self.called = os.path.join(root, "called")
@@ -371,10 +370,12 @@ class PostTest(SweepCase):
 
 
 class LockReadTest(SweepCase):
-    def broken_flock(self):
-        path = os.path.join(self.s.root, "bin", "flock")
-        self.write(path, "#!/bin/sh\nexit 1\n")
-        os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
+    def broken_mutex(self):
+        """Makes every lock call that takes the mutex fail: manager.mutex becomes a directory."""
+        path = os.path.join(self.state, "manager.mutex")
+        if os.path.isfile(path):
+            os.remove(path)
+        os.makedirs(path)
 
     def old_logs(self, name, n):
         b = self.board(name, name)
@@ -405,7 +406,7 @@ class LockReadTest(SweepCase):
 
     def test_a_failed_read_fails_every_log_that_needed_it_and_posts_nothing(self):
         b, logs = self.old_logs("failing", 2)
-        self.broken_flock()
+        self.broken_mutex()
         result, err = self.run_bot([b], sweeps=1, started=time.time() - 400)
         self.assertEqual(len(result["lock_reads"]), 1)
         self.assertEqual(self.messages(result, b), [])

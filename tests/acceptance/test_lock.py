@@ -1,3 +1,4 @@
+import fcntl
 import glob
 import hashlib
 import json
@@ -7,22 +8,24 @@ import shlex
 import shutil
 import signal
 import subprocess
+import sys
 import threading
 import time
 import unittest
 
-from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase
+from fixture import PLUGIN_ROOT, TIMEOUT, Scratch, ScratchCase
+from modelcheck import require_history
 
 ALICE = {"CLAUDE_CODE_SESSION_ID": "alice"}
 BOB = {"CLAUDE_CODE_SESSION_ID": "bob"}
 NOBODY = {"CLAUDE_CODE_SESSION_ID": "", "CODE_FACTORY_LOCK_OWNER": ""}
 DRIVE = {"CODE_FACTORY_LOCK_OWNER": "loop-1"}
-WAITING = "lock.sh: waiting up to "
-WAIT_USAGE = "usage: lock.sh acquire <PROJECT_DIR> <mode> --wait "
+WAITING = "lock.py: waiting up to "
+WAIT_USAGE = "usage: lock.py acquire <PROJECT_DIR> <mode> --wait "
 
 
 class Waiter:
-    """A background `lock.sh acquire --wait` whose stderr is readable line by line while it runs."""
+    """A background `lock.py acquire --wait` whose stderr is readable line by line while it runs."""
 
     def __init__(self, proc):
         self.proc = proc
@@ -38,7 +41,7 @@ class Waiter:
     def stderr_line(self):
         line = self.lines.get(timeout=TIMEOUT)
         if line is None:
-            raise AssertionError("lock.sh closed stderr, exit %s" % self.proc.wait(TIMEOUT))
+            raise AssertionError("lock.py closed stderr, exit %s" % self.proc.wait(TIMEOUT))
         return line
 
     def finish(self):
@@ -60,11 +63,11 @@ class Waiter:
 
 class LockCase(ScratchCase):
     def lock(self, owner, *args, **extra_env):
-        return self.s.run("scripts/lock.sh", *args, env={**owner, **extra_env})
+        return self.s.run("scripts/lock.py", *args, env={**owner, **extra_env})
 
     def start_wait(self, owner, *args, **extra_env):
         proc = subprocess.Popen(
-            ["bash", os.path.join(PLUGIN_ROOT, "scripts/lock.sh"), "acquire", *args],
+            [sys.executable, os.path.join(PLUGIN_ROOT, "scripts/lock.py"), "acquire", *args],
             cwd=self.s.code, env={**self.s.env, **owner, **extra_env},
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True,
         )
@@ -245,7 +248,7 @@ class DesignLaneTest(LockCase):
         for args in cases:
             done = self.lock(BOB, *args)
             self.assertEqual(done.returncode, 2, args)
-            self.assertTrue(done.stderr.startswith("usage: lock.sh"), (args, done.stderr))
+            self.assertTrue(done.stderr.startswith("usage: lock.py"), (args, done.stderr))
 
     def test_status_phase_release_renew_and_end_on_the_lane(self):
         self.acquire(ALICE, "run")
@@ -289,7 +292,7 @@ class LockExitCodeTest(LockCase):
             ("unknown command", ALICE, ("bogus",), 2, None),
             ("wait is not a subcommand", ALICE, ("wait", project, "build"), 2, None),
             ("--wait without owner", NOBODY, ("acquire", project, "build", "--wait", "0"), 2,
-             "lock.sh: no owner:"),
+             "lock.py: no owner:"),
             ("--wait alone", ALICE, ("acquire", "--wait"), 2, WAIT_USAGE),
             ("--wait without mode", ALICE, ("acquire", project, "--wait"), 2, WAIT_USAGE),
             ("--force in the mode's place", ALICE, ("acquire", project, "--force", "--wait"), 2,
@@ -332,19 +335,22 @@ class LockWaitTest(LockCase):
         return waiter
 
     def count_attempts(self):
-        """Puts a logging `bash` first on PATH; returns a function counting `lock.sh acquire` runs."""
-        log = os.path.join(self.s.root, "bash.log")
-        spy = os.path.join(self.s.root, "bin", "bash")
-        with open(spy, "w") as f:
-            f.write('#!/bin/sh\nprintf "%%s\\n" "$*" >> %s\nexec %s "$@"\n'
-                    % (shlex.quote(log), shlex.quote(shutil.which("bash"))))
-        os.chmod(spy, 0o755)
+        """Puts a `sitecustomize` on PYTHONPATH that logs every Python process's argv; returns a function
+        counting the `lock.py acquire` runs other than the waiter itself."""
+        log = os.path.join(self.s.root, "argv.log")
+        spy = os.path.join(self.s.root, "spy")
+        os.makedirs(spy, exist_ok=True)
+        with open(os.path.join(spy, "sitecustomize.py"), "w") as f:
+            f.write("import json, sys\nwith open(%r, 'a') as f:\n    f.write(json.dumps(sys.argv) + '\\n')\n"
+                    % log)
         open(log, "w").close()
+        self.s.env["PYTHONPATH"] = spy
 
         def attempts():
             with open(log) as f:
-                return sum(1 for line in f
-                           if line.split()[1:2] == ["acquire"] and "--wait" not in line.split())
+                runs = [json.loads(line) for line in f]
+            return sum(1 for argv in runs if os.path.basename(argv[0]) == "lock.py"
+                       and argv[1:2] == ["acquire"] and "--wait" not in argv)
         return attempts
 
     def test_times_out_on_a_live_drive_holder_without_taking_it(self):
@@ -461,9 +467,11 @@ class LockWaitTest(LockCase):
 
     def test_yield_request_cleared_after_a_signal(self):
         self.acquire(DRIVE)
-        self.assert_yield_cleared(
-            self.wait_blocked(poll="100"), lambda w: os.kill(w.proc.pid, signal.SIGTERM),
-            lambda code: code == 143)
+        for signum, code in ((signal.SIGTERM, 143), (signal.SIGINT, 130), (signal.SIGHUP, 129)):
+            with self.subTest(signum.name):
+                self.assert_yield_cleared(
+                    self.wait_blocked(poll="100"), lambda w: os.kill(w.proc.pid, signum),
+                    lambda got: got == code)
 
     def test_yield_request_lives_for_one_lease_after_its_last_write(self):
         path = self.yield_path()
@@ -482,9 +490,9 @@ class LockWaitTest(LockCase):
             pass
         # name, arguments, environment, stderr fragment
         cases = [
-            ("no project", ("yield-requested",), {}, "usage: lock.sh yield-requested"),
+            ("no project", ("yield-requested",), {}, "usage: lock.py yield-requested"),
             ("extra argument", ("yield-requested", self.s.project, "x"), {},
-             "usage: lock.sh yield-requested"),
+             "usage: lock.py yield-requested"),
             ("lease zero", ("yield-requested", self.s.project), {"CODE_FACTORY_LOCK_LEASE": "0"},
              "CODE_FACTORY_LOCK_LEASE"),
             ("lease not a number", ("yield-requested", self.s.project),
@@ -515,11 +523,11 @@ class LockWaitTest(LockCase):
             with self.subTest(args[0]):
                 try:
                     done = subprocess.run(
-                        ["bash", os.path.join(PLUGIN_ROOT, "scripts/lock.sh"), *args],
+                        [sys.executable, os.path.join(PLUGIN_ROOT, "scripts/lock.py"), *args],
                         cwd=self.s.code, env={**self.s.env, **DRIVE},
                         capture_output=True, text=True, timeout=10)
                 except subprocess.TimeoutExpired:
-                    self.fail("lock.sh %s blocked behind the waiter" % args[0])
+                    self.fail("lock.py %s blocked behind the waiter" % args[0])
                 self.assertEqual(done.returncode, 0, done.stderr)
                 self.assertIsNone(waiter.proc.poll())
 
@@ -555,7 +563,7 @@ class LockWaitTest(LockCase):
 
     def test_no_owner_passes_acquires_message_through(self):
         acquire = self.lock(NOBODY, "acquire", self.s.project, "build")
-        self.assertTrue(acquire.stderr.startswith("lock.sh: no owner:"), acquire.stderr)
+        self.assertTrue(acquire.stderr.startswith("lock.py: no owner:"), acquire.stderr)
         done = self.lock(NOBODY, "acquire", self.s.project, "build", "--wait", "30")
         self.assertEqual((done.returncode, done.stderr), (2, acquire.stderr))
 
@@ -565,6 +573,157 @@ class LockWaitTest(LockCase):
         self.assertEqual((done.returncode, done.stdout), (0, "ACQUIRED\n"), done.stderr)
         lock = self.read_lock()
         self.assertEqual((lock["owner"], lock["kind"]), ("loop-1", "drive"))
+
+
+class OldScriptCase(LockCase):
+    """Runs the archived lock.sh, from the commit the lock model names, beside the live lock.py."""
+
+    def old_lock(self):
+        with open(os.path.join(PLUGIN_ROOT, "tests", "acceptance", "models", "lock.json")) as f:
+            commit = json.load(f)["origin"]["commit"]
+        require_history(self, PLUGIN_ROOT, commit)
+        return os.path.join(Scratch.old_scripts(commit), "scripts", "lock.sh")
+
+    def run_old(self, owner, *args):
+        return subprocess.run(["bash", self.old_lock(), *args], cwd=self.s.code, env={**self.s.env, **owner},
+                              capture_output=True, text=True, timeout=TIMEOUT)
+
+    def state(self):
+        return os.path.join(self.s.env["XDG_STATE_HOME"], "code-factory")
+
+
+class MixedMutexTest(OldScriptCase):
+    def assert_waits_for(self, release):
+        """Starts a lock.py acquire while the mutex is held; it must still run two seconds later, and
+        end with ACQUIRED once release() has let the mutex go."""
+        proc = subprocess.Popen([sys.executable, os.path.join(PLUGIN_ROOT, "scripts", "lock.py"), "acquire",
+                                 self.s.project, "build"], cwd=self.s.code, env={**self.s.env, **ALICE},
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+        self.addCleanup(self.kill_group, proc)
+        with self.assertRaises(subprocess.TimeoutExpired, msg="lock.py did not wait for the mutex"):
+            proc.wait(2)
+        release()
+        stdout, stderr = proc.communicate(timeout=TIMEOUT)
+        self.assertEqual((proc.returncode, stdout), (0, "ACQUIRED\n"), stderr)
+
+    @staticmethod
+    def kill_group(proc):
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.wait(TIMEOUT)
+        for stream in (proc.stdout, proc.stderr):
+            if stream:
+                stream.close()
+
+    def test_lock_py_waits_while_the_old_lock_sh_is_inside_its_critical_section(self):
+        old = self.old_lock()
+        shims = os.path.join(self.s.root, "shims")
+        os.mkdir(shims)
+        ready, go = os.path.join(self.s.root, "ready"), os.path.join(self.s.root, "go")
+        with open(os.path.join(shims, "python3"), "w") as f:
+            f.write('#!/bin/bash\nif [[ $1 == - ]]; then\n  : > %s\n  until [[ -e %s ]]; do sleep 0.05; done\nfi\n'
+                    'exec %s "$@"\n' % (shlex.quote(ready), shlex.quote(go), shlex.quote(shutil.which("python3"))))
+        os.chmod(os.path.join(shims, "python3"), 0o755)
+        holder = subprocess.Popen(["bash", old, "status"], cwd=self.s.code,
+                                  env={**self.s.env, **ALICE, "PATH": shims + os.pathsep + self.s.env["PATH"]},
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+        self.addCleanup(self.kill_group, holder)
+        deadline = time.time() + TIMEOUT
+        while not os.path.exists(ready):
+            self.assertIsNone(holder.poll(), "the old lock.sh ended before its critical section")
+            self.assertLess(time.time(), deadline)
+            time.sleep(0.05)
+
+        def release():
+            open(go, "w").close()
+            self.assertEqual(holder.wait(TIMEOUT), 0)
+        self.assert_waits_for(release)
+
+    def test_lock_py_waits_while_a_direct_flock_holds_the_mutex(self):
+        os.makedirs(self.state(), exist_ok=True)
+        fd = os.open(os.path.join(self.state(), "manager.mutex"), os.O_WRONLY | os.O_CREAT, 0o644)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        self.assert_waits_for(lambda: os.close(fd))
+
+
+class OldStateFileTest(OldScriptCase):
+    def link(self):
+        link = os.path.join(self.s.root, "project-link")
+        os.symlink(self.s.project, link)
+        return link
+
+    def run_new(self, owner, *args):
+        return self.lock(owner, *args)
+
+    def test_a_lock_one_script_writes_is_read_renewed_phased_and_released_by_the_other(self):
+        link = self.link()
+        for name, write, other in (("sh writes", self.run_old, self.run_new),
+                                   ("py writes", self.run_new, self.run_old)):
+            with self.subTest(name):
+                self.assertEqual(write(ALICE, "acquire", link, "build").stdout, "ACQUIRED\n")
+                self.assertEqual(json.loads(other(ALICE, "status", link).stdout)["owner"], "alice")
+                self.assertEqual(other(ALICE, "phase", link, "two", "words").returncode, 0)
+                self.assertEqual(json.loads(write(ALICE, "status", link).stdout)["phase"], "two words")
+                self.lapse()
+                self.assertEqual(write(ALICE, "status", link).stdout, "")
+                self.assertEqual(other(ALICE, "renew", "alice").returncode, 0)
+                self.assertEqual(json.loads(write(ALICE, "status", link).stdout)["owner"], "alice")
+                self.assertEqual(other(ALICE, "release", link).stdout, "RELEASED\n")
+                self.assertEqual(self.lock_files(), [])
+
+    def test_lock_lane_and_yield_file_names_match_the_old_scripts_for_a_symlinked_project(self):
+        link = self.link()
+        self.assertNotEqual(os.path.realpath(link), link)
+        names = {}
+        for name, run in (("sh", self.run_old), ("py", self.run_new)):
+            self.assertEqual(run(ALICE, "acquire", link, "build").returncode, 0)
+            self.assertEqual(run(ALICE, "acquire", "--lane", "design", link, "design-ahead M2").returncode, 0)
+            names[name] = sorted(n for n in os.listdir(self.state()) if n.startswith("manager-"))
+            self.assertEqual(run(ALICE, "end", "alice").returncode, 0)
+        self.assertEqual(len(names["sh"]), 2)
+        self.assertEqual(names["py"], names["sh"])
+        key = names["sh"][0].removeprefix("manager-").removesuffix("-design.json")
+        open(os.path.join(self.state(), "drive-%s.yield" % key), "w").close()
+        self.assertEqual(self.run_old(ALICE, "yield-requested", link).returncode, 0)
+        self.assertEqual(self.run_new(ALICE, "yield-requested", link).returncode, 0)
+
+
+CODE_REPO_STUB = """import json, os, sys
+with open(os.environ["CODE_REPO_ARGV"], "a") as f:
+    f.write(json.dumps(sys.argv[1:]) + "\\n")
+if os.environ.get("CODE_REPO_FAIL"):
+    print("code-repo stub: boom", file=sys.stderr)
+    sys.exit(7)
+print("/stub/repo")
+"""
+
+
+class CodeRepoCallTest(LockCase):
+    def test_acquire_records_what_code_repo_py_prints_and_stops_with_its_failure(self):
+        scripts = os.path.join(self.s.root, "plugin", "scripts")
+        os.makedirs(scripts)
+        for name in ("lock.py", "plugin.py"):
+            shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), scripts)
+        with open(os.path.join(scripts, "code-repo.py"), "w") as f:
+            f.write(CODE_REPO_STUB)
+        self.assertFalse(os.path.exists(os.path.join(scripts, "code-repo.sh")))
+        argv_log = os.path.join(self.s.root, "code-repo-argv")
+        env = {**ALICE, "CODE_REPO_ARGV": argv_log}
+
+        def acquire(**extra):
+            return self.s.run(os.path.join(scripts, "lock.py"), "acquire", self.s.project, "build",
+                              env={**env, **extra})
+        failed = acquire(CODE_REPO_FAIL="1")
+        self.assertEqual((failed.returncode, failed.stdout), (7, ""))
+        self.assertIn("code-repo stub: boom", failed.stderr)
+        self.assertEqual(self.lock_files(), [])
+        done = acquire()
+        self.assertEqual((done.returncode, done.stdout), (0, "ACQUIRED\n"), done.stderr)
+        self.assertEqual(self.read_lock()["repo"], "/stub/repo")
+        with open(argv_log) as f:
+            self.assertEqual([json.loads(line) for line in f], [[self.s.project]] * 2)
 
 
 if __name__ == "__main__":

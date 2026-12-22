@@ -24,18 +24,18 @@ Usage: drive-end.py classify <drive log> [<QUESTIONS.md>]
 
 `end` is `ended` when a line is `HH:MM ended`; else `interrupted` when no live manager lock of the
 project (the log's grandparent directory) has an owner starting with `drive-` and the log was last
-written more than 120 seconds ago; else `running`. `lock.sh status` is run only in the second case, and
+written more than 120 seconds ago; else `running`. `lock.py status` is run only in the second case, and
 a caller summarizing several logs passes one LockReader so it runs at most once per project.
 
 Exit codes of `classify`: 0 printed; 1 the log, or a board named on the command line, cannot be read,
-or the `lock.sh status` call failed or did not return within LOCK_TIMEOUT seconds (message on stderr;
+or the `lock.py status` call failed or did not return within LOCK_TIMEOUT seconds (message on stderr;
 never a guessed `end`); 2 usage error.
 
 `footer` prints one line, or nothing when nothing waits: `◇ factory: <parts>`, or
 `◇ factory: disconnected · <parts>` with `--disconnected`. <parts> are joined with ` · `: first
 `<slug> drive stopped` for each project under <FACTORY_DIR>/projects (name order) whose newest
 `reports/drive-*.md` has `end` ended with `class` stop or cap, or `end` interrupted, and that has no
-live lock of any owner (`lock.sh status <project>`, read once per project); then `<n> open`, the board items for which
+live lock of any owner (`lock.py status <project>`, read once per project); then `<n> open`, the board items for which
 `bot/board.py` `is_open` holds across every project's QUESTIONS.md, omitted when 0. A project whose
 log, board, or lock status cannot be read contributes nothing, with the reason on stderr.
 Exit codes of `footer`: 0 printed (an empty output included); 1 <FACTORY_DIR>/projects cannot be
@@ -63,7 +63,7 @@ import board as boardlib  # noqa: E402
 import plugin  # noqa: E402
 
 OLD_SECONDS = 120
-LOCK_TIMEOUT = 30  # seconds; lock.sh waits on a mutex that a stuck holder can keep
+LOCK_TIMEOUT = 30  # seconds; lock.py waits on a mutex that a stuck holder can keep
 STAMP = r"\d\d:\d\d "
 ENDED = re.compile(rf"^{STAMP}ended$")
 YIELD = re.compile(rf"^{STAMP}(stopped before pass \d+: an interactive session.*)$")
@@ -107,15 +107,15 @@ def live_locks(project):
         done = subprocess.run(plugin.script_cmd("lock", "status", project),
                               capture_output=True, text=True, timeout=LOCK_TIMEOUT)
     except FileNotFoundError as e:
-        raise DriveEndError(f"lock.sh status {project} failed: no script named {e}")
+        raise DriveEndError(f"lock.py status {project} failed: no script named {e}")
     except subprocess.TimeoutExpired:
-        raise DriveEndError(f"lock.sh status {project} did not return within {LOCK_TIMEOUT} seconds")
+        raise DriveEndError(f"lock.py status {project} did not return within {LOCK_TIMEOUT} seconds")
     if done.returncode != 0:
-        raise DriveEndError(f"lock.sh status {project} failed: {done.stderr.strip() or done.returncode}")
+        raise DriveEndError(f"lock.py status {project} failed: {done.stderr.strip() or done.returncode}")
     try:
         return [json.loads(line) for line in done.stdout.splitlines() if line.strip()]
     except ValueError as e:
-        raise DriveEndError(f"lock.sh status {project} printed unreadable output: {e}")
+        raise DriveEndError(f"lock.py status {project} printed unreadable output: {e}")
 
 
 class LockReader:

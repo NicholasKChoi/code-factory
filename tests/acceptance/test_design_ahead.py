@@ -119,7 +119,7 @@ class AdoptTest(DesignAheadCase):
 
     def test_a_live_design_lane_lock_holds_it_back(self):
         self.ok("record", "M2", "1 design")
-        self.s.run("scripts/lock.sh", "acquire", "--lane", "design", self.s.project, "design-ahead M2",
+        self.s.run("scripts/lock.py", "acquire", "--lane", "design", self.s.project, "design-ahead M2",
                    env=BOB, check=True)
         done = self.da("adopt", "M2")
         self.assertEqual((done.returncode, done.stdout), (3, "held design-ahead M2 phase starting\n"))

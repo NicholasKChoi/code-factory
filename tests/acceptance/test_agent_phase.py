@@ -1,12 +1,13 @@
 import json
 import os
 import subprocess
+import sys
 import unittest
 
 from fixture import PLUGIN_ROOT, ScratchCase
 
 SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "agent-phase.sh")
-LOCK = os.path.join(PLUGIN_ROOT, "scripts", "lock.sh")
+LOCK = os.path.join(PLUGIN_ROOT, "scripts", "lock.py")
 OWNER = "drive-test-1"
 PREFIX = "drive-loop pass 3 of 20"
 
@@ -17,7 +18,7 @@ def payload(**tool_input):
 
 class PhaseCase(ScratchCase):
     def lock(self, *args, owner=OWNER):
-        return subprocess.run(["bash", LOCK, *args], env={**self.s.env, "CODE_FACTORY_LOCK_OWNER": owner},
+        return subprocess.run([sys.executable, LOCK, *args], env={**self.s.env, "CODE_FACTORY_LOCK_OWNER": owner},
                               capture_output=True, text=True, timeout=60)
 
     def setUp(self):

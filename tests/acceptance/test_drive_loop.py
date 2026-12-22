@@ -65,7 +65,7 @@ for path, text in step.get("write", {}).items():
         f.write(text)
 time.sleep(step.get("pause", 0))
 if step.get("lock_status"):
-    done = subprocess.run(["bash", os.path.join(os.environ["STUB_PLUGIN_ROOT"], "scripts", "lock.sh"), "status",
+    done = subprocess.run([sys.executable, os.path.join(os.environ["STUB_PLUGIN_ROOT"], "scripts", "lock.py"), "status",
                            os.environ["STUB_PROJECT"]], capture_output=True, text=True)
     with open(step["lock_status"], "a") as f:
         f.write(done.stdout)
@@ -151,18 +151,17 @@ for kind, ident in step.get("after_result", []):
 sys.exit(1 if step.get("failed") or step.get("no_result") else 0)
 """
 
-# Stands in for flock on the loop's PATH. After the first pass it runs, the loop's next flock is the
-# lock release that ends it; the first such call queues a rerun, once, so the loop's clean-exit block
-# finds the marker and hands off to a fresh loop.
-FLOCK_STUB = """#!/usr/bin/env python3
-import os, sys
-
-counter, marker = os.environ["STUB_COUNTER"], os.environ["STUB_RERUN"]
-done = os.path.join(os.path.dirname(counter), "handoff-queued")
-if os.path.exists(counter) and open(counter).read() == "1" and not os.path.exists(done):
-    open(done, "w").close()
-    open(marker, "w").close()
-os.execv(os.environ["REAL_FLOCK"], ["flock", *sys.argv[1:]])
+# Stands in for python3 on the loop's PATH. The loop's lock release after its first pass queues a rerun,
+# once, so the loop's clean-exit block finds the marker and hands off to a fresh loop.
+RELEASE_STUB = """#!/usr/bin/env bash
+if [[ ${2:-} == exec && ${3:-} == lock && ${4:-} == release ]]; then
+  done=$(dirname "$STUB_COUNTER")/handoff-queued
+  if [[ -f $STUB_COUNTER && $(<"$STUB_COUNTER") == 1 && ! -e $done ]]; then
+    : > "$done"
+    : > "$STUB_RERUN"
+  fi
+fi
+exec "$REAL_PYTHON3" "$@"
 """
 
 # Stands in for date on the loop's PATH: the log-name format prints a constant second.
@@ -397,14 +396,14 @@ class DriveLoopTest(unittest.TestCase):
     def test_rerun_handoff_releases_output(self):
         s = Scratch()
         self.addCleanup(s.cleanup)
-        flock = os.path.join(s.root, "bin", "flock")
-        with open(flock, "w") as f:
-            f.write(FLOCK_STUB)
-        os.chmod(flock, os.stat(flock).st_mode | stat.S_IXUSR)
+        shim = os.path.join(s.root, "bin", "python3")
+        with open(shim, "w") as f:
+            f.write(RELEASE_STUB)
+        os.chmod(shim, os.stat(shim).st_mode | stat.S_IXUSR)
         key = hashlib.sha1(s.project.encode()).hexdigest()[:16]
         code, lines, out = self.drive(
             s, [UNCHANGED, UNCHANGED],
-            REAL_FLOCK=shutil.which("flock"),
+            REAL_PYTHON3=shutil.which("python3"),
             STUB_RERUN=os.path.join(s.root, "state", "code-factory", "drive-%s.rerun" % key))
         self.assertIn("an answer arrived as the loop ended; starting again", out)
         with open(os.path.join(s.root, "counter")) as f:
@@ -521,10 +520,10 @@ class MergePickTest(unittest.TestCase):
 
 
 class YieldTest(unittest.TestCase):
-    """A live yield request from a waiting `lock.sh acquire --wait` ends the loop between passes."""
+    """A live yield request from a waiting `lock.py acquire --wait` ends the loop between passes."""
 
     def assert_lock_free(self, s):
-        done = s.run("scripts/lock.sh", "acquire", s.project, "build",
+        done = s.run("scripts/lock.py", "acquire", s.project, "build",
                      env={"CLAUDE_CODE_SESSION_ID": "bob"})
         self.assertEqual((done.returncode, done.stdout), (0, "ACQUIRED\n"), done.stderr)
 
@@ -593,7 +592,7 @@ real=REAL_$(basename "$0" | tr a-z A-Z)
 real=${!real}
 if [[ ${*: -1} == "$WATCH_REQUEST" ]]; then
   flock -n "$WATCH_FLOCK" true && f=free || f=held
-  [[ -z $(bash "$WATCH_LOCK_SH" status "$WATCH_PROJECT") ]] && m=free || m=held
+  [[ -z $(python3 "$WATCH_LOCK" status "$WATCH_PROJECT") ]] && m=free || m=held
   echo "flock=$f manager=$m" >> "$WATCH_LOG"
   [[ -n ${FAIL_REQUEST:-} ]] && exit 1
   [[ -n ${LAND_FIRST:-} ]] && printf %s "$LAND_FIRST" > "$WATCH_REQUEST"
@@ -637,7 +636,7 @@ class DeferredDriveTest(unittest.TestCase):
             "REAL_LN": shutil.which("ln"),
             "WATCH_REQUEST": request_path(s),
             "WATCH_FLOCK": state_file(s, "lock"),
-            "WATCH_LOCK_SH": os.path.join(PLUGIN_ROOT, "scripts", "lock.sh"),
+            "WATCH_LOCK": os.path.join(PLUGIN_ROOT, "scripts", "lock.py"),
             "WATCH_LOOP": os.path.join(PLUGIN_ROOT, "scripts", "drive-loop.sh"),
             "WATCH_PROJECT": s.project,
             "WATCH_LOG": os.path.join(s.root, "watch.log"),
@@ -658,7 +657,7 @@ class DeferredDriveTest(unittest.TestCase):
         return sorted(n for n in os.listdir(state) if "request" in n)
 
     def hold(self, s, holder):
-        done = s.run("scripts/lock.sh", "acquire", s.project, "retro", env=holder)
+        done = s.run("scripts/lock.py", "acquire", s.project, "retro", env=holder)
         self.assertEqual((done.returncode, done.stdout), (0, "ACQUIRED\n"), done.stderr)
 
     def test_a_held_manager_lock_under_from_answer(self):
@@ -1966,12 +1965,17 @@ class PassDriverTest(unittest.TestCase):
         self.assertEqual(code, 0, lines)
 
 
-# Stands in for lock.py: records its argv, then runs the real lock.sh, kept outside the plugin copy.
+# Stands in for lock.py: records its argv, then runs the real lock.py, kept outside the plugin copy.
 LOCK_PY = """#!/usr/bin/env python3
 import json, os, sys
 with open(os.environ["LOCK_CALLS"], "a") as f:
     f.write(json.dumps(sys.argv[1:]) + "\\n")
-os.execvp("bash", ["bash", os.environ["REAL_LOCK_SH"], *sys.argv[1:]])
+os.execv(sys.executable, [sys.executable, os.environ["REAL_LOCK_PY"], *sys.argv[1:]])
+"""
+
+# Stands in for lock.sh: runs the real lock.py, kept outside the plugin copy.
+LOCK_SH = """#!/usr/bin/env bash
+exec python3 "$REAL_LOCK_PY" "$@"
 """
 
 # Stands in for drive-loop.py at a restart: records its argv and exits 0.
@@ -2046,12 +2050,12 @@ class PluginUpdateTest(unittest.TestCase):
             os.chmod(shim, 0o755)
         hidden = os.path.join(s.root, "hidden")
         os.mkdir(hidden)
-        for name in ("lock.sh", "code-repo.py"):
+        for name in ("lock.py", "plugin.py", "code-repo.py"):
             shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), hidden)
         self.env = {
             **DeferredDriveTest.env(s),
             "REAL_SLEEP": shutil.which("sleep"),
-            "REAL_LOCK_SH": os.path.join(hidden, "lock.sh"),
+            "REAL_LOCK_PY": os.path.join(hidden, "lock.py"),
             "LOCK_CALLS": os.path.join(s.root, "lock-calls.jsonl"),
             "RESTART_CALLS": os.path.join(s.root, "restart-calls.jsonl"),
         }
@@ -2080,7 +2084,8 @@ class PluginUpdateTest(unittest.TestCase):
         if form == "py":
             path, text = self.py_form(name)
         else:
-            path, text = os.path.join(self.root, "scripts", name + ".sh"), "#!/usr/bin/env bash\n"
+            path = os.path.join(self.root, "scripts", name + ".sh")
+            text = LOCK_SH if name == "lock" else "#!/usr/bin/env bash\n"
         with open(path, "w") as f:
             f.write(text)
 
@@ -2196,7 +2201,7 @@ class PluginUpdateTest(unittest.TestCase):
                 # Read as the request was written: the loop's unreleased lease had lapsed by then.
                 self.assertEqual(DeferredDriveTest.watched(s), ["flock=free manager=free"])
                 time.sleep(1)
-                done = s.run("scripts/lock.sh", "acquire", s.project, "build",
+                done = s.run("scripts/lock.py", "acquire", s.project, "build",
                              env={"CLAUDE_CODE_SESSION_ID": "bob", "CODE_FACTORY_LOCK_LEASE": "2"})
                 self.assertEqual((done.returncode, done.stdout), (0, "ACQUIRED\n"), done.stderr)
                 self.assertEqual(loop_pids(self.root), [], "the renewer was stopped")
@@ -2246,15 +2251,15 @@ class PluginUpdateTest(unittest.TestCase):
                     s = self.scratch()
                     with open(os.path.join(s.project, "QUESTIONS.md"), "w") as f:
                         f.write(ANSWERED)
-                    flock = os.path.join(s.root, "bin", "flock")
-                    with open(flock, "w") as f:
-                        f.write(FLOCK_STUB)
-                    os.chmod(flock, 0o755)
+                    shim = os.path.join(s.root, "bin", "python3")
+                    with open(shim, "w") as f:
+                        f.write(RELEASE_STUB)
+                    os.chmod(shim, 0o755)
                     step = {**UNCHANGED, "remove": [self.script("drive-loop.sh")]}
                     if form == "py":
                         step["write"] = {os.path.join(self.root, "scripts", "drive-loop.py"): LOOP_PY}
                     done = DriveLoopTest.start(s, [step], flags, plugin=self.root, **self.env,
-                                               REAL_FLOCK=shutil.which("flock"))
+                                               REAL_PYTHON3=shutil.which("python3"))
                     self.assertIn("an answer arrived as the loop ended; starting again", done.stdout.splitlines())
                     if form == "py":
                         self.assertEqual(done.returncode, 0, done.stderr)
@@ -2269,13 +2274,14 @@ class PluginUpdateTest(unittest.TestCase):
 
     def test_a_loop_started_by_a_relative_path_restarts(self):
         s = self.scratch()
-        flock = os.path.join(s.root, "bin", "flock")
-        with open(flock, "w") as f:
-            f.write(FLOCK_STUB)
-        os.chmod(flock, 0o755)
-        # FLOCK_STUB queues the rerun once, so the restarted loop ends without restarting again.
+        shim = os.path.join(s.root, "bin", "python3")
+        with open(shim, "w") as f:
+            f.write(RELEASE_STUB)
+        os.chmod(shim, 0o755)
+        # RELEASE_STUB queues the rerun once, so the restarted loop ends without restarting again.
         done = DriveLoopTest.start(s, [UNCHANGED, UNCHANGED], plugin=self.root, cwd=self.root,
-                                   script="scripts/drive-loop.sh", **self.env, REAL_FLOCK=shutil.which("flock"))
+                                   script="scripts/drive-loop.sh", **self.env,
+                                   REAL_PYTHON3=shutil.which("python3"))
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(YieldTest.passes_run(s), 2, "the restarted loop ran its pass")
         for log in glob.glob(os.path.join(s.project, "reports", "drive-*.md")):

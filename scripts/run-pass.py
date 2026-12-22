@@ -19,11 +19,11 @@ for the first stage group with work (a `low` spec check shows as agent `ticket-l
 the stdout block with `changed: no`. Launches, writes, and locks nothing.
 
 Lock: with CODE_FACTORY_DRIVE_PASS=1 it runs under the caller's lock and takes none. Otherwise
-`lock.sh acquire <PROJECT_DIR> run` (refused: exit 1, `reason: lock held: <HELD line>`), renewed every
+`lock.py acquire <PROJECT_DIR> run` (refused: exit 1, `reason: lock held: <HELD line>`), renewed every
 max(1, CODE_FACTORY_LOCK_LEASE // 3) seconds (lease default 60) from a thread, released on every exit.
 Owner: CODE_FACTORY_LOCK_OWNER, else `run-pass-<pid>` (exported); never the session id, so a managing
 session's own lock is refused, not shared and released. Phases
-are recorded with `lock.sh phase` (failures ignored).
+are recorded with `lock.py phase` (failures ignored).
 
 Config: REPO.md (FACTORY_DIR) host, repo, baseBranch, pushState, worktreeRoot, models, choreBudget
 (default 2), babysit, and autoMerge's two-space-indented maxMergeRisk (empty or absent is unset;
@@ -167,7 +167,7 @@ RETIRED = ("integrated", "superseded", "discarded")
 CI_WAIT_CONFIG = 5  # ci-wait.py: autoMerge.requiredChecks unreadable
 # Callees whose failure text names the .py. Not derived from the file script_cmd resolves: an unported
 # callee keeps its .sh name even while a stub .py runs.
-PORTED = ("graph", "code-repo")
+PORTED = ("graph", "code-repo", "lock")
 LIMIT = re.compile(r"hit your [^\"]*limit", re.I)
 LIMIT_RESET = re.compile(r"resets [^\"(\\]*", re.I)
 PRE_APPROVED = "Pre-approved. Do not plan or ask; do the work and report."

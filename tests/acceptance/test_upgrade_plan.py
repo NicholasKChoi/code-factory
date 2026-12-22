@@ -11,7 +11,7 @@ from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase, slow_shim
 
 ALICE = {"CLAUDE_CODE_SESSION_ID": "alice"}
 BOB = {"CLAUDE_CODE_SESSION_ID": "bob"}
-COPIED = ("upgrade-plan.sh", "state-version.py", "lock.sh", "code-repo.py")
+COPIED = ("upgrade-plan.sh", "state-version.py", "lock.py", "plugin.py", "code-repo.py")
 SAFE = "required: no\n\nDo it.\n"
 
 
@@ -50,7 +50,7 @@ class UpgradePlanCase(ScratchCase):
 
     def acquire(self, owner, project, mode="drive"):
         os.makedirs(project, exist_ok=True)
-        done = self.s.run("scripts/lock.sh", "acquire", project, mode, env=owner)
+        done = self.s.run("scripts/lock.py", "acquire", project, mode, env=owner)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
     def lapse(self, project):
@@ -63,7 +63,7 @@ class UpgradePlanCase(ScratchCase):
             json.dump(lock, f)
 
     def live_projects(self):
-        done = self.s.run("scripts/lock.sh", "status", check=True)
+        done = self.s.run("scripts/lock.py", "status", check=True)
         return sorted(json.loads(line)["project"] for line in done.stdout.splitlines())
 
 
@@ -122,7 +122,7 @@ class UpgradePlanGuardTest(UpgradePlanCase):
 
     def test_same_repo_lock_of_another_project_trips_the_guard(self):
         self.acquire(BOB, self.other, "milestone M1")
-        self.s.run("scripts/lock.sh", "phase", self.other, "building", env=BOB, check=True)
+        self.s.run("scripts/lock.py", "phase", self.other, "building", env=BOB, check=True)
         done = self.plan()
         self.assertEqual(done.returncode, 4, done.stdout + done.stderr)
         self.assertEqual(done.stdout.splitlines(),
@@ -131,7 +131,7 @@ class UpgradePlanGuardTest(UpgradePlanCase):
 
     def test_design_lane_lock_of_this_project_trips_the_guard(self):
         self.acquire(ALICE, self.s.project)
-        done = self.s.run("scripts/lock.sh", "acquire", "--lane", "design", self.s.project,
+        done = self.s.run("scripts/lock.py", "acquire", "--lane", "design", self.s.project,
                           "design-ahead M2", env=BOB)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         done = self.plan()
@@ -182,11 +182,11 @@ class UpgradePlanErrorTest(UpgradePlanCase):
     def test_failed_lock_status_is_an_error_not_a_clear_guard(self):
         pending = self.migration("001-a.md")
         self.assertEqual(self.plan().returncode, 0)
-        with open(os.path.join(self.scripts, "lock.sh"), "w") as f:
-            f.write("#!/usr/bin/env bash\necho 'lock.sh: broken' >&2\nexit 1\n")
+        with open(os.path.join(self.scripts, "lock.py"), "w") as f:
+            f.write("import sys\nprint('lock.py: broken', file=sys.stderr)\nsys.exit(1)\n")
         done = self.plan()
         self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
-        self.assertIn("lock.sh status", done.stderr)
+        self.assertIn("lock.py status", done.stderr)
         self.assertNotIn(pending, done.stdout)
 
 

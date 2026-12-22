@@ -7,13 +7,13 @@
 # (`<file> required|optional`), up to the first whose first five lines contain `unattended: no`; that
 # one is printed as `stop <file>` and nothing after it is. A missing `unattended:` line counts as yes.
 # The `current`/`target` line is not printed.
-# Repo guard, checked before any migration is listed: a live lock (lock.sh status) whose `repo` equals
-# <PROJECT_DIR>'s code repo (code-repo.py, as lock.sh acquire resolves it) and whose `project` is not
-# <PROJECT_DIR>'s realpath, or that is a design-lane lock (`"lane"` set; lock.sh --lane) of any
+# Repo guard, checked before any migration is listed: a live lock (lock.py status) whose `repo` equals
+# <PROJECT_DIR>'s code repo (code-repo.py, as lock.py acquire resolves it) and whose `project` is not
+# <PROJECT_DIR>'s realpath, or that is a design-lane lock (`"lane"` set; lock.py --lane) of any
 # project, <PROJECT_DIR>'s included, since a design-ahead session writes state too. Each such holder is printed as `held <project> mode <mode> phase <phase>`.
 # Exit 0: the plan (nothing printed when nothing is pending; the guard is then not checked).
 # Exit 2: usage error, no REPO.md in <FACTORY_DIR>, or a failed state-version.py, code-repo.py, or
-#         lock.sh status; a message on stderr and no migration listed.
+#         lock.py status; a message on stderr and no migration listed.
 # Exit 4: the repo guard tripped; the holders are printed and no migration is listed.
 set -euo pipefail
 
@@ -36,8 +36,8 @@ if ! repo=$(python3 "$scripts/code-repo.py" "$project"); then
   echo "upgrade-plan.sh: cannot resolve the code repo of $project" >&2
   exit 2
 fi
-if ! locks=$(bash "$scripts/lock.sh" status); then
-  echo "upgrade-plan.sh: lock.sh status failed; the repo guard cannot be checked" >&2
+if ! locks=$(python3 "$scripts/lock.py" status); then
+  echo "upgrade-plan.sh: lock.py status failed; the repo guard cannot be checked" >&2
   exit 2
 fi
 code=0
@@ -49,7 +49,7 @@ for line in locks.splitlines():
     try:
         lock = json.loads(line)
     except ValueError:
-        print("upgrade-plan.sh: unreadable lock.sh status line: %s" % line, file=sys.stderr)
+        print("upgrade-plan.sh: unreadable lock.py status line: %s" % line, file=sys.stderr)
         sys.exit(2)
     if lock.get("repo") == repo and (lock.get("project") != project or lock.get("lane")):
         print("held %s mode %s phase %s" % (lock.get("project"), lock.get("mode"), lock.get("phase")))
