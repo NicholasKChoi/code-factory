@@ -165,6 +165,9 @@ KNOWN = ("draft", "needs_spec", "spec_ready", "ready", "rework", "needs_review",
          "in_review", "awaiting_merge")
 RETIRED = ("integrated", "superseded", "discarded")
 CI_WAIT_CONFIG = 5  # ci-wait.sh: autoMerge.requiredChecks unreadable
+# Callees whose failure text names the .py. Not derived from the file script_cmd resolves: an unported
+# callee keeps its .sh name even while a stub .py runs.
+PORTED = ("graph",)
 LIMIT = re.compile(r"hit your [^\"]*limit", re.I)
 LIMIT_RESET = re.compile(r"resets [^\"(\\]*", re.I)
 PRE_APPROVED = "Pre-approved. Do not plan or ask; do the work and report."
@@ -240,13 +243,14 @@ class Pass:
         return p
 
     def script(self, name, *args, check=True):
+        what = f"{name}.py" if name in PORTED else f"{name}.sh"
         try:
             cmd = plugin.script_cmd(name, *args)
         except FileNotFoundError:
             if check:
-                raise DriverError(f"{name}.sh exit 127: no script named {name}")
+                raise DriverError(f"{what} exit 127: no script named {name}")
             return subprocess.CompletedProcess([name, *args], 127, "", f"no script named {name}\n")
-        return self.sh(cmd, check=check, what=f"{name}.sh")
+        return self.sh(cmd, check=check, what=what)
 
     def now(self, fmt="%H:%M"):
         return datetime.datetime.now().strftime(fmt)

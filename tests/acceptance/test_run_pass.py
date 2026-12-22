@@ -990,9 +990,9 @@ class FakePluginCase(RunPassCase):
         self.assertIn("driver pass", self.s.git("log", "-1", "--format=%s", cwd=self.s.factory))
         self.assertEqual(self.s.run("scripts/lock.sh", "status", self.s.project).stdout.strip(), "")
 
-    def test_a_failed_py_callee_is_named_by_its_sh_name(self):
+    def test_a_failed_callee_names_the_py_only_once_ported(self):
         self.row(status="draft")
-        for name, code in (("graph", 3), ("code-repo", 4)):
+        for name, code, shown in (("graph", 3, "graph.py"), ("code-repo", 4, "code-repo.sh")):
             with self.subTest(name):
                 shutil.rmtree(os.path.join(self.s.root, "plugin"), ignore_errors=True)
                 script = self.fake_plugin(name + ".py",
@@ -1002,7 +1002,15 @@ class FakePluginCase(RunPassCase):
                     os.remove(sh)
                 p = self.run_driver("--dry-run", script=script)
                 self.assertEqual(p.returncode, 10, self.out + self.err)
-                self.assertEqual(self.field("reason"), f"read failed: {name}.sh exit {code}: boom")
+                self.assertEqual(self.field("reason"), f"read failed: {shown} exit {code}: boom")
+
+    def test_a_missing_graph_script_is_named_graph_py(self):
+        self.row(status="draft")
+        script = self.fake_plugin("graph.py", "")
+        os.remove(os.path.join(os.path.dirname(script), "graph.py"))
+        p = self.run_driver("--dry-run", script=script)
+        self.assertEqual(p.returncode, 10, self.out + self.err)
+        self.assertEqual(self.field("reason"), "read failed: graph.py exit 127: no script named graph")
 
 
 class LaunchTest(RunPassCase):
