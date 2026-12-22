@@ -66,3 +66,10 @@ none
 - Underspecified: ENG-270 edits `stale-body.sh`'s header and `unsaved` line with no ordering against this port, which deletes that file; Scope also named the new `stale-body.py` without marking it new, and left the `.sh`'s 99-argument `check` cap unstated.
 - Changed: Depends on adds ENG-270; the docstring, `unsaved` line, and model pattern take ENG-270's `next.py` end state (the pattern no longer accepts both names, new criterion 3); the `check` cap is a recorded usage error kept by the `.py`; Out of scope drops the `next` rename.
 - No branch work exists; nothing else changes.
+
+## Rework 1 - 2026-12-22 (review)
+Source: reports/ENG-278-review-6.md; passed tips: none; bounced tip: 4c855f3650fef6c066eb97fe4d7923e7fca5b848
+
+### Required fixes
+- [ ] tests/acceptance/models/stale-body.json:170-176 - (text) In each of the seven `impossible` entries with `"input": "unsaved"`, replace the `why` value with exactly: "not modeled: from this state, unsaved adds an open unsaved line for PR 57 beside the state's own items, a world no state names; the script logs that line whatever else is open, since it checks only for an open unsaved line of PR 57, as unsaved-idle and unsaved-unsaved pin"
+- [ ] tests/acceptance/test_stale_body_model.py:151 - Add a claim row to the implementer report's Mutation checks for the name's "next.py only" claim: `| claim tests/acceptance/test_stale_body_model.py:151 names next.py only | unsaved-idle pattern accepts next\.(py\|sh) (rejected alternative) | tests/acceptance/test_stale_body_model.py:156 |`, from a break run against the current test and model.
