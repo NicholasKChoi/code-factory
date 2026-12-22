@@ -153,13 +153,12 @@ class RequiredNamesTest(CiWaitCase):
 
 class RequiredChecksCallTest(CiWaitCase):
     def scripts_dir(self):
-        """A scripts dir holding ci-wait.sh and a stub required-checks.py, and no required-checks.sh."""
+        """A scripts dir holding ci-wait.sh and a stub required-checks.py."""
         d = os.path.join(self.s.root, "scripts-copy")
         os.makedirs(d)
         shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "ci-wait.sh"), d)
         with open(os.path.join(d, "required-checks.py"), "w") as f:
             f.write(STUB_REQUIRED)
-        self.assertFalse(os.path.exists(os.path.join(d, "required-checks.sh")))
         return d
 
     def run_copy(self, d, code):

@@ -258,14 +258,13 @@ print("ci")
 
 class RequiredChecksCallTest(ChecksEvidenceCase):
     def scripts_dir(self):
-        """A scripts dir holding both scripts and a stub required-checks.py, and no required-checks.sh."""
+        """A scripts dir holding both scripts and a stub required-checks.py."""
         d = os.path.join(self.s.root, "scripts-copy")
         os.makedirs(d)
         for name in ("checks-evidence.sh", "ci-wait.sh"):
             shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), d)
         with open(os.path.join(d, "required-checks.py"), "w") as f:
             f.write(STUB_REQUIRED)
-        self.assertFalse(os.path.exists(os.path.join(d, "required-checks.sh")))
         return d
 
     def run_copy(self, d, code):
