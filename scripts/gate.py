@@ -129,11 +129,6 @@ def run_script(name, *args):
     return run(*cmd)
 
 
-def printed(name):
-    cmd = plugin.script_cmd(name)
-    return "%s %s" % ("bash" if cmd[0] == "bash" else "python3", shlex.quote(cmd[1]))
-
-
 def last_line(*texts):
     lines = [line.strip() for text in texts for line in text.splitlines() if line.strip()]
     return lines[-1] if lines else ""
@@ -583,7 +578,7 @@ def read_babysit(g):
 
 def qualify(g, n, checks):
     cmd = "%s qualify %s %s %s batch %s <gate> %s" % (
-        printed("merge"), shlex.quote(g.d["repo"]), n, shlex.quote(g.project),
+        plugin.printed("merge"), shlex.quote(g.d["repo"]), n, shlex.quote(g.project),
         shlex.quote(g.d["log"]), shlex.quote(checks))
     return g.action("qualify " + cmd, ("next",))
 
@@ -600,7 +595,7 @@ def next_pr(g):
         g.d["queue"].pop(0)
         return qualify(g, n, "none")
     cp = state.checkpoint(g.project)
-    cmd = printed("checks-evidence") + " %s %s %s %s" % tuple(map(shlex.quote, (
+    cmd = plugin.printed("checks-evidence") + " %s %s %s %s" % tuple(map(shlex.quote, (
         g.d["repo"], n, state.recorded_head(cp, n) or "", g.project)))
     return g.action("wait foreground " + cmd, ("checked", "<exit>", "<line>"))
 

@@ -14,6 +14,9 @@ Contract:
       else scripts/<name>.sh is a file                -> ["bash", <abs .sh>, *args]
       neither                                         -> raises FileNotFoundError(name)
     A symlink to a file counts as a file; a directory does not.
+  printed(name) -> str
+    `bash <abs .sh>` or `python3 <abs .py>`, the shell-quoted path of script_cmd(name) with no
+    arguments, for a command line a prompt prints.
 
 Command form:
   python3 plugin.py exec <name> [args...]
@@ -23,6 +26,7 @@ Command form:
     usage line on stderr when the subcommand is not `exec` or <name> is missing.
 """
 import os
+import shlex
 import sys
 
 RENAMES = {"run": "run-command"}
@@ -43,6 +47,11 @@ def script_cmd(name, *args):
     if os.path.isfile(sh):
         return ["bash", sh, *args]
     raise FileNotFoundError(name)
+
+
+def printed(name):
+    cmd = script_cmd(name)
+    return "%s %s" % ("bash" if cmd[0] == "bash" else "python3", shlex.quote(cmd[1]))
 
 
 def _main(argv):
