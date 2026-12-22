@@ -14,7 +14,7 @@
 
 ## Context
 
-M7 turns every `scripts/*.sh` into a stdlib-only `scripts/<name>.py` whose behavior is pinned by a total model run against the old `.sh` and the new `.py`. This ticket ports `scripts/serve.sh`, the dev-server start/stop/status helper that `agents/review.md` and `references/common.md` tell agents to use. Behavior stays as it is: a port never fixes a quirk, and a bug the model exposes goes to BACKLOG.md as a `[follow-up ENG-288]` item.
+M7 turns every `scripts/*.sh` into a stdlib-only `scripts/<name>.py` whose behavior is pinned by a total model run against the old `.sh` and the new `.py`. This ticket ports `scripts/serve.sh`, the dev-server start/stop/status helper that `agents/review.md` and `references/common.md` tell agents to use. Behavior stays as it is: a port never fixes a quirk, and a bug the model exposes is kept as it is and the implementer adds it to BACKLOG.md as a `[follow-up ENG-288]` item (Scope item 6).
 
 ## Scope
 
@@ -35,9 +35,11 @@ Names follow the design and the foundation tickets (ENG-264 model checker, ENG-2
    - any other doc, comment or test that still names `serve.sh` after this search (the Layouts list in `design/M7.md` is the owner's and stays). Frozen `migrations/*.sh` and `migrations/*.md` are not edited.
 5. **Delete `scripts/serve.sh`.** Search found no other file that names it.
 
+6. **Quirks**: for each `serve.sh` behavior the model exposes as a bug, the model records it as is, `serve.py` keeps it, and the implementer appends one `[follow-up ENG-288]` item per quirk to BACKLOG.md (BACKLOG.md is in this ticket's Scope for that only) and lists each in the report. No quirk found means no BACKLOG.md edit. (respec 2)
+
 Tests that depend on the change: `test_serve.py` and `test_allow_coverage.py` (above) get the new path and form; any other test that calls or names the script as a target gets the same rule. `tests/acceptance/test_python_allow_rules_migration.py` is left unchanged: its `("bash", "serve.sh", ...)` and `("python3", "serve.py", ...)` rows are the frozen migration's input and output rule table (respec 1). Every test edited is listed in the report.
 
-**Out of scope:** `scripts/run-command.py`, `locate`, and other ports; the `allow` table (it emits both forms); `migrations/*`; changing how `serve` behaves; BACKLOG.md edits (a quirk the model exposes is reported, not fixed).
+**Out of scope:** `scripts/run-command.py`, `locate`, and other ports; the `allow` table (it emits both forms); `migrations/*`; changing how `serve` behaves; fixing a quirk the model exposes (it is kept and filed under Scope item 6). BACKLOG.md edits other than those follow-up items.
 
 ## Diagrams
 
@@ -68,3 +70,9 @@ none
 - Underspecified: Scope named an `allow.py` `serve.sh` docstring edit that does not exist at the base, and a "same rule" sweep that would hit the frozen migration test's rule rows.
 - Changed: the `allow.py` bullet is now a no-edit statement; `test_python_allow_rules_migration.py` is named as left unchanged.
 - Stands: all other Scope and criteria (no `(respec 1)` criterion changed).
+
+## Re-spec 2 - 2026-12-22
+
+- Underspecified: Context said a model-exposed bug goes to BACKLOG.md while Out of scope barred BACKLOG.md edits.
+- Changed: new Scope item 6 makes the implementer add the `[follow-up ENG-288]` items (the design's port rule); Context and Out of scope use the same wording. No criterion changed.
+- Stands: all other Scope and criteria.
