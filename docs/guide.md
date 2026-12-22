@@ -154,6 +154,15 @@ the layer where it belongs (Delivery rules, below).
 | State dir | the first of: `$CODE_FACTORY_DIR`; `stateDir` in `<repo>/.claude/code-factory.json` (relative to the repo root); `<repo>/.claude/code-factory`. A legacy `<repo-parent>/<repo-name>-factory` dir is still found, and `/code-factory:init` offers to move it | all state for the repo: its own clone of the orphan branch `code-factory-state`, listed in `.git/info/exclude`, so state commits never touch code branches or PR diffs and sandboxed sessions can commit to it |
 | Checkouts | state dir: `worktreeRoot` (`worktrees/` by default, gitignored) | task and scratch checkouts, each a standalone clone of the code repo, so making one never writes the code repo's `.git` |
 
+The plugin's `code-repo` script prints the code repo's main checkout for a path (the current directory
+by default), and nothing else on stdout. It reads the `code-factory.repo` value from the path's git
+config first. The state dir and each checkout are separate clones, so their own git dir does not lead
+back to the code repo; `init-state.sh` and `checkout.sh` tag them with that key. When the key is unset
+or empty, it prints the parent of `git rev-parse --git-common-dir`, which is the main checkout from the
+code repo itself or any of its worktrees. For a nonexistent path, or a path outside any git repo with no
+`code-factory.repo` config, it prints nothing on stdout, writes git's fatal message on stderr, and
+exits non-zero. Callers treat that as a failure, not a path.
+
 ### Delivery rules
 
 Flow shows the order of the steps. These rules decide how strictly each one runs and where a failure
