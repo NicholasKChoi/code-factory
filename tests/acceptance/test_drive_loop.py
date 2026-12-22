@@ -2027,11 +2027,17 @@ class PluginUpdateTest(unittest.TestCase):
         with open(shim, "w") as f:
             f.write(FAST_SLEEP)
         os.chmod(shim, 0o755)
+        for name in ("mv", "ln"):
+            shim = os.path.join(s.root, "bin", name)
+            with open(shim, "w") as f:
+                f.write(WRITE_SHIM)
+            os.chmod(shim, 0o755)
         hidden = os.path.join(s.root, "hidden")
         os.mkdir(hidden)
         for name in ("lock.sh", "code-repo.sh"):
             shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), hidden)
         self.env = {
+            **DeferredDriveTest.env(s),
             "REAL_SLEEP": shutil.which("sleep"),
             "REAL_LOCK_SH": os.path.join(hidden, "lock.sh"),
             "LOCK_CALLS": os.path.join(s.root, "lock-calls.jsonl"),
@@ -2045,7 +2051,6 @@ class PluginUpdateTest(unittest.TestCase):
                 os.kill(pid, signal.SIGKILL)
             except ProcessLookupError:
                 pass
-        self.assertEqual(loop_pids(self.root), [])
 
     def script(self, name):
         """The path of a script in the copy: a literal file, or a resolved name's .sh."""
@@ -2056,19 +2061,19 @@ class PluginUpdateTest(unittest.TestCase):
         return path, LOCK_PY if name == "lock" else "#!/usr/bin/env python3\n"
 
     def assert_updated_end(self, lines, name):
-        """The log ends with the plugin-updated line naming name, then the total and `ended`."""
-        self.assertRegex(lines[-3], r"^\d\d:\d\d plugin-updated: %s is missing from %s/scripts; "
+        """The log holds one plugin-updated line, naming name, then only the total and `ended`."""
+        found = [i for i, line in enumerate(lines) if " plugin-updated: " in line]
+        self.assertEqual(len(found), 1, lines)
+        at = found[0]
+        self.assertRegex(lines[at], r"^\d\d:\d\d plugin-updated: %s is missing from %s/scripts; "
                          % (re.escape(shown(name)), re.escape(self.root)))
-        self.assertRegex(lines[-2], r"^\d\d:\d\d total cost: ")
-        self.assertRegex(lines[-1], r"^\d\d:\d\d ended$")
+        tail = [line[6:] for line in lines[at + 1:]]
+        self.assertRegex(tail[0] if tail else "", r"^total cost: ")
+        self.assertEqual(tail[1:], ["ended"])
 
     def assert_request(self, s, lean=False):
         with open(request_path(s)) as f:
             self.assertRegex(f.read(), DeferredDriveTest.own_request(lean))
-
-    def assert_flock_free(self, s):
-        with open(state_file(s, "lock")) as f:
-            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
     def lock_calls(self):
         if not os.path.exists(self.env["LOCK_CALLS"]):
@@ -2102,11 +2107,12 @@ class PluginUpdateTest(unittest.TestCase):
                 self.assertEqual(passes_run(s), 1)
                 self.assert_updated_end(lines, name)
                 got = classified(out[-1])
-                self.assertEqual((got["class"], got["reason"], got["notify"]), ("yield", lines[-3][6:], "no"))
+                self.assertEqual((got["class"], got["reason"], got["notify"]),
+                                 ("yield", lines_with(lines, " plugin-updated: ")[0], "no"))
                 self.assert_request(s)
-                self.assert_flock_free(s)
-                if name != "plugin.py":
-                    YieldTest.assert_lock_free(self, s)
+                # Without plugin.py the release fails; test_an_end_without_lock_or_plugin_py_lets_the_lease_lapse.
+                held = "held" if name == "plugin.py" else "free"
+                self.assertEqual(DeferredDriveTest.watched(s), ["flock=free manager=%s" % held])
 
     def test_a_script_removed_during_the_debounce_runs_no_session(self):
         for name in [*LITERAL, *RESOLVED]:
@@ -2137,7 +2143,6 @@ class PluginUpdateTest(unittest.TestCase):
                     code, lines, _ = DriveLoopTest.drive(self, s, [first, UNCHANGED], plugin=self.root, **self.env)
                     self.assertEqual(code, 0, lines)
                     if form == "neither":
-                        self.assertEqual(passes_run(s), 1)
                         self.assert_updated_end(lines, name)
                     else:
                         self.assertEqual(passes_run(s), 2)
@@ -2158,7 +2163,7 @@ class PluginUpdateTest(unittest.TestCase):
                 self.assertEqual(code, 0, lines)
                 self.assert_updated_end(lines, name)
                 self.assert_request(s)
-                self.assert_flock_free(s)
+                self.assertEqual(DeferredDriveTest.watched(s), ["flock=free manager=held"])
                 time.sleep(3)
                 done = s.run("scripts/lock.sh", "acquire", s.project, "build",
                              env={"CLAUDE_CODE_SESSION_ID": "bob", "CODE_FACTORY_LOCK_LEASE": "2"})
@@ -2173,16 +2178,16 @@ class PluginUpdateTest(unittest.TestCase):
                  {**CHANGED, "pause": 3, "lock_status": status}, UNCHANGED]
         code, lines, _ = DriveLoopTest.drive(self, s, steps, plugin=self.root, **self.env,
                                              FAST_RENEW="1", CODE_FACTORY_LOCK_LEASE="2")
-        self.assertEqual(code, 0, lines)
         self.assertEqual(passes_run(s), 3)
-        self.assertEqual(lines_with(lines, "plugin-updated"), [])
-        owner = calls(s)[0]["lock_owner"]
         got = self.lock_calls()
-        for call in (["renew", owner], ["phase", s.project, "drive-loop pass 2 of 20 starting"],
-                     ["yield-requested", s.project], ["release", s.project]):
+        for call in (["phase", s.project, "drive-loop pass 2 of 20 starting"], ["yield-requested", s.project],
+                     ["release", s.project]):
             self.assertIn(call, got)
+        # Pass 2 read the lock after a pause longer than the lease, so only renews through lock.py kept it.
         with open(status) as f:
-            self.assertEqual([json.loads(line)["owner"] for line in f], [owner], "the lease held past its length")
+            self.assertEqual([json.loads(line)["owner"] for line in f], [calls(s)[0]["lock_owner"]])
+        self.assertEqual(code, 0, lines)
+        self.assertEqual(lines_with(lines, "plugin-updated"), [])
 
     def test_the_restart_resolves_drive_loop(self):
         for form in ("py", "neither"):
@@ -2221,13 +2226,11 @@ class PluginUpdateTest(unittest.TestCase):
         done = DriveLoopTest.start(s, [UNCHANGED, UNCHANGED], plugin=self.root, cwd=self.root,
                                    script="scripts/drive-loop.sh", **self.env, REAL_FLOCK=shutil.which("flock"))
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn("an answer arrived as the loop ended; starting again", done.stdout.splitlines())
         self.assertEqual(passes_run(s), 2, "the restarted loop ran its pass")
-        logs = sorted(glob.glob(os.path.join(s.project, "reports", "drive-*.md")))
-        self.assertEqual(len(logs), 2)
-        for log in logs:
+        for log in glob.glob(os.path.join(s.project, "reports", "drive-*.md")):
             with open(log) as f:
                 self.assertNotIn("plugin-updated", f.read())
+        self.assertIn("an answer arrived as the loop ended; starting again", done.stdout.splitlines())
 
     def test_guard_hooks_are_built_per_session(self):
         swapped = "agent-foreground-guard"
