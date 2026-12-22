@@ -87,11 +87,12 @@ From the `lock.sh status` output, which prints one JSON line per live lock:
 
 Run the pending migrations in the printed order, one at a time:
 
-- `.sh`: `bash <file> "$FACTORY_DIR"`. Show its output. Exit 3 with a `normal-shell:` line means
-  the sandbox blocks it: stop, show the printed command for the owner to run once from a shell
-  outside Claude Code (a `!` command runs in the same sandbox), and say to run
-  `/code-factory:upgrade` again afterwards, which goes on from the next migration. Any other nonzero
-  exit stops the upgrade: report the migration, the error, and the version reached.
+- `.sh`: `bash <file> "$FACTORY_DIR"`; `.py`: `python3 <file> "$FACTORY_DIR"`. Both follow the same
+  rules. Show its output. Exit 3 with `normal-shell:` lines means the sandbox blocks it: stop, show
+  each printed command for the owner to run once from a shell outside Claude Code (a `!` command runs
+  in the same sandbox), and say to run `/code-factory:upgrade` again afterwards, which goes on from
+  the next migration. Any other nonzero exit stops the upgrade: report the migration, the error, and
+  the version reached.
 - `.md`: follow its instructions on the state dir. They are idempotent: skip any part already done.
 
 After each one succeeds, set `stateVersion` in `$FACTORY_DIR/REPO.md` to its number (add the line
@@ -113,15 +114,17 @@ and the cleanup commands for the user to run from a shell outside Claude Code.
 
 For maintainers of the plugin. Each change that existing state must follow (a `REPO.md` field added,
 renamed, or reshaped; a file format change; a state dir layout change) ships with one file in
-`migrations/`, numbered one above the last: `NNN-<slug>.sh` taking the state dir as `$1`, or
-`NNN-<slug>.md` with instructions for this command. Within its first five lines it says
+`migrations/`, numbered one above the last: `NNN-<slug>.sh` or `NNN-<slug>.py` taking the state dir
+as its one argument, or `NNN-<slug>.md` with instructions for this command. A `.py` file starts with
+`#!/usr/bin/env python3` and puts its `required:` and `unattended:` lines below it as `#` comment
+lines, still within the first five lines. Within its first five lines it says
 `required: yes` when the manager cannot work correctly without it, else `required: no`. Next to it,
 also within the first five lines, it says `unattended: yes` when it can run with no owner present (it
 asks the owner nothing and needs no normal shell beyond its own `normal-shell:` exit 3), else
 `unattended: no`; a manager pass's auto-upgrade stops before an `unattended: no` migration
 (`${CLAUDE_PLUGIN_ROOT}/scripts/upgrade-plan.sh` applies this rule). A missing
-`unattended:` line means safe to run unattended, so a `.sh` step that needs a normal shell stops
-itself with exit 3 and a `normal-shell:` line. It must be
+`unattended:` line means safe to run unattended, so a `.sh` or `.py` step that needs a normal shell
+stops itself with exit 3 and a `normal-shell:` line. It must be
 idempotent, and must keep every value the owner set. A migration that rewrites a file the question bot
 also writes (a `QUESTIONS.md` board) holds `${CLAUDE_PLUGIN_ROOT}/bot/board.py` `locked()` on that file
 from before its read until after its replace, and exits non-zero, leaving the file unchanged, when the

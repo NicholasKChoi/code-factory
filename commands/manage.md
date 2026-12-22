@@ -134,8 +134,8 @@ user to run `/code-factory:upgrade` and stop (under `claude -p`, file it as a ha
 pass that holds the lock runs `lock.sh release` before it ends, since `upgrade.md` step 1
 refuses under a live lock on this repo. With
 only `optional` ones left, go on, and put "run `/code-factory:upgrade`" under Needs you in the final
-summary. The item names what stopped the auto-upgrade: the migration left (for an exit 3, with the
-printed `normal-shell:` command), a denied `.sh` migration's file (to run with `/code-factory:upgrade`
+summary. The item names what stopped the auto-upgrade: the migration left (for an exit 3, with each
+printed `normal-shell:` command), a denied migration's file (to run with `/code-factory:upgrade`
 from a normal shell), the repo guard's holders (project, mode,
 phase), or the script's error message. A denied `upgrade-plan.sh` or `state-version.sh` call, Load
 state's first one included, follows Plugin script calls, Denied call.
