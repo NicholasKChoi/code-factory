@@ -7,6 +7,7 @@ depend on the impl under test. The fake venv python logs in and sleeps; `FAKE_BO
 without logging in, or log in and exit 0. The systemctl stub reads its answers from env, which each input
 takes from `<scratch>/systemd.json`, the world's record of what systemd would say.
 """
+import hashlib
 import json
 import os
 import shlex
@@ -215,8 +216,22 @@ class QuestionBotModel(ModelCase):
     def is_idle(self):
         return self.no_unit(settings=True, registry=True, held=False)
 
+    def records_name_the_holder(self):
+        """True when bot.pid names a live wrapper and bot.signature is the signature of the boards that
+        wrapper serves, so a start that lost the lock left the winner's records."""
+        try:
+            with open(f"/proc/{self.read('bot.pid').strip()}/cmdline", "rb") as f:
+                args = f.read().decode().split("\0")[:-1]
+        except OSError:
+            return False
+        if self.plugin not in args:
+            return False
+        boards = args[args.index(self.plugin) + 1:]
+        text = "".join(line + "\n" for line in [self.plugin, "", *boards])
+        return self.read("bot.signature").strip() == hashlib.sha1(text.encode()).hexdigest()[:16]
+
     def is_running(self):
-        return self.no_unit(settings=True, held=True, only=False)
+        return self.no_unit(settings=True, held=True, only=False) and self.records_name_the_holder()
 
     def is_running_only(self):
         return self.no_unit(settings=True, held=True, only=True)
@@ -246,6 +261,9 @@ class QuestionBotModel(ModelCase):
 
     def input_start(self):
         return ["start", self.board("proj")], {"env": self.env()}
+
+    def input_start_bare(self):
+        return ["start"], {"env": self.env()}
 
     def input_start_other(self):
         return ["start", self.board("other")], {"env": self.env()}

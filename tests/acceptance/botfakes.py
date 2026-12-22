@@ -15,6 +15,7 @@ echo "$*" >> "$STUB_CALLS"
 case $2 in
   show-environment) exit "$STUB_SHOW_ENV" ;;
   is-enabled) exit "$STUB_ENABLED" ;;
+  daemon-reload) exit "${STUB_RELOAD_FAIL:-0}" ;;
   show) [[ -z ${STUB_SHOW_FAIL:-} ]] || exit 1; echo "${STUB_MAINPID:-0}" ;;
   start | restart) echo "logged in as stub" >> "$XDG_STATE_HOME/code-factory/bot.log" ;;
 esac

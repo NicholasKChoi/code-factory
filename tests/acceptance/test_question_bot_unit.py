@@ -1,5 +1,6 @@
 """`question-bot.py start` rewrites an installed unit whose ExecStart runs this plugin's removed
-question-bot.sh, and only on a start that would start the bot."""
+question-bot.sh on every start path, inside the unit too, but not on the exits that come before it; the
+rewrite keeps the unit's PATH, and a failed daemon-reload puts the old unit back."""
 import os
 import sys
 import unittest
@@ -25,6 +26,7 @@ KillMode=process
 WantedBy=default.target
 """
 RELOAD = "--user daemon-reload"
+PY_EXEC = "ExecStart={python} {plugin}/scripts/question-bot.py run"
 
 
 class UnitCase(ServiceCase):
@@ -76,7 +78,9 @@ class StaleUnitRows(UnitCase):
         for key in ("Restart=always", "RestartSec=10", "KillMode=process", "WantedBy=default.target",
                     "Type=simple", "[Unit]", "[Service]", "[Install]"):
             self.assertIn(key, lines)
-        self.assertIn(f'Environment="PATH={self.env["PATH"]}"', lines)
+        if self.env["PATH"] == "/usr/bin:/bin":
+            raise RuntimeError("the test PATH must differ from the stale unit's")
+        self.assertIn('Environment="PATH=/usr/bin:/bin"', lines)
         self.assertIn("question-bot.py install-service", lines[0])
         calls = self.stub_calls()
         self.assertEqual(calls.count(RELOAD), 1, calls)
@@ -143,11 +147,21 @@ class StaleUnitRows(UnitCase):
 
 
 class RewriteOnEveryStartPath(UnitCase):
-    def test_a_start_inside_the_unit_does_not_rewrite(self):
+    def test_a_start_inside_the_unit_with_a_mismatched_bot_rewrites_and_exits_1_without_a_restart(self):
+        self.assertTrue(self.start().startswith("started (pid"))
+        pid = self.read("bot.pid")
         before = self.stale()
         self.env["INVOCATION_ID"] = "unit-start"
-        self.start()
-        self.assert_untouched(before)
+        done = self.script("start", self.new_board("other"))
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn(f"runs inside the service {UNIT}; to replace the bot run: systemctl --user restart {UNIT}",
+                      done.stderr)
+        self.assertNotEqual(self.unit_text(), before)
+        self.assertIn(PY_EXEC.format(python=sys.executable, plugin=self.plugin), self.unit_text().splitlines())
+        self.assertEqual(self.reloads(), 1, self.stub_calls())
+        self.assertNotIn(f"--user restart {UNIT}", self.stub_calls())
+        self.assertEqual(self.read("bot.pid"), pid)
+        self.assertTrue(self.bot_running())
 
     def test_forget_with_a_board_left_rewrites(self):
         other = self.new_board("other")
@@ -172,6 +186,42 @@ class RewriteOnEveryStartPath(UnitCase):
         self.assertEqual(done.stdout, f"running (pid {pid.strip()}), 1 board(s)\n")
         self.assertEqual(self.read("bot.pid"), pid)
         self.assertNotEqual(self.unit_text(), before)
+        self.assertEqual(self.reloads(), 1, self.stub_calls())
+
+
+class RewriteDetails(UnitCase):
+    def assert_rewritten(self, done):
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn(PY_EXEC.format(python=sys.executable, plugin=self.plugin), self.unit_text().splitlines())
+
+    def test_a_unit_naming_the_plugin_through_a_symlink_is_rewritten_and_reloaded(self):
+        link = os.path.join(self.s.root, "plugin-link")
+        os.symlink(self.plugin, link)
+        self.write_unit(OLD_UNIT.format(script=os.path.join(link, "scripts", "question-bot.sh")))
+        self.assert_rewritten(self.script("start", self.board))
+        self.assertEqual(self.reloads(), 1, self.stub_calls())
+
+    def test_a_stale_unit_without_a_path_line_gets_the_current_path(self):
+        text = OLD_UNIT.format(script=self.old_script).replace('Environment="PATH=/usr/bin:/bin"\n', "")
+        if "Environment=" in text:
+            raise RuntimeError("the stale unit still has an Environment line")
+        self.write_unit(text)
+        self.assert_rewritten(self.script("start", self.board))
+        self.assertIn(f'Environment="PATH={self.env["PATH"]}"', self.unit_text().splitlines())
+
+    def test_a_failed_reload_puts_the_stale_unit_back_and_the_next_start_retries(self):
+        before = self.stale()
+        self.env["STUB_RELOAD_FAIL"] = "1"
+        done = self.script("start", self.board)
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("systemctl --user daemon-reload failed", done.stderr)
+        self.assertEqual(self.unit_text(), before)
+        self.assertEqual([c for c in self.stub_calls() if c.split()[1] in ("start", "restart")], [])
+        self.assertFalse(self.bot_running())
+
+        del self.env["STUB_RELOAD_FAIL"]
+        self.clear_calls()
+        self.assert_rewritten(self.script("start", self.board))
         self.assertEqual(self.reloads(), 1, self.stub_calls())
 
 

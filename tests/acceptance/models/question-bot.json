@@ -53,7 +53,8 @@
   "forget-left": "forget O, which is not registered, so B is left",
   "install": "install-service",
   "uninstall": "uninstall-service",
-  "run": "run, the bot logs in and exits 0"
+  "run": "run, the bot logs in and exits 0",
+  "start-bare": "start with no board argument"
  },
  "transitions": [
   {
@@ -166,6 +167,61 @@
     "^running \\(pid \\d+\\), 1 board\\(s\\)$"
    ],
    "stderr": []
+  },
+  {
+   "id": "idle-start-bare",
+   "from": "idle",
+   "input": "start-bare",
+   "to": "running",
+   "exit": 0,
+   "stdout": [
+    "^started \\(pid \\d+\\), 1 board\\(s\\); log: \\S+/code-factory/bot\\.log$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "running-start-bare",
+   "from": "running",
+   "input": "start-bare",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^running \\(pid \\d+\\), 1 board\\(s\\)$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "running-only-start-bare",
+   "from": "running-only",
+   "input": "start-bare",
+   "to": "running",
+   "exit": 0,
+   "stdout": [
+    "^started \\(pid \\d+\\), 1 board\\(s\\); log: \\S+/code-factory/bot\\.log$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "no-settings-start-bare",
+   "from": "no-settings",
+   "input": "start-bare",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^no settings at \\S+; see docs/guide\\.md in the code-factory plugin, Answering questions from Discord$"
+   ]
+  },
+  {
+   "id": "no-boards-start-bare",
+   "from": "no-boards",
+   "input": "start-bare",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^no boards registered; pass a QUESTIONS\\.md path$"
+   ]
   },
   {
    "id": "idle-start-other",
@@ -1435,6 +1491,31 @@
    "from": "unit-query-fails",
    "input": "forget-left",
    "why": "forget with boards left runs start with no board argument; start pins that path from this state"
+  },
+  {
+   "from": "unit-unreachable",
+   "input": "start-bare",
+   "why": "with B registered, a bare start serves the registry exactly as start B does after registering B, which is already there; start pins this state's path"
+  },
+  {
+   "from": "unit-enabled",
+   "input": "start-bare",
+   "why": "with B registered, a bare start serves the registry exactly as start B does after registering B, which is already there; start pins this state's path"
+  },
+  {
+   "from": "unit-disabled",
+   "input": "start-bare",
+   "why": "with B registered, a bare start serves the registry exactly as start B does after registering B, which is already there; start pins this state's path"
+  },
+  {
+   "from": "unit-bot",
+   "input": "start-bare",
+   "why": "with B registered, a bare start serves the registry exactly as start B does after registering B, which is already there; start pins this state's path"
+  },
+  {
+   "from": "unit-query-fails",
+   "input": "start-bare",
+   "why": "with B registered, a bare start serves the registry exactly as start B does after registering B, which is already there; start pins this state's path"
   }
  ]
 }

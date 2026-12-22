@@ -68,7 +68,9 @@ MANUAL = re.compile(rf"questionBot:{SPACE}*manual{SPACE}*(#.*)?")
 
 # The wrapper start launches: it takes the bot lock (the descriptor in argv[1]), reports held or lost in
 # the file argv[2], then runs the bot (argv[3] argv[4]/bot/run.py argv[5:]) in a loop. Each bot child
-# gets the lock descriptor too, so a bot whose wrapper was killed still holds the lock.
+# gets the lock descriptor too, so a bot whose wrapper was killed still holds the lock. A bot that cannot be
+# launched counts as a bot exit with the shell's code for it (127 missing, 126 not executable), and the loop
+# goes on holding the lock.
 WRAPPER = r"""
 import fcntl, os, signal, subprocess, sys, time
 fd, took, python, root, boards = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5:]
@@ -88,7 +90,12 @@ def stopped(signum, frame):
 for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
     signal.signal(s, stopped)
 while True:
-    rc = subprocess.call([python, root + "/bot/run.py", *boards], pass_fds=(fd,))
+    try:
+        rc = subprocess.call([python, root + "/bot/run.py", *boards], pass_fds=(fd,))
+    except FileNotFoundError:
+        rc = 127
+    except OSError:
+        rc = 126
     print("%s bot exited with %d; restarting in 10s" % (stamp(), 128 - rc if rc < 0 else rc), flush=True)
     time.sleep(10)
 """
@@ -325,7 +332,7 @@ def unit_runs_bot():
     return int(main) > 0 and main == read(PIDFILE)
 
 
-def write_unit():
+def write_unit(path):
     os.makedirs(os.path.dirname(UNIT_FILE), exist_ok=True)
     with open(UNIT_FILE, "w") as f:
         f.write(f"""# Written by code-factory scripts/question-bot.py install-service; rerun it after moving the plugin.
@@ -337,7 +344,7 @@ After=network-online.target
 [Service]
 Type=simple
 # The installing shell's PATH, so the drive loops the bot starts find claude, gh, and the toolchain.
-Environment="PATH={os.environ.get("PATH", "")}"
+Environment="PATH={path}"
 ExecStart={sys.executable} {ROOT}/scripts/question-bot.py run
 Restart=always
 RestartSec=10
@@ -349,27 +356,46 @@ WantedBy=default.target
 """)
 
 
+def names_this_plugins_sh(token):
+    """True when `token` is an absolute question-bot.sh path in the directory this plugin's scripts/ resolves
+    to, however either path is spelled."""
+    return (os.path.isabs(token) and os.path.basename(token) == "question-bot.sh"
+            and os.path.realpath(os.path.dirname(token)) == os.path.realpath(os.path.dirname(STALE_SCRIPT)))
+
+
 def stale_unit():
-    """True when the installed unit's ExecStart runs this plugin's question-bot.sh and that file is gone."""
+    """The installed unit's bytes when its ExecStart runs this plugin's question-bot.sh and that file is gone;
+    else None."""
     try:
-        with open(UNIT_FILE) as f:
-            lines = f.read().splitlines()
+        with open(UNIT_FILE, "rb") as f:
+            raw = f.read()
     except OSError:
-        return False
-    starts = [line[len("ExecStart="):] for line in lines if line.startswith("ExecStart=")]
-    return bool(starts) and STALE_SCRIPT in starts[-1].split() and not os.path.exists(STALE_SCRIPT)
+        return None
+    starts = [line[len("ExecStart="):] for line in raw.decode(errors="replace").splitlines()
+              if line.startswith("ExecStart=")]
+    if starts and any(names_this_plugins_sh(t) for t in starts[-1].split()) and not os.path.exists(STALE_SCRIPT):
+        return raw
+    return None
 
 
 def rewrite_stale_unit():
-    if in_unit() or not os.path.isfile(UNIT_FILE) or not stale_unit():
+    old = stale_unit()
+    if old is None:
         return
     if not reachable():
         print(f"normal-shell: the bot runs as the systemd service {UNIT}, whose unit still names the removed "
               "question-bot.sh; run from a shell outside Claude Code to rewrite it and start the bot:")
         print("  python3 " + shlex.quote(os.path.join(ROOT, "scripts", "question-bot.py")) + " install-service")
         sys.exit(4)
-    write_unit()
-    must("systemctl", "--user", "daemon-reload")
+    # Keep the PATH the owner's installing shell recorded: this start may run in a session or a drive loop.
+    paths = re.findall(r'^Environment="PATH=(.*)"$', old.decode(errors="replace"), re.M)
+    write_unit(paths[-1] if paths else os.environ.get("PATH", ""))
+    if call("systemctl", "--user", "daemon-reload")[0]:
+        # systemd keeps the old ExecStart; a rewritten file left in place would read as current to later starts.
+        with open(UNIT_FILE, "wb") as f:
+            f.write(old)
+        err(f"systemctl --user daemon-reload failed after rewriting {UNIT_FILE}; the unit was put back as it was")
+        sys.exit(1)
 
 
 def launch(boards):
@@ -504,7 +530,7 @@ def install_service():
     ensure_venv()
     if not stop():
         sys.exit(1)
-    write_unit()
+    write_unit(os.environ.get("PATH", ""))
     must("systemctl", "--user", "daemon-reload")
     must("systemctl", "--user", "enable", "-q", UNIT)
     offset = size(LOG) + 1
