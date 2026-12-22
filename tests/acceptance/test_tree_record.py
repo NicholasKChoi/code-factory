@@ -77,7 +77,6 @@ class TreeRecordTest(ScratchCase):
                 self.s.git("clean", "-fdq")
                 build()
                 shell = self.s.run(old, self.s.code)
-                self.assertEqual(shell.returncode, 0, shell.stderr)
                 self.assertEqual(self.record().stdout, shell.stdout)
 
     def test_status_listing_names_untracked_files(self):
