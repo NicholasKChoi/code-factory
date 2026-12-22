@@ -386,7 +386,8 @@ class GeneratedTestsTest(TempCase):
 
         def run_path(self, impl, path):
             asked.append((impl, os.path.basename(path)))
-            return os.path.join(self.s.root, "alt", "toy-copy." + impl)
+            alt = os.path.join(self.s.root, "alt", "toy-copy." + impl)
+            return alt if os.path.exists(alt) else path
 
         result = run_suite(toy_class(state_off=builder("state_off"), state_on=builder("state_on"),
                                      run_path=run_path))
