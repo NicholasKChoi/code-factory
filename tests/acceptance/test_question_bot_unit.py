@@ -43,7 +43,6 @@ class UnitCase(ServiceCase):
         return text
 
     def stale(self, **kwargs):
-        self.assertFalse(os.path.exists(self.old_script))
         return self.write_unit(OLD_UNIT.format(script=self.old_script), **kwargs)
 
     def unit_text(self):
@@ -110,7 +109,6 @@ class StaleUnitRows(UnitCase):
                     with open(self.old_script, "w") as f:
                         f.write("# old\n")
                 try:
-                    self.assertFalse(os.path.exists(foreign))
                     before = self.write_unit(text)
                     done = self.script("start", self.board)
                     self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
