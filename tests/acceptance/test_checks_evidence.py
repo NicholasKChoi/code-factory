@@ -2,6 +2,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import stat
 import time
 import unittest
@@ -243,6 +244,53 @@ class RequiredChecksEvidenceTest(ChecksEvidenceCase):
                 self.assertIn("autoMerge.requiredChecks", done.stdout)
                 self.assertIn("autoMerge.requiredChecks", done.stderr)
                 self.assertEqual(self.gh_calls(), [])
+
+
+STUB_REQUIRED = """import os, sys
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "args"), "a") as f:
+    f.write(repr(sys.argv[1:]) + "\\n")
+code = int(os.environ["STUB_CODE"])
+if code:
+    sys.exit(code)
+print("ci")
+"""
+
+
+class RequiredChecksCallTest(ChecksEvidenceCase):
+    def scripts_dir(self):
+        """A scripts dir holding both scripts and a stub required-checks.py, and no required-checks.sh."""
+        d = os.path.join(self.s.root, "scripts-copy")
+        os.makedirs(d)
+        for name in ("checks-evidence.sh", "ci-wait.sh"):
+            shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), d)
+        with open(os.path.join(d, "required-checks.py"), "w") as f:
+            f.write(STUB_REQUIRED)
+        self.assertFalse(os.path.exists(os.path.join(d, "required-checks.sh")))
+        return d
+
+    def run_copy(self, d, code):
+        return self.s.run(os.path.join(d, "checks-evidence.sh"), REPO, "12", A, self.s.project, "2",
+                          env={"STUB_CODE": str(code)})
+
+    def test_the_names_come_from_one_call_of_the_py_with_the_factory_dir(self):
+        d = self.scripts_dir()
+        self.stub_gh(head=A, checks=0, entries=[{"name": "vercel", "workflow": "", "bucket": "pass"}])
+        done = self.run_copy(d, 0)
+        self.assertEqual(done.returncode, 124, done.stdout + done.stderr)
+        self.assertIn("required checks absent or pending after 2s: ci)", done.stdout)
+        with open(os.path.join(d, "args")) as f:
+            calls = f.read().splitlines()
+        # checks-evidence.sh reads the names once and its copy of ci-wait.sh reads them once more.
+        self.assertEqual(calls, [repr([self.s.factory])] * 2)
+
+    def test_exit_5_of_the_py_exits_5_before_any_gh_call(self):
+        d = self.scripts_dir()
+        self.stub_gh(head=A, checks=0)
+        done = self.run_copy(d, 5)
+        self.assertEqual(done.returncode, 5, done.stdout + done.stderr)
+        self.assertIn("autoMerge.requiredChecks", done.stdout)
+        self.assertIn("REPO.md", done.stdout)
+        self.assertEqual(self.gh_calls(), [])
 
 
 class ChecksEvidenceUsageTest(ChecksEvidenceCase):

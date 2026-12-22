@@ -1,32 +1,27 @@
-#!/usr/bin/env bash
-# Prints the check names REPO.md `autoMerge.requiredChecks` requires on a PR head before it qualifies.
-# Reads only <factory-dir>/REPO.md; calls no gh.
-# Usage: required-checks.sh <factory-dir>
-# Accepted syntax, inside the two-space-indented `autoMerge:` block of the front matter (the whole file
-# when it has none); text from ` #` on is a comment:
-#   requiredChecks: []                      the empty list
-#   requiredChecks: [ci, "e2e / chrome"]    a flow list
-#   requiredChecks:                         a bare key, then more-indented `- <name>` lines up to the
-#     - ci                                  next line indented two spaces or less (comment-only lines
-#     - 'e2e / chrome'                      are skipped; a bare key with no items is the empty list;
-#                                           a `- ` item indented two spaces or less, by spaces or a
-#                                           tab, is a config error)
-# An item is a plain word (no spaces, commas, quotes, colons, brackets, or braces) or a single- or
-# double-quoted non-empty string, which may hold spaces and commas. An absent key or absent `autoMerge`
-# block is the empty list.
-# Stdout: each required name on its own line, in order; nothing for the empty list.
-# Exit 0: the list was read. Exit 2: usage error.
-# Exit 5: config error: REPO.md missing or unreadable, or any other value (a scalar, an unclosed
-#   bracket, an empty or nested item, a map, an `autoMerge:` line with a value); stderr names
-#   `autoMerge.requiredChecks` and the value found, and no name is printed.
-set -euo pipefail
-
-if (( $# != 1 )) || [[ -z $1 ]]; then
-  echo "usage: required-checks.sh <factory-dir>" >&2
-  exit 2
-fi
-python3 - "$1/REPO.md" <<'PY'
-import re, sys
+#!/usr/bin/env python3
+"""Prints the check names REPO.md `autoMerge.requiredChecks` requires on a PR head before it qualifies.
+Reads only <factory-dir>/REPO.md; calls no gh.
+Usage: required-checks.py <factory-dir>
+Accepted syntax, inside the two-space-indented `autoMerge:` block of the front matter (the whole file
+when it has none); text from ` #` on is a comment:
+  requiredChecks: []                      the empty list
+  requiredChecks: [ci, "e2e / chrome"]    a flow list
+  requiredChecks:                         a bare key, then more-indented `- <name>` lines up to the
+    - ci                                  next line indented two spaces or less (comment-only lines
+    - 'e2e / chrome'                      are skipped; a bare key with no items is the empty list;
+                                          a `- ` item indented two spaces or less, by spaces or a
+                                          tab, is a config error)
+An item is a plain word (no spaces, commas, quotes, colons, brackets, or braces) or a single- or
+double-quoted non-empty string, which may hold spaces and commas. An absent key or absent `autoMerge`
+block is the empty list.
+Stdout: each required name on its own line, in order; nothing for the empty list.
+Exit 0: the list was read. Exit 2: usage error.
+Exit 5: config error: REPO.md missing or unreadable, or any other value (a scalar, an unclosed
+  bracket, an empty or nested item, a map, an `autoMerge:` line with a value); stderr names
+  `autoMerge.requiredChecks` and the value found, and no name is printed.
+"""
+import re
+import sys
 
 CONFIG = 5
 PLAIN = re.compile(r"[^\s,'\"\[\]{}:]+")
@@ -122,6 +117,13 @@ def read(path):
     return []
 
 
-for name in read(sys.argv[1]):
-    print(name)
-PY
+def main(argv):
+    if len(argv) != 2 or not argv[1]:
+        print("usage: required-checks.py <factory-dir>", file=sys.stderr)
+        return 2
+    for name in read(argv[1] + "/REPO.md"):
+        print(name)
+    return 0
+
+
+sys.exit(main(sys.argv))

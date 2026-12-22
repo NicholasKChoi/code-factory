@@ -27,7 +27,7 @@ are recorded with `lock.sh phase` (failures ignored).
 
 Config: REPO.md (FACTORY_DIR) host, repo, baseBranch, pushState, worktreeRoot, models, choreBudget
 (default 2), babysit, and autoMerge's two-space-indented maxMergeRisk (empty or absent is unset;
-autoMerge.requiredChecks is read by ci-wait.sh through required-checks.sh, not here); PROJECT.md reworkCap, respecThreshold, branchPrefix, questionBoard. Each is a column-0
+autoMerge.requiredChecks is read by ci-wait.sh through required-checks.py, not here); PROJECT.md reworkCap, respecThreshold, branchPrefix, questionBoard. Each is a column-0
 `key: value` line of the frontmatter (the whole file when it has none); text from ` #` on is dropped;
 one pair of surrounding quotes is stripped. `models` is parsed by model.py (its header gives the
 forms); any other form: exit 10 `reason: config models`. A missing or malformed field the

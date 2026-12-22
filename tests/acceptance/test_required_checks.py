@@ -1,4 +1,4 @@
-"""`required-checks.sh` prints the names REPO.md autoMerge.requiredChecks requires, or fails closed."""
+"""`required-checks.py` prints the names REPO.md autoMerge.requiredChecks requires, or fails closed."""
 import os
 import shutil
 import subprocess
@@ -7,7 +7,7 @@ import unittest
 
 from fixture import PLUGIN_ROOT, TIMEOUT
 
-SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "required-checks.sh")
+SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "required-checks.py")
 CONFIG = 5
 HEAD = "---\nhost: github.com\n"
 TAIL = "  method: squash\nbabysit: true\n---\n\n# Repo notes\n"
@@ -31,7 +31,7 @@ class RequiredChecksTest(unittest.TestCase):
         else:
             with open(path, "w") as f:
                 f.write(text)
-        return subprocess.run(["bash", SCRIPT, self.factory], capture_output=True, text=True, timeout=TIMEOUT)
+        return subprocess.run(["python3", SCRIPT, self.factory], capture_output=True, text=True, timeout=TIMEOUT)
 
     def test_forms_read_as_lists(self):
         cases = [
@@ -86,9 +86,9 @@ class RequiredChecksTest(unittest.TestCase):
     def test_usage(self):
         for args in ([], ["a", "b"], [""]):
             with self.subTest(args=args):
-                done = subprocess.run(["bash", SCRIPT, *args], capture_output=True, text=True, timeout=TIMEOUT)
+                done = subprocess.run(["python3", SCRIPT, *args], capture_output=True, text=True, timeout=TIMEOUT)
                 self.assertEqual(done.returncode, 2)
-                self.assertIn("usage: required-checks.sh <factory-dir>", done.stderr)
+                self.assertIn("usage: required-checks.py <factory-dir>", done.stderr)
 
 
 if __name__ == "__main__":
