@@ -13,7 +13,7 @@ qualify: decides whether the PR qualifies (scripts/automerge.py; its docstring s
   <caller>  batch | babysit | open-pr
   <log>     the current run log; stale-body.sh check appends to it
   <gate>    pass | fail: every gate passed and no human-stop or other open needs-you: line is on it
-  <checks>  none, or <exit>:<line>: the integer exit and the output line of the ci-wait.sh or
+  <checks>  none, or <exit>:<line>: the integer exit and the output line of the ci-wait.py or
             checks-evidence.sh call that judged the head; <line> holds no line break
   Checks, in order, each before any gh call or file write; the first that fails decides:
   1. the arguments (exit 2);
