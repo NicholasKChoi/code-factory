@@ -742,6 +742,8 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
 
     def setUp(self):
         self.dir = tempfile.mkdtemp()
+        os.mkdir(os.path.join(self.dir, "state"))
+        subprocess.run(["git", "init", "-q", os.path.join(self.dir, "state")], check=True)
         env = mock.patch.dict(os.environ, XDG_STATE_HOME=os.path.join(self.dir, "xdg"))
         env.start()
         self.addCleanup(env.stop)
