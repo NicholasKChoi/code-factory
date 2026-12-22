@@ -51,7 +51,7 @@ class BabysitStartCase(ScratchCase):
         write(self.repo_md, re.sub(r"(?m)^babysit:.*$", line, self.saved[self.repo_md]))
 
     def start(self, *args):
-        return self.s.run("scripts/babysit-start.sh", self.s.project, *args)
+        return self.s.run("scripts/babysit-start.py", self.s.project, *args)
 
     def assert_line(self, done, code, out):
         self.assertEqual((done.returncode, done.stdout), (code, out + "\n"), done.stderr)
