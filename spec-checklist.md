@@ -22,7 +22,7 @@ line applies only to diffs touching those globs.
 - [ ] For each rule the diff adds or changes, every other statement of it in agents/, commands/,
       pipelines/, and references/ agrees. Paths: agents/**, commands/**, pipelines/**, references/**
 - [ ] A changed REPO.md field, state file format, or state dir layout has a migration and a
-      stateVersion bump. Paths: templates/**, migrations/**, scripts/*state*.sh, scripts/init-state.sh
+      stateVersion bump. Paths: templates/**, migrations/**, scripts/*state*.sh, scripts/*state*.py, scripts/init-state.sh, scripts/init-state.py
 - [ ] Every Discord answer path writes QUESTIONS.md, including a late acknowledgment and a restart.
       Paths: bot/**
 - [ ] No new gh pr create, ready, or merge call outside the tech-lead gate and Auto-merge.
