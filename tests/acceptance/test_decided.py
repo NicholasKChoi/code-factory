@@ -76,7 +76,7 @@ class DecidedCase(ScratchCase):
             f.write(text)
 
     def decided(self, *ids, project=None):
-        return self.s.run("scripts/decided.sh", project or self.p, *ids)
+        return self.s.run("scripts/decided.py", project or self.p, *ids)
 
     def lines(self, *ids):
         done = self.decided(*ids)
@@ -133,7 +133,7 @@ class Exits(DecidedCase):
     def test_usage_errors_exit_2(self):
         for args in ((), (self.p,), (self.p, ""), ("", "ENG-1")):
             with self.subTest(args=args):
-                self.assertEqual(self.s.run("scripts/decided.sh", *args).returncode, 2)
+                self.assertEqual(self.s.run("scripts/decided.py", *args).returncode, 2)
 
     def test_missing_project_md_exits_1_naming_it(self):
         empty = os.path.join(self.s.root, "empty")
@@ -141,6 +141,14 @@ class Exits(DecidedCase):
         done = self.decided("ENG-1", project=empty)
         self.assertEqual(done.returncode, 1)
         self.assertIn(os.path.join(empty, "PROJECT.md"), done.stderr)
+
+    def test_finds_board_and_mdtable_from_another_working_directory(self):
+        elsewhere = os.path.join(self.s.root, "elsewhere")
+        os.mkdir(elsewhere)
+        done = self.s.run("scripts/decided.py", self.p, "ENG-1", cwd=elsewhere)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.splitlines(), self.lines("ENG-1"))
+        self.assertEqual(len(done.stdout.splitlines()), 5)
 
     def test_no_entries_exits_0_with_empty_stdout(self):
         self.write("PROJECT.md", "## Decisions\n\n<!-- nothing -->\n\n## Open questions\n")

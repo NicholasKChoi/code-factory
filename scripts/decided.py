@@ -1,35 +1,34 @@
-#!/usr/bin/env bash
-# Prints what the owner already decided about a ticket or milestone, so the research agent can show it
-# on a board item. Reads state files only: no git, no network.
-# Usage: decided.sh <PROJECT_DIR> <id>...
-#   Each <id> is a task id, a milestone id, or `backlog`.
-# Stdout: one line per entry, `<source>\t<scope>\t<text>`, each line printed once however many ids
-# reach it. `source` is one of
-#   project   a line under `## Decisions` of PROJECT.md, bullet marker dropped (scope `-`)
-#   design    an entry under `## Defaults` of design/<milestone>.md (scope: the milestone id); the
-#             milestone is the id itself, or the milestone column of the id's row in TASK-GRAPH.md or
-#             ARCHIVE.md; `none`, no row, or no design file gives no design lines
-#   answered  an answered QUESTIONS.md item whose `blocks` names one of the ids (scope: the item id);
-#             text is the question, ` -> `, the answer's first line
-# Exit: 0 success, including no entries (prints nothing)
-#       1 PROJECT_DIR has no PROJECT.md, or a state file it reads is unreadable or has a table row
-#         whose cell count differs from its header's, cells split on unescaped `|` (stderr names it)
-#       2 usage: no PROJECT_DIR, no id, or an empty argument
-# The research agent (agents/research.md) reads stdout only. On a non-zero exit it drafts the item
-# without `Decided so far` lines, names the exit in its report, and never fails the question on it.
-set -euo pipefail
-
-usage="usage: decided.sh <PROJECT_DIR> <id>..."
-[[ $# -ge 2 ]] || { echo "$usage" >&2; exit 2; }
-for arg in "$@"; do
-  [[ -n $arg ]] || { echo "$usage" >&2; exit 2; }
-done
-dir=$1
-shift
-[[ -f $dir/PROJECT.md ]] || { echo "decided.sh: $dir/PROJECT.md not found" >&2; exit 1; }
-python3 - "$dir" "$(dirname "${BASH_SOURCE[0]}")" "$@" <<'PY'
+#!/usr/bin/env python3
+r"""Prints what the owner already decided about a ticket or milestone, so the research agent can show it
+on a board item. Reads state files only: no git, no network.
+Usage: decided.py <PROJECT_DIR> <id>...
+  Each <id> is a task id, a milestone id, or `backlog`.
+Stdout: one line per entry, `<source>\t<scope>\t<text>`, each line printed once however many ids
+reach it. `source` is one of
+  project   a line under `## Decisions` of PROJECT.md, bullet marker dropped (scope `-`)
+  design    an entry under `## Defaults` of design/<milestone>.md (scope: the milestone id); the
+            milestone is the id itself, or the milestone column of the id's row in TASK-GRAPH.md or
+            ARCHIVE.md; `none`, no row, or no design file gives no design lines
+  answered  an answered QUESTIONS.md item whose `blocks` names one of the ids (scope: the item id);
+            text is the question, ` -> `, the answer's first line
+Exit: 0 success, including no entries (prints nothing)
+      1 PROJECT_DIR has no PROJECT.md, or a state file it reads is unreadable or has a table row
+        whose cell count differs from its header's, cells split on unescaped `|` (stderr names it)
+      2 usage: no PROJECT_DIR, no id, or an empty argument
+The research agent (agents/research.md) reads stdout only. On a non-zero exit it drafts the item
+without `Decided so far` lines, names the exit in its report, and never fails the question on it.
+"""
 import os, re, sys
-d, here, ids = sys.argv[1], sys.argv[2], sys.argv[3:]
+
+USAGE = "usage: decided.py <PROJECT_DIR> <id>..."
+if len(sys.argv) < 3 or "" in sys.argv[1:]:
+    print(USAGE, file=sys.stderr)
+    sys.exit(2)
+d, ids = sys.argv[1], sys.argv[2:]
+if not os.path.isfile(os.path.join(d, "PROJECT.md")):
+    print(f"decided.py: {d}/PROJECT.md not found", file=sys.stderr)
+    sys.exit(1)
+here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(here, "..", "bot"))
 sys.path.insert(0, here)
 import board  # noqa: E402
@@ -54,7 +53,7 @@ def read(name):
         with open(path) as f:
             return f.read()
     except (OSError, UnicodeDecodeError) as e:
-        print(f"decided.sh: cannot read {path}: {e}", file=sys.stderr)
+        print(f"decided.py: cannot read {path}: {e}", file=sys.stderr)
         sys.exit(1)
 
 def section(text, title):
@@ -92,7 +91,7 @@ def milestone_of(task):
         try:
             rows = mdtable.rows(read(name), {"id", "milestone"}, where=os.path.join(d, name))
         except mdtable.TableError as e:
-            print(f"decided.sh: {e}", file=sys.stderr)
+            print(f"decided.py: {e}", file=sys.stderr)
             sys.exit(1)
         for row in rows:
             if row["id"] == task:
@@ -118,4 +117,3 @@ for item in board.parse(text or "").items:
 
 if out:
     print("\n".join(out))
-PY
