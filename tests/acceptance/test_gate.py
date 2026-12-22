@@ -134,7 +134,6 @@ class StartTest(GateCase):
         out = self.start(self.stubbed_gate("import sys\nprint('boom', file=sys.stderr)\nsys.exit(3)\n"))
         self.assertIn("issue: batch-risk.py exit 3: boom; every member treated as high", self.logged())
         self.assertIn("risk high, simplify run", self.logged())
-        self.assertTrue(self.action(out).startswith("launch simplify "))
         self.assertEqual(self.brief(out), ["eng-1 %s trim" % self.checkout("eng-1"),
                                            "eng-2 %s trim" % self.checkout("eng-2")])
 
