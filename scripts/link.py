@@ -49,6 +49,11 @@ import sys
 from datetime import datetime
 from urllib.parse import quote
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import plugin  # noqa: E402
+
 USAGE = (
     "usage: link.py code|state <FACTORY_DIR> <path>[#L<a>[-L<b>]]\n"
     "       link.py pr|preview <FACTORY_DIR> <n>"
@@ -126,8 +131,11 @@ def git(repo, *args):
 
 
 def code_repo(factory):
-    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "code-repo.sh")
-    done = run(["bash", script, factory], GIT_TIMEOUT)
+    try:
+        cmd = plugin.script_cmd("code-repo", factory)
+    except FileNotFoundError:
+        raise no_url("the code repo cannot be located")
+    done = run(cmd, GIT_TIMEOUT)
     path = done.stdout.decode(errors="replace").strip()
     if done.returncode != 0 or not os.path.isdir(path):
         raise no_url("the code repo cannot be located")

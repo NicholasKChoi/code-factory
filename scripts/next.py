@@ -101,6 +101,9 @@ import mdtable
 import state as statefile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import plugin  # noqa: E402
 USAGE = "usage: next.sh <PROJECT_DIR> [lean | candidates | report <id> <agent> [count] | gaps <id>]"
 DESIGN_STAGES = ("0 criteria", "1 design", "1b design approval", "2 plan", "2b design questions")
 STAGES = frozenset(DESIGN_STAGES + ("3 tickets", "4 questions"))
@@ -305,7 +308,10 @@ def read_graph(state, project, factory, checkpoint):
 def read_state(project, factory, lean):
     state = State(lean=lean, drive_pass=os.environ.get("CODE_FACTORY_DRIVE_PASS") == "1")
     if not state.drive_pass:
-        code, out = tool("bash", os.path.join(HERE, "discovery.sh"), "due", factory)
+        try:
+            code, out = tool(*plugin.script_cmd("discovery", "due", factory))
+        except FileNotFoundError:
+            code, out = 127, ""
         state.due = out if code == 0 else None
     for line in board_out(project, "list").splitlines():
         cells = line.split("\t")

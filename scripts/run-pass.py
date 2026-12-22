@@ -145,6 +145,7 @@ gate_skip = sys.modules.get("gate_skip") or _load("gate_skip", "gate-skip.py")
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import model  # noqa: E402
+import plugin  # noqa: E402
 import runlog  # noqa: E402
 from model import parse_models, read_fields, strip_comment, unquote  # noqa: E402
 from runlog import log_name  # noqa: E402,F401
@@ -226,7 +227,7 @@ class Pass:
 
     # -- small helpers --
 
-    def script(self, name):
+    def script_path(self, name):
         return os.path.join(PLUGIN_ROOT, "scripts", name)
 
     def sh(self, args, cwd=None, check=True, what=None):
@@ -238,8 +239,14 @@ class Pass:
                               f" exit {p.returncode}: {first}")
         return p
 
-    def bash(self, name, *args, check=True):
-        return self.sh(["bash", self.script(name), *args], check=check, what=name)
+    def script(self, name, *args, check=True):
+        try:
+            cmd = plugin.script_cmd(name, *args)
+        except FileNotFoundError:
+            if check:
+                raise DriverError(f"{name}.sh exit 127: no script named {name}")
+            return subprocess.CompletedProcess([name, *args], 127, "", f"no script named {name}\n")
+        return self.sh(cmd, check=check, what=f"{name}.sh")
 
     def now(self, fmt="%H:%M"):
         return datetime.datetime.now().strftime(fmt)
@@ -275,7 +282,7 @@ class Pass:
     def phase(self, text):
         self.step = text
         if not self.dry_run:
-            self.bash("lock.sh", "phase", self.project, f"driver: {text}", check=False)
+            self.script("lock", "phase", self.project, f"driver: {text}", check=False)
 
     def add_handoff(self, rid, kind, agent="-", report="-", word="-", why="-"):
         rel = os.path.relpath(report, self.project) if report not in ("-", None) else "-"
@@ -286,7 +293,7 @@ class Pass:
     def rows(self):
         cols = ("status", "risk", "dependsOn", "branch", "branchTip", "reworkCount", "pr", "ticket",
                 "milestone")
-        out = self.bash("graph.sh", self.graph_path, "list", *cols).stdout
+        out = self.script("graph", self.graph_path, "list", *cols).stdout
         rows = {}
         for line in out.split("\n"):
             if not line.strip():
@@ -301,7 +308,7 @@ class Pass:
     def set_row(self, rid, gate=None, **cells):
         self.mark_dirty()
         args = [f"{k}={v}" for k, v in cells.items()]
-        self.bash("graph.sh", self.graph_path, "set", rid, *args)
+        self.script("graph", self.graph_path, "set", rid, *args)
         self.touched.add(self.graph_path)
         if "status" in cells:
             self.changed = True
@@ -421,7 +428,7 @@ class Pass:
                 cp = json.load(f)
         except (OSError, ValueError):
             raise NeedsManager("config checkpoint.json")
-        code = read(lambda: self.bash("code-repo.sh", self.project).stdout.strip(), "code-repo")
+        code = read(lambda: self.script("code-repo", self.project).stdout.strip(), "code-repo")
         self.code_repo = code
         read(lambda: self.sh(["git", "-C", code, "fetch", "-q", "--no-auto-maintenance", "origin"],
                              what="git fetch"), "fetch")
@@ -443,20 +450,20 @@ class Pass:
                 continue
             need(st in ("blocked", "bounced", "in_progress"), f"row {rid} {st}")
             if st == "needs_spec":
-                gaps = read(lambda: self.bash("next.sh", self.project, "gaps", rid).stdout.strip(), "next")
+                gaps = read(lambda: self.script("next", self.project, "gaps", rid).stdout.strip(), "next")
                 need(bool(gaps), f"row {rid} needs_spec not re-specced")
             need(st not in KNOWN, f"unknown status {rid} {st}")
             if st == "rework":
                 cnt = int(r["reworkCount"]) if r["reworkCount"].isdigit() else 0
                 need(cnt > self.cfg["reworkCap"], f"row {rid} reworkCount above reworkCap")
         need(bool(cp.get("milestone")), "checkpoint milestone set")
-        out = read(lambda: self.bash("stale-body.sh", "open", self.project).stdout, "stale-body")
+        out = read(lambda: self.script("stale-body", "open", self.project).stdout, "stale-body")
         need(bool(out.strip()), "stale-body item open")
 
     # -- launches --
 
     def report_path(self, rid, agent, after=None):
-        out = self.bash("next.sh", self.project, "report", rid, agent, "2").stdout.split()
+        out = self.script("next", self.project, "report", rid, agent, "2").stdout.split()
         if len(out) < 2:
             raise DriverError(f"next.sh report {rid} {agent}: no path")
         return out[1] if after and out[0] == after else out[0]
@@ -620,7 +627,7 @@ class Pass:
             checked.add(rid)
             if r["risk"] == "low":
                 self.mark_dirty()
-                p = self.sh(["python3", self.script("ticket-lint.py"), "--graph", self.graph_path, "--spec",
+                p = self.sh(["python3", self.script_path("ticket-lint.py"), "--graph", self.graph_path, "--spec",
                              self.code_repo, f"origin/{self.cfg['baseBranch']}", self.ticket_path(r)],
                             check=False)
                 if p.returncode == 0:
@@ -671,7 +678,7 @@ class Pass:
                             "extra": {"findings": ln["report"]}, "on_result": self.on_ticket})
 
     def lint_ticket(self, r):
-        p = self.sh(["python3", self.script("ticket-lint.py"), "--graph", self.graph_path, self.ticket_path(r)],
+        p = self.sh(["python3", self.script_path("ticket-lint.py"), "--graph", self.graph_path, self.ticket_path(r)],
                     check=False)
         if p.returncode == 0:
             for line in p.stdout.splitlines():
@@ -751,7 +758,7 @@ class Pass:
                 return False
             branch = f"{self.cfg['branchPrefix']}-{m.group(1)}-{m.group(2)}"
         self.mark_dirty()
-        p = self.bash("checkout.sh", "task", self.project, branch, f"origin/{self.cfg['baseBranch']}", check=False)
+        p = self.script("checkout", "task", self.project, branch, f"origin/{self.cfg['baseBranch']}", check=False)
         if p.returncode != 0:
             first = (p.stderr.strip() or p.stdout.strip()).split("\n")[0]
             self.add_handoff(rid, "error", ln["agent"], "-", "-", f"checkout.sh exit {p.returncode}: {first}")
@@ -923,7 +930,7 @@ class Pass:
         for d in r["deps"]:
             if rows.get(d, {}).get("status") != "integrated":
                 return None, f"dependency {d} not integrated"
-        p = self.sh(["bash", self.script("batch-risk.sh"), r["branch"], r["risk"]], check=False)
+        p = self.script("batch-risk", r["branch"], r["risk"], check=False)
         if p.returncode != 0:
             return None, f"batch-risk.sh exit {p.returncode}"
         risk = dict(line.split(": ", 1) for line in p.stdout.splitlines() if ": " in line)
@@ -1045,7 +1052,7 @@ class Pass:
         except DriverError as e:
             return fail(f"graph set in_review failed: {e}", issue=True)
         self.moves[rid] = (f"in_review #{n}", None)
-        p = self.bash("checkout.sh", "task", self.project, r["branch"], check=False)
+        p = self.script("checkout", "task", self.project, r["branch"], check=False)
         tips = [line.split()[-1] for line in p.stdout.splitlines()
                 if line.split()[:1] in (["created"], ["updated"], ["reused"])]
         if p.returncode != 0:
@@ -1084,7 +1091,7 @@ class Pass:
             return
         timeout = int(self.env.get("CODE_FACTORY_DRIVER_CI_TIMEOUT") or 3600)
         self.phase(f"ci wait #{n}")
-        p = subprocess.Popen(["bash", self.script("ci-wait.sh"), self.gh_repo(), n, "--factory", self.factory],
+        p = subprocess.Popen(plugin.script_cmd("ci-wait", self.gh_repo(), n, "--factory", self.factory),
                              cwd=self.factory, env=self.env,
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              start_new_session=True)
@@ -1157,7 +1164,7 @@ class Pass:
         if r.returncode != 0 and "nothing to commit" not in r.stdout + r.stderr:
             raise DriverError(f"state commit failed: {(r.stderr or r.stdout).strip()}")
         if self.cfg.get("pushState"):
-            p = self.bash("push.sh", self.factory, "HEAD", check=False)
+            p = self.script("push", self.factory, "HEAD", check=False)
             if p.returncode != 0:
                 line = f"{self.now()} issue: state push failed (exit {p.returncode})"
                 print(line, file=sys.stderr)
@@ -1179,7 +1186,7 @@ class Pass:
             owner = f"run-pass-{os.getpid()}"
             self.env["CODE_FACTORY_LOCK_OWNER"] = owner
         self.owner = owner
-        p = self.bash("lock.sh", "acquire", self.project, "run", check=False)
+        p = self.script("lock", "acquire", self.project, "run", check=False)
         if p.returncode != 0:
             held = (p.stdout.strip() or p.stderr.strip()).split("\n")[0]
             raise LockHeld(held)
@@ -1189,7 +1196,7 @@ class Pass:
 
         def renew():
             while not self.renew_stop.wait(every):
-                self.bash("lock.sh", "renew", owner, check=False)
+                self.script("lock", "renew", owner, check=False)
 
         self.renew_thread = threading.Thread(target=renew, daemon=True)
         self.renew_thread.start()
@@ -1198,7 +1205,7 @@ class Pass:
         if self.lock_taken:
             self.renew_stop.set()
             self.renew_thread.join()
-            self.bash("lock.sh", "release", self.project, check=False)
+            self.script("lock", "release", self.project, check=False)
             self.lock_taken = False
 
     # -- driver --
@@ -1238,13 +1245,13 @@ class Pass:
             self.take_lock()
             if not self.dry_run:
                 self.step = "checkout clean"
-                p = self.bash("checkout.sh", "clean", self.project, check=False)
+                p = self.script("checkout", "clean", self.project, check=False)
                 if p.returncode != 0:
                     raise NeedsManager(f"read failed: checkout.sh clean exit {p.returncode}")
             self.phase("prescan")
             self.prescan()
             rows = self.rows()
-            self.start_status = self.bash("graph.sh", self.graph_path, "list", "status").stdout
+            self.start_status = self.script("graph", self.graph_path, "list", "status").stdout
             if self.dry_run:
                 for line in self.plan(rows):
                     print(line)

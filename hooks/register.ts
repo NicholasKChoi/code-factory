@@ -44,6 +44,12 @@ function clip(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
 }
 
+// plugin.py, not this hook, picks <name>.py or <name>.sh at each run: no test runner here runs
+// TypeScript, and plugin.py's choice is tested.
+function scriptCmd(root: string, name: string): string[] {
+  return ['python3', `${root}/scripts/plugin.py`, 'exec', name]
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
@@ -53,11 +59,11 @@ export const register: Register = on => {
     // mid-session.
     const locate = async (): Promise<{ repo: string; state: string } | undefined> => {
       try {
-        const git = await $.process.run(['bash', `${root}/scripts/code-repo.sh`, e.cwd], {
+        const git = await $.process.run([...scriptCmd(root, 'code-repo'), e.cwd], {
           timeoutMs: 5000,
         })
         if (git.exitCode !== 0) return undefined
-        const loc = await $.process.run(['bash', `${root}/scripts/locate.sh`], {
+        const loc = await $.process.run(scriptCmd(root, 'locate'), {
           cwd: e.cwd,
           timeoutMs: 5000,
         })
@@ -88,7 +94,7 @@ export const register: Register = on => {
     const poll = async () => {
       try {
         // Read the ID each time: /clear starts a new session in the same process.
-        await $.process.run(['bash', `${root}/scripts/lock.sh`, 'renew', await $.session.id()], {
+        await $.process.run([...scriptCmd(root, 'lock'), 'renew', await $.session.id()], {
           timeoutMs: 8000,
         })
       } catch {
@@ -100,7 +106,7 @@ export const register: Register = on => {
       let text = IDLE
       try {
         // No question bot process: nothing answers board questions or starts drives.
-        const bot = await $.process.run(['bash', `${root}/scripts/question-bot.sh`, 'status'], {
+        const bot = await $.process.run([...scriptCmd(root, 'question-bot'), 'status'], {
           timeoutMs: 8000,
         })
         if (bot.exitCode === 0 && /^not running$/m.test(bot.stdout)) text = DISCONNECTED
@@ -109,10 +115,10 @@ export const register: Register = on => {
       }
       const resting = text
       try {
-        const ran = await $.process.run(['bash', `${root}/scripts/lock.sh`, 'status'], {
+        const ran = await $.process.run([...scriptCmd(root, 'lock'), 'status'], {
           timeoutMs: 8000,
         })
-        if (ran.exitCode !== 0) throw new Error('lock.sh status failed')
+        if (ran.exitCode !== 0) throw new Error('lock status failed')
         const now = (await $.clock.now()) / 1000
         const mine = ran.stdout
           .split('\n')
@@ -144,7 +150,7 @@ export const register: Register = on => {
     try {
       const ms = Math.min(3000, next.budget.remainingMs - 500)
       if (ms > 0) {
-        await $.process.run(['bash', `${$.plugin.root}/scripts/lock.sh`, 'end', e.sessionId], {
+        await $.process.run([...scriptCmd($.plugin.root, 'lock'), 'end', e.sessionId], {
           timeoutMs: ms,
         })
       }

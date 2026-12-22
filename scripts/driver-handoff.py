@@ -72,13 +72,17 @@ import sys
 import tempfile
 import time
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import plugin  # noqa: E402
+
 KINDS = ("return", "error", "state", "ci", "auto-merge")
 AGENTS = ("-", "babysitter", "spec-gate", "ticket", "implementer", "docs", "review", "acceptance-test",
           "suite", "tech-lead")
 KEY = re.compile(r"h[0-9]+")
 PR = re.compile(r"#[0-9]+")
 FILE = os.path.join("reports", "driver-handoff.md")
-GRAPH_SH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "graph.sh")
 USAGE = ("usage: driver-handoff.py list <PROJECT_DIR> | next <PROJECT_DIR> <log> <host/owner/repo>"
          " | done <PROJECT_DIR> <key>")
 
@@ -146,7 +150,11 @@ def cmd_list(path):
 
 def row_status(project, rid):
     graph = os.path.join(project, "TASK-GRAPH.md")
-    p = subprocess.run(["bash", GRAPH_SH, graph, "get", rid], capture_output=True, text=True)
+    try:
+        cmd = plugin.script_cmd("graph", graph, "get", rid)
+    except FileNotFoundError as e:
+        raise Fail(f"driver-handoff.py: graph.sh get {rid}: no script named {e}")
+    p = subprocess.run(cmd, capture_output=True, text=True)
     if p.returncode != 0:
         raise Fail(f"driver-handoff.py: graph.sh get {rid}: {p.stderr.strip() or f'exit {p.returncode}'}")
     for line in p.stdout.splitlines():

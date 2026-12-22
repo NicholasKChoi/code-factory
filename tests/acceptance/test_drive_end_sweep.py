@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import stat
 import subprocess
 import sys
@@ -32,7 +33,7 @@ import run
 from fake import FakeTransport
 with open(sys.argv[1]) as f:
     cfg = json.load(f)
-run.DRIVE = cfg["drive"]
+run.SCRIPTS_DIR = os.path.dirname(cfg["drive"])
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 out = {"messages": {}, "records": {}, "attempts": 0, "summarized": 0, "lock_reads": []}
 count = 0
@@ -53,7 +54,7 @@ def act(action):
 
 def lock(project, verb):
     import subprocess
-    done = subprocess.run(["bash", run.LOCK, verb, project, *(["drive"] if verb == "acquire" else [])],
+    done = subprocess.run(run.plugin_cmd("lock", verb, project, *(["drive"] if verb == "acquire" else [])),
                           env=dict(os.environ, CODE_FACTORY_LOCK_OWNER="drive-host-1-2"),
                           capture_output=True, text=True)
     if done.returncode:
@@ -199,8 +200,11 @@ class SweepCase(ScratchCase):
     def setUp(self):
         super().setUp()
         root = self.s.root
-        self.drive = os.path.join(root, "drive.sh")
-        self.write(self.drive, STUB_DRIVE)
+        scripts = os.path.join(root, "scripts")
+        os.makedirs(scripts)
+        for name in ("lock.sh", "code-repo.sh"):
+            shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), scripts)
+        self.drive = self.write(os.path.join(scripts, "drive-loop.sh"), STUB_DRIVE)
         self.called = os.path.join(root, "called")
         self.env = dict(self.s.env, CF_BOT=BOT, CF_CALLED=self.called)
         self.state = os.path.join(root, "state", "code-factory")

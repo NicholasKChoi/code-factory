@@ -109,7 +109,7 @@ class RetroCase(ScratchCase):
         os.mkdir(self.d)
         self.plugin = os.path.join(self.s.root, "plugin", "scripts")
         os.makedirs(self.plugin)
-        for name in ("retro-gather.sh", "pr-comments.sh", "mdtable.py"):
+        for name in ("retro-gather.sh", "pr-comments.sh", "mdtable.py", "plugin.py"):
             shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), self.plugin)
         self.write(os.path.join(self.plugin, "drive-cost.py"), FAKE_COST)
         self.write(os.path.join(self.s.root, "bin", "gh"), FAKE_GH, mode=0o755)
@@ -445,6 +445,18 @@ class PrCommentsTest(RetroCase):
         self.assertIn("--repo", listing[0])
         self.assertIn('{"endpoint": "repos/owner/name/pulls/20/comments"}',
                       self.source(bundle, "pr-comments"))
+
+    def test_a_pr_comments_py_alone_runs_and_its_output_is_the_source(self):
+        os.remove(os.path.join(self.plugin, "pr-comments.sh"))
+        argv = os.path.join(self.d, "stub-argv")
+        self.write(os.path.join(self.plugin, "pr-comments.py"),
+                   "import json, sys\nopen(%r, 'w').write(json.dumps(sys.argv[1:]))\n"
+                   "print('{\"stub\": 1}')\n" % argv)
+        self.commit("graph", {"projects/test/TASK-GRAPH.md": "| ENG-1 | a | 11 | t |\n"})
+        self.write(os.path.join(self.d, "merged"), "20\n")
+        p, bundle = self.ok_gather()
+        self.assertEqual(json.loads(self.read(argv)), ["github.com/owner/name", "11", "20"])
+        self.assertEqual(self.source(bundle, "pr-comments"), '{"stub": 1}\n')
 
     def test_no_since_date_lists_every_merged_pr(self):
         p, bundle = self.ok_gather()

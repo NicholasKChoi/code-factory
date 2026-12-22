@@ -989,6 +989,18 @@ class FakePluginCase(RunPassCase):
         self.assertIn("driver pass", self.s.git("log", "-1", "--format=%s", cwd=self.s.factory))
         self.assertEqual(self.s.run("scripts/lock.sh", "status", self.s.project).stdout.strip(), "")
 
+    def test_a_failed_py_callee_is_named_by_its_sh_name(self):
+        self.row(status="draft")
+        for name, code in (("graph", 3), ("code-repo", 4)):
+            with self.subTest(name):
+                shutil.rmtree(os.path.join(self.s.root, "plugin"), ignore_errors=True)
+                script = self.fake_plugin(name + ".py",
+                                          f"import sys\nprint('boom', file=sys.stderr)\nsys.exit({code})\n")
+                os.remove(os.path.join(os.path.dirname(script), name + ".sh"))
+                p = self.run_driver("--dry-run", script=script)
+                self.assertEqual(p.returncode, 10, self.out + self.err)
+                self.assertEqual(self.field("reason"), f"read failed: {name}.sh exit {code}: boom")
+
 
 class LaunchTest(RunPassCase):
     def test_rerun_missing_and_unparsed(self):

@@ -76,6 +76,7 @@ import automerge  # noqa: E402
 import declines  # noqa: E402
 import mdtable  # noqa: E402
 import next as nx  # noqa: E402
+import plugin  # noqa: E402
 import state  # noqa: E402
 import verdict as vd  # noqa: E402
 
@@ -99,6 +100,10 @@ class Ctx:
 
     def script(self, name):
         return os.path.join(HERE, name)
+
+    def printed(self, name):
+        cmd = plugin.script_cmd(name)
+        return "%s %s" % ("bash" if cmd[0] == "bash" else "python3", shlex.quote(cmd[1]))
 
     def call(self, sub, *rest):
         args = [sub, self.project, self.log, self.repo, str(self.pr), *rest]
@@ -193,11 +198,11 @@ def report_path(ctx):
 def wait(ctx):
     head = recorded(ctx)
     if os.environ.get("CODE_FACTORY_DRIVE_PASS") == "1":
-        cmd = "bash %s %s %s %s %s" % tuple(map(shlex.quote, (
-            ctx.script("checks-evidence.sh"), ctx.repo, str(ctx.pr), head or "", ctx.project)))
+        cmd = ctx.printed("checks-evidence") + " %s %s %s %s" % tuple(map(shlex.quote, (
+            ctx.repo, str(ctx.pr), head or "", ctx.project)))
         return ctx.action("wait foreground " + cmd, ctx.call("waited", "<exit>", "<line>"))
-    cmd = "bash %s %s %s %d --factory %s --bound %d" % (
-        shlex.quote(ctx.script("ci-wait.sh")), shlex.quote(ctx.repo), ctx.pr, CI_INTERVAL,
+    cmd = "%s %s %s %d --factory %s --bound %d" % (
+        ctx.printed("ci-wait"), shlex.quote(ctx.repo), ctx.pr, CI_INTERVAL,
         shlex.quote(ctx.factory), CI_BOUND)
     return ctx.action("wait background " + cmd, ctx.call("waited", "<exit>", "<line>"))
 
@@ -221,12 +226,12 @@ def green(ctx, checks):
     if maximum is None:
         return up(ctx)
     if required and checks is None:
-        cmd = "bash %s %s %s %s %s" % tuple(map(shlex.quote, (
-            ctx.script("checks-evidence.sh"), ctx.repo, str(ctx.pr), recorded(ctx) or "", ctx.project)))
+        cmd = ctx.printed("checks-evidence") + " %s %s %s %s" % tuple(map(shlex.quote, (
+            ctx.repo, str(ctx.pr), recorded(ctx) or "", ctx.project)))
         return ctx.action("wait foreground " + cmd, ctx.call("evidence", "<exit>", "<line>"))
     arg = checks if required else "none"
-    cmd = "bash %s qualify %s %s %s babysit %s <gate> %s" % (
-        shlex.quote(ctx.script("merge.sh")), shlex.quote(ctx.repo), ctx.pr, shlex.quote(ctx.project),
+    cmd = "%s qualify %s %s %s babysit %s <gate> %s" % (
+        ctx.printed("merge"), shlex.quote(ctx.repo), ctx.pr, shlex.quote(ctx.project),
         shlex.quote(ctx.log), shlex.quote(arg))
     return ctx.action("qualify " + cmd, ctx.call("up"))
 

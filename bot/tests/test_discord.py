@@ -43,6 +43,18 @@ LEAN_REQUEST = "at=2026-11-18T17:02:11-0800\nsource=drive-loop\nlean=yes\n"
 CHANNEL, OWNER, ME = 500, "42", 7
 
 
+def scripts_dir(parent, drive_loop):
+    """A scripts dir for run.SCRIPTS_DIR: a drive-loop.sh stub with the given body beside copies of the
+    real lock.sh and the code-repo.sh it calls."""
+    scripts = os.path.join(parent, "scripts")
+    os.makedirs(scripts)
+    with open(os.path.join(scripts, "drive-loop.sh"), "w") as f:
+        f.write(drive_loop)
+    for name in ("lock.sh", "code-repo.sh"):
+        shutil.copy(os.path.join(os.path.dirname(LOCK_SH), name), scripts)
+    return scripts
+
+
 class FakeThread:
     def __init__(self, tid, parent_id=CHANNEL, history=()):
         self.id, self.parent_id = tid, parent_id
@@ -316,14 +328,12 @@ class DriveHookTest(unittest.IsolatedAsyncioTestCase):
         self.project = os.path.join(self.dir, "proj")
         os.makedirs(self.project)
         self.called = os.path.join(self.dir, "called")
-        stub = os.path.join(self.dir, "drive.sh")
-        with open(stub, "w") as f:
-            f.write(f'echo "$@" > {self.called}\n')
-        self.saved = run.DRIVE, run.STATE_DIR
-        run.DRIVE, run.STATE_DIR = stub, self.dir
+        stub = scripts_dir(self.dir, f'echo "$@" > {self.called}\n')
+        self.saved = run.SCRIPTS_DIR, run.STATE_DIR
+        run.SCRIPTS_DIR, run.STATE_DIR = stub, self.dir
 
     def tearDown(self):
-        run.DRIVE, run.STATE_DIR = self.saved
+        run.SCRIPTS_DIR, run.STATE_DIR = self.saved
         shutil.rmtree(self.dir)
 
     async def answer(self, project_md):
@@ -350,14 +360,12 @@ class BootDriveTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
         self.called = os.path.join(self.dir, "called")
-        stub = os.path.join(self.dir, "drive.sh")
-        with open(stub, "w") as f:
-            f.write(f'echo "$@" >> {self.called}\n')
-        self.saved = run.DRIVE, run.STATE_DIR
-        run.DRIVE, run.STATE_DIR = stub, self.dir
+        stub = scripts_dir(self.dir, f'echo "$@" >> {self.called}\n')
+        self.saved = run.SCRIPTS_DIR, run.STATE_DIR
+        run.SCRIPTS_DIR, run.STATE_DIR = stub, self.dir
 
     def tearDown(self):
-        run.DRIVE, run.STATE_DIR = self.saved
+        run.SCRIPTS_DIR, run.STATE_DIR = self.saved
         shutil.rmtree(self.dir)
 
     def board(self, name, opted_in=True, state="state"):
@@ -419,7 +427,78 @@ class BootDriveTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(started, {os.path.dirname(a)})
 
 
-STUB_CONTROL = """import json, os, sys, time
+# Each stub appends "<form> <session leader?> <args>" to $CF_RECORD and prints <form>-out/-err.
+SH_STUB = ('leader=no; [ "$(ps -o sid= -p $$ | tr -d " ")" = "$$" ] && leader=yes\n'
+           'echo "sh $leader $*" >> "$CF_RECORD"\necho sh-out\necho sh-err >&2\nexit 3\n')
+PY_STUB = ('import os, sys\nleader = "yes" if os.getsid(0) == os.getpid() else "no"\n'
+           'with open(os.environ["CF_RECORD"], "a") as f:\n'
+           '    f.write(" ".join(["py", leader, sys.executable, *sys.argv[1:]]) + "\\n")\n'
+           'print("py-out")\nprint("py-err", file=sys.stderr)\nsys.exit(4)\n')
+
+
+@unittest.skipIf(discord is None, "discord.py not installed")
+class PluginCmdTest(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.scripts = os.path.join(self.dir, "scripts")
+        os.makedirs(self.scripts)
+        self.record = os.path.join(self.dir, "record")
+        env = mock.patch.dict(os.environ, CF_RECORD=self.record)
+        env.start()
+        self.addCleanup(env.stop)
+        self.saved = run.SCRIPTS_DIR, run.STATE_DIR
+        run.SCRIPTS_DIR, run.STATE_DIR = self.scripts, self.dir
+
+    def tearDown(self):
+        run.SCRIPTS_DIR, run.STATE_DIR = self.saved
+        shutil.rmtree(self.dir)
+
+    def stub(self, name, text):
+        with open(os.path.join(self.scripts, name), "w") as f:
+            f.write(text)
+
+    async def records(self, count):
+        for _ in range(100):
+            if os.path.exists(self.record):
+                with open(self.record) as f:
+                    lines = f.read().splitlines()
+                if len(lines) >= count:
+                    return lines
+            await asyncio.sleep(0.05)
+        self.fail("the stub did not record %d runs" % count)
+
+    async def test_start_drive_runs_the_sh_then_the_py_added_beside_it_detached(self):
+        self.stub("drive-loop.sh", SH_STUB)
+        await run.start_drive("/p", "why", "--from-answer")
+        self.assertEqual(await self.records(1), ["sh yes --from-answer /p"])
+        self.stub("drive-loop.py", PY_STUB)
+        await run.start_drive("/p", "why", "--lean")
+        self.assertEqual((await self.records(2))[1], " ".join(["py", "yes", sys.executable, "--lean", "/p"]))
+        for _ in range(100):
+            with open(os.path.join(self.dir, "drive-loop.log")) as f:
+                log = f.read()
+            if "py-err" in log:
+                break
+            await asyncio.sleep(0.05)
+        for line in ("sh-out", "sh-err", "py-out", "py-err"):
+            self.assertIn(line + "\n", log)
+
+    async def test_lock_sh_returns_the_sh_then_the_py_added_beside_it(self):
+        self.stub("lock.sh", SH_STUB)
+        self.assertEqual(await run.lock_sh("status", "/p"), (3, "sh-out\n", "sh-err"))
+        self.assertEqual(await self.records(1), ["sh no status /p"])
+        self.stub("lock.py", PY_STUB)
+        self.assertEqual(await run.lock_sh("status", "/p"), (4, "py-out\n", "py-err"))
+        self.assertEqual((await self.records(2))[1], " ".join(["py", "no", sys.executable, "status", "/p"]))
+
+    async def test_a_launch_that_finds_no_file_raises_a_directory_counting_as_none(self):
+        os.makedirs(os.path.join(self.scripts, "lock.py"))
+        for name, launch in (("drive-loop", run.start_drive("/p", "why")), ("lock", run.lock_sh("status"))):
+            with self.subTest(name), self.assertRaisesRegex(FileNotFoundError, "^%s$" % name):
+                await launch
+
+
+STUB_CONTROL ="""import json, os, sys, time
 cfg = json.load(open({cfg!r}))
 with open({calls!r}, "a") as f:
     f.write(json.dumps(sys.argv[1:]) + "\\n")
@@ -666,11 +745,9 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
         env = mock.patch.dict(os.environ, XDG_STATE_HOME=os.path.join(self.dir, "xdg"))
         env.start()
         self.addCleanup(env.stop)
-        stub = os.path.join(self.dir, "drive.sh")
-        with open(stub, "w") as f:
-            f.write(f'sleep 0.3\necho "$@" >> {os.path.join(self.dir, "called")}\n')
-        self.saved = run.DRIVE, run.STATE_DIR
-        run.DRIVE, run.STATE_DIR = stub, self.dir
+        stub = scripts_dir(self.dir, f'sleep 0.3\necho "$@" >> {os.path.join(self.dir, "called")}\n')
+        self.saved = run.SCRIPTS_DIR, run.STATE_DIR
+        run.SCRIPTS_DIR, run.STATE_DIR = stub, self.dir
         self.starts, self.sweeps, self.alive_fails, self.fail_start = [], 0, False, set()
         self.real_start, self.real_alive = run.start_drive, run.write_alive
         patch = mock.patch.multiple(run, start_drive=self.start_drive, write_alive=self.write_alive)
@@ -708,7 +785,7 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.sweeps, sweeps, "the loop swept after the body")
 
     def tearDown(self):
-        run.DRIVE, run.STATE_DIR = self.saved
+        run.SCRIPTS_DIR, run.STATE_DIR = self.saved
         shutil.rmtree(self.dir)
 
     def write_alive(self, boards):
@@ -991,14 +1068,17 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
             ("yield-requested exits 2", "", 0, 2),
         ]:
             with self.subTest(name):
-                stub = os.path.join(self.dir, "lock-stub.sh")
-                with open(stub, "w") as f:
+                stub = os.path.join(self.dir, "lock-stub")
+                shutil.rmtree(stub, ignore_errors=True)
+                os.makedirs(stub)
+                shutil.copy(os.path.join(run.SCRIPTS_DIR, "drive-loop.sh"), stub)
+                with open(os.path.join(stub, "lock.sh"), "w") as f:
                     f.write(f'case $1 in\n  status) printf %s {shlex.quote(out)}; exit {status_rc} ;;\n'
                             f'  yield-requested) exit {yield_rc} ;;\nesac\nexit 99\n')
                 b = self.board(f"f{status_rc}{yield_rc}{len(out)}")
                 path = self.request(b)
                 self.starts.clear()
-                with mock.patch.object(run, "LOCK", stub), self.assertLogs("code-factory-bot", "WARNING"):
+                with mock.patch.object(run, "SCRIPTS_DIR", stub), self.assertLogs("code-factory-bot", "WARNING"):
                     await self.run_loop([b], sweeps=2)
                     await self.stop_loop()
                 self.assertEqual(self.started(), [os.path.dirname(b)])

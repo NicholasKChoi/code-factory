@@ -55,6 +55,7 @@ sys.path.insert(0, HERE)
 import declines  # noqa: E402
 import mdtable  # noqa: E402
 import next as nx  # noqa: E402
+import plugin  # noqa: E402
 import state  # noqa: E402
 
 GH_TIMEOUT = 120
@@ -140,7 +141,7 @@ def merge_risk(repo, pr):
 def stale_body(repo, project, log, pr):
     """(class, detail) when `stale-body.sh check` leaves the PR unmet, else None."""
     try:
-        done = subprocess.run(["bash", os.path.join(HERE, "stale-body.sh"), "check", repo, project, log, pr],
+        done = subprocess.run(plugin.script_cmd("stale-body", "check", repo, project, log, pr),
                               capture_output=True, text=True)
     except OSError as e:
         return "gate", first_line(str(e)) or "stale-body.sh check could not start"

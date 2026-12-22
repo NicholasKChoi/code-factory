@@ -90,6 +90,7 @@ if HERE not in sys.path:
 import declines  # noqa: E402
 import mdtable  # noqa: E402
 import next as nx  # noqa: E402
+import plugin  # noqa: E402
 import state  # noqa: E402
 
 GH_TIMEOUT = 120
@@ -175,8 +176,7 @@ def read_state(project):
 
 def fetch_tip(project, base):
     try:
-        done = subprocess.run(["bash", os.path.join(HERE, "code-repo.sh"), project], capture_output=True,
-                              text=True, timeout=60)
+        done = subprocess.run(plugin.script_cmd("code-repo", project), capture_output=True, text=True, timeout=60)
         if done.returncode:
             raise ReadFailed("code-repo.sh: %s" % first_line(done.stderr or done.stdout))
         repo = done.stdout.strip()
@@ -341,8 +341,7 @@ def blocked(lines, pr, tip):
 def graph_sh(project, *args):
     path = os.path.join(project, "TASK-GRAPH.md")
     try:
-        done = subprocess.run(["bash", os.path.join(HERE, "graph.sh"), path, *args], capture_output=True,
-                              text=True, timeout=60)
+        done = subprocess.run(plugin.script_cmd("graph", path, *args), capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise WriteFailed("graph.sh %s: %s" % (" ".join(args[:2]), e))
     if done.returncode:

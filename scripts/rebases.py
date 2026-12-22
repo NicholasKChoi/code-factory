@@ -94,6 +94,7 @@ if HERE not in sys.path:
 import batch  # noqa: E402
 import link  # noqa: E402
 import next as nx  # noqa: E402
+import plugin  # noqa: E402
 import reconcile  # noqa: E402
 import rework  # noqa: E402
 import state  # noqa: E402
@@ -115,6 +116,14 @@ class Fail(Exception):
 
 def script(name):
     return os.path.join(HERE, name)
+
+
+def run_script(name, *args, timeout=CMD_TIMEOUT):
+    try:
+        cmd = plugin.script_cmd(name, *args)
+    except FileNotFoundError as e:
+        return 1, "", "no script named %s" % e
+    return run(*cmd, timeout=timeout)
 
 
 def run(*cmd, timeout=CMD_TIMEOUT):
@@ -360,11 +369,11 @@ def start(project, log, repo, args):
         return launch(r, "whole-stack", [])
     if merged:
         lowest = r.pr_of(children[0])
-        code, out, err = run("bash", script("pr.sh"), "base", repo, lowest or "", r.base)
+        code, out, err = run_script("pr", "base", repo, lowest or "", r.base)
         if code != 0 or "failed:" in out:
             r.issue("rebase: retarget of #%s to %s failed: %s" % (
                 lowest, r.base, (lines_of(err + out) or ["exit %d" % code])[-1]))
-    cmd = ["bash", script("rebase.sh"), r.project, "--caller", caller, parent, old]
+    cmd = [r.project, "--caller", caller, parent, old]
     if merged:
         cmd += ["--merged", merged]
     return rebase_sh(r, cmd + children)
@@ -392,7 +401,7 @@ def task_sync(r, branch):
     if row is None:
         return "no graph row has branch %s" % branch
     pre = gate.pre_call(row)
-    code, out, err = run("bash", script("checkout.sh"), "task", r.project, branch)
+    code, out, err = run_script("checkout", "task", r.project, branch)
     if code != 0:
         return "checkout.sh task exit %d: %s" % (code, (lines_of(err + out) or [""])[-1])
     try:
@@ -425,12 +434,11 @@ def start_behind(r, n, branch, base_tip):
         r.d["call"] = "merge"
         return launch(r, "base-behind-merge", [])
     r.d["call"] = None
-    return rebase_sh(r, ["bash", script("rebase.sh"), r.project, "--caller", "behind", r.base, "fork",
-                         "--expect", tip, branch])
+    return rebase_sh(r, [r.project, "--caller", "behind", r.base, "fork", "--expect", tip, branch])
 
 
-def rebase_sh(r, cmd):
-    code, out, err = run(*cmd, timeout=REBASE_TIMEOUT)
+def rebase_sh(r, args):
+    code, out, err = run_script("rebase", *args, timeout=REBASE_TIMEOUT)
     r.d["call"] = "exit %d" % code
     stdout = lines_of(out)
     r.d["script"] = [line for line in stdout if not line.startswith("action: ")]
@@ -439,7 +447,7 @@ def rebase_sh(r, cmd):
         if m:
             r.d["tips"][m.group(1)] = m.group(2)
     for line in lines_of(err):
-        m = re.match(r"rebase\.sh: head of (\S+) not recorded", line)
+        m = re.match(r"rebase\.(?:sh|py): head of (\S+) not recorded", line)
         if m and m.group(1) in r.d["tips"]:
             r.record(m.group(1), r.d["tips"][m.group(1)])
     act = next((line[len("action: "):] for line in reversed(stdout) if line.startswith("action: ")), "needs-you")
@@ -571,7 +579,7 @@ def rebase_rework(r, report):
     ])
     with open(ticket, "w", encoding="utf-8") as f:
         f.write(text.rstrip("\n") + "\n\n" + section + "\n")
-    code, _, err = run("bash", script("graph.sh"), os.path.join(r.project, "TASK-GRAPH.md"), "set",
+    code, _, err = run_script("graph", os.path.join(r.project, "TASK-GRAPH.md"), "set",
                        row["id"], "status=rework")
     if code != 0:
         raise Fail("graph.sh set %s failed: %s" % (row["id"], err.strip()))
@@ -612,7 +620,7 @@ def babysit_step(r):
             return r.done()
         entries.append("%s=%s" % (b, sha))
     flight = [a for n in r.d["in_flight"] for a in ("--in-flight", n)] if as_caller == "direct" else []
-    code, out, err = run("bash", script("babysit-start.sh"), r.project, as_caller, *flight, *entries)
+    code, out, err = run_script("babysit-start", r.project, as_caller, *flight, *entries)
     m = re.match(r"start #(\d+) ", out)
     if code == 0 and m:
         return r.action("babysit %s" % m.group(1))
