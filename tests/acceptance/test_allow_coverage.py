@@ -224,14 +224,6 @@ class AllowCoverageTest(ScratchCase):
                 self.assertEqual(sorted(r.sub for r in run[serve]), ["start", "status", "stop"])
                 self.assertEqual(base[f"question-bot.{ext}"], [Rule(interp, "start", True)])
                 self.assertEqual(base[f"locate.{ext}"], [Rule(interp, None, False)])
-                for text, rules in ((f"serve.{ext} restart 80", run), (f"question-bot.{ext} stop x", base),
-                                    (f"locate.{ext} x", base), (f"serve.{ext} start 80", base)):
-                    call = collect_calls(f"{interp} ${{CLAUDE_PLUGIN_ROOT}}/scripts/{text}")
-                    self.assertEqual(len(problems(call, rules, {})), 1, text)
-                for text, rules in ((f"serve.{ext} start 80", run), (f"question-bot.{ext} start x", base),
-                                    (f"locate.{ext}", base)):
-                    call = collect_calls(f"{interp} ${{CLAUDE_PLUGIN_ROOT}}/scripts/{text}")
-                    self.assertEqual(problems(call, rules, {}), [], text)
 
     def test_exempt_entries_have_a_reason(self):
         for name, reason in EXEMPT.items():

@@ -100,7 +100,7 @@ class AllowModel(ModelCase):
 
 
 class ModelOriginTest(unittest.TestCase):
-    def test_the_live_sh_is_gone_so_the_archived_one_is_modeled(self):
+    def test_the_live_allow_sh_is_gone(self):
         self.assertFalse(os.path.exists(os.path.join(PLUGIN_ROOT, "scripts", "allow.sh")))
 
 
