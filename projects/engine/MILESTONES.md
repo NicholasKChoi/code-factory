@@ -159,12 +159,12 @@ their output. No prose is split into more files.
 
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
-| M6.1 | `commands/manage.md` is at most 120,000 bytes, and `MANAGE_LIMIT` in `tests/acceptance/test_load_budget.py` is lowered to that value | code | ENG-258 | |
-| M6.2 | Batch gate step 1 (sync order, new / update / skipped / base-only membership, dependents leaving the batch) is decided by a script with a header contract and acceptance tests; manage.md calls it and states only how to act on each output line | code | ENG-246, ENG-247, ENG-250 | |
-| M6.3 | The Rebases per-caller arguments and exit routing, and Auto-merge's qualification, decline class order, and repeat rule, are decided by tested scripts that manage.md calls | code | ENG-251, ENG-252, ENG-256 | |
-| M6.4 | Backlog intake's finding-to-item match rules and the `triage:` count line are decided by a tested script that manage.md calls | code | ENG-253 | |
-| M6.5 | No rule is lost: each rule moved out of manage.md has a case in `tests/acceptance`, every new script is covered by `scripts/allow.sh` (`test_allow_coverage.py` passes), and the existing acceptance suite passes | code | ENG-246, ENG-250, ENG-251, ENG-252, ENG-253, ENG-254, ENG-255, ENG-257, ENG-258 | |
-| M6.6 | Every manage.md section that restates a script's header points to that header instead, and the mechanical steps of `run` reconcile (step 0), Graph, and Rework in place are decided by tested scripts that manage.md calls | code | ENG-247, ENG-248, ENG-249, ENG-254, ENG-255, ENG-256, ENG-257 | |
+| M6.1 | `commands/manage.md` is at most 120,000 bytes, and `MANAGE_LIMIT` in `tests/acceptance/test_load_budget.py` is lowered to that value | code | ENG-258 | done |
+| M6.2 | Batch gate step 1 (sync order, new / update / skipped / base-only membership, dependents leaving the batch) is decided by a script with a header contract and acceptance tests; manage.md calls it and states only how to act on each output line | code | ENG-246, ENG-247, ENG-250 | done |
+| M6.3 | The Rebases per-caller arguments and exit routing, and Auto-merge's qualification, decline class order, and repeat rule, are decided by tested scripts that manage.md calls | code | ENG-251, ENG-252, ENG-256 | done |
+| M6.4 | Backlog intake's finding-to-item match rules and the `triage:` count line are decided by a tested script that manage.md calls | code | ENG-253 | done |
+| M6.5 | No rule is lost: each rule moved out of manage.md has a case in `tests/acceptance`, every new script is covered by `scripts/allow.sh` (`test_allow_coverage.py` passes), and the existing acceptance suite passes | code | ENG-246, ENG-250, ENG-251, ENG-252, ENG-253, ENG-254, ENG-255, ENG-257, ENG-258 | done |
+| M6.6 | Every manage.md section that restates a script's header points to that header instead, and the mechanical steps of `run` reconcile (step 0), Graph, and Rework in place are decided by tested scripts that manage.md calls | code | ENG-247, ENG-248, ENG-249, ENG-254, ENG-255, ENG-256, ENG-257 | done |
 
 ### Delivery sequence
 
@@ -177,3 +177,39 @@ their output. No prose is split into more files.
 - A moved rule keeps its behavior; the script's header is its contract, and no reader loses its only
   statement of a rule.
 - Script calls keep the Plugin script calls shape, so drive passes are not denied.
+
+## M7: Every plugin script is stdlib Python, with the same contracts
+
+**Outcome:** the plugin's 42 `scripts/*.sh` (about 7,500 lines) are stdlib-only Python 3 scripts
+(PROJECT.md Decisions 2026-11-23) that keep each header contract, argument list, output line, and exit
+code, so every caller (allow rules, manage.md and its references, pipelines, agents, the hook, the bot,
+the systemd units, and `tests/acceptance`) moves with its script and a repo set up before M7 keeps
+running drive passes without a denied call.
+
+### Exit criteria
+
+| id | criterion | kind | covered by | status |
+|----|-----------|------|------------|--------|
+| M7.1 | No `scripts/*.sh` remains: each is a stdlib-only Python 3 `scripts/*.py` with the same header contract, arguments, stdout and stderr lines, and exit codes | code | | open |
+| M7.2 | Each port moves every caller in the same commit: the `allow` rules (call shape `python3 "<root>/scripts/<name>.py"`), commands, references, pipelines, agents, `hooks/register.ts`, `bot/`, the systemd units, and `tests/acceptance`; `test_allow_coverage.py` and the acceptance suite pass after every port | code | | open |
+| M7.3 | A repo set up before M7 gets no denied script call after `/code-factory:upgrade`: the upgrade (a migration and `stateVersion` bump) gives the owner the one allow command that adds the `.py` rules and drops the stale `.sh` ones | code | | open |
+| M7.4 | CI and `commands.lint` check the ported scripts (`py_compile` and the static check the design picks) in place of `bash -n` and `shellcheck`, and this repo's `REPO.md` `commands.lint` and `.github/workflows/ci.yml` match | code | | open |
+| M7.5 | New migrations are Python, and the migration check enforces the rule the design sets for the 12 existing `migrations/*.sh` | code | | open |
+| M7.6 | Every ported script has a formal state machine model (its states, inputs, transitions, outputs, and exit codes, in the machine-readable form the design sets); a test drives the old `.sh` through every transition and checks it against the model before the `.sh` is deleted, and the same test passes on the `.py` | code | | open |
+
+### Delivery sequence
+
+1. The allow rules and the upgrade path (M7.3), so the first port does not deny calls in existing repos,
+   and the state machine model format and its checker (M7.6), so every port is checked the same way.
+2. Thin wrappers and leaf scripts, then the callers of other scripts, bottom-up.
+3. The critical-path scripts (`lock.sh`, `checkout.sh`, `migrate-state.sh`) and the long-running ones
+   (`drive-loop.sh`, `question-bot.sh`), each on its own ticket at high risk.
+4. CI and lint (M7.4) once no shell script is left to check.
+
+### Safety and contracts
+
+- A port changes no behavior: its existing acceptance cases pass with only the invocation changed.
+- Every call keeps the Plugin script calls shape, so drive passes are not denied mid-milestone.
+- `lock.sh`, `checkout.sh`, and `migrate-state.sh` are critical paths (REPO.md): their ports are high
+  risk with full gates.
+- `drive-loop.sh` and the bot must still outlive a bot restart, and never depend on the login shell.
