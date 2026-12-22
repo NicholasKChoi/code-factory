@@ -14,6 +14,9 @@ class StaleBodyCase(ScratchCase):
 
     def setUp(self):
         super().setUp()
+        self.prepare()
+
+    def prepare(self):
         self.reports = os.path.join(self.s.project, "reports")
         os.makedirs(self.reports)
         self.log = os.path.join(self.reports, "run-20261118-1000.md")
@@ -21,15 +24,18 @@ class StaleBodyCase(ScratchCase):
         self.calls = os.path.join(self.s.root, "gh-calls")
         self.gh()
 
-    def gh(self, state="OPEN", head=HEAD, patch=0, view=0):
+    def gh_text(self, state="OPEN", head=HEAD, patch=0, view=0):
+        return ("#!/usr/bin/env bash\n"
+                f"echo \"$*\" >> {shlex.quote(self.calls)}\n"
+                'case "$1 $2" in\n'
+                f"  'pr view') [ {view} = 0 ] || {{ echo 'no such PR' >&2; exit 1; }}; echo '{state} {head}' ;;\n"
+                f"  'api --hostname') exit {patch} ;;\n"
+                "esac\n")
+
+    def gh(self, **world):
         path = os.path.join(self.s.root, "bin", "gh")
         with open(path, "w") as f:
-            f.write("#!/usr/bin/env bash\n"
-                    f"echo \"$*\" >> {shlex.quote(self.calls)}\n"
-                    'case "$1 $2" in\n'
-                    f"  'pr view') [ {view} = 0 ] || {{ echo 'no such PR' >&2; exit 1; }}; echo '{state} {head}' ;;\n"
-                    f"  'api --hostname') exit {patch} ;;\n"
-                    "esac\n")
+            f.write(self.gh_text(**world))
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
 
     def saved(self, pr, k, head=HEAD):
@@ -41,15 +47,16 @@ class StaleBodyCase(ScratchCase):
     def exists(self, rel):
         return os.path.exists(os.path.join(self.s.project, rel))
 
-    def sb(self, *args):
+    def argv(self, *args):
         cmd, rest = args[0], args[1:]
         if cmd == "check":
-            argv = [cmd, REPO, self.s.project, self.log, *rest]
-        elif cmd == "open":
-            argv = [cmd, self.s.project, *rest]
-        else:
-            argv = [cmd, self.s.project, self.log, *rest]
-        return self.s.run("scripts/stale-body.sh", *argv)
+            return [cmd, REPO, self.s.project, self.log, *rest]
+        if cmd == "open":
+            return [cmd, self.s.project, *rest]
+        return [cmd, self.s.project, self.log, *rest]
+
+    def sb(self, *args):
+        return self.s.run("scripts/stale-body.sh", *self.argv(*args))
 
     def logged(self):
         with open(self.log) as f:
