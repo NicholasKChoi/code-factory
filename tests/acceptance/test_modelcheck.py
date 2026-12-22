@@ -337,7 +337,7 @@ class GeneratedTestsTest(TempCase):
         self.assertIn("test_py_set_off", failed(result))
         self.assertIn("is_on is false after the input", report(result))
 
-    def test_an_input_returning_an_unknown_option_errors_naming_the_method(self):
+    def test_an_input_returning_an_unknown_option_fails_naming_the_method(self):
         result = run_suite(toy_class(input_show=lambda self: (["show"], {"cwd": "x"})))
         self.assertIn("input_show must return", report(result))
 
