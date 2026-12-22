@@ -269,7 +269,7 @@ def run_suite(cls):
     return result
 
 
-def test_names(cls):
+def generated_names(cls):
     return sorted(n for n in dir(cls) if n.startswith("test_"))
 
 
@@ -283,13 +283,13 @@ def report(result):
 
 class GeneratedTestsTest(TempCase):
     def test_the_toy_is_checked_on_both_impls(self):
-        names = test_names(ToyModel)
+        names = generated_names(ToyModel)
         self.assertEqual(len(names), 2 * TOY_TRANSITIONS)
         self.assertIn("test_py_set_off", names)
         self.assertIn("test_sh_set_off", names)
 
     def test_a_class_without_a_model_generates_nothing(self):
-        self.assertEqual(test_names(type("Bare", (ModelCase,), {})), [])
+        self.assertEqual(generated_names(type("Bare", (ModelCase,), {})), [])
 
     def test_a_star_transition_runs_once_per_state_and_every_run_has_a_fresh_scratch(self):
         cls = toy_class()
@@ -368,9 +368,9 @@ class GeneratedTestsTest(TempCase):
     def test_py_tests_exist_only_when_the_py_file_exists(self):
         d = self.tmp()
         shutil.copy(os.path.join(MODELS, "toy.sh"), d)
-        self.assertEqual(len(test_names(toy_class(SCRIPTS_DIR=d))), TOY_TRANSITIONS)
+        self.assertEqual(len(generated_names(toy_class(SCRIPTS_DIR=d))), TOY_TRANSITIONS)
         shutil.copy(os.path.join(MODELS, "toy.py"), d)
-        self.assertEqual(len(test_names(toy_class(SCRIPTS_DIR=d))), 2 * TOY_TRANSITIONS)
+        self.assertEqual(len(generated_names(toy_class(SCRIPTS_DIR=d))), 2 * TOY_TRANSITIONS)
 
     def test_the_py_name_follows_renames_of_the_plugin_module(self):
         d = self.tmp()
@@ -382,7 +382,7 @@ class GeneratedTestsTest(TempCase):
         self.assertEqual(py_name("toy", d), "toy-two")
         self.assertEqual(py_name("other", d), "other")
         cls = toy_class(SCRIPTS_DIR=d)
-        self.assertIn("test_py_show", test_names(cls))
+        self.assertIn("test_py_show", generated_names(cls))
         result = run_suite(cls)
         self.assertTrue(result.wasSuccessful(), report(result))
 
