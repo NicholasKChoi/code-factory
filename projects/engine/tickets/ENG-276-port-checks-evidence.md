@@ -1,0 +1,61 @@
+# ENG-276: Port checks-evidence.sh to checks-evidence.py
+
+- **Type**: Feature
+- **Component**: scripts
+- **Milestone**: M7
+- **Priority**: medium
+- **Risk**: standard
+- **Invariants**: Merging stays gated; Rules agree across agents; State upgrades are never skipped; Plugin paths stay portable
+- **Unverified assumptions**: `gh pr view --json headRefOid --jq .headRefOid` prints the head followed by one newline, which the port strips as the shell's `$(...)` does; a child killed by a signal reports a negative `returncode` in Python, where bash reports 128 plus the signal number
+- **LOC estimate**: 80 (`scripts/checks-evidence.py` about 80 lines of logic; the model, its test, and caller and doc edits excluded)
+- **Depends on**: ENG-264, ENG-266, ENG-268, ENG-274, ENG-275
+- **On merge**: none
+- **Source**: M7.1, M7.2, M7.6; design M7 "Ported script", Behavior rules "port of `<name>`", and "Script names in other scripts' output"; plan outline M
+
+## Context
+
+`scripts/checks-evidence.sh` decides whether an open PR meets Auto-merge's checks condition at its current head: it reads only, calls `required-checks` and `ci-wait`, and prints one outcome line. M7 ports every script to Python behind a total model run against the old `.sh` and the new `.py`; this is the port of `checks-evidence`. It keeps every `.sh` behavior, exit code, and line form.
+
+## Scope
+
+Follow the design's port order in one PR: model first (passing on the live `.sh`), then the `.py`, then callers, then delete the `.sh`.
+
+1. **Model.** `tests/acceptance/models/checks-evidence.json` and `tests/acceptance/test_checks_evidence_model.py` (`ModelCase`), written against the live `.sh` with `origin.commit` set to this PR's base tip. Kind `one-shot`. `exits` lists every code the header documents (0, 1, 2, 5, 124, and the pass-through of a ci-wait exit). The implementer chooses state and input ids. The states must separate the cases the header and the code distinguish: `requiredChecks` empty or non-empty or unreadable; `gh pr view` failing, returning a non-head, or returning a head; a logged GREEN at the current head with the recorded head equal or different; and ci-wait exiting 0, 1, 124 with absent-or-pending required names, 124 without, or another code. Inputs include each usage error. Message text that names the script is written `{script}` in the model.
+2. **Port.** `scripts/checks-evidence.py`, stdlib only, `#!/usr/bin/env python3`, run as `python3 <path>`. The module docstring is the old header with each `<name>.sh` changed to `.py`, so `checks-evidence.sh` becomes `checks-evidence.py`, `required-checks.sh` becomes `required-checks.py`, and `ci-wait.sh` becomes `ci-wait.py`. Behavior to keep, from the `.sh`:
+   - usage: 4 or 5 arguments; `<host/owner/repo>` and `<project-dir>` non-empty; `<pr>` a positive integer in ASCII digits; `[bound-seconds]` (default 300) a positive integer in ASCII digits. Anything else prints `usage: <script> ...` on stderr, exits 2, and makes no gh call. The old-shape calls with a trailing `true`/`false` stay usage errors.
+   - the factory dir is the grandparent of `<project-dir>`. `required-checks` runs first, through `plugin.script_cmd`, as a subprocess with its stderr passed through; when it exits non-zero the script prints `#<pr>: checks not judged (autoMerge.requiredChecks in <factory>/REPO.md is unreadable)` on stdout and exits 5, with no gh call.
+   - `gh pr view <pr> --repo <repo> --json headRefOid --jq .headRefOid`: a failure prints `#<pr>: no current head (gh pr view failed)` and exits 1; a value that is not 7 to 40 lowercase hex characters (trailing newlines stripped first) prints `#<pr>: no current head (gh pr view returned '<value>')` and exits 1. The current head is the one from gh, never the recorded head. The text `no current head` is what `automerge.py` matches, so it does not change.
+   - with `requiredChecks` empty and the current head equal to the recorded head, a line `#<pr> babysit: GREEN at <head>` in any `<project-dir>/reports/run-*.md` followed by a non-hex character or the end of the line prints `#<pr>: qualified at <head> (logged babysit GREEN)` and exits 0. The match stays unanchored at the front, as the `grep` is. With `requiredChecks` non-empty, no logged GREEN counts. An unreadable or absent log is a miss, not an error.
+   - otherwise run `ci-wait` through `plugin.script_cmd` with `<repo> <pr> 30 --factory <factory> --bound <bound>`; its stdout goes to this script's stderr, and its captured stderr is then written to this script's stderr. Exit 0 prints `#<pr>: qualified at <head> (checks passed)`. Exit 124 prints `#<pr>: not qualified at <head> (required checks absent or pending after <bound>s: <names>)` when ci-wait's stderr holds its bound line naming the names, else `... (checks still pending after <bound>s)`. Any other code prints `#<pr>: not qualified at <head> (ci-wait.py exited <code>)`. In every case the script exits with ci-wait's code (a signal death maps to 128 plus the signal, as bash does).
+   - Script names in messages (owner answer, design "Script names in other scripts' output"): the line naming `ci-wait` carries the `.py` name, and the parse of ci-wait's bound line accepts a `ci-wait.sh:` and a `ci-wait.py:` prefix. At this PR's base `checks-evidence.sh` already holds ci-wait's port edits (its call line and message text); the port keeps the text it finds there and adds the both-forms parse if it is not already in it.
+3. **Callers.**
+   - Printed command strings and calls: `scripts/babysit.py`, `scripts/gate.py`, `scripts/open-pr.py` call it through `script_cmd` since the resolver ticket, so they need no call edit; the printed command now reads `python3 <path>/checks-evidence.py ...`. Tests that assert the printed form with `bash` and `.sh` change to `python3` and `.py`, as a rule: every test whose regex or literal names `checks-evidence.sh` or `bash ... checks-evidence`. Examples: `tests/acceptance/test_babysit.py`, `test_gate.py`, `test_open_pr.py`.
+   - No shell script calls it; the shell callers to edit are none.
+   - `tests/acceptance/test_checks_evidence.py`: every `scripts/checks-evidence.sh` run path becomes `.py`; the header test (it splits the old file at `set -uo`) reads the module docstring instead and keeps its asserted header phrases; the allow test expects the `python3` rule form (`Bash(python3 <root>/scripts/checks-evidence.py *)`) from `allow.py`.
+   - `tests/acceptance/test_automerge.py` (the open-PR-pass test that runs the script and its docstring), `test_required_checks_end_to_end.py` (module docstring), and any other test or stub that names the script: updated to the `.py` name. The implementer lists each test it edits.
+4. **Docs and comments made untrue.** Every other mention of `checks-evidence.sh` changes to `.py`, as a rule over `commands/`, `references/`, `agents/`, `pipelines/`, `docs/`, the README, `templates/`, and script docstrings. Sites found by search: `commands/upgrade.md` (the allow-rule check list entry and the two lines that name it in the same list's text); `references/manage/drive.md`, `references/manage/merge.md`, `references/manage/prs.md` (one or more lines each); docstrings in `scripts/babysit.py`, `scripts/gate.py`, `scripts/open-pr.py`, and the header of `scripts/merge.sh` (a not-yet-ported script whose comment names it). `migrations/*` stay frozen. The `allow` rules table is not edited (it already emits both forms).
+5. **Delete** `scripts/checks-evidence.sh`. Its `origin.commit` stays this PR's base tip.
+
+**Out of scope:** fixing any quirk the model exposes (it goes to BACKLOG.md as a `[follow-up ...]` item), `required-checks` and `ci-wait` (their own ports), the `allow` table, frozen migrations, and edits to `automerge.py`'s parse of the output lines (no line form changes).
+
+## Diagrams
+
+Single-component change outside the core control loop; no diagram required.
+
+## Acceptance criteria
+
+- [ ] `tests/acceptance/models/checks-evidence.json` passes the checker's totality and reachability rules, and its transitions cover each exit the header documents; the model test passes against the live `.py` and the archived `.sh` at `origin.commit`. A test fails when a transition's exit or output pattern is wrong for either.
+- [ ] The model's `origin.commit` is the PR's base tip, and `checks-evidence.py` exists while `checks-evidence.sh` does not.
+- [ ] Usage: each of a missing project dir, an old-shape call with a trailing `true` or `false`, a non-numeric or zero or non-ASCII-digit `<pr>`, and a zero bound exits 2 with `usage:` and the `.py` name on stderr and makes no gh call (a test fails if gh is called or the `.sh` name is printed).
+- [ ] `required-checks` failing exits 5, prints the `checks not judged` line naming `autoMerge.requiredChecks`, and makes no gh call.
+- [ ] A `gh pr view` failure and a non-hex or too-short head each exit 1 with a `no current head` line, and nothing else runs (no `pr checks` call).
+- [ ] With `requiredChecks` empty, a logged GREEN at the current head exits 0 with `qualified at <head> (logged babysit GREEN)` only when the recorded head equals the current head; a logged GREEN at a stale head, or one followed by more hex characters, does not count (the test pairs it with failing checks so a loosened match changes the exit). With `requiredChecks` non-empty, a logged GREEN at the current head does not count and `ci-wait` runs.
+- [ ] After `ci-wait`: exit 0 gives `qualified at <head> (checks passed)`; exit 124 names the absent or pending required checks when ci-wait's bound line carries them, whichever of the `ci-wait.sh:` and `ci-wait.py:` prefixes it has, and otherwise reports pending checks with the bound; any other code prints a line naming `ci-wait.py` and the code. The script's own exit equals ci-wait's in each case, and ci-wait's output appears on stderr, not stdout.
+- [ ] Every ported test that asserted the printed command shape for this script (babysit, gate, open-pr) asserts the `python3 ... checks-evidence.py` form, and the allow test asserts the `python3` rule form.
+- [ ] No doc under `commands/`, `references/`, `agents/`, `pipelines/`, `docs/`, or `README.md`, and no script docstring, names `checks-evidence.sh`; frozen `migrations/` files are not edited.
+- [ ] `test_allow_coverage.py` and `test_load_budget.py` pass, and every pre-existing test not named above keeps its assertions.
+- [ ] No INVARIANTS.md regressions
+
+## Open questions
+
+none

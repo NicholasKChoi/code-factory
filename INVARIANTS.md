@@ -22,7 +22,7 @@ Likely break: a rule changed in one prompt while its other statements elsewhere 
 ## State upgrades are never skipped
 Any change to a REPO.md field, a state file format, or the state dir layout ships with a migration in
 migrations/ and a stateVersion bump in templates/REPO.md.
-Paths: templates/**, migrations/**, scripts/*state*.sh, scripts/init-state.sh
+Paths: templates/**, migrations/**, scripts/*state*.sh, scripts/*state*.py, scripts/init-state.sh, scripts/init-state.py
 Likely break: a new template field that existing repos never receive.
 
 ## No owner answer is lost
