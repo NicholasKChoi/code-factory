@@ -251,7 +251,7 @@ class HangingGhTest(CiWaitCase):
                 with self.assertRaises(ProcessLookupError):
                     os.kill(int(recorded[0]), 0)
 
-    def test_bound_still_ends_gh_after_the_run_is_killed(self):
+    def test_no_gh_outlives_the_bound_after_the_run_is_killed(self):
         self.required("[ci]")
         self.gh(hang="watch", json=[check("ci", "pass")])
         pids = os.path.join(self.stub_dir, "pids")
