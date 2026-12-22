@@ -271,14 +271,20 @@ class RequiredChecksCallTest(ChecksEvidenceCase):
         return self.s.run(os.path.join(d, "checks-evidence.sh"), REPO, "12", A, self.s.project, "2",
                           env={"STUB_CODE": str(code)})
 
+    def stub_calls(self, d):
+        path = os.path.join(d, "args")
+        if not os.path.exists(path):
+            return []
+        with open(path) as f:
+            return f.read().splitlines()
+
     def test_the_names_come_from_one_call_of_the_py_with_the_factory_dir(self):
         d = self.scripts_dir()
         self.stub_gh(head=A, checks=0, entries=[{"name": "vercel", "workflow": "", "bucket": "pass"}])
         done = self.run_copy(d, 0)
         self.assertEqual(done.returncode, 124, done.stdout + done.stderr)
         self.assertIn("required checks absent or pending after 2s: ci)", done.stdout)
-        with open(os.path.join(d, "args")) as f:
-            calls = f.read().splitlines()
+        calls = self.stub_calls(d)
         # checks-evidence.sh reads the names once and its copy of ci-wait.sh reads them once more.
         self.assertEqual(calls, [repr([self.s.factory])] * 2)
 
@@ -289,6 +295,7 @@ class RequiredChecksCallTest(ChecksEvidenceCase):
         self.assertEqual(done.returncode, 5, done.stdout + done.stderr)
         self.assertIn("autoMerge.requiredChecks", done.stdout)
         self.assertIn("REPO.md", done.stdout)
+        self.assertEqual(self.stub_calls(d), [repr([self.s.factory])])
         self.assertEqual(self.gh_calls(), [])
 
 

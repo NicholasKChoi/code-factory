@@ -165,20 +165,27 @@ class RequiredChecksCallTest(CiWaitCase):
         return self.s.run(os.path.join(d, "ci-wait.sh"), REPO, "12", "1", "--factory", self.s.factory,
                           "--bound", "2", env={"GH_STUB_DIR": self.stub_dir, "STUB_CODE": str(code)})
 
+    def stub_calls(self, d):
+        path = os.path.join(d, "args")
+        if not os.path.exists(path):
+            return []
+        with open(path) as f:
+            return f.read().splitlines()
+
     def test_the_names_come_from_one_call_of_the_py_with_the_factory_dir(self):
         d = self.scripts_dir()
         self.gh(json=[check("vercel", "pass")])
         done = self.run_copy(d, 0)
         self.assertEqual(done.returncode, 124, done.stderr)
         self.assertIn("required checks absent or pending: ci", done.stderr)
-        with open(os.path.join(d, "args")) as f:
-            self.assertEqual(f.read().splitlines(), [repr([self.s.factory])])
+        self.assertEqual(self.stub_calls(d), [repr([self.s.factory])])
 
     def test_exit_5_of_the_py_exits_5_before_any_gh_call(self):
         d = self.scripts_dir()
         self.gh(json=[check("ci", "pass")])
         done = self.run_copy(d, CONFIG)
         self.assertEqual(done.returncode, CONFIG, done.stderr)
+        self.assertEqual(self.stub_calls(d), [repr([self.s.factory])])
         self.assertEqual(self.calls(), [])
 
 
