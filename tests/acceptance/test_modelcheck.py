@@ -393,8 +393,11 @@ class GeneratedTestsTest(TempCase):
                                      run_path=run_path))
         self.assertTrue(result.wasSuccessful(), report(result))
         self.assertEqual(set(asked), {("sh", "toy.sh"), ("py", "toy.py")})
-        with open(log) as f:
-            self.assertEqual({os.path.basename(line.strip()) for line in f}, {"toy-copy.sh", "toy-copy.py"})
+        ran = set()
+        if os.path.exists(log):
+            with open(log) as f:
+                ran = {os.path.basename(line.strip()) for line in f}
+        self.assertEqual(ran, {"toy-copy.sh", "toy-copy.py"})
 
     def test_the_py_name_follows_renames_of_the_plugin_module(self):
         d = self.tmp()
