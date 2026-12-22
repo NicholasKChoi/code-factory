@@ -1,12 +1,13 @@
-"""`question-bot.sh start` restarts a running bot only when its board set or committed bot/ code changes."""
-import fcntl
+"""`question-bot.py start` restarts a running bot only when its board set or committed bot/ code changes."""
 import os
+import shlex
 import shutil
 import signal
 import subprocess
-import time
+import sys
 import unittest
 
+from botfakes import fake_venv, lock_frees, write_executable
 from fixture import PLUGIN_ROOT, ScratchCase
 
 
@@ -17,14 +18,7 @@ class BotCase(ScratchCase):
         super().setUp()
         root = self.s.root
         data = os.path.join(root, "data")
-        venv = os.path.join(data, "code-factory", "bot-venv")
-        os.makedirs(os.path.join(venv, "bin"))
-        fake = os.path.join(venv, "bin", "python")
-        with open(fake, "w") as f:
-            f.write('#!/bin/bash\necho "logged in as test"\nexec sleep 300\n')
-        os.chmod(fake, 0o755)
-        requirements = os.path.join(PLUGIN_ROOT, "bot", "requirements.txt")
-        shutil.copy(requirements, os.path.join(venv, ".requirements"))
+        fake_venv(data)
         env_file = os.path.join(root, "discord.env")
         with open(env_file, "w") as f:
             f.write("X=1\n")
@@ -39,7 +33,7 @@ class BotCase(ScratchCase):
     def install(self, plugin):
         os.makedirs(os.path.join(plugin, "scripts"), exist_ok=True)
         os.makedirs(os.path.join(plugin, "bot"), exist_ok=True)
-        shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "question-bot.sh"), os.path.join(plugin, "scripts"))
+        shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "question-bot.py"), os.path.join(plugin, "scripts"))
         shutil.copy(os.path.join(PLUGIN_ROOT, "bot", "requirements.txt"), os.path.join(plugin, "bot"))
         with open(os.path.join(plugin, "bot", "run.py"), "w") as f:
             f.write("# v1\n")
@@ -47,7 +41,7 @@ class BotCase(ScratchCase):
         self.addCleanup(self.stop)
 
     def script(self, *args, cwd=None):
-        return subprocess.run(["bash", os.path.join(self.plugin, "scripts", "question-bot.sh"), *args],
+        return subprocess.run([sys.executable, os.path.join(self.plugin, "scripts", "question-bot.py"), *args],
                               cwd=cwd, env=self.env, capture_output=True, text=True, timeout=120)
 
     def state_file(self, name):
@@ -63,16 +57,7 @@ class BotCase(ScratchCase):
         self.assertTrue(self.bot_lock_free(), "the bot still holds its lock after teardown")
 
     def bot_lock_free(self):
-        deadline = time.monotonic() + 5
-        while True:
-            try:
-                with open(self.state_file("bot.lock"), "a") as lock:
-                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    return True
-            except BlockingIOError:
-                if time.monotonic() > deadline:
-                    return False
-                time.sleep(0.1)
+        return lock_frees(self.state_file("bot.lock"))
 
     def start(self):
         done = self.script("start", self.board)
@@ -116,17 +101,16 @@ class StaleBotCase(BotCase):
 
 
 class LostLockCase(BotCase):
-    def shim_setsid(self, holder_board):
-        """A setsid on PATH that first starts a real bot for holder_board, so the wrapper loses the lock."""
+    def shim_uv(self, holder_board):
+        """A `uv` on PATH that first starts a real bot for holder_board. With the venv's requirements stamp
+        gone, start's ensure_venv runs it after start's own running check, so the wrapper loses the lock."""
         bindir = os.path.join(self.s.root, "shim")
-        os.makedirs(bindir)
-        script = os.path.join(self.plugin, "scripts", "question-bot.sh")
-        with open(os.path.join(bindir, "setsid"), "w") as f:
-            f.write(f'#!/bin/bash\nif [[ ! -e "{bindir}/done" ]]; then\n  touch "{bindir}/done"\n'
-                    f'  bash "{script}" start "{holder_board}" >/dev/null 2>&1\n'
-                    f'  cp "{self.state_file("bot.signature")}" "{bindir}/holder.signature"\nfi\n'
-                    f'exec "{shutil.which("setsid")}" "$@"\n')
-        os.chmod(os.path.join(bindir, "setsid"), 0o755)
+        holder = [sys.executable, os.path.join(self.plugin, "scripts", "question-bot.py"), "start", holder_board]
+        write_executable(os.path.join(bindir, "uv"),
+                         f'#!/bin/bash\nif [[ $1 == pip && ! -e "{bindir}/done" ]]; then\n  touch "{bindir}/done"\n'
+                         f'  {shlex.join(holder)} >/dev/null 2>&1\n'
+                         f'  cp "{self.state_file("bot.signature")}" "{bindir}/holder.signature"\nfi\n')
+        os.remove(os.path.join(self.env["XDG_DATA_HOME"], "code-factory", "bot-venv", ".requirements"))
         return bindir
 
     def read_state(self, name):
@@ -145,10 +129,10 @@ class LostLockCase(BotCase):
         self.wrappers.append(int(self.read_state("bot.pid")))
         own_signature = self.read_state("bot.signature")
         self.script("stop")
-        bindir = self.shim_setsid(holder_board)
+        bindir = self.shim_uv(holder_board)
         env = dict(self.env, PATH=bindir + os.pathsep + self.env["PATH"])
-        done = subprocess.run(["bash", os.path.join(self.plugin, "scripts", "question-bot.sh"), "start", *flags,
-                               self.board], env=env, capture_output=True, text=True, timeout=120)
+        done = subprocess.run([sys.executable, os.path.join(self.plugin, "scripts", "question-bot.py"), "start",
+                               *flags, self.board], env=env, capture_output=True, text=True, timeout=120)
         holder = (self.read_state("bot.pid") or "").strip()
         self.wrappers.append(int(holder))
         with open(os.path.join(bindir, "holder.signature")) as f:
