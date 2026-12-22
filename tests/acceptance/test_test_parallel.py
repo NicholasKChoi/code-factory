@@ -85,9 +85,9 @@ class ParallelCase(unittest.TestCase):
 
 class ArgumentTest(ParallelCase):
     CASES = [
-        (["-j", "0"], "-j needs a positive integer, got '0'"),
-        (["-j", "01"], "-j needs a positive integer, got '01'"),
-        (["-j", "2x"], "-j needs a positive integer, got '2x'"),
+        (["-j", "0"], "test-parallel.py: -j needs a positive integer, got '0'"),
+        (["-j", "01"], "test-parallel.py: -j needs a positive integer, got '01'"),
+        (["-j", "2x"], "test-parallel.py: -j needs a positive integer, got '2x'"),
         (["-j"], "usage: test-parallel.py "),
         (["-x"], "usage: test-parallel.py "),
         (["test_ok", "test_missing"], "test-parallel.py: no module tests/acceptance/test_missing.py"),
