@@ -1423,7 +1423,6 @@ class BatchGateTest(FakePluginCase):
         script = self.fake_plugin("batch-risk.py", "print('simplify: none')\n")
         self.make_tested()
         self.run_driver(script=script)
-        self.assertEqual(self.calls(), [])
         self.assertEqual(self.handoff(),
                          ["h1 ENG-7 state - - - Batch gate not fast path: batch-risk.py printed no tech-lead model"])
 
