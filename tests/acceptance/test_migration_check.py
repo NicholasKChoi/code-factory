@@ -153,6 +153,13 @@ class NewShRuleTest(MigrationCheckCase):
         self.assertTrue(any(line.startswith("duplicate") and "020-x.sh" in line for line in lines), lines)
         self.assertTrue(any(line.startswith("migration 020-x.sh") for line in lines), lines)
 
+    def test_a_020_sh_fails_below_a_021_py_and_019_sh_is_not_named(self):
+        self.tree(numbered(18, ["019-a.sh", "020-x.sh", "021-y.py"]))
+        lines = self.fails()
+        self.assertEqual(len(lines), 1, lines)
+        self.assertIn("020-x.sh", lines[0])
+        self.assertIn(".py or .md", lines[0])
+
 
 class CallerTest(unittest.TestCase):
     def test_the_sh_is_gone_and_the_ci_step_runs_the_py(self):
