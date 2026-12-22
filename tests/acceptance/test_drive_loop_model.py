@@ -64,6 +64,23 @@ LOG = {
     "discovery_skipped": r" discovery: skipped \(another loop of this repo holds the discovery lock\)$",
     "discovery_due_failed": r" issue: discovery\.(sh|py) due exited \d+; discovery skipped$",
     "twice": r" pass 2: ok ",
+    "pass_failed": r" stopped: pass failed \(\w+\); answers are still waiting$",
+    "context_capped": r" stopped: two passes in a row hit the context cap without changing state$",
+    "forced_twice": r" stopped: two passes in a row changed nothing despite next\.(sh|py) pick ",
+    "usage_stuck": r" stopped: usage cap before pass \d+: .* after 3 waits$",
+    "discovery_failed": r" stopped: discovery session failed \(\w+\); answers are still waiting$",
+}
+# The stop a start world ends in: its own log line, and the stub calls made before it (sessions, driver
+# calls, usage probes), so a stop that comes one occurrence early or late fails the end state.
+STOPS = {
+    "fail-twice": ("pass_failed", {"sessions": 2}),
+    "noplugin-pass": ("pass_failed", {"sessions": 1}),
+    "driver-fails": ("pass_failed", {"driver": 2}),
+    "capped-twice": ("context_capped", {"sessions": 2}),
+    "backlog-debug": ("forced_twice", {"sessions": 2}),
+    "usage-cap-stuck": ("usage_stuck", {"sessions": 0, "probes": 4}),
+    "discovery-noplugin": ("discovery_failed", {"sessions": 1}),
+    "proxy-refused": ("refused", {"sessions": 1}),
 }
 
 
@@ -256,6 +273,13 @@ class World:
         with open(path) as f:
             return int(f.read())
 
+    def count(self, name):
+        path = os.path.join(self.s.root, name)
+        if not os.path.exists(path):
+            return 0
+        with open(path) as f:
+            return len(f.read().splitlines()) if name.endswith(".jsonl") else int(f.read())
+
     def watched(self):
         path = os.path.join(self.s.root, "watch.log")
         if not os.path.exists(path):
@@ -283,6 +307,8 @@ class World:
                 "rerun": os.path.exists(state_file(self.s, "rerun")), "watched": self.watched(),
                 "lock_file": os.path.exists(state_file(self.s, "lock")), "prompts": self.prompts(),
                 "name": self.load()["name"],
+                "removed": self.load().get("removed"), "probes": self.count("probes.jsonl"),
+                "driver": self.count("driver-counter"),
             }
         return self._snap
 
@@ -309,6 +335,27 @@ def loop_pids(root):
     return found
 
 
+def names_removed(f, text):
+    """Whether the plugin-updated line names the file the world removed, in either spelling, and no
+    session ran after the removal (pass 1's own, or none when the removal came before it)."""
+    if not f["name"]:
+        return True
+    found = re.search(LOG["updated"], text, re.M).group(1).split()[0]
+    expected = 1 if f["name"].startswith("pass1-") else 0
+    return re.sub(r"\.(sh|py)$", "", found) == re.sub(r"\.(sh|py)$", "", f["removed"]) and f["sessions"] == expected
+
+
+def stopped_as(f, text):
+    key, calls = STOPS[f["name"]]
+    return re.search(LOG[key], text, re.M) is not None and all(f[k] == n for k, n in calls.items())
+
+
+def sessions_as(f, name):
+    """Sessions an end state of a started world holds (a synthesized world has no name and is not checked)."""
+    want = {"not-run": 0, "discovered": 2, "discovered-error": 2}.get(name)
+    return not f["name"] or want is None or f["sessions"] == want
+
+
 def end_kind(w):
     """The name of the end state the last log is in, or None when the world holds no ended loop."""
     f = w.snap()
@@ -325,12 +372,15 @@ def end_kind(w):
         if f["watched"] != ["flock=free manager=free"]:
             return None
         if has("updated"):
-            return "updated" if request == "full" else None
+            return "updated" if request == "full" and names_removed(f, text) else None
         return {"full": "yielded", "lean": "yielded-lean", None: "yielded-failed"}[request]
     if request:
         return None
     if f["logs"] > 1:
-        return "restarted-lean" if all(p.endswith(" lean") for p in f["prompts"]) else "restarted"
+        lean = f["prompts"] and all(p.endswith(" lean") for p in f["prompts"])
+        return "restarted-lean" if lean else "restarted"
+    if has("stop") and f["name"] in STOPS and not stopped_as(f, text):
+        return None
     if has("refused"):
         return "stopped-refused" if rerun else None
     if has("stop"):
@@ -341,7 +391,7 @@ def end_kind(w):
                       ("discovered", "discovered"), ("discovery_skipped", "discovery-skipped"),
                       ("discovery_due_failed", "discovery-due-failed"), ("twice", "ended-twice")):
         if has(key):
-            return name if not rerun else None
+            return name if not rerun and sessions_as(f, name) else None
     return "ended" if not rerun and "discovery: not due" in text else None
 
 
@@ -371,6 +421,7 @@ def request_file(w, text):
 
 
 def removes_after_acquire(w, target):
+    w.update(removed=target)
     w.edit_install(write={"lock.sh": LOCK_WRAPPER % (LIVE_LOCK, w.script(target))})
 
 
@@ -438,7 +489,7 @@ START = {
 for _name, _target in (("guard", "agent-cap-guard.sh"), ("lock", "lock.sh"), ("plugin-py", "plugin.py"),
                        ("next", "next.sh"), ("self", "drive-loop.sh")):
     START["pass1-" + _name] = (lambda target, name: lambda w, c: program(
-        w, name, [{**CHANGED, "remove": [w.script(target)]}, CHANGED, UNCHANGED]))(_target, "pass1-" + _name)
+        w, name, [{**CHANGED, "remove": [w.script(target)]}, CHANGED, UNCHANGED], removed=target))(_target, "pass1-" + _name)
 START.update({
     "discovery-due": lambda w, c: program(w, "discovery-due", [{"cost": 0.25}, UNCHANGED], due=["standalone"]),
     "discovery-error": lambda w, c: program(w, "discovery-error", [FAILED, UNCHANGED], due=["standalone"]),
