@@ -73,3 +73,14 @@ flowchart LR
 ## Open questions
 
 none
+
+## Rework 1 - 2026-12-21 (review)
+Source: reports/ENG-267-review-4.md; passed tips: none; bounced tip: fcd2b0b90e70872e2aecc4f98a9d754a24c13e29
+
+### Required fixes
+- [x] tests/acceptance/test_allow.py:298 - After this line add `self.assertIn(f"Bash(bash {SCRIPTS}/lock.sh *)", allow[len(kept):])`, so the "adds both forms" name claim has an assertion for the bash form. It must fail when `scripts/allow.py:111` becomes `if False:` (no bash rule emitted). Precondition: `scripts/lock.sh` exists and `kept` holds no lock.sh rule; the rule is absent before the run and present after. Add the claim row to the mutation record pointing at the new line.
+- [x] scripts/allow.py:6 - (text) Replace docstring lines 6-7 with exactly:
+  ```
+    The base group, always allowed, is the plugin's bookkeeping scripts in the BASE table below
+    and Read/Write/Edit inside the factory state dir. `--print` lists it.
+  ```

@@ -60,3 +60,10 @@ none
 - Underspecified: the config-precedence criterion had no constructible setup, the header's exit-code format was unstated, the caller list and its tests were left to an implement-time grep, `scripts/allow.sh`'s same-shape line was unjudged, the sibling-overlap with ENG-266/269/283/295 was unexplained, and "existing tests unaffected" was wrong (three fixtures acquire locks outside a git repo).
 - Changed: criterion 2 now uses a config value that differs from the common-dir parent; the header gets an `Exit <n>:` line a test parses; Scope names every caller and the four caller cases the new test file covers; `allow.sh` is left unedited with the reason; Scope item 5 states the rule for the fixtures that relied on `.`; the dependency reasoning is in Scope.
 - Branch work: none exists (the ticket never left `needs_spec`).
+
+## Rework 1 - 2026-12-21 (review)
+Source: reports/ENG-311-review-6.md; passed tips: none; bounced tip: ef3a33571f921b404153c06d90c40dfa3f59efdb
+
+### Required fixes
+- [ ] bot/tests/test_discord.py:743 - In `RequestLoopTest.setUp`, after `self.dir = tempfile.mkdtemp()`, create `<self.dir>/state` and `git init -q` it (setup only, no assertion changed) so the real `lock.sh acquire` in `test_a_request_waits_while_an_interactive_manager_holds_or_waits_for_the_lock`, `test_the_drive_resumes_once_the_interactive_holder_releases`, and `test_a_waiting_leftover_survives_until_the_hold_ends` finds a code repo; grep `bot/tests/` for any other real caller run on a non-repo path; run those tests with discord.py installed (or state why not), and list the edit under pre-existing tests edited.
+- [ ] tests/acceptance/test_code_repo.py:56 - Add claim rows to the next implementer report's Mutation checks: `claim tests/acceptance/test_code_repo.py:56 header exit line names the failing run's code` -> :59; `claim tests/acceptance/test_code_repo.py:61 config wins over the common-dir parent` -> :65; `claim tests/acceptance/test_code_repo.py:67 main checkout prints the main checkout` -> :75; `claim tests/acceptance/test_code_repo.py:67 linked worktree prints the main checkout` -> :75, each with the break that fails it.
