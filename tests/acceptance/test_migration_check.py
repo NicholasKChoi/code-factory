@@ -1,7 +1,8 @@
-"""`migration-check.sh` fails on duplicate or missing migration numbers and on a stateVersion that is not the highest."""
+"""`migration-check.py` fails on duplicate or missing migration numbers, a stateVersion that is not the highest, and a new `.sh` migration."""
 import os
 import shutil
 import subprocess
+import sys
 import unittest
 
 from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase
@@ -16,7 +17,7 @@ class MigrationCheckCase(ScratchCase):
         os.makedirs(os.path.join(self.plugin, "scripts"))
         os.makedirs(self.migrations)
         os.makedirs(self.templates)
-        shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "migration-check.sh"), os.path.join(self.plugin, "scripts"))
+        shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "migration-check.py"), os.path.join(self.plugin, "scripts"))
 
     def tree(self, names, version="stateVersion: {}"):
         for name in names:
@@ -30,7 +31,7 @@ class MigrationCheckCase(ScratchCase):
             f.write(text)
 
     def run_check(self):
-        return subprocess.run(["bash", os.path.join(self.plugin, "scripts", "migration-check.sh")],
+        return subprocess.run([sys.executable, os.path.join(self.plugin, "scripts", "migration-check.py")],
                               env=self.s.env, capture_output=True, text=True, timeout=TIMEOUT)
 
     def fails(self):
@@ -97,9 +98,70 @@ class NumberingTest(MigrationCheckCase):
         self.assertEqual((done.returncode, done.stdout), (0, ""), done.stderr)
 
     def test_the_repos_own_tree_passes(self):
-        done = subprocess.run(["bash", os.path.join(PLUGIN_ROOT, "scripts", "migration-check.sh")],
+        done = subprocess.run([sys.executable, os.path.join(PLUGIN_ROOT, "scripts", "migration-check.py")],
                               env=self.s.env, capture_output=True, text=True, timeout=TIMEOUT)
         self.assertEqual((done.returncode, done.stdout), (0, ""), done.stderr)
+
+
+def numbered(last, extra):
+    return [f"{n:03d}-m.md" for n in range(1, last + 1)] + extra
+
+
+class NewShRuleTest(MigrationCheckCase):
+    def test_a_sh_above_019_fails_naming_it_but_020_py_and_md_pass(self):
+        self.tree(numbered(19, ["020-x.sh"]))
+        lines = self.fails()
+        self.assertEqual(len(lines), 1, lines)
+        self.assertIn("020-x.sh", lines[0])
+        self.assertIn(".py or .md", lines[0])
+        for ext in ("py", "md"):
+            with self.subTest(ext=ext):
+                for old in os.listdir(self.migrations):
+                    if old.startswith("020-"):
+                        os.remove(os.path.join(self.migrations, old))
+                self.tree(numbered(19, [f"020-x.{ext}"]))
+                done = self.run_check()
+                self.assertEqual((done.returncode, done.stdout), (0, ""), done.stderr)
+
+    def test_019_sh_passes_as_the_boundary_and_is_not_read_as_octal(self):
+        self.tree(numbered(18, ["019-x.sh"]))
+        done = self.run_check()
+        self.assertEqual((done.returncode, done.stdout), (0, ""), done.stderr)
+
+    def test_a_021_sh_fails_beside_a_passing_020_py(self):
+        self.tree(numbered(19, ["020-x.py", "021-y.sh"]))
+        lines = self.fails()
+        self.assertEqual(len(lines), 1, lines)
+        self.assertIn("021-y.sh", lines[0])
+
+    def test_a_number_far_above_fails(self):
+        self.tree(numbered(19, ["100-x.sh"]))
+        lines = self.fails()
+        self.assertTrue(any("100-x.sh" in line and ".py or .md" in line for line in lines), lines)
+
+    def test_it_is_reported_with_a_gap(self):
+        self.tree(numbered(19, ["021-x.sh"]))
+        lines = self.fails()
+        self.assertEqual(len(lines), 2, lines)
+        self.assertIn("missing migration number 020", lines)
+        self.assertTrue(any("021-x.sh" in line and ".py or .md" in line for line in lines), lines)
+
+    def test_it_is_reported_beside_a_duplicate_that_names_the_same_file(self):
+        self.tree(numbered(19, ["020-x.sh", "020-y.md"]))
+        lines = self.fails()
+        self.assertEqual(len(lines), 2, lines)
+        self.assertTrue(any(line.startswith("duplicate") and "020-x.sh" in line for line in lines), lines)
+        self.assertTrue(any(line.startswith("migration 020-x.sh") for line in lines), lines)
+
+
+class CallerTest(unittest.TestCase):
+    def test_the_sh_is_gone_and_the_ci_step_runs_the_py(self):
+        self.assertFalse(os.path.exists(os.path.join(PLUGIN_ROOT, "scripts", "migration-check.sh")))
+        self.assertTrue(os.path.isfile(os.path.join(PLUGIN_ROOT, "scripts", "migration-check.py")))
+        with open(os.path.join(PLUGIN_ROOT, ".github", "workflows", "ci.yml")) as f:
+            lines = f.read().splitlines()
+        step = lines.index("      - name: Migration numbers")
+        self.assertEqual(lines[step + 1].strip(), "run: python3 scripts/migration-check.py")
 
 
 if __name__ == "__main__":

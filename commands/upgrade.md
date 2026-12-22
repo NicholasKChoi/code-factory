@@ -114,8 +114,9 @@ and the cleanup commands for the user to run from a shell outside Claude Code.
 
 For maintainers of the plugin. Each change that existing state must follow (a `REPO.md` field added,
 renamed, or reshaped; a file format change; a state dir layout change) ships with one file in
-`migrations/`, numbered one above the last: `NNN-<slug>.sh` or `NNN-<slug>.py` taking the state dir
-as its one argument, or `NNN-<slug>.md` with instructions for this command. A `.py` file starts with
+`migrations/`, numbered one above the last: `NNN-<slug>.py` taking the state dir
+as its one argument, or `NNN-<slug>.md` with instructions for this command. Existing `.sh` migrations
+(up to 019) stay as they are; a new migration is never `.sh`. A `.py` file starts with
 `#!/usr/bin/env python3` and puts its `required:` and `unattended:` lines below it as `#` comment
 lines, still within the first five lines. Within its first five lines it says
 `required: yes` when the manager cannot work correctly without it, else `required: no`. Next to it,
@@ -123,13 +124,13 @@ also within the first five lines, it says `unattended: yes` when it can run with
 asks the owner nothing and needs no normal shell beyond its own `normal-shell:` exit 3), else
 `unattended: no`; a manager pass's auto-upgrade stops before an `unattended: no` migration
 (`${CLAUDE_PLUGIN_ROOT}/scripts/upgrade-plan.sh` applies this rule). A missing
-`unattended:` line means safe to run unattended, so a `.sh` or `.py` step that needs a normal shell
+`unattended:` line means safe to run unattended, so a `.py` step (or an existing `.sh` one) that needs a normal shell
 stops itself with exit 3 and a `normal-shell:` line. It must be
 idempotent, and must keep every value the owner set. A migration that rewrites a file the question bot
 also writes (a `QUESTIONS.md` board) holds `${CLAUDE_PLUGIN_ROOT}/bot/board.py` `locked()` on that file
 from before its read until after its replace, and exits non-zero, leaving the file unchanged, when the
 lock cannot be taken. Bump `stateVersion` in `templates/REPO.md` to
-the new number in the same commit. CI runs `scripts/migration-check.sh`, which fails when two
+the new number in the same commit. CI runs `scripts/migration-check.py`, which fails when two
 migrations share a number, a migration is numbered 000 (numbering starts at 001), a number is
-missing, or the highest number differs from `stateVersion`. A
+missing, the highest number differs from `stateVersion`, or a `.sh` migration is numbered above 019. A
 PR that loses the race for a number renumbers its migration and its `stateVersion` bump.
