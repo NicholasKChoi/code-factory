@@ -101,3 +101,9 @@ none
 - Underspecified: "not writable" was `os.access` only, which a root test run bypasses and which says nothing of a non-directory ancestor or a write that fails past the check; and with two selected files, a failure on the second after the first was written had no stated outcome. The `normal-shell:` quoting and a missing `allow` or `code-repo` script were not stated.
 - Changed: the migration now plans with `--print` and checks writability (non-directory ancestor, file, nearest directory) before any write; unreadable files run through `allow` first so a parse or type failure writes nothing anywhere; a write failure past the check exits `3` with `normal-shell:` lines for the files left, earlier files staying written; the line uses `plugin.printed("allow")` and `shlex.quote`; a missing script exits `1`. Criteria 6 to 12 are new or rewritten.
 - No branch work exists yet; nothing is discarded.
+
+## Rework 1 - 2026-12-21 (review, text)
+Source: reports/ENG-268-review-6.md; passed tips: none; bounced tip: 459c7e0e09a33dc596fa31d2b567ff53e97be13a
+
+### Required fixes
+- [x] commands/manage.md:138 - (text) replace "(for an exit 3, with the printed `normal-shell:` command)" with "(for an exit 3, with each printed `normal-shell:` command)", then rerun `test_load_budget.py`.
