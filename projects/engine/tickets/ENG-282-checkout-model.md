@@ -53,3 +53,14 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-12-21 (review)
+Source: reports/ENG-282-review-4.md; passed tips: none; bounced tip: 734544609ba3d425304bae59fc8961240845e3c7
+
+### Required fixes
+- [x] tests/acceptance/test_checkout_model.py:215 - In `state_legacy`, replace `self.git("worktree", "add", "-q", "-b", BRANCH, self.p(BRANCH), f"origin/{BRANCH}")` with `self.s.legacy_worktree(BRANCH, f"origin/{BRANCH}")`.
+- [x] tests/acceptance/test_checkout_model.py:124 - Delete the unused `World.tip()` method. In `make_clone` (`:110`), drop the unused `tag` and `project` parameters and their two `if` blocks.
+- [x] tests/acceptance/test_checkout_model.py:3 - (text) Replace docstring lines 3-5 with exactly:
+  "Every state is a world around the path `<root>/eng-1` (what sits there, its graph row, how it relates to
+  origin's `eng-1`), plus the few bystanders the cases need (a `debug/eng-1` task checkout, a stale
+  worktree admin dir, another project's unreadable TASK-GRAPH.md). Builders create task and scratch checkouts with the shell original from"
