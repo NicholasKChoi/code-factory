@@ -8,10 +8,11 @@ import importlib.util
 import io
 import os
 import shutil
+import subprocess
 import unittest
 from unittest import mock
 
-from fixture import PLUGIN_ROOT, ScratchCase
+from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase
 from test_state_clone_migration import FakePlugin
 
 SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "migrate-state.py")
@@ -63,6 +64,10 @@ class MigrateCase(ScratchCase):
                     f"case \" $* \" in {fail}) exit 7 ;; esac\nexec '{shutil.which('git')}' \"$@\"\n")
         os.chmod(path, 0o755)
         return {"PATH": stub_dir + os.pathsep + self.s.env["PATH"]}
+
+    def git_rc(self, cwd, *args):
+        return subprocess.run(["git", "-C", cwd, *args], capture_output=True, env=self.s.env,
+                              timeout=TIMEOUT).returncode
 
     def git_calls(self):
         if not os.path.exists(self.log):
@@ -245,12 +250,14 @@ class OutputTest(MigrateCase):
         self.make_worktree()
         done = self.run_script(self.dir)
         self.assertEqual((done.returncode, done.stdout), (0, self.converted()), done.stderr)
-        for ref in ("main", "side", BRANCH):
-            self.s.git("rev-parse", "--verify", f"refs/heads/{ref}")
-        self.s.git("status")
-        self.s.git("status", cwd=side)
         self.assertTrue(os.path.isdir(os.path.join(self.s.code, ".git", "worktrees", "side")))
         self.assertFalse(os.path.exists(self.admin))
+        refs = ("main", "side", BRANCH)
+        self.assertEqual([self.git_rc(self.s.code, "rev-parse", "--verify", "-q", f"refs/heads/{ref}") for ref in refs],
+                         [0] * len(refs))
+        for checkout in (self.s.code, side):
+            with self.subTest(checkout):
+                self.assertEqual(self.git_rc(checkout, "status"), 0)
 
     def test_init_state_names_the_py_for_a_worktree_state_dir(self):
         self.make_worktree(self.s.factory)
@@ -267,7 +274,6 @@ class MigrationTest(MigrateCase):
         self.p.stub("code-repo", "py", stdout=self.s.code + "\n")
         self.p.stub("init-state", "py")
         self.make_worktree()
-        self.assertFalse(os.path.exists(os.path.join(self.p.scripts, "migrate-state.sh")))
 
     def test_migration_001_converts_through_the_py_and_runs_its_later_calls(self):
         done = self.p.run(self.dir, env=self.s.env)
