@@ -36,3 +36,20 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-288 | Port serve.sh to serve.py with its state-machine model | M7 | M7.1,M7.2,M7.6 | scripts | standard | ENG-264,ENG-266,ENG-268,ENG-287 | | | | draft | | | tickets/ENG-288-port-serve.md |
 | ENG-289 | Port lock.sh to lock.py | M7 | M7.1,M7.2,M7.6 | scripts | high | ENG-264,ENG-266,ENG-268,ENG-269 | | | | draft | | | tickets/ENG-289-port-lock.md |
 | ENG-307 | Add the total state-machine model and model test for drive-loop.sh | M7 | M7.6 | scripts | standard | ENG-264,ENG-266,ENG-267 | | | | draft | | | tickets/ENG-307-drive-loop-model.md |
+| ENG-290 | Port agent-phase.sh to agent-phase.py | M7 | M7.1,M7.2,M7.6 | scripts | standard | ENG-264,ENG-266,ENG-268,ENG-289 | | | | draft | | | tickets/ENG-290-port-agent-phase.md |
+| ENG-291 | Port pass-context to Python | M7 | M7.1,M7.2,M7.6 | scripts | standard | ENG-264,ENG-266,ENG-268 | | | | draft | | | tickets/ENG-291-port-pass-context.md |
+| ENG-292 | Port agent-cap-guard to Python | M7 | M7.1,M7.2,M7.6 | scripts | standard | ENG-264,ENG-266,ENG-268,ENG-271,ENG-291 | | | | draft | | | tickets/ENG-292-port-agent-cap-guard.md |
+| ENG-293 | Port discovery.sh to discovery.py | M7 | M7.1,M7.2,M7.6 | scripts | standard | ENG-264,ENG-266,ENG-268,ENG-269 | | | | draft | | | tickets/ENG-293-port-discovery.md |
+| ENG-294 | Port upgrade-plan.sh to upgrade-plan.py | M7 | M7.1,M7.2,M7.6 | scripts | standard | ENG-264,ENG-266,ENG-268,ENG-269,ENG-272,ENG-289 | | | | draft | | | tickets/ENG-294-port-upgrade-plan.md |
+| ENG-295 | Port init-state.sh to init-state.py | M7 | M7.1,M7.2,M7.6 | scripts | standard | ENG-264,ENG-266,ENG-268,ENG-269 | | | | draft | | | tickets/ENG-295-port-init-state.md |
+| ENG-296 | Port migrate-state.sh to migrate-state.py behind a total state-machine model | M7 | M7.1,M7.2,M7.6 | scripts | high | ENG-264,ENG-266,ENG-268,ENG-269 | | | | draft | | | tickets/ENG-296-port-migrate-state.md |
+| ENG-297 | Port migration-check.sh to migration-check.py and fail new `.sh` migrations | M7 | M7.1,M7.2,M7.5,M7.6 | scripts | standard | ENG-264,ENG-266,ENG-268,ENG-272 | | | | draft | | | tickets/ENG-297-port-migration-check.md |
+| ENG-298 | Port test-parallel.sh to test-parallel.py | M7 | M7.1,M7.2,M7.6 | scripts | standard | ENG-264,ENG-266,ENG-268 | | | | draft | | | tickets/ENG-298-port-test-parallel.md |
+| ENG-299 | Port batch-risk.sh to batch-risk.py | M7 | M7.1,M7.2,M7.6 | scripts | standard | ENG-264,ENG-266,ENG-268 | | | | draft | | | tickets/ENG-299-port-batch-risk.md |
+| ENG-300 | Port simplify-proof.sh to simplify-proof.py | M7 | M7.1,M7.2,M7.6 | scripts | standard | ENG-264,ENG-266,ENG-268,ENG-299 | | | | draft | | | tickets/ENG-300-port-simplify-proof.md |
+| ENG-301 | Port decided.sh to decided.py with a state-machine model | M7 | M7.1,M7.2,M7.6 | scripts | standard | ENG-264,ENG-266,ENG-268 | | | | draft | | | tickets/ENG-301-port-decided.md |
+| ENG-302 | Port fold-knowledge.sh to fold-knowledge.py | M7 | M7.1,M7.2,M7.6 | scripts | standard | ENG-264,ENG-266,ENG-268 | | | | draft | | | tickets/ENG-302-port-fold-knowledge.md |
+| ENG-303 | Port mutation-items to Python | M7 | M7.1,M7.2,M7.6 | scripts | standard | ENG-264,ENG-266,ENG-268,ENG-271,ENG-288 | | | | draft | | | tickets/ENG-303-port-mutation-items.md |
+| ENG-304 | Port pull-main.sh to pull-main.py | M7 | M7.1,M7.2,M7.6 | scripts | standard | ENG-264,ENG-266,ENG-268,ENG-269 | | | | draft | | | tickets/ENG-304-port-pull-main.md |
+| ENG-305 | Port question-bot.sh to question-bot.py, with its model and the systemd unit rewrite | M7 | M7.1,M7.2,M7.6 | scripts | high | ENG-264,ENG-266,ENG-268 | | | | draft | | | tickets/ENG-305-port-question-bot.md |
+| ENG-306 | Port retro-gather to Python | M7 | M7.1,M7.2,M7.6 | scripts | standard | ENG-264,ENG-266,ENG-268,ENG-271 | | | | draft | | | tickets/ENG-306-port-retro-gather.md |
