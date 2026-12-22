@@ -68,7 +68,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q236
+next: Q237
 
 ## Q235: Rebase stale M7 PRs #362 #369 #371 #372-#376 onto main
 kind: handoff
@@ -83,5 +83,17 @@ Seven open M7 PRs are stale against main and cannot merge or pass CI. The factor
 - #372-#376 (ENG-278, 280, 285, 292, 305): just opened; #372 acceptance 5 fails because its branch lacks the merge-message.py port on main. Expect the same on the rest; #372/#373 also conflict with each other.
 What proceeds without it: gates on other tickets (rework, spec) continue.
 Run in a terminal in the code repo: /code-factory:manage engine babysit <PR> for each, or merge origin/main into each branch and push.
+
+### Answer
+
+## Q236: ENG-276 parked until #380 merges; #380 shows no CI checks
+kind: handoff
+blocks: ENG-276 (Port checks-evidence.sh to checks-evidence.py)
+options: A) Done | B) Not now
+recommendation: A: merge #380 (or push an empty commit to trigger CI), then run drive
+thread: 1585068586920059024
+
+ENG-276 (port checks-evidence) is parked as needs_spec: its model pins origin.commit to ENG-275's unmerged branch tip, which a squash merge drops from main, so CI would fail after ENG-275 (#380) merges. Waits on #380 merging; then re-spec pins origin.commit to the main squash commit. #380 also has no CI checks reported on its head (workflow did not trigger); #381 not yet babysat.
+- Other M7 ports stacked on unmerged branches share this origin.commit problem
 
 ### Answer
