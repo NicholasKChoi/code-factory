@@ -370,7 +370,7 @@ agent did its work, workarounds, and cleanup belong in Factory issues or the log
 
 After each wave, and at the end of a `run`, `drive`, `babysit`, or `merge` outside a drive pass (Final summary), commit the state dir
 with a message naming what changed, and push the state branch when `pushState` is true. Never put a PR number in a commit message.
-A `squash` or `merge` auto-merge's commit message is the one `merge-message.sh prepare` writes (Auto-merge).
+A `squash` or `merge` auto-merge's commit message is the one `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.py" prepare` writes (Auto-merge).
 
 If the state commit fails with `Read-only file system` and `$FACTORY_DIR/.git` is a file, the state
 dir is an old-style worktree the sandbox cannot commit to. Do not retry or work around it: log an
@@ -654,7 +654,7 @@ eligible tasks in parallel:
 
    | line | what you do |
    |------|-------------|
-   | `integrated <id> #<n> old-tip <sha> base <b>` | apply the ticket's `On merge` items and retire lessons (On merge); run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.sh" clean "$PROJECT_DIR" <n>`, which removes a merge-body file an interrupted Auto-merge left (a non-zero exit logs an `issue:` line naming the path it printed and changes no reconcile outcome); when the merged diff adds or changes a design doc or an API schema (such as `openapi.json`), delete each PROJECT.md `## Decisions` line it now states. When `<b>` is not `baseBranch` (a middle or top PR of a stack merged into the branch below it) and an open PR is based on its branch, put the stack under Needs you (a handoff item in a drive pass), with no `pr.sh base` and no `rebase.sh` call |
+   | `integrated <id> #<n> old-tip <sha> base <b>` | apply the ticket's `On merge` items and retire lessons (On merge); run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.py" clean "$PROJECT_DIR" <n>`, which removes a merge-body file an interrupted Auto-merge left (a non-zero exit logs an `issue:` line naming the path it printed and changes no reconcile outcome); when the merged diff adds or changes a design doc or an API schema (such as `openapi.json`), delete each PROJECT.md `## Decisions` line it now states. When `<b>` is not `baseBranch` (a middle or top PR of a stack merged into the branch below it) and an open PR is based on its branch, put the stack under Needs you (a handoff item in a drive pass), with no `pr.sh base` and no `rebase.sh` call |
    | `rebase-above #<n> <branch> <old tip> <child>...` | Rebases, caller `reconcile` |
    | `awaiting_merge <id> #<n>`, `archived <id>`, `base <sha> ...` | nothing more |
    | `behind #<n> <branch>` | Rebases, caller `behind`, after the `integrated` and `rebase-above` work |

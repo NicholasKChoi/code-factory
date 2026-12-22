@@ -1,3 +1,4 @@
+import ast
 import glob
 import json
 import os
@@ -5,6 +6,7 @@ import re
 import shlex
 import shutil
 import stat
+import sys
 import subprocess
 import unittest
 
@@ -34,7 +36,7 @@ class MergeMessageCase(ScratchCase):
         self.calls = os.path.join(self.s.root, "gh-calls")
         self.view = os.path.join(self.s.root, "gh-view.json")
         self.reports = os.path.join(self.s.project, "reports")
-        self.script = "scripts/merge-message.sh"
+        self.script = "scripts/merge-message.py"
         os.makedirs(self.reports)
         os.makedirs(os.path.join(self.s.project, "tickets"))
         with open(os.path.join(self.s.project, "PROJECT.md"), "w") as f:
@@ -247,7 +249,7 @@ class PrepareStdinTest(MergeMessageCase):
     def prepare_utf8(self, env=None):
         """Runs prepare and returns its stdout and stderr as bytes, so no locale decodes them."""
         return subprocess.run(
-            ["bash", os.path.join(PLUGIN_ROOT, self.script), "prepare", REPO, "12", self.s.project,
+            [sys.executable, os.path.join(PLUGIN_ROOT, self.script), "prepare", REPO, "12", self.s.project,
              "squash"], cwd=self.s.code, env={**self.s.env, **(env or {})}, capture_output=True,
             timeout=TIMEOUT)
 
@@ -315,6 +317,7 @@ class PrepareFailureTest(MergeMessageCase):
         os.makedirs(scripts)
         self.script = shutil.copy(os.path.join(PLUGIN_ROOT, self.script), scripts)
         shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "mdtable.py"), scripts)
+        shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "plugin.py"), scripts)
         body = os.path.join(self.reports, "pr-12-merge-body-1.md")
         os.symlink("/dev/full", body)
         with open(os.path.join(scripts, "next.py"), "w") as f:
@@ -328,6 +331,7 @@ class PrepareFailureTest(MergeMessageCase):
         os.makedirs(scripts)
         self.script = shutil.copy(os.path.join(PLUGIN_ROOT, self.script), scripts)
         shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "mdtable.py"), scripts)
+        shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "plugin.py"), scripts)
         record = os.path.join(self.s.root, "counter-calls")
         with open(os.path.join(scripts, "next.py"), "w") as f:
             f.write("import json, sys\n"
@@ -397,7 +401,7 @@ class PrepareFailureTest(MergeMessageCase):
         ]
         for name, args in cases:
             with self.subTest(name):
-                done = self.s.run("scripts/merge-message.sh", *args)
+                done = self.s.run("scripts/merge-message.py", *args)
                 self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
                 self.assertIn("usage:", done.stderr)
                 self.assertEqual(done.stdout, "")
@@ -411,7 +415,7 @@ class CleanTest(MergeMessageCase):
             open(os.path.join(self.reports, name), "w").close()
 
     def clean(self):
-        return self.s.run("scripts/merge-message.sh", "clean", self.s.project, "12")
+        return self.s.run("scripts/merge-message.py", "clean", self.s.project, "12")
 
     def test_clean_removes_only_this_prs_merge_bodies(self):
         kept = ["pr-12-stale-body-4.md", "pr-123-merge-body-1.md", "pr-1-merge-body-2.md"]
@@ -434,8 +438,8 @@ class CleanTest(MergeMessageCase):
 
 class HeaderTest(unittest.TestCase):
     def test_header_lists_subcommands_lines_and_exit_codes(self):
-        header = open(os.path.join(PLUGIN_ROOT, "scripts", "merge-message.sh")).read()
-        header = header.split("set -uo")[0]
+        with open(os.path.join(PLUGIN_ROOT, "scripts", "merge-message.py")) as f:
+            header = ast.get_docstring(ast.parse(f.read()))
         for text in ("prepare <host/owner/repo> <pr> <project-dir> <squash|merge|rebase> [trailer]",
                      "clean <project-dir> <pr>", "subject: <", "body-file: <",
                      "`#<pr>: <step> failed: <detail>`", "whole word, case-insensitively",
@@ -446,7 +450,7 @@ class HeaderTest(unittest.TestCase):
 class MergeMessageAllowTest(ScratchCase):
     def test_plain_allow_adds_the_merge_message_rule(self):
         settings = os.path.join(self.s.code, ".claude", "settings.local.json")
-        rule = "Bash(bash %s/scripts/merge-message.sh *)" % os.path.realpath(PLUGIN_ROOT)
+        rule = "Bash(python3 %s/scripts/merge-message.py *)" % os.path.realpath(PLUGIN_ROOT)
         out = self.s.run("scripts/allow.py", self.s.code, check=True).stdout
         self.assertIn(rule, out)
         self.assertIn(rule, json.load(open(settings))["permissions"]["allow"])

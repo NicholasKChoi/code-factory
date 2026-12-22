@@ -54,7 +54,7 @@ fires whatever `requireChecks` is, since `allow.py` is idempotent and re-running
 What each missing rule costs, one entry per line:
 - `merge.sh`: every auto-merge in a drive pass is denied, and so is the base merge that gives a checks-failed PR a new head.
 - `checks-evidence.sh`: the auto-merge's checks-evidence call and babysit's drive-pass CI wait are denied.
-- `merge-message.sh`: the auto-merge's preparation call is denied.
+- `merge-message.py`: the auto-merge's preparation call is denied.
 - `next.py`, `fold-knowledge.sh`, `discovery.sh`, or `question-bot.sh start`: the drive pass's call to that script is denied.
 - `decided.py`: the research agent's call is denied and its board items carry no `Decided so far` lines.
 - `simplify-proof.sh`: the batch gate's proof-check call is denied.
