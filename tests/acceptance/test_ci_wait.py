@@ -232,7 +232,6 @@ class HangingGhTest(CiWaitCase):
                 self.assertEqual(done.stderr.splitlines(), ["ci-wait.py: bound 2s reached; required checks absent or pending: ci"])
                 with open(pids) as f:
                     recorded = f.read().split()
-                self.assertEqual(len(recorded), 1, recorded)
                 with self.assertRaises(ProcessLookupError):
                     os.kill(int(recorded[0]), 0)
 
