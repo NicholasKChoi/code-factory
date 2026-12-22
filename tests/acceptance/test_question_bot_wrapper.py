@@ -136,7 +136,9 @@ class WrapperLoop(WrapperCase):
             out, err = starter.communicate(timeout=30)
         except subprocess.TimeoutExpired:
             starter.kill()
-            starter.communicate()
+            starter.wait()
+            starter.stdout.close()
+            starter.stderr.close()
             self.fail("start did not return while the wrapper ran")
         finally:
             if os.path.exists(os.path.join(self.state, "bot.pid")):
