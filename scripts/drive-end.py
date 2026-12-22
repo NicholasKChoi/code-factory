@@ -6,7 +6,9 @@ Usage: drive-end.py classify <drive log> [<QUESTIONS.md>]
 
 `classify` prints these `key: value` lines, one per key, in this order:
   end      ended | interrupted | running
-  class    stop | pause | wait | drained | nochange | cap | yield | none
+  class    stop | pause | wait | drained | nochange | cap | yield | none; yield is a stop for a
+           waiting interactive session or a `plugin-updated:` line (a script the loop calls was gone,
+           and its drive request restarts it on the updated plugin)
   reason   the stop or pause line's text after "HH:MM ", or the pick's reason for wait and drained;
            `-` for nochange, none, or an empty reason
   passes   count of `HH:MM pass <N>: ` lines (`not run` and `hit the usage limit` lines excluded)
@@ -16,7 +18,8 @@ Usage: drive-end.py classify <drive log> [<QUESTIONS.md>]
            neither); `-` when none, when the log has no mark or `board: none`, or when the mark's
            board cannot be read. The board is <QUESTIONS.md> when given, else the mark's path.
   notify   yes | no: whether the owner is needed (ended with stop or cap, or with wait, drained,
-           nochange, or none while `new` is not `-`; interrupted; running with class `pause`)
+           nochange, or none while `new` is not `-`; interrupted; running with class `pause`); never
+           for an ended yield, a plugin update included
   pauses   count of `paused until` lines (a usage-limit or usage-cap pause)
 
 `end` is `ended` when a line is `HH:MM ended`; else `interrupted` when no live manager lock of the
@@ -64,6 +67,7 @@ LOCK_TIMEOUT = 30  # seconds; lock.sh waits on a mutex that a stuck holder can k
 STAMP = r"\d\d:\d\d "
 ENDED = re.compile(rf"^{STAMP}ended$")
 YIELD = re.compile(rf"^{STAMP}(stopped before pass \d+: an interactive session.*)$")
+UPDATED = re.compile(rf"^{STAMP}(plugin-updated: .*)$")
 CAP = re.compile(rf"^{STAMP}(stopped at the \d+-pass cap.*)$")
 STOP = re.compile(rf"^{STAMP}(stopped\b.*)$")
 NOT_RUN = re.compile(rf"^{STAMP}pass \d+ not run: next\.(?:sh|py) pick (wait|drained) \((.*)\)$")
@@ -153,9 +157,9 @@ def last_match(pattern, lines):
 
 def classify(lines, end):
     """Returns the class and its reason from the log's lines."""
-    for pattern in (YIELD, CAP, STOP):
+    for pattern in (YIELD, UPDATED, CAP, STOP):
         if m := last_match(pattern, lines):
-            return {YIELD: "yield", CAP: "cap", STOP: "stop"}[pattern], m.group(1)
+            return {YIELD: "yield", UPDATED: "yield", CAP: "cap", STOP: "stop"}[pattern], m.group(1)
     if m := last_match(NOT_RUN, lines):
         return m.group(1), m.group(2)
     others = [line for line in lines if not PASS.match(line)]

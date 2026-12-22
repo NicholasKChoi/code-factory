@@ -48,6 +48,9 @@ PASS_YES = "10:01 pass 1: ok changed=yes total=0.1 s"
 STOPPED = "10:09 stopped: pass failed (error); answers are still waiting"
 CAP = "10:09 stopped at the 20-pass cap"
 YIELD = "10:09 stopped before pass 3: an interactive session is waiting for the manager lock"
+# The line drive-loop.sh writes when a script it calls is gone (test_drive_loop.py PluginUpdateTest).
+UPDATED = ("10:09 plugin-updated: next.sh is missing from /plugin/scripts; the loop ends and starts again "
+           "from its drive request")
 WAIT = "10:09 pass 2 not run: next.sh pick wait (every ticket waits on an answer)"
 DRAINED = "10:09 pass 2 not run: next.sh pick drained (nothing low risk left)"
 PAUSE = "10:05 pass 1 hit the usage limit; paused until 12:30"
@@ -158,6 +161,7 @@ class ClassifyTest(DriveEndCase):
             ("cap is not stop", [PASS_YES, CAP, *ENDED], "cap", CAP[6:]),
             ("yield is not stop", [YIELD, *ENDED], "yield", YIELD[6:]),
             ("yield beats cap", [CAP, YIELD, *ENDED], "yield", YIELD[6:]),
+            ("plugin update is a yield", [PASS_YES, UPDATED, *ENDED], "yield", UPDATED[6:]),
             ("wait", [WAIT, *ENDED], "wait", "every ticket waits on an answer"),
             ("drained", [DRAINED, *ENDED], "drained", "nothing low risk left"),
             ("nochange", [PASS_NO, *ENDED], "nochange", "-"),
@@ -347,6 +351,7 @@ class NotifyTest(DriveEndCase):
     def test_notify_table(self):
         rows = [
             ("stop", [STOPPED], "ended"), ("cap", [CAP], "ended"), ("yield", [YIELD], "ended"),
+            ("yield", [UPDATED], "ended"),
             ("wait", [WAIT], "ended"), ("drained", [DRAINED], "ended"), ("nochange", [PASS_NO], "ended"),
             ("none", [PASS_YES], "ended"),
         ]
@@ -490,7 +495,8 @@ class FooterTest(DriveEndCase):
                 shutil.rmtree(fac)
 
     def test_other_classes_and_a_running_log_are_not_stopped(self):
-        rows = [("yield", [YIELD, *ENDED], 0), ("wait", [WAIT, *ENDED], 0), ("drained", [DRAINED, *ENDED], 0),
+        rows = [("yield", [YIELD, *ENDED], 0), ("plugin-updated", [PASS_YES, UPDATED, *ENDED], 0),
+                ("wait", [WAIT, *ENDED], 0), ("drained", [DRAINED, *ENDED], 0),
                 ("nochange", [PASS_NO, *ENDED], 0), ("none", [PASS_YES, *ENDED], 0),
                 ("pause", [PASS_YES, PAUSE], 0), ("running", [PASS_YES], 0), ("running stop", [STOPPED], 0)]
         for name, lines, age in rows:

@@ -22,8 +22,8 @@ A later sweep takes such a file again once no process holds its pid, or once the
 the pid has a different start time than the name records.
 After each project's request, the same sweep reads the project's drive logs (reports/drive-*.md)
 with scripts/drive-end.py and posts one channel message mentioning the owner when a drive stopped
-(other than to yield to an interactive session), paused, was interrupted, or ended with new items on
-the board. Logs last written before the bot started are recorded without a post, and so is a
+(other than to yield to an interactive session, or to restart on a plugin update, which it does from
+its drive request), paused, was interrupted, or ended with new items on the board. Logs last written before the bot started are recorded without a post, and so is a
 log that reads running while a newer drive log follows it. Each log's last
 seen state is kept in drive-notices.json beside the thread state.
 scripts/question-bot.sh runs it in the background.
