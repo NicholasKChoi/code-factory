@@ -55,7 +55,7 @@ What each missing rule costs, one entry per line:
 - `merge.py`: every auto-merge in a drive pass is denied, and so is the base merge that gives a checks-failed PR a new head.
 - `checks-evidence.py`: the auto-merge's checks-evidence call and babysit's drive-pass CI wait are denied.
 - `merge-message.py`: the auto-merge's preparation call is denied.
-- `next.py`, `fold-knowledge.sh`, `discovery.sh`, or `question-bot.sh start`: the drive pass's call to that script is denied.
+- `next.py`, `fold-knowledge.sh`, `discovery.py`, or `question-bot.sh start`: the drive pass's call to that script is denied.
 - `decided.py`: the research agent's call is denied and its board items carry no `Decided so far` lines.
 - `simplify-proof.py`: the batch gate's proof-check call is denied.
 - `gate.py`: every batch gate call is denied, so the pass stops each gate with an `issue:` line and opens no PR.

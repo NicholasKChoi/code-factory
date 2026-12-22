@@ -288,5 +288,11 @@ class DiscoveryModel(ModelCase):
     def input_uncovered_no_repo_md(self): return self.without_repo_md("uncovered")
 
 
+class ModelOriginTest(unittest.TestCase):
+    def test_the_live_sh_is_gone_and_the_py_exists(self):
+        self.assertFalse(os.path.exists(os.path.join(SCRIPTS, "discovery.sh")))
+        self.assertTrue(os.path.isfile(os.path.join(SCRIPTS, "discovery.py")))
+
+
 if __name__ == "__main__":
     unittest.main()

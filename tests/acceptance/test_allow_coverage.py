@@ -151,8 +151,8 @@ class AllowCoverageTest(ScratchCase):
             "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/next.py\n"
             "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/next.py $P\n"
             "bash ${CLAUDE_PLUGIN_ROOT}/scripts/fold-knowledge.sh\n"
-            "bash ${CLAUDE_PLUGIN_ROOT}/scripts/discovery.sh due\n"
-            "bash ${CLAUDE_PLUGIN_ROOT}/scripts/discovery.sh record x\n"
+            "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/discovery.py due\n"
+            "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/discovery.py record x\n"
             "bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start x\n"
             'bash "${CLAUDE_PLUGIN_ROOT}/scripts/pull-main.sh" "$FACTORY_DIR" main')
         self.assertEqual(len(calls), 7)
