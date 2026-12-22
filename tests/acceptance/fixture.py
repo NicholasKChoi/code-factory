@@ -167,7 +167,7 @@ class Scratch:
         self.git("push", "-q", "-u", "origin", "main")
 
     def _make_state(self):
-        self.run("scripts/init-state.sh", self.factory, check=True)
+        self.run("scripts/init-state.py", self.factory, check=True)
         with open(os.path.join(PLUGIN_ROOT, "templates", "REPO.md")) as f:
             repo_md = f.read()
         repo_md = re.sub(r"(?m)^baseBranch:.*$", "baseBranch: main", repo_md)

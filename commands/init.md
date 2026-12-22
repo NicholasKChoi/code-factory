@@ -19,15 +19,15 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/locate.sh"
 Then call, with that path written in:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/init-state.sh" "$FACTORY_DIR"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/init-state.py" "$FACTORY_DIR"
 ```
 
 The default state dir is `<repo>/.claude/code-factory`, inside the repo so sandboxed sessions can write and
-commit to it; `init-state.sh` adds it to `.git/info/exclude`. It is a standalone clone of the
+commit to it; `init-state.py` adds it to `.git/info/exclude`. It is a standalone clone of the
 `code-factory-state` branch with the code repo's origin, not a worktree: a worktree's gitdir lives in
 the code repo's `.git/worktrees/`, which a sandbox may mount read-only.
 
-If `init-state.sh` printed `worktree:`, or `REPO.md` exists and
+If `init-state.py` printed `worktree:`, or `REPO.md` exists and
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/state-version.py" "$FACTORY_DIR"` exits 1, the state is from an
 older version: run `/code-factory:upgrade` instead of re-deriving anything, then go on here only if
 the user wants REPO.md re-derived.

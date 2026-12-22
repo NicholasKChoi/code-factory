@@ -12,7 +12,7 @@ class InitStateTest(ScratchCase):
     with_state = False
 
     def init(self, check=True):
-        return self.s.run("scripts/init-state.sh", self.s.factory, check=check)
+        return self.s.run("scripts/init-state.py", self.s.factory, check=check)
 
     def test_new_state_dir(self):
         out = self.init().stdout
@@ -58,6 +58,18 @@ class InitStateTest(ScratchCase):
             self.s.git("remote", "get-url", "origin"),
         )
         self.assertEqual(self.s.git("remote", "get-url", "origin"), self.s.origin)
+
+    def test_failed_clone_ends_with_gits_exit_status_and_no_cloned_line(self):
+        self.s.git("branch", STATE_BRANCH)
+        real = shutil.which("git", path=self.s.env["PATH"])
+        stub = os.path.join(self.s.root, "bin", "git")
+        with open(stub, "w") as f:
+            f.write(f'#!/bin/bash\nif [ "$1" = clone ]; then echo "fatal: stub" >&2; exit 7; fi\nexec {real} "$@"\n')
+        os.chmod(stub, 0o755)
+        done = self.init(check=False)
+        self.assertEqual(done.returncode, 7, done.stderr)
+        self.assertNotIn("cloned:", done.stdout)
+        self.assertFalse(os.path.exists(self.s.factory))
 
     def test_state_dir_that_is_a_worktree(self):
         self.s.git("worktree", "add", "-q", "-b", STATE_BRANCH, self.s.factory, "main")
