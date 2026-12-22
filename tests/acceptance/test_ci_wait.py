@@ -261,13 +261,14 @@ class HangingGhTest(CiWaitCase):
                                  "--factory", self.s.factory, "--bound", "2"],
                                 cwd=self.s.code, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                 start_new_session=True)
-        self.addCleanup(proc.wait)
+        self.addCleanup(proc.wait, timeout=5)
         self.addCleanup(kill_quietly, os.killpg, proc.pid)
         while not os.path.exists(pids) and time.monotonic() - start < 2:
             time.sleep(0.05)
         with open(pids) as f:
             gh_pid = int(f.read().split()[0])
         self.addCleanup(kill_quietly, os.kill, gh_pid)
+        time.sleep(0.5)
         self.assertTrue(alive(gh_pid))
         os.killpg(proc.pid, signal.SIGTERM)
         while alive(gh_pid) and time.monotonic() - start < 4:
