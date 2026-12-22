@@ -180,7 +180,7 @@ The owner installs the allow rules; init asks two things, then prints the comman
      for each script, and a `bash` rule while its `.sh` exists) and the state dir's files.
    - `--with-run`: `run.sh` and `serve.sh start`, which run any command string. It removes most
      prompts (toolchain and dev-server calls) but is broad; ask, never recommend it unasked.
-   - `--with-prs`: `pr.sh`, which the tech-lead gate needs to open draft PRs and set their bodies, `push.sh`,
+   - `--with-prs`: `pr.sh`, which the tech-lead gate needs to open draft PRs and set their bodies, `push.py`,
      which pushes branches (it passes any argument to `git push`, force-push included), and `rebase.sh`,
      which rebases and force-pushes the open PRs of a stack and a standalone or milestone PR that
      fell behind the base. Recommend it.

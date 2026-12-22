@@ -28,7 +28,7 @@ answered, and otherwise `debug <item>` for the first `(debug)` item.
    - **CONFIRMED**: launch `code-factory:ticket` (Type Bug, Milestone `none`, Source the RCA path),
      then file its report's `## Proposed docs item` as `pipelines/standalone.md` `## ticket` says
      and add the standalone row (`graph.py add ... milestone=none criteria=none status=draft`).
-     Before the spec-gate launch, delete the diagnostic branch (`bash ${CLAUDE_PLUGIN_ROOT}/scripts/push.sh <debug/<id> task checkout path> --delete debug/<id>`, then
+     Before the spec-gate launch, delete the diagnostic branch (`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/push.py" <debug/<id> task checkout path> --delete debug/<id>`, then
      `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" debug/<id>`, which removes
      its task checkout and with it the local branch; its preview goes with it) and write the ticket
      path into the RCA's `Ticket` line. A failed remove is deferred cleanup (manage.md Checkouts).

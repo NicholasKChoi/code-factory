@@ -144,8 +144,8 @@ When the permission check denies `merge.py` (`qualify`, `open`, `run`, or `decli
 `checks-evidence.sh`, stop merging (for babysit's call, end babysitting for the pass, Mode
 `babysit`), log an `issue:`, and put under Needs you (a handoff item in a drive pass) the handoff
 Plugin script calls, Denied call, gives for the denied script. Name the PRs that qualified. When the
-tech-lead, rebase, babysitter, or debugger agent reports `pr.sh` or `push.sh` denied, the debug
-pipeline's own `push.sh` call is denied, or your own `rebases.py` call (Rebases) is denied, do the
+tech-lead, rebase, babysitter, or debugger agent reports `pr.sh` or `push.py` denied, the debug
+pipeline's own `push.py` call is denied, or your own `rebases.py` call (Rebases) is denied, do the
 same for that script.
 
 ### Rebases

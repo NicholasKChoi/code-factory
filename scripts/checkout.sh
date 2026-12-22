@@ -291,7 +291,7 @@ check_fetch_limit() {
   fetch_limit=$v
 }
 
-# The https:// form of an scp-style or ssh:// GitHub-style URL (same rule as push.sh).
+# The https:// form of an scp-style or ssh:// GitHub-style URL (same rule as push.py).
 https_form() {
   local url=$1 host path
   if [[ $url =~ ^git@([^:/]+):([^/][^:]*)$ ]] || [[ $url =~ ^ssh://git@([^:/]+)(:[0-9]+)?/(.+)$ ]]; then

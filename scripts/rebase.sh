@@ -49,7 +49,7 @@
 #      verify: the new parent tip is an ancestor of HEAD, and the commits above it are the child's own
 #        commits (old parent tip..origin/<child>), matched by author, author date, and message, in
 #        order, less only those patch-identical to a commit in origin/<child>..<new parent tip>;
-#      push: `push.sh <scratch> --force-with-lease=<child>:<origin/<child> from step 1>
+#      push: `push.py <scratch> --force-with-lease=<child>:<origin/<child> from step 1>
 #        HEAD:refs/heads/<child>`, so a child that moved on origin after step 1 is rejected.
 #      The pushed tip is the next child's new parent tip; the child's step-1 origin tip is the next
 #      child's old parent tip.
@@ -438,8 +438,8 @@ for i in "${!children[@]}"; do
   why=$(verify "$new" "${olds[i]}" "${tips[i]}" 2>&1) ||
     stop failed 1 "$i" "verify: $(first_line "${why:-exited non-zero}")"
   head=$(rev HEAD) || stop failed 1 "$i" "no HEAD after the rebase"
-  out=$(bash "$here/push.sh" "$dir" "--force-with-lease=$c:${tips[i]}" "HEAD:refs/heads/$c" 2>&1) ||
-    stop failed 1 "$i" "push: $(push_error "${out:-push.sh exited non-zero}")"
+  out=$(python3 "$here/push.py" "$dir" "--force-with-lease=$c:${tips[i]}" "HEAD:refs/heads/$c" 2>&1) ||
+    stop failed 1 "$i" "push: $(push_error "${out:-push.py exited non-zero}")"
   echo "pushed $c $head from ${tips[i]}"
   [[ -z $caller ]] || record_head "$c" "$head" || echo "rebase.sh: head of $c not recorded: python3 failed" >&2
   new=$head
