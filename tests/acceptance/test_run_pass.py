@@ -1693,8 +1693,10 @@ class BatchGateTest(FakePluginCase):
                                 ("ENG-2", 5, r"^h1 ENG-2 error - - 5 #301: autoMerge\.requiredChecks "),
                                 ("ENG-3", 8, r"^h1 ENG-3 ci babysitter - 8 #301$")):
             with self.case([rid], code):
-                script = self.fake_plugin("ci-wait.sh", '#!/usr/bin/env bash\n'
-                                          f'printf "%s\\n" "$@" > "$STUB_DIR/ci-wait-args"\nexit {code}\n')
+                script = self.fake_plugin("ci-wait.py", 'import os, sys\n'
+                                          'with open(os.path.join(os.environ["STUB_DIR"], "ci-wait-args"), "w") as f:\n'
+                                          '    f.write("".join(a + "\\n" for a in sys.argv[1:]))\n'
+                                          f'sys.exit({code})\n')
                 self.make_tested(rid)
                 self.pass_suite()
                 self.opened_reply(rid)

@@ -1,4 +1,4 @@
-"""`ci-wait.sh` waits on a PR's checks, and with autoMerge.requiredChecks set, on each required name."""
+"""`ci-wait.py` waits on a PR's checks, and with autoMerge.requiredChecks set, on each required name."""
 import json
 import os
 import shutil
@@ -84,7 +84,7 @@ class CiWaitCase(ScratchCase):
         return [c for c in self.calls() if "--json" in c]
 
     def wait(self, *args):
-        return self.s.run("scripts/ci-wait.sh", *args, env={"GH_STUB_DIR": self.stub_dir})
+        return self.s.run("scripts/ci-wait.py", *args, env={"GH_STUB_DIR": self.stub_dir})
 
     def bounded(self, bound="2"):
         return self.wait(REPO, "12", "1", "--factory", self.s.factory, "--bound", bound)
@@ -155,18 +155,28 @@ class RequiredNamesTest(CiWaitCase):
         self.assertEqual(self.calls(), [])
 
 
+STUB_REQUIRED_SH = """#!/usr/bin/env bash
+printf "['%s']\\n" "$1" >> "$(dirname "$0")/args"
+(( STUB_CODE == 0 )) || exit "$STUB_CODE"
+echo ci
+"""
+
+
 class RequiredChecksCallTest(CiWaitCase):
-    def scripts_dir(self):
-        """A scripts dir holding ci-wait.sh and a stub required-checks.py."""
+    def scripts_dir(self, stub="py"):
+        """A scripts dir holding ci-wait.py, plugin.py, and a stub required-checks of the given extension
+        (None: no required-checks at all)."""
         d = os.path.join(self.s.root, "scripts-copy")
         os.makedirs(d)
-        shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "ci-wait.sh"), d)
-        with open(os.path.join(d, "required-checks.py"), "w") as f:
-            f.write(STUB_REQUIRED)
+        for name in ("ci-wait.py", "plugin.py"):
+            shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), d)
+        if stub:
+            with open(os.path.join(d, f"required-checks.{stub}"), "w") as f:
+                f.write(STUB_REQUIRED if stub == "py" else STUB_REQUIRED_SH)
         return d
 
     def run_copy(self, d, code):
-        return self.s.run(os.path.join(d, "ci-wait.sh"), REPO, "12", "1", "--factory", self.s.factory,
+        return self.s.run(os.path.join(d, "ci-wait.py"), REPO, "12", "1", "--factory", self.s.factory,
                           "--bound", "2", env={"GH_STUB_DIR": self.stub_dir, "STUB_CODE": str(code)})
 
     def stub_calls(self, d):
@@ -176,21 +186,62 @@ class RequiredChecksCallTest(CiWaitCase):
         with open(path) as f:
             return f.read().splitlines()
 
-    def test_the_names_come_from_one_call_of_the_py_with_the_factory_dir(self):
-        d = self.scripts_dir()
-        self.gh(json=[check("vercel", "pass")])
-        done = self.run_copy(d, 0)
-        self.assertEqual(done.returncode, 124, done.stderr)
-        self.assertIn("required checks absent or pending: ci", done.stderr)
-        self.assertEqual(self.stub_calls(d), [repr([self.s.factory])])
+    def test_the_names_come_from_one_call_of_required_checks_with_the_factory_dir(self):
+        for stub in ("py", "sh"):
+            with self.subTest(stub=stub):
+                d = self.scripts_dir(stub)
+                self.gh(json=[check("vercel", "pass")])
+                done = self.run_copy(d, 0)
+                self.assertEqual(done.returncode, 124, done.stderr)
+                self.assertIn("required checks absent or pending: ci", done.stderr)
+                self.assertEqual(self.stub_calls(d), [repr([self.s.factory])])
+                shutil.rmtree(d)
 
-    def test_exit_5_of_the_py_exits_5_before_any_gh_call(self):
-        d = self.scripts_dir()
+    def test_exit_5_of_required_checks_exits_5_before_any_gh_call(self):
+        for stub in ("py", "sh"):
+            with self.subTest(stub=stub):
+                d = self.scripts_dir(stub)
+                self.gh(json=[check("ci", "pass")])
+                done = self.run_copy(d, CONFIG)
+                self.assertEqual(done.returncode, CONFIG, done.stderr)
+                self.assertEqual(self.stub_calls(d), [repr([self.s.factory])])
+                self.assertEqual(self.calls(), [])
+                shutil.rmtree(d)
+
+    def test_no_required_checks_script_exits_5_before_any_gh_call(self):
+        d = self.scripts_dir(None)
         self.gh(json=[check("ci", "pass")])
-        done = self.run_copy(d, CONFIG)
+        done = self.run_copy(d, 0)
         self.assertEqual(done.returncode, CONFIG, done.stderr)
-        self.assertEqual(self.stub_calls(d), [repr([self.s.factory])])
         self.assertEqual(self.calls(), [])
+
+
+class HangingGhTest(CiWaitCase):
+    def test_bound_ends_a_hung_gh_and_leaves_no_child(self):
+        self.required("[ci]")
+        for phase in ("watch", "json"):
+            with self.subTest(phase=phase):
+                self.gh(hang=phase, json=[check("ci", "pass")])
+                pids = os.path.join(self.stub_dir, "pids")
+                if os.path.exists(pids):
+                    os.remove(pids)
+                start = time.monotonic()
+                done = self.bounded("2")
+                self.assertEqual(done.returncode, 124, done.stderr)
+                self.assertLess(time.monotonic() - start, 4.5)
+                self.assertEqual(done.stderr.splitlines(), ["ci-wait.py: bound 2s reached; required checks absent or pending: ci"])
+                with open(pids) as f:
+                    recorded = f.read().split()
+                self.assertEqual(len(recorded), 1, recorded)
+                with self.assertRaises(ProcessLookupError):
+                    os.kill(int(recorded[0]), 0)
+
+    def test_bound_with_no_required_names_says_checks_still_pending(self):
+        self.required("[]")
+        self.gh(hang="watch")
+        done = self.bounded("2")
+        self.assertEqual(done.returncode, 124, done.stderr)
+        self.assertEqual(done.stderr.splitlines(), ["ci-wait.py: bound 2s reached; checks still pending"])
 
 
 class EmptyListTest(CiWaitCase):
@@ -241,7 +292,7 @@ class UsageTest(CiWaitCase):
                 self.gh(watch=0)
                 done = self.wait(*args)
                 self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
-                self.assertIn("usage: ci-wait.sh", done.stderr)
+                self.assertIn("usage: ci-wait.py", done.stderr)
                 self.assertEqual(self.calls(), [])
 
 

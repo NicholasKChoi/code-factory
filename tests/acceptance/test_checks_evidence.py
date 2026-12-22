@@ -4,6 +4,7 @@ import re
 import shlex
 import shutil
 import stat
+import tempfile
 import time
 import unittest
 
@@ -258,10 +259,10 @@ print("ci")
 
 class RequiredChecksCallTest(ChecksEvidenceCase):
     def scripts_dir(self):
-        """A scripts dir holding both scripts and a stub required-checks.py."""
+        """A scripts dir holding both scripts, plugin.py, and a stub required-checks.py."""
         d = os.path.join(self.s.root, "scripts-copy")
         os.makedirs(d)
-        for name in ("checks-evidence.sh", "ci-wait.sh"):
+        for name in ("checks-evidence.sh", "ci-wait.py", "plugin.py"):
             shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), d)
         with open(os.path.join(d, "required-checks.py"), "w") as f:
             f.write(STUB_REQUIRED)
@@ -285,7 +286,7 @@ class RequiredChecksCallTest(ChecksEvidenceCase):
         self.assertEqual(done.returncode, 124, done.stdout + done.stderr)
         self.assertIn("required checks absent or pending after 2s: ci)", done.stdout)
         calls = self.stub_calls(d)
-        # checks-evidence.sh reads the names once and its copy of ci-wait.sh reads them once more.
+        # checks-evidence.sh reads the names once and its copy of ci-wait.py reads them once more.
         self.assertEqual(calls, [repr([self.s.factory])] * 2)
 
     def test_exit_5_of_the_py_exits_5_before_any_gh_call(self):
@@ -297,6 +298,32 @@ class RequiredChecksCallTest(ChecksEvidenceCase):
         self.assertIn("REPO.md", done.stdout)
         self.assertEqual(self.stub_calls(d), [repr([self.s.factory])])
         self.assertEqual(self.gh_calls(), [])
+
+
+class StubbedCiWaitTest(ChecksEvidenceCase):
+    def run_with_stub(self, body):
+        """checks-evidence.sh in a scripts dir whose ci-wait.py is a stub running `body`."""
+        d = tempfile.mkdtemp(dir=self.s.root)
+        for name in ("checks-evidence.sh", "required-checks.py"):
+            shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), d)
+        with open(os.path.join(d, "ci-wait.py"), "w") as f:
+            f.write("import sys\n" + body)
+        self.stub_gh(head=A, checks=0)
+        return self.s.run(os.path.join(d, "checks-evidence.sh"), REPO, "12", A, self.s.project, "2")
+
+    def test_the_py_runs_and_both_names_of_its_bound_line_name_the_absent_checks(self):
+        for name in ("ci-wait.sh", "ci-wait.py"):
+            with self.subTest(name):
+                done = self.run_with_stub(
+                    f'print("{name}: bound 2s reached; required checks absent or pending: ci, e2e", file=sys.stderr)\n'
+                    "sys.exit(124)\n")
+                self.assertEqual(done.returncode, 124, done.stdout + done.stderr)
+                self.assertEqual(done.stdout, f"#12: not qualified at {A} (required checks absent or pending after 2s: ci, e2e)\n")
+
+    def test_a_failing_stub_is_named_by_its_py_name(self):
+        done = self.run_with_stub("sys.exit(7)\n")
+        self.assertEqual(done.returncode, 7, done.stdout + done.stderr)
+        self.assertEqual(done.stdout, f"#12: not qualified at {A} (ci-wait.py exited 7)\n")
 
 
 class ChecksEvidenceUsageTest(ChecksEvidenceCase):

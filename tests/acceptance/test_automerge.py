@@ -194,7 +194,7 @@ class QualifyClassTest(AutomergeCase):
             ("stale-body over stack", {"rows": BLOCKED}, {}, True, "stale-body"),
             ("stack over no-head", {"rows": BLOCKED, "head": None}, {}, False, "stack"),
             ("no-head over checks-pending", {"head": None}, {"checks": "124:#12: pending"}, False, "no-head"),
-            ("no-head over checks-failed", {"head": None}, {"checks": "1:#12: ci-wait.sh exited 1"}, False,
+            ("no-head over checks-failed", {"head": None}, {"checks": "1:#12: ci-wait.py exited 1"}, False,
              "no-head"),
             ("no current head over checks-failed", {}, {"checks": "1:#12: no current head (gh failed)"}, False,
              "no-head"),
@@ -304,7 +304,7 @@ class QualifyPinTest(AutomergeCase):
     def test_pin_source_per_caller_and_the_no_head_cases(self):
         no_qualified = "0:#12: checks passed"
         no_current = "1:#12: no current head (gh pr view failed)"
-        failed = f"1:#12: not qualified at {OTHER} (ci-wait.sh exited 1)"
+        failed = f"1:#12: not qualified at {OTHER} (ci-wait.py exited 1)"
         # caller, requireChecks, checks, recorded head, outcome: a pin or a class
         rows = [
             ("open-pr", "true", PASS, HEAD, OTHER),
@@ -338,7 +338,7 @@ class QualifyPinTest(AutomergeCase):
         rows = [
             ("batch", "124:" + not_qualified, HEAD, "checks-pending"),
             ("batch", "5:#12: checks not judged", HEAD, "checks-failed"),
-            ("babysit", "42:#12: ci-wait.sh exited 42", HEAD, "checks-failed"),
+            ("babysit", "42:#12: ci-wait.py exited 42", HEAD, "checks-failed"),
             ("open-pr", "124:" + not_qualified, HEAD, "checks-pending"),
             ("open-pr", "124:" + not_qualified, None, "checks-pending"),
         ]
@@ -352,7 +352,7 @@ class QualifyPinTest(AutomergeCase):
 
 class QualifyDeclineTest(AutomergeCase):
     def test_repeat_rule_holds_back_a_logged_line_by_class_and_recorded_head(self):
-        failed = "7:#12: not qualified (ci-wait.sh exited 7)"
+        failed = "7:#12: not qualified (ci-wait.py exited 7)"
         pending = "124:#12: pending"
         no_current = "1:#12: no current head (gh pr view failed)"
         # step, recorded head, graph rows, qualify kwargs, prints

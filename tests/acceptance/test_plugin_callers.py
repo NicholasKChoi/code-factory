@@ -205,7 +205,7 @@ class CallerTest(PluginCopyCase):
              'd = m.Pass(P); d.cfg = {"babysit": True, "host": "github.com", "repo": "o/r"}\n'
              'd.ci_wait("ENG-1", "5")\nresult = d.handoff',
              {"lock": ("", 0), "ci-wait": ("", 5)}, [["github.com/o/r", "5", "--factory", F]],
-             [["ENG-1", "error", "-", "-", "5", "#5: autoMerge.requiredChecks unreadable (ci-wait.sh)"]]),
+             [["ENG-1", "error", "-", "-", "5", "#5: autoMerge.requiredChecks unreadable (ci-wait.py)"]]),
             ("run-pass.py", "batch-risk",
              'rows = {"ENG-1": {"status": "tested", "pr": "", "deps": [], "branch": "br", "risk": "low"}}\n'
              'result = m.Pass(P).fast_path(rows)',
