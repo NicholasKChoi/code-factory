@@ -59,7 +59,12 @@ Needs you, start no launch of that line's routing, and route no further line thi
 
 ## Mode: `drive`
 
-Repeat drive passes without returning until a terminal condition. If `babysit` is true, start babysitting (below) for each batch that opens or updates PRs (for a stack whose update push runs Rebases, through its `babysit` action), without blocking on it, except in a pass run with `CODE_FACTORY_DRIVE_PASS=1` (each `drive-loop.sh` pass), where the CI wait runs in the foreground (Mode `babysit`); an interactive or single-session `drive`, and a `drive once` typed in an interactive session, do not set it and wait in the background. `drive once` runs a single pass and returns; `drive-loop.sh` runs each pass that way except a pass-driver `run` pass (Fresh-session loop).
+Repeat drive passes without returning until a terminal condition. `drive once` runs a single pass
+and returns; `drive-loop.sh` runs each pass that way, except a pass-driver `run` pass (Fresh-session
+loop). With `babysit` true, start babysitting (Mode `babysit`) for each batch that opens or updates
+PRs (for a stack whose update push runs Rebases, through its `babysit` action) without blocking on
+it. Only a pass with `CODE_FACTORY_DRIVE_PASS=1` (each `drive-loop.sh` pass) runs the CI wait in the
+foreground; every other drive waits in the background.
 
 A **drive pass** is `next` step 2's pick, run as that mode with backlog intake once per pass (Backlog
 intake, terminal picks included), unless the pipeline stage the pick
@@ -80,18 +85,18 @@ run in an interactive session, Handoffs). That gives:
 | `retro`, from either `next` step 2 `retro` branch (`retro-gather.sh trigger` printed `retro: yes <m> closing` or `retro: yes <m> opening`) | retro (`interactive`) | the open-PR pass (below), then terminal: **milestone close** |
 | no milestone in `MILESTONES.md` | milestone `project` (`interactive`) | terminal: **no milestone** |
 
-So a drive takes a milestone from its criteria through design, plan, tickets, and questions, then
-through the gates, and stops when the milestone closes: the retro stays with the owner, because it
-changes the engine and the repo profile. `retro` is terminal only for the milestone pipeline: gate-eligible standalone, docs, and debug work still runs while a retro is
-pending (`next` picks it as `run` or `debug` before `retro`), open PRs are
-reconciled by every `run` and `merge` pick, every open PR by the open-PR pass, and the next milestone
-does not start while `retro-gather.sh trigger` prints `retro: yes`. With `questionBoard` true and `designQuestions` not `chat`, a drive starts the next milestone itself: stage 0 files the
-criteria confirmation, the pass drains, and the owner's
-answer resumes it at design. With `questionBoard` false, it stops before a milestone starts. Inside a drive, `milestone` follows the drive
-rules for questions (Question board): it files every question of its stage, records them in
-`milestone.waiting`, and the pass ends instead of returning to the user. Log each pick as
-`pick: <mode> (<why>)`; a terminal pick ends the drive through the Final summary order, whose `ended`
-line carries the terminal phase, and the final summary's Needs you names the mode the owner runs next (`milestone <id>` or `retro`).
+So a drive takes a milestone from its criteria through the gates and stops when it closes: the retro
+stays with the owner, since it changes the engine and the repo profile. `retro` ends only the
+milestone pipeline: gate-eligible standalone, docs, and debug work still runs while a retro is
+pending (`next` picks `run` or `debug` before `retro`), and the next milestone does not start while
+`retro-gather.sh trigger` prints `retro: yes`. With `questionBoard` true and `designQuestions` not
+`chat`, a drive starts the next milestone itself: stage 0 files the criteria confirmation, the pass
+drains, and the owner's answer resumes it at design; with `questionBoard` false it stops before a
+milestone starts. Inside a drive, `milestone` files every question of its stage (Question board),
+records them in `milestone.waiting`, and ends the pass instead of returning to the user. Log each
+pick as `pick: <mode> (<why>)`. A terminal pick ends the drive through the Final summary order, whose
+`ended` line carries the terminal phase and whose Needs you names the mode the owner runs next
+(`milestone <id>` or `retro`).
 
 Terminal conditions:
 
@@ -105,34 +110,35 @@ Terminal conditions:
   blocked tasks with reasons and milestone coverage. A drained graph with uncovered milestone
   criteria is not done: say under Needs you which criteria need tickets (`milestone <id>`) or human
   action.
-- **Context cap**: the pass ended at a context cap checkpoint over the cap (Files), with
-  `ended <HH:MM> context cap`. It is not a human-stop, unlike a rework cap hit (Cap), and files no
-  handoff of its own; other Needs you items of the pass still follow Handoffs.
-- **Usage cap**: the pass ended at an `Agent` denial for plan usage at the loop's usage cap, with
-  `ended <HH:MM> usage cap`. Like context cap, it is not a human-stop and files no handoff of its own;
-  the loop waits for the usage window to reset and resumes.
+- **Context cap** or **usage cap**: the pass ended at a context cap checkpoint over the cap (Files),
+  with `ended <HH:MM> context cap`, or at an `Agent` denial for plan usage at the loop's usage cap,
+  with `ended <HH:MM> usage cap` (the loop waits for the usage window to reset and resumes). Neither
+  is a human-stop, unlike a rework cap hit (Cap), and neither files a handoff of its own; the pass's
+  other Needs you items still follow Handoffs.
 
 A pass with no state change and no eligible work is drained. Never loop on an unchanged graph.
 
 **Handoffs**: a headless pass's Needs you lands only in the drive log, which the owner on a phone
-never sees. So in a drive pass with `questionBoard` true, everything under Needs you that the board
-does not already carry is filed as a `kind=handoff` item, at the step Final summary gives for it,
-or, for a required upgrade left pending or a failed first `state-version.sh` call while loading
-state, at once before the pass stops (Load state): a terminal pick (the retro at milestone close, a
-new project), a required `/code-factory:upgrade` (naming what stopped the auto-upgrade, Load state
-Fallback), a failed first `state-version.sh` call (Plugin script calls, Denied call, or the script's message, Load
-state), a debug escalation, a cap's retro recommendation, a missing prerequisite, a `normal-shell:`
-or cleanup command, and terminal phase **design**: its item names the full command with the slug
-(`/code-factory:manage <slug> milestone <id>`), an interactive session in the code repo as where to
-run it (reachable from a phone through Remote Control, docs/guide.md), and the milestone's design
-conversation, whose polls are answered in that session, as what waits on it. The item names the exact command and where to run it (a terminal in the code repo, or a
-shell outside Claude Code), what waits on it, and what proceeds without it; options
-`A) Done | B) Not now`. It carries `links=` (the Links rule): the PR it names (`link.py pr`) and the ticket or report it asks about (`link.py state`), when they exist; a pure command handoff has none. An Auto-merge decline is filed only when the session's own run log holds its
-`not auto-merged:` line (Auto-merge, Decline line), whichever pass of the session logged it; a
-decline listed under Needs you only from a line an earlier session's run log holds is not part of
-"everything under Needs you" here. A decline is filed only at Final summary step 4, so a single-session `drive` files one its first pass logged at the end. Skip one `$B list` already shows
-open for the same action. On an answer, or once its condition clears (`stateVersion` is current),
-delete it; for a retro handoff the condition is the exception below.
+never sees. So in a drive pass with `questionBoard` true, each Needs you item the board does not
+already carry, and that `$B list` does not show open for the same action, is filed as a
+`kind=handoff` item at Final summary step 4: a terminal pick (the retro at milestone close, a new
+project), a debug escalation, a cap's retro recommendation, a missing prerequisite, a `normal-shell:`
+or cleanup command, and the rest. Two are filed at once, before the pass stops (Load state): a
+required `/code-factory:upgrade` (naming what stopped the auto-upgrade, Load state Fallback) and a
+failed first `state-version.sh` call (the denied call, Plugin script calls, or the script's message).
+
+The item names the exact command and where to run it (a terminal in the code repo, or a shell
+outside Claude Code), what waits on it, and what proceeds without it; options `A) Done | B) Not now`.
+It carries `links=` (the Links rule): the PR it names (`link.py pr`) and the ticket or report it asks
+about (`link.py state`), when they exist; a pure command handoff has none. For terminal phase
+**design**, the command is `/code-factory:manage <slug> milestone <id>`, run in an interactive session
+in the code repo (reachable from a phone through Remote Control, docs/guide.md), and what waits is the
+milestone's design conversation, whose polls are answered there.
+
+An Auto-merge decline is filed only when this session's run log holds its `not auto-merged:` line
+(Auto-merge, Decline line), from any of its passes; one listed only from an earlier session's log is
+not filed. On an answer, or once its condition clears (`stateVersion` is current), delete the item; a
+retro handoff's condition is the exception below.
 
 The retro handoff (a terminal `retro` pick) is filed with `blocks=<m>` and `retro=<m>`, `<m>` the
 milestone token of the trigger's `retro: yes` line. At Final summary step 4, before filing, call once,
@@ -151,12 +157,10 @@ you, and the Final summary order goes on with the filing.
 
 ### Open-PR pass
 
-A drive pass (single-session `drive`, `drive once`, and so each `drive-loop.sh` pass) whose `next`
-step 2 pick is `retro`, from either `retro` branch, runs this pass under the drive lock the pick
-holds, then ends on **milestone close**. An interactive `next` that picks `retro` does not: it runs
-the retro in the session, and the owner's next `next` or `run` reconciles. Outside milestone close,
-Mode `merge` runs step 2 of this pass for the PRs `next.sh` names, so a declined PR whose
-decline can change on a retry does not wait for a retro.
+A drive pass whose `next` step 2 pick is `retro` (either branch) runs this pass under the drive lock
+the pick holds, then ends on **milestone close**. An interactive `next` that picks `retro` runs the
+retro in the session instead, and the owner's next `next` or `run` reconciles. Mode `merge` runs step
+2 for the PRs `next.sh` names, so a decline a retry can change does not wait for a retro.
 
 Steps, under phases `reconcile` and `open-pr #<n>`:
 
