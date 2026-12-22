@@ -1,9 +1,10 @@
 """State-machine model of scripts/design-ahead (tests/acceptance/models/design-ahead.json).
 
 A world is the project's MILESTONES.md, TASK-GRAPH.md, and checkpoint.json (the core), plus, for the
-states that differ only there, the design lane's record (design-ahead.json), whether it is committed,
-and whether a design-lane lock is live. A state of the second kind checks all of it; the others check the
-core alone, so a `record` or `adopt` from them lands in the same state.
+states that differ in the lane, the design lane's record (design-ahead.json), whether it is committed, and
+whether a design-lane lock is live. The delivery, lane, and adopted states check the record; the
+unplanned, next-planned, all-done, and bad-checkpoint states check the core alone, so a `record` from them
+lands in the same state.
 """
 import json
 import os
@@ -32,7 +33,7 @@ CORES = {
     "unplanned": (MILESTONES, GRAPH, OPEN_PRS),
     "next-planned": (MILESTONES, GRAPH + "| T-001 | a | M1 | ready | | |\n| T-002 | b | M2 | draft | | |\n",
                      OPEN_PRS),
-    "manager-owned": (MILESTONES, GRAPH + "| T-001 | a | M1 | ready | | |\n",
+    "adopted": (MILESTONES, GRAPH + "| T-001 | a | M1 | ready | | |\n",
                       {**OPEN_PRS, "milestone": {"id": "M2", "step": "1 design", "waiting": []}}),
     "all-done": ("# T: Milestones\n\n" + section("M1", "done"), GRAPH + "| T-001 | a | M1 | ready | | |\n",
                  OPEN_PRS),
@@ -139,8 +140,12 @@ class DesignAheadModel(ModelCase):
     def state_next_planned(self):
         self.build("next-planned")
 
-    def state_manager_owned(self):
-        self.build("manager-owned")
+    def state_adopted(self):
+        self.build("adopted")
+
+    def state_adopted_recorded(self):
+        self.build("adopted")
+        self.write(RECORD, json.dumps({"id": "M2", "step": "1 design"}, indent=2) + "\n")
 
     def state_all_done(self):
         self.build("all-done")
@@ -169,8 +174,12 @@ class DesignAheadModel(ModelCase):
     def is_next_planned(self):
         return self.core_holds("next-planned")
 
-    def is_manager_owned(self):
-        return self.core_holds("manager-owned")
+    def is_adopted(self):
+        return self.core_holds("adopted") and self.read(RECORD) is None
+
+    def is_adopted_recorded(self):
+        text = self.read(RECORD)
+        return self.core_holds("adopted") and text is not None and json.loads(text) == {"id": "M2", "step": "1 design"}
 
     def is_all_done(self):
         return self.core_holds("all-done")
