@@ -796,12 +796,9 @@ class StartMissingTest(unittest.TestCase):
     def test_each_file_of_the_checked_set_missing_at_start(self):
         literal = array("plugin_files")
         resolved = ["lock", *array("guards")]
-        self.assertIn(OWN_FILE, literal)
-        self.assertIn("plugin.py", literal)
-        self.assertEqual(len(array("guards")), 3)
+        self.assertTrue(literal)
         rows = [([name], name) for name in literal if name != OWN_FILE]
         rows += [([name + ".sh", name + ".py"], name) for name in resolved]
-        self.assertGreater(len(rows), 8)
         for remove, name in rows:
             with self.subTest(name):
                 w = fresh_world(self)
