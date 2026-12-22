@@ -70,12 +70,6 @@ class OutputTest(StateVersionCase):
                          [second, os.path.join(self.migrations, "003-c.md"),
                           os.path.join(self.migrations, "005-e.md"), top])
 
-    def test_the_target_is_the_highest_number_not_the_last_pending_name(self):
-        self.migration("009-a.md", "x\n")
-        self.migration("010-b.md", "x\n")
-        self.repo_md("stateVersion: 9\n")
-        self.assertEqual(self.run_state(1)[0], "current 9 target 10")
-
     def test_no_argument_exits_1_with_a_message_on_stderr_and_nothing_on_stdout(self):
         done = self.call()
         self.assertEqual(done.returncode, 1)
@@ -111,11 +105,12 @@ class KindTest(StateVersionCase):
 
 class VersionTest(StateVersionCase):
     def test_stateversion_parsing(self):
-        self.migration("007-a.md", "x\n")
+        self.migration("012-a.md", "x\n")
         cases = [
             ("no line", "name: x\n", 0),
             ("non-numeric", "stateVersion: abc\n", 0),
             ("leading zeros are decimal", "stateVersion: 007\n", 7),
+            ("leading zero on a number that is not octal", "stateVersion: 010\n", 10),
             ("first matching line wins", "stateVersion: 3\nstateVersion: 5\n", 3),
             ("blanks after the colon", "stateVersion:    \t4\n", 4),
             ("no space after the colon", "stateVersion:6\n", 6),
@@ -125,7 +120,7 @@ class VersionTest(StateVersionCase):
             with self.subTest(name):
                 self.repo_md(text)
                 done = self.call(self.state)
-                self.assertEqual(done.stdout.splitlines()[0], f"current {version} target 7")
+                self.assertEqual(done.stdout.splitlines()[0], f"current {version} target 12")
 
 
 class EntryTest(StateVersionCase):
