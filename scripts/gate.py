@@ -77,7 +77,7 @@ action ends the gate:
   action: babysit <pr>                          Mode babysit's start call; ends the gate
   action: done                                  ends the gate
 Exit 0 whenever an action is printed. Exit 2: usage, no state file, an unreadable state, graph, or
-REPO.md, a failed graph.sh set; stderr says why.
+REPO.md, a failed graph.py set; stderr says why.
 """
 import json
 import os
@@ -214,7 +214,7 @@ class G:
         code, _, err = run_script("graph", self.graph_path, "set", tid,
                            *["%s=%s" % kv for kv in cells.items()])
         if code != 0:
-            raise Fail("graph.sh set %s failed: %s" % (tid, err.strip()))
+            raise Fail("graph.py set %s failed: %s" % (tid, err.strip()))
 
     def model(self, agent, risk):
         code, out, err = run(sys.executable, script("model.py"), self.project, agent, risk)

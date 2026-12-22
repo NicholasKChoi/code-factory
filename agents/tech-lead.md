@@ -194,8 +194,8 @@ Merge bottom-up (this PR marked `->`):
   `Source` (`PR #30`, `GitHub #46`) is not an issue reference. For each issue a ticket in the PR
   names, scan every ticket file in `$PROJECT_DIR/tickets/` for the same `GitHub issue #<n>`, leave out
   each ticket whose status is `discarded` or `superseded`, and apply this to the rest, milestone or
-  standalone alike. Read a status from the ticket's row in `$PROJECT_DIR/TASK-GRAPH.md` (`bash
-  ${CLAUDE_PLUGIN_ROOT}/scripts/graph.sh $PROJECT_DIR/TASK-GRAPH.md get <id>`), else from its row in
+  standalone alike. Read a status from the ticket's row in `$PROJECT_DIR/TASK-GRAPH.md` (`python3
+  ${CLAUDE_PLUGIN_ROOT}/scripts/graph.py $PROJECT_DIR/TASK-GRAPH.md get <id>`), else from its row in
   the `ARCHIVE.md` beside the graph (`get` does not read it; read the file directly). A ticket with
   a row in neither is live, as is every other status. A dropped ticket carries no line and is never
   a candidate for `Fixes`. A ticket carries `Fixes #<n>` when no other ticket in the set depends on

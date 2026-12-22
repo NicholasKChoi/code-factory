@@ -63,7 +63,7 @@ class GateSkipCase(ScratchCase):
         return tip
 
     def task(self, tip, risk="standard", ttype="Feature", criteria=PLAIN):
-        self.s.run("scripts/graph.sh", os.path.join(self.s.project, "TASK-GRAPH.md"), "set", "ENG-1",
+        self.s.run("scripts/graph.py", os.path.join(self.s.project, "TASK-GRAPH.md"), "set", "ENG-1",
                    f"risk={risk}", f"branchTip={tip}", check=True)
         path = os.path.join(self.s.project, self.ticket_rel)
         os.makedirs(os.path.dirname(path), exist_ok=True)

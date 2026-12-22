@@ -38,7 +38,7 @@ stale-body.sh check writes, and never readies or merges a PR.
 open prints `open #<pr> <decline line>` in ascending PR order for each PR named in a
 `needs-you: #<pr> not auto-merged:` line of reports/run-*.md whose declines.latest is not None and
 which no task row with that pr has as integrated. Task rows are those of TASK-GRAPH.md and of
-ARCHIVE.md beside it (where graph.sh archive moves a retired row), each read as state.graph reads
+ARCHIVE.md beside it (where graph.py archive moves a retired row), each read as state.graph reads
 the graph; an archived row counts only when integrated, and a missing ARCHIVE.md has no rows. An
 unreadable TASK-GRAPH.md, ARCHIVE.md, or run log is exit 2 with a stderr message naming the file.
 <decline line> is the last such line for the PR (logs in name order, lines in file order), from that

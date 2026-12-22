@@ -34,12 +34,12 @@ run
 
   Writes, in this order; each line is printed and flushed right after the write it reports:
     1. 0.1: a ticket tickets/<ID>-*.md whose id has no row in TASK-GRAPH.md or ARCHIVE.md gets a
-       `draft` row (`graph.sh add`: id, title from `# <ID>: <title>`, milestone, criteria, component,
+       `draft` row (`graph.py add`: id, title from `# <ID>: <title>`, milestone, criteria, component,
        risk, dependsOn from `Depends on` (`none` is empty), status=draft, ticket). criteria is `none`
        for Milestone none, else the <milestone>.<n> tokens of `Source`. A missing or unparseable
        field, or a milestone ticket whose Source names no criterion, gets no row and one stderr line.
        No stdout line.
-    2. Each merged tracked PR with a graph row, in row order: `graph.sh set <id> status=integrated`
+    2. Each merged tracked PR with a graph row, in row order: `graph.py set <id> status=integrated`
        (skipped when already integrated), then removal of its openPRs entry (skipped when it has none),
        then, when either write ran:
          integrated <id> #<pr> old-tip <sha|none> base <baseRefName>
@@ -48,10 +48,10 @@ run
        the merged row and whose base is the merged branch or <baseBranch>, then each open PR based on
        the one below. No rebase-above line with no children, for --skip-rebase-above <pr>, or when the
        merged PR's baseRefName is not <baseBranch> (the integrated line's base field reports that).
-    3. Each in_review row whose PR is open and carries the signal: `graph.sh set <id>
+    3. Each in_review row whose PR is open and carries the signal: `graph.py set <id>
        status=awaiting_merge`, then `awaiting_merge <id> #<pr>`.
     4. Base moved only: each integrated row no live row (status not integrated, superseded, or
-       discarded) depends on: `graph.sh archive <id>`, then `archived <id>`.
+       discarded) depends on: `graph.py archive <id>`, then `archived <id>`.
     5. lastBaseSha = the fetched tip when the base moved, unless the batched read reported
        mergeStateStatus UNKNOWN for an open PR whose row is in_review. The last write.
   Then, with no write: when the batched read ran, `behind #<pr> <branch>` for each open tracked PR
@@ -67,7 +67,7 @@ run
   Exit 0 the call completed; 1 `git fetch`, code-repo.sh, or `gh` failed, or `gh` output was not a JSON
   list (an object for `pr view`): nothing written, nothing on stdout; 2 bad arguments, a missing or
   unreadable REPO.md, an unknown humanReviewSignal form, or a malformed state file: nothing written,
-  nothing on stdout; also 2 when a graph.sh call or a checkpoint write fails mid-way: the failed call on
+  nothing on stdout; also 2 when a graph.py call or a checkpoint write fails mid-way: the failed call on
   stderr, stdout holds exactly the completed actions' lines, lastBaseSha unchanged, and a rerun
   finishes the rest (an integrated row whose openPRs entry is still there gets the removal and both
   lines).
@@ -343,9 +343,9 @@ def graph_sh(project, *args):
     try:
         done = subprocess.run(plugin.script_cmd("graph", path, *args), capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired) as e:
-        raise WriteFailed("graph.sh %s: %s" % (" ".join(args[:2]), e))
+        raise WriteFailed("graph.py %s: %s" % (" ".join(args[:2]), e))
     if done.returncode:
-        raise WriteFailed("graph.sh %s failed: %s" % (" ".join(args[:2]),
+        raise WriteFailed("graph.py %s failed: %s" % (" ".join(args[:2]),
                                                      first_line(done.stderr or done.stdout)))
 
 

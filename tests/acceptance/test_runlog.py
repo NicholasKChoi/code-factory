@@ -23,8 +23,8 @@ class RunlogCase(ScratchCase):
         self.reports = os.path.join(self.s.project, "reports")
         os.makedirs(self.reports)
         graph = os.path.join(self.s.project, "TASK-GRAPH.md")
-        self.s.run("scripts/graph.sh", graph, "add", "id=ENG-1", "status=ready", check=True)
-        self.s.run("scripts/graph.sh", graph, "add", "id=ENG-2", "status=integrated", check=True)
+        self.s.run("scripts/graph.py", graph, "add", "id=ENG-1", "status=ready", check=True)
+        self.s.run("scripts/graph.py", graph, "add", "id=ENG-2", "status=integrated", check=True)
 
     def open(self, mode="drive"):
         p = subprocess.run([sys.executable, SCRIPT, "open", self.s.project, mode], env=self.s.env,

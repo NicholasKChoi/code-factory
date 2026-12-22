@@ -781,7 +781,7 @@ read_rows() {
   files=("$factory"/projects/*/TASK-GRAPH.md "$factory"/projects/*/ARCHIVE.md)
   shopt -u nullglob
   for f in "${files[@]}"; do
-    rows=$(bash "$scripts/graph.sh" "$f" list branch status 2>/dev/null) || die 1 "cannot read rows of $f"
+    rows=$(python3 "$scripts/graph.py" "$f" list branch status 2>/dev/null) || die 1 "cannot read rows of $f"
     while IFS= read -r line; do
       [[ $line == *$'\t'*$'\t'* ]] || continue
       rest=${line#*$'\t'}

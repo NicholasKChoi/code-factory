@@ -32,7 +32,7 @@ inserted before the `No INVARIANTS.md regressions` item, else after the last ite
 `(rework N)`.
 
 Then `ticket-lint.py --graph <PROJECT_DIR>/TASK-GRAPH.md` on the ticket, then one
-`graph.sh <graph> set <id> status=rework [reworkCount=<count + 1>]`; a non-numeric reworkCount counts
+`graph.py <graph> set <id> status=rework [reworkCount=<count + 1>]`; a non-numeric reworkCount counts
 as 0, and --text leaves it unchanged. It decides neither the reworkCap nor the re-spec threshold.
 
 stdout on success: `rework <id> <N> <reworkCount>` (the count after the call); stderr: each
@@ -40,7 +40,7 @@ stdout on success: `rework <id> <N> <reworkCount>` (the count after the call); s
   0  written and row set
   2  usage, including an unknown flag or --rebase, a flag that disagrees with the gate or report, a
      missing ticket file, an id with no row, a report verdict.py cannot parse (its reason on stderr), a
-     `criterion: <n>:` past the list, or a failed `graph.sh set`; nothing written, except after a
+     `criterion: <n>:` past the list, or a failed `graph.py set`; nothing written, except after a
      failed set, when the section stays
   3  the report's word is not the gate's bounce word, or it has no Required fixes for the task; nothing
      written
@@ -49,7 +49,7 @@ stdout on success: `rework <id> <N> <reworkCount>` (the count after the call); s
 Module use: append(project, rid, report, gate, text=False, write=None, set_row=None, warn=None)
 returns Result(n, rework_count, warnings) and raises ReworkError subclasses (UsageError, NotBounce,
 NoFixes, CriterionError with .criterion, LintError with .n and .output, SetError), each with .code.
-write(path, text) and set_row(cells) default to writing the file and one graph.sh set; the driver
+write(path, text) and set_row(cells) default to writing the file and one graph.py set; the driver
 passes its own so its bookkeeping stays in one place. warn(line) is called for each lint warning
 before set_row, in the order the lint printed them.
 """
@@ -312,10 +312,10 @@ def _graph_set(graph_path, rid, cells):
     try:
         cmd = plugin.script_cmd("graph", graph_path, "set", rid, *args)
     except FileNotFoundError as e:
-        raise SetError("graph.sh set %s: no script named %s" % (rid, e))
+        raise SetError("graph.py set %s: no script named %s" % (rid, e))
     p = subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL)
     if p.returncode != 0:
-        raise SetError("graph.sh set %s: %s" % (rid, p.stderr.strip() or p.stdout.strip()))
+        raise SetError("graph.py set %s: %s" % (rid, p.stderr.strip() or p.stdout.strip()))
 
 
 def main(argv):

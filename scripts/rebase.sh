@@ -39,7 +39,7 @@
 #        an ancestor of origin/<child>, with at least one commit above it;
 #      - without --merged: <old-tip> is not origin/<parent> and equals the merge base of
 #        origin/<parent> and origin/<lowest child>;
-#      - fork form only: the child's PR reads mergeStateStatus DIRTY or BEHIND; `graph.sh
+#      - fork form only: the child's PR reads mergeStateStatus DIRTY or BEHIND; `graph.py
 #        <project-dir>/TASK-GRAPH.md list` has exactly one row whose branch is <child>, and it has
 #        status `in_review`, whatever its milestone (a graph that cannot be read is exit 1); `fork`
 #        resolves to a merge base (none is a mismatch), and origin/<child> is the commit <tip> names.
@@ -322,8 +322,8 @@ esac
 # The graph row, not the caller's selection, is what keeps a force push off a PR a human reviews.
 if [[ -n $expect ]]; then
   c=${children[0]}
-  graph=$(bash "$here/graph.sh" "$project/TASK-GRAPH.md" list branch status 2>&1) ||
-    stop failed 1 0 "graph.sh list: $(first_line "$graph")"
+  graph=$(python3 "$here/graph.py" "$project/TASK-GRAPH.md" list branch status 2>&1) ||
+    stop failed 1 0 "graph.py list: $(first_line "$graph")"
   rows=$(awk -F '\t' -v b="$c" '$2 == b' <<< "$graph")
   [[ -n $rows && $rows != *$'\n'* ]] || refused=1
   [[ -z $refused ]] ||

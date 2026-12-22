@@ -11,7 +11,7 @@ line `ended ...` or `HH:MM ended ...`). An older log without an ended line is ne
 Create: otherwise reports/run-<YYYYmmdd-HHMMSS>.md from the local clock, made with open(..., "x"); when
 the name is taken, the suffixes _01 to _99 in turn. Its lines: `mode: <mode>`, `questionBoard: <the
 PROJECT.md questionBoard value, false when the file or field is absent>`, then `<id><TAB><status>` per
-graph row (what `graph.sh list status` prints).
+graph row (what `graph.py list status` prints).
 Stdout: `log: <path> created|resumed`, exit 0. Exit 2, nothing on stdout and nothing written, the
 reason on stderr: a usage error, an unreadable TASK-GRAPH.md (a malformed row), or every name of the
 second taken through _99.

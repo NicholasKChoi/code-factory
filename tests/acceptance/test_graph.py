@@ -13,7 +13,7 @@ class GraphTest(ScratchCase):
         self.archive = os.path.join(self.s.project, "ARCHIVE.md")
 
     def run_graph(self, *args):
-        return self.s.run("scripts/graph.sh", self.graph, *args)
+        return self.s.run("scripts/graph.py", self.graph, *args)
 
     def ok(self, *args):
         done = self.run_graph(*args)

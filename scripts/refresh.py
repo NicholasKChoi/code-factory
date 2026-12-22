@@ -46,10 +46,10 @@ def graph_row(project, pr):
     try:
         cmd = plugin.script_cmd("graph", os.path.join(project, "TASK-GRAPH.md"), "list", "pr", "milestone", "status")
     except FileNotFoundError as e:
-        raise Failed("graph.sh list: no script named %s" % e)
+        raise Failed("graph.py list: no script named %s" % e)
     done = subprocess.run(cmd, capture_output=True, text=True)
     if done.returncode != 0:
-        raise Failed("graph.sh list: " + first_line(done.stderr, "exited %d" % done.returncode))
+        raise Failed("graph.py list: " + first_line(done.stderr, "exited %d" % done.returncode))
     rows = [cells for cells in (line.split("\t") for line in done.stdout.splitlines())
             if len(cells) == 4 and cells[1] == pr]
     if len(rows) != 1:

@@ -511,7 +511,7 @@ class ForkTest(ForkCase):
         done = self.fork("--expect", old, "B")
         self.assertEqual(done.returncode, FAILED, done.stdout + done.stderr)
         self.assertEqual(self.refs(), before)
-        self.assertRegex(self.last(done), r"^failed B: graph\.sh list: ")
+        self.assertRegex(self.last(done), r"^failed B: graph\.py list: ")
 
     def test_two_graph_rows_of_any_milestone_for_the_branch_are_a_mismatch(self):
         for milestone in MILESTONES:

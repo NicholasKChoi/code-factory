@@ -731,7 +731,8 @@ class Migration(ConvertCase):
                     continue
                 allow = self.allowed()
                 self.assertIn(self.rule("checkout.sh"), allow)
-                self.assertIn(self.rule("graph.sh"), allow)
+                self.assertIn(self.rule("graph.sh") if os.path.isfile(os.path.join(SCRIPTS_DIR, "graph.sh"))
+                              else f"Bash(python3 {SCRIPTS_DIR}/graph.py *)", allow)
                 self.assertEqual(self.rule("run.sh") in allow, expect_run)
                 self.assertIn("rule(s)", done.stdout)
 

@@ -15,7 +15,7 @@ For a defect in the same unit of work:
    only the gate's blocking findings; its non-blocking notes are routed as in Owner answers, never into the rework.
    Every gate without a report (tech-lead via an owner answer, babysit, owner, rebase) builds the
    checklist from its findings as above.
-   Then set `rework` (`graph.sh` refuses it until the Rework section, with an unticked Required-fixes
+   Then set `rework` (`graph.py` refuses it until the Rework section, with an unticked Required-fixes
    item, is appended) and bump `reworkCount` (not for the two kinds below).
 
    For a review, acceptance-test, or suite bounce, one call does both, the section, the lint, and the
@@ -92,7 +92,7 @@ ticket agent returns a re-spec report, whether it was continued with SendMessage
 ticket agent (SendMessage, or a relaunch with only the lint output) as a format fix, which is not a
 new re-spec round and does not count toward any threshold. Then run the spec check again (Gate
 order); on a pass, set
-`rework` (existing branch; the ticket's `## Re-spec N` section satisfies `graph.sh`) or `spec_ready`
+`rework` (existing branch; the ticket's `## Re-spec N` section satisfies `graph.py`) or `spec_ready`
 (no branch yet).
 
 ### Cap

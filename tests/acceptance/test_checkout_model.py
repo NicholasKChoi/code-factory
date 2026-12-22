@@ -149,7 +149,7 @@ class World:
     def state_task_archived(self):
         self.state_task_clean()
         self.add_row("integrated")
-        self.s.run("scripts/graph.sh", os.path.join(self.s.project, "TASK-GRAPH.md"), "archive", "T-1",
+        self.s.run("scripts/graph.py", os.path.join(self.s.project, "TASK-GRAPH.md"), "archive", "T-1",
                    check=True)
 
     def state_task_bad_graph(self):

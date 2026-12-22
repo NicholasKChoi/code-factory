@@ -76,7 +76,7 @@ action ends the run:
   action: babysit <pr>                       Mode babysit's start call; ends the run
   action: done                               ends the run
 Exit 0 whenever an action is printed. Exit 2: usage, no state file, an unreadable REPO.md, graph,
-or checkpoint, a failed gh read, a failed graph.sh set; stderr says why.
+or checkpoint, a failed gh read, a failed graph.py set; stderr says why.
 """
 import datetime
 import json
@@ -582,7 +582,7 @@ def rebase_rework(r, report):
     code, _, err = run_script("graph", os.path.join(r.project, "TASK-GRAPH.md"), "set",
                        row["id"], "status=rework")
     if code != 0:
-        raise Fail("graph.sh set %s failed: %s" % (row["id"], err.strip()))
+        raise Fail("graph.py set %s failed: %s" % (row["id"], err.strip()))
     r.log("%s #%s: (rebase) rework %d set; the base-behind conflict needs a merge" % (row["id"], r.d["pr"], n))
     behind_line(r, "aborted")
     return r.done()

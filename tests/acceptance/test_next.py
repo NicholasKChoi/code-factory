@@ -811,7 +811,7 @@ class MergePickTest(ScratchCase):
             self.s.add_row(id=tid, title="t", milestone=milestone, status=status, pr=pr, dependsOn=deps)
 
     def set_status(self, tid, status):
-        self.s.run("scripts/graph.sh", os.path.join(self.s.project, "TASK-GRAPH.md"), "set", tid,
+        self.s.run("scripts/graph.py", os.path.join(self.s.project, "TASK-GRAPH.md"), "set", tid,
                    "status=" + status, check=True)
 
     def candidates(self):
