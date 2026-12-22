@@ -1972,9 +1972,11 @@ with open(os.environ["RESTART_CALLS"], "a") as f:
 """
 
 # Stands in for sleep on the loop's PATH: with FAST_RENEW set the lock renewer's 20 s wait takes 0.2 s,
-# and the debounce wait (its length is DEBOUNCE) first removes DEBOUNCE_REMOVE.
+# the debounce wait (its length is DEBOUNCE) first removes DEBOUNCE_REMOVE, and with LEASE_SLEEPS set
+# a wait of CODE_FACTORY_LOCK_LEASE seconds is recorded there and skipped.
 FAST_SLEEP = """#!/usr/bin/env bash
 [[ $1 == 20 && -n ${FAST_RENEW:-} ]] && exec "$REAL_SLEEP" 0.2
+[[ -n ${LEASE_SLEEPS:-} && $1 == "$CODE_FACTORY_LOCK_LEASE" ]] && { echo "$1" >> "$LEASE_SLEEPS"; exit 0; }
 [[ -n ${DEBOUNCE:-} && $1 == "$DEBOUNCE" ]] && rm -f -- "$DEBOUNCE_REMOVE"
 exec "$REAL_SLEEP" "$@"
 """
@@ -2105,7 +2107,9 @@ class PluginUpdateTest(unittest.TestCase):
                 s = self.scratch()
                 # Pass 3 lets a loop that misses the removal end on its own.
                 steps = [{**CHANGED, "remove": [self.script(name)]}, CHANGED, UNCHANGED]
-                code, lines, out = DriveLoopTest.drive(self, s, steps, plugin=self.root, **self.env)
+                # A short lease, so the plugin.py row's wait for its unreleased lease stays short.
+                code, lines, out = DriveLoopTest.drive(self, s, steps, plugin=self.root, **self.env,
+                                                       FAST_RENEW="1", CODE_FACTORY_LOCK_LEASE="2")
                 self.assertEqual(code, 0, lines)
                 self.assertEqual(YieldTest.passes_run(s), 1)
                 self.assert_updated_end(lines, name)
@@ -2113,9 +2117,7 @@ class PluginUpdateTest(unittest.TestCase):
                 self.assertEqual((got["class"], got["reason"], got["notify"]),
                                  ("yield", lines_with(lines, " plugin-updated: ")[0], "no"))
                 self.assert_request(s)
-                # Without plugin.py the release fails; test_an_end_without_lock_or_plugin_py_lets_the_lease_lapse.
-                held = "held" if name == "plugin.py" else "free"
-                self.assertEqual(DeferredDriveTest.watched(s), ["flock=free manager=%s" % held])
+                self.assertEqual(DeferredDriveTest.watched(s), ["flock=free manager=free"])
 
     def test_a_script_removed_during_the_debounce_runs_no_session(self):
         for name in [*LITERAL, *RESOLVED]:
@@ -2123,7 +2125,8 @@ class PluginUpdateTest(unittest.TestCase):
                 s = self.scratch()
                 code, lines, _ = DriveLoopTest.drive(
                     self, s, [CHANGED], ("--from-answer",), ("standalone",), self.root, **self.env,
-                    CODE_FACTORY_DRIVE_DEBOUNCE=DEBOUNCE, DEBOUNCE=DEBOUNCE, DEBOUNCE_REMOVE=self.script(name))
+                    CODE_FACTORY_DRIVE_DEBOUNCE=DEBOUNCE, DEBOUNCE=DEBOUNCE, DEBOUNCE_REMOVE=self.script(name),
+                    FAST_RENEW="1", CODE_FACTORY_LOCK_LEASE="2")
                 self.assertFalse(os.path.exists(self.script(name)), "the debounce removed it")
                 self.assertEqual(code, 0, lines)
                 self.assertEqual(calls(s), [], "no claude session ran")
@@ -2143,7 +2146,8 @@ class PluginUpdateTest(unittest.TestCase):
                             f.write(text)
                     elif form == "neither":
                         first["remove"] = [self.script(name)]
-                    code, lines, _ = DriveLoopTest.drive(self, s, [first, UNCHANGED], plugin=self.root, **self.env)
+                    code, lines, _ = DriveLoopTest.drive(self, s, [first, UNCHANGED], plugin=self.root, **self.env,
+                                                         FAST_RENEW="1", CODE_FACTORY_LOCK_LEASE="2")
                     self.assertEqual(code, 0, lines)
                     if form == "neither":
                         self.assert_updated_end(lines, name)
@@ -2151,7 +2155,7 @@ class PluginUpdateTest(unittest.TestCase):
                         self.assertEqual(YieldTest.passes_run(s), 2)
                         self.assertEqual(lines_with(lines, "plugin-updated"), [])
 
-    def test_an_end_without_lock_or_plugin_py_lets_the_lease_lapse(self):
+    def test_an_end_without_lock_or_plugin_py_writes_its_request_once_the_lease_lapsed(self):
         # name, whether lock.py lands after the loop ends (a port of lock finishing its pull)
         for name, lands in [("lock", True), ("plugin.py", False)]:
             with self.subTest(name):
@@ -2166,12 +2170,32 @@ class PluginUpdateTest(unittest.TestCase):
                 self.assertEqual(code, 0, lines)
                 self.assert_updated_end(lines, name)
                 self.assert_request(s)
-                self.assertEqual(DeferredDriveTest.watched(s), ["flock=free manager=held"])
-                time.sleep(3)
+                # Read as the request was written: the loop's unreleased lease had lapsed by then.
+                self.assertEqual(DeferredDriveTest.watched(s), ["flock=free manager=free"])
+                time.sleep(1)
                 done = s.run("scripts/lock.sh", "acquire", s.project, "build",
                              env={"CLAUDE_CODE_SESSION_ID": "bob", "CODE_FACTORY_LOCK_LEASE": "2"})
                 self.assertEqual((done.returncode, done.stdout), (0, "ACQUIRED\n"), done.stderr)
                 self.assertEqual(loop_pids(self.root), [], "the renewer was stopped")
+
+    def test_only_an_end_whose_release_fails_waits_for_the_lease(self):
+        # name removed in pass 1, the lease waits the loop takes
+        for name, waits in [("plugin.py", ["60"]), ("next.sh", [])]:
+            with self.subTest(name):
+                s = self.scratch()
+                sleeps = os.path.join(s.root, "lease-sleeps")
+                steps = [{**CHANGED, "remove": [self.script(name)]}, CHANGED]
+                code, lines, _ = DriveLoopTest.drive(self, s, steps, plugin=self.root, **self.env,
+                                                     FAST_RENEW="1", CODE_FACTORY_LOCK_LEASE="60",
+                                                     LEASE_SLEEPS=sleeps)
+                self.assertEqual(code, 0, lines)
+                self.assert_updated_end(lines, name)
+                self.assert_request(s)
+                got = []
+                if os.path.exists(sleeps):
+                    with open(sleeps) as f:
+                        got = f.read().splitlines()
+                self.assertEqual(got, waits)
 
     def test_lock_calls_resolve_at_each_call(self):
         s = self.scratch()

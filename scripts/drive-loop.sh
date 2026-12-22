@@ -88,17 +88,19 @@
 # and usage probe), a missing script ends the loop like a yield: it logs `plugin-updated: <name> is
 # missing from <dir>; ...`, ends with the usual total, releases its locks, and leaves a drive request,
 # so the bot starts it again on the updated plugin; exit 0, or 1 when the request write fails. When
-# the missing script is lock or plugin.py, the release fails and the end goes on: the stopped
-# renewer lets the manager lock's lease lapse.
+# the missing script is lock or plugin.py, the release fails. A plugin-updated end whose release
+# fails goes on: with its renewer stopped, it waits CODE_FACTORY_LOCK_LEASE seconds (a positive
+# integer, else 60) before it writes the request, so the lease has lapsed by then; an end whose
+# release succeeds writes it at once.
 # Drive request: the file control.py leaves (<state>/drive-<key>.request, here with source=drive-loop,
 # plus lean=yes from a --lean loop), from which the question bot starts the loop again, with --lean
 # for lean=yes, once no interactive manager holds or waits for the lock. A request without lean=yes
 # is a full drive and wins: a loop without --lean replaces any request atomically, and a --lean loop
 # creates one only where none exists (a hard link), leaving one already there as it is. The loop
 # writes it only after it has released its flock and, at a yield or plugin-updated stop, the manager
-# lock (a plugin-updated stop that cannot release it goes on), so no start
-# after the write finds this loop's flock held. A write that fails prints a stderr line naming the
-# request path and exits 1.
+# lock (a plugin-updated stop that cannot release it waits out the lease instead), so no start
+# after the write finds this loop's flock or manager lock held. A write that fails prints a stderr
+# line naming the request path and exits 1.
 # Pass driver: the loop reads `passDriver` once, at start, from the front matter of the factory's
 # REPO.md (a trailing `# comment` and surrounding whitespace dropped). With the value `script`, a pass
 # of a loop without --lean whose next.sh pick is `run` runs `python3 scripts/run-pass.py <PROJECT_DIR>`
@@ -882,10 +884,20 @@ if (( yielded || (status == 0 && n <= max) )); then
   # a pass. Drop both locks first, then check (or, after a yield, leave the drive request), so a later
   # start runs its own loop instead of queueing on this one.
   kill "$renewer" 2>/dev/null || true
-  # With lock itself gone the release fails; the stopped renewer lets the lease lapse instead.
   release_rc=0
   lock_cmd release "$project" >/dev/null || release_rc=$?
   (( release_rc == 0 || updated )) || exit "$release_rc"
+  if (( release_rc != 0 )); then
+    # With lock itself gone the release fails, so the stopped renewer's lease must lapse before the
+    # request exists: a start from it that met this loop's stale lease would drop it as routed.
+    lease=${CODE_FACTORY_LOCK_LEASE:-60}
+    if [[ $lease =~ ^[0-9]{1,18}$ ]] && (( 10#$lease >= 1 )); then
+      lease=$((10#$lease))
+    else
+      lease=60
+    fi
+    sleep "$lease"
+  fi
   trap - EXIT
   exec 9>&-
   if (( yielded )); then
