@@ -54,7 +54,7 @@ class GateCase(ScratchCase):
         return self.s.git("rev-parse", "refs/heads/" + branch, cwd=self.checkout(branch))
 
     def cells(self, tid):
-        done = self.s.run("scripts/graph.sh", os.path.join(self.s.project, "TASK-GRAPH.md"), "list",
+        done = self.s.run("scripts/graph.py", os.path.join(self.s.project, "TASK-GRAPH.md"), "list",
                           "status", "pr", "branchTip", check=True)
         for line in done.stdout.splitlines():
             f = line.split("\t")

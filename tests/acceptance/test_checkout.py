@@ -1549,7 +1549,7 @@ class ScratchBase(CheckoutCase):
         os.makedirs(self.project_dir(slug))
         shutil.copy(os.path.join(PLUGIN_ROOT, "templates", "TASK-GRAPH.md"), self.graph(slug))
         for cells in rows:
-            self.s.run("scripts/graph.sh", self.graph(slug), "add",
+            self.s.run("scripts/graph.py", self.graph(slug), "add",
                        *[f"{k}={v}" for k, v in cells.items()], check=True)
         return slug
 
@@ -1917,7 +1917,7 @@ class CleanTest(ScratchBase):
                           dict(id="O-2", branch="r-arch", status="in_progress"),
                           dict(id="O-3", branch="r-arch2", status="integrated"))
         for rid in ("O-2", "O-3"):
-            self.s.run("scripts/graph.sh", self.graph("other"), "archive", rid, check=True)
+            self.s.run("scripts/graph.py", self.graph("other"), "archive", rid, check=True)
         self.assertTrue(os.path.exists(os.path.join(self.project_dir("other"), "ARCHIVE.md")))
         for b in ("r-int", "r-sup", "r-dis", "shared", "r-arch", "r-arch2"):
             self.ok(self.task(b, "origin/main"))

@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import unittest
 
@@ -73,7 +74,7 @@ class ReconcileCase(ScratchCase):
                        dependsOn=deps)
 
     def status(self, rid):
-        out = self.s.run("scripts/graph.sh", self.path("TASK-GRAPH.md"), "list", "status").stdout
+        out = self.s.run("scripts/graph.py", self.path("TASK-GRAPH.md"), "list", "status").stdout
         return dict(line.split("\t")[:2] for line in out.splitlines()).get(rid)
 
     def move_base(self):
@@ -89,10 +90,10 @@ class ReconcileCase(ScratchCase):
         with open(path, "w") as f:
             f.write(text)
 
-    def run_(self, *args, env=None):
+    def run_(self, *args, env=None, script=SCRIPT):
         merged = dict(self.s.env)
         merged.update(env or {})
-        return subprocess.run(["python3", SCRIPT, *args], cwd=self.s.code, env=merged, capture_output=True,
+        return subprocess.run(["python3", script, *args], cwd=self.s.code, env=merged, capture_output=True,
                               text=True, timeout=TIMEOUT)
 
     def reconcile(self, *flags, code=0, env=None):
@@ -205,21 +206,20 @@ class MergeTest(ReconcileCase):
         self.row("T-2", pr="8", branch="b2")
         self.checkpoint({"openPRs": {"7": {"headSha": "a" * 40}, "8": {"headSha": "b" * 40}}, "lastBaseSha": "0" * 40})
         self.answer([pr(7, "b1", state="MERGED"), pr(8, "b2", state="MERGED")])
-        # reconcile.py runs graph.sh through `bash` on PATH: a shim fails T-2's set and runs every other call.
-        shim = os.path.join(self.s.root, "bin", "bash")
-        real = subprocess.run(["sh", "-c", "command -v bash"], capture_output=True, text=True).stdout.strip()
-        with open(shim, "w") as f:
-            f.write('#!%s\ncase "$*" in *graph.sh*" set T-2 "*) echo "graph.sh: injected failure" >&2; exit 1;; esac\n'
-                    'exec %s "$@"\n' % (real, real))
-        os.chmod(shim, 0o755)
-        done = self.run_("run", self.s.project, REPO, "main")
+        # A plugin copy whose graph.py fails T-2's set and runs every other call.
+        scripts = os.path.join(self.s.root, "plugin", "scripts")
+        shutil.copytree(os.path.join(PLUGIN_ROOT, "scripts"), scripts)
+        with open(os.path.join(scripts, "graph.py"), "w") as f:
+            f.write("import os, sys\nif sys.argv[2:4] == ['set', 'T-2']:\n    sys.exit('graph.py: injected failure')\n"
+                    "os.execv(sys.executable, [sys.executable, %r, *sys.argv[1:]])\n"
+                    % os.path.join(PLUGIN_ROOT, "scripts", "graph.py"))
+        done = self.run_("run", self.s.project, REPO, "main", script=os.path.join(scripts, "reconcile.py"))
         self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
         self.assertEqual(done.stdout.splitlines(), ["integrated T-1 #7 old-tip %s base main" % ("a" * 40)])
-        self.assertIn("graph.sh set T-2", done.stderr)
+        self.assertIn("graph.py set T-2", done.stderr)
         cp = self.cp()
         self.assertEqual(cp["openPRs"], {"8": {"headSha": "b" * 40}})
         self.assertEqual(cp["lastBaseSha"], "0" * 40)
-        os.remove(shim)
         out = self.reconcile()
         self.assertIn("integrated T-2 #8 old-tip %s base main" % ("b" * 40), out)
         self.assertFalse([l for l in out if "T-1" in l and l.startswith("integrated")])
@@ -370,7 +370,7 @@ class TicketRowTest(ReconcileCase):
                     % (tid, title or "Do the thing", milestone, risk, deps, source))
 
     def cells(self, rid):
-        out = self.s.run("scripts/graph.sh", self.path("TASK-GRAPH.md"), "get", rid).stdout
+        out = self.s.run("scripts/graph.py", self.path("TASK-GRAPH.md"), "get", rid).stdout
         return dict(line.split("=", 1) for line in out.splitlines())
 
     def test_rows_for_tickets_without_one(self):

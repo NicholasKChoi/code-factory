@@ -46,7 +46,7 @@ log; each line this script appends to it is `HH:MM ` prefixed. Per line it does 
                       checkpoint.json, or a failed `gh pr view <n> --repo <host/owner/repo> --json
                       state`) logs an `issue:` and prints a needs-you line; the line stays for the
                       next pass
-  A live PR: the row's status in TASK-GRAPH.md (`graph.sh get <id>` beside this script) is in_review,
+  A live PR: the row's status in TASK-GRAPH.md (`graph.py get <id>` beside this script) is in_review,
   checkpoint.json openPRs has the key <n>, and gh reports state OPEN. gh is called only for a ci or
   auto-merge line whose row and openPRs entry are live.
   Stdout: zero or more `needs-you: <text>` lines (already logged as `needs-you:` in <log>; the manager
@@ -153,10 +153,10 @@ def row_status(project, rid):
     try:
         cmd = plugin.script_cmd("graph", graph, "get", rid)
     except FileNotFoundError as e:
-        raise Fail(f"driver-handoff.py: graph.sh get {rid}: no script named {e}")
+        raise Fail(f"driver-handoff.py: graph.py get {rid}: no script named {e}")
     p = subprocess.run(cmd, capture_output=True, text=True)
     if p.returncode != 0:
-        raise Fail(f"driver-handoff.py: graph.sh get {rid}: {p.stderr.strip() or f'exit {p.returncode}'}")
+        raise Fail(f"driver-handoff.py: graph.py get {rid}: {p.stderr.strip() or f'exit {p.returncode}'}")
     for line in p.stdout.splitlines():
         if line.startswith("status="):
             return line[len("status="):]

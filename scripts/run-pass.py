@@ -103,7 +103,7 @@ runs in delta from bounced tip. A later `## Re-spec` heading, or no Source line,
 
 Run log: a fresh one at the first change, named and made no-clobber by runlog.py's create (its header
 gives the names; every name taken is a driver error, nothing overwritten), never resumed:
-`mode: run (driver)`, `questionBoard: <v>`, the `graph.sh list status` lines taken at pass start, then
+`mode: run (driver)`, `questionBoard: <v>`, the `graph.py list status` lines taken at pass start, then
 the events buffered before the change and `HH:MM <line>` events, last `ended HH:MM
 <ok|handoff|error>`. Handoff reports/driver-handoff.md, written once at the end: `h<k> <id> <kind>
 <agent|-> <report|-> <word|-> <why>`, kind return|error|state|ci|auto-merge. End: commit the changed

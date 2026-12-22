@@ -383,7 +383,7 @@ state stays uncommitted on disk until then.
 Row schema and statuses are in the TASK-GRAPH.md header. Edit rows only with the graph script, never
 with sed or ad hoc scripts:
 
-Each is its own call, `bash "${CLAUDE_PLUGIN_ROOT}/scripts/graph.sh" "$PROJECT_DIR/TASK-GRAPH.md" <subcommand> ...`
+Each is its own call, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/graph.py" "$PROJECT_DIR/TASK-GRAPH.md" <subcommand> ...`
 with the path written as its value:
 
 ```
@@ -398,7 +398,7 @@ archive <id>                                # move a retired row to ARCHIVE.md
 Rules:
 
 - `title` is fixed at creation. No free-form prose in any cell; narrative goes in the ticket.
-- `graph.sh` refuses a `|` in any value. A row written by hand (ARCHIVE.md, MILESTONES.md, or a repaired
+- `graph.py` refuses a `|` in any value. A row written by hand (ARCHIVE.md, MILESTONES.md, or a repaired
   TASK-GRAPH.md row) escapes it as `\|`. A `TableError` from a script names the file and line to fix.
 - Set a `spec_ready` task to `ready` when every `dependsOn` is `integrated`, or is `tested` or later
   and in the same batch (stacked work).
@@ -641,7 +641,7 @@ eligible tasks in parallel:
       sets `awaiting_merge` from the human review signal (`humanReviewSignal`).
    3. **Retire**, only when the base tip moved: the script archives `integrated` rows no live row
       depends on. You archive each `superseded` or `discarded` row whose successor is closed
-      (`graph.sh archive <id>`), and prune PROJECT.md `## Decisions`: delete each line a merged design
+      (`graph.py archive <id>`), and prune PROJECT.md `## Decisions`: delete each line a merged design
       doc or the milestone design now states, and each line that names an integrated or closed ticket
       or PR. List the deleted lines in the report.
    4. **Checkpoint**: the script writes `lastBaseSha` last, held back while an `in_review` PR reads

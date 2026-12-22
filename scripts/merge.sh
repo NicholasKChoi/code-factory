@@ -32,7 +32,7 @@
 #
 # open: prints `open #<pr> needs-you: #<pr> not auto-merged: ...` per PR whose latest decline is open
 #   (declines.latest is not None and no task row with that pr is integrated: a row of TASK-GRAPH.md,
-#   or of ARCHIVE.md beside it, where graph.sh archive moves a retired row; a missing ARCHIVE.md has
+#   or of ARCHIVE.md beside it, where graph.py archive moves a retired row; a missing ARCHIVE.md has
 #   no rows), in ascending PR order; automerge.py's docstring states the rule. Reads no gh. Exit 0,
 #   also when none is open.
 #
@@ -73,7 +73,7 @@
 #
 # refresh: brings a standalone PR declined checks-failed up to date with the base, so CI runs on a new
 #   head (scripts/refresh.py). In order, stopping at the first that applies:
-#   - skip unless exactly one `graph.sh list` row of <project-dir>/TASK-GRAPH.md has pr <pr>, with
+#   - skip unless exactly one `graph.py list` row of <project-dir>/TASK-GRAPH.md has pr <pr>, with
 #     milestone none and status in_review or awaiting_merge (a failed graph read is `failed`);
 #   - skip unless the PR's latest decline (as decline reads it) is checks-failed carrying a head;
 #   - read <project-dir>/checkpoint.json (missing: {}); not a JSON object, or an `openPRs` or

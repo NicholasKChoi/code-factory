@@ -15,6 +15,7 @@ from unittest import mock
 from fixture import PLUGIN_ROOT, ScratchCase
 
 SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "run-pass.py")
+GRAPH_EXEC = "os.execv(sys.executable, [sys.executable, 'REAL', *sys.argv[1:]])\n"
 HANDOFF_LINE = re.compile(r"^h\d+ \S+ (return|error|state|ci|auto-merge) \S+ \S+ \S+ \S.*$")
 
 STUB = r'''#!/usr/bin/env python3
@@ -298,7 +299,7 @@ class RunPassCase(ScratchCase):
         return [r for r in recs if (agent is None or r["agent"] == agent) and (rid is None or r["id"] == rid)]
 
     def get(self, rid="ENG-7"):
-        out = self.s.run("scripts/graph.sh", os.path.join(self.s.project, "TASK-GRAPH.md"), "get", rid,
+        out = self.s.run("scripts/graph.py", os.path.join(self.s.project, "TASK-GRAPH.md"), "get", rid,
                          check=True).stdout
         return dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
 
@@ -400,7 +401,7 @@ class PrescanTest(RunPassCase):
             with self.subTest(st):
                 self.s.add_row(id=f"ENG-{st}", title="t", milestone="M1", status=st)
                 self.assert_refused(f"row ENG-{st} {st}")
-                self.s.run("scripts/graph.sh", os.path.join(self.s.project, "TASK-GRAPH.md"), "set",
+                self.s.run("scripts/graph.py", os.path.join(self.s.project, "TASK-GRAPH.md"), "set",
                            f"ENG-{st}", "status=superseded", check=True)
 
     def test_needs_spec_not_respecced(self):
@@ -679,7 +680,7 @@ class ReviewStageTest(RunPassCase):
 
     def test_skip_check_error_logs_an_issue_and_launches(self):
         self.built_row(status="reviewed", risk="low")
-        self.s.run("scripts/graph.sh", os.path.join(self.s.project, "TASK-GRAPH.md"), "set", "ENG-7",
+        self.s.run("scripts/graph.py", os.path.join(self.s.project, "TASK-GRAPH.md"), "set", "ENG-7",
                    "branchTip=" + "0" * 40, check=True)
         self.reply("acceptance-test", PASS)
         self.run_driver()
@@ -882,7 +883,8 @@ class FakePluginCase(RunPassCase):
 
     def test_bounce_sets_row_once(self):
         calls = os.path.join(self.s.root, "graph-calls")
-        script = self.fake_plugin("graph.sh", f'#!/usr/bin/env bash\necho "$*" >> {calls}\nexec bash REAL "$@"\n')
+        script = self.fake_plugin("graph.py", f"import os, sys\nwith open({calls!r}, 'a') as f:\n"
+                                  "    f.write(' '.join(sys.argv[1:]) + '\\n')\n" + GRAPH_EXEC)
         self.built_row(reworkCount="0")
         self.reply("review", request_changes(["- [ ] a.py:1 - fix"]))
         p = self.run_driver(script=script)
@@ -974,9 +976,8 @@ class FakePluginCase(RunPassCase):
         self.assertRegex(lines[0], r"^h1 ENG-7 error ticket \S+ WRITTEN ticket-lint: ")
 
     def test_graph_failure(self):
-        script = self.fake_plugin("graph.sh", '#!/usr/bin/env bash\n'
-                                  'if [[ " $* " == *" status=needs_review "* ]]; then exit 1; fi\n'
-                                  'exec bash REAL "$@"\n')
+        script = self.fake_plugin("graph.py", "import os, sys\n"
+                                  "if 'status=needs_review' in sys.argv[1:]:\n    sys.exit(1)\n" + GRAPH_EXEC)
         self.row(status="ready")
         self.reply("implementer", {"report": NEEDS_REVIEW, "commit": True})
         p = self.run_driver(script=script)
@@ -996,7 +997,9 @@ class FakePluginCase(RunPassCase):
                 shutil.rmtree(os.path.join(self.s.root, "plugin"), ignore_errors=True)
                 script = self.fake_plugin(name + ".py",
                                           f"import sys\nprint('boom', file=sys.stderr)\nsys.exit({code})\n")
-                os.remove(os.path.join(os.path.dirname(script), name + ".sh"))
+                sh = os.path.join(os.path.dirname(script), name + ".sh")
+                if os.path.exists(sh):
+                    os.remove(sh)
                 p = self.run_driver("--dry-run", script=script)
                 self.assertEqual(p.returncode, 10, self.out + self.err)
                 self.assertEqual(self.field("reason"), f"read failed: {name}.sh exit {code}: boom")
@@ -1078,7 +1081,7 @@ class LaunchTest(RunPassCase):
         self.assertIn("Pre-approved. Do not plan or ask; do the work and report.", c["prompt"])
         self.assertTrue(os.path.isabs(c["report"]))
         self.clear_handoff()
-        self.s.run("scripts/graph.sh", os.path.join(self.s.project, "TASK-GRAPH.md"), "set", "ENG-7",
+        self.s.run("scripts/graph.py", os.path.join(self.s.project, "TASK-GRAPH.md"), "set", "ENG-7",
                    "status=superseded", check=True)
         self.row("ENG-8", status="draft")
         self.run_driver(env={"CODE_FACTORY_DRIVE_CLAUDE_ARGS": '["--foo", "bar"]'})
@@ -1279,7 +1282,7 @@ class BatchGateTest(FakePluginCase):
         """Ends a subtest: its rows leave the live set; handoff, checkpoint, gh stub, and plugin copy reset."""
         shutil.rmtree(os.path.join(self.s.root, "plugin"), ignore_errors=True)
         for rid in rids:
-            self.s.run("scripts/graph.sh", os.path.join(self.s.project, "TASK-GRAPH.md"), "set", rid,
+            self.s.run("scripts/graph.py", os.path.join(self.s.project, "TASK-GRAPH.md"), "set", rid,
                        "status=superseded", check=True)
         if os.path.exists(os.path.join(self.s.project, "reports", "driver-handoff.md")):
             os.remove(os.path.join(self.s.project, "reports", "driver-handoff.md"))
@@ -1300,12 +1303,14 @@ class BatchGateTest(FakePluginCase):
         self.assertEqual(self.open_prs(), {})
 
     def logging_plugin(self, graph_body=None, checkout_task=None):
-        """A plugin copy whose graph.sh and checkout.sh log calls to STUB_DIR (graph-set, co-task)."""
-        script = self.fake_plugin("graph.sh", '#!/usr/bin/env bash\n'
-                                  'if [[ $2 == set ]]; then\n'
-                                  '  echo "$* openPRs=$(grep -c headSha "$(dirname "$1")/checkpoint.json")" '
-                                  '>> "$STUB_DIR/graph-set"\n'
-                                  f'  {graph_body or ":"}\nfi\nexec bash REAL "$@"\n')
+        """A plugin copy whose graph.py and checkout.sh log calls to STUB_DIR (graph-set, co-task)."""
+        script = self.fake_plugin("graph.py", "import os, sys\n"
+                                  "if sys.argv[2:3] == ['set']:\n"
+                                  "    cp = os.path.join(os.path.dirname(sys.argv[1]), 'checkpoint.json')\n"
+                                  "    count = sum('headSha' in line for line in open(cp)) if os.path.exists(cp) else ''\n"
+                                  "    with open(os.path.join(os.environ['STUB_DIR'], 'graph-set'), 'a') as f:\n"
+                                  "        f.write(' '.join(sys.argv[1:]) + ' openPRs=%s\\n' % count)\n"
+                                  f"    {graph_body or 'pass'}\n" + GRAPH_EXEC)
         with open(os.path.join(os.path.dirname(script), "checkout.sh"), "w") as f:
             f.write('#!/usr/bin/env bash\nif [[ $1 == task ]]; then echo "graph-done=$(cat "$STUB_DIR/graph-set" '
                     '2>/dev/null | grep -c in_review)" >> "$STUB_DIR/co-task"; ' + (checkout_task or ":") + '; fi\n'
@@ -1577,7 +1582,7 @@ class BatchGateTest(FakePluginCase):
         self.assertEqual(self.logged("co-task"), [])
 
     def test_graph_set_fails_after_entry(self):
-        script = self.logging_plugin(graph_body='[[ " $* " == *" status=in_review "* ]] && exit 1')
+        script = self.logging_plugin(graph_body="if 'status=in_review' in sys.argv[1:]: sys.exit(1)")
         tip = self.make_tested()
         self.pass_suite()
         self.opened_reply()

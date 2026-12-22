@@ -20,7 +20,7 @@
 #   3. Skip rules, from the arguments and babysit alone, before the graph or checkpoint is read:
 #      babysit false with update-push or direct; direct with any --in-flight PR. fixed is never
 #      skipped: it continues a walk already running.
-#   4. Otherwise `graph.sh <project-dir>/TASK-GRAPH.md list branch pr` gives each listed branch's PR
+#   4. Otherwise `graph.py <project-dir>/TASK-GRAPH.md list branch pr` gives each listed branch's PR
 #      (exactly one row per branch, a bare PR number), and <project-dir>/checkpoint.json gives
 #      openPRs.<PR>.headSha. Every listed entry's recorded head must equal its sha.
 #
@@ -100,8 +100,8 @@ if ((${#in_flight[@]})); then
   exit 0
 fi
 
-rows=$(bash "$here/graph.sh" "$project/TASK-GRAPH.md" list branch pr 2>&1) ||
-  fail "graph.sh list: $rows"
+rows=$(python3 "$here/graph.py" "$project/TASK-GRAPH.md" list branch pr 2>&1) ||
+  fail "graph.py list: $rows"
 
 python3 - "$project/checkpoint.json" "$rows" "${branches[@]}" -- "${shas[@]}" <<'PY'
 import json, re, sys

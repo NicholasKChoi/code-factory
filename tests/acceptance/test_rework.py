@@ -120,7 +120,7 @@ class ReworkCase(ScratchCase):
         return self.read(f"tickets/{rid}-add-widget.md")
 
     def row(self, rid="ENG-7"):
-        out = self.s.run("scripts/graph.sh", os.path.join(self.s.project, "TASK-GRAPH.md"), "get", rid,
+        out = self.s.run("scripts/graph.py", os.path.join(self.s.project, "TASK-GRAPH.md"), "get", rid,
                          check=True).stdout
         return dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
 

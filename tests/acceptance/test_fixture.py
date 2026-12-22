@@ -79,7 +79,7 @@ class LayoutTest(unittest.TestCase):
             repo_md = f.read()
         self.assertIn("\nbaseBranch: main\n", repo_md)
         self.assertIn("\nworktreeRoot: worktrees ", repo_md)
-        rows = s.run("scripts/graph.sh", os.path.join(s.project, "TASK-GRAPH.md"), "list", "id",
+        rows = s.run("scripts/graph.py", os.path.join(s.project, "TASK-GRAPH.md"), "list", "id",
                      check=True).stdout
         self.assertEqual(rows.strip(), "")
 
@@ -134,7 +134,7 @@ class RunTest(ScratchCase):
 class StateHelpersTest(ScratchCase):
     def test_add_row_is_visible_to_graph_get(self):
         self.s.add_row(id="T-1", title="t", branch="t-1-x", status="in_progress")
-        out = self.s.run("scripts/graph.sh", os.path.join(self.s.project, "TASK-GRAPH.md"),
+        out = self.s.run("scripts/graph.py", os.path.join(self.s.project, "TASK-GRAPH.md"),
                          "get", "T-1", check=True).stdout
         self.assertIn("branch=t-1-x", out)
         self.assertIn("status=in_progress", out)

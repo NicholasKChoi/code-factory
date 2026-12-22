@@ -7,6 +7,7 @@ rework guard reads; predicates compare the whole of both files and the link, so 
 import os
 import unittest
 
+from fixture import PLUGIN_ROOT
 from modelcheck import ModelCase
 
 COLUMNS = ("id", "title", "milestone", "criteria", "component", "risk", "dependsOn", "relatesTo", "branch",
@@ -359,6 +360,11 @@ class GraphModel(ModelCase):
 
     def input_rework_missing(self):
         return self.on_graph("set", "T-9", "status=rework")
+
+
+class ModelOriginTest(unittest.TestCase):
+    def test_the_live_graph_sh_is_gone(self):
+        self.assertFalse(os.path.exists(os.path.join(PLUGIN_ROOT, "scripts", "graph.sh")))
 
 
 if __name__ == "__main__":

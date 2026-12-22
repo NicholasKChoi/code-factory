@@ -215,9 +215,9 @@ class StackTest(RebasesCase):
         self.assertEqual(self.rebase_calls(), [])
 
     def test_automerge_retargets_runs_bookkeeping_and_walks_from_the_lowest_child(self):
-        self.s.run("scripts/graph.sh", os.path.join(self.s.project, "TASK-GRAPH.md"), "set", "T-2",
+        self.s.run("scripts/graph.py", os.path.join(self.s.project, "TASK-GRAPH.md"), "set", "T-2",
                    "dependsOn=T-1", check=True)
-        self.s.run("scripts/graph.sh", os.path.join(self.s.project, "TASK-GRAPH.md"), "set", "T-3",
+        self.s.run("scripts/graph.py", os.path.join(self.s.project, "TASK-GRAPH.md"), "set", "T-3",
                    "dependsOn=T-2", check=True)
         self.prs([(12, "eng-2", "eng-1"), (13, "eng-3", "eng-2")])
         self.rebase_out(0, self.pushed(("eng-2", NEW2), ("eng-3", NEW3)) + "action: bookkeeping\n")
@@ -256,7 +256,7 @@ class BehindTest(RebasesCase):
         return self.start("behind", "9", self.BRANCH, self.base, *flags)
 
     def cell(self, col):
-        done = self.s.run("scripts/graph.sh", os.path.join(self.s.project, "TASK-GRAPH.md"), "list", col,
+        done = self.s.run("scripts/graph.py", os.path.join(self.s.project, "TASK-GRAPH.md"), "list", col,
                           check=True)
         return next(line.split("\t")[1] for line in done.stdout.splitlines() if line.startswith("T-9\t"))
 

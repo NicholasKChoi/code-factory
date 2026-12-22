@@ -132,7 +132,7 @@ class Scratch:
     def add_row(self, **cells):
         self._require_state("add_row")
         args = [f"{col}={value}" for col, value in cells.items()]
-        self.run("scripts/graph.sh", os.path.join(self.project, "TASK-GRAPH.md"), "add", *args,
+        self.run("scripts/graph.py", os.path.join(self.project, "TASK-GRAPH.md"), "add", *args,
                  check=True)
 
     def stub_gh(self, stdout="", code=0):
