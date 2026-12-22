@@ -142,7 +142,7 @@ class Exits(DecidedCase):
         self.assertEqual(done.returncode, 1)
         self.assertIn(os.path.join(empty, "PROJECT.md"), done.stderr)
 
-    def test_finds_board_and_mdtable_from_another_working_directory(self):
+    def test_imports_resolve_from_another_working_directory(self):
         elsewhere = os.path.join(self.s.root, "elsewhere")
         os.mkdir(elsewhere)
         done = self.s.run("scripts/decided.py", self.p, "ENG-1", cwd=elsewhere)
