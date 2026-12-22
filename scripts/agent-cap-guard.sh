@@ -22,13 +22,13 @@
 #   default 0.9; skipped when the stream env is empty). Its over result denies with a reason that tells
 #   the manager to launch nothing more, log `usage: <window> <pct>% of <cap>%`, and end with the
 #   terminal condition usage cap; drive-loop.sh then waits for the window's reset before the next pass.
-# Then context: `pass-context.sh check gate`, with this process's env (CODE_FACTORY_DRIVE_STREAM,
+# Then context: `pass-context.py check gate`, with this process's env (CODE_FACTORY_DRIVE_STREAM,
 #   CODE_FACTORY_DRIVE_CONTEXT_CAP); its over result also writes the stream's `.cap` marker, and denies
 #   with a reason that tells the manager to launch nothing more, log `cap: context <tokens> of <cap>`,
 #   and end with the terminal condition context cap.
 # Stdout: on a denial, one JSON line, a PreToolUse decision with permissionDecision deny and the reason
 #   above. Otherwise nothing.
-# Exit: always 0. Anything but an over result (ok, off, a usage-cap.py or pass-context.sh error,
+# Exit: always 0. Anything but an over result (ok, off, a usage-cap.py or pass-context.py error,
 #   unparseable stdin, a missing field) allows the launch, so a broken hook never blocks a pass.
 set -uo pipefail
 
@@ -66,7 +66,7 @@ if [[ -n ${CODE_FACTORY_DRIVE_STREAM:-} ]]; then
   fi
 fi
 
-out=$(bash "$here/pass-context.sh" check gate 2>/dev/null) && exit 0
+out=$(python3 "$here/pass-context.py" check gate 2>/dev/null) && exit 0
 [[ $out == over\ * ]] || exit 0
 read -r _ tokens cap <<< "$out"
 deny "The pass context is $tokens tokens, over the cap of $cap. Launch nothing more: log \`cap: context $tokens of $cap\`, then end through the Final summary with the terminal condition context cap, every row keeping its current status for the next pass to resume."

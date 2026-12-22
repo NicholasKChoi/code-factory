@@ -37,7 +37,7 @@
 # session whose init event still lists a plugin other than code-factory and builtins, or an MCP
 # server, gets an `issue:` line. Before each session the loop removes the cap marker <stream>.cap
 # (a path there that is not a regular file is left alone, logged as an `issue:`, and not read).
-# When the session leaves the marker (pass-context.sh check over the cap), the loop logs a `cap:`
+# When the session leaves the marker (pass-context.py check over the cap), the loop logs a `cap:`
 # line; after an ok pass the pass counts as changed, and two such passes in a row that leave the
 # state unchanged stop the loop with exit 1. A pass with no marker whose peak reached the cap gets an
 # `issue:` line. A failed pass (CLI error, error result, or manage command not loaded) never counts as
@@ -243,7 +243,7 @@ key=$(printf '%s' "$project" | sha1sum | cut -c1-16)
 lock=$state/drive-$key.lock
 rerun=$state/drive-$key.rerun   # set by a --from-answer start that found the loop running
 stream=$state/drive-$key.out    # the current pass's stream-json output
-marker=$stream.cap              # written by pass-context.sh check when the session reached the cap
+marker=$stream.cap              # written by pass-context.py check when the session reached the cap
 probe=$state/drive-$key.usage   # the usage probe's stream-json output
 usage_src=$stream               # the latest usage reading: the last session's stream, or the probe's
 pass_phase="drive-loop"         # agent-phase.sh's prefix for the next session

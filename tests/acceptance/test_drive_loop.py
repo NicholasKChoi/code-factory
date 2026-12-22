@@ -82,7 +82,7 @@ for parent, usage in step.get("usage", []):
         message["usage"] = usage
     print(json.dumps({"type": "assistant", "parent_tool_use_id": parent, "message": message}), flush=True)
 if step.get("check"):
-    subprocess.run(["bash", os.path.join(os.environ["STUB_PLUGIN_ROOT"], "scripts", "pass-context.sh"),
+    subprocess.run([sys.executable, os.path.join(os.environ["STUB_PLUGIN_ROOT"], "scripts", "pass-context.py"),
                     "check", "gate"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 if "marker" in step:
     with open(os.environ["STUB_MARKER"], "w") as f:
@@ -1022,7 +1022,7 @@ def top(tokens=None, **usage):
 
 
 def over(tokens=125000):
-    """A step that reaches the cap and runs the real pass-context.sh check."""
+    """A step that reaches the cap and runs the real pass-context.py check."""
     return {"usage": [top(tokens)], "check": True}
 
 

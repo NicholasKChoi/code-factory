@@ -8,6 +8,7 @@ import json
 import os
 import unittest
 
+from fixture import PLUGIN_ROOT
 from modelcheck import ModelCase
 from test_pass_context import CAP, OLD_MARKER, sub_agent, top
 
@@ -120,6 +121,11 @@ for _name, _cap in BAD_CAPS.items():
 class PassContextModel(World, ModelCase):
     MODEL = "pass-context"
     with_state = False
+
+
+class ModelOriginTest(unittest.TestCase):
+    def test_the_live_pass_context_sh_is_gone(self):
+        self.assertFalse(os.path.exists(os.path.join(PLUGIN_ROOT, "scripts", "pass-context.sh")))
 
 
 if __name__ == "__main__":
