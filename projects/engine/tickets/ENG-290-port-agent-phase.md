@@ -18,7 +18,7 @@
 
 ## Scope
 
-Names are the design's: model file `tests/acceptance/models/agent-phase.json`, test `tests/acceptance/test_agent_phase_model.py` (a `ModelCase` subclass, ENG-264), `script_cmd` (ENG-265). The new `agent-phase.py`, `plugin.py`, and the model files are added files, absent at the base. Do the steps in this order, in one PR.
+Names are the design's: model file `tests/acceptance/models/agent-phase.json`, test `tests/acceptance/test_agent_phase_model.py` (a `ModelCase` subclass, ENG-264), `script_cmd` (ENG-265). `scripts/plugin.py` already exists at the base (ENG-265) and is used unchanged. The new `agent-phase.py` and the model files are added files, absent at the base (respec 1). Do the steps in this order, in one PR.
 
 **1. Model.** Add `tests/acceptance/models/agent-phase.json` (`kind: stateful`, `exits: [0]`, `origin.path: scripts/agent-phase.sh`, `origin.commit` the PR base tip) and `test_agent_phase_model.py`, passing on the live `agent-phase.sh` before the `.py` exists. State and input ids are the implementer's. The model records the `.sh` behavior as it is, and must cover:
 - States over the manager lock the phase is written to: held by the hook's owner id; held by another owner; no lock.
@@ -67,3 +67,9 @@ flowchart LR
 ## Open questions
 
 none
+
+## Re-spec 1 - 2026-12-22
+
+- Underspecified: the Scope intro listed `plugin.py` among files absent at the base, though ENG-265 already added it.
+- Changed: the intro says `plugin.py` exists and is used unchanged; only `agent-phase.py` and the model files are added.
+- No branch work exists yet (no branch).

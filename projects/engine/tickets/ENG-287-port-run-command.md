@@ -32,7 +32,7 @@ Follow the design's port order: model first on the live `.sh`, then the `.py`, t
 3. **Switch callers** (everything the recipe lists, each a rule over the repo, not a closed list; searches at the base found the sites below):
    - `scripts/serve.sh`: its header sentence naming `run.sh`, and its `start` call line, which becomes `setsid python3 "$here/run-command.py" "$dir" "$cmd"`. This is the one not-yet-ported shell caller. No Python caller names `run.sh`.
    - Prompt call lines and mentions: `references/common.md` (the Shell commands call line, which becomes `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run-command.py" <dir> "<command>"`, and every other mention in Processes and Tests), `agents/review.md` (UI inspection call line), `agents/acceptance-test.md`, `agents/implementer.md`, `agents/suite.md`, `commands/init.md` (the `--with-run` bullet), `commands/manage.md` (the `--with-run` group sentence). All keep the Plugin script calls shape.
-   - The allow script's header comment that names `run.sh` under `--with-run` (`scripts/allow.sh` at the base; its `.py` form once ENG-267 lands).
+   - `scripts/allow.py`'s header already names `run-command.py` and not `run.sh`: it needs no edit (the shell form of the allow script is already gone at the base).
    - `commands/upgrade.md`'s allow-rule check list names no `run` line at the base: nothing to change there.
    - Tests that name the script: every call of `s.run("scripts/run.sh", ...)` in `tests/acceptance/test_fixture.py` and `tests/acceptance/test_checkout.py` becomes `scripts/run-command.py`; `tests/acceptance/test_allow.py`, where the flag-combination test expects a `/scripts/run.sh ` rule in the `--with-run` output (after the `.sh` is gone the rule is the `python3` form for `run-command.py`); and `tests/acceptance/test_task_clones_migration.py`, whose opt-in test asserts the current-path `bash .../run.sh *` rule is present after a `--with-run` opt-in (the current-path rule is now the `python3` one for `run-command.py`; the old-path `run.sh` rules the test feeds in stay, since the migration still reads rules old repos hold). Rule for any other test found by the implementer's search: a test of the changed script name gets the new expected value; any other keeps its assertions.
    - `migrations/*.sh` and `migrations/*.md` stay as they are (frozen); migration 005's regex over old `run.sh` rules stays.
@@ -59,7 +59,7 @@ Single-component change outside the core control loop; no diagram required.
 - [ ] `test_serve.py` passes with its assertions unchanged; a server started through `serve.sh start` is reachable and `serve.sh stop` frees its port, so the command still dies with the process group the new call line starts.
 - [ ] `test_fixture.py` and `test_checkout.py` cases that ran `run.sh` run `run-command.py` and keep their assertions (including the `CF_PROBE` shellSetup case and the case that a command which `exec`s a long sleep is killed on timeout). `test_allow.py`'s `--with-run` case asserts the `python3` rule for `run-command.py` and no `bash .../run.sh` rule. The `test_task_clones_migration.py` opt-in cases still pass: an old-path `bash .../run.sh *` rule still triggers the `--with-run` group, and the group's current-path rule is the `python3` one.
 - [ ] `test_allow_coverage.py` passes: every prompt call of `run-command.py` is covered by an allow rule, and `test_allow.py::test_no_script_name_equals_a_bot_module` passes.
-- [ ] No prompt, doc, template comment, or script header names the script `run.sh` (scope: `agents/`, `commands/`, `pipelines/`, `references/`, `docs/`, `templates/`, `README.md`, `CLAUDE.md`, `scripts/`, `tests/`; the frozen `migrations/` and the old-path rule strings tests feed to migration 005 are excluded), and the `references/common.md` call line is the `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run-command.py"` form. (review reads the prose; `test_allow_coverage.py` runs the call lines)
+- [ ] (respec 1) No prompt, doc, template comment, or script header or message names the script `run.sh` (scope: `agents/`, `commands/`, `pipelines/`, `references/`, `docs/`, `templates/`, `README.md`, `CLAUDE.md`, and header comments and messages under `scripts/`; the frozen `migrations/` is excluded, and `tests/` is outside this search: tests that legitimately keep old-path `run.sh` rule rows or resolver fixtures keep them, and tests of the changed name are covered by Scope 3's rule), and the `references/common.md` call line is the `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run-command.py"` form. (review reads the prose; `test_allow_coverage.py` runs the call lines)
 - [ ] The usage line is checked by the model's `{script}` stderr pattern, so it names `run-command.py` and a usage line naming `run.sh` fails the `py` tests.
 - [ ] `scripts/run.sh` no longer exists: `Scratch.run("scripts/run.sh", ...)` is not used by any test, and the repo lint, `test_load_budget.py`, and `test_allow_coverage.py` pass.
 - [ ] No INVARIANTS.md regressions
@@ -67,3 +67,9 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Re-spec 1 - 2026-12-22
+
+- Underspecified: Scope named a stale `allow.sh` header edit, and criterion 62's search scope included `tests/`, which legitimately keeps old-path `run.sh` rows.
+- Changed: the allow bullet now says `allow.py` needs no edit; criterion 62 drops `tests/` from the search.
+- No branch work exists; nothing else changes.

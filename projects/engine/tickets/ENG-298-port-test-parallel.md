@@ -61,3 +61,9 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-12-22 (review)
+Source: reports/ENG-298-review-4.md; passed tips: none; bounced tip: fb5f3d74d12d657ed7e7dbba4edce77d8ff84c67
+
+### Required fixes
+- [ ] tests/acceptance/test_test_parallel.py:88 - Change the expected messages of the `-j 0`, `-j 01` and `-j 2x` rows (lines 88-90) to `"test-parallel.py: -j needs a positive integer, got '0'"`, `"test-parallel.py: -j needs a positive integer, got '01'"` and `"test-parallel.py: -j needs a positive integer, got '2x'"`, so that the name claim of `test_a_bad_argument_exits_2_naming_the_script_before_any_module_runs` holds on every row. Mutation-check it: replace `{NAME}` with `test-parallel.sh` at `scripts/test-parallel.py:60`. Each of the three rows must then fail at :108 (before the break, stderr `test-parallel.py: -j needs ...`; after, `test-parallel.sh: -j needs ...`). Add that break as a claim row for :97.

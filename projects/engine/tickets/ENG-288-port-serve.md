@@ -29,13 +29,13 @@ Names follow the design and the foundation tickets (ENG-264 model checker, ENG-2
    - the listening check is a TCP connect to `127.0.0.1:<port>`.
 4. **Callers** (every site found by searching `agents/`, `commands/`, `pipelines/`, `references/`, `docs/`, `scripts/`, `tests/acceptance/`; none of `scripts/*.sh` calls `serve.sh`, no Python caller exists, and no parser reads a line that names `serve.sh`, so there is no shell-caller edit and no both-forms parser):
    - prompt call lines become `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/serve.py" ...`, in `agents/review.md` (the `serve.sh start` and `serve.sh stop` lines), `references/common.md` (Processes: the start line and the `stop`/`status` mentions), `commands/init.md` (`--with-run` bullet), and `commands/manage.md` (the `--with-run` allow-group sentence). The call keeps the Plugin script calls shape (`commands/manage.md`);
-   - `scripts/allow.py` docstring text that names `serve.sh start` becomes `serve.py start` (its rule table already emits both forms and `serve.py`'s pinned `start`/`stop`/`status` shapes need no change);
+   - `scripts/allow.py` needs no edit: at `origin/main` it has no `serve.sh` text (its `("serve", " start *")` rows are keyed by name and emit both forms). Edit it only if a `serve.sh` mention exists at the base once ENG-287 is integrated (respec 1);
    - `tests/acceptance/test_serve.py` runs `serve.py` through `sys.executable`, with every assertion kept;
    - `tests/acceptance/test_allow_coverage.py`: every case that names `serve.sh` or keys `rules["serve.sh"]` (examples: the subcommand-read, rule-parse, and gated-subcommand cases) moves to `serve.py` and the `python3` interpreter form; the assertions keep their meaning (`start`/`stop`/`status` covered, `restart` a problem);
    - any other doc, comment or test that still names `serve.sh` after this search (the Layouts list in `design/M7.md` is the owner's and stays). Frozen `migrations/*.sh` and `migrations/*.md` are not edited.
 5. **Delete `scripts/serve.sh`.** Search found no other file that names it.
 
-Tests that depend on the change: `test_serve.py` and `test_allow_coverage.py` (above) get the new path and form; any other test the implementer finds that names `serve.sh` gets the same rule. Every test edited is listed in the report.
+Tests that depend on the change: `test_serve.py` and `test_allow_coverage.py` (above) get the new path and form; any other test that calls or names the script as a target gets the same rule. `tests/acceptance/test_python_allow_rules_migration.py` is left unchanged: its `("bash", "serve.sh", ...)` and `("python3", "serve.py", ...)` rows are the frozen migration's input and output rule table (respec 1). Every test edited is listed in the report.
 
 **Out of scope:** `scripts/run-command.py`, `locate`, and other ports; the `allow` table (it emits both forms); `migrations/*`; changing how `serve` behaves; BACKLOG.md edits (a quirk the model exposes is reported, not fixed).
 
@@ -62,3 +62,9 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Re-spec 1 - 2026-12-22
+
+- Underspecified: Scope named an `allow.py` `serve.sh` docstring edit that does not exist at the base, and a "same rule" sweep that would hit the frozen migration test's rule rows.
+- Changed: the `allow.py` bullet is now a no-edit statement; `test_python_allow_rules_migration.py` is named as left unchanged.
+- Stands: all other Scope and criteria (no `(respec 1)` criterion changed).

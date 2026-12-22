@@ -20,10 +20,10 @@
 
 Follow the milestone design's port recipe in its order: model and model test first (passing on the live `.sh`), then the `.py`, then every caller, then delete the `.sh`. Names are the design's: `ModelCase`, `load_model`, `tests/acceptance/models/<name>.json`.
 
-1. **Model** (both files new). `tests/acceptance/models/pull-main.json` (`kind` `one-shot`, `origin.path` `scripts/pull-main.sh`, `origin.commit` the PR's base tip) and `tests/acceptance/test_pull_main_model.py`, a `ModelCase` subclass. The model records the `.sh` behavior as it is. State and input ids are the implementer's; cases it must cover, each a (state, input) pair with a transition or an `impossible` entry:
+1. **Model** (both files new). `tests/acceptance/models/pull-main.json` (`kind` `one-shot`, `origin.path` `scripts/pull-main.sh`, `origin.commit` (respec 1) a commit reachable from the base branch at which `scripts/pull-main.sh` is a file with the behavior the model records; the `sh` impl is replayed from it after the `.sh` is deleted, so it is not the PR's own base tip) and `tests/acceptance/test_pull_main_model.py`, a `ModelCase` subclass. The model records the `.sh` behavior as it is. State and input ids are the implementer's; cases it must cover, each a (state, input) pair with a transition or an `impossible` entry:
    - the checkout is behind origin and clean: `pulled <old> -> <new>` (12-character shas), checkout at origin's tip, exit 0;
    - at origin's tip, and ahead of origin: `current <tip>`, nothing changes, exit 0;
-   - every `skipped:` reason in the header: wrong branch, detached HEAD, tracked changes (staged and unstaged), each operation marker (the six the script checks), not fast-forwardable (diverged), fetch failed (origin unreachable), pull failed (an untracked file would be overwritten); a skip changes nothing in the checkout;
+   - every `skipped:` reason in the header: wrong branch, detached HEAD, tracked changes (staged and unstaged), each operation marker the script checks (`MERGE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `BISECT_LOG`, `rebase-merge`, `rebase-apply`), not fast-forwardable (diverged), fetch failed (origin unreachable), pull failed (an untracked file would be overwritten); a skip changes nothing in the checkout;
    - untracked files alone do not block the pull;
    - bad arguments (not two), an invalid branch name, a path that is not a directory, and a path with no resolvable code repo: exit 2 with the script's message on stderr and nothing on stdout;
    - `exits` holds every code the header documents that a model can reach (`0`, `2`). The header's "git's own nonzero status when a guard command fails" is not a model state; a unit test in `test_pull_main.py` covers it (see criteria).
@@ -31,9 +31,11 @@ Follow the milestone design's port recipe in its order: model and model test fir
 3. **Callers.**
    - Prompt call line: `commands/manage.md` Reconcile (the sentence that runs `pull-main.sh "$FACTORY_DIR" <baseBranch>`) becomes `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pull-main.py" "$FACTORY_DIR" <baseBranch>` (the file is the new one from item 2), with the Plugin script calls shape unchanged. The `pull-main.sh` entry in `commands/upgrade.md`'s allow-rule check list becomes `pull-main.py`. Rule: every statement in `commands/`, `references/`, `agents/`, `pipelines/`, `docs/`, `templates/`, and `README.md` that names the script changes (the search found only these two files).
    - Shell callers: none (the search of `scripts/` found no shell script that calls `pull-main`, and `reconcile.py` and the other Python scripts do not name it). The `code-repo` call inside `pull-main.sh` is already `python3 "$here/code-repo.py"` after ENG-269, and the whole file is replaced here.
-   - Other mentions of the old name: comments, docstrings, and messages in scripts, `bot/`, `hooks/`, and tests that name `pull-main.sh` change to the `.py` name; the search found none besides the script itself and `scripts/allow.sh`'s table line, which needs no edit (ENG-267's table emits the `.py` rule always and the `.sh` rule only while the file exists). Per the owner's answer, a message that names the script changes to the `.py` name; the search found no reader that parses a `pull-main.sh:` message, and the implementer repeats the grep over `scripts/`, `bot/`, and `tests/` before the change and accepts both forms in any reader it finds.
+   - Other mentions of the old name: comments, docstrings, and messages in scripts, `bot/`, `hooks/`, and tests that name `pull-main.sh` change to the `.py` name; the search found none besides the script itself and `scripts/allow.py`'s `("pull-main", " *")` table entry, which needs no edit (it emits the `.py` rule always and the `.sh` rule only while the file exists). Per the owner's answer, a message that names the script changes to the `.py` name; the search found no reader that parses a `pull-main.sh:` message, and the implementer repeats the grep over `scripts/`, `bot/`, and `tests/` before the change and accepts both forms in any reader it finds.
    - Tests, as a rule: every test that names `pull-main.sh` as a file or in a string changes to the `.py`. Found, as examples: `tests/acceptance/test_pull_main.py` (`SCRIPT`), and the `pull-main.sh` call line among the prompt calls in `tests/acceptance/test_allow_coverage.py`'s test of the base rules, which is parsed against rules printed from the live `allow` and so must name the `.py` once the `.sh` is gone (that test's count of calls and its other lines belong to their own ports and stay). Python callers need nothing.
 4. **Delete** `scripts/pull-main.sh`.
+
+Ordering with ENG-283 (respec 1): ENG-283's Scope lists `scripts/pull-main.sh` in a comment edit. This ticket deletes that file, so ENG-283 drops it from its comment list; this ticket does not edit ENG-283's files.
 
 **Out of scope:** `migrations/*.sh` and `migrations/*.md` (frozen; the search found no migration that calls the script); the `allow` table; the reconcile prompt's handling of the status line; fixing any `.sh` quirk the model exposes (it goes to BACKLOG.md as a `[follow-up ENG-304]` item in the report, not fixed here).
 
@@ -43,9 +45,9 @@ Single-component change outside the core control loop; no diagram required.
 
 ## Acceptance criteria
 
-- [ ] The model passes for the `sh` impl on the live `.sh` before the `.py` is added, and for both impls after; it covers each case in Scope item 1 and loads without `ModelError`. `origin.commit` is the PR's base tip.
+- [ ] (respec 1) The model test passes for both the `sh` impl (run from `origin.commit`, with `scripts/pull-main.sh` gone from the working tree) and the `py` impl; the model covers each case in Scope item 1 and loads without `ModelError`.
 - [ ] A checkout behind origin on the base branch with no tracked changes is fast-forwarded to origin's tip with no merge commit, and an untracked file alone does not stop it; a test fails under a port that skips on untracked files or makes a merge commit.
-- [ ] Each skip case (wrong branch, detached HEAD, staged change, unstaged change, each of the six operation markers, diverged local branch, unreachable origin, an untracked file in the way of the pull) prints one `skipped:` line naming its reason, exits 0, and leaves HEAD, the index, the working tree, and every branch unchanged; a test fails under a port that skips with a different first word or alters any of them. The test's rows come from the same table as the model's cases.
+- [ ] Each skip case (wrong branch, detached HEAD, staged change, unstaged change, each operation marker the script checks, diverged local branch, unreachable origin, an untracked file in the way of the pull) prints one `skipped:` line naming its reason, exits 0, and leaves HEAD, the index, the working tree, and every branch unchanged; a test fails under a port that skips with a different first word or alters any of them. `test_pull_main.py` derives its skip rows from the loaded model's transitions via `load_model`, so a marker or reason in the model without a row fails. (respec 1)
 - [ ] At origin's tip, and with local commits ahead of origin's tip, the first word is `current` and nothing changes; a test fails under a port that reports `pulled` or `skipped` for the ahead case.
 - [ ] A bad argument count, an invalid branch name, a non-directory path, and a path with no resolvable code repo each exit 2 with a message naming `pull-main.py` on stderr and no stdout; a test fails under a port that exits 1 or prints to stdout.
 - [ ] When a guard git command fails (a corrupt index under `status`, for example), the script exits with git's own nonzero status and prints no status line; a test fails under a port that maps it to a `skipped:` line or to exit 1.
@@ -60,3 +62,9 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Re-spec 1 - 2026-12-22
+
+- Underspecified: `origin.commit` pinned the PR's base tip; a stale `allow.sh` path; a count of markers and an undefined shared table; overlap with ENG-283's comment edit.
+- Changed: `origin.commit` rule, criterion 1 end state, marker list, skip rows from the loaded model, `allow.py` path, ENG-283 ordering line.
+- Stands: all other scope and criteria.

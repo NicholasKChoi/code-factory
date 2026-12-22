@@ -26,13 +26,13 @@ Follow the plan's port recipe in this order, as the design's "One PR" rule requi
    - no env and no config: `<repo>/.claude/code-factory`, or the legacy sibling `<repo-parent>/<repo-name>-factory` only when the default has no `.git` and the legacy one has;
    - run from the code repo, from inside the state dir, and from a directory outside any git repo (observe and record the base's result).
    Exits in `exits` are those `locate.sh` produces as observed, each used by a transition. A behavior that looks like a bug goes to BACKLOG.md as a follow-up in the PR report; the port keeps it.
-2. **Port.** `scripts/locate.py` (`#!/usr/bin/env python3`, stdlib only), module docstring is the `locate.sh` header comment with `locate.sh` changed to `locate.py`. It calls `code-repo` as a subprocess through `plugin.script_cmd("code-repo")` (importing `plugin` from the script's own directory, `sys.path` set to it), never by import. Stdout, stderr lines, and exit codes match the model; any message that names the script uses the `.py` name.
+2. **Port.** `scripts/locate.py` (a new file; `#!/usr/bin/env python3`, stdlib only), module docstring is the `locate.sh` header comment with `locate.sh` changed to `locate.py`. It calls `code-repo` as a subprocess through `plugin.script_cmd("code-repo")` (importing `plugin` from the script's own directory, `sys.path` set to it), never by import. Stdout, stderr lines, and exit codes match the model; any message that names the script uses the `.py` name.
 3. **Switch callers.**
    - Prompt call lines in `commands/` and any other prompt directory: every `bash "${CLAUDE_PLUGIN_ROOT}/scripts/locate.sh"` call becomes `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/locate.py"`. Sites found at the base (examples; the rule is every prompt site): `commands/drive.md`, `commands/file.md`, `commands/init.md` (call line plus the two prose mentions of `locate.sh`), `commands/manage.md` (call line plus the Call shape bullet that shows `FACTORY_DIR=$(bash ... locate.sh)` as the banned form, which keeps its meaning with the new name), `commands/upgrade.md`. The `commands/upgrade.md` allow-rule check list lines that name `locate.sh` change to the `.py` form.
    - The shell caller `scripts/run.sh`: its `locate.sh` call line becomes `python3 "$(dirname "$0")/locate.py"` (its existing path expression), with `set -e` semantics unchanged.
-   - Tests that run or name the script: `tests/acceptance/test_locate.py` (switches to `scripts/locate.py`), and every other test that runs `scripts/locate.sh` by path or names it in text (examples: `test_checkout.py`, `test_fixture.py`, `test_task_clones_migration.py`, and the lines of `test_allow_coverage.py` that parse a prompt call of `locate.sh` or index the rule table by `locate.sh`, which take the key and call form that exist once `locate.py` does). Layouts-test lines that name the script change likewise. Assertions keep their expected values.
+   - Tests that run or name the script: `tests/acceptance/test_locate.py` (switches to the new `scripts/locate.py`, which this ticket adds), and every other test that runs `scripts/locate.sh` by path or names it in text (examples: `test_checkout.py`, `test_code_repo.py` (runs `locate` from outside a repo), `test_fixture.py`, `test_task_clones_migration.py`, `test_python_allow_rules_migration.py` (its `COPIED` tuple copies `locate.sh` and `code-repo.sh` from the real `scripts/` dir and fails with FileNotFoundError once either is deleted: it copies the new `locate.py` plus whichever `code-repo` form exists at the dependency tip, and the docstring that lists the copied files is updated), and the lines of `test_allow_coverage.py` that parse a prompt call of `locate.sh` or index the rule table by `locate.sh`, which take the key and call form that exist once `locate.py` does). Layouts-test lines that name the script change likewise. Assertions keep their expected values.
    - Not edited here: `hooks/register.ts` and Python callers (already resolved through ENG-265's `scriptCmd`/`script_cmd`), the allow program and its table (ENG-267), and the frozen migrations.
-   - Output lines of other scripts that name `locate.sh`: the search found none; the implementer re-greps the whole repo outside the frozen migrations for `locate.sh` and, if a message or parser names it, changes the message to `locate.py` and makes each parser accept both forms (owner answer Q1).
+   - Output lines of other scripts that name `locate.sh`: the search found none; the implementer re-greps the whole repo outside the frozen migrations for `locate.sh` and, if a message or parser names it, changes the message to the new `locate.py` name and makes each parser accept both forms (owner answer Q1).
 4. **Delete** `scripts/locate.sh`.
 
 Docs and comments made untrue: searched the whole repo outside the frozen migrations (docs, the readme, prompts, docstrings, hook and bot code) for `locate.sh`; the only matches are the prompt sites, `run.sh`, and tests listed above. No doc has one.
@@ -53,9 +53,15 @@ Single-component change outside the core control loop; no diagram required.
 - [ ] `scripts/locate.sh` no longer exists, and `script_cmd("locate")` returns the `.py` form; `scripts/run.sh` run in a repo whose `REPO.md` sets `shellSetup` still evaluates it (the existing tests of `run.sh` pass unchanged in their assertions)
 - [ ] The docstring of `locate.py` is the old header with each `locate.sh` changed to `locate.py`, and no prompt or doc under `commands/`, `agents/`, `pipelines/`, `references/`, `docs/`, or `templates/` names `locate.sh`
 - [ ] Every prompt call of `locate` is a `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/locate.py"` call that `test_allow_coverage.py` matches to a rule (bare form, no arguments), and `test_load_budget.py` passes
-- [ ] Every existing test that ran `scripts/locate.sh` runs `scripts/locate.py` with its assertions unchanged, and the implementer lists each test file edited
+- [ ] Every existing test that ran `scripts/locate.sh` runs `scripts/locate.py` with its assertions unchanged, and the implementer lists each test file edited, including `test_code_repo.py` and `test_python_allow_rules_migration.py` (respec 1)
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
 
 none
+
+## Re-spec 1 - 2026-12-22
+
+- Underspecified: `locate.py` was not marked new, and two tests that break on deleting `locate.sh` (`test_python_allow_rules_migration.py`, `test_code_repo.py`) were unnamed.
+- Changed: Scope items 2 and 3 and criterion 56 (tagged respec 1).
+- Standing: no branch exists; nothing to keep.
