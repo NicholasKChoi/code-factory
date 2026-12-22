@@ -190,12 +190,12 @@ running drive passes without a denied call.
 
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
-| M7.1 | No `scripts/*.sh` remains: each is a stdlib-only Python 3 `scripts/*.py` with the same header contract, arguments, stdout and stderr lines, and exit codes | code | | open |
-| M7.2 | Each port moves every caller in the same commit: the `allow` rules (call shape `python3 "<root>/scripts/<name>.py"`), commands, references, pipelines, agents, `hooks/register.ts`, `bot/`, the systemd units, and `tests/acceptance`; `test_allow_coverage.py` and the acceptance suite pass after every port | code | | open |
-| M7.3 | A repo set up before M7 gets no denied script call after `/code-factory:upgrade`: the upgrade (a migration and `stateVersion` bump) gives the owner the one allow command that adds the `.py` rules and drops the stale `.sh` ones | code | | open |
-| M7.4 | CI and `commands.lint` check the ported scripts (`py_compile` and the static check the design picks) in place of `bash -n` and `shellcheck`, and this repo's `REPO.md` `commands.lint` and `.github/workflows/ci.yml` match | code | | open |
-| M7.5 | New migrations are Python, and the migration check enforces the rule the design sets for the 12 existing `migrations/*.sh` | code | | open |
-| M7.6 | Every ported script has a formal state machine model (its states, inputs, transitions, outputs, and exit codes, in the machine-readable form the design sets); a test drives the old `.sh` through every transition and checks it against the model before the `.sh` is deleted, and the same test passes on the `.py` | code | | open |
+| M7.1 | No `scripts/*.sh` remains: each is a stdlib-only Python 3 `scripts/*.py` with the same header contract, arguments, stdout and stderr lines, and exit codes | code | ENG-265, ENG-267, ENG-269..ENG-306, ENG-309 | open |
+| M7.2 | Each port moves every caller in the same commit: the `allow` rules (call shape `python3 "<root>/scripts/<name>.py"`), commands, references, pipelines, agents, `hooks/register.ts`, `bot/`, the systemd units, and `tests/acceptance`; `test_allow_coverage.py` and the acceptance suite pass after every port | code | ENG-265, ENG-266, ENG-267, every port ENG-269..ENG-306, ENG-309 | open |
+| M7.3 | A repo set up before M7 gets no denied script call after `/code-factory:upgrade`: the upgrade (a migration and `stateVersion` bump) gives the owner the one allow command that adds the `.py` rules and drops the stale `.sh` ones | code | ENG-267, ENG-268, ENG-310 | open |
+| M7.4 | CI and `commands.lint` check the ported scripts (`py_compile` and the static check the design picks) in place of `bash -n` and `shellcheck`, and this repo's `REPO.md` `commands.lint` and `.github/workflows/ci.yml` match | code | ENG-297, ENG-308 | open |
+| M7.5 | New migrations are Python, and the migration check enforces the rule the design sets for the 12 existing `migrations/*.sh` | code | ENG-297 | open |
+| M7.6 | Every ported script has a formal state machine model (its states, inputs, transitions, outputs, and exit codes, in the machine-readable form the design sets); a test drives the old `.sh` through every transition and checks it against the model before the `.sh` is deleted, and the same test passes on the `.py` | code | ENG-264, ENG-282, ENG-307, every port's model | open |
 
 ### Delivery sequence
 
