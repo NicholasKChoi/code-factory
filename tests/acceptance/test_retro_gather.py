@@ -562,6 +562,7 @@ class InterruptTest(RetroCase):
 
 class RunShapeTest(RetroCase):
     def test_an_open_stdin_pipe_that_never_ends_does_not_hang_the_run(self):
+        self.write(os.path.join(self.d, "cost-hook.py"), "sys.stdin.read()\n")
         bundle = os.path.join(self.s.root, "bundle-stdin")
         proc = subprocess.Popen([sys.executable, os.path.join(self.plugin, "retro-gather.py"), "gather",
                                  self.f, self.s.project, bundle], cwd=self.s.code, env=self.s.env,
@@ -569,10 +570,12 @@ class RunShapeTest(RetroCase):
                                 start_new_session=True)
         self.addCleanup(lambda: proc.poll() is None and os.killpg(proc.pid, signal.SIGKILL))
         self.addCleanup(proc.stdin.close)
-        code = proc.wait(timeout=TIMEOUT)
-        out, err = proc.stdout.read(), proc.stderr.read()
-        self.assertEqual(code, 0, err)
-        self.assertIn("source cost ok cost.md\n", out)
+        try:
+            code = proc.wait(timeout=TIMEOUT // 2)
+        except subprocess.TimeoutExpired:
+            code = None
+        self.assertEqual(code, 0, "gather did not finish with its stdin open")
+        self.assertIn("source cost ok cost.md\n", proc.stdout.read())
 
     def test_the_working_directory_does_not_change_the_result(self):
         first, _ = self.ok_gather()
@@ -580,7 +583,8 @@ class RunShapeTest(RetroCase):
         elsewhere = subprocess.run([sys.executable, os.path.join(self.plugin, "retro-gather.py"), "gather",
                                     self.f, self.s.project, bundle], cwd=self.s.root, env=self.s.env,
                                    capture_output=True, text=True, timeout=TIMEOUT)
-        self.assertEqual((elsewhere.returncode, elsewhere.stdout), (0, first.stdout), elsewhere.stderr)
+        self.assertEqual(elsewhere.returncode, 0, elsewhere.stderr)
+        self.assertEqual(elsewhere.stdout, first.stdout)
 
 
 class ReapTest(RetroCase):
