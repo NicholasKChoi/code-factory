@@ -6,7 +6,7 @@ import unittest
 from fixture import PLUGIN_ROOT, ScratchCase
 from test_allow_coverage import CALL, PROMPT_DIRS
 
-SCRIPT = "scripts/pass-context.sh"
+SCRIPT = "scripts/pass-context.py"
 UNITS = ("gate", "batch-gate", "milestone-stage", "ticket-stage", "debug", "babysit")
 REJECTED = ("discovery", "simplify", "suite", "tech-lead", "push", "auto-merge", "rebase", "rebases", "routing",
             "question", "GATE", "gate-x", "", "gate batch-gate", "check")
@@ -91,7 +91,7 @@ class UsageTest(PassContextCase):
             self.assert_usage_under_every_env("check", unit)
 
     def test_invalid_cap_exits_2_whatever_the_stream_variable_holds(self):
-        for cap in ("abc", "-1", "1.5", "12k", " 5"):
+        for cap in ("abc", "-1", "1.5", "12k", " 5", CAP + "\n", "\u0661\u0662\u0660"):
             for stream in (None, self.over_stream()):
                 with self.subTest(cap=cap, stream=stream):
                     done = self.check("check", "gate", stream=stream, cap=cap)
@@ -210,7 +210,7 @@ class PromptCallTest(PassContextCase):
                         with open(os.path.join(dirpath, f)) as fh:
                             text = fh.read()
                         calls += [m.group("rest").split("`")[0] for m in CALL.finditer(text)
-                                  if m.group("name") == "pass-context.sh"]
+                                  if m.group("name") == "pass-context.py"]
         return calls
 
     def test_every_prompt_call_is_one_the_script_accepts(self):
@@ -228,7 +228,7 @@ class AllowRuleTest(ScratchCase):
         with open(os.path.join(self.s.code, ".claude", "settings.local.json")) as f:
             allow = json.load(f)["permissions"]["allow"]
         scripts = os.path.join(PLUGIN_ROOT, "scripts")
-        for rule in (f"Bash(bash {scripts}/pass-context.sh *)",
+        for rule in (f"Bash(python3 {scripts}/pass-context.py *)",
                      f"Bash(python3 {scripts}/drive-cost.py *)"):
             with self.subTest(rule):
                 self.assertIn("  " + rule + "\n", out)

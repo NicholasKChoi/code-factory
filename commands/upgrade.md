@@ -66,7 +66,7 @@ What each missing rule costs, one entry per line:
 - `rebase.sh` or `rebases.py`: the manager's stack rebase and its rebase of a standalone or milestone PR behind the base are denied.
 - `stale-body.sh`: every stale-body check is denied.
 - `pull-main.sh`: the reconcile's pull call is denied.
-- `pass-context.sh`: every context-cap check in a drive pass is denied, so the pass logs an `issue:` and runs past the cap.
+- `pass-context.py`: every context-cap check in a drive pass is denied, so the pass logs an `issue:` and runs past the cap.
 - `code-repo.sh`: the nested call in the `ticket-lint.py --spec` lint of spec-gate, the ticket agent, and manage.md's low-risk spec check is denied in a drive pass.
 - `verdict.py`: every gate agent's verdict check is denied in a drive pass.
 - `babysit.py`: every babysitting step is denied in a drive pass, so no PR is babysat and CI failures reach the owner through GitHub.

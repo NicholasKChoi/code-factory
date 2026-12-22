@@ -228,21 +228,21 @@ the pass's turn while an agent is still running.
 
 **Context cap checkpoints**: in a drive-loop session (`CODE_FACTORY_DRIVE_PASS=1`) only, check the
 pass's context against the loop's cap right before each of these units of work, with the call for that
-unit (`pass-context.sh`'s header is the contract; a point with no unit there gets no check, a Driver
+unit (`pass-context.py`'s header is the contract; a point with no unit there gets no check, a Driver
 handoff line's routing included). Outside a drive-loop session, make no call.
 
 - each foreground launch group of `run` steps 1 to 4 (also one carrying a Batch gate's first launch):
-  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.sh" check gate`
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.py" check gate`
 - a Batch gate's first launch on its own:
-  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.sh" check batch-gate`
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.py" check batch-gate`
 - a milestone stage's agent launch:
-  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.sh" check milestone-stage`
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.py" check milestone-stage`
 - a ticket-stage launch group:
-  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.sh" check ticket-stage`
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.py" check ticket-stage`
 - a debug pipeline's debugger launch:
-  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.sh" check debug`
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.py" check debug`
 - a babysitter launch in Mode `babysit` (its `launch babysitter` action):
-  `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.sh" check babysit`
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pass-context.py" check babysit`
 
 On its exit: 0, continue; 3, launch nothing more, log `cap: context <tokens> of <cap>`, and end
 through the Final summary order with the terminal condition **context cap**, every row keeping its
