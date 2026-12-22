@@ -70,3 +70,11 @@ none
 - Underspecified: the `run-pass.py` state-push criterion described a case that already holds at the base.
 - Changed: dropped that criterion and folded the coverage into the `script_cmd("push")` criterion; Scope no longer asks for a new state-push test.
 - Branch work: none exists (no branch); nothing to preserve.
+
+## Rework 1 - 2026-12-22 (review)
+Source: reports/ENG-281-review-6.md; passed tips: none; bounced tip: 0d01f70aa41eb6ec63bdd04249bfa421b13c816e
+
+### Required fixes
+- [ ] tests/acceptance/test_push.py:238 - After `self.branch()` remove `self.log`, and in each subTest replace the check at `:246` with `self.assertFalse(os.path.exists(self.log))`, so the test checks that no git command at all runs. It must fail when `url = origin_url(checkout)` moves from `scripts/push.py:86` to above `scripts/push.py:73` (before: no log; after: one `config --get remote.origin.url` call logged).
+- [ ] tests/acceptance/test_push.py:248 - Replace `:256` with `self.assertFalse(os.path.exists(self.log))`. It must fail when `url = origin_url(checkout)` moves from `scripts/push.py:86` to above `scripts/push.py:77` (before: no log; after: one `config --get remote.origin.url` call for `<root>/nowhere`).
+- [ ] tests/acceptance/test_push.py:172 - Keep the result, `done = self.push("topic")`, and assert `self.assertEqual(done.returncode, 128, done.stderr)` before the call-count check at `:173`, as `test_push.py:192` does, so a row whose first attempt does not exit a retry status fails instead of passing dead.

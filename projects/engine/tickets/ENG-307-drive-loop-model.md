@@ -72,3 +72,22 @@ none
 - Underspecified: the start-missing plugin case (a false `set -e` claim for `code-repo`, and start-missing lumped into the `plugin-updated` end), a hard-coded literal-path set that left out `plugin.py`, the lease wait for `lock`/`plugin.py`, an assumed `ModelCase` path override that does not exist at the base, two criteria nobody could observe (input-set coverage, a mutation record), and no rule for port tickets that land first.
 - Changed: Scope item 4 adds a fixed-contract path hook to `modelcheck.py` with a `test_modelcheck.py` case; item 6 splits install-incomplete (exit 1, no lock or request, every file of the set) from `plugin-updated` (after the locks, with a short `CODE_FACTORY_LOCK_LEASE` for `lock`/`plugin.py`), and takes the set from `plugin_files` as a rule; item 8 says how later ports keep the model passing; the criteria are rewritten to observable outcomes.
 - Branch work: none (no branch exists).
+
+## Rework 1 - 2026-12-22 (review)
+Source: reports/ENG-307-review-6.md; passed tips: none; bounced tip: c8a4e58b3a438931cc6e2273f23d985b5c0fc43b
+
+### Required fixes
+- [x] tests/acceptance/test_drive_loop_model.py:479 - Make the stop end states read the sessions (and probe and driver calls) and their own stop text, so these transitions fail on these breaks:
+  - fail-twice (`drive-loop.sh:838` `-ge 2` changed to `-ge 1`): sessions 2 at the base, 1 under the break.
+  - driver-fails: driver calls 2, 1 under the break.
+  - capped-twice (`:851` `>= 2` changed to `>= 1`): sessions 2, 1 under the break.
+  - usage-cap-stuck (`:624` `>= 3` changed to `>= 1`): 4 probes, 2 under the break.
+  - backlog-debug (forced-pick `skipped >= 2` changed to `>= 1`): sessions 2, 1 under the break.
+
+  Give each stop cause its own `LOG` key and end state where the text differs. Add sessions 0 to `not-run`.
+- [x] tests/acceptance/test_drive_loop_model.py:324 - In `updated`:
+  - Check that the `plugin-updated:` line names the file the state removed, recorded in `world.json`, in either spelling or the ` (.py or .sh)` form. This must fail when `drive-loop.sh:708` prints `drive-loop.sh` for `$missing`.
+  - Check sessions: 1 for `pass1-*`, 0 for `between-*`. This must fail when `:728` becomes `(( n > 2 )) && plugin_updated && break` (2 sessions).
+- [x] tests/acceptance/test_drive_loop_model.py:338 - Check that `discovered-error` (and `discovered`) left sessions 2, the discover session plus pass 1. This must fail when `[[ $result == error ]] && passes=no` is added before `drive-loop.sh:691` (1 session).
+- [x] tests/acceptance/test_drive_loop_model.py:816 - Add `claim tests/acceptance/test_drive_loop_model.py:816` rows for "fails for another reason" and "names plugin.py" to the Mutation checks. Each needs a break that fails an assertion checking that claim. For example, the resolver-failure branch echoing `lock` instead of `plugin.py` must fail at 791 or 794.
+- [x] tests/acceptance/test_drive_loop_model.py:745 - Add a `claim tests/acceptance/test_drive_loop_model.py:745` row for "run once". The `from test_drive_loop import DriveLoopTest` break failing at 754 can serve as its failing assertion.

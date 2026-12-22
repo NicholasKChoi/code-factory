@@ -55,6 +55,7 @@ Single-component change outside the core control loop; no diagram required.
 - [ ] (respec 1) With the foreground guard present only as `.py`, the `PluginUpdateTest` resolved-name tests still cover every resolved name: removing it at start or during the debounce stops or ends the loop naming it, the loop runs both passes with the copy holding only its `.sh`, only its `.py`, and ends `plugin-updated` with neither, and the per-session hook test sees the swapped guard's command change between the two sessions while the foreground guard's `.py` command is the same in both (at the base-plus-ports with the base helpers, these tests fail on the missing `agent-foreground-guard.sh`)
 - [ ] After the change, `references/common.md`, `agents/implementer.md`, `agents/acceptance-test.md`, and `agents/retro.md` name no `tree-record.sh` or `pr-comments.sh`, and the call line in `references/common.md` runs `tree-record.py` through `python3` (review-checked prompt text; `test_allow_coverage.py` also fails if the call has no allow rule)
 - [ ] The full acceptance suite (`scripts/test-parallel.sh`), `test_allow_coverage.py`, and `test_load_budget.py` pass; `python3 -m py_compile` passes on the three new scripts and `bash -n`/`shellcheck -S warning` pass on the edited `scripts/retro-gather.sh` (respec 1)
+- [ ] `tree-record.py` prints the same bytes and exit code as the archived `.sh` for a repo with `core.quotePath false` and an untracked file whose name is not valid UTF-8 (rework 1)
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
@@ -66,3 +67,11 @@ none
 - Underspecified: Scope named a `drive-loop.sh` header edit that does not exist at the base, left out `PluginUpdateTest`'s `script()`/`py_form` helpers and the per-session swap test (all assume each resolved name is a `.sh`), and left out the retro-gather test that removes `pr-comments.sh`.
 - Changed: dropped the `drive-loop.sh` edit and the second shell file from the lint criterion; added the helper rule (follow the form the copy holds, swap a guard still in `.sh`) with a criterion, and the retro-gather test's change.
 - No branch work exists yet.
+
+## Rework 1 - 2026-12-22 (review)
+Source: reports/ENG-271-review-6.md; passed tips: none; bounced tip: 2b0aa969c1970a29089e739e7a7725b873e3fdba
+
+### Required fixes
+- [x] scripts/tree-record.py:35 - Keep the `git status` listing as bytes (no `.decode()`), strip only trailing `\n`, and write it through `sys.stdout.buffer` before the `hash` line, so a raw non-UTF-8 path printed under `core.quotePath=false` matches the `.sh` output. Add a row to `test_hash_equals_the_shell_original_for_each_kind_of_tree` (`tests/acceptance/test_tree_record.py:59`) that sets `core.quotePath false` in the scratch repo and writes an untracked file named `b'\xff.txt'`, and compares stdout as bytes. It fails today (port rc 1, empty stdout; `.sh` prints `?? \377.txt` and the hash) and passes after the fix.
+  criterion: new: `tree-record.py` prints the same bytes and exit code as the archived `.sh` for a repo with `core.quotePath false` and an untracked file whose name is not valid UTF-8
+- [x] tests/acceptance/test_drive_loop.py:2074 - (text) Replace the docstring with: `"""Makes the copy hold a resolved name in \`form\` (\`sh\` or \`py\`): a copy already in that form is kept, else its file is replaced by a stand-in."""`

@@ -48,7 +48,7 @@ Single-component change outside the core control loop; no diagram required.
 - [ ] A linked worktree of the code repo prints the main checkout (the parent of the common dir), and a clone whose git config holds `code-factory.repo` prints that value instead of the common-dir parent; a test fails if the config is ignored or if an empty value is printed instead of falling back.
 - [ ] A path outside any git repo, or a missing path, prints nothing on stdout, git's `fatal:` text on stderr, and exits 128, and a stored config value with surrounding whitespace is printed unchanged apart from the trailing newline; a test fails under a port that prints a line or exits 0 for the first case or strips the value for the second. (The `.sh` does both, so a model written on it holds; `test_code_repo.py` already asserts the first.) (respec 1)
 - [ ] The missing-model check of ENG-264 passes with `scripts/code-repo.sh` gone (it requires `models/code-repo.json` then), and a test asserts `scripts/code-repo.sh` does not exist while `scripts/code-repo.py` does.
-- [ ] `scripts/code-repo.py` starts with `#!/usr/bin/env python3`; its docstring names `code-repo.py` and no `.sh`; a test run of `python3 scripts/code-repo.py` succeeds without the exec bit.
+- [ ] `scripts/code-repo.py` starts with `#!/usr/bin/env python3`; its docstring names `code-repo.py` and does not name `code-repo.sh` (respec 3); a test run of `python3 scripts/code-repo.py` succeeds without the exec bit.
 - [ ] With `scripts/code-repo.sh` absent, each of the seven shell callers (checkout, discovery, drive-loop, lock, locate, pull-main, upgrade-plan) reaches its code-repo call through `code-repo.py`: for each, a test (existing, or added in that caller's own test file) runs a command that reaches the call and fails when the call line still names the `.sh`. The implementer lists which test covers which caller in the report.
 - [ ] `drive-loop`'s plugin-updated check treats `code-repo.py` as the required file: a fake plugin root holding only `code-repo.py` runs a pass, and one with it removed ends the loop with `plugin-updated` and no further session. At the base (with only `code-repo.sh` listed) the second case does not end for that reason.
 - [ ] When the code-repo step of `reconcile.py` fails, it exits 1 with a message naming `code-repo.py`, and no reader of that message in `scripts/`, `bot/`, or `tests/` fails on the new name.
@@ -70,4 +70,10 @@ none
 
 - Underspecified: Scope items 3 and 4 named `code-repo.py` as a call target without saying it is the new file of Scope item 2, so lint reported it as missing at the base.
 - Changed: each of those Scope lines now names "the new `scripts/code-repo.py` (Scope item 2)" at its first mention; no behavior or criterion changed.
+- No branch work exists yet.
+
+## Re-spec 3 - 2026-12-22
+
+- Underspecified: criterion 5 said the docstring names no `.sh`, but Scope item 2 keeps a header that also names `init-state.sh` and `checkout.sh`.
+- Changed: criterion 5 now requires the docstring to name `code-repo.py` and not name `code-repo.sh`; no Scope change.
 - No branch work exists yet.

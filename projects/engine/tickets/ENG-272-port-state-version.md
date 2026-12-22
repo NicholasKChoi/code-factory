@@ -61,6 +61,7 @@ Single-component change outside the core control loop; no diagram required.
 - [ ] Every test that ran `scripts/state-version.sh` runs `scripts/state-version.py` and keeps its assertions, except `UpgradePlanAllowTest`'s expected rule form and the head-shim case of `test_state_version.py`. The implementer lists every test it edits. (respec 1) (suite)
 - [ ] Every prompt that showed the call shows the `python3` form with `state-version.py`, and no `commands/`, `agents/`, `pipelines/`, `references/`, `docs/` file or `README.md` names `state-version.sh`, with every other statement in those files still true (the exit-code rules, "Load state", and the fallback text). (review reads these)
 - [ ] `test_load_budget.py`, `test_allow_coverage.py`, `commands.lint`, and the full acceptance suite pass.
+- [ ] An empty `<state-dir>` argument is read as the base read it: the script checks `/REPO.md`, never a `REPO.md` in the working directory, so with none at `/` it prints `no REPO.md in ` and exits 2 even when the working directory holds a `REPO.md`. (`test_state_version.py`) (rework 1)
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
@@ -72,3 +73,11 @@ none
 - Underspecified: the Scope item 3 test examples omitted `test_python_allow_rules_migration.py`, which runs `state-version.sh` and would fail once the `.sh` is deleted.
 - Changed: added it to the examples (pattern search of `tests/`, `scripts/`, `commands/`, `references/` for `state-version` found no other unlisted site) and tagged criterion 8.
 - No branch work exists yet.
+
+## Rework 1 - 2026-12-22 (review)
+Source: reports/ENG-272-review-6.md; passed tips: none; bounced tip: 1598c9663e117fa683581ef12476113df7a2eec9
+
+### Required fixes
+- [x] scripts/state-version.py:40 - build the REPO.md path as the base did, `repo_md = f"{state}/REPO.md"`, and add a `test_state_version.py` case. The case asserts `/REPO.md` does not exist, then runs the script with `""` as the argument and `cwd` set to a dir holding `REPO.md` (`stateVersion: 1`), expecting exit 2 and stdout exactly `no REPO.md in `. The current code gives exit 0 with `current 1 target 0`. The production change it fails on is reverting line 40 to `os.path.join(state, "REPO.md")`.
+  criterion: new: An empty `<state-dir>` argument is read as the base read it: the script checks `/REPO.md`, never a `REPO.md` in the working directory, so with none at `/` it prints `no REPO.md in ` and exits 2 even when the working directory holds a `REPO.md`. (`test_state_version.py`)
+- [x] tests/acceptance/test_state_version.py:89 - merge the added blocks at `:89`, `:95`, `:100` and `:142` into one `KindTest` table test. Rows are `(name, [(file name, text or bytes, expected kind), ...])`, each under `self.subTest(name)`, with the migrations dir recreated per row (`shutil.rmtree` and `os.makedirs`), asserting `self.pending()` equals the `<realpath> <kind>` lines in row order. Keep the four case names as row names, and record one claim row per row in the mutation record.

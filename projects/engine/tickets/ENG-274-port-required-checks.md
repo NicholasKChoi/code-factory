@@ -68,3 +68,10 @@ none
 - Underspecified: Scope's test bullet wrote the new `.py` name bare, and criterion 4's exit-`5` case promised a message `ci-wait.sh` does not print.
 - Changed: Scope marks the new file by path; criterion 4 states the exit-`5` behavior per script (exit `5`, no `gh` call, and the `checks-evidence.sh` stdout line naming `autoMerge.requiredChecks`).
 - Standing: nothing is on a branch; no code work exists yet.
+
+## Rework 1 - 2026-12-22 (review)
+Source: reports/ENG-274-review-6.md; passed tips: none; bounced tip: 09d589afaca61840b63883c801f89d695ae1b562
+
+### Required fixes
+- [ ] tests/acceptance/test_ci_wait.py:177 - In `test_exit_5_of_the_py_exits_5_before_any_gh_call`, assert that the stub recorded exactly `[repr([self.s.factory])]`. Read the args file through a class helper that returns `[]` when `<d>/args` is missing, and use it in both tests of the class. This fails when `scripts/ci-wait.sh:54` is reverted to `bash .../required-checks.sh` (`[]` vs one entry). Add that break as the claim row for "of the py".
+- [ ] tests/acceptance/test_checks_evidence.py:285 - In `test_exit_5_of_the_py_exits_5_before_any_gh_call`, assert that the stub recorded exactly `[repr([self.s.factory])]` (one entry: checks-evidence exits before ci-wait), with a missing args file read as `[]`. This fails when `scripts/checks-evidence.sh:38` is reverted to `bash "$scripts/required-checks.sh"`. Add that break as the claim row for "of the py".

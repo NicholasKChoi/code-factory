@@ -68,3 +68,9 @@ none
 - Underspecified: the gate's and fast path's `batch-risk.py` message names had no test, and criterion 55 required a test that fails on a literal `.sh` call although callers use the resolver.
 - Changed: Scope item 3 adds new `test_gate.py` and `test_run_pass.py` cases; criteria 55, 56, 58 reworded. Parallel with ENG-269 and ENG-270 is fine: they edit different lines (one script name each) in the shared files, at worst a rebase conflict.
 - Stands: model, port, caller, and prose scope unchanged; no branch exists.
+
+## Rework 1 - 2026-12-22 (review)
+Source: reports/ENG-299-review-6.md; passed tips: none; bounced tip: 7b8d310a5b221544ef4fc6dd13254709f4faa8b2
+
+### Required fixes
+- [ ] tests/acceptance/test_batch_risk.py:83 - Before the run, add `self.assertFalse(os.stat(path).st_mode & 0o111, "scripts/batch-risk.py has an exec bit")`, so the "without the exec bit" claim is asserted. It fails when `scripts/batch-risk.py` gets the exec bit (`chmod 0755` / `git update-index --chmod=+x`: `st_mode & 0o111` goes from `0` to `0o111`). Record that break, with the new line as its failing line, in the claim row for "without the exec bit".
