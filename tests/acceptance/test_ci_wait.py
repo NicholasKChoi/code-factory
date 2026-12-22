@@ -193,7 +193,7 @@ class RequiredChecksCallTest(CiWaitCase):
                 self.gh(json=[check("vercel", "pass")])
                 done = self.run_copy(d, 0)
                 self.assertEqual(done.returncode, 124, done.stderr)
-                self.assertIn("required checks absent or pending: ci", done.stderr)
+                self.assertEqual(done.stderr.splitlines(), ["ci-wait.py: bound 2s reached; required checks absent or pending: ci"])
                 self.assertEqual(self.stub_calls(d), [repr([self.s.factory])])
 
     def test_exit_5_of_required_checks_exits_5_before_any_gh_call(self):
