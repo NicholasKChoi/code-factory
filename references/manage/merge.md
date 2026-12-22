@@ -4,7 +4,7 @@ Part of the manager prompt, `${CLAUDE_PLUGIN_ROOT}/commands/manage.md`, which th
 
 ## Mode: `merge`
 
-Retries Auto-merge for the open PRs `next.sh` names on `why:`. It runs only when
+Retries Auto-merge for the open PRs `next.py` names on `why:`. It runs only when
 `next` step 2 picks it, so it is not a mode the user names (the argument hint does not list it).
 Lock name `merge`.
 

@@ -188,7 +188,7 @@ after the one in delivery, while the manager (an interactive session or a drive)
 It needs the owner at the terminal: under `claude -p` or `CODE_FACTORY_DRIVE_PASS=1`, end with
 `blocked: design-ahead needs an interactive session`. `next` never picks it.
 
-1. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/design-ahead.sh" start $PROJECT_DIR [<id>]` names the
+1. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/design-ahead.py" start $PROJECT_DIR [<id>]` names the
    milestone and its step (its header is the contract). `refused:` (exit 3): tell the owner the
    reason and stop; any other non-zero exit: report its error and stop.
 2. Take the design-lane lock: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" acquire --lane design
@@ -203,8 +203,8 @@ It needs the owner at the terminal: under `claude -p` or `CODE_FACTORY_DRIVE_PAS
    - Write only `MILESTONES.md` (the `<id>` section) and `design/<id>.md`. Run no backlog intake and
      ask no triage question; read the `(milestone)` items for the criteria, and leave them in
      `BACKLOG.md`. Never write `checkpoint.json`, `TASK-GRAPH.md`, `PROJECT.md`, or `QUESTIONS.md`.
-   - Record each stage change with `design-ahead.sh record $PROJECT_DIR <id> "<step>"`, in place of
-     the step record, then commit with `design-ahead.sh commit $PROJECT_DIR "code-factory: design
+   - Record each stage change with `design-ahead.py record $PROJECT_DIR <id> "<step>"`, in place of
+     the step record, then commit with `design-ahead.py commit $PROJECT_DIR "code-factory: design
      ahead <id>: <step>"` (never a plain state commit, which would take the manager's work), and
      push the state branch when `pushState` is true.
    - On design approval, record step `2 plan` and stop: planning waits for the delivery milestone to
@@ -213,7 +213,7 @@ It needs the owner at the terminal: under `claude -p` or `CODE_FACTORY_DRIVE_PAS
    delivery milestone closes.
 
 **Adopting it**: when the manager starts a milestone with no `checkpoint.json` `milestone` record
-(Mode: `milestone <id>`), it first runs `design-ahead.sh adopt $PROJECT_DIR <id>` under its own
+(Mode: `milestone <id>`), it first runs `design-ahead.py adopt $PROJECT_DIR <id>` under its own
 lock. `step: <step>`: start at that step (adopt moved the record into `checkpoint.json`; commit the
 state). `held ...` (exit 3): a design-ahead session is still working on it; stop the mode, with the
 `held` line under Needs you, as a `wait` pick stops (in a drive, the Drained end). A milestone adopted at `2 plan`

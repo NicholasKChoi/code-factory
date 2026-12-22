@@ -10,7 +10,7 @@ model (`model.py`, Risk and model choice) is `sonnet` or
 `haiku`. It never lowers a model to make a step cheap: a step that resolves to `opus` is deferred,
 and its work waits, unchanged, for a pass without `lean`.
 
-- **Picks**: `next` step 2 runs `next.sh "$PROJECT_DIR" lean`. It defers a milestone record, an RCA,
+- **Picks**: `next` step 2 runs `next.py "$PROJECT_DIR" lean`. It defers a milestone record, an RCA,
   and a `(debug)` item (its `why:` names each), so a lean pass never runs the designer, planner,
   debugger, or retro, and never starts a milestone. Where the plain form prints `continue`, it
   prints `pick: drained` only when no answered board item, no open PR (`checkpoint.json`

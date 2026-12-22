@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Computes the early, file-decidable picks of manage.md Mode `next` step 2, so a drive pass cannot
 skip work it can see (tagged backlog items, a due scanner) by reasoning from an old run log. Stdlib
-only. Callers run it through scripts/next.sh, which passes its arguments and exit code through.
+only. Callers run it as `python3 scripts/next.py`.
 
-Usage: next.sh <PROJECT_DIR>
-       next.sh <PROJECT_DIR> lean
-       next.sh <PROJECT_DIR> candidates
-       next.sh <PROJECT_DIR> report <id> <agent> [count]
-       next.sh <PROJECT_DIR> gaps <id>
+Usage: next.py <PROJECT_DIR>
+       next.py <PROJECT_DIR> lean
+       next.py <PROJECT_DIR> candidates
+       next.py <PROJECT_DIR> report <id> <agent> [count]
+       next.py <PROJECT_DIR> gaps <id>
 The pick form prints three lines, or four with `merge`:
   pick: <mode>     milestone <id> | debug <id> | debug item | discover | run | merge | continue
                    | drained (lean only) | wait
@@ -104,7 +104,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import plugin  # noqa: E402
-USAGE = "usage: next.sh <PROJECT_DIR> [lean | candidates | report <id> <agent> [count] | gaps <id>]"
+USAGE = "usage: next.py <PROJECT_DIR> [lean | candidates | report <id> <agent> [count] | gaps <id>]"
 DESIGN_STAGES = ("0 criteria", "1 design", "1b design approval", "2 plan", "2b design questions")
 STAGES = frozenset(DESIGN_STAGES + ("3 tickets", "4 questions"))
 ELIGIBLE = {"draft", "spec_ready", "ready", "rework", "needs_review", "reviewed", "tested"}
@@ -494,25 +494,25 @@ def check_args(argv):
         print(USAGE, file=sys.stderr)
         sys.exit(1)
     if not os.path.isdir(argv[0]):
-        print("next.sh: no project dir: %s" % argv[0], file=sys.stderr)
+        print("next.py: no project dir: %s" % argv[0], file=sys.stderr)
         sys.exit(2)
     sub = argv[1] if len(argv) > 1 else ""
     counts = {"": (1,), "lean": (2,), "candidates": (2,), "report": (4, 5), "gaps": (3,)}
     if sub not in counts or (sub == "" and len(argv) > 1):
-        print("next.sh: unknown subcommand: %s" % sub, file=sys.stderr)
+        print("next.py: unknown subcommand: %s" % sub, file=sys.stderr)
         sys.exit(2)
     if len(argv) not in counts[sub]:
         print(USAGE, file=sys.stderr)
         sys.exit(2)
     for arg in argv[2:4]:
         if not arg or "/" in arg:
-            print("next.sh: bad id or agent: '%s'" % arg, file=sys.stderr)
+            print("next.py: bad id or agent: '%s'" % arg, file=sys.stderr)
             sys.exit(2)
     if sub == "report" and not re.fullmatch(r"[a-z][a-z-]*", argv[3]):
-        print("next.sh: agent is not a lowercase name the counter counts: '%s'" % argv[3], file=sys.stderr)
+        print("next.py: agent is not a lowercase name the counter counts: '%s'" % argv[3], file=sys.stderr)
         sys.exit(2)
     if len(argv) > 4 and not re.fullmatch(r"0*[1-9][0-9]*", argv[4]):
-        print("next.sh: count is not a positive integer: '%s'" % argv[4], file=sys.stderr)
+        print("next.py: count is not a positive integer: '%s'" % argv[4], file=sys.stderr)
         sys.exit(2)
 
 
@@ -534,7 +534,7 @@ def main(argv):
         try:
             prs = merge_candidates(*graph_rows(project))
         except mdtable.TableError as e:
-            print("next.sh: %s" % e, file=sys.stderr)
+            print("next.py: %s" % e, file=sys.stderr)
             return 1
         for pr in prs:
             print("#%s" % pr)
@@ -542,7 +542,7 @@ def main(argv):
     try:
         got = decide(read_state(project, bash_dirname(bash_dirname(project)), sub == ["lean"]))
     except Failure as e:
-        print("next.sh: %s" % e, file=sys.stderr)
+        print("next.py: %s" % e, file=sys.stderr)
         return 1
     print("pick: %s\nwhy: %s\nforced: %s" % (got.pick, got.why, "yes" if got.forced else "no"))
     if got.then:

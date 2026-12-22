@@ -310,16 +310,49 @@ class PrepareFailureTest(MergeMessageCase):
         self.assertFalse(os.access(self.reports, access))
 
     def full_device_body(self):
-        """Runs a copy of the script whose next.sh names a body file that opens but cannot be written."""
+        """Runs a copy of the script whose next.py names a body file that opens but cannot be written."""
         scripts = os.path.join(self.s.root, "scripts-copy")
         os.makedirs(scripts)
         self.script = shutil.copy(os.path.join(PLUGIN_ROOT, self.script), scripts)
         shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "mdtable.py"), scripts)
         body = os.path.join(self.reports, "pr-12-merge-body-1.md")
         os.symlink("/dev/full", body)
-        with open(os.path.join(scripts, "next.sh"), "w") as f:
-            f.write("echo %s\n" % shlex.quote(body))
+        with open(os.path.join(scripts, "next.py"), "w") as f:
+            f.write("print(%r)\n" % body)
         self.assertEqual(self.bodies(), [body])
+
+    def counter_copy(self, code, out):
+        """Runs a copy of the script beside a recording `next.py` stub (no `next.sh`) that exits `code` and
+        prints `out`; returns the file the stub appends its argv to, one JSON list per call."""
+        scripts = os.path.join(self.s.root, "scripts-copy")
+        os.makedirs(scripts)
+        self.script = shutil.copy(os.path.join(PLUGIN_ROOT, self.script), scripts)
+        shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "mdtable.py"), scripts)
+        record = os.path.join(self.s.root, "counter-calls")
+        with open(os.path.join(scripts, "next.py"), "w") as f:
+            f.write("import json, sys\n"
+                    f"with open({record!r}, 'a') as f:\n"
+                    "    f.write(json.dumps(sys.argv[1:]) + '\\n')\n"
+                    f"if {out!r}:\n    print({out!r})\n"
+                    f"sys.exit({code})\n")
+        return record
+
+    def test_the_counter_is_next_py_called_with_the_report_arguments(self):
+        record = self.counter_copy(0, os.path.join(self.reports, "pr-12-merge-body-1.md"))
+        done = self.prepare()
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        with open(record) as f:
+            self.assertEqual([json.loads(line) for line in f], [[self.s.project, "report", "pr-12", "merge-body"]])
+        self.assertEqual([os.path.basename(b) for b in self.bodies()], ["pr-12-merge-body-1.md"])
+
+    def test_a_failed_counter_names_next_py(self):
+        for code, out, text in [(7, "", "next.py exited 7"), (0, "", "next.py printed no path")]:
+            with self.subTest(text):
+                self.setUp()
+                self.counter_copy(code, out)
+                done = self.prepare()
+                self.assertEqual((done.returncode, done.stdout), (1, f"#12: counter call failed: {text}\n"),
+                                 done.stderr)
 
     def test_failures_exit_1_and_leave_no_body_file(self):
         cases = [

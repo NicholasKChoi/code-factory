@@ -66,7 +66,7 @@ or a later tech-lead update rewrites the body; the manager does not start one fo
 
 Three callers: the Batch gate's merge queue (the PRs that batch opened), babysit GREEN (Mode `babysit`'s
 `qualify` action), and the open-PR pass (Mode: `drive`) before a drive's terminal `retro`, whose step 2
-Mode `merge` also runs for the PRs `next.sh` names. With `autoMerge.maxMergeRisk` empty,
+Mode `merge` also runs for the PRs `next.py` names. With `autoMerge.maxMergeRisk` empty,
 the factory never merges or un-drafts.
 
 For each PR, bottom-up, decide with one call, alone in its own Bash call (Plugin script calls):

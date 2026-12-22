@@ -38,7 +38,7 @@ class DesignAheadCase(ScratchCase):
             return json.load(f)
 
     def da(self, *args, env=None):
-        return self.s.run("scripts/design-ahead.sh", args[0], self.s.project, *args[1:], env=env)
+        return self.s.run("scripts/design-ahead.py", args[0], self.s.project, *args[1:], env=env)
 
     def ok(self, *args):
         done = self.da(*args)
@@ -90,8 +90,8 @@ class StartTest(DesignAheadCase):
         self.assertEqual(done.returncode, 1)
         self.assertIn("checkpoint.json is not a JSON object", done.stderr)
         self.assertEqual(self.da("record", "M2", "3 tickets").returncode, 2)
-        self.assertEqual(self.s.run("scripts/design-ahead.sh", "start").returncode, 2)
-        self.assertEqual(self.s.run("scripts/design-ahead.sh", "start", "/nonexistent").returncode, 2)
+        self.assertEqual(self.s.run("scripts/design-ahead.py", "start").returncode, 2)
+        self.assertEqual(self.s.run("scripts/design-ahead.py", "start", "/nonexistent").returncode, 2)
 
 
 class RecordTest(DesignAheadCase):

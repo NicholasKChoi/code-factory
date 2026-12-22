@@ -393,7 +393,7 @@ class MergeRefreshTest(MergeMessageCase):
             "lastBaseSha": "e" * 40, "openPRs": {"12": {"headSha": NEW, "rerunTally": 2}, "13": {"headSha": OTHER}}})
         with open(os.path.join(self.s.factory, "REPO.md"), "w") as f:
             f.write("---\nautoMerge:\n  maxMergeRisk: high\n---\n")
-        picked = self.s.run("scripts/next.sh", self.s.project, env={"CODE_FACTORY_DRIVE_PASS": "1"})
+        picked = self.s.run("scripts/next.py", self.s.project, env={"CODE_FACTORY_DRIVE_PASS": "1"})
         self.assertIn("pick: merge", picked.stdout.splitlines(), picked.stderr)
         self.assertRegex(picked.stdout, r"(?m)^why: .*#12 checks-failed")
 

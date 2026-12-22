@@ -9,7 +9,7 @@
 #                  for one more pass instead; if an interactive manager holds the manager lock,
 #                  leave a drive request (below) and exit 0.
 #   --lean         run each pass as `drive once lean` (manage.md, Lean: only low-risk tickets, only
-#                  steps on sonnet or haiku), and take its forced picks from `next.sh lean`.
+#                  steps on sonnet or haiku), and take its forced picks from `next.py lean`.
 # Env: CODE_FACTORY_DRIVE_MODEL (default sonnet), CODE_FACTORY_DRIVE_MAX (default 20 passes),
 #      CODE_FACTORY_DRIVE_RETRY_WAIT (default 60 seconds before retrying a failed pass),
 #      CODE_FACTORY_DRIVE_LIMIT_WAIT (default 21600: longest wait for a usage-limit reset),
@@ -46,8 +46,8 @@
 # ERR_PROXY_TUNNEL (the sandbox proxy refused the model API; the stop line names python3 allow.py
 # --with-network). Each pass runs with CODE_FACTORY_DRIVE_PASS=1,
 # so its own lock release leaves the loop's lock in place; the loop never exports it, so its own
-# release does release. Before each pass the loop runs CODE_FACTORY_DRIVE_PASS=1 next.sh, which
-# then never picks `discover`; a pass that changes nothing while next.sh reported a `forced: yes` pick skipped visible
+# release does release. Before each pass the loop runs CODE_FACTORY_DRIVE_PASS=1 next.py, which
+# then never picks `discover`; a pass that changes nothing while next.py reported a `forced: yes` pick skipped visible
 # work, so it is rerun once, and a second such pass stops the loop with exit 1. A pass whose stream
 # shows an agent launched in the background with no completion notification by its result event gets
 # an `issue:` line in the log; when the pass succeeded it also counts as a pass that changed something,
@@ -55,8 +55,8 @@
 # (while the loop was ending) starts the loop again: the loop resolves drive-loop (.py or .sh, through
 # plugin.py) by its absolute path and execs it with the same --lean flag and project; with neither form
 # present it prints a stderr line naming drive-loop, leaves a drive request, and exits 1. A
-# `pick: wait` from next.sh (nothing can move until the owner answers), or `pick: drained` from
-# next.sh lean, ends the loop before the pass with exit 0 and no claude session started, logged as `pass <n> not run: next.sh pick <pick> (<why>)`.
+# `pick: wait` from next.py (nothing can move until the owner answers), or `pick: drained` from
+# next.py lean, ends the loop before the pass with exit 0 and no claude session started, logged as `pass <n> not run: next.py pick <pick> (<why>)`.
 # Loop-start discovery: after the locks, the debounce, and a yield check, and before pass 1, the
 # loop takes a non-blocking flock on <state>/discovery-<fkey>.lock (fkey: the first 16 hex digits of
 # the SHA-1 of the factory dir's real path, the project dir's grandparent), created when absent, and
@@ -103,7 +103,7 @@
 # line naming the request path and exits 1.
 # Pass driver: the loop reads `passDriver` once, at start, from the front matter of the factory's
 # REPO.md (a trailing `# comment` and surrounding whitespace dropped). With the value `script`, a pass
-# of a loop without --lean whose next.sh pick is `run` runs `python3 scripts/run-pass.py <PROJECT_DIR>`
+# of a loop without --lean whose next.py pick is `run` runs `python3 scripts/run-pass.py <PROJECT_DIR>`
 # instead of a session; any other value, a missing field or file, every other pick, every --lean pass,
 # and loop-start discovery run sessions. The driver runs from the code repo without the loop's lock
 # descriptor, its stdout and stderr in the stream file, with env CODE_FACTORY_DRIVE_PASS=1, the loop's
@@ -121,7 +121,7 @@
 # do not apply to it. Exit 0 is an ok pass; exit 1 with `reason: usage-limit` takes the usage-limit
 # wait, its reset the `limit:` epoch when that is in the future, else an hour from now; any other
 # exit is a failed pass.
-# Usage cap: no pass starts while a plan usage window is at or over the cap. After next.sh's pick and
+# Usage cap: no pass starts while a plan usage window is at or over the cap. After next.py's pick and
 # before the pass, the loop runs usage-cap.py on the latest usage reading: the last session's stream,
 # or, when that holds no current reading (a driver pass, a loop start, a window that has reset since),
 # the usage probe's. The probe is one `claude -p` turn on haiku (--max-turns 1, the sessions' MCP and
@@ -153,7 +153,7 @@ plugin_root=$(realpath "$(dirname "${BASH_SOURCE[0]}")/..")
 
 # The scripts this loop calls by literal path, and those it reaches through plugin.py's script_cmd
 # (either form serves). A port that changes a call line edits these lists with it.
-plugin_files=(drive-loop.sh code-repo.sh next.sh discovery.sh usage-cap.py run-pass.py plugin.py)
+plugin_files=(drive-loop.sh code-repo.sh next.py discovery.sh usage-cap.py run-pass.py plugin.py)
 guards=(agent-cap-guard agent-foreground-guard agent-phase)   # in hook order
 plugin_resolved=(lock "${guards[@]}")
 
@@ -734,13 +734,13 @@ fi
   fi
   rm -f "$rerun"   # this pass sees every answer recorded so far
   before=$(fingerprint)
-  pick=$(CODE_FACTORY_DRIVE_PASS=1 bash "$plugin_root/scripts/next.sh" "$project" ${lean:+"$lean"} 2>/dev/null) ||
+  pick=$(CODE_FACTORY_DRIVE_PASS=1 python3 "$plugin_root/scripts/next.py" "$project" ${lean:+"$lean"} 2>/dev/null) ||
     pick=""
   forced=no
   [[ $pick == *"forced: yes"* ]] && forced=yes
   pick_line=$(sed -n 's/^pick: //p' <<< "$pick")
   if [[ $pick_line == wait || $pick_line == drained ]]; then
-    printf '%s pass %d not run: next.sh pick %s (%s)\n' "$(date +%H:%M)" "$n" "$pick_line" \
+    printf '%s pass %d not run: next.py pick %s (%s)\n' "$(date +%H:%M)" "$n" "$pick_line" \
       "$(sed -n 's/^why: //p' <<< "$pick")" >> "$log"
     break
   fi
@@ -860,12 +860,12 @@ fi
   if [[ $changed == no && $forced == yes ]]; then
     skipped=$((skipped + 1))
     if (( skipped >= 2 )); then
-      printf '%s stopped: two passes in a row changed nothing despite next.sh pick %s\n' \
+      printf '%s stopped: two passes in a row changed nothing despite next.py pick %s\n' \
         "$(date +%H:%M)" "$pick_line" >> "$log"
       status=1
       break
     fi
-    printf '%s pass %d skipped next.sh pick %s; running it again\n' "$(date +%H:%M)" "$n" "$pick_line" >> "$log"
+    printf '%s pass %d skipped next.py pick %s; running it again\n' "$(date +%H:%M)" "$n" "$pick_line" >> "$log"
     continue
   fi
   skipped=0
