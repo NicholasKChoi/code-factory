@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Decides each step of the open-PR pass's Auto-merge walk (references/manage/drive.md, Open-PR
 pass, steps 2 and 3; Mode `merge` step 3 runs the same walk): which candidates it skips, the checks
-evidence call for each, and the `merge.sh qualify` call. The manager does the one action each call
+evidence call for each, and the `merge.py qualify` call. The manager does the one action each call
 prints and passes its outcome to the call the `then:` line names, until `action: done`. The walk is
 stateless: each `then:` line carries the candidates still to consider. Stdlib only.
 
@@ -35,7 +35,7 @@ next: the next candidate, or `action: done` when none is left.
 Stdout: zero or more `needs-you: <text>` lines (the manager files each as Needs you, or a handoff
 item in a drive pass), then exactly one action line, then a `then:` line unless the action is done:
   action: wait foreground <command>   run it in the foreground, Bash tool timeout 360000 ms
-  action: qualify <n> <merge.sh qualify command, caller open-pr, with the literal <gate>>
+  action: qualify <n> <merge.py qualify command, caller open-pr, with the literal <gate>>
   action: done
   then: <the next open-pr.py call, with <exit> and <line> to fill in>
 After `qualify`, the manager acts on its exit per Auto-merge (a merge, a decline, an issue), then

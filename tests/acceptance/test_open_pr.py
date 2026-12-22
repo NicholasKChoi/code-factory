@@ -77,7 +77,7 @@ class WalkTest(OpenPRCase):
             else:
                 pr = act.split(" ")[1]
                 seen.append(pr)
-                self.assertRegex(act, rf"^qualify {pr} bash \S+/merge\.sh qualify github\.com/o/r {pr} \S+ "
+                self.assertRegex(act, rf"^qualify {pr} python3 \S+/merge\.py qualify github\.com/o/r {pr} \S+ "
                                       rf"open-pr \S+ <gate> '0:GREEN at x'$")
                 out = self.follow(out)
         self.assertEqual(seen, ["11", "12", "13"])

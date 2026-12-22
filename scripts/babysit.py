@@ -54,7 +54,7 @@ item in a drive pass), then exactly one action line, then a `then:` line unless 
   action: launch babysitter <pr> <head> <tally json> <report>
   action: rebases fixed <branch> <old head>
   action: rework <task id> <report>
-  action: qualify <merge.sh qualify command, with the literal <gate> for the manager's judgment>
+  action: qualify <merge.py qualify command, with the literal <gate> for the manager's judgment>
   action: done
   then: <the next babysit.py call, with <exit>, <line>, or <report> to fill in>
 After `qualify`, then: names `up` for every qualify exit but 0; on 0 the manager follows Auto-merge.

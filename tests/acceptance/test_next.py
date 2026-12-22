@@ -767,17 +767,17 @@ class MergePickTest(ScratchCase):
                     os.remove(later)
                 self.candidate(self.declined(cls + " x head " + A), heads={"232": {"headSha": B}})
                 self.assert_merge(self.pick(), "232")
-                done = self.s.run("scripts/merge.sh", "decline", self.s.project, "232", cls, "x", B)
+                done = self.s.run("scripts/merge.py", "decline", self.s.project, "232", cls, "x", B)
                 self.assertEqual(done.returncode, 0, done.stderr)
                 self.assertEqual(done.stdout.splitlines(), [self.declined(cls + " x head " + B)])
                 self.log(done.stdout.strip(), name="run-20261128-100000.md")
                 got = self.pick()
                 self.assertEqual(got["pick"], "continue", got)
-                again = self.s.run("scripts/merge.sh", "decline", self.s.project, "232", cls, "x", B)
+                again = self.s.run("scripts/merge.py", "decline", self.s.project, "232", cls, "x", B)
                 self.assertEqual((again.returncode, again.stdout), (0, ""), again.stderr)
 
     def test_shared_parsing_merge_and_next_agree(self):
-        """Each run-log fixture through merge.sh decline (same class, head C) and next.py (recorded C)."""
+        """Each run-log fixture through merge.py decline (same class, head C) and next.py (recorded C)."""
         rows = []
         for cls in ("risk", "gate", "stale-body", "checks-failed"):
             rows.append((cls + " carrying a head", [self.declined(cls + " x head " + A)], cls, True, "merge"))
@@ -799,7 +799,7 @@ class MergePickTest(ScratchCase):
                 self.fresh()
                 self.candidate(lines, heads={"232": {"headSha": C}})
                 head = B if name == "head moved in the detail" else C
-                done = self.s.run("scripts/merge.sh", "decline", self.s.project, "232", cls, "", head)
+                done = self.s.run("scripts/merge.py", "decline", self.s.project, "232", cls, "", head)
                 self.assertEqual(done.returncode, 0, done.stderr)
                 self.assertEqual(done.stdout.strip() != "", prints, done.stdout)
                 got = self.pick()

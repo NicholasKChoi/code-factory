@@ -290,12 +290,17 @@ class PrintedTest(PluginCopyCase):
     ]
 
     def plugin_with(self, n, callees, form):
-        """A plugin copy; with form py each callee's .sh is replaced by an empty .py."""
+        """A plugin copy in which each callee exists only as its `.<form>` file, an empty one when the
+        copy lacks it."""
         scripts = self.copy("printed-%d-%s" % (n, form))
-        for callee in callees if form == "py" else ():
-            os.remove(os.path.join(scripts, callee + ".sh"))
-            with open(os.path.join(scripts, callee + ".py"), "w"):
-                pass
+        for callee in callees:
+            for ext in ("sh", "py"):
+                path = os.path.join(scripts, callee + "." + ext)
+                if ext != form and os.path.exists(path):
+                    os.remove(path)
+                elif ext == form and not os.path.exists(path):
+                    with open(path, "w"):
+                        pass
         return scripts
 
     def test_a_printed_command_starts_with_the_word_for_the_file_that_exists(self):

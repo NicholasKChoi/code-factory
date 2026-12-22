@@ -40,7 +40,7 @@ open PR only through an update run. A task the suite sends to rework or re-spec 
 order (Rework in place, Re-spec route) from the status the script set.
 
 **Recorded PR head**: `checkpoint.json` `openPRs.<PR>.headSha` is the PR's head commit SHA, a
-string; absent means unknown. `gate.py` (each pushed head), `babysit.py` (FIXED), `merge.sh refresh`
+string; absent means unknown. `gate.py` (each pushed head), `babysit.py` (FIXED), `merge.py refresh`
 (`run` step 0.5), and `rebases.py` (each rebased tip, and each the rebase agent reports) write it. `batch.py order` and `babysit.py start` fill an absent one from GitHub; never fill it for a
 merged PR. The row's `branchTip` cannot stand in for it: simplify's new tips are recorded there before
 any push.
@@ -51,7 +51,7 @@ these; its header is the contract. Never delete such a file, PATCH a body, or wr
 or `resolved:` line yourself. `gate.py` makes the gate's calls (its entry check and each tech-lead
 return); the others:
 
-- **Auto-merge** considering a PR, babysit GREEN included: `merge.sh qualify` runs
+- **Auto-merge** considering a PR, babysit GREEN included: `merge.py qualify` runs
   `stale-body.sh check` for that PR itself and maps its open items to classes (Auto-merge).
 - **Final summary**, after the closing board check and before Needs you is built:
   `stale-body.sh sweep "$PROJECT_DIR" <log>`, then `stale-body.sh open "$PROJECT_DIR"` for the open
@@ -71,9 +71,9 @@ the factory never merges or un-drafts.
 
 For each PR, bottom-up, decide with one call, alone in its own Bash call (Plugin script calls):
 
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge.sh" qualify <host>/<repo> <n> "$PROJECT_DIR" <caller> <log> <gate> <checks>`
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge.py" qualify <host>/<repo> <n> "$PROJECT_DIR" <caller> <log> <gate> <checks>`
 
-The `scripts/merge.sh` and `scripts/automerge.py` headers are the contract. `<caller>` is `batch`,
+The `scripts/merge.py` and `scripts/automerge.py` headers are the contract. `<caller>` is `batch`,
 `babysit`, or `open-pr`; `<log>` the current run log. Its conditions, one class each, in order:
 
 - `risk`: the merge risk tech-lead wrote in the PR body is at or below `maxMergeRisk`; the ticket's
@@ -92,7 +92,7 @@ The `scripts/merge.sh` and `scripts/automerge.py` headers are the contract. `<ca
 
 | exit | meaning | you |
 |------|---------|-----|
-| 0 | `qualified #<n> <pin>` | `merge.sh run` at that pin (below) |
+| 0 | `qualified #<n> <pin>` | `merge.py run` at that pin (below) |
 | 3 | not qualified | log each line it prints with your time prefix (none: log nothing) |
 | 4 | `maxMergeRisk` empty | nothing qualifies; no decline line or handoff item |
 | 2 | usage, REPO.md value, or state file | one `issue:` with its stderr; no decline line or retry |
@@ -103,7 +103,7 @@ recorded `openPRs.<PR>.headSha` (Recorded PR head, Batch gate; filled when absen
 its first CI wait and by the open-PR pass before `qualify`). It stays the pin when a wait passed on
 a newer head; GitHub then refuses the merge (a failed merge).
 
-Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge.sh" run <host>/<repo> <n> "$PROJECT_DIR" <method> <pin> <admin> '<trailer>'`
+Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge.py" run <host>/<repo> <n> "$PROJECT_DIR" <method> <pin> <admin> '<trailer>'`
 (`autoMerge.method` and `autoMerge.admin`; `<trailer>` the co-author trailer your commit attribution
 gives, single-quoted with each `'` as `'\''`, `''` for none). Its header defines every step (`gh pr
 ready`, then `gh pr merge` pinned to `<pin>`; no retry); never run them yourself. By its exit:
@@ -124,23 +124,23 @@ A PR that does not qualify keeps its state (a draft stays a draft, a ready PR st
 under Needs you with the reason. A failed `gh pr merge` leaves the PR ready and open; do not re-draft
 it. A failed preparation or `gh pr ready` ran no merge.
 
-**Failed merge**: `merge.sh run` exit 3: do not run it again for the PR this call, with or without
+**Failed merge**: `merge.py run` exit 3: do not run it again for the PR this call, with or without
 `--admin`; move on as for a PR that does not qualify. A head after `head moved from` in the detail is
 a diagnostic, never a pin or an `openPRs.<PR>.headSha`. Log it with
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/merge.sh" decline "$PROJECT_DIR" <n> merge-failed '<detail>' <head>`
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge.py" decline "$PROJECT_DIR" <n> merge-failed '<detail>' <head>`
 (`<head>` the recorded head, omitted when none), each printed line as for `qualify` exit 3; a
 non-zero exit or denial: one `issue:`, no retry.
 
 **Decline line**: `needs-you: #<n> not auto-merged: <class>[ <detail>][ head <head>]`. The
 `automerge.py` header maps each `<checks>` exit to its class (124 `checks-pending`; 1 naming `no
 current head` `no-head`; other non-zero, config exit 5 included, `checks-failed`). The repeat rule
-(`declines.py`; `merge.sh` decline) prints a line only for a new class, a new recorded head for
+(`declines.py`; `merge.py` decline) prints a line only for a new class, a new recorded head for
 `risk`, `gate`, `stale-body`, and `checks-failed`, or after a later `resolved: PR #<n> <file>
 (merged)` or `(closed)` line. Handoffs (Mode: `drive`) decides which become handoff items. Such a
 line is never open: no caller reads it as a human-stop or open `needs-you:` line, and every later
 consideration re-checks the conditions.
 
-When the permission check denies `merge.sh` (`qualify`, `open`, `run`, or `decline`) or
+When the permission check denies `merge.py` (`qualify`, `open`, `run`, or `decline`) or
 `checks-evidence.sh`, stop merging (for babysit's call, end babysitting for the pass, Mode
 `babysit`), log an `issue:`, and put under Needs you (a handoff item in a drive pass) the handoff
 Plugin script calls, Denied call, gives for the denied script. Name the PRs that qualified. When the
@@ -220,7 +220,7 @@ you (a handoff item in a drive pass). No model runs while CI is in flight.
 | `qualify <cmd>` | Auto-merge: replace `<gate>` with your gate judgment and run it, then its exit table; on any exit but 0, run the `then:` line; on 0, Auto-merge's exit 0 bullet continues the walk |
 | `done` | babysitting of this stack ends for this pass |
 
-A permission denial of a wait, `babysit.py`, or `merge.sh` ends babysitting of the PR and every PR
+A permission denial of a wait, `babysit.py`, or `merge.py` ends babysitting of the PR and every PR
 above it for this pass: log an `issue:` and add the handoff item Plugin script calls, Denied call,
 gives. Exit 2 from `babysit.py` does the same with its stderr line. Never merge or un-draft outside
 Auto-merge.
