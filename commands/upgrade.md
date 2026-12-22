@@ -74,7 +74,7 @@ What each missing rule costs, one entry per line:
 - `babysit-start.sh`: the babysitting start after an update push or FIXED push that rebased PRs above it, and after a `direct` Rebases run, is denied, so nothing starts there.
 - `drive-cost.py`: an interactive retro's cost call stops for the owner's approval.
 - `run-pass.py`: an interactive call of the pass driver stops for the owner's approval.
-- `retro-gather.sh`: the retro agent's `gather` call and the retro pipeline's `record` call each stop for the owner's approval.
+- `retro-gather.py`: the retro agent's `gather` call and the retro pipeline's `record` call each stop for the owner's approval.
 - `ticket-deps.py`: the standalone and docs ticket stage's dependency call is denied in a drive pass, so a new ticket gets no `Depends on` from files other open tasks touch.
 - `driver-handoff.py`: the manager's Driver handoff calls are denied in a drive pass, so the handoff file stays and every later driver pass falls back to a session.
 - `link.py`: the call that builds a board item's URL is denied in a drive pass, so the item carries no link.

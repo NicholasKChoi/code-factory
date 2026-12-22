@@ -327,7 +327,7 @@ step writes is in the commit:
 1. The closing board check (Question board).
 2. `stale-body.py sweep` (Stale PR body, Batch gate).
 3. Build the message from the run log, not from memory, so it covers every pass of the session.
-4. In a drive pass with `questionBoard` true, first make the `retro-gather.sh handoff` call (Mode:
+4. In a drive pass with `questionBoard` true, first make the `retro-gather.py handoff` call (Mode:
    `drive`, Handoffs), then file the handoff items for the message's Needs you list, skipping any
    the closing board check routed or `$B list` shows open. Log `needs-you: Q<n> <question>` for each, then amend the message to name each filed item's
    `Q<n>`. Other modes, and `questionBoard` false, skip this step. A filing that fails is logged as
@@ -580,7 +580,7 @@ pipeline has any.
    - **Retro trigger**: call, on its own (Plugin script calls), once per pass:
 
      ```bash
-     bash "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.sh" trigger "$PROJECT_DIR"
+     python3 "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.py" trigger "$PROJECT_DIR"
      ```
 
      It decides both `retro` branches below (its header is the contract). Exit 0 prints one line,
@@ -725,7 +725,7 @@ them, every `line:` and `malformed:` line that
 reads, and `status` routes and retires none), milestone
 coverage, a milestone pipeline in
 progress (`checkpoint.json` `milestone`: its stage and the `Q<n>` it waits on), retire-eligible rows,
-retro due (the line `bash "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.sh" trigger "$PROJECT_DIR"`
+retro due (the line `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.py" trigger "$PROJECT_DIR"`
 prints, a call on its own that writes nothing; on a non-zero exit or a denied call, say the answer is
 unknown and give the script's reason), and each discovery scanner's last run (`discovery.json`) and whether it is due
 (`discovery.sh due`). Milestone coverage: for each criterion of the active milestone, its covering tickets and
