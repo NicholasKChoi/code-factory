@@ -11,7 +11,7 @@ from fixture import PLUGIN_ROOT
 # an owner decision (the owner set these on 2026-12-21, after the split, in place of the 120 KB target).
 MANAGE_LIMIT = 55000
 REFERENCE_LIMITS = {
-    "drive.md": 22000,
+    "drive.md": 17000,
     "prs.md": 18000,
     "questions.md": 13000,
     "intake.md": 8500,
