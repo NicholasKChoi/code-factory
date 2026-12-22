@@ -25,7 +25,6 @@ manager launches the babysitter to classify it.
 import json
 import os
 import re
-import signal
 import subprocess
 import sys
 import tempfile
@@ -107,31 +106,22 @@ class Run:
         sys.exit(BOUND_REACHED)
 
     def gh(self, args, stdout, stderr):
-        """Runs gh and returns its exit code; ends the run at the bound, killing gh's process group."""
+        """Runs gh and returns its exit code; ends the run at the bound.
+
+        Under a bound gh runs inside `timeout`, which holds the deadline in its own process group, so
+        gh still ends at the bound when this process is killed first."""
         cmd = ["gh", *args]
-        left = None if self.bound is None else self.bound - seconds()
-        if left is not None and left <= 0:
-            self.at_bound()
+        if self.bound is not None:
+            left = self.bound - seconds()
+            if left <= 0:
+                self.at_bound()
+            cmd = ["timeout", str(left), *cmd]
         try:
-            proc = subprocess.Popen(cmd, stdout=stdout, stderr=stderr, start_new_session=left is not None)
+            code = subprocess.run(cmd, stdout=stdout, stderr=stderr).returncode
         except OSError as e:
-            print(f"ci-wait.py: gh: {e}", file=sys.stderr)
+            print(f"ci-wait.py: {cmd[0]}: {e}", file=sys.stderr)
             return 127
-        try:
-            code = proc.wait(timeout=left)
-        except subprocess.TimeoutExpired:
-            for sig in (signal.SIGTERM, signal.SIGKILL):
-                try:
-                    os.killpg(proc.pid, sig)
-                except ProcessLookupError:
-                    pass
-                try:
-                    proc.wait(timeout=5)
-                    break
-                except subprocess.TimeoutExpired:
-                    continue
-            self.at_bound()
-        if code == BOUND_REACHED:
+        if self.bound is not None and code == BOUND_REACHED:
             self.at_bound()
         return 128 - code if code < 0 else code
 

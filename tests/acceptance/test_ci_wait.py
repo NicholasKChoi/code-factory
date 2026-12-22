@@ -2,6 +2,8 @@
 import json
 import os
 import shutil
+import signal
+import subprocess
 import tempfile
 import time
 import unittest
@@ -44,6 +46,22 @@ if code:
     sys.exit(code)
 print("ci")
 """
+
+
+def alive(pid):
+    """Whether `pid` runs; a zombie counts as gone."""
+    try:
+        with open(f"/proc/{pid}/stat") as f:
+            return f.read().rsplit(")", 1)[1].split()[0] != "Z"
+    except FileNotFoundError:
+        return False
+
+
+def kill_quietly(kill, pid):
+    try:
+        kill(pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
 
 
 def check(name, bucket, workflow=""):
@@ -232,6 +250,29 @@ class HangingGhTest(CiWaitCase):
                     recorded = f.read().split()
                 with self.assertRaises(ProcessLookupError):
                     os.kill(int(recorded[0]), 0)
+
+    def test_bound_still_ends_gh_after_the_run_is_killed(self):
+        self.required("[ci]")
+        self.gh(hang="watch", json=[check("ci", "pass")])
+        pids = os.path.join(self.stub_dir, "pids")
+        env = dict(self.s.env, GH_STUB_DIR=self.stub_dir)
+        start = time.monotonic()
+        proc = subprocess.Popen(["python3", os.path.join(PLUGIN_ROOT, "scripts", "ci-wait.py"), REPO, "12", "1",
+                                 "--factory", self.s.factory, "--bound", "2"],
+                                cwd=self.s.code, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                start_new_session=True)
+        self.addCleanup(proc.wait)
+        self.addCleanup(kill_quietly, os.killpg, proc.pid)
+        while not os.path.exists(pids) and time.monotonic() - start < 2:
+            time.sleep(0.05)
+        with open(pids) as f:
+            gh_pid = int(f.read().split()[0])
+        self.addCleanup(kill_quietly, os.kill, gh_pid)
+        self.assertTrue(alive(gh_pid))
+        os.killpg(proc.pid, signal.SIGTERM)
+        while alive(gh_pid) and time.monotonic() - start < 4:
+            time.sleep(0.05)
+        self.assertFalse(alive(gh_pid))
 
     def test_bound_with_no_required_names_says_checks_still_pending(self):
         self.required("[]")

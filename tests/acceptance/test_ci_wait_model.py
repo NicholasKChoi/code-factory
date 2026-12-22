@@ -22,6 +22,7 @@ SCENARIOS = {
     "idle-no-checks": ("[]", {"watch": 1, "watch_err": NO_CHECKS + "\n"}),
     "idle-watch-errors": ("[]", {"watch": 8, "watch_err": BOOM}),
     "idle-watch-hangs": ("[]", {"hang": "watch"}),
+    "idle-watch-exits-124": ("[]", {"watch": 124}),
     "req-watch-fails": ("[ci]", {"watch": 1, "watch_err": FAIL_ERR, "json": [check("ci", "pass")]}),
     "req-watch-errors": ("[ci]", {"watch": 8, "watch_err": BOOM, "json": [check("ci", "pass")]}),
     "req-watch-hangs": ("[ci]", {"hang": "watch", "json": [check("ci", "pass")]}),
@@ -41,6 +42,7 @@ SCENARIOS = {
     "two-names-failing": ("[ci, e2e]", {"json": [check("ci", "fail"), check("e2e", "cancel")]}),
     "json-not-a-list": ("[ci]", {"json": {"ci": "pass"}}),
     "json-hangs": ("[ci]", {"hang": "json", "json": [check("ci", "pass")]}),
+    "ci-json-exits-124": ("[ci]", {"json": [check("ci", "pass")], "json_code": 124}),
     "unreadable-config": ("ci", None),
 }
 
