@@ -57,7 +57,7 @@ most about 6 like entries. Translate the source's ids and code names into what t
 pays. Then reread each draft as the owner would: on a phone, never having seen the repo. If they
 could not tap an answer without opening a file, rewrite it.
 
-For each drafted item, call `bash "${CLAUDE_PLUGIN_ROOT}/scripts/decided.sh" "$PROJECT_DIR" <the item's blocks ids>`
+For each drafted item, call `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/decided.py" "$PROJECT_DIR" <the item's blocks ids>`
 as a bare call in its own Bash call. It prints what the owner already decided about those tickets or
 milestones (`source`, `scope`, `text` per line). Put at most 3 `Decided so far:` lines in the item's
 body, choosing the entries that bear on this question, each a plain-language sentence in the owner's

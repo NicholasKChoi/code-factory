@@ -33,7 +33,7 @@ drafts repro items. Write every item to these rules:
   manager keeps or clears it only by `retro-gather.sh handoff`, which deletes it once every
   integration of that milestone is covered by the recorded retro. An answer on it is routed and the
   item then deleted, as any answered item is.
-- **Decided so far**: the research agent calls `scripts/decided.sh` for the item's `blocks` ids and
+- **Decided so far**: the research agent calls `scripts/decided.py` for the item's `blocks` ids and
   puts at most 3 `Decided so far:` lines in the body, each what the owner already settled about the
   same ticket or milestone, in the owner's terms with no ids, picking only entries that bear on the
   question. Nothing relevant: no lines. `blocks` names no id: no call and no lines. A non-zero exit
