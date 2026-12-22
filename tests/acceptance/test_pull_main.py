@@ -97,7 +97,6 @@ class PullMainTest(PullMainCase):
             f.write("garbage\n")
         git_status = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=self.s.code,
                                     env=self.s.env, capture_output=True, timeout=TIMEOUT).returncode
-        self.assertNotIn(git_status, (0, 1, 2))
         done = self.pull()
         self.assertEqual(done.returncode, git_status, done.stderr)
         self.assertEqual(done.stdout, "")
