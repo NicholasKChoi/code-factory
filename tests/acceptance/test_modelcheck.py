@@ -153,6 +153,7 @@ class LoadModelTest(TempCase):
 
     def test_every_shipped_model_loads(self):
         paths = glob.glob(os.path.join(MODELS, "*.json"))
+        self.assertIn(os.path.join(MODELS, "toy.json"), paths)
         for path in paths:
             with self.subTest(path):
                 load_model(path)
@@ -242,6 +243,10 @@ class ToyMethods:
         return [], {}
 
 
+def boom(self):
+    raise ValueError("boom")
+
+
 def toy_json():
     with open(os.path.join(MODELS, "toy.json")) as f:
         return json.load(f)
@@ -311,40 +316,28 @@ class GeneratedTestsTest(TempCase):
                 toy_class(**{name: None})
             self.assertIn(name, str(caught.exception))
 
-    def test_a_predicate_that_raises_errors_the_test_naming_the_method(self):
-        def boom(self):
-            raise ValueError("boom")
-        result = run_suite(toy_class(is_on=boom))
-        self.assertIn("is_on raised ValueError: boom", errors_of(result))
-
-    def test_a_builder_that_raises_errors_the_test_naming_the_method(self):
-        def boom(self):
-            raise ValueError("boom")
-        result = run_suite(toy_class(state_off=boom))
-        self.assertIn("state_off raised ValueError: boom", errors_of(result))
-
-    def test_a_builder_that_does_not_build_its_state_fails_the_from_predicate(self):
-        result = run_suite(toy_class(state_on=lambda self: None))
-        self.assertIn("is_on is false after state_on", report(result))
-
-    def test_two_predicates_true_at_once_fail_the_test(self):
-        result = run_suite(toy_class(is_off=lambda self: True))
-        self.assertIn("test_py_set_off", failed(result))
-        self.assertIn("states are not disjoint", report(result))
-
-    def test_a_predicate_false_after_the_input_fails_the_test_naming_it(self):
-        result = run_suite(toy_class(is_on=lambda self: False))
-        self.assertIn("test_py_set_off", failed(result))
-        self.assertIn("is_on is false after the input", report(result))
-
-    def test_an_input_returning_an_unknown_option_fails_naming_the_method(self):
-        result = run_suite(toy_class(input_show=lambda self: (["show"], {"cwd": "x"})))
-        self.assertIn("input_show must return", report(result))
-
-    def test_a_wrong_exit_code_fails_the_test(self):
-        result = run_suite(toy_class(input_clear=lambda self: (["show"], {})))
-        self.assertIn("test_py_clear_off", failed(result))
-        self.assertIn("exit code", report(result))
+    def test_a_broken_toy_method_fails_its_tests(self):
+        rows = [
+            ("raising predicate", dict(is_on=boom), "error", None, "is_on raised ValueError: boom"),
+            ("raising builder", dict(state_off=boom), "error", None, "state_off raised ValueError: boom"),
+            ("builder builds nothing", dict(state_on=lambda self: None), "failure", None,
+             "is_on is false after state_on"),
+            ("two predicates true", dict(is_off=lambda self: True), "failure", "test_py_set_off",
+             "states are not disjoint"),
+            ("to predicate false", dict(is_on=lambda self: False), "failure", "test_py_set_off",
+             "is_on is false after the input"),
+            ("unknown option", dict(input_show=lambda self: (["show"], {"cwd": "x"})), "failure", None,
+             "input_show must return"),
+            ("wrong exit code", dict(input_clear=lambda self: (["show"], {})), "failure",
+             "test_py_clear_off", "exit code"),
+        ]
+        for name, overrides, outcome, failing_test, message in rows:
+            with self.subTest(name):
+                result = run_suite(toy_class(**overrides))
+                text = errors_of(result) if outcome == "error" else report(result)
+                self.assertIn(message, text)
+                if failing_test:
+                    self.assertIn(failing_test, failed(result))
 
     def edited_models(self, edit):
         data = toy_json()
