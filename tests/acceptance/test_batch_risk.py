@@ -80,6 +80,7 @@ class BatchRiskTest(ScratchCase):
         self.assertTrue(text.startswith("#!/usr/bin/env python3\n"))
         self.assertIn("batch-risk.py", doc)
         self.assertNotIn(".sh", doc)
+        self.assertFalse(os.stat(path).st_mode & 0o111, "scripts/batch-risk.py has an exec bit")
         done = self.s.run(SCRIPT, "a", "low")
         self.assertEqual(done.returncode, 0, done.stderr)
 
