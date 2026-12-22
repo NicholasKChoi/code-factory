@@ -1,0 +1,39 @@
+{
+  "script": "tree-record",
+  "origin": {"path": "scripts/tree-record.sh", "commit": "c4a1099df1b306d8d2d0c2dd2762187f0e46f759"},
+  "kind": "one-shot",
+  "exits": [0, 1, 2],
+  "initial": ["clean", "tracked-edit", "untracked-file", "no-commits", "plain-dir", "missing-dir"],
+  "states": {
+    "clean": "the directory is a git work tree with a commit and no uncommitted change",
+    "tracked-edit": "a tracked file is modified",
+    "untracked-file": "an untracked, non-ignored file exists",
+    "no-commits": "the directory is a git repo with no commit, so git diff HEAD fails",
+    "plain-dir": "the directory exists and is not a git work tree",
+    "missing-dir": "the directory does not exist"
+  },
+  "inputs": {
+    "record": "the directory as the one argument",
+    "no-arg": "no argument",
+    "empty-arg": "one empty argument"
+  },
+  "transitions": [
+    {"id": "record-clean", "from": "clean", "input": "record", "to": "=",
+     "exit": 0, "stdout": ["^hash [0-9a-f]{40}$"], "stderr": []},
+    {"id": "record-tracked-edit", "from": "tracked-edit", "input": "record", "to": "=",
+     "exit": 0, "stdout": ["^ M README\\.md$", "^hash [0-9a-f]{40}$"], "stderr": []},
+    {"id": "record-untracked-file", "from": "untracked-file", "input": "record", "to": "=",
+     "exit": 0, "stdout": ["^\\?\\? new\\.txt$", "^hash [0-9a-f]{40}$"], "stderr": []},
+    {"id": "record-no-commits", "from": "no-commits", "input": "record", "to": "=",
+     "exit": 1, "stdout": [],
+     "stderr": ["^fatal: ", "^Use '--' to separate paths", "^'git <command>"]},
+    {"id": "record-plain-dir", "from": "plain-dir", "input": "record", "to": "=",
+     "exit": 1, "stdout": [], "stderr": ["^fatal: "]},
+    {"id": "record-missing-dir", "from": "missing-dir", "input": "record", "to": "=",
+     "exit": 1, "stdout": [], "stderr": ["^fatal: "]},
+    {"id": "usage-no-arg", "from": "*", "input": "no-arg", "to": "=",
+     "exit": 2, "stdout": [], "stderr": ["^usage: {script} <dir>$"]},
+    {"id": "usage-empty-arg", "from": "*", "input": "empty-arg", "to": "=",
+     "exit": 2, "stdout": [], "stderr": ["^usage: {script} <dir>$"]}
+  ]
+}
