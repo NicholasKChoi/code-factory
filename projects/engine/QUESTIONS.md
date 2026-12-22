@@ -69,16 +69,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q226
-
-## Q225: Restart the question bot after the M7 resolver merge
-kind: handoff
-blocks: none
-options: A) Done | B) Not now
-priority: low
-thread: 1584776887732015258
-
-PR #352 (ENG-265, scripts resolve through plugin.py) changed bot/run.py. The plugin checkout is already pulled to fc5887b; the running question bot still holds the old code.
-- Run in a normal shell outside Claude Code: bash /home/choin/git/code-factory/scripts/question-bot.sh start /home/choin/git/code-factory/.claude/code-factory/projects/engine/QUESTIONS.md
-- Nothing waits on it; drives proceed without a restart.
-
-### Answer
