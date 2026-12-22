@@ -1,7 +1,9 @@
 import os
+import subprocess
+import sys
 import unittest
 
-from fixture import PLUGIN_ROOT, Scratch, ScratchCase
+from fixture import PLUGIN_ROOT, TIMEOUT, Scratch, ScratchCase
 from modelcheck import require_history
 
 SCRIPT = "scripts/tree-record.py"
@@ -64,20 +66,33 @@ class TreeRecordTest(ScratchCase):
             with open(os.path.join(self.s.code, "README.md"), "wb") as f:
                 f.write(b"\x00\xff\x01binary\n")
 
+        def raw_non_utf8_name():
+            self.s.git("config", "core.quotePath", "false")
+            with open(os.path.join(os.fsencode(self.s.code), b"\xff.txt"), "wb") as f:
+                f.write(b"x\n")
+
+        def run_bytes(interpreter, path):
+            done = subprocess.run(
+                [interpreter, path, self.s.code], cwd=self.s.code, env=self.s.env,
+                capture_output=True, timeout=TIMEOUT,
+            )
+            return done.returncode, done.stdout
+
         trees = {
             "clean": lambda: None,
             "tracked edit": lambda: self.write("README.md", "edited\n"),
             "binary tracked edit": binary_edit,
             "untracked file": lambda: self.write("new.txt", "x\n"),
             "untracked name with a space": lambda: self.write("with space.txt", "x\n"),
+            "raw non-UTF-8 name under core.quotePath false": raw_non_utf8_name,
         }
         for name, build in trees.items():
             with self.subTest(name):
                 self.s.git("checkout", "--", ".")
                 self.s.git("clean", "-fdq")
                 build()
-                shell = self.s.run(old, self.s.code)
-                self.assertEqual(self.record().stdout, shell.stdout)
+                shell = run_bytes("bash", old)
+                self.assertEqual(run_bytes(sys.executable, os.path.join(PLUGIN_ROOT, SCRIPT)), shell)
 
     def test_status_listing_names_untracked_files(self):
         self.write("new.txt", "x\n")

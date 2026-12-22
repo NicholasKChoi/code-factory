@@ -32,7 +32,7 @@ def object_hash(data):
 
 
 def record(directory):
-    status = git(directory, "status", "--porcelain", "--untracked-files=all").decode().rstrip("\n")
+    status = git(directory, "status", "--porcelain", "--untracked-files=all").rstrip(b"\n")
     tracked = object_hash(git(directory, "diff", "--binary", "HEAD"))
     paths = git(directory, "ls-files", "-z", "--others", "--exclude-standard").split(b"\0")[:-1]
     lines = b""
@@ -52,8 +52,8 @@ def main(argv):
     except GitFailed:
         return 1
     if status:
-        print(status)
-    print("hash " + digest)
+        sys.stdout.buffer.write(status + b"\n")
+    sys.stdout.buffer.write(b"hash " + digest.encode() + b"\n")
     return 0
 
 

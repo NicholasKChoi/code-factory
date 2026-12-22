@@ -2071,7 +2071,7 @@ class PluginUpdateTest(unittest.TestCase):
         return py if os.path.isfile(py) else os.path.join(self.root, "scripts", name + ".sh")
 
     def as_form(self, name, form):
-        """Makes the copy hold a resolved name only in `form` (`sh` or `py`), as a stand-in file."""
+        """Makes the copy hold a resolved name in `form` (`sh` or `py`): a copy already in that form is kept, else its file is replaced by a stand-in."""
         current = self.script(name)
         if current.endswith("." + form):
             return
