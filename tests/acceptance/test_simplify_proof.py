@@ -52,6 +52,12 @@ class SimplifyProofTest(ScratchCase):
         self.assertEqual(code, EXIT["relaunch"])
         self.assertEqual(out, ["missing b", "rerun b", "rebase other", "rebase c", "verdict relaunch"])
 
+    def test_with_several_missing_members_the_range_starts_at_the_lowest_and_reruns_each_missing(self):
+        report = "simplify-proof: b skill Simplified 2 files\n"
+        code, out = self.check("first", report, "a:trim", "b:trim", "c:trim")
+        self.assertEqual(code, EXIT["relaunch"])
+        self.assertEqual(out, ["missing a", "missing c", "rerun a", "rebase b", "rerun c", "verdict relaunch"])
+
     def test_sha_on_another_branch_counts_as_missing(self):
         report = f"simplify-proof: a commit {self.tips['other']}\n"
         code, out = self.check("first", report, "a:trim")
