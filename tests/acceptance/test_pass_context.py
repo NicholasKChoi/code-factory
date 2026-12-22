@@ -224,7 +224,7 @@ class PromptCallTest(PassContextCase):
 
 class AllowRuleTest(ScratchCase):
     def test_base_group_allows_pass_context_and_drive_cost(self):
-        out = self.s.run("scripts/allow.sh", self.s.code, check=True).stdout
+        out = self.s.run("scripts/allow.py", self.s.code, check=True).stdout
         with open(os.path.join(self.s.code, ".claude", "settings.local.json")) as f:
             allow = json.load(f)["permissions"]["allow"]
         scripts = os.path.join(PLUGIN_ROOT, "scripts")

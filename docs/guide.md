@@ -310,7 +310,7 @@ scripts/question-bot.sh uninstall-service
 `cdn.discordapp.com` in `sandbox.network.allowedDomains`. A bot started in a sandbox loses Discord
 when the session ends, so start it from a normal shell if it should stay up.
 
-A drive started from a sandbox also needs the model API. From a normal shell, run `scripts/allow.sh
+A drive started from a sandbox also needs the model API. From a normal shell, run `python3 scripts/allow.py
 --with-network [--user] <repo>`, which allows the Anthropic, GitHub, and Datadog logging hosts. This
 applies to every sandboxed command, and GitHub and Datadog are both routes data could leave through.
 

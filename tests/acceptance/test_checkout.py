@@ -2074,10 +2074,10 @@ class InstallDocsTest(CheckoutCase):
     def test_allow_adds_a_checkout_rule_once(self):
         settings = os.path.join(self.s.code, ".claude", "settings.local.json")
         rule = "Bash(bash %s/scripts/checkout.sh *)" % os.path.realpath(PLUGIN_ROOT)
-        first = self.s.run("scripts/allow.sh", self.s.code, check=True).stdout
+        first = self.s.run("scripts/allow.py", self.s.code, check=True).stdout
         self.assertIn(rule, first)
         self.assertIn(rule, open(settings).read())
-        second = self.s.run("scripts/allow.sh", self.s.code, check=True).stdout
+        second = self.s.run("scripts/allow.py", self.s.code, check=True).stdout
         self.assertIn("added 0 rule(s)", second)
         self.assertEqual(open(settings).read().count("checkout.sh"), 1)
 
@@ -2085,11 +2085,11 @@ class InstallDocsTest(CheckoutCase):
         settings = os.path.join(self.s.code, ".claude", "settings.local.json")
         gh_rules = ["Bash(bash %s/scripts/pr.sh *)" % os.path.realpath(PLUGIN_ROOT),
                     "Bash(bash %s/scripts/merge.sh *)" % os.path.realpath(PLUGIN_ROOT)]
-        first = self.s.run("scripts/allow.sh", "--with-merge", "--with-prs", self.s.code,
+        first = self.s.run("scripts/allow.py", "--with-merge", "--with-prs", self.s.code,
                            check=True).stdout
         for rule in gh_rules:
             self.assertIn(rule, first)
-        second = self.s.run("scripts/allow.sh", "--with-prs", "--with-merge", self.s.code,
+        second = self.s.run("scripts/allow.py", "--with-prs", "--with-merge", self.s.code,
                             check=True).stdout
         self.assertIn("added 0 rule(s)", second)
         allow = json.load(open(settings))["permissions"]["allow"]
@@ -2097,21 +2097,21 @@ class InstallDocsTest(CheckoutCase):
             self.assertEqual(allow.count(rule), 1)
 
     def test_allow_without_merge_flags_adds_no_gh_rules(self):
-        out = self.s.run("scripts/allow.sh", self.s.code, check=True).stdout
+        out = self.s.run("scripts/allow.py", self.s.code, check=True).stdout
         self.assertNotIn("gh pr", out)
         self.assertNotIn("merge.sh", out)
 
     def test_allow_user_writes_home_settings_not_the_repo(self):
         home = os.path.join(self.s.root, "home")
         os.mkdir(home)
-        self.s.run("scripts/allow.sh", "--user", "--with-merge", self.s.code,
+        self.s.run("scripts/allow.py", "--user", "--with-merge", self.s.code,
                    env={"HOME": home}, check=True)
         allow = json.load(open(os.path.join(home, ".claude", "settings.json")))["permissions"]["allow"]
         self.assertIn("Bash(bash %s/scripts/merge.sh *)" % os.path.realpath(PLUGIN_ROOT), allow)
         self.assertFalse(os.path.exists(os.path.join(self.s.code, ".claude", "settings.local.json")))
 
     def test_allow_rejects_an_unknown_flag(self):
-        done = self.s.run("scripts/allow.sh", "--with-everything", self.s.code)
+        done = self.s.run("scripts/allow.py", "--with-everything", self.s.code)
         self.assertEqual(done.returncode, 2)
         self.assertIn("unknown flag --with-everything", done.stderr)
 

@@ -994,7 +994,9 @@ class ProxyRefusedTest(unittest.TestCase):
                 self.assertEqual((got_code, passes_run(s)), (code, sessions), lines)
                 if stop == "proxy":
                     self.assertIn("sandbox proxy refused the model API connection", " ".join(stops))
-                    self.assertIn("/scripts/allow.sh --with-network ", " ".join(stops))
+                    self.assertIn(" run python3 %s/scripts/allow.py --with-network " % os.path.realpath(PLUGIN_ROOT),
+                                  " ".join(stops))
+                    self.assertNotIn("allow.sh", " ".join(stops))
                 elif stop is not None:
                     self.assertEqual(stops, [stop], lines)
                 if stop is not None:

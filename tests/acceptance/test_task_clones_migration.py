@@ -8,6 +8,7 @@ import tempfile
 import unittest
 
 from fixture import PLUGIN_ROOT, ScratchCase
+from test_state_clone_migration import FakePlugin
 
 SCRIPT = "scripts/checkout.sh"
 MIGRATION = "migrations/005-task-clones.sh"
@@ -776,14 +777,14 @@ class Migration(ConvertCase):
         self.assert_legacy(p)
 
     def test_allow_failure_prints_the_cleanup_command_and_still_converts(self):
-        self.write_stub("python3", '(( $# > 2 )) && exit 1')
-        allow_sh = os.path.join(SCRIPTS_DIR, "allow.sh")
+        allow_py = os.path.join(SCRIPTS_DIR, "allow.py")
         for with_run in (False, True):
             with self.subTest(with_run=with_run):
                 rules = [self.rule("graph.sh", "/old/scripts")]
                 if with_run:
                     rules.append(self.rule("run.sh", "/old/scripts"))
                 self.write_settings(rules)
+                os.makedirs(self.settings + ".tmp", exist_ok=True)
                 before = slurp(self.settings, "rb")
                 p = self.s.legacy_worktree("eng-run" if with_run else "eng-plain")
 
@@ -792,6 +793,55 @@ class Migration(ConvertCase):
                 flag = "--with-run " if with_run else ""
                 self.assertEqual(done.returncode, 0, done.stderr)
                 self.assertEqual(done.stdout.splitlines(),
-                                 [f"cleanup: bash '{allow_sh}' {flag}'{self.code}'",
+                                 [f"cleanup: python3 '{allow_py}' {flag}'{self.code}'",
                                   f"converted {p} {os.path.basename(p)}"])
                 self.assertEqual(slurp(self.settings, "rb"), before)
+
+
+class MigrationResolverTest(unittest.TestCase):
+    """005 in a fake plugin copy: each callee runs as `.py` when that file exists, else as `.sh`."""
+
+    CALLEES = ("code-repo", "allow", "checkout")
+
+    def setUp(self):
+        self.p = FakePlugin(self, os.path.basename(MIGRATION))
+        self.state = os.path.join(self.p.root, "state")
+        self.code = os.path.join(self.p.root, "code")
+        os.makedirs(self.state)
+        os.makedirs(os.path.join(self.code, ".claude"))
+        with open(os.path.join(self.code, ".claude", "settings.local.json"), "w") as f:
+            json.dump({"permissions": {"allow": ["Bash(bash /old/scripts/lock.sh *)",
+                                                 "Bash(bash /old/scripts/run.sh *)"]}}, f)
+
+    def stubs(self, ext, allow_code=0):
+        self.p.stub("code-repo", ext, stdout=self.code + "\n")
+        self.p.stub("allow", ext, code=allow_code)
+        self.p.stub("checkout", ext, code=3)
+
+    def expected(self, ext):
+        root = self.p.root
+        return [f"{ext} code-repo {root} {self.state}", f"{ext} allow {root} --with-run {self.code}",
+                f"{ext} checkout {root} convert {self.state}"]
+
+    def test_each_call_runs_the_form_that_exists_and_the_py_wins(self):
+        for name, exts, ran in (("py only", ("py",), "py"), ("sh only", ("sh",), "sh"),
+                                ("both", ("sh", "py"), "py")):
+            with self.subTest(name):
+                for f in os.listdir(self.p.scripts):
+                    os.remove(os.path.join(self.p.scripts, f))
+                if os.path.exists(self.p.log):
+                    os.remove(self.p.log)
+                for ext in exts:
+                    self.stubs(ext)
+                done = self.p.run(self.state)
+                self.assertEqual((done.returncode, done.stdout), (3, ""), done.stderr)
+                self.assertEqual(self.p.calls(), self.expected(ran))
+
+    def test_a_failing_allow_py_runs_no_sh_and_its_cleanup_names_the_py(self):
+        self.stubs("sh")
+        self.stubs("py", allow_code=1)
+        done = self.p.run(self.state)
+        self.assertEqual(done.returncode, 3, done.stderr)
+        self.assertEqual(done.stdout.splitlines(),
+                         [f"cleanup: python3 '{self.p.scripts}/allow.py' --with-run '{self.code}'"])
+        self.assertEqual(self.p.calls(), self.expected("py"))

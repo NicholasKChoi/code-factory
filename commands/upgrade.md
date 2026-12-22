@@ -32,24 +32,25 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" status
 
 **Permissions check** (every run, also when the state is current): look up each rule independently
 across `<code repo>/.claude/settings.local.json` and `~/.claude/settings.json`; a rule counts only when it is the
-current rule: the exact `permissions.allow` entry `allow.sh` would write for the script now, with the
-current `${CLAUDE_PLUGIN_ROOT}` resolved. An entry for the same script name under another path (an older
-install or plugin location) is reported missing. Look up every rule `allow.sh --with-prs --print` prints (the base group and the `--with-prs` group), plus
+current rule: the exact `permissions.allow` entry `allow.py` would write for the script now in the
+checked rule's form (`python3` or `bash`), with the current `${CLAUDE_PLUGIN_ROOT}` resolved. An entry for the same script name under another path (an older
+install or plugin location) is reported missing. Look up every rule `allow.py --with-prs --print` prints (the base group and the `--with-prs` group; a
+`python3` rule for each script, and a `bash` rule while its `.sh` exists), plus
 the `--with-merge` group's when `REPO.md` `autoMerge.maxMergeRisk` is set. With `maxMergeRisk` empty, skip
-the `merge-message.sh` lookup, and skip `checks-evidence.sh` too unless `babysit` is true (babysit's
-drive-pass CI wait calls it). `question-bot.sh start`'s current rule is the `start` entry; an entry for
-`question-bot.sh stop` or any other form does not count, since only `start` is allowed.
+the `merge-message` lookups, and skip the `checks-evidence` ones too unless `babysit` is true (babysit's
+drive-pass CI wait calls it). `question-bot`'s current rules are its `start` entries; an entry for
+`question-bot stop` or any other subcommand does not count, since only `start` is allowed.
 Name every rule listed in neither file, by script, then print one
 command for all of them, for the owner to run in a normal shell or with `! `:
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh" [--with-prs] [--with-merge] [--user] "$(git rev-parse --show-toplevel)"`
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/allow.py" [--with-prs] [--with-merge] [--user] "$(git rev-parse --show-toplevel)"`
 The flags are the union of what the missing rules need, each at most once: none for a base-group rule
-(`allow.sh` grants it without a flag); `--with-prs` for a rule in the `--with-prs` group; `--with-prs --with-merge` for a rule in the
+(`allow.py` grants it without a flag); `--with-prs` for a rule in the `--with-prs` group; `--with-prs --with-merge` for a rule in the
 `--with-merge` group. So a gap of
-only `checks-evidence.sh` or `merge-message.sh` prints plain `allow.sh`.
+only `checks-evidence` or `merge-message` rules prints plain `allow.py`.
 `[--user]` stays as shown (init.md Permissions explains the scope and flags and recommends
 `--with-prs`). `push.sh` is the broad rule: it passes any argument to `git push`, so it can force-push
 or delete a branch; `rebase.sh` (run by `rebases.py`) force-pushes the open PRs of a stack and a standalone or milestone PR that fell behind the base; the owner can decline both by omitting `--with-prs`. The `checks-evidence.sh` lookup
-fires whatever `requireChecks` is, since `allow.sh` is idempotent and re-running it is harmless.
+fires whatever `requireChecks` is, since `allow.py` is idempotent and re-running it is harmless.
 What each missing rule costs, one entry per line:
 - `merge.sh`: every auto-merge in a drive pass is denied, and so is the base merge that gives a checks-failed PR a new head.
 - `checks-evidence.sh`: the auto-merge's checks-evidence call and babysit's drive-pass CI wait are denied.

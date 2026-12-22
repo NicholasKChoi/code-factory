@@ -26,7 +26,7 @@ Rule = namedtuple("Rule", "interp sub wildcard")
 
 EXEMPT = {
     "init-state.sh": "by design: creates the state dir; only the interactive init command runs it",
-    "allow.sh": "by design: edits the owner's permissions, so the owner approves each run",
+    "allow.py": "by design: edits the owner's permissions, so the owner approves each run",
 }
 
 
@@ -66,7 +66,7 @@ def problems(calls, rules, exempt):
         elif c.prefixed:
             found.append(f"{label}: timeout, env, or a variable assignment in front of {c.interp}")
         elif c.name not in exempt and not covers(rules, c):
-            found.append(f"{label}: no allow.sh rule matches and the script is not exempt")
+            found.append(f"{label}: no allow rule matches and the script is not exempt")
     return found
 
 
@@ -143,7 +143,7 @@ class AllowCoverageTest(ScratchCase):
         return self.printed(*ALL_FLAGS)
 
     def printed(self, *flags):
-        return parse_rules(self.s.run("scripts/allow.sh", *flags, self.s.code, check=True).stdout)
+        return parse_rules(self.s.run("scripts/allow.py", *flags, self.s.code, check=True).stdout)
 
     def test_base_rules_cover_the_prompt_scripts_and_push_and_rebase_need_with_prs(self):
         base, prs = self.printed(), self.printed("--with-prs")
@@ -174,7 +174,7 @@ class AllowCoverageTest(ScratchCase):
         self.assertEqual(problems(lint, self.rules(), {}), [])
 
     def test_code_repo_rule_is_in_the_base_group_and_written_to_settings(self):
-        out = self.s.run("scripts/allow.sh", self.s.code, check=True).stdout
+        out = self.s.run("scripts/allow.py", self.s.code, check=True).stdout
         with open(os.path.join(self.s.code, ".claude", "settings.local.json")) as f:
             allow = json.load(f)["permissions"]["allow"]
         rule = f"Bash(bash {os.path.join(PLUGIN_ROOT, 'scripts')}/code-repo.sh *)"
@@ -214,6 +214,18 @@ class AllowCoverageTest(ScratchCase):
                 f"bash ${{CLAUDE_PLUGIN_ROOT}}/scripts/serve.sh {sub} 80"), rules, {}), [])
         self.assertEqual(len(problems(collect_calls(
             "bash ${CLAUDE_PLUGIN_ROOT}/scripts/serve.sh restart 80"), rules, {})), 1)
+
+    def test_pinned_shapes_hold_in_both_interpreters(self):
+        base, run = self.printed("--print"), self.printed("--print", "--with-run")
+        for interp, ext in (("python3", "py"), ("bash", "sh")):
+            with self.subTest(interp):
+                serve = f"serve.{ext}"
+                self.assertEqual(sorted(base[serve], key=repr),
+                                 [Rule(interp, sub, True) for sub in ("status", "stop")])
+                self.assertEqual(sorted(run[serve], key=repr),
+                                 [Rule(interp, sub, True) for sub in ("start", "status", "stop")])
+                self.assertEqual(base[f"question-bot.{ext}"], [Rule(interp, "start", True)])
+                self.assertEqual(base[f"locate.{ext}"], [Rule(interp, None, False)])
 
     def test_exempt_entries_have_a_reason(self):
         for name, reason in EXEMPT.items():

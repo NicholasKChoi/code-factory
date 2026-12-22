@@ -3,20 +3,24 @@
 # Task worktrees under the state dir's worktreeRoot become standalone clones (checkout.sh convert).
 # Usage: 005-task-clones.sh <state-dir>
 # When the owner allowed the plugin's scripts at init (a graph.sh or lock.sh rule in the code repo's
-# .claude/settings.local.json), allow.sh runs first to add the checkout.sh rule, with --with-run when a
-# run.sh rule is there too; if it fails, a `cleanup:` line gives the command. allow.sh runs before
+# .claude/settings.local.json), allow runs first to add the checkout rules, with --with-run when a
+# run.sh rule is there too; if it fails, a `cleanup:` line gives the command it ran. allow runs before
 # convert because a `normal-shell:` handoff reruns only convert. Exits with convert's code: 3 means
 # a sandbox mounts a worktree's .git file read-only and the printed command must run from a normal
-# shell.
+# shell. Each script call runs <name>.py with python3 when that file exists, else <name>.sh with bash.
 set -uo pipefail
 if (( $# != 1 )); then
   echo "usage: 005-task-clones.sh <state-dir>" >&2
   exit 2
 fi
 scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")/../scripts" && pwd)
+resolve() {
+  if [[ -f $scripts/$1.py ]]; then cmd=(python3 "$scripts/$1.py"); else cmd=(bash "$scripts/$1.sh"); fi
+}
 
 opt_in=""
-if code=$(bash "$scripts/code-repo.sh" "$1" 2>/dev/null); then
+resolve code-repo
+if code=$("${cmd[@]}" "$1" 2>/dev/null); then
   opt_in=$(python3 - "$code/.claude/settings.local.json" <<'PY' 2>/dev/null
 import json, re, sys
 try:
@@ -35,9 +39,11 @@ fi
 if [[ -n $opt_in ]]; then
   args=()
   [[ $opt_in == run ]] && args=(--with-run)
-  if ! bash "$scripts/allow.sh" "${args[@]}" "$code"; then
-    echo "cleanup: bash '$scripts/allow.sh' ${args[*]:+${args[*]} }'$code'"
+  resolve allow
+  if ! "${cmd[@]}" "${args[@]}" "$code"; then
+    echo "cleanup: ${cmd[0]} '${cmd[1]}' ${args[*]:+${args[*]} }'$code'"
   fi
 fi
 
-exec bash "$scripts/checkout.sh" convert "$1"
+resolve checkout
+exec "${cmd[@]}" convert "$1"

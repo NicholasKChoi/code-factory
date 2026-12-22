@@ -176,7 +176,8 @@ The owner installs the allow rules; init asks two things, then prints the comman
 1. **Scope**: `A) This repo only` (`.claude/settings.local.json`, untracked; recommended) or
    `B) User level` (`~/.claude/settings.json`, every repo; adds `--user`).
 2. **Rule groups**, each a flag:
-   - base, always: the scripts `allow.sh`'s base group grants (`allow.sh --print` lists them) and the state dir's files.
+   - base, always: the scripts `allow.py`'s base group grants (`allow.py --print` lists them: a `python3` rule
+     for each script, and a `bash` rule while its `.sh` exists) and the state dir's files.
    - `--with-run`: `run.sh` and `serve.sh start`, which run any command string. It removes most
      prompts (toolchain and dev-server calls) but is broad; ask, never recommend it unasked.
    - `--with-prs`: `pr.sh`, which the tech-lead gate needs to open draft PRs and set their bodies, `push.sh`,
@@ -200,7 +201,7 @@ Then print the one command, for the owner to run in a normal shell or with `! ` 
 `--with-network`, a normal shell, since a `!` command in a sandboxed session runs in that sandbox):
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/allow.sh" [--with-run] [--with-prs] [--with-merge] [--with-network] [--user] "$(git rev-parse --show-toplevel)"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/allow.py" [--with-run] [--with-prs] [--with-merge] [--with-network] [--user] "$(git rev-parse --show-toplevel)"
 ```
 
 When the owner says it ran, read the settings file back and confirm each chosen rule is in

@@ -414,7 +414,7 @@ class MergeMessageAllowTest(ScratchCase):
     def test_plain_allow_adds_the_merge_message_rule(self):
         settings = os.path.join(self.s.code, ".claude", "settings.local.json")
         rule = "Bash(bash %s/scripts/merge-message.sh *)" % os.path.realpath(PLUGIN_ROOT)
-        out = self.s.run("scripts/allow.sh", self.s.code, check=True).stdout
+        out = self.s.run("scripts/allow.py", self.s.code, check=True).stdout
         self.assertIn(rule, out)
         self.assertIn(rule, json.load(open(settings))["permissions"]["allow"])
 

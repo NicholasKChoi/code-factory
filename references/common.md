@@ -60,7 +60,7 @@ the manager's session, and the whole run waits on it. Shape every call so it pas
   heredoc, `echo >`, `tee`, or `sed -i` on a file you could Edit.
 - One plain command per call, or a short `&&` chain. No `{ ...; }` groups, subshells, `for`/`while`
   loops, or multi-line scripts. Put logic that needs them in a script file and run that file.
-  A call of an allow-listed script (one `scripts/allow.sh` writes a rule for) is that one command alone
+  A call of an allow-listed script (one `scripts/allow.py` writes a rule for) is that one command alone
   in its own Bash call: no chaining, prefix, wrapping, or command substitution, or the allow rule does
   not match. `commands/manage.md` "Plugin script calls" lists the banned and allowed forms.
 - Never `sleep`. Bound waits with `timeout`.
