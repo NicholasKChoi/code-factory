@@ -2,7 +2,7 @@
 
 Every state is a world around the path `<root>/eng-1` (what sits there, its graph row, how it relates to
 origin's `eng-1`), plus the few bystanders the cases need (a `debug/eng-1` task checkout, a stale
-worktree admin dir). Builders create task and scratch checkouts with the shell original from
+worktree admin dir, another project's unreadable TASK-GRAPH.md). Builders create task and scratch checkouts with the shell original from
 `_sh_path()`, so a world does not depend on the impl under test; predicates read what is on disk.
 """
 import os
@@ -107,22 +107,15 @@ class World:
         self.s.commit(other, "f.txt", "w\nx\n", BRANCH)
         self.push_from(other, force=True)
 
-    def make_clone(self, path, tag=None, project=None):
+    def make_clone(self, path):
         self.git("init", "-q", "-b", "side", path)
         self.s.commit(path, "w.txt", "w\n", "w")
-        if tag:
-            self.git("config", "code-factory.checkout", tag, cwd=path)
-        if project:
-            self.git("config", "code-factory.project", project, cwd=path)
 
     def make_task(self):
         self.build("task", self.s.project, BRANCH)
 
     def add_row(self, status):
         self.s.add_row(id="T-1", branch=BRANCH, status=status)
-
-    def tip(self):
-        return self.git("rev-parse", f"refs/heads/{BRANCH}", cwd=self.p(BRANCH))
 
     # States: the target absent.
 
@@ -212,7 +205,7 @@ class World:
 
     def state_legacy(self):
         self.world()
-        self.git("worktree", "add", "-q", "-b", BRANCH, self.p(BRANCH), f"origin/{BRANCH}")
+        self.s.legacy_worktree(BRANCH, f"origin/{BRANCH}")
 
     def state_legacy_detached(self):
         self.world()
