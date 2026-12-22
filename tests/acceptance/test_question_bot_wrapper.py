@@ -252,9 +252,9 @@ class StateDir(ServiceCase):
 
 
 class Messages(ServiceCase):
-    def assert_names_the_py(self, text, named=True):
+    def assert_names_the_py(self, text):
         self.assertNotIn("question-bot.sh", text)
-        self.assertEqual("question-bot.py" in text, named, text)
+        self.assertIn("question-bot.py", text)
 
     def test_messages_name_the_py(self):
         unit_file = os.path.join(self.env["XDG_CONFIG_HOME"], "systemd", "user", "code-factory-bot.service")
