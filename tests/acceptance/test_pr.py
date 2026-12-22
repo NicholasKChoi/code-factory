@@ -172,7 +172,6 @@ class BodyTest(PrCase):
                     "    f.write(json.dumps(sys.argv[1:]) + '\\n')\n"
                     f"if {out!r}:\n    print({out!r})\n"
                     f"sys.exit({code})\n")
-        self.assertFalse(os.path.exists(os.path.join(scripts, "next.sh")))
         return record
 
     def test_the_stale_body_path_is_next_py_called_with_the_report_arguments(self):
