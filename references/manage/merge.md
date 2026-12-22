@@ -44,8 +44,8 @@ PR below, an `awaiting_merge` PR that stays `DIRTY`) logs no new line (repeat ru
 picked again at every pass start while it stands. When `then:` is `wait` or `drained`, that is one
 unchanged session per loop start, and the loop ends after it (`forced: no`, Fresh-session loop);
 when `then:` names other work, the pass goes on to it, and the retry adds one Auto-merge
-consideration per such PR per pass (up to the `checks-evidence.sh` bound for `checks-pending`). A
+consideration per such PR per pass (up to the `checks-evidence.py` bound for `checks-pending`). A
 final-class or `checks-failed` decline converges: its retry at a new head logs a line carrying that
 head, and the PR stops firing. For a genuinely red PR, each base move costs one update-branch push
-(`merge.py refresh`, `run` step 0.5), one `checks-evidence.sh` wait, and the new `checks-failed`
+(`merge.py refresh`, `run` step 0.5), one `checks-evidence.py` wait, and the new `checks-failed`
 line at that head (filed per Handoffs in a drive pass, as for a final class).

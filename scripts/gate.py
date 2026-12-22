@@ -14,7 +14,7 @@ Usage:
   gate.py next       <PROJECT_DIR> <group>
   <group>  `none` or a milestone id, as for batch.py. <log> the current run log; every line this
            script logs is appended there as `HH:MM <line>`.
-  <exit> <line>  the checks-evidence.sh call's exit and last non-empty output line.
+  <exit> <line>  the checks-evidence.py call's exit and last non-empty output line.
 
 State: <FACTORY_DIR>/<worktreeRoot>/.batch-gate-<slug>-<group>.json, written atomically by every
 call and replaced whole by `start`; the other calls read it and exit 2 without it. A gate that a
@@ -59,7 +59,7 @@ branch as a --pushed flag); else with REPO.md
 babysit true, `babysit` at the lowest pushed PR; else, with autoMerge.maxMergeRisk set, the merge
 queue (the opened PRs, bottom-up). An unparsed report gets one `continue tech-lead`, then a stop.
 next / checked: the merge queue, one PR at a time: with requireChecks true, the foreground
-checks-evidence.sh call, then (checked) `qualify` with its <exit>:<line>; with false, `qualify` with
+checks-evidence.py call, then (checked) `qualify` with its <exit>:<line>; with false, `qualify` with
 none. The queue's end is done.
 
 Stdout: zero or more `needs-you: <text>` lines, then one action line, then a `then:` line unless the

@@ -1,3 +1,4 @@
+import ast
 import json
 import os
 import re
@@ -77,7 +78,7 @@ class ChecksEvidenceCase(ScratchCase):
             self.assertIn(f"not qualified at {head}", out)
 
     def evidence(self, pr, recorded, *bound):
-        return self.s.run("scripts/checks-evidence.sh", REPO, pr, recorded, self.s.project, *bound)
+        return self.s.run("scripts/checks-evidence.py", REPO, pr, recorded, self.s.project, *bound)
 
 
 class ChecksEvidenceDecisionTest(ChecksEvidenceCase):
@@ -262,14 +263,14 @@ class RequiredChecksCallTest(ChecksEvidenceCase):
         """A scripts dir holding both scripts, plugin.py, and a stub required-checks.py."""
         d = os.path.join(self.s.root, "scripts-copy")
         os.makedirs(d)
-        for name in ("checks-evidence.sh", "ci-wait.py", "plugin.py"):
+        for name in ("checks-evidence.py", "ci-wait.py", "plugin.py"):
             shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), d)
         with open(os.path.join(d, "required-checks.py"), "w") as f:
             f.write(STUB_REQUIRED)
         return d
 
     def run_copy(self, d, code):
-        return self.s.run(os.path.join(d, "checks-evidence.sh"), REPO, "12", A, self.s.project, "2",
+        return self.s.run(os.path.join(d, "checks-evidence.py"), REPO, "12", A, self.s.project, "2",
                           env={"STUB_CODE": str(code)})
 
     def stub_calls(self, d):
@@ -286,7 +287,7 @@ class RequiredChecksCallTest(ChecksEvidenceCase):
         self.assertEqual(done.returncode, 124, done.stdout + done.stderr)
         self.assertIn("required checks absent or pending after 2s: ci)", done.stdout)
         calls = self.stub_calls(d)
-        # checks-evidence.sh reads the names once and its copy of ci-wait.py reads them once more.
+        # checks-evidence.py reads the names once and its copy of ci-wait.py reads them once more.
         self.assertEqual(calls, [repr([self.s.factory])] * 2)
 
     def test_exit_5_of_the_py_exits_5_before_any_gh_call(self):
@@ -301,15 +302,15 @@ class RequiredChecksCallTest(ChecksEvidenceCase):
 
 
 class StubbedCiWaitTest(ChecksEvidenceCase):
-    def run_with_stub(self, body):
-        """checks-evidence.sh in a scripts dir whose ci-wait.py is a stub running `body`."""
+    def run_with_stub(self, body, bound="2"):
+        """checks-evidence.py in a scripts dir whose ci-wait.py is a stub running `body`."""
         d = tempfile.mkdtemp(dir=self.s.root)
-        for name in ("checks-evidence.sh", "required-checks.py"):
+        for name in ("checks-evidence.py", "required-checks.py", "plugin.py"):
             shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), d)
         with open(os.path.join(d, "ci-wait.py"), "w") as f:
             f.write("import sys\n" + body)
         self.stub_gh(head=A, checks=0)
-        return self.s.run(os.path.join(d, "checks-evidence.sh"), REPO, "12", A, self.s.project, "2")
+        return self.s.run(os.path.join(d, "checks-evidence.py"), REPO, "12", A, self.s.project, *([bound] if bound else []))
 
     def test_the_py_runs_and_both_names_of_its_bound_line_name_the_absent_checks(self):
         for name in ("ci-wait.sh", "ci-wait.py"):
@@ -326,6 +327,29 @@ class StubbedCiWaitTest(ChecksEvidenceCase):
         self.assertEqual(done.stdout, f"#12: not qualified at {A} (ci-wait.py exited 7)\n")
 
 
+    def test_a_signal_death_exits_128_plus_the_signal(self):
+        done = self.run_with_stub("import os, signal\nos.kill(os.getpid(), signal.SIGTERM)\n")
+        self.assertEqual(done.returncode, 143, done.stdout + done.stderr)
+        self.assertEqual(done.stdout, f"#12: not qualified at {A} (ci-wait.py exited 143)\n")
+
+    def test_ci_wait_gets_the_repo_pr_interval_factory_and_bound_with_its_output_on_stderr(self):
+        for bound, expected in (("7", "7"), (None, "300")):
+            with self.subTest(bound):
+                done = self.run_with_stub("print(sys.argv[1:])\n", bound)
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                self.assertEqual(done.stdout, f"#12: qualified at {A} (checks passed)\n")
+                self.assertEqual(done.stderr, repr([REPO, "12", "30", "--factory", self.s.factory, "--bound", expected]) + "\n")
+
+
+class TrailingSlashTest(ChecksEvidenceCase):
+    def test_the_factory_is_the_grandparent_of_a_project_dir_with_a_trailing_slash(self):
+        os.remove(os.path.join(self.s.factory, "REPO.md"))
+        self.stub_gh(head=A, checks=0)
+        done = self.s.run("scripts/checks-evidence.py", REPO, "12", A, self.s.project + "/")
+        self.assertEqual(done.returncode, 5, done.stdout + done.stderr)
+        self.assertIn(f"in {self.s.factory}/REPO.md is unreadable", done.stdout)
+
+
 class ChecksEvidenceUsageTest(ChecksEvidenceCase):
     def test_usage_errors_exit_2_without_calling_gh(self):
         self.stub_gh(head=A, checks=0)
@@ -336,20 +360,27 @@ class ChecksEvidenceUsageTest(ChecksEvidenceCase):
             ("old shape, babysit false", (REPO, "12", A, project, "false")),
             ("old shape with a bound", (REPO, "12", A, project, "true", "2")),
             ("non-numeric pr", (REPO, "x12", A, project)),
+            ("zero pr", (REPO, "0", A, project)),
+            ("non-ASCII digit pr", (REPO, "\u0661\u0662", A, project)),
+            ("non-ASCII digit bound", (REPO, "12", A, project, "\u0661")),
+            ("empty repo", ("", "12", A, project)),
+            ("empty project dir", (REPO, "12", A, "")),
             ("zero bound", (REPO, "12", A, project, "0")),
         ]
         for name, args in cases:
             with self.subTest(name):
                 if os.path.exists(self.calls):
                     os.remove(self.calls)
-                done = self.s.run("scripts/checks-evidence.sh", *args)
+                done = self.s.run("scripts/checks-evidence.py", *args)
                 self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
-                self.assertIn("usage:", done.stderr)
+                self.assertIn("usage: checks-evidence.py ", done.stderr)
+                self.assertNotIn(".sh", done.stderr)
+                self.assertEqual(done.stdout, "")
                 self.assertEqual(self.gh_calls(), [])
 
     def test_header_lists_arguments_and_exit_codes(self):
-        header = open(os.path.join(PLUGIN_ROOT, "scripts", "checks-evidence.sh")).read()
-        header = header.split("set -uo")[0]
+        with open(os.path.join(PLUGIN_ROOT, "scripts", "checks-evidence.py")) as f:
+            header = ast.get_docstring(ast.parse(f.read()))
         for text in ("<host/owner/repo>", "<pr>", "<recorded-head>", "<project-dir>",
                      "[bound-seconds]", "Exit 0:", "Exit 1:", "Exit 2:", "Exit 124:",
                      "`#<pr> babysit: GREEN at <current head>`"):
@@ -361,7 +392,7 @@ class ChecksEvidenceUsageTest(ChecksEvidenceCase):
 class ChecksEvidenceAllowTest(ScratchCase):
     def test_plain_allow_adds_the_checks_evidence_rule(self):
         settings = os.path.join(self.s.code, ".claude", "settings.local.json")
-        rule = "Bash(bash %s/scripts/checks-evidence.sh *)" % os.path.realpath(PLUGIN_ROOT)
+        rule = "Bash(python3 %s/scripts/checks-evidence.py *)" % os.path.realpath(PLUGIN_ROOT)
         out = self.s.run("scripts/allow.py", self.s.code, check=True).stdout
         self.assertIn(rule, out)
         self.assertIn(rule, json.load(open(settings))["permissions"]["allow"])

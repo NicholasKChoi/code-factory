@@ -506,7 +506,7 @@ class OpenTest(AutomergeCase):
 
 
 class CallChainTest(AutomergeCase):
-    """The open-PR pass order: checks-evidence.sh, its exit and line as qualify's <checks>, then
+    """The open-PR pass order: checks-evidence.py, its exit and line as qualify's <checks>, then
     merge.py run at qualify's pin, against one gh stub."""
 
     def chain_stub(self, checks="exit 0"):
@@ -535,7 +535,7 @@ class CallChainTest(AutomergeCase):
                    "| ENG-1 | x | none | | scripts | low | | | b | | integrated | 0 | 11 | |\n")
 
     def evidence(self, *bound):
-        done = self.s.run("scripts/checks-evidence.sh", REPO, "12", HEAD, self.s.project, *bound)
+        done = self.s.run("scripts/checks-evidence.py", REPO, "12", HEAD, self.s.project, *bound)
         return "%d:%s" % (done.returncode, done.stdout.strip())
 
     def test_the_pin_merge_py_run_gets_is_qualifys_pin_from_the_live_head(self):
