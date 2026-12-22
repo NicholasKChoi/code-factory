@@ -332,7 +332,7 @@ class StubbedCiWaitTest(ChecksEvidenceCase):
         self.assertEqual(done.returncode, 143, done.stdout + done.stderr)
         self.assertEqual(done.stdout, f"#12: not qualified at {A} (ci-wait.py exited 143)\n")
 
-    def test_ci_wait_gets_the_repo_pr_interval_factory_and_bound_with_its_output_on_stderr(self):
+    def test_ci_wait_gets_the_repo_pr_interval_factory_and_bound(self):
         for bound, expected in (("7", "7"), (None, "300")):
             with self.subTest(bound):
                 done = self.run_with_stub("print(sys.argv[1:])\n", bound)
