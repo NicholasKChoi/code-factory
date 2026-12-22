@@ -158,13 +158,13 @@ def check_run(repo, pr, project, method, pin, admin, trailer=""):
     require(method in ("squash", "merge", "rebase"), "bad method: %s" % method)
     require(HEX.fullmatch(pin), "bad pin: '%s'" % pin)
     require(admin in ("true", "false"), "admin is not true or false: %s" % admin)
-    require("\n" not in trailer, "trailer holds a line break")
+    require("\n" not in trailer and "\r" not in trailer, "trailer holds a line break")
 
 
 def check_decline(project, pr, cls, detail="", head=""):
     require(cls in CLASSES, "unknown class: %s" % cls)
     require(not head or HEX.fullmatch(head), "bad head: '%s'" % head)
-    require("\n" not in detail, "detail holds a line break")
+    require("\n" not in detail and "\r" not in detail, "detail holds a line break")
 
 
 def check_refresh(repo, pr, project, branch, tip):

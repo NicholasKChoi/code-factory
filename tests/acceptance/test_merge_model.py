@@ -222,9 +222,13 @@ class MergeModel(ModelCase):
     def input_usage_trailer_newline(self):
         return self.call("run", REPO, "12", self.project("a"), "squash", PIN, "true", "a\nb")
 
+    def input_usage_trailer_cr(self):
+        return self.call("run", REPO, "12", self.project("a"), "squash", PIN, "true", "a\rb")
+
     def input_usage_bad_class(self): return self.decline("flaky")
     def input_usage_bad_head(self): return self.decline("risk", "x", PIN.upper())
     def input_usage_detail_newline(self): return self.decline("risk", "a\nb")
+    def input_usage_detail_cr(self): return self.decline("risk", "a\rb")
     def input_usage_decline_pr(self): return self.call("decline", self.project("a"), "12a", "risk")
     def input_usage_qualify_repo(self):
         return self.call("qualify", "owner/repo", "12", self.project("a"), "batch", "x.md", "pass", CHECKS)
@@ -262,6 +266,12 @@ class MergeModel(ModelCase):
 
     def input_usage_open_count(self): return self.call("open", self.project("a"), "x")
     def input_usage_open_no_project(self): return self.call("open", self.project("gone"))
+
+
+# The sh impl runs the historical merge.sh, which accepts a carriage return in the trailer and the
+# detail; only the py impl holds these rows.
+for _id in ("usage_trailer_cr", "usage_detail_cr"):
+    delattr(MergeModel, "test_sh_" + _id)
 
 
 class ModelOriginTest(unittest.TestCase):
