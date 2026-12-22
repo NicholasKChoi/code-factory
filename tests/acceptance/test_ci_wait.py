@@ -2,6 +2,7 @@
 import json
 import os
 import shutil
+import tempfile
 import time
 import unittest
 
@@ -166,8 +167,7 @@ class RequiredChecksCallTest(CiWaitCase):
     def scripts_dir(self, stub="py"):
         """A scripts dir holding ci-wait.py, plugin.py, and a stub required-checks of the given extension
         (None: no required-checks at all)."""
-        d = os.path.join(self.s.root, "scripts-copy")
-        os.makedirs(d)
+        d = tempfile.mkdtemp(dir=self.s.root)
         for name in ("ci-wait.py", "plugin.py"):
             shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), d)
         if stub:
@@ -195,7 +195,6 @@ class RequiredChecksCallTest(CiWaitCase):
                 self.assertEqual(done.returncode, 124, done.stderr)
                 self.assertIn("required checks absent or pending: ci", done.stderr)
                 self.assertEqual(self.stub_calls(d), [repr([self.s.factory])])
-                shutil.rmtree(d)
 
     def test_exit_5_of_required_checks_exits_5_before_any_gh_call(self):
         for stub in ("py", "sh"):
@@ -206,7 +205,6 @@ class RequiredChecksCallTest(CiWaitCase):
                 self.assertEqual(done.returncode, CONFIG, done.stderr)
                 self.assertEqual(self.stub_calls(d), [repr([self.s.factory])])
                 self.assertEqual(self.calls(), [])
-                shutil.rmtree(d)
 
     def test_no_required_checks_script_exits_5_before_any_gh_call(self):
         d = self.scripts_dir(None)
