@@ -45,7 +45,9 @@ picked again at every pass start while it stands. When `then:` is `wait` or `dra
 unchanged session per loop start, and the loop ends after it (`forced: no`, Fresh-session loop);
 when `then:` names other work, the pass goes on to it, and the retry adds one Auto-merge
 consideration per such PR per pass (up to the `checks-evidence.py` bound for `checks-pending`). A
-final-class or `checks-failed` decline converges: its retry at a new head logs a line carrying that
-head, and the PR stops firing. For a genuinely red PR, each base move costs one update-branch push
+final-class decline converges: its retry at a new head logs a line carrying that head, and the PR
+stops firing. A `checks-failed` decline keeps firing at the same head, since a rerun can turn its
+checks green with no new head: one `checks-evidence.py` read per pass while it stands, and no new
+line until the head moves. For a genuinely red PR, each base move costs one update-branch push
 (`merge.py refresh`, `run` step 0.5), one `checks-evidence.py` wait, and the new `checks-failed`
 line at that head (filed per Handoffs in a drive pass, as for a final class).
