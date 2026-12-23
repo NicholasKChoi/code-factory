@@ -687,6 +687,19 @@ class OldStateFileTest(OldScriptCase):
         self.assertEqual(self.run_new(ALICE, "yield-requested", link).returncode, 0)
 
 
+class BadLeaseTest(OldScriptCase):
+    def test_a_non_integer_lease_gives_each_subcommand_the_old_exit_code_and_stdout(self):
+        calls = (("acquire", self.s.project, "build"), ("phase", self.s.project, "x"), ("release", self.s.project),
+                 ("status", self.s.project), ("renew", "alice"), ("end", "alice"))
+        for args in calls:
+            with self.subTest(args[0]):
+                old = self.run_old({**ALICE, "CODE_FACTORY_LOCK_LEASE": "soon"}, *args)
+                new = self.lock(ALICE, *args, CODE_FACTORY_LOCK_LEASE="soon")
+                self.assertNotEqual(old.returncode, 0, "the old script no longer rejects the lease")
+                self.assertEqual((new.returncode, new.stdout), (old.returncode, old.stdout))
+                self.assertIn("CODE_FACTORY_LOCK_LEASE", new.stderr)
+
+
 CODE_REPO_STUB = """import json, os, sys
 with open(os.environ["CODE_REPO_ARGV"], "a") as f:
     f.write(json.dumps(sys.argv[1:]) + "\\n")
