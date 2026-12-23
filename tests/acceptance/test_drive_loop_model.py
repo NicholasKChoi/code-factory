@@ -21,7 +21,15 @@ from fixture import PLUGIN_ROOT, TIMEOUT, Scratch
 from modelcheck import ModelCase, load_model
 
 LIVE_LOOP = os.path.join(PLUGIN_ROOT, "scripts", "drive-loop.sh")
-LIVE_LOCK = os.path.join(PLUGIN_ROOT, "scripts", "lock.sh")
+
+
+def resolved(name):
+    """The file name of a resolved script in the form the plugin holds: its .py when there is one, else its .sh."""
+    return name + ".py" if os.path.isfile(os.path.join(PLUGIN_ROOT, "scripts", name + ".py")) else name + ".sh"
+
+
+LOCK, GUARD, NEXT = resolved("lock"), resolved("agent-cap-guard"), resolved("next")
+LIVE_LOCK = os.path.join(PLUGIN_ROOT, "scripts", LOCK)
 CHANGED = {"changed": True}
 UNCHANGED = {}
 FAILED = {"failed": True}
@@ -38,11 +46,18 @@ GH_SHIM = """#!/usr/bin/env bash
 echo "gh $*" >> "$GH_CALLS"
 exit 99
 """
-# The wrapper a state puts in place of lock.sh: it runs the real lock, and after an acquire removes TARGET.
-LOCK_WRAPPER = """#!/usr/bin/env bash
-bash %s "$@"
+# The wrapper a state puts in place of the lock script, in its form: it runs the real lock, and after an
+# acquire removes TARGET.
+LOCK_WRAPPER = """#!/usr/bin/env python3
+import os, subprocess, sys
+rc = subprocess.call([sys.executable, %r, *sys.argv[1:]])
+if sys.argv[1:2] == ["acquire"] and os.path.exists(%r):
+    os.remove(%r)
+sys.exit(rc)
+""" if LOCK.endswith(".py") else """#!/usr/bin/env bash
+bash %r "$@"
 rc=$?
-[[ ${1:-} == acquire ]] && rm -f %s
+[[ ${1:-} == acquire ]] && rm -f %r
 exit $rc
 """
 # The log lines the end states read. A line that names another script accepts the .sh and .py spelling.
@@ -255,7 +270,7 @@ class World:
         """The kind of manager holding the lock, None when it is free or its lease (default or `lease`
         seconds) has lapsed."""
         env = {**self.s.env, **({"CODE_FACTORY_LOCK_LEASE": lease} if lease else {})}
-        done = subprocess.run(["bash", LIVE_LOCK, "status", self.s.project], env=env, capture_output=True,
+        done = subprocess.run([sys.executable if LOCK.endswith(".py") else "bash", LIVE_LOCK, "status", self.s.project], env=env, capture_output=True,
                               text=True, timeout=TIMEOUT)
         return json.loads(done.stdout)["kind"] if done.stdout.strip() else None
 
@@ -424,7 +439,8 @@ def request_file(w, text):
 
 def removes_after_acquire(w, target):
     w.update(removed=target)
-    w.edit_install(write={"lock.sh": LOCK_WRAPPER % (LIVE_LOCK, w.script(target))})
+    t = w.script(target)
+    w.edit_install(write={LOCK: LOCK_WRAPPER % ((LIVE_LOCK, t, t) if LOCK.endswith(".py") else (LIVE_LOCK, t))})
 
 
 def pass_driver(w, driver_steps, steps):
@@ -482,14 +498,14 @@ START = {
     "yield-after-pass": lambda w, c: program(w, "yield-after-pass", [{**CHANGED, "yield_age": 0}, UNCHANGED]),
     "yield-write-fails": lambda w, c: (yield_file(w), program(w, "yield-write-fails", [CHANGED],
                                                               env={"FAIL_REQUEST": "1"})),
-    "between-guard": lambda w, c: (removes_after_acquire(w, "agent-cap-guard.sh"),
+    "between-guard": lambda w, c: (removes_after_acquire(w, GUARD),
                                    program(w, "between-guard", [CHANGED])),
-    "between-lock": lambda w, c: (removes_after_acquire(w, "lock.sh"), program(w, "between-lock", [CHANGED])),
+    "between-lock": lambda w, c: (removes_after_acquire(w, LOCK), program(w, "between-lock", [CHANGED])),
     "between-plugin-py": lambda w, c: (removes_after_acquire(w, "plugin.py"),
                                        program(w, "between-plugin-py", [CHANGED])),
 }
-for _name, _target in (("guard", "agent-cap-guard.sh"), ("lock", "lock.sh"), ("plugin-py", "plugin.py"),
-                       ("next", "next.sh"), ("self", "drive-loop.sh")):
+for _name, _target in (("guard", GUARD), ("lock", LOCK), ("plugin-py", "plugin.py"),
+                       ("next", NEXT), ("self", "drive-loop.sh")):
     START["pass1-" + _name] = (lambda target, name: lambda w, c: program(
         w, name, [{**CHANGED, "remove": [w.script(target)]}, CHANGED, UNCHANGED], removed=target))(_target, "pass1-" + _name)
 START.update({
@@ -613,7 +629,7 @@ class Methods:
             open(state_file(w.s, "rerun"), "w").close()
 
     def hold_manager(self, env):
-        done = self.s.run("scripts/lock.sh", "acquire", self.s.project, "retro", env=env)
+        done = self.s.run("scripts/" + LOCK, "acquire", self.s.project, "retro", env=env)
         self.assertEqual(done.stdout, "ACQUIRED\n", done.stderr)
 
     def is_contention(self, flock, manager, request, rerun):
@@ -681,7 +697,7 @@ class Methods:
         return self.start_input(["--from-answer", "--lean"])
 
     def input_start_damaged(self):
-        self.world().edit_install(remove=["code-repo.sh"])
+        self.world().edit_install(remove=[resolved("code-repo")])
         return self.start_input()
 
     def input_unknown_option(self):
@@ -883,10 +899,10 @@ class PluginCopyTest(unittest.TestCase):
         old = Scratch.old_scripts(model.origin_commit)
         live_before, old_before = tree_hash(os.path.join(PLUGIN_ROOT, "scripts")), tree_hash(old)
         first, second = self.run_state("pass1-next"), self.run_state("between-guard")
-        self.assertFalse(os.path.exists(first.script("next.sh")), "the first run removed its copy's next")
-        self.assertTrue(os.path.exists(second.script("next.sh")), "the second run's copy is its own")
-        self.assertFalse(os.path.exists(second.script("agent-cap-guard.sh")))
-        self.assertTrue(os.path.exists(first.script("agent-cap-guard.sh")))
+        self.assertFalse(os.path.exists(first.script(NEXT)), "the first run removed its copy's next")
+        self.assertTrue(os.path.exists(second.script(NEXT)), "the second run's copy is its own")
+        self.assertFalse(os.path.exists(second.script(GUARD)))
+        self.assertTrue(os.path.exists(first.script(GUARD)))
         self.assertEqual(tree_hash(os.path.join(PLUGIN_ROOT, "scripts")), live_before)
         self.assertEqual(tree_hash(old), old_before)
 
