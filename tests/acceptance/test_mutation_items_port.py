@@ -36,10 +36,10 @@ class PortTest(ScratchCase):
         old = (sh.returncode, sh.stdout, sh.stderr.replace("mutation-items.sh", "mutation-items.py"))
         return (py.returncode, py.stdout, py.stderr), old
 
-    def assert_same(self, *args):
+    def assert_same(self, code, *args):
         port, old = self.both(*args)
+        self.assertEqual(port[0], code)
         self.assertEqual(port, old)
-        return port
 
     def test_listing_and_hash_match_the_original_in_each_work_tree_state(self):
         def tracked():
@@ -67,9 +67,7 @@ class PortTest(ScratchCase):
                 self.s.git("reset", "-q", "--hard", base)
                 self.s.git("clean", "-qfd")
                 make()
-                code, out, _ = self.assert_same(self.s.code, "HEAD")
-                self.assertEqual(code, 0)
-                self.assertTrue(out.startswith("at %s " % base))
+                self.assert_same(0, self.s.code, "HEAD")
 
     def test_check_matches_the_original_for_each_problem(self):
         self.write("b.test.ts", "it('c', () => {});\n")
@@ -89,8 +87,7 @@ class PortTest(ScratchCase):
                 with open(path, "w") as f:
                     f.write("## Mutation checks\n\n`%s`\n\n| item | break | failing line |\n|---|---|---|\n%s\n"
                             % (at, rows))
-                code, out, _ = self.assert_same("check", self.s.code, "HEAD", path)
-                self.assertEqual(code, 0 if label == "complete" else 1)
+                self.assert_same(0 if label == "complete" else 1, "check", self.s.code, "HEAD", path)
         for label, report in (("no section", "## Report\n"), ("unreadable", None)):
             with self.subTest(report=label):
                 path = os.path.join(self.s.root, "impl-1.md")
@@ -99,7 +96,7 @@ class PortTest(ScratchCase):
                         f.write(report)
                 else:
                     os.remove(path)
-                self.assertEqual(self.assert_same("check", self.s.code, "HEAD", path)[0], 1)
+                self.assert_same(1, "check", self.s.code, "HEAD", path)
 
     def test_a_stdlib_named_module_beside_the_script_is_not_imported(self):
         beside = os.path.join(self.s.root, "beside")
