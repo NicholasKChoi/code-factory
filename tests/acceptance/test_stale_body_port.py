@@ -1,4 +1,5 @@
 """scripts/stale-body.py as the plugin ships it: resolved by script_cmd, and runnable by its shebang."""
+import importlib.util
 import os
 import subprocess
 import sys
@@ -11,9 +12,9 @@ SCRIPTS = os.path.join(PLUGIN_ROOT, "scripts")
 
 class ShippedScriptTest(unittest.TestCase):
     def test_script_cmd_resolves_stale_body_to_the_python_script(self):
-        sys.path.insert(0, SCRIPTS)
-        self.addCleanup(sys.path.remove, SCRIPTS)
-        import plugin
+        spec = importlib.util.spec_from_file_location("plugin", os.path.join(SCRIPTS, "plugin.py"))
+        plugin = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(plugin)
         cmd = plugin.script_cmd("stale-body", "open", "/p")
         self.assertEqual(cmd, [sys.executable, os.path.join(SCRIPTS, "stale-body.py"), "open", "/p"])
         self.assertFalse(os.path.exists(os.path.join(SCRIPTS, "stale-body.sh")))
