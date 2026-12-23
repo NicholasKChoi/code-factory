@@ -59,3 +59,4 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-314 | stale-body check rejects a repo argument with no slash | none | none | | low | ENG-278,ENG-279 | | | | spec_ready | | | tickets/ENG-314-stale-body-repo-no-slash.md |
 | ENG-316 | simplify rebases only a member's dependency, not every upper member | none | none | | standard | ENG-279,ENG-281,ENG-283,ENG-284 | | | | spec_ready | | | tickets/ENG-316-simplify-rebases-independent-members.md |
 | ENG-317 | upgrade-plan fails closed on non-object lock line and unreadable migration | none | none | | low | ENG-281,ENG-283,ENG-284,ENG-285,ENG-287,ENG-288,ENG-290,ENG-292,ENG-295,ENG-302,ENG-304,ENG-305,ENG-308,ENG-309,ENG-310 | | | | spec_ready | | | tickets/ENG-317-upgrade-plan-fail-closed-on-unreadable-input.md |
+| ENG-318 | Refresh milestone PRs that fall behind base | none | none | | standard | ENG-316 | | | | spec_ready | | | tickets/ENG-318-refresh-milestone-prs-behind-base.md |
