@@ -200,6 +200,8 @@ class BodyTest(PrCase):
         self.assertEqual((done.returncode, done.stdout.strip()), (3, f"body #57 failed: boom; saved {path}"))
         with open(record) as f:
             self.assertEqual([json.loads(line) for line in f], [[self.s.project, "report", "pr-57", "stale-body"]])
+        with open(path) as f:
+            self.assertEqual(f.read(), f"<!-- stale-body head: {SHA} -->\n## Summary\nhello\n")
 
     def test_an_unsaved_body_names_next_py_and_its_exit(self):
         self.gh(code=1)

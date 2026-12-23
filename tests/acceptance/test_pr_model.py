@@ -13,12 +13,13 @@ import shlex
 import stat
 import unittest
 
-from fixture import PLUGIN_ROOT
-from modelcheck import ModelCase
+from fixture import PLUGIN_ROOT, Scratch
+from modelcheck import ModelCase, load_model
 from test_pr import gh_call_problem
 from test_merge_message import GRAPH_HEADER, REPO
 
 SCRIPTS = os.path.join(PLUGIN_ROOT, "scripts")
+MODEL = os.path.join(PLUGIN_ROOT, "tests", "acceptance", "models", "pr.json")
 SHA = "c" * 40
 MARKER = "code-factory:stack"
 FOOTER = f"<!-- {MARKER} -->\n---\nStack: #1, #2\n"
@@ -398,6 +399,22 @@ class PrModel(ModelCase):
 
     def input_body_no_project(self):
         return ["body", REPO, os.path.join(self.s.root, "no-project"), "57", self.body_file, SHA], {}
+
+
+class ModelFileTest(unittest.TestCase):
+    def input_argv(self):
+        case = PrModel()
+        case.s = Scratch()
+        self.addCleanup(case.s.cleanup)
+        case.world()
+        return {name: getattr(case, "input_" + name.replace("-", "_"))()[0]
+                for name in load_model(MODEL).inputs}
+
+    def test_inputs_cover_every_subcommand_and_a_usage_error(self):
+        argv = self.input_argv()
+        subcommands = {a[0] for a in argv.values() if a}
+        self.assertTrue({"title", "create", "body", "footer", "base"} <= subcommands, subcommands)
+        self.assertIn([], argv.values())
 
 
 class ModelOriginTest(unittest.TestCase):
