@@ -9,7 +9,7 @@
 - **Unverified assumptions**: Python `fcntl.flock` and the `flock` command both call flock(2) on the open file, so an exclusive hold by either blocks the other (tests hold the mutex through the archived `lock.sh` and through a direct flock, which exercises this for real); the `sha1` of the realpath that `hashlib` gives equals the `sha1sum` of the same string, so lock and yield file names match those the old script and `drive-loop.sh`/`bot/intake.py` use (a test compares the names against the archived script's); `git archive` history at the model's `origin.commit` is available in CI (`fetch-depth: 0`, ENG-264)
 - **LOC estimate**: 300 (`scripts/lock.py`: the wait loop, yield file, lane handling, and the Python heredoc as the module body; shell callers' call lines and message text about 10; docs and comments about 20; models, tests, and the `lock.sh` deletion excluded)
 - **Depends on**: ENG-264, ENG-266, ENG-268, ENG-269
-- **On merge**: REPO.md criticalPaths: replace the `scripts/lock.sh` entry with `scripts/lock.py` (same why)
+- **On merge**: REPO.md criticalPaths: replace the `scripts/lock.sh` entry with `scripts/lock.py` (same why); CONTEXT.md Key surfaces: name `scripts/lock.py` as the manager lock-file writer (the line reading "Manager lock files written by `scripts/lock.sh`" becomes untrue)
 - **Source**: M7.1, M7.2, M7.6; `design/M7.md` Behavior rules ("port of `<name>`", "running drive loop at a port merge") and Contracts ("Script names in other scripts' output"); `plans/M7.md` row Y and Design question 12
 
 ## Context
@@ -103,3 +103,9 @@ none
 - Underspecified: `test_allow.py` and `test_allow_coverage.py` sample `lock.sh` rules that `allow.py` emits only while the `.sh` exists, so they cannot stay unchanged after the deletion.
 - Changed: Scope item 3 lets both sample sites switch to `lock.py`; criterion 86's left-alone list drops them.
 - Branch work stands; only those two test sites remain to edit.
+
+## Re-spec 3 - 2026-12-22
+
+- Underspecified: CONTEXT.md Key surfaces names `scripts/lock.sh` as the manager lock-file writer, untrue after the deletion, and no field covered it.
+- Changed: On merge gains a `;`-separated CONTEXT.md Key surfaces item naming `scripts/lock.py`.
+- Branch work stands; nothing else changes.
