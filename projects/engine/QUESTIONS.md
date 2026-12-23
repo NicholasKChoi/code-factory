@@ -75,6 +75,7 @@ kind: handoff
 blocks: none
 options: A) Done | B) Not now
 thread: 1585390872357502991
+answered: 2026-12-23T22:40Z discord
 
 PRs #385 and #387 (M7) are not auto-merged: CI acceptance shard fails at their current heads (#385 shard 1 at 0e46851c, #387 shard 4 at f27bb3e).
 - Retried this pass; same result, so the retry will keep firing until the head moves or CI goes green.
@@ -82,3 +83,4 @@ PRs #385 and #387 (M7) are not auto-merged: CI acceptance shard fails at their c
 Without it: those PRs stay open; other work proceeds. #369 was rebased (pushed 85169916) and will be retried next pass.
 
 ### Answer
+Can you try to rca the failures
