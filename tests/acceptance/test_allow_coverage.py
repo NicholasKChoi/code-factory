@@ -202,8 +202,8 @@ class AllowCoverageTest(ScratchCase):
         self.assertEqual(len(problems(calls, self.rules(), EXEMPT)), 1)
 
     def test_prefix_in_front_of_an_allowed_script_is_a_problem(self):
-        for text in ("timeout 60 bash ${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh status",
-                     "FOO=1 bash ${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh status"):
+        for text in ("timeout 60 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/lock.py status",
+                     "FOO=1 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/lock.py status"):
             with self.subTest(text):
                 self.assertEqual(len(problems(collect_calls(text), self.rules(), EXEMPT)), 1)
 
@@ -236,10 +236,10 @@ class AllowCoverageTest(ScratchCase):
         self.assertEqual(stale_entries(EXEMPT, self.rules(), prompt_calls()), [])
 
     def test_allowed_or_uncalled_exempt_entry_is_stale(self):
-        calls = collect_calls("bash ${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh x\n"
+        calls = collect_calls("python3 ${CLAUDE_PLUGIN_ROOT}/scripts/lock.py x\n"
                               "bash ${CLAUDE_PLUGIN_ROOT}/scripts/other.sh x")
-        exempt = {"lock.sh": "r", "gone.sh": "r", "other.sh": "r"}
-        self.assertEqual(stale_entries(exempt, self.rules(), calls), ["gone.sh", "lock.sh"])
+        exempt = {"lock.py": "r", "gone.sh": "r", "other.sh": "r"}
+        self.assertEqual(stale_entries(exempt, self.rules(), calls), ["gone.sh", "lock.py"])
 
     def test_every_prompt_call_is_allowed_or_exempt(self):
         calls = prompt_calls()
