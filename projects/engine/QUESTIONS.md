@@ -68,7 +68,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q239
+next: Q240
 
 ## Q235: Rebase stale M7 PRs #362 #369 #371 #372-#376 onto main
 kind: handoff
@@ -83,5 +83,17 @@ Seven open M7 PRs are stale against main and cannot merge or pass CI. The factor
 - #372-#376 (ENG-278, 280, 285, 292, 305): just opened; #372 acceptance 5 fails because its branch lacks the merge-message.py port on main. Expect the same on the rest; #372/#373 also conflict with each other.
 What proceeds without it: gates on other tickets (rework, spec) continue.
 Run in a terminal in the code repo: /code-factory:manage engine babysit <PR> for each, or merge origin/main into each branch and push.
+
+### Answer
+
+## Q239: Restart the question bot service (ENG-305 merged)
+kind: handoff
+options: A) Done | B) Not now
+recommendation: A: loads the merged question-bot.py
+thread: 1585145011379642370
+
+The question bot is running pre-ENG-305 code (merged this pass); a restart loads question-bot.py.
+- Run in a normal shell: systemctl --user restart code-factory-bot.service
+- Nothing else waits on it; drives and gates proceed without it.
 
 ### Answer
