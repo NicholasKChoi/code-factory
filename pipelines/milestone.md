@@ -176,7 +176,7 @@ alike (template rules); the rest queue (board.py) and their tickets wait for the
 
 The tickets go through the shared gates (manage.md `run`, Gate order, Batch gate). When a merge marks
 the last exit criterion `done`, the milestone closes: `next` picks `retro` (`retro.md`), which a
-drive leaves to the owner. Once `retro-gather.sh trigger` no longer prints `retro: yes` (the retro's
+drive leaves to the owner. Once `retro-gather.py trigger` no longer prints `retro: yes` (the retro's
 `record` moved `retro.sha` past every integration of the milestone), `next` starts the next milestone
 at stage 0 when `BACKLOG.md` holds a `(milestone)` item (manage.md Mode: `next`, Next milestone); stage 0 writes its
 section.
@@ -191,7 +191,7 @@ It needs the owner at the terminal: under `claude -p` or `CODE_FACTORY_DRIVE_PAS
 1. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/design-ahead.py" start $PROJECT_DIR [<id>]` names the
    milestone and its step (its header is the contract). `refused:` (exit 3): tell the owner the
    reason and stop; any other non-zero exit: report its error and stop.
-2. Take the design-lane lock: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" acquire --lane design
+2. Take the design-lane lock: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lock.py" acquire --lane design
    $PROJECT_DIR "design-ahead <id>"`, with no `--wait`. It never waits on the manager lock and the
    manager never waits on it. `HELD`: another design-ahead session runs; stop as Manager lock says.
    Record phases and release the same way, each with `--lane design` after the subcommand; release

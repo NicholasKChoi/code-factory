@@ -1,68 +1,89 @@
-#!/usr/bin/env bash
-# The manager's stale PR body bookkeeping (manage.md, Batch gate, Stale PR body): the saved-body
-# files tech-lead's pr.sh writes, and the `needs-you:` / `resolved:` lines in the project's run logs.
-# Usage: stale-body.sh check <host/owner/repo> <project-dir> <log> [<pr>...]
-#        stale-body.sh sweep <project-dir> <log>
-#        stale-body.sh resolve <project-dir> <log> <pr> <rewritten|superseded|replaced>
-#        stale-body.sh unsaved <project-dir> <log> <pr> <next.py exit>
-#        stale-body.sh open <project-dir> [<pr>]
-#   <log>   the current run log; every line this script logs is appended there as `HH:MM <line>`
-#           and also printed. Run logs are <project-dir>/reports/run-*.md, read in name order.
-#   <file>  in a line is the path relative to <project-dir>: reports/pr-<n>-stale-body-<k>.md
-#
-# Items. A file reports/pr-<n>-stale-body-<k>.md is an open item while it exists. A line
-#   `needs-you: PR #<n> body retry failed for <file>: ...`, `needs-you: PR #<n> head moved after
-#   <file> ...`, or `needs-you: PR #<n> body rewrite unsaved ...` (file key `unsaved`) is open until a
-#   later `resolved: PR #<n> <file|unsaved> (...)` line (further down the same log, or in a later
-#   log). A needs-you line is logged only when no open line of the same kind exists for that PR and
-#   file. Closing a file deletes it and logs `resolved: PR #<n> <file> (<reason>)`.
-#
-# check: for each <pr> (default: every PR with a file or an open unsaved line), reads
-#   `gh pr view <pr> --json state,headRefOid`.
-#   merged or closed: closes each file and an open unsaved line (`merged` or `closed`); no PATCH.
-#   open: of several files keeps the highest <k> and closes the rest (`superseded`). When the kept
-#     file's first line is `<!-- stale-body head: <SHA> -->` and SHA equals the head, PATCHes the
-#     body from the file once: success closes it (`retried`); failure logs `needs-you: PR #<n> body
-#     retry failed for <file>: <command>`. Otherwise sends no PATCH and logs `needs-you: PR #<n> head
-#     moved after <file> was written; replace the PR body by hand with one written for the current
-#     head, then delete <file>`.
-#   a failed read logs `issue: PR #<n> state read failed: <detail>` and changes nothing.
-#   Then runs sweep, and prints `open #<n> stale-body` for each checked PR that still has a file and
-#   `open #<n> unsaved` for each with an open unsaved line.
-# sweep: logs `resolved: PR #<n> <file> (deleted by owner)` for each open retry-failed or head-moved
-#   line whose file no longer exists. Reads no PR, sends no PATCH, deletes no file.
-# resolve: after a tech-lead report on <pr>. rewritten: closes every file and an open unsaved line
-#   (`rewritten`). superseded (a new file was saved): closes every file but the highest <k>, and an
-#   open unsaved line (`superseded`). replaced (the owner replaced the body): closes an open unsaved
-#   line (`replaced by owner`).
-# unsaved: logs `needs-you: PR #<n> body rewrite unsaved (next.py exit <code>): replace the PR body
-#   by hand with one written for the current head, then tell the manager`.
-# open: prints every open needs-you line (without its time prefix), for <pr> or every PR. Logs nothing.
-# Exit 0: done, and for check no checked PR has an open item. 3: check left an open item. 2: usage
-#   error, with a stderr message and no gh call or change.
-set -uo pipefail
+#!/usr/bin/env python3
+"""The manager's stale PR body bookkeeping (manage.md, Batch gate, Stale PR body): the saved-body
+files tech-lead's pr.sh writes, and the `needs-you:` / `resolved:` lines in the project's run logs.
+Usage: stale-body.py check <host/owner/repo> <project-dir> <log> [<pr>...]
+       stale-body.py sweep <project-dir> <log>
+       stale-body.py resolve <project-dir> <log> <pr> <rewritten|superseded|replaced>
+       stale-body.py unsaved <project-dir> <log> <pr> <next.py exit>
+       stale-body.py open <project-dir> [<pr>]
+  <log>   the current run log; every line this script logs is appended there as `HH:MM <line>`
+          and also printed. Run logs are <project-dir>/reports/run-*.md, read in name order.
+  <file>  in a line is the path relative to <project-dir>: reports/pr-<n>-stale-body-<k>.md
 
-usage() {
-  [[ -n ${1-} ]] && echo "stale-body.sh: $1" >&2
-  sed -n 's/^# Usage: /usage: /p; s/^#        stale/       stale/p' "${BASH_SOURCE[0]}" >&2
-  exit 2
-}
+Items. A file reports/pr-<n>-stale-body-<k>.md is an open item while it exists. A line
+  `needs-you: PR #<n> body retry failed for <file>: ...`, `needs-you: PR #<n> head moved after
+  <file> ...`, or `needs-you: PR #<n> body rewrite unsaved ...` (file key `unsaved`) is open until a
+  later `resolved: PR #<n> <file|unsaved> (...)` line (further down the same log, or in a later
+  log). A needs-you line is logged only when no open line of the same kind exists for that PR and
+  file. Closing a file deletes it and logs `resolved: PR #<n> <file> (<reason>)`.
 
-num() { [[ $1 =~ ^[1-9][0-9]*$ ]] || usage "pr is not a number: $1"; }
-case ${1-}:$# in
-  check:[4-9] | check:[1-9][0-9]) project=$3 log=$4; for p in "${@:5}"; do num "$p"; done ;;
-  sweep:3) project=$2 log=$3 ;;
-  resolve:5) project=$2 log=$3; num "$4"
-    [[ $5 =~ ^(rewritten|superseded|replaced)$ ]] || usage "bad reason: $5" ;;
-  unsaved:5) project=$2 log=$3; num "$4"; [[ $5 =~ ^[0-9]+$ ]] || usage "bad exit: $5" ;;
-  open:2 | open:3) project=$2; [[ -z ${3-} ]] || num "$3" ;;
-  *) usage ;;
-esac
-[[ -d $project ]] || usage "no project dir: $project"
-[[ ${1} == open ]] || [[ -n ${log-} ]] || usage "no log path"
-
-exec python3 - "$@" <<'PY'
+check: for each <pr> (default: every PR with a file or an open unsaved line), reads
+  `gh pr view <pr> --json state,headRefOid`.
+  merged or closed: closes each file and an open unsaved line (`merged` or `closed`); no PATCH.
+  open: of several files keeps the highest <k> and closes the rest (`superseded`). When the kept
+    file's first line is `<!-- stale-body head: <SHA> -->` and SHA equals the head, PATCHes the
+    body from the file once: success closes it (`retried`); failure logs `needs-you: PR #<n> body
+    retry failed for <file>: <command>`. Otherwise sends no PATCH and logs `needs-you: PR #<n> head
+    moved after <file> was written; replace the PR body by hand with one written for the current
+    head, then delete <file>`.
+  a failed read logs `issue: PR #<n> state read failed: <detail>` and changes nothing.
+  Then runs sweep, and prints `open #<n> stale-body` for each checked PR that still has a file and
+  `open #<n> unsaved` for each with an open unsaved line.
+sweep: logs `resolved: PR #<n> <file> (deleted by owner)` for each open retry-failed or head-moved
+  line whose file no longer exists. Reads no PR, sends no PATCH, deletes no file.
+resolve: after a tech-lead report on <pr>. rewritten: closes every file and an open unsaved line
+  (`rewritten`). superseded (a new file was saved): closes every file but the highest <k>, and an
+  open unsaved line (`superseded`). replaced (the owner replaced the body): closes an open unsaved
+  line (`replaced by owner`).
+unsaved: logs `needs-you: PR #<n> body rewrite unsaved (next.py exit <code>): replace the PR body
+  by hand with one written for the current head, then tell the manager`.
+open: prints every open needs-you line (without its time prefix), for <pr> or every PR. Logs nothing.
+Exit 0: done, and for check no checked PR has an open item. 3: check left an open item. 2: usage
+  error, with a stderr message and no gh call or change.
+"""
 import glob, os, re, subprocess, sys, time
+
+USAGE = [line.replace("Usage:", "usage:", 1) for line in __doc__.splitlines()
+         if line.startswith(("Usage: ", "       stale-body.py "))]
+
+
+def usage(message=""):
+    if message:
+        print("stale-body.py: " + message, file=sys.stderr)
+    print("\n".join(USAGE), file=sys.stderr)
+    sys.exit(2)
+
+
+def num(value):
+    if not re.fullmatch(r"[1-9][0-9]*", value):
+        usage("pr is not a number: " + value)
+
+
+argv = sys.argv[1:]
+cmd, n = (argv[0] if argv else ""), len(argv)
+if cmd == "check" and 4 <= n <= 99:
+    for p in argv[4:]:
+        num(p)
+elif cmd == "sweep" and n == 3:
+    pass
+elif cmd == "resolve" and n == 5:
+    num(argv[3])
+    if argv[4] not in ("rewritten", "superseded", "replaced"):
+        usage("bad reason: " + argv[4])
+elif cmd == "unsaved" and n == 5:
+    num(argv[3])
+    if not re.fullmatch(r"[0-9]+", argv[4]):
+        usage("bad exit: " + argv[4])
+elif cmd == "open" and n in (2, 3):
+    if n == 3:
+        num(argv[2])
+else:
+    usage()
+first = 2 if cmd == "check" else 1
+if not os.path.isdir(argv[first]):
+    usage("no project dir: " + argv[first])
+if cmd != "open" and not argv[first + 1]:
+    usage("no log path")
 
 cmd, args = sys.argv[1], sys.argv[2:]
 if cmd == "check":
@@ -215,4 +236,3 @@ for pr in prs:
     if any(k[0] == pr and k[2] == "unsaved" for k in opened):
         print("open #%s unsaved" % pr); left = 1
 sys.exit(3 if left else 0)
-PY

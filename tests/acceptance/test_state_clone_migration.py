@@ -46,9 +46,9 @@ class FakePlugin:
         with open(self.log) as f:
             return f.read().splitlines()
 
-    def run(self, *args):
+    def run(self, *args, env=None):
         return subprocess.run(["bash", self.migration, *args], cwd=self.root, capture_output=True,
-                              text=True, timeout=TIMEOUT)
+                              text=True, timeout=TIMEOUT, env=env)
 
 
 class StateCloneResolverTest(unittest.TestCase):

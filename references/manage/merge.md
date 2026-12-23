@@ -13,9 +13,9 @@ keeps a run log (Run log: `runlog.py open` at its start), runs `checkout.sh clea
 base-behind caller creates task checkouts, and never stops for a question (Question board). It is
 the session's mode until the session ends: the `then:` mode of step 4 runs inside it, in the same run
 log and under the same lock (the acquire only updates the lock's mode name), and the session ends
-once, in the Final summary order (closing board check, `stale-body.sh sweep`, the message from the
+once, in the Final summary order (closing board check, `stale-body.py sweep`, the message from the
 run log, `ended <HH:MM> <terminal condition>` with the condition the `then:` mode or the `wait` or
-`drained` end gives, the state commit and push when `pushState` is true, `lock.sh release`, the
+`drained` end gives, the state commit and push when `pushState` is true, `lock.py release`, the
 message). That order replaces the `then:` mode's own close; for `milestone <id>`, whose own close is
 the closing board check and the release, the Final summary order already holds both. Inside a drive
 pass, the drive's run log and lock hold: Mode `merge` opens no log, runs no `checkout.sh clean` (the
@@ -44,8 +44,8 @@ PR below, an `awaiting_merge` PR that stays `DIRTY`) logs no new line (repeat ru
 picked again at every pass start while it stands. When `then:` is `wait` or `drained`, that is one
 unchanged session per loop start, and the loop ends after it (`forced: no`, Fresh-session loop);
 when `then:` names other work, the pass goes on to it, and the retry adds one Auto-merge
-consideration per such PR per pass (up to the `checks-evidence.sh` bound for `checks-pending`). A
+consideration per such PR per pass (up to the `checks-evidence.py` bound for `checks-pending`). A
 final-class or `checks-failed` decline converges: its retry at a new head logs a line carrying that
 head, and the PR stops firing. For a genuinely red PR, each base move costs one update-branch push
-(`merge.py refresh`, `run` step 0.5), one `checks-evidence.sh` wait, and the new `checks-failed`
+(`merge.py refresh`, `run` step 0.5), one `checks-evidence.py` wait, and the new `checks-failed`
 line at that head (filed per Handoffs in a drive pass, as for a final class).

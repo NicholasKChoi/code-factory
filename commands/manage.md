@@ -104,8 +104,8 @@ auto-upgrade below first; otherwise, or when it leaves migrations pending, follo
 
 **Auto-upgrade**:
 
-1. Take the manager lock now (`lock.sh acquire`, Manager lock), under the mode's own name (`run`, `drive`, `babysit`, `merge`, `milestone <id>` with its id, `debug`, `retro`, `discover`; `next` under `next`), instead of later in the mode. `HELD` stops the pass as Manager lock says, with no migration run.
-2. Plan: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/upgrade-plan.sh" "$FACTORY_DIR" "$PROJECT_DIR"`. Its
+1. Take the manager lock now (`lock.py acquire`, Manager lock), under the mode's own name (`run`, `drive`, `babysit`, `merge`, `milestone <id>` with its id, `debug`, `retro`, `discover`; `next` under `next`), instead of later in the mode. `HELD` stops the pass as Manager lock says, with no migration run.
+2. Plan: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/upgrade-plan.py" "$FACTORY_DIR" "$PROJECT_DIR"`. Its
    header is the contract (what may run unattended, the repo guard, the exits); act only on its exit
    code and lines:
    - Exit 0: its lines are the plan.
@@ -131,13 +131,13 @@ auto-upgrade below first; otherwise, or when it leaves migrations pending, follo
 `state-version.py` last reported pending. With a `required` migration left, do nothing else: tell the
 user to run `/code-factory:upgrade` and stop (under `claude -p`, file it as a handoff item when
 `questionBoard` is true (Mode: `drive`, Handoffs), then end with `blocked: state upgrade required`). A
-pass that holds the lock runs `lock.sh release` before it ends, since `upgrade.md` step 1
+pass that holds the lock runs `lock.py release` before it ends, since `upgrade.md` step 1
 refuses under a live lock on this repo. With
 only `optional` ones left, go on, and put "run `/code-factory:upgrade`" under Needs you in the final
 summary. The item names what stopped the auto-upgrade: the migration left (for an exit 3, with each
 printed `normal-shell:` command), a denied migration's file (to run with `/code-factory:upgrade`
 from a normal shell), the repo guard's holders (project, mode,
-phase), or the script's error message. A denied `upgrade-plan.sh` or `state-version.py` call, Load
+phase), or the script's error message. A denied `upgrade-plan.py` or `state-version.py` call, Load
 state's first one included, follows Plugin script calls, Denied call.
 
 ### New project
@@ -156,10 +156,10 @@ Only one manager runs per project. Every mode except `status` takes the lock bef
 writes anything else (at Load state when an auto-upgrade runs):
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" acquire $PROJECT_DIR <mode> --wait
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lock.py" acquire $PROJECT_DIR <mode> --wait
 ```
 
-`lock.sh`'s header is the contract for its output, `--wait`, and the lease. Run it with `--wait` in
+`lock.py`'s header is the contract for its output, `--wait`, and the lease. Run it with `--wait` in
 the background and act on its output:
 
 - `ACQUIRED`: go on.
@@ -170,13 +170,13 @@ the background and act on its output:
 - `phase` printing `NOT HELD`: with no holder, acquire again; with a holder, stop as for `HELD`.
 
 Record what you are doing with
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" phase $PROJECT_DIR "<phase>"` whenever it changes, in a
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lock.py" phase $PROJECT_DIR "<phase>"` whenever it changes, in a
 short phase (`reconcile`, `spec-gate SGS-012,SGS-013`, `implement SGS-012`, `batch gate SGS-012`,
 `babysit #41`, `waiting on board Q3,Q4`, `summary`); with several gates in flight, name what you are
 waiting on. A `run`, `drive`, `babysit`, or `merge` (outside a drive pass, Mode: `merge`) ends in the
-order Final summary gives, and `bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" release $PROJECT_DIR` is
+order Final summary gives, and `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lock.py" release $PROJECT_DIR` is
 its last command before the message returns. Every other mode that takes the lock does the closing
-board check (Question board) before its final summary, then the same `lock.sh release` call last.
+board check (Question board) before its final summary, then the same `lock.py release` call last.
 
 ### Files
 
@@ -325,9 +325,9 @@ mode in this order, so the state every
 step writes is in the commit:
 
 1. The closing board check (Question board).
-2. `stale-body.sh sweep` (Stale PR body, Batch gate).
+2. `stale-body.py sweep` (Stale PR body, Batch gate).
 3. Build the message from the run log, not from memory, so it covers every pass of the session.
-4. In a drive pass with `questionBoard` true, first make the `retro-gather.sh handoff` call (Mode:
+4. In a drive pass with `questionBoard` true, first make the `retro-gather.py handoff` call (Mode:
    `drive`, Handoffs), then file the handoff items for the message's Needs you list, skipping any
    the closing board check routed or `$B list` shows open. Log `needs-you: Q<n> <question>` for each, then amend the message to name each filed item's
    `Q<n>`. Other modes, and `questionBoard` false, skip this step. A filing that fails is logged as
@@ -335,7 +335,7 @@ step writes is in the commit:
    below, and the item stays under Needs you without a `Q<n>`.
 5. Append `ended <HH:MM> <terminal condition>`, the last line of the log.
 6. Commit the state dir (Commits) and push the state branch when `pushState` is true.
-7. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" release $PROJECT_DIR`.
+7. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lock.py" release $PROJECT_DIR`.
 8. Return the message to the user.
 
 If the commit at step 6 fails, add the failure to the message already built: a Needs you item and a
@@ -347,7 +347,7 @@ Use these sections in the message, in this order, and omit a section that would 
 1. **Headline**: one sentence on where things stand and whether the user is needed.
 2. **Needs you**: numbered, most urgent first. Each item names the PR or task, the decision or action,
    and where to do it. With nothing open, write "Nothing." A stale-body `needs-you:` line is listed
-   only while `stale-body.sh open` prints it, after that sweep. For Auto-merge decline lines
+   only while `stale-body.py open` prints it, after that sweep. For Auto-merge decline lines
    (`not auto-merged:`), with `maxMergeRisk` set, after the session's last reconcile and that sweep,
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge.py" open "$PROJECT_DIR"` gives one item per `open #<n>`
    line (its header decides which are open, with no new `gh` call); with it empty, no call and no
@@ -432,7 +432,7 @@ repeats the check.
 
 **Spec check**: spec-gate runs on `standard` and `high` tickets. A `low` ticket was checked
 against spec-gate's list by its own ticket agent, so it passes when
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.sh" "$PROJECT_DIR"`, then
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.py" "$PROJECT_DIR"`, then
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py" --graph "$PROJECT_DIR/TASK-GRAPH.md" --spec <code repo path> origin/<baseBranch> <ticket file>`
 exits 0: log `spec check <id>: lint clean (<risk>)`. Lint errors go back to the same ticket agent as a
 format fix (Re-spec route), which is not a re-spec round.
@@ -570,17 +570,17 @@ pipeline has any.
    standalone `run`, `merge`). What they ask of the manager:
    - `pick: wait` (or `merge` with `then: wait`): take no lock, say the project waits on the owner
      (naming the items), and stop; in a drive this is the Drained end. A `next` holding its `next`
-     lock for an auto-upgrade runs `lock.sh release` first.
+     lock for an auto-upgrade runs `lock.py release` first.
    - `pick: merge` goes on with Mode `merge`.
 
    When the pick is `continue`, the first match of these decides:
    - No active milestone: take no lock, say so, point the owner at `/code-factory:manage <new slug>` or
      adding a milestone to `MILESTONES.md`, and stop. A `next` that took its `next` lock for an
-     auto-upgrade (Load state) runs `lock.sh release` before it stops.
+     auto-upgrade (Load state) runs `lock.py release` before it stops.
    - **Retro trigger**: call, on its own (Plugin script calls), once per pass:
 
      ```bash
-     bash "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.sh" trigger "$PROJECT_DIR"
+     python3 "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.py" trigger "$PROJECT_DIR"
      ```
 
      It decides both `retro` branches below (its header is the contract). Exit 0 prints one line,
@@ -725,10 +725,10 @@ them, every `line:` and `malformed:` line that
 reads, and `status` routes and retires none), milestone
 coverage, a milestone pipeline in
 progress (`checkpoint.json` `milestone`: its stage and the `Q<n>` it waits on), retire-eligible rows,
-retro due (the line `bash "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.sh" trigger "$PROJECT_DIR"`
+retro due (the line `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.py" trigger "$PROJECT_DIR"`
 prints, a call on its own that writes nothing; on a non-zero exit or a denied call, say the answer is
 unknown and give the script's reason), and each discovery scanner's last run (`discovery.json`) and whether it is due
-(`discovery.sh due`). Milestone coverage: for each criterion of the active milestone, its covering tickets and
+(`discovery.py due`). Milestone coverage: for each criterion of the active milestone, its covering tickets and
 their status; flag criteria with no ticket, and `ops`/`evidence` criteria with no owner action recorded.
 Change nothing.
 

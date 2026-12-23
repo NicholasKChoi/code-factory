@@ -205,7 +205,7 @@ class CallerTest(PluginCopyCase):
              'd = m.Pass(P); d.cfg = {"babysit": True, "host": "github.com", "repo": "o/r"}\n'
              'd.ci_wait("ENG-1", "5")\nresult = d.handoff',
              {"lock": ("", 0), "ci-wait": ("", 5)}, [["github.com/o/r", "5", "--factory", F]],
-             [["ENG-1", "error", "-", "-", "5", "#5: autoMerge.requiredChecks unreadable (ci-wait.sh)"]]),
+             [["ENG-1", "error", "-", "-", "5", "#5: autoMerge.requiredChecks unreadable (ci-wait.py)"]]),
             ("run-pass.py", "batch-risk",
              'rows = {"ENG-1": {"status": "tested", "pr": "", "deps": [], "branch": "br", "risk": "low"}}\n'
              'result = m.Pass(P).fast_path(rows)',
@@ -271,7 +271,7 @@ GATE = ('g = m.G.__new__(m.G); g.project, g.group, g.factory, g.out = P, "M1", F
 
 class PrintedTest(PluginCopyCase):
     """A command a caller prints for the manager starts with the interpreter word of the callee file that
-    exists, never sys.executable."""
+    exists, never sys.executable. A callee whose `.sh` is gone from scripts/ is checked in the `py` form only."""
 
     # caller, callee, snippet that sets result to the printed text, the text before the command
     ROWS = [
@@ -308,6 +308,8 @@ class PrintedTest(PluginCopyCase):
         env.pop("CODE_FACTORY_DRIVE_PASS", None)
         for (n, (caller, callee, snippet, lead)), (form, word) in itertools.product(
                 enumerate(self.ROWS), (("sh", "bash"), ("py", "python3"))):
+            if form == "sh" and not os.path.isfile(os.path.join(PLUGIN_ROOT, "scripts", callee + ".sh")):
+                continue
             with self.subTest(caller=caller, callee=callee, form=form):
                 scripts = self.plugin_with(n, [callee], form)
                 path = os.path.join(scripts, callee + "." + form)
@@ -319,11 +321,11 @@ class PrintedTest(PluginCopyCase):
         open(board, "a").close()
         for n, (form, word) in enumerate((("sh", "bash"), ("py", sys.executable))):
             with self.subTest(form=form):
-                scripts = self.plugin_with(n, ["drive-loop", "question-bot"], form)
-                loop, bot = (os.path.join(scripts, name + "." + form) for name in ("drive-loop", "question-bot"))
+                scripts = self.plugin_with(n, ["drive-loop"], form)
+                loop, bot = os.path.join(scripts, "drive-loop." + form), os.path.join(scripts, "question-bot.py")
                 tail = self.drive(scripts, "control.py", 'result = m.waiting(P, "", "")', self.s.env)
                 self.assertIn("\n" + shlex.join([word, loop, self.s.project]), tail)
-                self.assertIn("\n" + shlex.join([word, bot, "start", board]) + "\n", tail)
+                self.assertIn("\n" + shlex.join([sys.executable, bot, "start", board]) + "\n", tail)
 
 
 if __name__ == "__main__":

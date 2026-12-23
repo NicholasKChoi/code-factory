@@ -288,6 +288,14 @@ class MergeDeclineHeadTest(MergeMessageCase):
             with self.subTest(detail):
                 self.assertEqual(self.lines("risk", detail), ["needs-you: #12 not auto-merged: risk " + detail])
 
+    def test_a_gate_line_with_the_old_stale_body_script_name_is_read_like_the_new_one(self):
+        for script in ("stale-body.sh", "stale-body.py"):
+            with self.subTest(script=script):
+                self.fresh_log(f"09:01 needs-you: #12 not auto-merged: gate {script} check exited 7 head " + PIN)
+                self.assertEqual(self.lines("gate", "stale-body.py check exited 7", PIN), [])
+                self.assertEqual(self.lines("gate", "stale-body.py check exited 7", OTHER),
+                                 ["needs-you: #12 not auto-merged: gate stale-body.py check exited 7 head " + OTHER])
+
     def test_repeat_rule_compares_heads_for_final_classes_and_checks_failed_only(self):
         # class, latest line's reason, head argument (None: none), prints
         rows = []

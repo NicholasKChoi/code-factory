@@ -72,7 +72,7 @@ class WalkTest(OpenPRCase):
         while self.action(out) != "done":
             act = self.action(out)
             if act.startswith("wait foreground "):
-                self.assertRegex(act, r"^wait foreground bash \S+/checks-evidence\.sh github\.com/o/r \d+ ")
+                self.assertRegex(act, r"^wait foreground python3 \S+/checks-evidence\.py github\.com/o/r \d+ ")
                 out = self.follow(out, 0, "GREEN at x")
             else:
                 pr = act.split(" ")[1]

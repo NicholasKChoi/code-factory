@@ -1,0 +1,41 @@
+{
+  "script": "code-repo",
+  "origin": {"path": "scripts/code-repo.sh", "commit": "5defc1afe077eceedabf073c16e802047a716d73"},
+  "kind": "one-shot",
+  "exits": [0, 128],
+  "initial": ["no-config", "config-empty", "config-set", "config-spaced"],
+  "states": {
+    "no-config": "the code repo's git config holds no code-factory.repo; the repo has a linked worktree at <root>/linked, and <root>/outside is a directory in no git repo",
+    "config-empty": "as no-config, but the code repo's git config sets code-factory.repo to the empty string",
+    "config-set": "as no-config, but the code repo's git config sets code-factory.repo to /cf-model/elsewhere",
+    "config-spaced": "as no-config, but the code repo's git config sets code-factory.repo to '  /cf-model/spaced  ' (two spaces each side)"
+  },
+  "inputs": {
+    "no-path": "no argument; the current directory is the code repo's main checkout",
+    "worktree-path": "<root>/linked, the code repo's linked worktree; the current directory is the main checkout",
+    "outside-path": "<root>/outside, in no git repo (GIT_CEILING_DIRECTORIES=<root>); the current directory is the main checkout",
+    "missing-path": "<root>/outside/missing, which does not exist; the current directory is the main checkout"
+  },
+  "transitions": [
+    {"id": "no-config-cwd", "from": "no-config", "input": "no-path", "to": "=", "exit": 0,
+     "stdout": ["^/.+/code$"], "stderr": []},
+    {"id": "no-config-worktree", "from": "no-config", "input": "worktree-path", "to": "=", "exit": 0,
+     "stdout": ["^/.+/code$"], "stderr": []},
+    {"id": "empty-config-cwd", "from": "config-empty", "input": "no-path", "to": "=", "exit": 0,
+     "stdout": ["^/.+/code$"], "stderr": []},
+    {"id": "empty-config-worktree", "from": "config-empty", "input": "worktree-path", "to": "=", "exit": 0,
+     "stdout": ["^/.+/code$"], "stderr": []},
+    {"id": "config-cwd", "from": "config-set", "input": "no-path", "to": "=", "exit": 0,
+     "stdout": ["^/cf-model/elsewhere$"], "stderr": []},
+    {"id": "config-worktree", "from": "config-set", "input": "worktree-path", "to": "=", "exit": 0,
+     "stdout": ["^/cf-model/elsewhere$"], "stderr": []},
+    {"id": "spaced-config-cwd", "from": "config-spaced", "input": "no-path", "to": "=", "exit": 0,
+     "stdout": ["^  /cf-model/spaced  $"], "stderr": []},
+    {"id": "spaced-config-worktree", "from": "config-spaced", "input": "worktree-path", "to": "=", "exit": 0,
+     "stdout": ["^  /cf-model/spaced  $"], "stderr": []},
+    {"id": "outside", "from": "*", "input": "outside-path", "to": "=", "exit": 128,
+     "stdout": [], "stderr": ["^fatal: "]},
+    {"id": "missing", "from": "*", "input": "missing-path", "to": "=", "exit": 128,
+     "stdout": [], "stderr": ["^fatal: "]}
+  ]
+}

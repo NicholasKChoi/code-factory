@@ -1,0 +1,44 @@
+{
+  "script": "migration-check",
+  "origin": {"path": "scripts/migration-check.sh", "commit": "f04bd5d8268c5ed5bad76cb76831b33077750831"},
+  "kind": "one-shot",
+  "exits": [0, 1],
+  "initial": ["consistent", "duplicate", "gap", "not-from-001", "zero", "version-ahead", "version-behind",
+              "no-template", "no-version-line"],
+  "states": {
+    "consistent": "migrations 001-a.sh, 002-b.md, 003-c.sh and templates/REPO.md with stateVersion: 3",
+    "duplicate": "migrations 001-a.sh, 002-x.sh, 002-y.md with stateVersion: 2",
+    "gap": "migrations 001-a.sh, 002-b.sh, 004-d.sh with stateVersion: 4",
+    "not-from-001": "migrations 002-b.sh, 003-c.sh with stateVersion: 3",
+    "zero": "migrations 000-z.sh, 001-a.sh with stateVersion: 1",
+    "version-ahead": "migrations 001-a.sh to 003-c.sh with stateVersion: 4",
+    "version-behind": "migrations 001-a.sh to 003-c.sh with stateVersion: 2",
+    "no-template": "migrations 001-a.sh to 003-c.sh and no templates/REPO.md",
+    "no-version-line": "migrations 001-a.sh to 003-c.sh and a templates/REPO.md with no stateVersion line"
+  },
+  "inputs": {
+    "no-arguments": "no arguments"
+  },
+  "transitions": [
+    {"id": "consistent", "from": "consistent", "input": "no-arguments", "to": "=", "exit": 0,
+     "stdout": [], "stderr": []},
+    {"id": "duplicate", "from": "duplicate", "input": "no-arguments", "to": "=", "exit": 1,
+     "stdout": ["^duplicate migration number 002: 002-x\\.sh 002-y\\.md$"], "stderr": []},
+    {"id": "gap", "from": "gap", "input": "no-arguments", "to": "=", "exit": 1,
+     "stdout": ["^missing migration number 003$"], "stderr": []},
+    {"id": "not-from-001", "from": "not-from-001", "input": "no-arguments", "to": "=", "exit": 1,
+     "stdout": ["^missing migration number 001$"], "stderr": []},
+    {"id": "zero", "from": "zero", "input": "no-arguments", "to": "=", "exit": 1,
+     "stdout": ["^migration 000-z\\.sh is numbered 000; numbering starts at 001$"], "stderr": []},
+    {"id": "version-ahead", "from": "version-ahead", "input": "no-arguments", "to": "=", "exit": 1,
+     "stdout": ["^stateVersion 4 in templates/REPO\\.md does not match the highest migration number 3$"],
+     "stderr": []},
+    {"id": "version-behind", "from": "version-behind", "input": "no-arguments", "to": "=", "exit": 1,
+     "stdout": ["^stateVersion 2 in templates/REPO\\.md does not match the highest migration number 3$"],
+     "stderr": []},
+    {"id": "no-template", "from": "no-template", "input": "no-arguments", "to": "=", "exit": 1,
+     "stdout": ["^templates/REPO\\.md is missing$"], "stderr": []},
+    {"id": "no-version-line", "from": "no-version-line", "input": "no-arguments", "to": "=", "exit": 1,
+     "stdout": ["^templates/REPO\\.md has no stateVersion$"], "stderr": []}
+  ]
+}

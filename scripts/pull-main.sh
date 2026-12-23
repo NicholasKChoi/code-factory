@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fast-forwards the code repo's main checkout to origin's base branch when that is safe.
 # Usage: pull-main.sh <path in code repo> <baseBranch>
-#   <path in code repo> is anything code-repo.sh accepts: the code repo, one of its checkouts, or the
+#   <path in code repo> is anything code-repo.py accepts: the code repo, one of its checkouts, or the
 #   factory state dir. The script acts on the code repo's main checkout.
 # Prints one line, whose first word is the status:
 #   pulled <old> -> <new>            the checkout was fast-forwarded
@@ -26,7 +26,7 @@ path=$1 base=$2
 git check-ref-format --branch "$base" >/dev/null 2>&1 || { echo "pull-main.sh: invalid branch name '$base'" >&2; exit 2; }
 [[ -d $path ]] || { echo "pull-main.sh: no directory at $path" >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)
-repo=$(bash "$here/code-repo.sh" "$path" 2>/dev/null) || repo=""
+repo=$(python3 "$here/code-repo.py" "$path" 2>/dev/null) || repo=""
 [[ -n $repo && -d $repo ]] && git -C "$repo" rev-parse --git-dir >/dev/null 2>&1 \
   || { echo "pull-main.sh: no code repo found for $path" >&2; exit 2; }
 

@@ -482,17 +482,21 @@ class DriveCostCase(unittest.TestCase):
         self.assertEqual((done.returncode, done.stdout), (2, ""))
         self.assertEqual(len(done.stderr.strip().splitlines()), 1)
 
-    def test_unlistable_reports_exits_1(self):
+    def test_reports_that_is_a_file_exits_1(self):
         p = Project(self)
         shutil.rmtree(p.reports)
         p.write(p.reports, "not a dir")
-        for case in ("reports is a file", "reports missing"):
-            with self.subTest(case):
-                if case == "reports missing":
-                    os.remove(p.reports)
-                done = p.run()
-                self.assertEqual((done.returncode, done.stdout), (1, ""))
-                self.assertEqual(len(done.stderr.strip().splitlines()), 1)
+        done = p.run()
+        self.assertEqual((done.returncode, done.stdout), (1, ""))
+        self.assertEqual(len(done.stderr.strip().splitlines()), 1)
+
+    def test_missing_reports_dir_prints_zero_report(self):
+        p = Project(self)
+        shutil.rmtree(p.reports)
+        done = p.run()
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        self.assertEqual(line_with(done.stdout, "passes"), "passes 0, sessions 0, transcripts missing 0")
+        self.assertEqual(line_with(done.stdout, "total"), "total $0.0000 (logged $0.0000)")
 
 
 if __name__ == "__main__":

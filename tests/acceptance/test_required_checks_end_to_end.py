@@ -1,4 +1,4 @@
-"""Required checks through checks-evidence.sh and ci-wait.sh: the passing and failing outcomes, and a bound on a hung watch."""
+"""Required checks through checks-evidence.py and ci-wait.py: the passing and failing outcomes, and a bound on a hung watch."""
 import time
 import unittest
 
@@ -14,7 +14,7 @@ class RequiredChecksEndToEndTest(ChecksEvidenceCase):
         rows = [
             ("required check passes", [entry("vercel", "pass"), entry("build", "pass", "ci")], 0,
              f"#12: qualified at {A}"),
-            ("required check fails", [entry("ci", "fail")], 1, f"#12: not qualified at {A} (ci-wait.sh exited 1)"),
+            ("required check fails", [entry("ci", "fail")], 1, f"#12: not qualified at {A} (ci-wait.py exited 1)"),
             ("required check pending at the bound", [entry("ci", "pending")], 124,
              f"#12: not qualified at {A} (required checks absent or pending after 3s: ci)"),
         ]

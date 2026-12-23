@@ -4,6 +4,8 @@ import os
 import re
 import shlex
 import shutil
+import subprocess
+import sys
 import time
 
 from fixture import PLUGIN_ROOT, ScratchCase
@@ -296,6 +298,34 @@ class NextTest(ScratchCase):
                     with open(log) as f:
                         made = f.read().splitlines()
                 self.assertEqual(len([c for c in made if c.startswith("issue list")]), calls, made)
+
+    def pick_from_root(self, drop=()):
+        """Runs next.py from a plugin root whose `discovery` exists only as discovery.py."""
+        root = os.path.join(self.s.root, "plugin")
+        shutil.copytree(os.path.join(PLUGIN_ROOT, "scripts"), os.path.join(root, "scripts"),
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        for name in drop:
+            os.remove(os.path.join(root, "scripts", name))
+        self.assertTrue(os.path.isfile(os.path.join(root, "scripts", "discovery.py")))
+        self.assertFalse(os.path.exists(os.path.join(root, "scripts", "discovery.sh")))
+        env = dict(self.s.env)
+        done = subprocess.run(
+            [sys.executable, os.path.join(root, "scripts", "next.py"), self.s.project],
+            cwd=self.s.code, env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return dict(line.split(": ", 1) for line in done.stdout.splitlines())
+
+    def test_next_reads_due_from_a_root_holding_only_discovery_py(self):
+        self.scanner_on("standalone")
+        self.backlog("- (standalone bug) x\n")
+        got = self.pick_from_root()
+        self.assertEqual((got["pick"], got["forced"]), ("discover", "yes"), got)
+
+    def test_failing_due_in_a_discovery_py_root_is_not_due(self):
+        self.scanner_on("standalone")
+        self.backlog("- (standalone bug) x\n")
+        got = self.pick_from_root(drop=("code-repo.py",))
+        self.assertEqual((got["pick"], got["forced"]), ("run", "yes"), got)
 
     def board_cap(self, cap):
         self.write(os.path.join(self.s.project, "PROJECT.md"), "---\nmaxOpenQuestions: %s\n---\n" % cap)
