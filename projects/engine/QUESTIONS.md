@@ -97,19 +97,3 @@ The question bot is running pre-ENG-305 code (merged this pass); a restart loads
 - Nothing else waits on it; drives and gates proceed without it.
 
 ### Answer
-
-## Q240: Fix failing checks on #388 and #387 (M7 ports)
-kind: handoff
-blocks: ENG-286 (Port scripts/locate.sh to locate.py with a state-machine mo…), ENG-304 (Port pull-main.sh to pull-main.py)
-options: A) Done | B) Not now
-recommendation: A: babysit each PR
-priority: high
-thread: 1585149364928512040
-
-Two open M7 PRs failed checks on their current heads and were declined by auto-merge.
-- #388 (ENG-286, port locate): acceptance (4) fails at 57bbad7.
-- #387 (ENG-304, port pull-main): a check fails at f27bb3e.
-What proceeds without it: gates on other tickets; every remaining M7 ticket waits on open PRs.
-Run in a terminal in the code repo: /code-factory:manage engine babysit 388, then babysit 387.
-
-### Answer

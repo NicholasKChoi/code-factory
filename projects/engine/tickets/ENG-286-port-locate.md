@@ -73,3 +73,12 @@ Source: reports/ENG-286-review-6.md; passed tips: none; bounced tip: ecb0600954c
 - [x] scripts/locate.py:16 - (text) Replace the two comment lines above `READ_STATE_DIR` with exactly:
   # Run as a child so a config that is not a JSON object ends the script with the interpreter's own
   # traceback from "<string>" and exit 1, as it always has; reading it in-process would change the traceback.
+
+## Rework 2 - 2026-12-22 (babysit)
+Source: reports/pr-388-babysitter-1.md; passed tips: review, acceptance-test, suite, tech-lead at bb87e866bc5a954bfb161e5e10ba66b6f1ca9b02; bounced head: 57bbad74ef67badeba875b475f85739b55b3eead (PR #388, CI run 51243064943, acceptance (4))
+
+### Findings
+- tests/acceptance/test_stale_body_port.py:17 - `test_script_cmd_resolves_stale_body_to_the_python_script` raises `FileNotFoundError: stale-body` from `plugin.py:49 script_cmd`, with `plugin` loaded from a `/tmp/cf-acceptance-*/plugin` scratch copy. The test does `sys.path.insert` then `import plugin`; a `plugin` module an earlier module in the same process left in `sys.modules` wins. Suspected leakers in shard 4: `test_agent_phase.py` (scratch plugin copy) or `test_drive_end.py` (pops `plugin`, loads a copy, never restores it). Deterministic: `python3 scripts/ci-shard.py 3 6` modules in one process at the PR head give errors=1. This PR's new `test_locate.py`/`test_locate_model.py` reshuffle shard membership and put the test beside the leaker; on `main` they are in different shards.
+
+### Required fixes
+- [x] Find the module that leaves a scratch-copy `plugin` in `sys.modules` and make it restore the previous entry (or the absence of one) in its cleanup, and make `test_stale_body_port.py` load the repo's own `scripts/plugin.py` whatever `sys.modules` holds, so the shard 4 module set (`python3 scripts/ci-shard.py 3 6`, run in one process) passes at the new tip, and the full suite passes with `python3 scripts/test-parallel.py`.

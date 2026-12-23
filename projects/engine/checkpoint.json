@@ -19,13 +19,15 @@
       "headSha": "6bc38130e2ffbc72f770ae693aac0981d69225cd"
     },
     "388": {
-      "headSha": "57bbad74"
+      "headSha": "57bbad74",
+      "rerunTally": {}
     },
     "385": {
       "headSha": "0e46851c"
     },
     "387": {
-      "headSha": "f27bb3e352168b48c27902a85d3556e09ec5a933"
+      "headSha": "f27bb3e352168b48c27902a85d3556e09ec5a933",
+      "rerunTally": {}
     }
   },
   "retro": {
