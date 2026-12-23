@@ -27,7 +27,7 @@ its drive request), paused, was interrupted, or ended with new items on the boar
 written before the bot started are recorded without a post, and so is a log that reads running
 while a newer drive log follows it. Each log's last seen state is kept in drive-notices.json beside
 the thread state.
-scripts/question-bot.sh runs it in the background.
+scripts/question-bot.py runs it in the background.
 """
 import asyncio
 import fnmatch
@@ -709,7 +709,7 @@ def main(argv):
 
     @client.event
     async def on_ready():
-        log.info("logged in as %s", client.user)  # question-bot.sh start waits for this line
+        log.info("logged in as %s", client.user)  # question-bot.py start waits for this line
         if router.syncs:  # on_ready fires again after every reconnect
             return
         await start_up(boards, lambda: slash.sync(client, tree, channel), start_board, tasks)

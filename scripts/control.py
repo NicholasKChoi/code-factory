@@ -135,7 +135,7 @@ def waiting(project, head, text):
                 f"Start it:\n{bot}\nor run the drive from a normal shell:\n{loop}")
     if len(head) + len("…" if text else "") + len(tail) + len("\n") <= CAP:
         return tail
-    start = "Start the question bot with question-bot.sh start on the project's QUESTIONS.md, or run" if has_board else "Run"
+    start = "Start the question bot with question-bot.py start on the project's QUESTIONS.md, or run" if has_board else "Run"
     return f"\nThe drive request waits. {start} the drive with drive-loop.sh from a normal shell on the project dir. " \
            "The project path is too long to print."
 

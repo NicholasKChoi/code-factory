@@ -321,11 +321,11 @@ class PrintedTest(PluginCopyCase):
         open(board, "a").close()
         for n, (form, word) in enumerate((("sh", "bash"), ("py", sys.executable))):
             with self.subTest(form=form):
-                scripts = self.plugin_with(n, ["drive-loop", "question-bot"], form)
-                loop, bot = (os.path.join(scripts, name + "." + form) for name in ("drive-loop", "question-bot"))
+                scripts = self.plugin_with(n, ["drive-loop"], form)
+                loop, bot = os.path.join(scripts, "drive-loop." + form), os.path.join(scripts, "question-bot.py")
                 tail = self.drive(scripts, "control.py", 'result = m.waiting(P, "", "")', self.s.env)
                 self.assertIn("\n" + shlex.join([word, loop, self.s.project]), tail)
-                self.assertIn("\n" + shlex.join([word, bot, "start", board]) + "\n", tail)
+                self.assertIn("\n" + shlex.join([sys.executable, bot, "start", board]) + "\n", tail)
 
 
 if __name__ == "__main__":
