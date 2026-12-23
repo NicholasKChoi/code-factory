@@ -75,6 +75,7 @@ kind: handoff
 blocks: none
 options: A) Done | B) Not now
 thread: 1585429955745947689
+answered: 2026-12-23T22:53Z discord
 
 RCA of the red shards (reports/pr-385-387-rca-1.md):
 - #385 (ENG-295): real defect. tests/acceptance/test_migrate_state.py:264 still runs scripts/init-state.sh, which the PR deleted. One-line fix to init-state.py; a rerun will not help.
@@ -82,3 +83,4 @@ RCA of the red shards (reports/pr-385-387-rca-1.md):
 Needs: push the test fix to eng-295-port-init-state from a terminal in the code repo (or tell me to run it as rework). Without it: #385 stays open.
 
 ### Answer
+Run the rework for eng-295 and retry 387s ci
