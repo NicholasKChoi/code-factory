@@ -1,0 +1,1058 @@
+{
+  "script": "mutation-items",
+  "origin": {
+    "path": "scripts/mutation-items.sh",
+    "commit": "2c1610790a35209e655113371b8a35fe4e1da1ad"
+  },
+  "kind": "one-shot",
+  "exits": [
+    0,
+    1,
+    2
+  ],
+  "initial": [
+    "clean",
+    "tracked-edit",
+    "staged-edit",
+    "untracked-test",
+    "deleted-test",
+    "moved-line",
+    "non-test-change",
+    "skipped-kind"
+  ],
+  "states": {
+    "clean": "the work tree matches HEAD",
+    "tracked-edit": "a.test.ts, committed as a comment, is edited unstaged to hold one test line",
+    "staged-edit": "the same edit of a.test.ts, staged",
+    "untracked-test": "a.test.ts with one test line is untracked",
+    "deleted-test": "a committed a.test.ts with a test line is deleted from the work tree",
+    "moved-line": "two committed test lines of m.test.ts swap places, unstaged",
+    "non-test-change": "an untracked src/a.ts and nothing else",
+    "skipped-kind": "an untracked tests/data.json, a file under tests/ of an unrecognized kind"
+  },
+  "inputs": {
+    "list": "<work tree> HEAD",
+    "list-plain-dir": "a directory that is not a git work tree, HEAD",
+    "list-bad-base": "<work tree> no-such-ref",
+    "list-orphan-base": "<work tree> and a commit that shares no history with HEAD",
+    "usage-one-argument": "<work tree> only",
+    "usage-empty-argument": "an empty checkout and HEAD",
+    "check-as-checkout": "check HEAD: a listing of a checkout named check",
+    "check-clean": "check with a report holding the right hash and a row for every item",
+    "check-missing-row": "check with a report holding the right hash and no item row",
+    "check-none-row": "check with a report whose only item row ends in none",
+    "check-stale": "check with a report quoting hash 0000000000000000 and every row",
+    "check-skip-hash": "check-stale with --skip-hash",
+    "check-skip-item": "check-missing-row with --skip-item a.test.ts:1",
+    "check-no-section": "check with a report that has no Mutation checks section",
+    "check-no-at": "check with a report whose section has rows and no at line",
+    "check-unreadable": "check with a report path that does not exist",
+    "check-newest": "check with impl-9.md complete and impl-10.md quoting a stale hash",
+    "check-bad-base": "check with a base that does not resolve",
+    "check-plain-dir": "check with a checkout that is not a git work tree",
+    "check-usage-name": "check with a report named notes.md",
+    "check-usage-empty": "check with an empty checkout",
+    "check-usage-skip-novalue": "check with --skip-item given an empty value"
+  },
+  "transitions": [
+    {
+      "id": "list-plain-dir",
+      "from": "*",
+      "input": "list-plain-dir",
+      "to": "=",
+      "exit": 1,
+      "stdout": [],
+      "stderr": [
+        "^{script}: \\S+ is not a git work tree$"
+      ]
+    },
+    {
+      "id": "list-bad-base",
+      "from": "*",
+      "input": "list-bad-base",
+      "to": "=",
+      "exit": 1,
+      "stdout": [],
+      "stderr": [
+        "^{script}: no-such-ref does not resolve$"
+      ]
+    },
+    {
+      "id": "list-orphan-base",
+      "from": "*",
+      "input": "list-orphan-base",
+      "to": "=",
+      "exit": 1,
+      "stdout": [],
+      "stderr": [
+        "^{script}: no merge-base of [0-9a-f]{40} and HEAD$"
+      ]
+    },
+    {
+      "id": "usage-one-argument",
+      "from": "*",
+      "input": "usage-one-argument",
+      "to": "=",
+      "exit": 2,
+      "stdout": [],
+      "stderr": [
+        "^usage: {script} <checkout> <base>$"
+      ]
+    },
+    {
+      "id": "usage-empty-argument",
+      "from": "*",
+      "input": "usage-empty-argument",
+      "to": "=",
+      "exit": 2,
+      "stdout": [],
+      "stderr": [
+        "^usage: {script} <checkout> <base>$"
+      ]
+    },
+    {
+      "id": "check-as-checkout",
+      "from": "*",
+      "input": "check-as-checkout",
+      "to": "=",
+      "exit": 1,
+      "stdout": [],
+      "stderr": [
+        "^{script}: check is not a git work tree$"
+      ]
+    },
+    {
+      "id": "check-bad-base",
+      "from": "*",
+      "input": "check-bad-base",
+      "to": "=",
+      "exit": 1,
+      "stdout": [],
+      "stderr": [
+        "^{script}: no-such-ref does not resolve$"
+      ]
+    },
+    {
+      "id": "check-plain-dir",
+      "from": "*",
+      "input": "check-plain-dir",
+      "to": "=",
+      "exit": 1,
+      "stdout": [],
+      "stderr": [
+        "^{script}: \\S+ is not a git work tree$"
+      ]
+    },
+    {
+      "id": "check-usage-name",
+      "from": "*",
+      "input": "check-usage-name",
+      "to": "=",
+      "exit": 2,
+      "stdout": [],
+      "stderr": [
+        "^usage: {script} check \\[--skip-hash\\] \\[--skip-item <file:line>\\]\\.\\.\\. <checkout> <base> <report>\\.\\.\\.$"
+      ]
+    },
+    {
+      "id": "check-usage-empty",
+      "from": "*",
+      "input": "check-usage-empty",
+      "to": "=",
+      "exit": 2,
+      "stdout": [],
+      "stderr": [
+        "^usage: {script} check \\[--skip-hash\\] \\[--skip-item <file:line>\\]\\.\\.\\. <checkout> <base> <report>\\.\\.\\.$"
+      ]
+    },
+    {
+      "id": "check-usage-skip-novalue",
+      "from": "*",
+      "input": "check-usage-skip-novalue",
+      "to": "=",
+      "exit": 2,
+      "stdout": [],
+      "stderr": [
+        "^usage: {script} check \\[--skip-hash\\] \\[--skip-item <file:line>\\]\\.\\.\\. <checkout> <base> <report>\\.\\.\\.$"
+      ]
+    },
+    {
+      "id": "list-clean",
+      "from": "clean",
+      "input": "list",
+      "to": "=",
+      "exit": 0,
+      "stdout": [
+        "^at [0-9a-f]{40} [0-9a-f]{16}$"
+      ],
+      "stderr": []
+    },
+    {
+      "id": "check-clean-clean",
+      "from": "clean",
+      "input": "check-clean",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-skip-hash-clean",
+      "from": "clean",
+      "input": "check-skip-hash",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-skip-item-clean",
+      "from": "clean",
+      "input": "check-skip-item",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-missing-row-clean",
+      "from": "clean",
+      "input": "check-missing-row",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-none-row-clean",
+      "from": "clean",
+      "input": "check-none-row",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-stale-clean",
+      "from": "clean",
+      "input": "check-stale",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-no-section-clean",
+      "from": "clean",
+      "input": "check-no-section",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-no-at-clean",
+      "from": "clean",
+      "input": "check-no-at",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-newest-clean",
+      "from": "clean",
+      "input": "check-newest",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-unreadable-clean",
+      "from": "clean",
+      "input": "check-unreadable",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "list-tracked-edit",
+      "from": "tracked-edit",
+      "input": "list",
+      "to": "=",
+      "exit": 0,
+      "stdout": [
+        "^at [0-9a-f]{40} [0-9a-f]{16}$",
+        "^a\\.test\\.ts:1 test it\\('a', \\(\\) => \\{\\}\\);$"
+      ],
+      "stderr": []
+    },
+    {
+      "id": "check-clean-tracked-edit",
+      "from": "tracked-edit",
+      "input": "check-clean",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-skip-hash-tracked-edit",
+      "from": "tracked-edit",
+      "input": "check-skip-hash",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-skip-item-tracked-edit",
+      "from": "tracked-edit",
+      "input": "check-skip-item",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-missing-row-tracked-edit",
+      "from": "tracked-edit",
+      "input": "check-missing-row",
+      "to": "=",
+      "exit": 1,
+      "stdout": [
+        "^a\\.test\\.ts:1: missing item row$"
+      ],
+      "stderr": []
+    },
+    {
+      "id": "check-none-row-tracked-edit",
+      "from": "tracked-edit",
+      "input": "check-none-row",
+      "to": "=",
+      "exit": 1,
+      "stdout": [
+        "^a\\.test\\.ts:1: bad failing line \\(empty, none, or gap\\)$"
+      ],
+      "stderr": []
+    },
+    {
+      "id": "check-stale-tracked-edit",
+      "from": "tracked-edit",
+      "input": "check-stale",
+      "to": "=",
+      "exit": 1,
+      "stdout": [
+        "^stale record: \\S+impl-1\\.md quotes hash 0{16}, the listing's is [0-9a-f]{16}$"
+      ],
+      "stderr": []
+    },
+    {
+      "id": "check-no-section-tracked-edit",
+      "from": "tracked-edit",
+      "input": "check-no-section",
+      "to": "=",
+      "exit": 1,
+      "stdout": [
+        "^no ## Mutation checks section in \\S+impl-1\\.md$",
+        "^a\\.test\\.ts:1: missing item row$"
+      ],
+      "stderr": []
+    },
+    {
+      "id": "check-no-at-tracked-edit",
+      "from": "tracked-edit",
+      "input": "check-no-at",
+      "to": "=",
+      "exit": 1,
+      "stdout": [
+        "^no `at <sha> <hash>` line in the Mutation checks of \\S+impl-1\\.md$"
+      ],
+      "stderr": []
+    },
+    {
+      "id": "check-newest-tracked-edit",
+      "from": "tracked-edit",
+      "input": "check-newest",
+      "to": "=",
+      "exit": 1,
+      "stdout": [
+        "^stale record: \\S+impl-10\\.md quotes hash 0{16}, the listing's is [0-9a-f]{16}$"
+      ],
+      "stderr": []
+    },
+    {
+      "id": "check-unreadable-tracked-edit",
+      "from": "tracked-edit",
+      "input": "check-unreadable",
+      "to": "=",
+      "exit": 1,
+      "stdout": [],
+      "stderr": [
+        "^{script}: cannot read \\S+impl-2\\.md: No such file or directory$"
+      ]
+    },
+    {
+      "id": "list-staged-edit",
+      "from": "staged-edit",
+      "input": "list",
+      "to": "=",
+      "exit": 0,
+      "stdout": [
+        "^at [0-9a-f]{40} [0-9a-f]{16}$",
+        "^a\\.test\\.ts:1 test it\\('a', \\(\\) => \\{\\}\\);$"
+      ],
+      "stderr": []
+    },
+    {
+      "id": "check-clean-staged-edit",
+      "from": "staged-edit",
+      "input": "check-clean",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-skip-hash-staged-edit",
+      "from": "staged-edit",
+      "input": "check-skip-hash",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-skip-item-staged-edit",
+      "from": "staged-edit",
+      "input": "check-skip-item",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-missing-row-staged-edit",
+      "from": "staged-edit",
+      "input": "check-missing-row",
+      "to": "=",
+      "exit": 1,
+      "stdout": [
+        "^a\\.test\\.ts:1: missing item row$"
+      ],
+      "stderr": []
+    },
+    {
+      "id": "check-none-row-staged-edit",
+      "from": "staged-edit",
+      "input": "check-none-row",
+      "to": "=",
+      "exit": 1,
+      "stdout": [
+        "^a\\.test\\.ts:1: bad failing line \\(empty, none, or gap\\)$"
+      ],
+      "stderr": []
+    },
+    {
+      "id": "check-stale-staged-edit",
+      "from": "staged-edit",
+      "input": "check-stale",
+      "to": "=",
+      "exit": 1,
+      "stdout": [
+        "^stale record: \\S+impl-1\\.md quotes hash 0{16}, the listing's is [0-9a-f]{16}$"
+      ],
+      "stderr": []
+    },
+    {
+      "id": "check-no-section-staged-edit",
+      "from": "staged-edit",
+      "input": "check-no-section",
+      "to": "=",
+      "exit": 1,
+      "stdout": [
+        "^no ## Mutation checks section in \\S+impl-1\\.md$",
+        "^a\\.test\\.ts:1: missing item row$"
+      ],
+      "stderr": []
+    },
+    {
+      "id": "check-no-at-staged-edit",
+      "from": "staged-edit",
+      "input": "check-no-at",
+      "to": "=",
+      "exit": 1,
+      "stdout": [
+        "^no `at <sha> <hash>` line in the Mutation checks of \\S+impl-1\\.md$"
+      ],
+      "stderr": []
+    },
+    {
+      "id": "check-newest-staged-edit",
+      "from": "staged-edit",
+      "input": "check-newest",
+      "to": "=",
+      "exit": 1,
+      "stdout": [
+        "^stale record: \\S+impl-10\\.md quotes hash 0{16}, the listing's is [0-9a-f]{16}$"
+      ],
+      "stderr": []
+    },
+    {
+      "id": "check-unreadable-staged-edit",
+      "from": "staged-edit",
+      "input": "check-unreadable",
+      "to": "=",
+      "exit": 1,
+      "stdout": [],
+      "stderr": [
+        "^{script}: cannot read \\S+impl-2\\.md: No such file or directory$"
+      ]
+    },
+    {
+      "id": "list-untracked-test",
+      "from": "untracked-test",
+      "input": "list",
+      "to": "=",
+      "exit": 0,
+      "stdout": [
+        "^at [0-9a-f]{40} [0-9a-f]{16}$",
+        "^a\\.test\\.ts:1 test it\\('a', \\(\\) => \\{\\}\\);$"
+      ],
+      "stderr": []
+    },
+    {
+      "id": "check-clean-untracked-test",
+      "from": "untracked-test",
+      "input": "check-clean",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-skip-hash-untracked-test",
+      "from": "untracked-test",
+      "input": "check-skip-hash",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-skip-item-untracked-test",
+      "from": "untracked-test",
+      "input": "check-skip-item",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-missing-row-untracked-test",
+      "from": "untracked-test",
+      "input": "check-missing-row",
+      "to": "=",
+      "exit": 1,
+      "stdout": [
+        "^a\\.test\\.ts:1: missing item row$"
+      ],
+      "stderr": []
+    },
+    {
+      "id": "check-none-row-untracked-test",
+      "from": "untracked-test",
+      "input": "check-none-row",
+      "to": "=",
+      "exit": 1,
+      "stdout": [
+        "^a\\.test\\.ts:1: bad failing line \\(empty, none, or gap\\)$"
+      ],
+      "stderr": []
+    },
+    {
+      "id": "check-stale-untracked-test",
+      "from": "untracked-test",
+      "input": "check-stale",
+      "to": "=",
+      "exit": 1,
+      "stdout": [
+        "^stale record: \\S+impl-1\\.md quotes hash 0{16}, the listing's is [0-9a-f]{16}$"
+      ],
+      "stderr": []
+    },
+    {
+      "id": "check-no-section-untracked-test",
+      "from": "untracked-test",
+      "input": "check-no-section",
+      "to": "=",
+      "exit": 1,
+      "stdout": [
+        "^no ## Mutation checks section in \\S+impl-1\\.md$",
+        "^a\\.test\\.ts:1: missing item row$"
+      ],
+      "stderr": []
+    },
+    {
+      "id": "check-no-at-untracked-test",
+      "from": "untracked-test",
+      "input": "check-no-at",
+      "to": "=",
+      "exit": 1,
+      "stdout": [
+        "^no `at <sha> <hash>` line in the Mutation checks of \\S+impl-1\\.md$"
+      ],
+      "stderr": []
+    },
+    {
+      "id": "check-newest-untracked-test",
+      "from": "untracked-test",
+      "input": "check-newest",
+      "to": "=",
+      "exit": 1,
+      "stdout": [
+        "^stale record: \\S+impl-10\\.md quotes hash 0{16}, the listing's is [0-9a-f]{16}$"
+      ],
+      "stderr": []
+    },
+    {
+      "id": "check-unreadable-untracked-test",
+      "from": "untracked-test",
+      "input": "check-unreadable",
+      "to": "=",
+      "exit": 1,
+      "stdout": [],
+      "stderr": [
+        "^{script}: cannot read \\S+impl-2\\.md: No such file or directory$"
+      ]
+    },
+    {
+      "id": "list-deleted-test",
+      "from": "deleted-test",
+      "input": "list",
+      "to": "=",
+      "exit": 0,
+      "stdout": [
+        "^at [0-9a-f]{40} [0-9a-f]{16}$"
+      ],
+      "stderr": []
+    },
+    {
+      "id": "check-clean-deleted-test",
+      "from": "deleted-test",
+      "input": "check-clean",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-skip-hash-deleted-test",
+      "from": "deleted-test",
+      "input": "check-skip-hash",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-skip-item-deleted-test",
+      "from": "deleted-test",
+      "input": "check-skip-item",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-missing-row-deleted-test",
+      "from": "deleted-test",
+      "input": "check-missing-row",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-none-row-deleted-test",
+      "from": "deleted-test",
+      "input": "check-none-row",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-stale-deleted-test",
+      "from": "deleted-test",
+      "input": "check-stale",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-no-section-deleted-test",
+      "from": "deleted-test",
+      "input": "check-no-section",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-no-at-deleted-test",
+      "from": "deleted-test",
+      "input": "check-no-at",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-newest-deleted-test",
+      "from": "deleted-test",
+      "input": "check-newest",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-unreadable-deleted-test",
+      "from": "deleted-test",
+      "input": "check-unreadable",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "list-moved-line",
+      "from": "moved-line",
+      "input": "list",
+      "to": "=",
+      "exit": 0,
+      "stdout": [
+        "^at [0-9a-f]{40} [0-9a-f]{16}$"
+      ],
+      "stderr": []
+    },
+    {
+      "id": "check-clean-moved-line",
+      "from": "moved-line",
+      "input": "check-clean",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-skip-hash-moved-line",
+      "from": "moved-line",
+      "input": "check-skip-hash",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-skip-item-moved-line",
+      "from": "moved-line",
+      "input": "check-skip-item",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-missing-row-moved-line",
+      "from": "moved-line",
+      "input": "check-missing-row",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-none-row-moved-line",
+      "from": "moved-line",
+      "input": "check-none-row",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-stale-moved-line",
+      "from": "moved-line",
+      "input": "check-stale",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-no-section-moved-line",
+      "from": "moved-line",
+      "input": "check-no-section",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-no-at-moved-line",
+      "from": "moved-line",
+      "input": "check-no-at",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-newest-moved-line",
+      "from": "moved-line",
+      "input": "check-newest",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-unreadable-moved-line",
+      "from": "moved-line",
+      "input": "check-unreadable",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "list-non-test-change",
+      "from": "non-test-change",
+      "input": "list",
+      "to": "=",
+      "exit": 0,
+      "stdout": [
+        "^at [0-9a-f]{40} [0-9a-f]{16}$"
+      ],
+      "stderr": []
+    },
+    {
+      "id": "check-clean-non-test-change",
+      "from": "non-test-change",
+      "input": "check-clean",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-skip-hash-non-test-change",
+      "from": "non-test-change",
+      "input": "check-skip-hash",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-skip-item-non-test-change",
+      "from": "non-test-change",
+      "input": "check-skip-item",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-missing-row-non-test-change",
+      "from": "non-test-change",
+      "input": "check-missing-row",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-none-row-non-test-change",
+      "from": "non-test-change",
+      "input": "check-none-row",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-stale-non-test-change",
+      "from": "non-test-change",
+      "input": "check-stale",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-no-section-non-test-change",
+      "from": "non-test-change",
+      "input": "check-no-section",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-no-at-non-test-change",
+      "from": "non-test-change",
+      "input": "check-no-at",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-newest-non-test-change",
+      "from": "non-test-change",
+      "input": "check-newest",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "check-unreadable-non-test-change",
+      "from": "non-test-change",
+      "input": "check-unreadable",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": []
+    },
+    {
+      "id": "list-skipped-kind",
+      "from": "skipped-kind",
+      "input": "list",
+      "to": "=",
+      "exit": 0,
+      "stdout": [
+        "^at [0-9a-f]{40} [0-9a-f]{16}$"
+      ],
+      "stderr": [
+        "^{script}: skipped tests/data\\.json: unrecognized test file kind$"
+      ]
+    },
+    {
+      "id": "check-clean-skipped-kind",
+      "from": "skipped-kind",
+      "input": "check-clean",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": [
+        "^{script}: skipped tests/data\\.json: unrecognized test file kind$"
+      ]
+    },
+    {
+      "id": "check-skip-hash-skipped-kind",
+      "from": "skipped-kind",
+      "input": "check-skip-hash",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": [
+        "^{script}: skipped tests/data\\.json: unrecognized test file kind$"
+      ]
+    },
+    {
+      "id": "check-skip-item-skipped-kind",
+      "from": "skipped-kind",
+      "input": "check-skip-item",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": [
+        "^{script}: skipped tests/data\\.json: unrecognized test file kind$"
+      ]
+    },
+    {
+      "id": "check-missing-row-skipped-kind",
+      "from": "skipped-kind",
+      "input": "check-missing-row",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": [
+        "^{script}: skipped tests/data\\.json: unrecognized test file kind$"
+      ]
+    },
+    {
+      "id": "check-none-row-skipped-kind",
+      "from": "skipped-kind",
+      "input": "check-none-row",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": [
+        "^{script}: skipped tests/data\\.json: unrecognized test file kind$"
+      ]
+    },
+    {
+      "id": "check-stale-skipped-kind",
+      "from": "skipped-kind",
+      "input": "check-stale",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": [
+        "^{script}: skipped tests/data\\.json: unrecognized test file kind$"
+      ]
+    },
+    {
+      "id": "check-no-section-skipped-kind",
+      "from": "skipped-kind",
+      "input": "check-no-section",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": [
+        "^{script}: skipped tests/data\\.json: unrecognized test file kind$"
+      ]
+    },
+    {
+      "id": "check-no-at-skipped-kind",
+      "from": "skipped-kind",
+      "input": "check-no-at",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": [
+        "^{script}: skipped tests/data\\.json: unrecognized test file kind$"
+      ]
+    },
+    {
+      "id": "check-newest-skipped-kind",
+      "from": "skipped-kind",
+      "input": "check-newest",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": [
+        "^{script}: skipped tests/data\\.json: unrecognized test file kind$"
+      ]
+    },
+    {
+      "id": "check-unreadable-skipped-kind",
+      "from": "skipped-kind",
+      "input": "check-unreadable",
+      "to": "=",
+      "exit": 0,
+      "stdout": [],
+      "stderr": [
+        "^{script}: skipped tests/data\\.json: unrecognized test file kind$"
+      ]
+    }
+  ]
+}

@@ -425,7 +425,7 @@ Rules:
 | PR un-drafted / merged | plan reconcile | `awaiting_merge` / `integrated` | |
 
 **Mutation record check**: before launching review on an implementer's `needs_review`, run
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.sh" check <task checkout> <base> <every implementer report of the ticket>`
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.py" check <task checkout> <base> <every implementer report of the ticket>`
 (Plugin script calls). A nonzero exit continues the implementer once with SendMessage, giving the
 printed lines and saying to fix only the record; review runs after that whatever the result, since it
 repeats the check.
