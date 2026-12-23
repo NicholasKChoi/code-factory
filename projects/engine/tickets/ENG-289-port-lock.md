@@ -109,3 +109,10 @@ none
 - Underspecified: CONTEXT.md Key surfaces names `scripts/lock.sh` as the manager lock-file writer, untrue after the deletion, and no field covered it.
 - Changed: On merge gains a `;`-separated CONTEXT.md Key surfaces item naming `scripts/lock.py`.
 - Branch work stands; nothing else changes.
+
+## Rework 1 - 2026-12-22 (review)
+Source: reports/ENG-289-review-13.md; passed tips: none; bounced tip: 9ba79e6f0cc2d4b37f1582861b3dde77eafcbb10
+
+### Required fixes
+- [x] scripts/design-ahead.py:194 - Add an `AdoptTest` case in `tests/acceptance/test_design_ahead.py`. It records `M2` (`self.ok("record", "M2", "1 design")`), then runs `adopt M2` with `XDG_STATE_HOME` under a regular file (as `test_control.py:195-199` does). Assert exit 1 and stderr containing `lock.py status failed`. Record its mutation: `design-ahead.py:194` `"lock.py status failed: %s"` -> `"lock.sh status failed: %s"` must fail that assertion (stderr goes from `lock.py status failed: ...` to `lock.sh status failed: ...`).
+- [x] bot/run.py:218 - In `bot/tests/test_discord.py:1083` (`test_a_failed_lock_read_does_not_hold_the_request_back`), bind `self.assertLogs("code-factory-bot", "WARNING") as logs`. Assert that a `logs.output` entry contains `lock.py status failed for ` in the three status rows, and `lock.py yield-requested failed for ` in the `yield-requested exits 2` row. Record its mutations: `bot/run.py:218` `"lock.py status failed for"` -> `"lock.sh status failed for"` fails the status rows, and `bot/run.py:226` `"lock.py yield-requested failed for"` -> `"lock.sh yield-requested failed for"` fails the yield row (run where discord.py is installed).

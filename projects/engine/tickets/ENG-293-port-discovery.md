@@ -75,3 +75,9 @@ none
 - Underspecified: criterion 5 had the unknown-command error name `discovery.py`, while Scope item 1 pins it as `unknown command: <cmd>` (no script name, as the base prints) and item 2 says the port fixes no `.sh` behavior; the design's "Script names in other scripts' output" rule covers only lines that name another script.
 - Changed: criterion 5 now has only the usage errors name `discovery.py`, and the unknown-command error exit 1 with `unknown command: <cmd>`; Scope unchanged. The other message criteria (criterion 4's `gh failed` line) match Scope's `{script}` form and stand.
 - Branch work at `3ab5ce6` stands: its port and model already print `unknown command: <cmd>`.
+
+## Rework 1 - 2026-12-22 (review, text)
+Source: reports/ENG-293-review-11.md; passed tips: none; bounced tip: 3ab5ce6bc8b00983c94aec114bb3b47c12fc8b52
+
+### Required fixes
+- [x] agents/discovery.md:75 - (text) replace the backticked call with exactly `` `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/discovery.py" uncovered "$FACTORY_DIR" <issue watermark>` prints: `` (keeps `python3`, `uncovered`, `"$FACTORY_DIR"`, `<issue watermark>`, and the trailing `prints:`)
