@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -148,6 +149,20 @@ class StackTest(RebasesCase):
         call = self.rebase_calls()[0]
         self.assertEqual(call[1:], ["--caller", "update-push", "eng-1", OLD, "eng-2", "eng-3"])
         self.assertEqual(self.head(13), NEW3)
+
+    def test_a_failing_babysit_start_is_an_issue_and_a_needs_you_line_naming_the_py(self):
+        repo_md = os.path.join(self.s.factory, "REPO.md")
+        with open(repo_md) as f:
+            text = f.read()
+        with open(repo_md, "w") as f:
+            f.write(re.sub(r"(?m)^babysit:.*$", "babysit: yes", text))
+        self.rebase_out(0, self.pushed(("eng-2", NEW2), ("eng-3", NEW3)) + "action: babysit-start\n")
+        self.record({11: {"headSha": NEW1}, 12: {"headSha": NEW2}, 13: {"headSha": OLD}})
+        out = self.start("update-push", "eng-1", OLD, "--pushed", "eng-1", "eng-2", "eng-3")
+        reason = "babysit-start.py exit 1: babysit-start.py: REPO.md babysit is 'yes', not true or false"
+        self.assertIn("issue: " + reason, self.logged())
+        self.assertIn("needs-you: babysitting not started for #11 #12 #13: " + reason, out)
+        self.assertNotIn("action: babysit 11", out)
 
     def test_a_head_not_recorded_line_of_either_name_records_the_pushed_head(self):
         for name in ("rebase.sh", "rebase.py"):
