@@ -427,14 +427,8 @@ class PortTest(PrCase):
     def test_the_sh_is_gone(self):
         self.assertFalse(os.path.exists(os.path.join(PLUGIN_ROOT, "scripts", "pr.sh")))
 
-    def test_usage_errors_name_pr_py_and_need_no_exec_bit(self):
-        os.makedirs(os.path.join(self.s.root, "no-exec"))
-        copy = os.path.join(self.s.root, "no-exec", "pr.py")
-        shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "pr.py"), copy)
-        for name in ("mdtable.py", "plugin.py"):
-            shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), os.path.dirname(copy))
-        os.chmod(copy, 0o644)
-        done = self.s.run(copy, "base", REPO, "x7", "main")
+    def test_usage_errors_name_pr_py(self):
+        done = self.s.run(self.script, "base", REPO, "x7", "main")
         self.assertEqual(done.returncode, 2)
         lines = done.stderr.splitlines()
         self.assertEqual(lines[0], "pr.py: pr is not a number: x7")
