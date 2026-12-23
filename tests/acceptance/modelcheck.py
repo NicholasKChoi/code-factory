@@ -8,7 +8,9 @@ A test class subclasses `ModelCase`, sets `MODEL`, and defines `state_<id>`, `is
 and `input_<id>` for each input (a `-` in an id is `_` in the method name). One test per transition and
 impl is generated: `py` runs `<SCRIPTS_DIR>/<py name>.py` and exists only when that file does; `sh` runs
 the live `<SCRIPTS_DIR>/<name>.sh` while it exists, else the copy at the model's `origin.commit` in
-`HISTORY_REPO`. `SCRIPTS_DIR`, `MODELS_DIR`, and `HISTORY_REPO` may be overridden by a subclass.
+`HISTORY_REPO`. `SCRIPTS_DIR`, `MODELS_DIR`, and `HISTORY_REPO` may be overridden by a subclass. Before each
+run a subclass may override `run_path(impl, path)` to run another file than the one named above, for
+example a copy of the plugin's scripts that the state builder has altered.
 """
 import dataclasses
 import importlib.util
@@ -343,6 +345,11 @@ class ModelCase(ScratchCase):
         old = Scratch.old_scripts(model.origin_commit, self.HISTORY_REPO)
         return os.path.join(old, "scripts", model.script + ".sh")
 
+    def run_path(self, impl, path):
+        """The file to run for `impl` ("sh" or "py"), called once per state after its builder and input
+        method ran; `path` is the default. A subclass overrides it to run a file its builder wrote."""
+        return path
+
     def _call(self, name, *args):
         try:
             return getattr(self, name)(*args)
@@ -366,11 +373,12 @@ class ModelCase(ScratchCase):
                 if not self._call(_method("is", state)):
                     self.fail(f"{_method('is', state)} is false after {_method('state', state)}")
                 argv, options = self._input(_method("input", t.input))
-                done = self.s.run(path, *argv, impl=impl, env=options.get("env"),
+                run = self.run_path(impl, path)
+                done = self.s.run(run, *argv, impl=impl, env=options.get("env"),
                                   input=options.get("stdin") or "")
                 self.assertEqual(done.returncode, t.exit, f"exit code; stderr: {done.stderr!r}")
                 for stream, patterns in (("stdout", t.stdout), ("stderr", t.stderr)):
-                    problem = stream_problem(patterns, getattr(done, stream), os.path.basename(path))
+                    problem = stream_problem(patterns, getattr(done, stream), os.path.basename(run))
                     if problem:
                         self.fail(f"{stream}: {problem}")
                 self._assert_state_after(state if t.target == "=" else t.target)

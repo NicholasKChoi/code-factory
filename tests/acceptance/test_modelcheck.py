@@ -367,6 +367,38 @@ class GeneratedTestsTest(TempCase):
         shutil.copy(os.path.join(MODELS, "toy.py"), d)
         self.assertEqual(len(generated_names(toy_class(SCRIPTS_DIR=d))), 2 * TOY_TRANSITIONS)
 
+    def test_the_path_hook_runs_the_file_its_builder_wrote_for_both_impls(self):
+        asked, log = [], os.path.join(self.tmp(), "ran")
+        marks = {"sh": ("#!/usr/bin/env bash\n", 'echo "$0" >> %s\n'),
+                 "py": ("#!/usr/bin/env python3\n", 'open(%r, "a").write(__import__("sys").argv[0] + "\\n")\n')}
+
+        def builder(name):
+            def build(self):
+                getattr(ToyMethods, name)(self)
+                alt = os.path.join(self.s.root, "alt")
+                os.makedirs(alt, exist_ok=True)
+                for ext, (shebang, mark) in marks.items():
+                    with open(os.path.join(MODELS, "toy." + ext)) as f:
+                        body = f.read().replace(shebang, "", 1)
+                    with open(os.path.join(alt, "toy-copy." + ext), "w") as f:
+                        f.write(shebang + mark % log + body)
+            return build
+
+        def run_path(self, impl, path):
+            asked.append((impl, os.path.basename(path)))
+            alt = os.path.join(self.s.root, "alt", "toy-copy." + impl)
+            return alt if os.path.exists(alt) else path
+
+        result = run_suite(toy_class(state_off=builder("state_off"), state_on=builder("state_on"),
+                                     run_path=run_path))
+        self.assertTrue(result.wasSuccessful(), report(result))
+        self.assertEqual(set(asked), {("sh", "toy.sh"), ("py", "toy.py")})
+        ran = set()
+        if os.path.exists(log):
+            with open(log) as f:
+                ran = {os.path.basename(line.strip()) for line in f}
+        self.assertEqual(ran, {"toy-copy.sh", "toy-copy.py"})
+
     def test_the_py_name_follows_renames_of_the_plugin_module(self):
         d = self.tmp()
         shutil.copy(os.path.join(MODELS, "toy.sh"), d)
