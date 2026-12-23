@@ -153,7 +153,7 @@ class AllowCoverageTest(ScratchCase):
             "bash ${CLAUDE_PLUGIN_ROOT}/scripts/fold-knowledge.sh\n"
             "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/discovery.py due\n"
             "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/discovery.py record x\n"
-            "bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start x\n"
+            'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.py" start x\n'
             'bash "${CLAUDE_PLUGIN_ROOT}/scripts/pull-main.sh" "$FACTORY_DIR" main')
         self.assertEqual(len(calls), 7)
         self.assertEqual(problems(calls, base, {}), [])
@@ -183,11 +183,11 @@ class AllowCoverageTest(ScratchCase):
 
     def test_question_bot_is_allowed_for_start_only(self):
         rules = self.rules()
-        start = collect_calls("bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start x")
+        start = collect_calls('python3 "${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.py" start x')
         self.assertEqual(problems(start, rules, {}), [])
         for sub in ("stop", "status", "forget", "install-service", "uninstall-service", "run"):
             with self.subTest(sub):
-                call = collect_calls(f"bash ${{CLAUDE_PLUGIN_ROOT}}/scripts/question-bot.sh {sub} x")
+                call = collect_calls(f'python3 "${{CLAUDE_PLUGIN_ROOT}}/scripts/question-bot.py" {sub} x')
                 self.assertEqual(len(problems(call, rules, {})), 1)
 
     def test_rules_parse_for_every_bash_and_python_rule(self):
@@ -224,8 +224,8 @@ class AllowCoverageTest(ScratchCase):
                                  [Rule(interp, sub, True) for sub in ("status", "stop")])
                 self.assertEqual(sorted(run[serve], key=repr),
                                  [Rule(interp, sub, True) for sub in ("start", "status", "stop")])
-                self.assertEqual(base[f"question-bot.{ext}"], [Rule(interp, "start", True)])
                 self.assertEqual(base[f"locate.{ext}"], [Rule(interp, None, False)])
+        self.assertEqual(base["question-bot.py"], [Rule("python3", "start", True)])
 
     def test_exempt_entries_have_a_reason(self):
         for name, reason in EXEMPT.items():

@@ -213,7 +213,7 @@ class DriveTest(ControlCase):
                 self.assertEqual(done.returncode, 4, done.stderr)
                 self.assertIsNotNone(self.request())
                 self.assertIn(loop, done.stdout)
-                start = f"question-bot.sh start {self.s.project}/QUESTIONS.md"
+                start = f"question-bot.py start {self.s.project}/QUESTIONS.md"
                 self.assertEqual(start in done.stdout, has_board)
 
     def test_long_phase_is_cut_within_the_cap(self):
@@ -276,13 +276,13 @@ class LongPathTest(ControlCase):
                     _, past = self.probe(action, board_file, high)
                     growth = short.count(short_project)
                     self.assertIn(f"drive-loop.sh {short_project}", short)
-                    self.assertEqual(f"question-bot.sh start {short_project}/QUESTIONS.md" in short, board_file)
+                    self.assertEqual(f"question-bot.py start {short_project}/QUESTIONS.md" in short, board_file)
                     self.assertGreater(len(short) + growth, 1900, "the full commands would fit one char further")
                     self.assertGreater(growth, 0)
                     self.assertNotIn(before_project, past)
                     self.assertIn("The drive request waits", past)
                     self.assertIn("drive-loop.sh", past)
-                    self.assertEqual("question-bot.sh start" in past, board_file)
+                    self.assertEqual("question-bot.py start" in past, board_file)
 
     def test_fit_adds_no_ellipsis_to_an_empty_text(self):
         self.assertEqual(control.fit("h" * 1000, "", "t" * 1000), "h" * 1000 + "t" * 1000)
@@ -341,7 +341,7 @@ class FileTest(ControlCase):
         self.opt_in()
         self.add_board()
         for name, served, code, said in (("served", True, 0, "drive starts"),
-                                         ("not served", False, 4, "question-bot.sh start")):
+                                         ("not served", False, 4, "question-bot.py start")):
             with self.subTest(name):
                 self.clear_state()
                 if served:
@@ -443,7 +443,7 @@ class FileTest(ControlCase):
                     self.assertTrue(done.stdout.endswith("\nA drive starts in about a minute.\n"))
                 if code == 4:
                     self.assertIn(f"drive-loop.sh {self.s.project}\n", done.stdout)
-                    self.assertIn(f"question-bot.sh start {self.s.project}/QUESTIONS.md\n", done.stdout)
+                    self.assertIn(f"question-bot.py start {self.s.project}/QUESTIONS.md\n", done.stdout)
 
     def test_backlog_that_is_a_directory_exits_1_and_writes_nothing(self):
         self.opt_in()
