@@ -68,20 +68,4 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q241
-
-## Q235: Rebase stale M7 PRs #362 #369 #371 #372-#376 onto main
-kind: handoff
-options: A) Done | B) Not now
-recommendation: A: after merging main into each branch
-priority: high
-thread: 1585045751631839283
-
-Seven open M7 PRs are stale against main and cannot merge or pass CI. The factory's base-merge refresh refuses milestone rows (backlog item scripts/refresh.py:55), and no pass rebases them.
-- #362 (ENG-302) and #369 (ENG-281): conflicts with main, merge-failed.
-- #371 (ENG-307): CI acceptance 6 fails, likely stale next.sh refs.
-- #372-#376 (ENG-278, 280, 285, 292, 305): just opened; #372 acceptance 5 fails because its branch lacks the merge-message.py port on main. Expect the same on the rest; #372/#373 also conflict with each other.
-What proceeds without it: gates on other tickets (rework, spec) continue.
-Run in a terminal in the code repo: /code-factory:manage engine babysit <PR> for each, or merge origin/main into each branch and push.
-
-### Answer
+next: Q242
