@@ -395,7 +395,7 @@ class Locks:
         return 0
 
     def run(self, cmd):
-        if cmd in ("acquire", "phase", "release", "status"):
+        if cmd in LANE_COMMANDS:
             return getattr(self, cmd)()
         if cmd in ("renew", "end"):
             return self.renew_or_end(cmd)
