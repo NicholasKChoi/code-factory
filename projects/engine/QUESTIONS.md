@@ -68,7 +68,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q237
+next: Q238
 
 ## Q235: Rebase stale M7 PRs #362 #369 #371 #372-#376 onto main
 kind: handoff
@@ -95,5 +95,20 @@ thread: 1585068586920059024
 
 ENG-276 (port checks-evidence) is parked as needs_spec: its model pins origin.commit to ENG-275's unmerged branch tip, which a squash merge drops from main, so CI would fail after ENG-275 (#380) merges. Waits on #380 merging; then re-spec pins origin.commit to the main squash commit. #380 also has no CI checks reported on its head (workflow did not trigger); #381 not yet babysat.
 - Other M7 ports stacked on unmerged branches share this origin.commit problem
+
+### Answer
+
+## Q237: Add phone-only factory sessions (no terminal) to the backlog?
+kind: decision
+options: A) Standalone bug: not a bug | B) Standalone chore: it changes owner-visible behavior | C) Debug: no cause to find | D) Milestone: add it as a new feature | E) Docs: not a docs gap | F) Drop: keep terminal handoffs
+recommendation: D: it adds owner-visible behavior and needs a design (who owns the server, nightly shutdown).
+priority: low
+thread: 1585088797119352832
+
+Only you can say if this is worth building: it adds a way to start factory sessions from your phone, and it adds scope to the backlog.
+- Today every handoff says to run a command in a terminal on the machine (docs/guide.md, drive handoffs). Eight past handoffs did.
+- Idea: keep a Claude Code Remote Control server running in the repo so a handoff can link to a session you open from the phone.
+- Open: the bot service stops at the 2AM shutdown, and the first run needs a terminal to accept Remote Control.
+- Scanner confidence: standard. Report: discovery/milestone-2026-12-22-1.md
 
 ### Answer
