@@ -61,3 +61,13 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-12-23 (review)
+Source: reports/ENG-303-review-4.md; passed tips: none; bounced tip: 69c515745e6948cad7e0835310b257448925b835
+
+### Required fixes
+- [ ] tests/acceptance/test_mutation_items_model.py:7 - (text) Replace "A report's hash and items come from the impl's own listing of the state, which is what a recorded run would quote." with exactly: "A report's hash comes from the live script's listing of the state (the `.py` once it exists), as a recorded run would quote it, whichever impl runs the input, so a `check` transition run on the archived `.sh` also fails when the two impls hash a state differently; its item row names `a.test.ts:1`, the one item of every state that lists one."
+- [ ] agents/implementer.md:76 - (text) Replace `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.py` with exactly `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.py"`; change nothing else on the line.
+- [ ] agents/implementer.md:164 - (text) Replace `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.py` with exactly `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.py"`; change nothing else on the line.
+- [ ] agents/review.md:105 - (text) Replace `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.py` with exactly `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.py"`; change nothing else on the line.
+- [ ] reports/ENG-303-implementer-<next>.md Mutation checks - Rebuild the record at the new tip, since fix 1 changes the hash. Key the problem claim rows as `claim tests/acceptance/test_mutation_items_port.py:72 <problem>` (not `:85`/`:92`). Add `claim tests/acceptance/test_mutation_items_port.py:101 a stdlib-named module beside the script is not imported` (break `del sys.path[0]` to `pass`, failing `:109`) and `claim tests/acceptance/test_mutation_items_port.py:112 a failed git command is not an empty diff` (break `if code:` to `if False:` in `git()`, failing `:121`), with line numbers updated if fix 1 shifts them.

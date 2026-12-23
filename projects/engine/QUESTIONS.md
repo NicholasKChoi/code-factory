@@ -68,4 +68,17 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q244
+next: Q245
+
+## Q244: PR #369 (ENG-281 port push.sh) conflicts with main: rebase it
+kind: handoff
+blocks: ENG-283 (Port checkout.sh to checkout.py), ENG-284 (Port rebase.sh to rebase.py)
+options: A) Done | B) Not now
+thread: 1585377514912743434
+
+PR #369 (ENG-281, port push.sh to push.py) is CONFLICTING with main, so Auto-merge cannot merge it. Checks pass at the old head, but the merge-state is DIRTY.
+- 6 other M7 PRs were merged or retried this pass (#374, #395, #371, #375 merged; #385, #387 checks failing).
+- Needs: rebase or resolve conflicts on eng-281-port-push, from a terminal in the code repo (refresh skips milestone rows).
+Without it: ENG-281 stays awaiting_merge; ENG-283, ENG-284 wait on it; everything else proceeds.
+
+### Answer
