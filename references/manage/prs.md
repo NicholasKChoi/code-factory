@@ -45,7 +45,7 @@ string; absent means unknown. `gate.py` (each pushed head), `babysit.py` (FIXED)
 merged PR. The row's `branchTip` cannot stand in for it: simplify's new tips are recorded there before
 any push.
 
-**Stale PR body**: when tech-lead's `pr.sh body` cannot rewrite a PR body, it saves the body or
+**Stale PR body**: when tech-lead's `pr.py body` cannot rewrite a PR body, it saves the body or
 reports it unsaved. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/stale-body.py"` keeps every record of
 these; its header is the contract. Never delete such a file, PATCH a body, or write a `needs-you:`
 or `resolved:` line yourself. `gate.py` makes the gate's calls (its entry check and each tech-lead
@@ -144,7 +144,7 @@ When the permission check denies `merge.py` (`qualify`, `open`, `run`, or `decli
 `checks-evidence.py`, stop merging (for babysit's call, end babysitting for the pass, Mode
 `babysit`), log an `issue:`, and put under Needs you (a handoff item in a drive pass) the handoff
 Plugin script calls, Denied call, gives for the denied script. Name the PRs that qualified. When the
-tech-lead, rebase, babysitter, or debugger agent reports `pr.sh` or `push.sh` denied, the debug
+tech-lead, rebase, babysitter, or debugger agent reports `pr.py` or `push.sh` denied, the debug
 pipeline's own `push.sh` call is denied, or your own `rebases.py` call (Rebases) is denied, do the
 same for that script.
 

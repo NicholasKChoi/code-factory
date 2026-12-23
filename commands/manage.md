@@ -63,7 +63,7 @@ cannot be read.
 
 - Current rule absent from both: the handoff gives the `allow.py` command with the flag that adds that
   script (none for the base group, `--with-run` for `run-command.py` and `serve.sh start`, `--with-prs` for
-  `pr.sh`, `push.sh`, `rebase.sh`, and `rebases.py`, `--with-merge` for `merge.py`): `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/allow.py" [flag]
+  `pr.py`, `push.sh`, `rebase.sh`, and `rebases.py`, `--with-merge` for `merge.py`): `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/allow.py" [flag]
   "$(git rev-parse --show-toplevel)"` (`init.md` Permissions).
 - Current rule present: the handoff contains no `allow.py` command. It says the rule exists and the
   call was denied anyway (the call's shape or the classifier), names the denied call as written, and
@@ -654,7 +654,7 @@ eligible tasks in parallel:
 
    | line | what you do |
    |------|-------------|
-   | `integrated <id> #<n> old-tip <sha> base <b>` | apply the ticket's `On merge` items and retire lessons (On merge); run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.py" clean "$PROJECT_DIR" <n>`, which removes a merge-body file an interrupted Auto-merge left (a non-zero exit logs an `issue:` line naming the path it printed and changes no reconcile outcome); when the merged diff adds or changes a design doc or an API schema (such as `openapi.json`), delete each PROJECT.md `## Decisions` line it now states. When `<b>` is not `baseBranch` (a middle or top PR of a stack merged into the branch below it) and an open PR is based on its branch, put the stack under Needs you (a handoff item in a drive pass), with no `pr.sh base` and no `rebase.sh` call |
+   | `integrated <id> #<n> old-tip <sha> base <b>` | apply the ticket's `On merge` items and retire lessons (On merge); run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.py" clean "$PROJECT_DIR" <n>`, which removes a merge-body file an interrupted Auto-merge left (a non-zero exit logs an `issue:` line naming the path it printed and changes no reconcile outcome); when the merged diff adds or changes a design doc or an API schema (such as `openapi.json`), delete each PROJECT.md `## Decisions` line it now states. When `<b>` is not `baseBranch` (a middle or top PR of a stack merged into the branch below it) and an open PR is based on its branch, put the stack under Needs you (a handoff item in a drive pass), with no `pr.py base` and no `rebase.sh` call |
    | `rebase-above #<n> <branch> <old tip> <child>...` | Rebases, caller `reconcile` |
    | `awaiting_merge <id> #<n>`, `archived <id>`, `base <sha> ...` | nothing more |
    | `behind #<n> <branch>` | Rebases, caller `behind`, after the `integrated` and `rebase-above` work |

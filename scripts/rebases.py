@@ -28,7 +28,7 @@ prints a `then:` line. <key> is printed in that line.
 
 start, per caller. update-push, fixed, direct, reconcile with old `none`: no rebase.sh call; the
 rebase agent for the whole stack. automerge and reconcile first retarget the lowest child
-(`pr.sh base <repo> <lowest child PR> <baseBranch>`; a failure logs an `issue:` and the run goes on).
+(`pr.py base <repo> <lowest child PR> <baseBranch>`; a failure logs an `issue:` and the run goes on).
 behind: the row's pre-call record, `checkout.sh task`, and the own-commit check (batch.py); a
 non-zero exit or a failed check is an `issue:` and a needs-you line, and no rebase.sh call. Then
 `git rev-list --merges origin/<baseBranch>..<branch>` in the task checkout: a merge commit is the
