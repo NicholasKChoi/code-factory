@@ -59,6 +59,7 @@ Single-component change outside the core control loop; no diagram required.
 - [ ] No prompt, doc, template, or script docstring under `agents/`, `commands/`, `pipelines/`, `references/`, `docs/`, `scripts/` names `serve.sh` as a call target or script (the review-checked end state; frozen migrations excluded).
 - [ ] The module docstring of `serve.py` matches the base `serve.sh` header apart from the `.sh` to `.py` name change (review compares them).
 - [ ] `commands.lint` passes, and `test_load_budget.py` and `test_allow_coverage.py` pass.
+- [ ] `start`'s log tail, on both the exited-before-listening and the timed-out failure, is the last 20 newline-terminated lines of the log as `tail -20` prints them, also when a line holds carriage returns; a test fails if `\r` counts as a line break. (rework 1)
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
@@ -76,3 +77,12 @@ none
 - Underspecified: Context said a model-exposed bug goes to BACKLOG.md while Out of scope barred BACKLOG.md edits.
 - Changed: new Scope item 6 makes the implementer add the `[follow-up ENG-288]` items (the design's port rule); Context and Out of scope use the same wording. No criterion changed.
 - Stands: all other Scope and criteria.
+
+## Rework 1 - 2026-12-22 (review)
+Source: reports/ENG-288-review-8.md; passed tips: none; bounced tip: 86372b83a9447981b9cd82042e29bfb6cb1c1554
+
+### Required fixes
+- [x] scripts/serve.py:111 - Read the log tail with `f.readlines()` (binary mode, splits on `b"\n"` only) instead of `splitlines(keepends=True)`, keep `[-20:]`, and add a `tests/acceptance/test_serve.py` case: start `for i in $(seq 1 30); do echo "line $i"; done; printf "step\r%.0s" $(seq 1 25); echo; exit 3` with timeout 30, assert exit 1, `line 12` in stderr and `line 11` not in stderr (fails at the tip, where the tail holds no `line` text).
+  criterion: new: `start`'s log tail, on both the exited-before-listening and the timed-out failure, is the last 20 newline-terminated lines of the log as `tail -20` prints them, also when a line holds carriage returns; a test fails if `\r` counts as a line break.
+- [x] tests/acceptance/test_serve_model.py:129 - Make `is_idle` also require that the group whose pid is in `self.p("leader")`, when that file exists, is gone (`wait_for(lambda: not group_alive(pid))`), so `start-never-idle` and `start-never-stale` fail when the timeout path leaves the server running. Record the break (`scripts/serve.py:157` `stop(state, port, child, quiet=True)` replaced by `os.remove(pid_file)`: at the tip both transitions pass with it, 8/8 under `-k start_never`) and the failing transitions in the Mutation checks.
+- [x] tests/acceptance/test_allow_coverage.py:218 - Add a `claim tests/acceptance/test_allow_coverage.py:218 pinned shapes hold` row to the Mutation checks, with a break that fails an assertion checking that claim (for example the `allow.py` serve ` start *` row renamed, failing line 222), re-run at the new tip.
