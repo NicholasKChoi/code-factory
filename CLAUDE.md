@@ -34,3 +34,7 @@
 - Plugin fixes often start from a session in another repo. Transcripts live at
   `~/.claude/projects/<dir>/<session-id>.jsonl`; extract the user and assistant turns with a script
   instead of reading the raw file.
+- `integrations/<tool>/` holds UI glue for outside tools (herdr). An integration reads engine state only
+  through a typed view in `scripts/` (`scripts/managers.py`), never lock files, state files, or other
+  scripts' JSON. The view gets acceptance tests; the integration gets none: CI type-checks it in pyright
+  strict mode (`pyrightconfig.json`), so a renamed view field fails the build.
