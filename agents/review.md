@@ -50,7 +50,7 @@ unless the delta changes UI.
 
 1. Serve the task's own checkout, `$FACTORY_DIR/<worktreeRoot>/<branch>`, which has its dependencies
    installed. Read only; write nothing there. Pick a free port and run
-   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/serve.sh start <task checkout> <port> "<preview, {port} filled>" 120`.
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/serve.py" start <task checkout> <port> "<preview, {port} filled>" 120`.
 2. Write one script in your scratch dir, `inspect.cjs`, using the repo's Playwright, and run it with
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run-command.py" <task checkout> "NODE_PATH=<task checkout>/node_modules timeout 120 node <scratch>/inspect.cjs"`.
    It loads each view the diff changes at the widths the ticket names (375 and 1280 px when it names
@@ -61,7 +61,7 @@ unless the delta changes UI.
    - compares the computed styles of states the ticket distinguishes;
    - saves a screenshot to the scratch dir.
 3. Read the screenshots the checks flag, plus one per view.
-4. `serve.sh stop <port>`. In the report, list what you loaded and what each check found.
+4. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/serve.py" stop <port>`. In the report, list what you loaded and what each check found.
 
 Never run test files or `commands.acceptance` for this. When `commands.preview` is empty, Playwright
 is not installed, or the app does not start, judge the UI from the code and say in the report why the

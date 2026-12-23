@@ -125,9 +125,9 @@ move between checkouts by local fetch and stay off origin until tech-lead pushes
   before you report back, on failure paths too. A leftover server holds its port and stalls the
   next agent's run.
 - Start a dev server or preview with
-  `bash ${CLAUDE_PLUGIN_ROOT}/scripts/serve.sh start <dir> <port> "<command>" [timeout-s]`. It runs the
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/serve.py" start <dir> <port> "<command>" [timeout-s]`. It runs the
   command through run-command.py in its own process group, waits until the port listens, and on failure
-  prints the log tail. Stop it with `serve.sh stop <port>`; `serve.sh status <port>` checks it.
+  prints the log tail. Stop it with `serve.py stop <port>`; `serve.py status <port>` checks it.
 - For another long-running process, start it in the background, record its PID
   (`cmd > "$LOG" 2>&1 & PID=$!`), and `kill $PID` when done. When it spawns children, start it with
   `setsid` and kill the process group: `kill -- -$PID`.

@@ -101,7 +101,7 @@ class CollectorTest(unittest.TestCase):
                                  [(name, "python3" if name.endswith(".py") else "bash", False)])
 
     def test_reads_the_subcommand_and_the_bare_form(self):
-        serve, locate = collect_calls('bash ${CLAUDE_PLUGIN_ROOT}/scripts/serve.sh stop 80\n'
+        serve, locate = collect_calls('python3 ${CLAUDE_PLUGIN_ROOT}/scripts/serve.py stop 80\n'
                                       '$(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/locate.py")')
         self.assertEqual((serve.sub, serve.noargs), ("stop", False))
         self.assertEqual((locate.sub, locate.noargs), (None, True))
@@ -192,7 +192,7 @@ class AllowCoverageTest(ScratchCase):
 
     def test_rules_parse_for_every_bash_and_python_rule(self):
         rules = self.rules()
-        self.assertIn(Rule("bash", "start", True), rules["serve.sh"])
+        self.assertIn(Rule("python3", "start", True), rules["serve.py"])
         self.assertIn(Rule("python3", None, False), rules["locate.py"])
         self.assertIn(Rule("python3", None, True), rules["ticket-lint.py"])
         self.assertIn(Rule("python3", None, True), rules["control.py"])
@@ -211,19 +211,17 @@ class AllowCoverageTest(ScratchCase):
         rules = self.rules()
         for sub in ("start", "stop", "status"):
             self.assertEqual(problems(collect_calls(
-                f"bash ${{CLAUDE_PLUGIN_ROOT}}/scripts/serve.sh {sub} 80"), rules, {}), [])
+                f"python3 ${{CLAUDE_PLUGIN_ROOT}}/scripts/serve.py {sub} 80"), rules, {}), [])
         self.assertEqual(len(problems(collect_calls(
-            "bash ${CLAUDE_PLUGIN_ROOT}/scripts/serve.sh restart 80"), rules, {})), 1)
+            "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/serve.py restart 80"), rules, {})), 1)
 
-    def test_pinned_shapes_hold_in_both_interpreters(self):
+    def test_pinned_shapes_hold(self):
         base, run = self.printed("--print"), self.printed("--print", "--with-run")
-        for interp, ext in (("python3", "py"), ("bash", "sh")):
-            with self.subTest(interp):
-                serve = f"serve.{ext}"
-                self.assertEqual(sorted(base[serve], key=repr),
-                                 [Rule(interp, sub, True) for sub in ("status", "stop")])
-                self.assertEqual(sorted(run[serve], key=repr),
-                                 [Rule(interp, sub, True) for sub in ("start", "status", "stop")])
+        self.assertEqual(sorted(base["serve.py"], key=repr),
+                         [Rule("python3", sub, True) for sub in ("status", "stop")])
+        self.assertEqual(sorted(run["serve.py"], key=repr),
+                         [Rule("python3", sub, True) for sub in ("start", "status", "stop")])
+        self.assertNotIn("serve.sh", base)
         self.assertEqual(base["question-bot.py"], [Rule("python3", "start", True)])
         self.assertEqual(base["locate.py"], [Rule("python3", None, False)])
 
