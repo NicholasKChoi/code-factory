@@ -87,7 +87,8 @@ def current_head(pr, repo):
 
 
 def logged_green(project, pr, head):
-    """Whether a reports/run-*.md line holds `#<pr> babysit: GREEN at <head>` not followed by a hex digit."""
+    """Whether a reports/run-*.md line holds `#<pr> babysit: GREEN at <head>` followed by a character
+    other than 0-9 and a-f, or by the end of the line."""
     green = re.compile(re.escape(f"#{pr} babysit: GREEN at {head}") + r"(?:[^0-9a-f]|$)")
     for path in sorted(glob.glob(os.path.join(glob.escape(project), "reports", "run-*.md"))):
         try:
