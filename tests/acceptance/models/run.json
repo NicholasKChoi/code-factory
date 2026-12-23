@@ -7,7 +7,7 @@
   "states": {
     "no-setup": "REPO.md has shellSetup: \"\"",
     "exports": "shellSetup prints to stdout and stderr, then exports CF_PROBE=1",
-    "comment": "shellSetup exports CF_PROBE=2 and its line ends with a trailing # comment after the closing quote",
+    "comment": "shellSetup exports CF_PROBE=2 and its line ends with a # comment that holds quote marks, after the closing quote",
     "no-repo-md": "the state dir holds no REPO.md",
     "failing": "shellSetup prints to stdout and stderr, then fails"
   },

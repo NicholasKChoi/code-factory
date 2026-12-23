@@ -16,7 +16,7 @@ NOISE = "echo noise; echo err >&2; "
 SETUPS = {
     "no-setup": '""',
     "exports": '"%sexport CF_PROBE=1"' % NOISE,
-    "comment": '"export CF_PROBE=2"   # trailing comment',
+    "comment": '"export CF_PROBE=2"   # a "quoted" comment',
     "failing": '"%sfalse"' % NOISE,
 }
 SETUP_LINE = re.compile(r"(?m)^  shellSetup:.*$")
