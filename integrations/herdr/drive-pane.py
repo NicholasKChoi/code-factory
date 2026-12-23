@@ -3,11 +3,14 @@
 
 Usage: python3 drive-pane.py <slug> [--interval SECONDS]
 
-Run it in a herdr pane (drive-panes.py opens one per drive). Every interval it reads the live
+Run it in a herdr pane (drive-panes.py opens the first ones). Every interval it reads the live
 managers and reports the drive for <slug> on this pane: state working while its lock is live, idle
-("stopped") when not, and the phase and age as sidebar tokens. It registers itself as the pane's
-resume command, so herdr starts it again after a restart. Ctrl-C stops it and releases the pane;
-closing the pane stops it for good.
+("stopped") when not, and the phase and age as sidebar tokens. One drive pane at a time (a file
+lock) also opens panes for drives that started since and refreshes the `drives` workspace's
+summary token; it waits a short grace period after starting, so panes herdr restores re-report
+before it looks for missing ones. It registers itself as the pane's resume command, so herdr
+starts it again after a restart. Ctrl-C stops it and releases the pane; closing the pane stops it
+for good.
 """
 from __future__ import annotations
 
@@ -19,12 +22,10 @@ import sys
 import time
 from typing import Optional
 
-from herdr_cli import (HERE, SOURCE, Manager, ManagersError, agent_label, clip, herdr, live_managers,
-                       require_herdr, seq)
+from herdr_cli import (HERE, SOURCE, Duty, Manager, ManagersError, agent_label, clip, herdr,
+                       is_drive, live_managers, require_herdr, seq)
 
-
-def find(slug: str) -> Optional[Manager]:
-    return next((m for m in live_managers() if m.slug == slug and m.kind == "drive" and m.lane is None), None)
+GRACE = 20
 
 
 def ago(seconds: int) -> str:
@@ -40,6 +41,7 @@ def main() -> None:
     pane = os.environ["HERDR_PANE_ID"]
     label = agent_label(args.slug)
     resume = ["python3", os.path.join(HERE, "drive-pane.py"), args.slug]
+    duty, recent, started = Duty(), dict[str, float](), time.time()
 
     def release(*_: object) -> None:
         herdr("pane", "release-agent", pane, "--source", SOURCE, "--agent", label)
@@ -48,13 +50,17 @@ def main() -> None:
     signal.signal(signal.SIGINT, release)   # a deliberate stop; SIGHUP/SIGTERM keep the resume command
     last_state = ""
     while True:
+        m: Optional[Manager] = None
+        error = ""
         try:
-            m = find(args.slug)
-            error = ""
-        except ManagersError as e:
-            m, error = None, str(e)
-        state = "unknown" if error else ("working" if m else "idle")
-        phase = clip(error or (m.phase if m else "stopped"))
+            managers = live_managers()
+            m = next((x for x in managers if x.slug == args.slug and is_drive(x)), None)
+            if time.time() - started >= GRACE:
+                duty.run(managers, recent)
+        except (ManagersError, RuntimeError) as e:
+            error = str(e)
+        state = "unknown" if error and not m else ("working" if m else "idle")
+        phase = clip(m.phase if m else (error or "stopped"))
         age = ago(m.age_seconds()) if m else ""
         if state != last_state:
             herdr("pane", "report-agent", pane, "--source", SOURCE, "--agent", label, "--state", state,

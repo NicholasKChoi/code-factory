@@ -1,12 +1,20 @@
-# Optional: add each drive's age and phase to herdr's sidebar. Merge into
-# ~/.config/herdr/config.toml, then run `herdr server reload-config`.
-# These are herdr's default agent rows plus the `$age` and `$phase` tokens drive-pane.py reports.
-# Other panes never report those tokens, and herdr drops a missing token (and a row left empty), so
-# their rows are unchanged. herdr's `rows_by_agent` overrides only built-in agents, not reported
-# ones like these, so the shared `rows` is the place to add them.
+# Optional: show drive details in herdr's sidebar. Merge into ~/.config/herdr/config.toml, then run
+# `herdr server reload-config`.
+# These are herdr's default rows plus the tokens this integration reports: `$age` and `$phase` on
+# each drive pane (Agents section), `$drives` on the `drives` workspace (Spaces section). Nothing
+# else reports those tokens, and herdr drops a missing token (and a row left empty), so other rows
+# are unchanged. herdr's `rows_by_agent` overrides only built-in agents, not reported ones like
+# these, so the shared `rows` is the place to add them.
 [ui.sidebar.agents]
 rows = [
   ["state_icon", "machine", "workspace", "tab"],
   ["agent", "$age"],
   ["$phase"],
+]
+
+[ui.sidebar.spaces]
+rows = [
+  ["state_icon", "workspace"],
+  ["branch", "git_status"],
+  ["$drives"],
 ]
