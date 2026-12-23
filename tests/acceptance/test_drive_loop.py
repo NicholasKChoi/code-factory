@@ -2303,6 +2303,8 @@ class PluginUpdateTest(unittest.TestCase):
                                 ("between discovery and pass 1", ("standalone",), [DISCOVER, PASS])]:
             with self.subTest(name):
                 s = self.scratch()
+                # Every guard is a .py now, so the copy starts the swapped one as a .sh stand-in.
+                self.as_form(swapped, "sh")
                 path, text = self.py_form(swapped)
                 first = {**CHANGED, "write": {path: text}, "remove": [self.script(swapped)]}
                 code, lines, _ = DriveLoopTest.drive(self, s, [first, UNCHANGED], due=due, plugin=self.root,
