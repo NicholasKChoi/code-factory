@@ -127,7 +127,10 @@ class ServeModel(ModelCase):
             f.write(f"{exited.pid}\n")
 
     def is_idle(self):
-        return not os.path.exists(self.pid_file) and not listening(self.port)
+        if os.path.exists(self.pid_file) or listening(self.port):
+            return False
+        leader = self.file_pid(self.p("leader"))
+        return not leader or wait_for(lambda: not group_alive(leader))
 
     def is_running(self):
         pid = self.file_pid(self.pid_file)

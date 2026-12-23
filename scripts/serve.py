@@ -108,7 +108,7 @@ def stop(state, port, child=None, quiet=False):
 def print_log_tail(log):
     sys.stderr.flush()
     with open(log, "rb") as f:
-        lines = f.read().splitlines(keepends=True)
+        lines = f.readlines()
     sys.stderr.buffer.write(b"".join(lines[-20:]))
     sys.stderr.buffer.flush()
 

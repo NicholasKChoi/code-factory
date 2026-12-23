@@ -165,6 +165,14 @@ class ServeProcessTest(ServeCase):
         self.assertIn("exited before listening", done.stderr)
         self.assertFalse(os.path.exists(self.state_file("pid")))
 
+    def test_log_tail_counts_only_newlines_as_line_breaks(self):
+        command = ('for i in $(seq 1 30); do echo "line $i"; done; '
+                   'printf "step\\r%.0s" $(seq 1 25); echo; exit 3')
+        done = self.serve("start", self.s.code, str(self.port), command, "30")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("line 12\n", done.stderr)
+        self.assertNotIn("line 11\n", done.stderr)
+
     def test_captured_pipes_close_while_the_server_keeps_running(self):
         self.ports.append(self.port)
         command = f"{sys.executable} -m http.server {self.port} --bind 127.0.0.1"
