@@ -13,11 +13,10 @@ import subprocess
 import sys
 
 
-def git(*args, quiet=False, capture=False):
+def git(*args, capture=False):
     """Runs git; a failure ends the script with git's exit status."""
     done = subprocess.run(["git", *args], text=True,
-                          stdout=subprocess.PIPE if capture else None,
-                          stderr=subprocess.DEVNULL if quiet else None)
+                          stdout=subprocess.PIPE if capture else None)
     if done.returncode != 0:
         sys.exit(done.returncode)
     return done.stdout.rstrip("\n") if capture else ""
@@ -30,17 +29,17 @@ def succeeds(*args):
 def exclude_state_dir(state_dir, repo_root, common_dir):
     if not state_dir.startswith(repo_root + "/"):
         return
-    entry = "/" + state_dir[len(repo_root) + 1:] + "/"
+    entry = os.fsencode("/" + state_dir[len(repo_root) + 1:] + "/")
     exclude = os.path.join(common_dir, "info", "exclude")
     os.makedirs(os.path.dirname(exclude), exist_ok=True)
     try:
-        with open(exclude) as f:
-            if entry in f.read().split("\n"):
+        with open(exclude, "rb") as f:
+            if entry in f.read().split(b"\n"):
                 return
     except OSError:
         pass
-    with open(exclude, "a") as f:
-        f.write(entry + "\n")
+    with open(exclude, "ab") as f:
+        f.write(entry + b"\n")
 
 
 def origin_url():

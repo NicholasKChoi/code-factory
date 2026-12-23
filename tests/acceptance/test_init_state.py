@@ -39,6 +39,15 @@ class InitStateTest(ScratchCase):
         with open(os.path.join(self.s.code, ".git", "info", "exclude")) as f:
             self.assertEqual(f.read().splitlines().count("/.claude/code-factory/"), 1)
 
+    def test_exclude_file_with_non_utf8_bytes_still_gets_the_entry_once(self):
+        exclude = os.path.join(self.s.code, ".git", "info", "exclude")
+        with open(exclude, "wb") as f:
+            f.write(b"caf\xe9.txt\n")
+        self.init()
+        self.init()
+        with open(exclude, "rb") as f:
+            self.assertEqual(f.read(), b"caf\xe9.txt\n/.claude/code-factory/\n")
+
     def test_state_branch_on_origin_is_cloned_from_origin(self):
         self.init()
         self.s.commit(self.s.factory, "REPO.md", "x\n", "state")
