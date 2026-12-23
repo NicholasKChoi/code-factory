@@ -98,6 +98,8 @@ class PhaseTest(PhaseCase):
             ("both set", {}, [[["phase", self.s.project, PREFIX + ": review"], OWNER]]),
             ("project of only whitespace", {"CODE_FACTORY_DRIVE_PROJECT": " "},
              [[["phase", " ", PREFIX + ": review"], OWNER]]),
+            ("prefix of only whitespace", {"CODE_FACTORY_DRIVE_PHASE": " "},
+             [[["phase", self.s.project, " : review"], OWNER]]),
             ("no project", {"CODE_FACTORY_DRIVE_PROJECT": ""}, []),
             ("no prefix", {"CODE_FACTORY_DRIVE_PHASE": ""}, []),
         ]
