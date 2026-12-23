@@ -113,7 +113,7 @@ class AllowNetworkTest(ScratchCase):
         data = self.read()
         self.assertEqual(domains(data), HOSTS)
         allow = " ".join(data["permissions"]["allow"])
-        for script in ("checkout.sh", "run-command.py", "pr.sh", "merge.py"):
+        for script in ("checkout.sh", "run-command.py", "pr.py", "merge.py"):
             self.assertIn("/scripts/%s " % script, allow)
         self.assertNotIn("run.sh", allow)
 

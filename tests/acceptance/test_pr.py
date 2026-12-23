@@ -3,17 +3,34 @@ import os
 import shlex
 import shutil
 import stat
+import subprocess
+import unittest
 
-from fixture import PLUGIN_ROOT
+from fixture import PLUGIN_ROOT, TIMEOUT
+from modelcheck import require_history
 from test_merge_message import GRAPH_HEADER, REPO, MergeMessageCase
 
 SHA = "c" * 40
 
 
+def gh_call_problem(argv):
+    """Why `argv` (one recorded gh call) is not one the script may make, or None."""
+    if argv[:2] == ["pr", "create"]:
+        return None if "--draft" in argv else "pr create without --draft"
+    if argv[:2] == ["pr", "view"] or argv[:1] == ["api"]:
+        return None
+    return "gh " + " ".join(argv[:2])
+
+
 class PrCase(MergeMessageCase):
     def setUp(self):
         super().setUp()
-        self.script = "scripts/pr.sh"
+        self.script = "scripts/pr.py"
+        self.addCleanup(self.check_gh_calls)
+
+    def check_gh_calls(self):
+        problems = [gh_call_problem(call) for call in self.args()]
+        self.assertEqual([p for p in problems if p], [])
 
     def tickets(self, *specs):
         """specs: (id, Type, title), written in graph order."""
@@ -159,12 +176,13 @@ class BodyTest(PrCase):
             self.assertEqual(f.read(), f"<!-- stale-body head: {SHA} -->\n## Summary\nhello\n")
 
     def counter_copy(self, code, out):
-        """Runs a copy of pr.sh beside a recording `next.py` stub (no `next.sh`) that exits `code` and prints
+        """Runs a copy of pr.py beside a recording `next.py` stub (no `next.sh`) that exits `code` and prints
         `out`; returns the file the stub appends its argv to, one JSON list per call."""
         scripts = os.path.join(self.s.root, "scripts-copy")
         os.makedirs(scripts, exist_ok=True)
-        self.script = shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "pr.sh"), scripts)
-        shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "mdtable.py"), scripts)
+        self.script = shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "pr.py"), scripts)
+        for name in ("mdtable.py", "plugin.py"):
+            shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), scripts)
         record = os.path.join(self.s.root, "counter-calls")
         with open(os.path.join(scripts, "next.py"), "w") as f:
             f.write("import json, sys\n"
@@ -387,3 +405,52 @@ class BaseTest(PrCase):
         branch = "feat/$(x);`y`&z'q'#1"
         self.assertEqual(self.base_run(REPO, "57", branch)[0], 0)
         self.assertEqual(self.patches()[0][-2:], ["-f", f"base={branch}"])
+
+
+class GhCallRuleTest(unittest.TestCase):
+    def test_only_draft_creates_views_and_api_calls_pass(self):
+        rows = (
+            (["pr", "create", "--repo", REPO, "--draft"], None),
+            (["pr", "create", "--repo", REPO], "pr create without --draft"),
+            (["pr", "view", "57"], None),
+            (["api", "--hostname", "github.com"], None),
+            (["pr", "ready", "57"], "gh pr ready"),
+            (["pr", "merge", "57"], "gh pr merge"),
+            (["issue", "list"], "gh issue list"),
+        )
+        for argv, problem in rows:
+            with self.subTest(argv=argv):
+                self.assertEqual(gh_call_problem(argv), problem)
+
+
+class PortTest(PrCase):
+    def test_the_sh_is_gone(self):
+        self.assertFalse(os.path.exists(os.path.join(PLUGIN_ROOT, "scripts", "pr.sh")))
+
+    def test_usage_errors_name_pr_py_and_need_no_exec_bit(self):
+        os.makedirs(os.path.join(self.s.root, "no-exec"))
+        copy = os.path.join(self.s.root, "no-exec", "pr.py")
+        shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "pr.py"), copy)
+        for name in ("mdtable.py", "plugin.py"):
+            shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), os.path.dirname(copy))
+        os.chmod(copy, 0o644)
+        done = self.s.run(copy, "base", REPO, "x7", "main")
+        self.assertEqual(done.returncode, 2)
+        lines = done.stderr.splitlines()
+        self.assertEqual(lines[0], "pr.py: pr is not a number: x7")
+        self.assertEqual(lines[1], "usage: pr.py title <project-dir> <id>...")
+        self.assertEqual(self.gh_calls(), [])
+
+    def test_the_model_origin_has_the_sh_and_no_next_sh(self):
+        with open(os.path.join(PLUGIN_ROOT, "tests", "acceptance", "models", "pr.json")) as f:
+            commit = json.load(f)["origin"]["commit"]
+        require_history(self, PLUGIN_ROOT, commit)
+
+        def git(*args):
+            return subprocess.run(["git", "-C", PLUGIN_ROOT, *args], capture_output=True, text=True,
+                                  timeout=TIMEOUT)
+        self.assertEqual(git("merge-base", "--is-ancestor", commit, "HEAD").returncode, 0,
+                         "origin.commit is not an ancestor of HEAD")
+        self.assertEqual(git("cat-file", "-e", commit + ":scripts/pr.sh").returncode, 0)
+        self.assertNotEqual(git("cat-file", "-e", commit + ":scripts/next.sh").returncode, 0,
+                            "origin.commit predates the next port")

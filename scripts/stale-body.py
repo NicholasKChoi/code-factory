@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The manager's stale PR body bookkeeping (manage.md, Batch gate, Stale PR body): the saved-body
-files tech-lead's pr.sh writes, and the `needs-you:` / `resolved:` lines in the project's run logs.
+files tech-lead's pr.py writes, and the `needs-you:` / `resolved:` lines in the project's run logs.
 Usage: stale-body.py check <host/owner/repo> <project-dir> <log> [<pr>...]
        stale-body.py sweep <project-dir> <log>
        stale-body.py resolve <project-dir> <log> <pr> <rewritten|superseded|replaced>

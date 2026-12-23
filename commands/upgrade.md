@@ -62,7 +62,7 @@ What each missing rule costs, one entry per line:
 - `batch.py`: the batch gate's `order` and `members` calls are denied, so the gate cannot decide membership and the pass stops that gate with an `issue:` line.
 - `batch-risk.py`: the batch gate's risk call is denied and the gate treats every member as `high` (manage.md Batch gate).
 - `push.sh`: the push of a task branch is denied.
-- `pr.sh`: tech-lead cannot open a PR or set its body.
+- `pr.py`: tech-lead cannot open a PR or set its body.
 - `rebase.sh` or `rebases.py`: the manager's stack rebase and its rebase of a standalone or milestone PR behind the base are denied.
 - `stale-body.py`: every stale-body check is denied.
 - `pull-main.sh`: the reconcile's pull call is denied.
