@@ -1,20 +1,23 @@
-#!/usr/bin/env bash
-# Folds per-project knowledge files into the repo layer of a code-factory state dir.
-# Usage: fold-knowledge.sh <FACTORY_DIR>
-# For each projects/<slug>/: INVARIANTS.md, spec-checklist.md, and LESSONS.md move to the state dir
-# root (appended under a `<!-- from project <slug> -->` marker when the root file exists). CONTEXT.md
-# is split: Component model, Key surfaces, and Design docs go to the root CONTEXT.md; every other
-# section (Purpose, Decisions, Open questions, Out of scope, ...) is appended to PROJECT.md.
-# Idempotent; stages and commits nothing. Prints each changed path, then the follow-ups to do by hand.
-set -euo pipefail
-
-dir=${1:?usage: fold-knowledge.sh <FACTORY_DIR>}
-[[ -d $dir/projects ]] || { echo "no projects/ under $dir" >&2; exit 1; }
-
-python3 -I - "$dir" <<'PY'
+#!/usr/bin/env python3
+"""Folds per-project knowledge files into the repo layer of a code-factory state dir.
+Usage: fold-knowledge.py <FACTORY_DIR>
+For each projects/<slug>/: INVARIANTS.md, spec-checklist.md, and LESSONS.md move to the state dir
+root (appended under a `<!-- from project <slug> -->` marker when the root file exists). CONTEXT.md
+is split: Component model, Key surfaces, and Design docs go to the root CONTEXT.md; every other
+section (Purpose, Decisions, Open questions, Out of scope, ...) is appended to PROJECT.md.
+Idempotent; stages and commits nothing. Prints each changed path, then the follow-ups to do by hand.
+Exits 1 on a missing or empty argument, or a directory with no projects/.
+"""
 import os, re, sys
 
+if len(sys.argv) < 2 or not sys.argv[1]:
+    print("usage: fold-knowledge.py <FACTORY_DIR>", file=sys.stderr)
+    sys.exit(1)
 root = sys.argv[1]
+if not os.path.isdir(os.path.join(root, "projects")):
+    print(f"no projects/ under {root}", file=sys.stderr)
+    sys.exit(1)
+
 TITLES = {"INVARIANTS.md": "Invariants", "spec-checklist.md": "Spec-review checklist",
           "LESSONS.md": "Repo lessons", "CONTEXT.md": "Context"}
 REPO_SECTIONS = {"component model", "key surfaces", "design docs"}
@@ -93,4 +96,3 @@ by hand:
 - add a `Paths:` line to each INVARIANTS.md, spec-checklist.md, and LESSONS.md entry tied to some code
 - add a `Retire when:` line to each LESSONS.md entry
 - merge duplicate headings and intros left at each `<!-- from project ... -->` marker""")
-PY

@@ -181,7 +181,7 @@ board check (Question board) before its final summary, then the same `lock.py re
 ### Files
 
 If `$PROJECT_DIR/INVARIANTS.md` or `$PROJECT_DIR/CONTEXT.md` exists, the state dir predates the repo
-knowledge layer: run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/fold-knowledge.sh "$FACTORY_DIR"`, do the
+knowledge layer: run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fold-knowledge.py" "$FACTORY_DIR"`, do the
 follow-ups it prints that need no owner (show the owner the rest), and commit
 (`code-factory: fold knowledge to repo layer`) before anything else.
 
