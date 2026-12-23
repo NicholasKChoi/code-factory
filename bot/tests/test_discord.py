@@ -1061,12 +1061,13 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(os.path.lexists(path))
 
     async def test_a_failed_lock_read_does_not_hold_the_request_back(self):
-        # name, lock.py status stdout and exit, lock.py yield-requested exit
-        for name, out, status_rc, yield_rc in [
-            ("status exits 1", "", 1, 3),
-            ("status prints a line that is not JSON", "HELD interactive\n", 0, 3),
-            ("status prints JSON that is not a lock record", "[1]\n", 0, 3),
-            ("yield-requested exits 2", "", 0, 2),
+        # name, lock.py status stdout and exit, lock.py yield-requested exit, the warning logged
+        status_failed, yield_failed = "lock.py status failed for ", "lock.py yield-requested failed for "
+        for name, out, status_rc, yield_rc, logged in [
+            ("status exits 1", "", 1, 3, status_failed),
+            ("status prints a line that is not JSON", "HELD interactive\n", 0, 3, status_failed),
+            ("status prints JSON that is not a lock record", "[1]\n", 0, 3, status_failed),
+            ("yield-requested exits 2", "", 0, 2, yield_failed),
         ]:
             with self.subTest(name):
                 stub = os.path.join(self.dir, "lock-stub")
@@ -1080,9 +1081,11 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
                 b = self.board(f"f{status_rc}{yield_rc}{len(out)}")
                 path = self.request(b)
                 self.starts.clear()
-                with mock.patch.object(run, "SCRIPTS_DIR", stub), self.assertLogs("code-factory-bot", "WARNING"):
+                with mock.patch.object(run, "SCRIPTS_DIR", stub), \
+                        self.assertLogs("code-factory-bot", "WARNING") as logs:
                     await self.run_loop([b], sweeps=2)
                     await self.stop_loop()
+                self.assertTrue(any(logged in line for line in logs.output), logs.output)
                 self.assertEqual(self.started(), [os.path.dirname(b)])
                 self.assertFalse(os.path.lexists(path))
 

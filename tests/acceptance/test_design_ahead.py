@@ -126,6 +126,15 @@ class AdoptTest(DesignAheadCase):
         self.assertTrue(os.path.exists(self.path("design-ahead.json")))
         self.assertNotIn("milestone", self.load("checkpoint.json"))
 
+    def test_a_failed_lane_lock_read_exits_1_naming_lock_py(self):
+        self.ok("record", "M2", "1 design")
+        blocker = os.path.join(self.s.root, "blocker")
+        with open(blocker, "w") as f:
+            f.write("")
+        done = self.da("adopt", "M2", env={"XDG_STATE_HOME": os.path.join(blocker, "state")})
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn("lock.py status failed", done.stderr)
+
 
 class CommitTest(DesignAheadCase):
     def git(self, *args):
