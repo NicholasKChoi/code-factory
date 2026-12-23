@@ -3,8 +3,10 @@
 A state is the work tree's change against HEAD, read from `git status --porcelain` and the one file it
 names. The base is always HEAD, so the items are the added test line of the state. An input builds its own
 argument (a plain directory, a commit with no shared history, report files beside the work tree), so the
-same state serves listing and `check` calls. A report's hash and items come from the impl's own listing of
-the state, which is what a recorded run would quote.
+same state serves listing and `check` calls. A report's hash comes from the live script's listing of
+the state (the `.py` once it exists), as a recorded run would quote it, whichever impl runs the input, so a
+`check` transition run on the archived `.sh` also fails when the two impls hash a state differently; its
+item row names `a.test.ts:1`, the one item of every state that lists one.
 """
 import os
 import unittest

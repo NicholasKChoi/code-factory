@@ -73,7 +73,7 @@ If a test can only pass by violating an invariant, the code is wrong.
 
 Check each test you add, and each table row, claimed case, or assertion you add or change in an added
 or pre-existing test; a pre-existing test's rows, cases, and assertions you leave untouched are not in
-it. `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.py <task checkout> <base>` lists every test, row,
+it. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.py" <task checkout> <base>` lists every test, row,
 and assertion the checkout adds or changes (untracked test files included). Before building the table,
 read each `test` item's name and split it into the claims it makes (each condition, value, order, or
 state the name states); each claim is one more item on that list, with its own break. For each item, break the production code it covers (flip a condition, drop a call, return early),
@@ -161,7 +161,7 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
   for the task (checkout against the base), plus, for each `test` item, one claim row per claim its
   name makes. An item row's first cell is the item `file:line` alone; a claim row's first cell is
   `claim <file:line>`, then the claim's words, its own break, and the `file:line` of an assertion that
-  checks that claim. After writing the report and before handoff, run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.py check
+  checks that claim. After writing the report and before handoff, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.py" check
   <task checkout> <base> <every implementer report of the ticket, the new one included>` at the final tip
   and fix every line it prints (a stale hash means a test file changed since: rebuild the table and
   re-run the breaks for every item whose line or text changed); never hand off with a problem standing.
