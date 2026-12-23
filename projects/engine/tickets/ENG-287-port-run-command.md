@@ -62,6 +62,8 @@ Single-component change outside the core control loop; no diagram required.
 - [ ] (respec 1) No prompt, doc, template comment, or script header or message names the script `run.sh` (scope: `agents/`, `commands/`, `pipelines/`, `references/`, `docs/`, `templates/`, `README.md`, `CLAUDE.md`, and header comments and messages under `scripts/`; the frozen `migrations/` is excluded, and `tests/` is outside this search: tests that legitimately keep old-path `run.sh` rule rows or resolver fixtures keep them, and tests of the changed name are covered by Scope 3's rule), and the `references/common.md` call line is the `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run-command.py"` form. (review reads the prose; `test_allow_coverage.py` runs the call lines)
 - [ ] The usage line is checked by the model's `{script}` stderr pattern, so it names `run-command.py` and a usage line naming `run.sh` fails the `py` tests.
 - [ ] `scripts/run.sh` no longer exists: `Scratch.run("scripts/run.sh", ...)` is not used by any test, and the repo lint, `test_load_budget.py`, and `test_allow_coverage.py` pass.
+- [ ] A command whose pipe reader closes early sees the default SIGPIPE disposition, as under `run.sh`: `yes | head -1 >/dev/null; echo "${PIPESTATUS[0]}"` prints `141` and nothing on stderr for both impls. (model) (rework 1)
+- [ ] A `shellSetup` whose pipeline fails in a stage before the last (`false | true`) counts as failed: the script exits 2 with `run-command.py: shellSetup failed: <setup>` and the command does not run, as `run.sh` under `pipefail` did. (model) (rework 1)
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
@@ -73,3 +75,13 @@ none
 - Underspecified: Scope named a stale `allow.sh` header edit, and criterion 62's search scope included `tests/`, which legitimately keeps old-path `run.sh` rows.
 - Changed: the allow bullet now says `allow.py` needs no edit; criterion 62 drops `tests/` from the search.
 - No branch work exists; nothing else changes.
+
+## Rework 1 - 2026-12-22 (review)
+Source: reports/ENG-287-review-6.md; passed tips: none; bounced tip: 9351d8b1ffb8556ac59ab98e7ffc048f6960bea7
+
+### Required fixes
+- [x] scripts/run-command.py:55 - Before the `os.execvp` calls, restore the default dispositions Python ignores: `signal.signal(signal.SIGPIPE, signal.SIG_DFL)` and `signal.signal(signal.SIGXFSZ, signal.SIG_DFL)`. Add a model input whose command is `yes | head -1 >/dev/null; echo "${PIPESTATUS[0]}"`, expecting stdout `^141$`, exit 0, and empty stderr in every non-failing state. It prints `1` on the current port and `141` on `run.sh`, and it fails when the reset is removed.
+  criterion: new: A command whose pipe reader closes early sees the default SIGPIPE disposition, as under `run.sh`: `yes | head -1 >/dev/null; echo "${PIPESTATUS[0]}"` prints `141` and nothing on stderr for both impls. (model)
+- [x] scripts/run-command.py:22 - Start `WITH_SETUP` with `set -o pipefail; ` before the `eval`, as `run.sh` evaluated the setup under pipefail. Add a model state whose `shellSetup` is `"echo noise; false | true"`, expecting exit 2, stderr `^{script}: shellSetup failed: echo noise; false \| true$`, and no stdout for every command input. It fails when `set -o pipefail` is dropped (exit 0 and the command runs).
+  criterion: new: A `shellSetup` whose pipeline fails in a stage before the last (`false | true`) counts as failed: the script exits 2 with `run-command.py: shellSetup failed: <setup>` and the command does not run, as `run.sh` under `pipefail` did. (model)
+- [x] tests/acceptance/test_run_command.py:26 - Make the test check its "after a shell setup ran" claim. Assert `'shellSetup: ""' in text` before the replace. Run the command `echo $$ $CF_PROBE` and assert `out.split() == [str(proc.pid), "1"]` (precondition: `CF_PROBE` is unset before the edit). Before the fix, the break `setup = ""` at `run-command.py:51` prints only `<pid>` and the test still passes. After the fix, the same break makes the new assertion fail. Add a claim row for this claim to the mutation record.
