@@ -70,20 +70,6 @@ An example, one of three items split from a backlog triage:
 
 next: Q244
 
-## Q242: ENG-288 follow-ups 1/1: drop this cosmetic leftover?
-kind: confirmation
-blocks: backlog
-options: A) Drop it: a duplicate error line is not worth a ticket | B) Keep it: fix it as a small chore
-recommendation: A: harmless wording on an error path, the failure itself is handled correctly
-research: reports/triage-ENG-288-research-1.md
-priority: low
-thread: 1585350076962705534
-
-You decide whether a cosmetic leftover is worth a ticket; nothing else waits on this.
-- When the server script cannot create its state folder, it prints two error lines instead of one (the system's mkdir message, then its own). The failure and exit are correct. Nit. Backlog item: [follow-up ENG-288] scripts/serve.py.
-
-### Answer
-
 ## Q243: PR 395 checks failed: look at acceptance shard 3?
 kind: handoff
 blocks: ENG-285 (Port babysit-start.sh to babysit-start.py)
