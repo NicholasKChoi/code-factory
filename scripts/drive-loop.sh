@@ -32,7 +32,7 @@
 # env CODE_FACTORY_DRIVE_PASS=1, CODE_FACTORY_DRIVE_STREAM (the stream file),
 # CODE_FACTORY_DRIVE_CONTEXT_CAP (the cap, 0 when off), CODE_FACTORY_DRIVE_USAGE_CAP (the usage cap,
 # `off` when off), CODE_FACTORY_DRIVE_PROJECT (the project dir), CODE_FACTORY_DRIVE_PHASE (`drive-loop
-# pass <n> of <max>`, or `drive-loop discovery`: agent-phase.sh's phase prefix), and
+# pass <n> of <max>`, or `drive-loop discovery`: agent-phase.py's phase prefix), and
 # ENABLE_CLAUDEAI_MCP_SERVERS=false. A
 # session whose init event still lists a plugin other than code-factory and builtins, or an MCP
 # server, gets an `issue:` line. Before each session the loop removes the cap marker <stream>.cap
@@ -246,7 +246,7 @@ stream=$state/drive-$key.out    # the current pass's stream-json output
 marker=$stream.cap              # written by pass-context.py check when the session reached the cap
 probe=$state/drive-$key.usage   # the usage probe's stream-json output
 usage_src=$stream               # the latest usage reading: the last session's stream, or the probe's
-pass_phase="drive-loop"         # agent-phase.sh's prefix for the next session
+pass_phase="drive-loop"         # agent-phase.py's prefix for the next session
 usage_waits=0                   # Usage cap waits in a row with no session between
 
 leave_request() {
