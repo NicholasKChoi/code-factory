@@ -68,19 +68,17 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q246
+next: Q247
 
-## Q245: PRs #385 and #387: acceptance CI red, need a look or rerun
+## Q246: #385 needs a one-line test fix; #387 red is a flaky test
 kind: handoff
 blocks: none
 options: A) Done | B) Not now
-thread: 1585390872357502991
-answered: 2026-12-23T22:40Z discord
+thread: 1585429955745947689
 
-PRs #385 and #387 (M7) are not auto-merged: CI acceptance shard fails at their current heads (#385 shard 1 at 0e46851c, #387 shard 4 at f27bb3e).
-- Retried this pass; same result, so the retry will keep firing until the head moves or CI goes green.
-- Needs: look at the failing shard logs (or rerun if flaky) from a terminal in the code repo.
-Without it: those PRs stay open; other work proceeds. #369 was rebased (pushed 85169916) and will be retried next pass.
+RCA of the red shards (reports/pr-385-387-rca-1.md):
+- #385 (ENG-295): real defect. tests/acceptance/test_migrate_state.py:264 still runs scripts/init-state.sh, which the PR deleted. One-line fix to init-state.py; a rerun will not help.
+- #387 (ENG-304): not its defect. An order-dependent test already on main (test_stale_body_port.py caches a scratch 'plugin' module); filed to the backlog as a standalone bug. A rerun may pass.
+Needs: push the test fix to eng-295-port-init-state from a terminal in the code repo (or tell me to run it as rework). Without it: #385 stays open.
 
 ### Answer
-Can you try to rca the failures
