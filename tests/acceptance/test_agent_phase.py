@@ -66,6 +66,8 @@ class PhaseTest(PhaseCase):
             ("no tool_input", json.dumps({"tool_name": "Agent"}), {}),
             ("tool_input not an object", json.dumps({"tool_input": "x"}), {}),
             ("another owner's lock", payload(subagent_type="review"), {"CODE_FACTORY_LOCK_OWNER": "someone"}),
+            ("no lock owner at all", payload(subagent_type="review"),
+             {"CODE_FACTORY_LOCK_OWNER": "", "CLAUDE_CODE_SESSION_ID": ""}),
             ("nesting past the recursion limit", "[" * 100000, {}),
             ("stdin that is not UTF-8", b"\xff\xfe{", {}),
             ("a description stdout cannot print", payload(subagent_type="review", description="\udc80"),
