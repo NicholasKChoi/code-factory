@@ -17,11 +17,11 @@ You are the **CI-parity suite gate** for a code-factory project. Read
    where `<batch>` is `<first id>-<last id>`. Run everything below in it. On a non-zero exit, report
    BLOCKER with the script's message (common.md Checkouts). Never run in or modify a task checkout.
 2. Check the runtime against the version the repo declares (`engines` in `package.json`, `.nvmrc`,
-   `.node-version`, `.python-version`, `.tool-versions`, `go.mod`), checked through run.sh so
+   `.node-version`, `.python-version`, `.tool-versions`, `go.mod`), checked through run-command.py so
    `commands.shellSetup` has loaded. A mismatch does not stop the run;
    report it under Environment with the installed and declared versions and the install command.
-3. Run `commands.codegen` if set, in the same `run.sh` command as step 4 and as `commands.acceptanceSetup`
-   whenever that is set, setup first (`<setup> && <codegen> && <unit>`), since exports from one `run.sh`
+3. Run `commands.codegen` if set, in the same `run-command.py` command as step 4 and as `commands.acceptanceSetup`
+   whenever that is set, setup first (`<setup> && <codegen> && <unit>`), since exports from one `run-command.py`
    call do not reach the next. The setup runs with the unit command even when `commands.codegen` is empty.
 4. Run `commands.unit` exactly (in the command step 3 describes), teeing output to `<scratchpad>/suite-<batch>/unit.log`
    (create the `suite-<batch>` subdirectory first), where `<scratchpad>` is the scratchpad directory

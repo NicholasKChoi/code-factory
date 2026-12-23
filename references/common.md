@@ -75,7 +75,7 @@ the manager's session, and the whole run waits on it. Shape every call so it pas
   agents on different tickets never write the same path.
 - No `curl` or `wget`; use `gh` and the package manager your task needs.
 - Run REPO.md `commands.*` and any toolchain command (node, npm, pnpm, npx, python, go, playwright)
-  through `bash ${CLAUDE_PLUGIN_ROOT}/scripts/run.sh <dir> "<command>"`. It loads
+  through `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run-command.py" <dir> "<command>"`. It loads
   `commands.shellSetup` (nvm, a venv) first, so never chain `nvm use` or `source` yourself.
 
 ## Checkouts
@@ -126,7 +126,7 @@ move between checkouts by local fetch and stay off origin until tech-lead pushes
   next agent's run.
 - Start a dev server or preview with
   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/serve.sh start <dir> <port> "<command>" [timeout-s]`. It runs the
-  command through run.sh in its own process group, waits until the port listens, and on failure
+  command through run-command.py in its own process group, waits until the port listens, and on failure
   prints the log tail. Stop it with `serve.sh stop <port>`; `serve.sh status <port>` checks it.
 - For another long-running process, start it in the background, record its PID
   (`cmd > "$LOG" 2>&1 & PID=$!`), and `kill $PID` when done. When it spawns children, start it with
@@ -141,8 +141,8 @@ move between checkouts by local fetch and stay off origin until tech-lead pushes
   Two exceptions. A task that builds or changes the acceptance harness: the implementer runs it once
   and records the result, and review checks that record. An acceptance spec file the implementer added
   or edited: the implementer runs that file alone under `timeout` with a single-file invocation derived
-  from `commands.acceptance` and an existing spec, in one `run.sh` command with `commands.acceptanceSetup`
-  (when set) first, since exports from one `run.sh` call do not reach the next,
+  from `commands.acceptance` and an existing spec, in one `run-command.py` command with `commands.acceptanceSetup`
+  (when set) first, since exports from one `run-command.py` call do not reach the next,
   mutation-checks it, and on a Bug ticket runs it at the base; review checks that record. Review's UI
   inspection (review.md) loads pages; it runs no test files.
 - Before reporting, confirm nothing you started still runs or listens on a port.
@@ -231,9 +231,9 @@ A mutation check never edits the task checkout. It runs in a scratch checkout of
    explicit paths (never `-A`). The commit stays in the scratch and is never fetched back.
 3. Provision the scratch with the repo's own dependency install (the package manager's lockfile install,
    plus anything `REPO.md` `## Tooling gaps` names), `commands.codegen` when set so gitignored generated
-   files the tests need exist. Run every command in the scratch through `run.sh <scratch>`. When an
+   files the tests need exist. Run every command in the scratch through `run-command.py <scratch>`. When an
    acceptance spec is under check and `commands.acceptanceSetup` is set, each break's test run is one
-   `run.sh <scratch>` command, setup first (`<setup> && <test>`), since exports from one call do not
+   `run-command.py <scratch>` command, setup first (`<setup> && <test>`), since exports from one call do not
    reach the next. Never link to, point at, or write
    into the task checkout's installed dependencies. A non-zero `scratch` exit, or dependencies or a
    harness that cannot be provisioned there, is reported in the role's own blocked verdict (`blocked` for

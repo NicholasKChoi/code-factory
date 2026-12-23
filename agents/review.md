@@ -52,7 +52,7 @@ unless the delta changes UI.
    installed. Read only; write nothing there. Pick a free port and run
    `bash ${CLAUDE_PLUGIN_ROOT}/scripts/serve.sh start <task checkout> <port> "<preview, {port} filled>" 120`.
 2. Write one script in your scratch dir, `inspect.cjs`, using the repo's Playwright, and run it with
-   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/run.sh <task checkout> "NODE_PATH=<task checkout>/node_modules timeout 120 node <scratch>/inspect.cjs"`.
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run-command.py" <task checkout> "NODE_PATH=<task checkout>/node_modules timeout 120 node <scratch>/inspect.cjs"`.
    It loads each view the diff changes at the widths the ticket names (375 and 1280 px when it names
    none), puts each state the diff adds on screen (click, hover, select, data), and for each:
    - lists elements whose content overflows their box (`scrollWidth > clientWidth` or the height
