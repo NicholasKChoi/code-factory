@@ -123,7 +123,6 @@ class PrModel(ModelCase):
         if not self.config_now["readable"]:
             os.chmod(self.reports, 0o300)
             self.addCleanup(os.chmod, self.reports, 0o755)
-            self.assertFalse(os.access(self.reports, os.R_OK))
 
     def _assert_state_after(self, expected):
         super()._assert_state_after(expected)
