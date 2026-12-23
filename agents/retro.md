@@ -14,7 +14,7 @@ Your job is to make the factory need fewer human interventions next time, using 
 
 The window runs from the last completed retro (the one whose Record step moved `checkpoint.json`
 `retro`) to now, and the retro covers every ticket worked in it, not only the ones that bounced.
-`retro-gather.sh` (Gather) takes the window start from `$PROJECT_DIR/checkpoint.json` (its header
+`retro-gather.py` (Gather) takes the window start from `$PROJECT_DIR/checkpoint.json` (its header
 states the form) and pins the window end at the state branch's `HEAD`. Take the window's start (the
 manifest's `since-date` and `since-sha`, each `none` when absent) and its end (`pin`) from the
 manifest or the script's stdout, never from `checkpoint.json`: the retro heading's window, the
@@ -28,9 +28,9 @@ PROJECT.md goes under Not acted on, addressed to that project.
 
 ## Gather
 
-Run, in its own Bash call with nothing in front of `bash`, so the base `allow.py` rule matches:
+Run, in its own Bash call with nothing in front of `python3`, so the base `allow.py` rule matches:
 
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.sh" gather "$FACTORY_DIR" "$PROJECT_DIR" <bundle dir> [--since-sha <sha>] [--since-date <YYYY-MM-DD>]`
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.py" gather "$FACTORY_DIR" "$PROJECT_DIR" <bundle dir> [--since-sha <sha>] [--since-date <YYYY-MM-DD>]`
 
 `<bundle dir>` is the path the launch names. The script runs every source below at once and writes
 one file per source and, last, `manifest.txt`; its header lists the files and line forms. On a
@@ -195,4 +195,4 @@ Proposal (engine): Issue draft: <title>
 The report path, the window (start and pin SHA) and its ticket count, the metrics table, and the
 proposals as a numbered
 list (layer, confidence, then the file and a one-line edit, or for engine the issue title).
-Do not edit any file other than the report; the bundle dir is written only by `retro-gather.sh`.
+Do not edit any file other than the report; the bundle dir is written only by `retro-gather.py`.

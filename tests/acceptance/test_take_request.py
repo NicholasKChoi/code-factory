@@ -1,6 +1,6 @@
 """bot/run.py request_loop takes a drive request, and a taken file a dead bot left, as one drive.
 
-The bot runs in a subprocess with a stand-in for the discord package, against the real lock.sh and
+The bot runs in a subprocess with a stand-in for the discord package, against the real lock.py and
 intake modules and a stub drive-loop.sh that records its arguments.
 """
 import hashlib
@@ -93,7 +93,7 @@ class TakeRequestCase(ScratchCase):
         self.called = os.path.join(root, "called")
         scripts = os.path.join(root, "scripts")
         os.makedirs(scripts)
-        for name in ("lock.sh", "code-repo.sh"):
+        for name in ("lock.py", "plugin.py", "code-repo.py"):
             shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), scripts)
         self.drive = os.path.join(scripts, "drive-loop.sh")
         with open(self.drive, "w") as f:
@@ -168,7 +168,7 @@ class TakeRequestCase(ScratchCase):
         return [(words[:-1], words[-1]) for words in lines]
 
     def lock(self, *args):
-        return subprocess.run(["bash", os.path.join(PLUGIN_ROOT, "scripts", "lock.sh"), *args], env=self.env,
+        return subprocess.run([sys.executable, os.path.join(PLUGIN_ROOT, "scripts", "lock.py"), *args], env=self.env,
                               capture_output=True, text=True, timeout=TIMEOUT, check=True).stdout
 
     def test_a_leftover_of_a_dead_bot_starts_one_drive_with_the_flags_its_content_calls_for(self):

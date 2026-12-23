@@ -21,7 +21,7 @@ such a PR whose latest Auto-merge decline can change on a retry (manage.md Mode:
 
 1. **Mine**: create a new, empty bundle dir, a subdirectory of this session's scratchpad directory
    named for the retro and today's date (`retro-<slug>-<YYYYMMDD>`), and launch `code-factory:retro`
-   with its path and the window (default: none, so `retro-gather.sh` starts the window at
+   with its path and the window (default: none, so `retro-gather.py` starts the window at
    `checkpoint.json` `retro`, the pin of the last retro whose step 4 recorded it). The retro covers
    every ticket worked between that pin and now, clean ones included.
    A retro that stopped before step 4 recorded nothing, so the next one covers its tickets again.
@@ -47,10 +47,10 @@ such a PR whose latest Auto-merge decline can change on a retry (manage.md Mode:
      is one line. If `gh` fails, put the draft under Needs you.
 
    List every auto-filed proposal in the final summary so the owner sees what was filed.
-4. Record the window end: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.sh" record "$PROJECT_DIR" <bundle dir>`
+4. Record the window end: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.py" record "$PROJECT_DIR" <bundle dir>`
    (one bare call, no prefix). It sets `checkpoint.json` `retro.lastRun` to today and `retro.sha` to
    the pin the gather took, so commits made after the pin, the Apply stage's included, fall in the
-   next window. `retro-gather.sh due` and `trigger` compare by commit order against `retro.sha`: a
+   next window. `retro-gather.py due` and `trigger` compare by commit order against `retro.sha`: a
    milestone whose every integration is at or before it is no longer due. Then commit. On a non-zero exit, still commit the Apply stage's edits (BACKLOG items,
    state-dir edits) with `checkpoint.json` unchanged, and tell the owner in chat the script's reason
    and that the retro window did not advance; when the bundle dir is gone (a session restart), say

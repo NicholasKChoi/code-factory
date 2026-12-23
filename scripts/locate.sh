@@ -5,7 +5,7 @@
 # when it exists and the in-repo one does not; /code-factory:init offers to move it.
 set -euo pipefail
 
-repo_root=$(bash "$(dirname "${BASH_SOURCE[0]}")/code-repo.sh")
+repo_root=$(python3 "$(dirname "${BASH_SOURCE[0]}")/code-repo.py")
 
 if [[ -n "${CODE_FACTORY_DIR:-}" ]]; then
   dir=$CODE_FACTORY_DIR

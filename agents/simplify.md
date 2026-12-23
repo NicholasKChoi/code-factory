@@ -54,7 +54,7 @@ Push nothing.
 ## Report
 
 Write the report to the path the manager gives. List each skipped trim. For each `trim` member,
-write one proof line, in a form the header of `${CLAUDE_PLUGIN_ROOT}/scripts/simplify-proof.sh`
+write one proof line, in a form the header of `${CLAUDE_PLUGIN_ROOT}/scripts/simplify-proof.py`
 defines:
 
 ```

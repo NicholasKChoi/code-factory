@@ -1,18 +1,20 @@
+import ast
 import json
 import os
 import re
 import unittest
 
-from fixture import PLUGIN_ROOT, ScratchCase
+from fixture import PLUGIN_ROOT, Scratch, ScratchCase
 
-SCRIPT = "scripts/simplify-proof.sh"
+SCRIPT = "scripts/simplify-proof.py"
+ORIGIN = "f04bd5d8268c5ed5bad76cb76831b33077750831"
 
 
 def header_exits():
-    """Verdict -> exit code, from the script's usage header `Exits:` line."""
+    """Verdict -> exit code, from the script's docstring `Exits:` line."""
     with open(os.path.join(PLUGIN_ROOT, SCRIPT)) as f:
-        header = f.read().split("set -euo")[0]
-    exits = re.search(r"# Exits: (.*)", header).group(1)
+        header = ast.get_docstring(ast.parse(f.read()))
+    exits = re.search(r"Exits: (.*)", header).group(1)
     return {verdict: int(code) for code, verdict in
             re.findall(r"(\d+) (pass|relaunch|stop|error)\b", exits)}
 
@@ -49,6 +51,12 @@ class SimplifyProofTest(ScratchCase):
         code, out = self.check("first", report, "main:skip", "a:trim", "b:trim", "other:skip", "c:trim")
         self.assertEqual(code, EXIT["relaunch"])
         self.assertEqual(out, ["missing b", "rerun b", "rebase other", "rebase c", "verdict relaunch"])
+
+    def test_with_several_missing_members_the_range_starts_at_the_lowest_and_reruns_each_missing(self):
+        report = "simplify-proof: b skill Simplified 2 files\n"
+        code, out = self.check("first", report, "a:trim", "b:trim", "c:trim")
+        self.assertEqual(code, EXIT["relaunch"])
+        self.assertEqual(out, ["missing a", "missing c", "rerun a", "rebase b", "rerun c", "verdict relaunch"])
 
     def test_sha_on_another_branch_counts_as_missing(self):
         report = f"simplify-proof: a commit {self.tips['other']}\n"
@@ -144,7 +152,34 @@ class SimplifyProofTest(ScratchCase):
             "duplicate branch": ("first", report, "a", self.s.code, "skip", "a", self.s.code, "skip"),
         }.items():
             with self.subTest(name):
-                self.assertEqual(self.s.run(SCRIPT, *args).returncode, EXIT["error"])
+                done = self.s.run(SCRIPT, *args)
+                self.assertEqual(done.returncode, EXIT["error"])
+                self.assertEqual(done.stdout, "")
+                self.assertIn("simplify-proof.py", done.stderr)
+                self.assertNotIn("simplify-proof.sh", done.stderr)
+
+    def test_usage_errors_print_the_usage_line_naming_the_py(self):
+        cases = {
+            "no arguments": (),
+            "empty report": ("first", "", "a", self.s.code, "trim"),
+            "no members": ("first", "r.md"),
+        }
+        for name, args in cases.items():
+            with self.subTest(name):
+                done = self.s.run(SCRIPT, *args)
+                self.assertEqual(done.returncode, EXIT["error"])
+                self.assertTrue(done.stderr.startswith("usage: simplify-proof.py first|relaunch "), done.stderr)
+
+
+class HeaderTest(unittest.TestCase):
+    def test_docstring_is_the_archived_sh_header_with_the_name_changed(self):
+        old = os.path.join(Scratch.old_scripts(ORIGIN), "scripts", "simplify-proof.sh")
+        with open(old) as f:
+            head = f.read().split("set -euo")[0].splitlines()[1:]
+        want = "\n".join(re.sub(r"^# ?", "", line) for line in head).strip()
+        with open(os.path.join(PLUGIN_ROOT, SCRIPT)) as f:
+            doc = ast.get_docstring(ast.parse(f.read()))
+        self.assertEqual(doc, want.replace("simplify-proof.sh", "simplify-proof.py"))
 
 
 
@@ -152,11 +187,13 @@ class SimplifyProofTest(ScratchCase):
 class SimplifyProofAllowTest(ScratchCase):
     def test_plain_allow_adds_the_simplify_proof_rule(self):
         settings = os.path.join(self.s.code, ".claude", "settings.local.json")
-        rule = "Bash(bash %s/scripts/simplify-proof.sh *)" % os.path.realpath(PLUGIN_ROOT)
+        rule = "Bash(python3 %s/scripts/simplify-proof.py *)" % os.path.realpath(PLUGIN_ROOT)
         out = self.s.run("scripts/allow.py", self.s.code, check=True).stdout
         self.assertIn(rule, out)
         with open(settings) as f:
-            self.assertIn(rule, json.load(f)["permissions"]["allow"])
+            allowed = json.load(f)["permissions"]["allow"]
+        self.assertIn(rule, allowed)
+        self.assertEqual([r for r in allowed if "simplify-proof.sh" in r], [])
 
 
 if __name__ == "__main__":

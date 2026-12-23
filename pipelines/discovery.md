@@ -17,7 +17,7 @@ issue. The scanner keeps the watermark below the first issue it did not report, 
 issues `maxItems` held back make it due again and the backlog of issues drains a few per run. Scanners share one schedule per repo,
 whichever project runs them, recorded in `$FACTORY_DIR/discovery.json`:
 
-Each is its own call, `bash "${CLAUDE_PLUGIN_ROOT}/scripts/discovery.sh" <subcommand> ...`:
+Each is its own call, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/discovery.py" <subcommand> ...`:
 
 ```
 due $FACTORY_DIR                         # prints each due scanner; exit 0 when any is due, 1 when none
@@ -28,11 +28,11 @@ uncovered $FACTORY_DIR [<above>]           # open issues above <above> no backlo
 
 ## Mode: `discover [<scanner>]`
 
-`next` picks it when `discovery.sh due` exits 0, except in a `drive-loop.sh` session: the loop runs due
+`next` picks it when `discovery.py due` exits 0, except in a `drive-loop.sh` session: the loop runs due
 scanners at its start, in one `discover` session, and its passes never pick it. With a scanner
 named, run only that one, due or not.
 
-1. Capture the base SHA once with `discovery.sh base $FACTORY_DIR`, before launching any scanner (when
+1. Capture the base SHA once with `discovery.py base $FACTORY_DIR`, before launching any scanner (when
    it exits 1, skip `--sha` in step 3). Scanners are not given it and keep reading the moving
    `origin/<baseBranch>`. A scanner that reads past the captured SHA is safe: the stamp is then only an
    earlier bound, so the next `docs` run rescans the overlap and never skips a commit. Stamping the
@@ -55,7 +55,7 @@ named, run only that one, due or not.
    against BACKLOG.md as this step appends to it, so two scanners returning the same item file it once.
    Otherwise append it to BACKLOG.md with its source (`discovery <scanner> <date>, <confidence>`)
    and evidence. An item from a GitHub issue keeps `GitHub issue #<n>` in its bullet:
-   `discovery.sh uncovered` reads that to know the issue is filed, and the ticket's Source carries it
+   `discovery.py uncovered` reads that to know the issue is filed, and the ticket's Source carries it
    on (ticket template). An item whose confidence `REPO.md` `discovery.autoFile.<scanner>` lists goes in
    with its recommended tag (`Priority: <p>` after a standalone tag), so its pipeline pulls it
    without a question; log `discovery-auto: <title> -> <tag> (<confidence>)`. Absent `autoFile`
@@ -63,7 +63,7 @@ named, run only that one, due or not.
    recommends for the `milestone` pipeline (an issue proposing new behavior, say) is checked against
    `autoFile.milestone`, not its own scanner's list. The rest go in untagged, with the scanner's
    recommendation, so the triage question carries it.
-3. `discovery.sh record $FACTORY_DIR <scanner> --sha <the SHA from step 1> <watermarks the scanner reported>`, for each scanner that
+3. `discovery.py record $FACTORY_DIR <scanner> --sha <the SHA from step 1> <watermarks the scanner reported>`, for each scanner that
    returned a report, including one that found nothing. A scanner that failed is not recorded, so
    it stays due: the next pass that picks `discover` retries it, or in a drive loop the next loop
    start.
@@ -83,7 +83,7 @@ check and says so in its report.
 
 Milestone items add scope, so `triage.auto` never tags them; only `autoFile.milestone` can, and it
 defaults to none. A `(milestone)` item starts the next milestone once the last one has closed and
-`retro-gather.sh trigger` no longer prints `retro: yes` for it (manage.md Mode: `next`), so `autoFile.milestone: [high]` lets a high-confidence idea
+`retro-gather.py trigger` no longer prints `retro: yes` for it (manage.md Mode: `next`), so `autoFile.milestone: [high]` lets a high-confidence idea
 start one with no triage question. It still reaches the owner: stage 0 files the drafted criteria
 for confirmation before any design or ticket work. Each milestone item links the scanner's report, which holds the landscape and
 the case for it.

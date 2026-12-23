@@ -1,10 +1,12 @@
+import ast
 import json
 import os
 import re
+import shutil
 import subprocess
 import unittest
 
-from fixture import ScratchCase
+from fixture import PLUGIN_ROOT, ScratchCase
 
 SCANNERS = ("docs", "standalone", "milestone")
 
@@ -28,11 +30,11 @@ class DiscoveryTest(ScratchCase):
         self.set_interval(**{name: "" for name in SCANNERS if name not in scanners})
 
     def due(self):
-        done = self.s.run("scripts/discovery.sh", "due", self.s.factory)
+        done = self.s.run("scripts/discovery.py", "due", self.s.factory)
         return done.returncode, done.stdout.split()
 
     def record(self, *args):
-        return self.s.run("scripts/discovery.sh", "record", self.s.factory, *args)
+        return self.s.run("scripts/discovery.py", "record", self.s.factory, *args)
 
     def read_state(self):
         with open(self.state_file) as f:
@@ -102,7 +104,7 @@ class DiscoveryTest(ScratchCase):
         env = {"GIT_TRACE2_EVENT": trace}
 
         first = self.advance_origin("first")
-        done = self.s.run("scripts/discovery.sh", "due", self.s.factory, env=env)
+        done = self.s.run("scripts/discovery.py", "due", self.s.factory, env=env)
         self.assertEqual(done.returncode, 0)
         self.assertEqual(self.s.git("rev-parse", "origin/main"), first)
         self.assertTrue(os.path.exists(trace), "trace2 recorded nothing, so the check observes nothing")
@@ -153,7 +155,7 @@ class DiscoveryTest(ScratchCase):
                 self.assertEqual(self.due(), (1, []))
 
     def uncovered(self, *args):
-        return self.s.run("scripts/discovery.sh", "uncovered", self.s.factory, *args)
+        return self.s.run("scripts/discovery.py", "uncovered", self.s.factory, *args)
 
     def write_state_file(self, rel, text):
         path = os.path.join(self.s.factory, rel)
@@ -249,7 +251,7 @@ class DiscoveryTest(ScratchCase):
     def test_base_prints_the_unfetched_local_ref_that_record_stamps(self):
         local = self.s.git("rev-parse", "origin/main")
         self.advance_origin("unfetched")
-        done = self.s.run("scripts/discovery.sh", "base", self.s.factory)
+        done = self.s.run("scripts/discovery.py", "base", self.s.factory)
         self.assertEqual((done.returncode, done.stdout.strip()), (0, local))
         self.assertEqual(self.s.git("rev-parse", "origin/main"), local)
         self.assertEqual(self.record("docs").returncode, 0)
@@ -261,6 +263,40 @@ class DiscoveryTest(ScratchCase):
             with self.subTest(name):
                 self.assertNotEqual(self.record(*args).returncode, 0)
                 self.assertFalse(os.path.exists(self.state_file))
+
+    def plugin_dir(self, *names):
+        scripts = os.path.join(self.s.root, "plugin", "scripts")
+        os.makedirs(scripts)
+        for name in names:
+            shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), scripts)
+        return os.path.join(scripts, "discovery.py")
+
+    def test_it_runs_without_the_exec_bit_from_a_plugin_dir_holding_code_repo_through_the_resolver(self):
+        script = self.plugin_dir("discovery.py", "plugin.py", "code-repo.py")
+        self.assertFalse(os.access(script, os.X_OK))
+        done = self.s.run(script, "due", self.s.factory)
+        self.assertEqual((done.returncode, done.stdout.split()), (0, list(SCANNERS)))
+
+    def test_it_exits_2_naming_code_repo_when_the_plugin_dir_lacks_it(self):
+        script = self.plugin_dir("discovery.py", "plugin.py")
+        done = self.s.run(script, "due", self.s.factory)
+        self.assertEqual((done.returncode, done.stdout), (2, ""))
+        self.assertIn("code-repo", done.stderr)
+
+    def test_it_exits_with_the_code_repo_exit_code_when_that_fails(self):
+        outside = os.path.join(self.s.root, "outside")
+        os.mkdir(outside)
+        done = self.s.run("scripts/discovery.py", "base", outside, env={"GIT_CEILING_DIRECTORIES": self.s.root})
+        self.assertEqual((done.returncode, done.stdout), (128, ""))
+        self.assertIn("fatal:", done.stderr)
+
+    def test_the_script_starts_with_a_python_shebang_and_a_docstring_that_names_only_the_py(self):
+        with open(os.path.join(PLUGIN_ROOT, "scripts", "discovery.py")) as f:
+            text = f.read()
+        self.assertEqual(text.splitlines()[0], "#!/usr/bin/env python3")
+        doc = ast.get_docstring(ast.parse(text))
+        self.assertIn("discovery.py due <state dir>", doc)
+        self.assertNotIn(".sh", doc)
 
 
 if __name__ == "__main__":

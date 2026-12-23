@@ -29,7 +29,7 @@ Subcommands:
             any other exit launches the babysitter.
   verdict   the babysitter's report (verdict.py babysitter):
               GREEN       logs GREEN at the recorded head; never checks evidence itself, so with
-                          requireChecks true the next action is the foreground checks-evidence.sh
+                          requireChecks true the next action is the foreground checks-evidence.py
                           call (then: evidence)
               PENDING, RERAN   store the tally, wait again
               FIXED       store head (and tally), log the new head; when an open PR is based on
@@ -40,7 +40,7 @@ Subcommands:
               STOPPED     logs the stop and moves up (no GREEN, no handoff, headSha unchanged)
               unparsed    first time: an `issue:` and the babysitter again (then: verdict --retry);
                           with --retry: an `issue:`, a needs-you line, and the walk ends
-  evidence  checks-evidence.sh's exit after a babysitter GREEN: 5 as in waited; any other exit is
+  evidence  checks-evidence.py's exit after a babysitter GREEN: 5 as in waited; any other exit is
             passed to qualify as <exit>:<line>.
   up        the next PR up: the one open PR whose base is this PR's branch; none ends the walk.
 GREEN routing (waited 0, verdict GREEN, evidence): with maxMergeRisk empty or absent, up. Otherwise

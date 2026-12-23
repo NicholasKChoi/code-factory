@@ -1,4 +1,4 @@
-"""`question-bot.sh start` leaves its own-copy path alone when the systemd probe does not apply."""
+"""`question-bot.py start` leaves its own-copy path alone when the systemd probe does not apply."""
 import unittest
 
 from test_question_bot_service import UNIT, ServiceCase
