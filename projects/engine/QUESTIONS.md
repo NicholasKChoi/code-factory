@@ -68,4 +68,34 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q242
+next: Q244
+
+## Q242: ENG-288 follow-ups 1/1: drop this cosmetic leftover?
+kind: confirmation
+blocks: backlog
+options: A) Drop it: a duplicate error line is not worth a ticket | B) Keep it: fix it as a small chore
+recommendation: A: harmless wording on an error path, the failure itself is handled correctly
+research: reports/triage-ENG-288-research-1.md
+priority: low
+thread: 1585350076962705534
+
+You decide whether a cosmetic leftover is worth a ticket; nothing else waits on this.
+- When the server script cannot create its state folder, it prints two error lines instead of one (the system's mkdir message, then its own). The failure and exit are correct. Nit. Backlog item: [follow-up ENG-288] scripts/serve.py.
+
+### Answer
+
+## Q243: PR 395 checks failed: look at acceptance shard 3?
+kind: handoff
+blocks: ENG-285 (Port babysit-start.sh to babysit-start.py)
+options: A) Done | B) Not now
+recommendation: A: the failure may be a flake; a rerun or a fix unblocks the stack
+links: https://github.com/NicholasKChoi/code-factory/pull/395
+priority: low
+thread: 1585350220361891863
+
+PR 395 (M7) was not auto-merged: acceptance (3) fails at head ceed5486 (check job passes, the other five acceptance shards pass).
+- Needs a look at the shard 3 failure: https://github.com/NicholasKChoi/code-factory/actions/runs/51278950171/job/158401606569
+- Run in a terminal in the code repo: gh run view 51278950171 --log-failed
+- Other M7 PRs wait on this stack; the factory retries after the base moves.
+
+### Answer
