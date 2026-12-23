@@ -1476,7 +1476,7 @@ class DiscoveryTest(unittest.TestCase):
             ("lock held by another loop", "hold",
              "discovery: skipped (another loop of this repo holds the discovery lock)"),
             ("lock path is a directory", "dir", "issue: discovery lock unusable (%s); discovery skipped"),
-            ("due exits 2", "no-repo-md", "issue: discovery.sh due exited 2; discovery skipped"),
+            ("due exits 2", "no-repo-md", "issue: discovery.py due exited 2; discovery skipped"),
         ]:
             with self.subTest(name):
                 s = self.scratch()
@@ -1997,7 +1997,7 @@ exec "$REAL_SLEEP" "$@"
 DEBOUNCE = "0.05"
 
 # The scripts the loop calls by literal path, and those it resolves (either form serves).
-LITERAL = ["drive-loop.sh", "code-repo.py", "next.py", "discovery.sh", "usage-cap.py", "run-pass.py", "plugin.py"]
+LITERAL = ["drive-loop.sh", "code-repo.py", "next.py", "discovery.py", "usage-cap.py", "run-pass.py", "plugin.py"]
 GUARDS = ["agent-cap-guard", "agent-foreground-guard", "agent-phase"]
 RESOLVED = ["lock", *GUARDS]
 ANSWERED = "\n\nnext: Q2\n\n## Q1: q\nkind: decision\nanswered: 2026-11-18T00:00Z test\n\n### Answer\nyes\n"
@@ -2333,13 +2333,13 @@ class PluginUpdateRequestTest(unittest.TestCase):
     FULL = "at=2026-11-18T17:02:11-0800\nsource=Discord\n"
 
     def end(self, flags, **env):
-        """A loop whose pass 1 removes discovery.sh; returns the scratch and the finished process."""
+        """A loop whose pass 1 removes discovery.py; returns the scratch and the finished process."""
         s = self.scratch()
         # An answered item, so next.py lean has a pick and a lean loop runs pass 1.
         with open(os.path.join(s.project, "QUESTIONS.md"), "w") as f:
             f.write("\n\nnext: Q2\n\n## Q1: q\nkind: decision\nanswered: 2026-11-18T00:00Z test\n\n"
                     "### Answer\nyes\n")
-        steps = [{**CHANGED, "remove": [self.script("discovery.sh")]}, CHANGED, UNCHANGED]
+        steps = [{**CHANGED, "remove": [self.script("discovery.py")]}, CHANGED, UNCHANGED]
         return s, DriveLoopTest.start(s, steps, flags, plugin=self.root, **self.env, **env)
 
     def test_a_lean_loop_leaves_a_lean_request(self):
@@ -2361,7 +2361,7 @@ class PluginUpdateRequestTest(unittest.TestCase):
         os.makedirs(os.path.dirname(request_path(s)), exist_ok=True)
         with open(request_path(s), "w") as f:
             f.write(self.FULL)
-        steps = [{**CHANGED, "remove": [self.script("discovery.sh")]}, CHANGED, UNCHANGED]
+        steps = [{**CHANGED, "remove": [self.script("discovery.py")]}, CHANGED, UNCHANGED]
         done = DriveLoopTest.start(s, steps, ("--lean",), plugin=self.root, **self.env)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(YieldTest.passes_run(s), 1)

@@ -728,7 +728,7 @@ progress (`checkpoint.json` `milestone`: its stage and the `Q<n>` it waits on), 
 retro due (the line `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/retro-gather.py" trigger "$PROJECT_DIR"`
 prints, a call on its own that writes nothing; on a non-zero exit or a denied call, say the answer is
 unknown and give the script's reason), and each discovery scanner's last run (`discovery.json`) and whether it is due
-(`discovery.sh due`). Milestone coverage: for each criterion of the active milestone, its covering tickets and
+(`discovery.py due`). Milestone coverage: for each criterion of the active milestone, its covering tickets and
 their status; flag criteria with no ticket, and `ops`/`evidence` criteria with no owner action recorded.
 Change nothing.
 

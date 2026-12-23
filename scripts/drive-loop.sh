@@ -60,10 +60,10 @@
 # Loop-start discovery: after the locks, the debounce, and a yield check, and before pass 1, the
 # loop takes a non-blocking flock on <state>/discovery-<fkey>.lock (fkey: the first 16 hex digits of
 # the SHA-1 of the factory dir's real path, the project dir's grandparent), created when absent, and
-# holds it through `discovery.sh due` and the session it starts; it is released before pass 1. Held
+# holds it through `discovery.py due` and the session it starts; it is released before pass 1. Held
 # by another loop: `discovery: skipped (another loop of this repo holds the discovery lock)`. The
 # path cannot be opened or locked: `issue: discovery lock unusable (<path>); discovery skipped`.
-# `due` exit 1: `discovery: not due`; any exit but 0 or 1: `issue: discovery.sh due exited <rc>;
+# `due` exit 1: `discovery: not due`; any exit but 0 or 1: `issue: discovery.py due exited <rc>;
 # discovery skipped`. Exit 0: one `/code-factory:manage <slug> discover` session (also in a --lean
 # loop) through run_claude, which inherits neither this flock's descriptor nor the loop's own lock
 # descriptor, logged as
@@ -153,7 +153,7 @@ plugin_root=$(realpath "$(dirname "${BASH_SOURCE[0]}")/..")
 
 # The scripts this loop calls by literal path, and those it reaches through plugin.py's script_cmd
 # (either form serves). A port that changes a call line edits these lists with it.
-plugin_files=(drive-loop.sh code-repo.py next.py discovery.sh usage-cap.py run-pass.py plugin.py)
+plugin_files=(drive-loop.sh code-repo.py next.py discovery.py usage-cap.py run-pass.py plugin.py)
 guards=(agent-cap-guard agent-foreground-guard agent-phase)   # in hook order
 plugin_resolved=(lock "${guards[@]}")
 
@@ -667,11 +667,11 @@ discover_at_start() {
   elif (( lrc != 0 )); then
     printf '%s issue: discovery lock unusable (%s); discovery skipped\n' "$(date +%H:%M)" "$dlock" >> "$log"
   else
-    due=$(bash "$plugin_root/scripts/discovery.sh" due "$factory" 2>/dev/null) && due_rc=0 || due_rc=$?
+    due=$(python3 "$plugin_root/scripts/discovery.py" due "$factory" 2>/dev/null) && due_rc=0 || due_rc=$?
     if (( due_rc == 1 )); then
       printf '%s discovery: not due\n' "$(date +%H:%M)" >> "$log"
     elif (( due_rc != 0 )); then
-      printf '%s issue: discovery.sh due exited %s; discovery skipped\n' "$(date +%H:%M)" "$due_rc" >> "$log"
+      printf '%s issue: discovery.py due exited %s; discovery skipped\n' "$(date +%H:%M)" "$due_rc" >> "$log"
     else
       mapfile -t scanners <<< "$due"
       joined=$(IFS=,; echo "${scanners[*]}")
