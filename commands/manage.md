@@ -62,7 +62,7 @@ the same script under another path counts as absent, and so does a settings file
 cannot be read.
 
 - Current rule absent from both: the handoff gives the `allow.py` command with the flag that adds that
-  script (none for the base group, `--with-run` for `run.sh` and `serve.sh start`, `--with-prs` for
+  script (none for the base group, `--with-run` for `run-command.py` and `serve.sh start`, `--with-prs` for
   `pr.sh`, `push.sh`, `rebase.sh`, and `rebases.py`, `--with-merge` for `merge.py`): `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/allow.py" [flag]
   "$(git rev-parse --show-toplevel)"` (`init.md` Permissions).
 - Current rule present: the handoff contains no `allow.py` command. It says the rule exists and the

@@ -17,7 +17,7 @@ LEAKED = {
 
 class EnvTest(ScratchCase):
     def sh(self, command, **kw):
-        return self.s.run("scripts/run.sh", self.s.code, command, **kw)
+        return self.s.run("scripts/run-command.py", self.s.code, command, **kw)
 
     def test_env_points_under_root(self):
         env = self.s.env
@@ -37,7 +37,7 @@ class EnvTest(ScratchCase):
         self.assertEqual(s.run("scripts/locate.py", check=True).stdout.strip(),
                          os.path.join(s.code, ".claude", "code-factory"))
         probe = 'echo "[$CODE_FACTORY_LOCK_OWNER][$CODE_FACTORY_DRIVE_PASS][$CODE_FACTORY_LOCK_LEASE]"'
-        out = s.run("scripts/run.sh", s.code, probe, check=True).stdout.strip()
+        out = s.run("scripts/run-command.py", s.code, probe, check=True).stdout.strip()
         self.assertEqual(out, "[][][]")
 
     def test_parent_timeout_vars_do_not_leak(self):
@@ -106,19 +106,19 @@ class RunTest(ScratchCase):
     with_state = False
 
     def test_run_is_text_mode_in_code_by_default(self):
-        done = self.s.run("scripts/run.sh", ".", "pwd", check=True)
+        done = self.s.run("scripts/run-command.py", ".", "pwd", check=True)
         self.assertIsInstance(done.stdout, str)
         self.assertEqual(done.stdout.strip(), self.s.code)
 
     def test_check_raises_on_nonzero_exit(self):
-        self.assertEqual(self.s.run("scripts/run.sh", ".", "exit 3").returncode, 3)
+        self.assertEqual(self.s.run("scripts/run-command.py", ".", "exit 3").returncode, 3)
         with self.assertRaises(subprocess.CalledProcessError):
-            self.s.run("scripts/run.sh", ".", "exit 3", check=True)
+            self.s.run("scripts/run-command.py", ".", "exit 3", check=True)
 
     def test_run_applies_a_timeout(self):
         with mock.patch("fixture.TIMEOUT", 0.2):
             with self.assertRaises(subprocess.TimeoutExpired):
-                self.s.run("scripts/run.sh", ".", "exec sleep 5")
+                self.s.run("scripts/run-command.py", ".", "exec sleep 5")
 
     def test_state_helpers_raise_without_state_before_running_anything(self):
         calls = []

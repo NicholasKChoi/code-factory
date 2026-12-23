@@ -67,8 +67,8 @@ No spec skips or branches on an environment variable, flag, or asset that `comma
 
 ## Run
 
-Run `commands.acceptanceSetup` when set and the tests in one `run.sh` command, setup first
-(`<setup> && <test>`), since exports from one `run.sh` call do not reach the next. The tests are the ones
+Run `commands.acceptanceSetup` when set and the tests in one `run-command.py` command, setup first
+(`<setup> && <test>`), since exports from one `run-command.py` call do not reach the next. The tests are the ones
 you wrote, the spec files the diff already adds or edits (judge whether they cover what they claim),
 plus the existing tests for the touched component.
 If the harness cannot be provisioned, report a BLOCKER. Never report a pass you did not see.

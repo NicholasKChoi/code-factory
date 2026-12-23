@@ -3,7 +3,7 @@
 # or pkill (each of which stops for the owner's approval or is blocked outright).
 #
 #   serve.sh start <dir> <port> <command string> [timeout-seconds]
-#       Runs the command through run.sh in its own process group, logs to $STATE/<port>.log,
+#       Runs the command through run-command.py in its own process group, logs to $STATE/<port>.log,
 #       and waits (default 120s) until 127.0.0.1:<port> accepts connections. Prints the URL and the
 #       log path. Exits 1, stopping the server and printing the log tail, if it dies or times out.
 #   serve.sh stop <port>     Kills the process group started for <port>; confirms the port is free.
@@ -41,7 +41,7 @@ case ${1:-} in
     if alive "$port"; then echo "already running: http://127.0.0.1:$port (log $state/$port.log)"; exit 0; fi
     if listening "$port"; then echo "port $port already in use by another process" >&2; exit 1; fi
     log="$state/$port.log"
-    setsid bash "$here/run.sh" "$dir" "$cmd" >"$log" 2>&1 < /dev/null &
+    setsid python3 "$here/run-command.py" "$dir" "$cmd" >"$log" 2>&1 < /dev/null &
     echo $! > "$state/$port.pid"
     for _ in $(seq 1 "$limit"); do
       if listening "$port"; then echo "running: http://127.0.0.1:$port (log $log)"; exit 0; fi

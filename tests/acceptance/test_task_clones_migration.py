@@ -733,7 +733,7 @@ class Migration(ConvertCase):
                 self.assertIn(self.rule("checkout.sh"), allow)
                 self.assertIn(self.rule("graph.sh") if os.path.isfile(os.path.join(SCRIPTS_DIR, "graph.sh"))
                               else f"Bash(python3 {SCRIPTS_DIR}/graph.py *)", allow)
-                self.assertEqual(self.rule("run.sh") in allow, expect_run)
+                self.assertEqual(f"Bash(python3 {SCRIPTS_DIR}/run-command.py *)" in allow, expect_run)
                 self.assertIn("rule(s)", done.stdout)
 
     def test_unparsable_and_absent_settings_are_left_alone_and_nothing_is_printed(self):

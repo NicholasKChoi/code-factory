@@ -330,7 +330,7 @@ class CreateTest(CheckoutCase):
         self.assertIn("CF_PROBE", text)
         with open(repo, "w") as f:
             f.write(text)
-        self.assertEqual(self.ok(self.s.run("scripts/run.sh", path, "echo $CF_PROBE")), "1")
+        self.assertEqual(self.ok(self.s.run("scripts/run-command.py", path, "echo $CF_PROBE")), "1")
 
 
 class SourceOrderTest(CheckoutCase):
