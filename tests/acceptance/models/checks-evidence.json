@@ -1,6 +1,6 @@
 {
   "script": "checks-evidence",
-  "origin": {"path": "scripts/checks-evidence.sh", "commit": "196bb49fa73c1f2073d4bd3c99bacff43490a79e"},
+  "origin": {"path": "scripts/checks-evidence.sh", "commit": "5351180519d178bd78d64707de780835537982d9"},
   "kind": "one-shot",
   "exits": [0, 1, 2, 5, 8, 124],
   "initial": ["required-unreadable", "view-fails", "view-empty", "view-short", "logged-green", "logged-green-trailing-text", "logged-green-extended", "logged-green-other-head", "logged-green-required", "no-log-passes", "no-log-fails", "no-log-errors", "no-log-bound", "required-absent"],
