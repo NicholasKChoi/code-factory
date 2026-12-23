@@ -1,12 +1,13 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
 import unittest
 
 from fixture import PLUGIN_ROOT, ScratchCase
 
-SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "agent-phase.sh")
+SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "agent-phase.py")
 LOCK = os.path.join(PLUGIN_ROOT, "scripts", "lock.py")
 OWNER = "drive-test-1"
 PREFIX = "drive-loop pass 3 of 20"
@@ -26,12 +27,12 @@ class PhaseCase(ScratchCase):
         self.assertEqual(self.lock("acquire", self.s.project, "drive-loop").returncode, 0)
         self.lock("phase", self.s.project, "before")
 
-    def hook(self, stdin, **env):
+    def hook(self, stdin, script=SCRIPT, **env):
         env = {"CODE_FACTORY_LOCK_OWNER": OWNER, "CODE_FACTORY_DRIVE_PROJECT": self.s.project,
                "CODE_FACTORY_DRIVE_PHASE": PREFIX, **env}
-        done = subprocess.run(["bash", SCRIPT], input=stdin, env={**self.s.env, **env}, capture_output=True,
-                              text=True, timeout=60)
-        self.assertEqual((done.returncode, done.stdout), (0, ""), done.stderr)
+        done = subprocess.run([sys.executable, script], input=stdin if isinstance(stdin, bytes) else stdin.encode(), env={**self.s.env, **env},
+                              capture_output=True, timeout=60)
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (0, b"", b""))
 
     def phase(self):
         done = self.lock("status", self.s.project)
@@ -65,11 +66,27 @@ class PhaseTest(PhaseCase):
             ("no tool_input", json.dumps({"tool_name": "Agent"}), {}),
             ("tool_input not an object", json.dumps({"tool_input": "x"}), {}),
             ("another owner's lock", payload(subagent_type="review"), {"CODE_FACTORY_LOCK_OWNER": "someone"}),
+            ("nesting past the recursion limit", "[" * 100000, {}),
+            ("stdin that is not UTF-8", b"\xff\xfe{", {}),
+            ("a description stdout cannot print", payload(subagent_type="review", description="\udc80"),
+             {"PYTHONIOENCODING": "utf-8:strict"}),
         ]
         for name, stdin, env in rows:
             with self.subTest(name):
                 self.hook(stdin, **env)
                 self.assertEqual(self.phase(), "before")
+
+    def test_a_lock_that_cannot_be_called_changes_nothing(self):
+        plugin = os.path.join(self.s.root, "plugin")
+        os.makedirs(plugin)
+        for name in ("agent-phase.py", "plugin.py"):
+            shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), plugin)
+        self.hook(payload(subagent_type="review"), script=os.path.join(plugin, "agent-phase.py"))
+        self.assertEqual(self.phase(), "before")
+
+    def test_the_owner_reaches_the_lock(self):
+        self.hook(payload(subagent_type="review"))
+        self.assertEqual(self.phase(), PREFIX + ": review")
 
 
 if __name__ == "__main__":
