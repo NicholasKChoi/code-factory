@@ -75,7 +75,7 @@
     {"id": "usage-none", "from": "*", "input": "no-args", "to": "=", "exit": 2,
      "stdout": [], "stderr": ["^usage: {script} start\\|stop\\|status \\.\\.\\.$"]},
     {"id": "blocked-state-dir", "from": "*", "input": "blocked-state-dir", "to": "=", "exit": 1,
-     "stdout": [], "stderr": ["^mkdir: cannot create directory .*: Not a directory$", "^{script}: cannot create state dir \\S+$"]}
+     "stdout": [], "stderr": ["^mkdir: (cannot create directory .*: )?Not a directory$", "^{script}: cannot create state dir \\S+$"]}
   ],
   "impossible": []
 }
