@@ -297,7 +297,7 @@ def delete(board, qid, unanswered=False):
 
 
 def state_dir():
-    """The per-user state dir lock.sh and drive-loop.sh use; created when missing."""
+    """The per-user state dir lock.py and drive-loop.sh use; created when missing."""
     path = os.path.expanduser(os.path.join(os.environ.get("XDG_STATE_HOME") or "~/.local/state",
                                            "code-factory"))
     os.makedirs(path, exist_ok=True)

@@ -24,7 +24,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/locate.sh"
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/state-version.py" "$FACTORY_DIR"
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" status
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lock.py" status
 ```
 
 - Exit 2 (no `REPO.md`): point the user at `/code-factory:init` and stop.
@@ -79,7 +79,7 @@ What each missing rule costs, one entry per line:
 - `driver-handoff.py`: the manager's Driver handoff calls are denied in a drive pass, so the handoff file stays and every later driver pass falls back to a session.
 - `link.py`: the call that builds a board item's URL is denied in a drive pass, so the item carries no link.
 
-From the `lock.sh status` output, which prints one JSON line per live lock:
+From the `lock.py status` output, which prints one JSON line per live lock:
 - A live manager lock whose `repo` is this repo: name its project, mode, and phase, and stop; a
   migration under a running manager can lose its writes. Go on only when the owner says it is gone.
 

@@ -56,7 +56,7 @@ log = logging.getLogger("code-factory-bot")
 SCRIPTS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts")
 DRIVE_END = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "drive-end.py")
 REQUEST_CHECK = 5  # seconds between sweeps for drive requests
-LOCK_READ_TIMEOUT = 30  # seconds; lock.sh waits on a mutex other callers hold only briefly
+LOCK_READ_TIMEOUT = 30  # seconds; lock.py waits on a mutex other callers hold only briefly
 
 
 def load_env(path):
@@ -188,7 +188,7 @@ def request_lean(text):
 
 
 async def lock_sh(*args):
-    """Runs lock.sh with args; returns its exit code, stdout, and stderr."""
+    """Runs lock.py with args; returns its exit code, stdout, and stderr."""
     proc = await asyncio.create_subprocess_exec(*plugin_cmd("lock", *args), stdout=asyncio.subprocess.PIPE,
                                                 stderr=asyncio.subprocess.PIPE)
     try:
@@ -215,7 +215,7 @@ async def interactive_wait(project):
         if locks and locks[0].get("kind") == "interactive":
             return "an interactive manager holds the lock"
     except (OSError, ValueError, asyncio.TimeoutError) as e:
-        log.warning("lock.sh status failed for %s (%s); the drive request is not held back", project, e)
+        log.warning("lock.py status failed for %s (%s); the drive request is not held back", project, e)
     try:
         code, _, err = await lock_sh("yield-requested", project)
     except (OSError, asyncio.TimeoutError) as e:
@@ -223,7 +223,7 @@ async def interactive_wait(project):
     if code == 0:
         return "an interactive session waits for the lock"
     if code != 3:
-        log.warning("lock.sh yield-requested failed for %s (exit %s: %s); the drive request is not "
+        log.warning("lock.py yield-requested failed for %s (exit %s: %s); the drive request is not "
                     "held back", project, code, err)
     return None
 
@@ -578,7 +578,7 @@ async def drive_end_sweep(project, board, transport, started, record):
             continue
         try:
             quiet = seen is None and os.stat(path).st_mtime <= started
-            # A thread: summarize runs lock.sh, which must not stall the event loop.
+            # A thread: summarize runs lock.py, which must not stall the event loop.
             end = await asyncio.to_thread(drive_end.summarize, path, board, locks)
         except Exception:
             log.exception("drive log %s not read", path)

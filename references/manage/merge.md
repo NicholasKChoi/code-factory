@@ -15,7 +15,7 @@ the session's mode until the session ends: the `then:` mode of step 4 runs insid
 log and under the same lock (the acquire only updates the lock's mode name), and the session ends
 once, in the Final summary order (closing board check, `stale-body.py sweep`, the message from the
 run log, `ended <HH:MM> <terminal condition>` with the condition the `then:` mode or the `wait` or
-`drained` end gives, the state commit and push when `pushState` is true, `lock.sh release`, the
+`drained` end gives, the state commit and push when `pushState` is true, `lock.py release`, the
 message). That order replaces the `then:` mode's own close; for `milestone <id>`, whose own close is
 the closing board check and the release, the Final summary order already holds both. Inside a drive
 pass, the drive's run log and lock hold: Mode `merge` opens no log, runs no `checkout.sh clean` (the

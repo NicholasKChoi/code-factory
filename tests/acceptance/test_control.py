@@ -76,7 +76,7 @@ class ControlCase(ScratchCase):
                     os.path.join(self.s.project, "QUESTIONS.md"))
 
     def lock(self, owner, *args):
-        return self.s.run("scripts/lock.sh", *args, env=owner)
+        return self.s.run("scripts/lock.py", *args, env=owner)
 
     def acquire(self, owner):
         done = self.lock(owner, "acquire", self.s.project, "build")
@@ -199,7 +199,7 @@ class DriveTest(ControlCase):
             f.write("")
         done = self.control("drive", env={"XDG_STATE_HOME": os.path.join(blocker, "state")})
         self.assertEqual(done.returncode, 1, done.stdout)
-        self.assertIn("lock.sh status", done.stderr)
+        self.assertIn("lock.py status", done.stderr)
         self.assertEqual(done.stdout, "")
 
     def test_waiting_reply_names_the_bot_start_only_with_a_board(self):
@@ -640,7 +640,7 @@ class StatusTest(ControlCase):
         with open(blocker, "w") as f:
             f.write("")
         env = {"XDG_STATE_HOME": os.path.join(blocker, "state")}
-        self.assertRegex(self.line("Manager:", env=env), r"^Manager: unavailable \(lock\.sh status: .+\)$")
+        self.assertRegex(self.line("Manager:", env=env), r"^Manager: unavailable \(lock\.py status: .+\)$")
         self.assertEqual(self.line("Tasks:", env=env), "Tasks: none")
         self.assertEqual(self.control("drive", env=env).returncode, 1)
 

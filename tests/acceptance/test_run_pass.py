@@ -1009,7 +1009,7 @@ class FakePluginCase(RunPassCase):
         self.assertTrue(any(ln.startswith("h1 ENG-7 error ") for ln in self.handoff()))
         self.assertTrue(self.state_clean())
         self.assertIn("driver pass", self.s.git("log", "-1", "--format=%s", cwd=self.s.factory))
-        self.assertEqual(self.s.run("scripts/lock.sh", "status", self.s.project).stdout.strip(), "")
+        self.assertEqual(self.s.run("scripts/lock.py", "status", self.s.project).stdout.strip(), "")
 
     def test_a_failed_callee_names_the_py_only_once_ported(self):
         self.row(status="draft")
@@ -1161,7 +1161,7 @@ class LockTest(RunPassCase):
         self.reply("spec-gate", READY)
 
     def test_lock_held(self):
-        self.s.run("scripts/lock.sh", "acquire", self.s.project, "run", env={"CODE_FACTORY_LOCK_OWNER": "other"},
+        self.s.run("scripts/lock.py", "acquire", self.s.project, "run", env={"CODE_FACTORY_LOCK_OWNER": "other"},
                    check=True)
         p = self.run_driver()
         self.assertEqual(p.returncode, 1)
@@ -1171,33 +1171,33 @@ class LockTest(RunPassCase):
         self.assertIn("pick: run (driver)", self.err)
 
     def test_session_lock_refused(self):
-        self.s.run("scripts/lock.sh", "acquire", self.s.project, "run", check=True)
+        self.s.run("scripts/lock.py", "acquire", self.s.project, "run", check=True)
         p = self.run_driver()
-        held = self.s.run("scripts/lock.sh", "status", self.s.project).stdout
+        held = self.s.run("scripts/lock.py", "status", self.s.project).stdout
         self.assertEqual(json.loads(held)["owner"], "acceptance-session", "the session's lock is still held")
         self.assertEqual(p.returncode, 1, self.out + self.err)
         self.assertIn("lock held", self.field("reason"))
 
     def test_owner_not_session_id(self):
         self.reply("spec-gate", {"report": READY,
-                                 "run": f"bash {PLUGIN_ROOT}/scripts/lock.sh status {self.s.project}"})
+                                 "run": f"python3 {PLUGIN_ROOT}/scripts/lock.py status {self.s.project}"})
         self.run_driver()
         held = json.loads(self.calls()[0]["ran"])
         self.assertTrue(held["owner"].startswith("run-pass-"), held)
-        self.assertEqual(self.s.run("scripts/lock.sh", "status", self.s.project).stdout.strip(), "")
+        self.assertEqual(self.s.run("scripts/lock.py", "status", self.s.project).stdout.strip(), "")
 
     def test_explicit_owner_used(self):
         self.reply("spec-gate", {"report": READY,
-                                 "run": f"bash {PLUGIN_ROOT}/scripts/lock.sh status {self.s.project}"})
+                                 "run": f"python3 {PLUGIN_ROOT}/scripts/lock.py status {self.s.project}"})
         self.run_driver(env={"CODE_FACTORY_LOCK_OWNER": "chosen"})
         self.assertEqual(json.loads(self.calls()[0]["ran"])["owner"], "chosen")
 
     def test_lock_renewed_and_released(self):
         self.reply("spec-gate", {"report": READY, "sleep": 7,
-                                 "run": f"bash {PLUGIN_ROOT}/scripts/lock.sh status {self.s.project}"})
+                                 "run": f"python3 {PLUGIN_ROOT}/scripts/lock.py status {self.s.project}"})
         self.run_driver(env={"CODE_FACTORY_LOCK_LEASE": "3"})
         self.assertIn("acceptance-session", self.calls()[0]["ran"])
-        self.assertEqual(self.s.run("scripts/lock.sh", "status", self.s.project).stdout.strip(), "")
+        self.assertEqual(self.s.run("scripts/lock.py", "status", self.s.project).stdout.strip(), "")
 
     def test_push(self):
         self.repo_md(push="true")

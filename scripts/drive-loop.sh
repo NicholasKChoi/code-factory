@@ -73,13 +73,13 @@
 # no pass cap, retry, or fingerprint, and its cost is in the loop total. An error session goes on to
 # pass 1 with no retry; a noplugin one logs `stopped: discovery session failed (noplugin); answers
 # are still waiting`, queues a pass for the next start, runs no pass, and exits 1.
-# A live yield request (`lock.sh yield-requested`: an interactive `lock.sh acquire --wait` is waiting
+# A live yield request (`lock.py yield-requested`: an interactive `lock.py acquire --wait` is waiting
 # for this loop's lock) ends the loop before its next pass, or before its first, with exit 0; the
 # running pass and any retry or usage-limit sleep finish first. The loop does not restart for a
 # queued answer; it leaves a drive request instead.
 # Plugin check: the loop checks that every plugin script it calls exists, its own file included (the
 # literal-path files in plugin_files, and lock and the three guards, either form, in plugin_resolved),
-# always under the plugin root's absolute path. Each lock call resolves lock.py or lock.sh at that call.
+# always under the plugin root's absolute path. Each lock call resolves the lock script at that call.
 # At start, before code-repo.py and any lock, a missing script stops the loop: it writes a log
 # holding `stopped: the plugin install is incomplete: <name> is missing from <dir>`, `total cost: 0`,
 # and `ended`, prints the log path, prints one stderr line naming the script, and exits 1, with no lock
@@ -277,12 +277,12 @@ if ! flock -n 9; then
   echo "loop already running for $slug" >&2
   exit 1
 fi
-# The manager lock (lock.sh) also excludes interactive /code-factory:manage sessions. Every pass
+# The manager lock (lock.py) also excludes interactive /code-factory:manage sessions. Every pass
 # inherits CODE_FACTORY_LOCK_OWNER, so it re-enters this loop's lock instead of conflicting with it.
 # The lock is a lease: a background renewer keeps it alive while the loop runs.
 CODE_FACTORY_LOCK_OWNER="drive-$(hostname)-$$-$(date +%s)"
 export CODE_FACTORY_LOCK_OWNER
-# Runs lock, resolved to lock.py or lock.sh at each call, so a port mid-run never breaks one.
+# Runs lock, resolved to whichever form exists at each call, so a port mid-run never breaks one.
 lock_cmd() { python3 "$plugin_root/scripts/plugin.py" exec lock "$@"; }
 if ! held=$(lock_cmd acquire "$project" drive-loop); then
   if $from_answer && [[ $held == "HELD interactive "* ]]; then

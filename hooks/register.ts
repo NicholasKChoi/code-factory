@@ -5,8 +5,8 @@ import type { Register } from 'claude-code'
 // session's repo: each running manager's mode, phase, and last update; with none running, what
 // `drive-end.py footer` prints (a stopped drive, open board items) when it prints anything, else
 // idle while the question bot runs and disconnected while it does not.
-// Reads the locks scripts/lock.sh writes. Shown only in repos that have a code-factory state dir.
-// It also keeps this session's manager locks alive: lock.sh locks are leases, renewed on every poll
+// Reads the locks scripts/lock.py writes. Shown only in repos that have a code-factory state dir.
+// It also keeps this session's manager locks alive: lock.py locks are leases, renewed on every poll
 // (in any repo, since /code-factory:init can create the state dir mid-session) and ended with the
 // session.
 
