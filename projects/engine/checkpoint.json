@@ -9,17 +9,11 @@
     "387": {
       "headSha": "f27bb3e352168b48c27902a85d3556e09ec5a933",
       "rerunTally": {}
-    },
-    "396": {
-      "headSha": "b49313ed3e9872380e2004f34eaa240ad2dc6af4"
-    },
-    "397": {
-      "headSha": "69fe24b99b5c2f146a459527899d2d391db05d3e"
     }
   },
   "retro": {
     "lastRun": "2026-12-17",
     "sha": "de77a25c2231571884ba7ea63950882d9954e01a"
   },
-  "lastBaseSha": "9b6b356239269b3b6fa23b72ae65e6800c2e11f5"
+  "lastBaseSha": "2c1610790a35209e655113371b8a35fe4e1da1ad"
 }
