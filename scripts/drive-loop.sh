@@ -130,7 +130,7 @@
 # `usage cap before pass <n>: <window> at <pct>% of <cap>%; paused until HH:MM`, sleeps until two
 # minutes after the window's reset (at most CODE_FACTORY_DRIVE_LIMIT_WAIT), then probes again and
 # redoes the pick. A fourth over reading in a row with no pass between logs `stopped: usage cap before
-# pass <n>: <window> at <pct>% of <cap>% after 3 waits` and exits 1. In a pass, agent-cap-guard.sh denies new units of work at the cap; an ok
+# pass <n>: <window> at <pct>% of <cap>% after 3 waits` and exits 1. In a pass, agent-cap-guard.py denies new units of work at the cap; an ok
 # pass whose stream ends at or over the cap counts as changed, so the next pass resumes it after the
 # wait. The cap leaves the 100% usage-limit handling below as it is.
 set -euo pipefail
