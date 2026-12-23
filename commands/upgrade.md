@@ -17,7 +17,7 @@ files a handoff item for it (manage.md Mode: `drive`, Handoffs).
 ## 1. Check
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/locate.sh"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/locate.py"
 ```
 
 `FACTORY_DIR` is the path it prints. Then, each as its own call with the path written in:

@@ -9,11 +9,11 @@ Set up the factory for the git repo you are in. Run from the repo's main checkou
 
 ## 1. Locate and create state
 
-When the command has an argument, `FACTORY_DIR` is that argument and `locate.sh` is not called.
+When the command has an argument, `FACTORY_DIR` is that argument and `locate.py` is not called.
 Otherwise call it on its own, and `FACTORY_DIR` is the path it prints:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/locate.sh"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/locate.py"
 ```
 
 Then call, with that path written in:
@@ -32,7 +32,7 @@ If `init-state.sh` printed `worktree:`, or `REPO.md` exists and
 older version: run `/code-factory:upgrade` instead of re-deriving anything, then go on here only if
 the user wants REPO.md re-derived.
 
-If `locate.sh` returned a legacy `<repo-parent>/<repo-name>-factory` dir, offer to move it in, with the
+If `locate.py` returned a legacy `<repo-parent>/<repo-name>-factory` dir, offer to move it in, with the
 user running it themselves (it writes outside the sandbox): `! git worktree move <legacy-dir>
 <repo>/.claude/code-factory`, then run `/code-factory:upgrade`.
 

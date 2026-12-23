@@ -34,7 +34,7 @@ class EnvTest(ScratchCase):
         with mock.patch.dict(os.environ, LEAKED):
             s = Scratch(with_state=False)
         self.addCleanup(s.cleanup)
-        self.assertEqual(s.run("scripts/locate.sh", check=True).stdout.strip(),
+        self.assertEqual(s.run("scripts/locate.py", check=True).stdout.strip(),
                          os.path.join(s.code, ".claude", "code-factory"))
         probe = 'echo "[$CODE_FACTORY_LOCK_OWNER][$CODE_FACTORY_DRIVE_PASS][$CODE_FACTORY_LOCK_LEASE]"'
         out = s.run("scripts/run.sh", s.code, probe, check=True).stdout.strip()

@@ -209,7 +209,7 @@ class ConvertBranchWorktree(ConvertCase):
                          ["+refs/heads/*:refs/remotes/origin/*"])
         self.assertEqual(self.cfg(p, "user.name"), "Code Local")
         self.assertEqual(self.cfg(p, "user.email"), "local@example.invalid")
-        located = self.s.run("scripts/locate.sh", cwd=p)
+        located = self.s.run("scripts/locate.py", cwd=p)
         self.assertEqual(located.stdout.strip(), self.s.factory, located.stderr)
 
     def test_clone_config_has_no_user_identity_when_the_code_repo_has_none(self):

@@ -41,7 +41,7 @@ flag) is one command in its own Bash call: `bash` (`python3` for the `.py` scrip
 result. The allow rules match only that shape, so a compound call is denied even with the rule present.
 
 - Banned: a shell variable that holds the script command and serves as the command word; the call
-  inside an assignment or a command substitution (`FACTORY_DIR=$(bash ... locate.sh)`); a command
+  inside an assignment or a command substitution (`FACTORY_DIR=$(python3 ... locate.py)`); a command
   substitution anywhere in the call, an argument included (call the inner script on its own first and
   pass the value it printed as a literal argument); anything before `bash`/`python3` in the same
   command (`cd`, an env assignment, `timeout`); joining it to another command with `;`, `&&`, `||`, or
@@ -73,7 +73,7 @@ cannot be read.
 ## Load state
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/locate.sh"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/locate.py"
 ```
 
 `FACTORY_DIR` is the path it prints and `PROJECT_DIR` is `$FACTORY_DIR/projects/<slug>`, both written as
