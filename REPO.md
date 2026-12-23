@@ -53,7 +53,7 @@ schemaLibrary: ""                 # runtime schema library for validated, typed 
                                   #   required past 5 fields or any nesting (common.md, Input validation)
 
 criticalPaths:
-  - path: scripts/lock.sh
+  - path: scripts/lock.py
     why: manager leases; a defect runs two managers on one project or blocks all
   - path: scripts/migrate-state.sh
     why: rewrites every user's state dir on upgrade

@@ -85,13 +85,3 @@ What proceeds without it: gates on other tickets (rework, spec) continue.
 Run in a terminal in the code repo: /code-factory:manage engine babysit <PR> for each, or merge origin/main into each branch and push.
 
 ### Answer
-
-## Q238: Batch ENG-289/ENG-293 NOT_LINEAR: unstack ENG-293 from ENG-289
-kind: handoff
-blocks: ENG-289 (Port lock.sh to lock.py), ENG-293 (Port discovery.sh to discovery.py)
-options: A) Done | B) Not now
-thread: 1585119923087212737
-
-Batch gate for ENG-289 (port lock.sh) and ENG-293 (port discovery.sh) ended NOT_LINEAR: simplify rebased the independent ENG-293 onto ENG-289, so no PR opens. Both rows stay tested; nothing was pushed. Cause filed in BACKLOG.md as a standalone bug (agents/simplify.md Trim step 2). To unblock before it is fixed, in the code repo: git -C .claude/code-factory/worktrees/eng-293-port-discovery rebase --onto origin/main eng-289-port-lock eng-293-port-discovery, then rerun a drive; the next gate will stack them again unless ENG-293 runs in a separate batch. Everything else proceeds without it.
-
-### Answer

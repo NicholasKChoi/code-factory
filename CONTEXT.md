@@ -30,7 +30,7 @@ Data flows through files in the per-repo state dir (a clone of the `code-factory
 - `scripts/batch-risk.sh` output (batch risk, tech-lead model, simplify run or none, per-member trim or skip), read by manage.md Batch gate.
 - TASK-GRAPH.md row schema and statuses, edited only through `scripts/graph.py`.
 - `checkpoint.json` (`openPRs`, with `openPRs.<PR>.headSha` and `rerunTally`; `retro`, `milestone`) and `discovery.json` (per scanner `at`, `sha`, `marks`).
-- Manager lock files written by `scripts/lock.sh`.
+- Manager lock files written by `scripts/lock.py`.
 - Each gate agent's `## Verdict` block (rules in `references/common.md` Reports, self-check `scripts/verdict.py`, words and keys in each gate agent's Report section).
 
 ## Design docs

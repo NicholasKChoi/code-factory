@@ -63,6 +63,7 @@ flowchart LR
 - [ ] `python3 -m py_compile scripts/agent-phase.py` passes, and the module docstring is the old header with `agent-phase.sh` changed to `agent-phase.py` (review reads it). `test_allow_coverage.py` and `test_load_budget.py` pass, and so does the full acceptance suite (`scripts/test-parallel.sh`) and the model tests.
 - [ ] No prompt, doc, or comment outside `migrations/` names `agent-phase.sh` as a file to run (review reads the sites in Scope item 3; the wording is not runnable).
 - [ ] The implementer's report lists every test it edits.
+- [ ] A `subagent_type` or `description` holding U+0000 records the phase with each NUL removed after the 120-character cut, as the `.sh` did (bash drops NUL bytes from a command substitution), with exit 0 and empty stdout and stderr; a test fails if the `.py` records nothing for it. (rework 1)
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
@@ -80,3 +81,10 @@ none
 - Underspecified: Scope item 3 missed the `test_drive_loop.py` `PluginUpdateTest` helpers and tests that build `<name>.sh` for a resolved name and break once `agent-phase.sh` is deleted.
 - Changed: Scope item 3 names them with the stub rule; a new criterion requires them to pass with only the `.py`.
 - No branch work exists yet (no branch).
+
+## Rework 1 - 2026-12-22 (review)
+Source: reports/ENG-290-review-8.md; passed tips: none; bounced tip: 5461df46df2bd3bbea1967bb63555f2f79ec1617
+
+### Required fixes
+- [x] scripts/agent-phase.py:46 - After the 120-character cut, drop NUL characters (`text = text.replace("\0", "")`) so a `subagent_type` or `description` holding U+0000 records the phase as the `.sh` did, with nothing printed. Add the `test_phases` row `("nul dropped", payload(subagent_type="review", description="a\u0000b"), PREFIX + ": review - ab")`. It fails when that `replace` is removed: the phase stays `before` instead of `drive-loop pass 3 of 20: review - ab`.
+  criterion: new: A `subagent_type` or `description` holding U+0000 records the phase with each NUL removed after the 120-character cut, as the `.sh` did (bash drops NUL bytes from a command substitution), with exit 0 and empty stdout and stderr; a test fails if the `.py` records nothing for it.
