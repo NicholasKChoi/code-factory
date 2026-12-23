@@ -62,6 +62,8 @@ def num(value):
 argv = sys.argv[1:]
 cmd, n = (argv[0] if argv else ""), len(argv)
 if cmd == "check" and 4 <= n <= 99:
+    if "/" not in argv[1]:
+        usage("repo is not host/owner/repo: " + argv[1])
     for p in argv[4:]:
         num(p)
 elif cmd == "sweep" and n == 3:

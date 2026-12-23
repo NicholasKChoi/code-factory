@@ -179,6 +179,8 @@ class UsageTest(StaleBodyCase):
             ("check without a log", ["check", REPO, self.s.project]),
             ("check with 100 arguments", self.argv("check", *["57"] * 96)),
             ("check with a zero PR", self.argv("check", "0")),
+            ("check with a repo without a slash", ["check", "repo", self.s.project, self.log]),
+            ("check with a repo without a slash and a PR", ["check", "repo", self.s.project, self.log, "57"]),
             ("sweep without a log", ["sweep", self.s.project]),
             ("resolve with a bad reason", self.argv("resolve", "57", "maybe")),
             ("unsaved with a bad exit", self.argv("unsaved", "57", "x")),
