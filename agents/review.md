@@ -102,7 +102,7 @@ review; on a later review, all but those an earlier acceptance-test report of th
 acceptance-test's own check. The record is the Mutation checks of every implementer report of the
 ticket (`$PROJECT_DIR/reports/<id>-implementer-<n>.md`), since a rework report covers only what it
 re-ran: a failing break in any of them matches an item, unless that item's test or the code the break
-was run against changed after it was recorded. Run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.sh check [--skip-hash] [--skip-item <file:line>]...
+was run against changed after it was recorded. Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.py" check [--skip-hash] [--skip-item <file:line>]...
 <task checkout> <base> <report>...` over the ticket's full range (the task base, also in delta mode),
 with every implementer report of the ticket as a `<report>`. Add `--skip-hash` exactly when an earlier
 acceptance-test report of the ticket exists (its commits changed test files after the implementer's

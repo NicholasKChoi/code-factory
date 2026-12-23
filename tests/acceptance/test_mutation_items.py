@@ -3,7 +3,7 @@ import unittest
 
 from fixture import ScratchCase
 
-SCRIPT = "scripts/mutation-items.sh"
+SCRIPT = "scripts/mutation-items.py"
 
 JS = """it('a', () => {
   expect(1).toBe(1);
