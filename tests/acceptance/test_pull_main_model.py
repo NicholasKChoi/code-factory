@@ -3,8 +3,7 @@
 A state is the facts `facts()` reads off the scratch code repo: the checked-out branch, how its HEAD
 relates to origin's main (told by marker files each side's commit adds), staged and unstaged changes, the
 operation markers in the git dir, whether origin's URL is the real one, and the untracked files. Every
-state builder starts from the clean checkout on main, makes origin's main one commit (remote.txt) ahead,
-and then applies its own change, so a state's facts are all it differs by.
+state builder starts from the clean checkout on main, makes origin's main one commit (remote.txt) ahead (except `ahead`, which instead commits local.txt to the checkout and leaves origin as it is), and then applies its own change, so a state's facts are all it differs by.
 """
 import os
 import subprocess
@@ -66,7 +65,7 @@ class PullMainModel(ModelCase):
         return self.git_out("rev-parse", "--path-format=absolute", "--git-path", marker).stdout.strip()
 
     def build(self, relation="behind", **changes):
-        """Origin's main gets remote.txt, which `relation` says whether the checkout also holds."""
+        """Origin's main gets remote.txt unless `relation` is `ahead`; `relation` says what the checkout holds: remote.txt too (`at`), a local.txt commit origin lacks (`ahead`, `diverged`), or neither (`behind`)."""
         s = self.s
         s.git("clone", "-q", s.origin, self.other, cwd=s.root)
         if relation == "ahead":
