@@ -1,7 +1,8 @@
-"""`question-bot.sh start --only`: serve one named board for a run, leaving the registry alone."""
+"""`question-bot.py start --only`: serve one named board for a run, leaving the registry alone."""
 import os
 import signal
 import subprocess
+import sys
 import time
 import unittest
 
@@ -132,7 +133,7 @@ class OnlyRun(OnlyCase):
     def test_a_bot_started_by_run_after_an_only_bot_died_is_not_deferred_to(self):
         self.assertEqual(self.only("--only", self.other).returncode, 0)
         self.end_by_dying()
-        service = subprocess.Popen(["bash", os.path.join(self.plugin, "scripts", "question-bot.sh"), "run"],
+        service = subprocess.Popen([sys.executable, os.path.join(self.plugin, "scripts", "question-bot.py"), "run"],
                                    env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                    start_new_session=True)
         self.addCleanup(service.wait)

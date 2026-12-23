@@ -4,7 +4,6 @@ import functools
 import inspect
 import json
 import os
-import shlex
 import shutil
 import subprocess
 import sys
@@ -35,7 +34,7 @@ setUpModule = isolate
 TEMPLATE = os.path.join(os.path.dirname(__file__), "..", "..", "templates", "QUESTIONS.md")
 GRAPH_TEMPLATE = os.path.join(os.path.dirname(__file__), "..", "..", "templates", "TASK-GRAPH.md")
 CONTROL = os.path.join(os.path.dirname(__file__), "..", "..", "scripts", "control.py")
-LOCK_SH = os.path.join(os.path.dirname(__file__), "..", "..", "scripts", "lock.sh")
+LOCK = os.path.join(os.path.dirname(__file__), "..", "..", "scripts", "lock.py")
 INTERACTIVE = {"CLAUDE_CODE_SESSION_ID": "bob"}
 LOOP_HOLDER = {"CODE_FACTORY_LOCK_OWNER": "drive-x"}
 FULL_REQUEST = "at=2026-11-18T17:03:00-0800\nsource=Discord\n"
@@ -45,13 +44,13 @@ CHANNEL, OWNER, ME = 500, "42", 7
 
 def scripts_dir(parent, drive_loop):
     """A scripts dir for run.SCRIPTS_DIR: a drive-loop.sh stub with the given body beside copies of the
-    real lock.sh and the code-repo.sh it calls."""
+    real lock.py, the plugin.py and code-repo.py it calls."""
     scripts = os.path.join(parent, "scripts")
     os.makedirs(scripts)
     with open(os.path.join(scripts, "drive-loop.sh"), "w") as f:
         f.write(drive_loop)
-    for name in ("lock.sh", "code-repo.sh"):
-        shutil.copy(os.path.join(os.path.dirname(LOCK_SH), name), scripts)
+    for name in ("lock.py", "plugin.py", "code-repo.py"):
+        shutil.copy(os.path.join(os.path.dirname(LOCK), name), scripts)
     return scripts
 
 
@@ -1008,10 +1007,10 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(f.read(), os.path.realpath(os.path.dirname(a)) + "\n")
 
     def lock(self, *args, holder):
-        """Runs lock.sh in the test's state dir as holder (an owner env)."""
+        """Runs lock.py in the test's state dir as holder (an owner env)."""
         env = {k: v for k, v in os.environ.items()
                if k not in ("CODE_FACTORY_LOCK_OWNER", "CLAUDE_CODE_SESSION_ID", "CODE_FACTORY_DRIVE_PASS")}
-        done = subprocess.run(["bash", LOCK_SH, *args], env={**env, **holder}, capture_output=True,
+        done = subprocess.run([sys.executable, LOCK, *args], env={**env, **holder}, capture_output=True,
                               text=True, timeout=30)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
@@ -1062,27 +1061,31 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(os.path.lexists(path))
 
     async def test_a_failed_lock_read_does_not_hold_the_request_back(self):
-        # name, lock.sh status stdout and exit, lock.sh yield-requested exit
-        for name, out, status_rc, yield_rc in [
-            ("status exits 1", "", 1, 3),
-            ("status prints a line that is not JSON", "HELD interactive\n", 0, 3),
-            ("status prints JSON that is not a lock record", "[1]\n", 0, 3),
-            ("yield-requested exits 2", "", 0, 2),
+        # name, lock.py status stdout and exit, lock.py yield-requested exit, the warning logged
+        status_failed, yield_failed = "lock.py status failed for ", "lock.py yield-requested failed for "
+        for name, out, status_rc, yield_rc, logged in [
+            ("status exits 1", "", 1, 3, status_failed),
+            ("status prints a line that is not JSON", "HELD interactive\n", 0, 3, status_failed),
+            ("status prints JSON that is not a lock record", "[1]\n", 0, 3, status_failed),
+            ("yield-requested exits 2", "", 0, 2, yield_failed),
         ]:
             with self.subTest(name):
                 stub = os.path.join(self.dir, "lock-stub")
                 shutil.rmtree(stub, ignore_errors=True)
                 os.makedirs(stub)
                 shutil.copy(os.path.join(run.SCRIPTS_DIR, "drive-loop.sh"), stub)
-                with open(os.path.join(stub, "lock.sh"), "w") as f:
-                    f.write(f'case $1 in\n  status) printf %s {shlex.quote(out)}; exit {status_rc} ;;\n'
-                            f'  yield-requested) exit {yield_rc} ;;\nesac\nexit 99\n')
+                with open(os.path.join(stub, "lock.py"), "w") as f:
+                    f.write(f'import sys\ncmd = sys.argv[1:2]\nif cmd == ["status"]:\n'
+                            f'    sys.stdout.write({out!r})\n    sys.exit({status_rc})\n'
+                            f'if cmd == ["yield-requested"]:\n    sys.exit({yield_rc})\nsys.exit(99)\n')
                 b = self.board(f"f{status_rc}{yield_rc}{len(out)}")
                 path = self.request(b)
                 self.starts.clear()
-                with mock.patch.object(run, "SCRIPTS_DIR", stub), self.assertLogs("code-factory-bot", "WARNING"):
+                with mock.patch.object(run, "SCRIPTS_DIR", stub), \
+                        self.assertLogs("code-factory-bot", "WARNING") as logs:
                     await self.run_loop([b], sweeps=2)
                     await self.stop_loop()
+                self.assertTrue(any(logged in line for line in logs.output), logs.output)
                 self.assertEqual(self.started(), [os.path.dirname(b)])
                 self.assertFalse(os.path.lexists(path))
 

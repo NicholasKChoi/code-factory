@@ -240,7 +240,7 @@ class TechLeadTest(GateCase):
         self.set_repo("babysit", "false")
         self.set_repo("maxMergeRisk", '"low"')
         out = self.call("led", self.opened())
-        self.assertRegex(self.action(out), r"^wait foreground bash \S+/checks-evidence\.sh \S+ 21 ")
+        self.assertRegex(self.action(out), r"^wait foreground python3 \S+/checks-evidence\.py \S+ 21 ")
         out = self.call("checked", "0", "#21: qualified at x")
         self.assertTrue(self.action(out).endswith("<gate> '0:#21: qualified at x'"))
 

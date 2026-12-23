@@ -1,4 +1,4 @@
-"""`question-bot.sh status` names the bot's pid only for a live process whose command line names the bot."""
+"""`question-bot.py status` names the bot's pid only for a live process whose command line names the bot."""
 import os
 import subprocess
 import unittest

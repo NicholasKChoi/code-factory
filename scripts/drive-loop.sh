@@ -32,7 +32,7 @@
 # env CODE_FACTORY_DRIVE_PASS=1, CODE_FACTORY_DRIVE_STREAM (the stream file),
 # CODE_FACTORY_DRIVE_CONTEXT_CAP (the cap, 0 when off), CODE_FACTORY_DRIVE_USAGE_CAP (the usage cap,
 # `off` when off), CODE_FACTORY_DRIVE_PROJECT (the project dir), CODE_FACTORY_DRIVE_PHASE (`drive-loop
-# pass <n> of <max>`, or `drive-loop discovery`: agent-phase.sh's phase prefix), and
+# pass <n> of <max>`, or `drive-loop discovery`: agent-phase.py's phase prefix), and
 # ENABLE_CLAUDEAI_MCP_SERVERS=false. A
 # session whose init event still lists a plugin other than code-factory and builtins, or an MCP
 # server, gets an `issue:` line. Before each session the loop removes the cap marker <stream>.cap
@@ -60,10 +60,10 @@
 # Loop-start discovery: after the locks, the debounce, and a yield check, and before pass 1, the
 # loop takes a non-blocking flock on <state>/discovery-<fkey>.lock (fkey: the first 16 hex digits of
 # the SHA-1 of the factory dir's real path, the project dir's grandparent), created when absent, and
-# holds it through `discovery.sh due` and the session it starts; it is released before pass 1. Held
+# holds it through `discovery.py due` and the session it starts; it is released before pass 1. Held
 # by another loop: `discovery: skipped (another loop of this repo holds the discovery lock)`. The
 # path cannot be opened or locked: `issue: discovery lock unusable (<path>); discovery skipped`.
-# `due` exit 1: `discovery: not due`; any exit but 0 or 1: `issue: discovery.sh due exited <rc>;
+# `due` exit 1: `discovery: not due`; any exit but 0 or 1: `issue: discovery.py due exited <rc>;
 # discovery skipped`. Exit 0: one `/code-factory:manage <slug> discover` session (also in a --lean
 # loop) through run_claude, which inherits neither this flock's descriptor nor the loop's own lock
 # descriptor, logged as
@@ -73,14 +73,14 @@
 # no pass cap, retry, or fingerprint, and its cost is in the loop total. An error session goes on to
 # pass 1 with no retry; a noplugin one logs `stopped: discovery session failed (noplugin); answers
 # are still waiting`, queues a pass for the next start, runs no pass, and exits 1.
-# A live yield request (`lock.sh yield-requested`: an interactive `lock.sh acquire --wait` is waiting
+# A live yield request (`lock.py yield-requested`: an interactive `lock.py acquire --wait` is waiting
 # for this loop's lock) ends the loop before its next pass, or before its first, with exit 0; the
 # running pass and any retry or usage-limit sleep finish first. The loop does not restart for a
 # queued answer; it leaves a drive request instead.
 # Plugin check: the loop checks that every plugin script it calls exists, its own file included (the
 # literal-path files in plugin_files, and lock and the three guards, either form, in plugin_resolved),
-# always under the plugin root's absolute path. Each lock call resolves lock.py or lock.sh at that call.
-# At start, before code-repo.sh and any lock, a missing script stops the loop: it writes a log
+# always under the plugin root's absolute path. Each lock call resolves the lock script at that call.
+# At start, before code-repo.py and any lock, a missing script stops the loop: it writes a log
 # holding `stopped: the plugin install is incomplete: <name> is missing from <dir>`, `total cost: 0`,
 # and `ended`, prints the log path, prints one stderr line naming the script, and exits 1, with no lock
 # taken, no session, and no drive request. After the locks, the debounce, and the log (before the
@@ -153,7 +153,7 @@ plugin_root=$(realpath "$(dirname "${BASH_SOURCE[0]}")/..")
 
 # The scripts this loop calls by literal path, and those it reaches through plugin.py's script_cmd
 # (either form serves). A port that changes a call line edits these lists with it.
-plugin_files=(drive-loop.sh code-repo.sh next.py discovery.sh usage-cap.py run-pass.py plugin.py)
+plugin_files=(drive-loop.sh code-repo.py next.py discovery.py usage-cap.py run-pass.py plugin.py)
 guards=(agent-cap-guard agent-foreground-guard agent-phase)   # in hook order
 plugin_resolved=(lock "${guards[@]}")
 
@@ -211,7 +211,7 @@ if missing=$(plugin_missing); then
   exit 1
 fi
 
-repo=$(bash "$plugin_root/scripts/code-repo.sh" "$project")
+repo=$(python3 "$plugin_root/scripts/code-repo.py" "$project")
 model=${CODE_FACTORY_DRIVE_MODEL:-sonnet}
 max=${CODE_FACTORY_DRIVE_MAX:-20}
 retry_wait=${CODE_FACTORY_DRIVE_RETRY_WAIT:-60}
@@ -246,7 +246,7 @@ stream=$state/drive-$key.out    # the current pass's stream-json output
 marker=$stream.cap              # written by pass-context.py check when the session reached the cap
 probe=$state/drive-$key.usage   # the usage probe's stream-json output
 usage_src=$stream               # the latest usage reading: the last session's stream, or the probe's
-pass_phase="drive-loop"         # agent-phase.sh's prefix for the next session
+pass_phase="drive-loop"         # agent-phase.py's prefix for the next session
 usage_waits=0                   # Usage cap waits in a row with no session between
 
 leave_request() {
@@ -277,12 +277,12 @@ if ! flock -n 9; then
   echo "loop already running for $slug" >&2
   exit 1
 fi
-# The manager lock (lock.sh) also excludes interactive /code-factory:manage sessions. Every pass
+# The manager lock (lock.py) also excludes interactive /code-factory:manage sessions. Every pass
 # inherits CODE_FACTORY_LOCK_OWNER, so it re-enters this loop's lock instead of conflicting with it.
 # The lock is a lease: a background renewer keeps it alive while the loop runs.
 CODE_FACTORY_LOCK_OWNER="drive-$(hostname)-$$-$(date +%s)"
 export CODE_FACTORY_LOCK_OWNER
-# Runs lock, resolved to lock.py or lock.sh at each call, so a port mid-run never breaks one.
+# Runs lock, resolved to whichever form exists at each call, so a port mid-run never breaks one.
 lock_cmd() { python3 "$plugin_root/scripts/plugin.py" exec lock "$@"; }
 if ! held=$(lock_cmd acquire "$project" drive-loop); then
   if $from_answer && [[ $held == "HELD interactive "* ]]; then
@@ -667,11 +667,11 @@ discover_at_start() {
   elif (( lrc != 0 )); then
     printf '%s issue: discovery lock unusable (%s); discovery skipped\n' "$(date +%H:%M)" "$dlock" >> "$log"
   else
-    due=$(bash "$plugin_root/scripts/discovery.sh" due "$factory" 2>/dev/null) && due_rc=0 || due_rc=$?
+    due=$(python3 "$plugin_root/scripts/discovery.py" due "$factory" 2>/dev/null) && due_rc=0 || due_rc=$?
     if (( due_rc == 1 )); then
       printf '%s discovery: not due\n' "$(date +%H:%M)" >> "$log"
     elif (( due_rc != 0 )); then
-      printf '%s issue: discovery.sh due exited %s; discovery skipped\n' "$(date +%H:%M)" "$due_rc" >> "$log"
+      printf '%s issue: discovery.py due exited %s; discovery skipped\n' "$(date +%H:%M)" "$due_rc" >> "$log"
     else
       mapfile -t scanners <<< "$due"
       joined=$(IFS=,; echo "${scanners[*]}")

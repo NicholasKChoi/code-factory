@@ -54,8 +54,9 @@ that <agent> with a transcript), then `unattributed` last (runs: sessions or `se
 discovery, or `agent:` lines whose logged cost went there). Ticket rows: by descending cost then id,
 with the `-` row last when it has cost.
 
-Exits: 0 report printed, also when transcripts are missing or no log is in the window (zero counts);
-1 <PROJECT_DIR>/reports cannot be listed or a window log cannot be read; 2 a bad date, since after
+Exits: 0 report printed, also when transcripts are missing, no log is in the window, or
+<PROJECT_DIR>/reports does not exist (zero counts); 1 <PROJECT_DIR>/reports exists but cannot be
+listed or a window log cannot be read; 2 a bad date, since after
 until, a bad option, or a missing or non-directory <PROJECT_DIR>. Exits 1 and 2 print one stderr line
 and nothing on stdout. The retro (agents/retro.md) shows `-` for the cost rows and reports the exit and
 stderr line on any non-zero exit.
@@ -111,6 +112,8 @@ def read_logs(reports, since, until):
     logged total, [unattributed log costs])."""
     try:
         names = sorted(os.listdir(reports))
+    except FileNotFoundError:
+        names = []
     except OSError as e:
         raise Fail(1, "drive-cost.py: cannot list %s: %s" % (reports, e.strerror))
     passes, sessions, owners, logged_total, orphan_costs = 0, {}, {}, 0.0, []

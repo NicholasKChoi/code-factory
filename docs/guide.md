@@ -266,7 +266,7 @@ the middle of a session.
 | `◇ factory:` and `<project> drive stopped` | a project's newest drive log ended on a stop or the pass cap, or was interrupted |
 | `◇ factory:` and `<n> open` | board items are open, counted across all projects (queued and answered items do not count) |
 | `◇ factory: idle` | nothing is stopped or open, and the question bot is running |
-| `◇ factory: disconnected` | nothing is stopped or open, and the question bot is not running (`question-bot.sh status` says `not running`), so nothing answers board questions or starts drives |
+| `◇ factory: disconnected` | nothing is stopped or open, and the question bot is not running (`question-bot.py status` says `not running`), so nothing answers board questions or starts drives |
 
 Stopped drives and open items show together, stopped drives first. That text comes from
 `scripts/drive-end.py footer`.
@@ -298,11 +298,11 @@ file work, and start drives from your phone.
 To control the bot by hand:
 
 ```bash
-scripts/question-bot.sh status           # running or not, and the boards it serves
-scripts/question-bot.sh start <board>    # start it yourself
-scripts/question-bot.sh start --only <board>    # serve just this board
-scripts/question-bot.sh stop
-scripts/question-bot.sh forget <board>   # stop serving one project
+python3 scripts/question-bot.py status           # running or not, and the boards it serves
+python3 scripts/question-bot.py start <board>    # start it yourself
+python3 scripts/question-bot.py start --only <board>    # serve just this board
+python3 scripts/question-bot.py stop
+python3 scripts/question-bot.py forget <board>   # stop serving one project
 ```
 
 **Keep it running.** On Linux, install the bot as a systemd service so it survives reboots and
@@ -310,9 +310,9 @@ closed terminals. WSL needs `systemd=true` under `[boot]` in `/etc/wsl.conf`. Re
 after moving the plugin or Claude Code.
 
 ```bash
-scripts/question-bot.sh install-service
+python3 scripts/question-bot.py install-service
 loginctl enable-linger "$USER"              # optional: run while logged out, and from boot
-scripts/question-bot.sh uninstall-service
+python3 scripts/question-bot.py uninstall-service
 ```
 
 **Run it from a sandbox.** Allow `discord.com`, `gateway.discord.gg`, `*.discord.gg`, and

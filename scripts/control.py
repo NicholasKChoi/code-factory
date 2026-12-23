@@ -20,7 +20,7 @@ stdout is one reply of at most 1900 characters; stderr carries the reason for ex
 Exit codes:
   0  done: the item was filed, or the request was written and a running bot serves the project;
      status printed its summary
-  1  unexpected failure (drive: lock.sh status failed; file or drive: a write raised OSError; file: reading PROJECT.md raised OSError)
+  1  unexpected failure (drive: lock.py status failed; file or drive: a write raised OSError; file: reading PROJECT.md raised OSError)
   2  usage or input error, or PROJECT_DIR has no TASK-GRAPH.md
   3  drive refused: an interactive manager holds the project; stdout is its holder summary
   4  the request was written but no running bot serves the project (for file, the item was filed);
@@ -68,7 +68,7 @@ def fit(head, text, tail=""):
 
 
 def holder_summary(lock):
-    """A lock.sh status line in the format lock.sh prints after HELD."""
+    """A lock.py status line in the format lock.py prints after HELD."""
     return "%s manager (owner %s), mode %s, phase %r, updated %s" % (
         lock.get("kind"), lock.get("owner"), lock.get("mode"), lock.get("phase"), lock.get("updated"))
 
@@ -77,14 +77,14 @@ def lock_holder(project):
     try:
         cmd = plugin.script_cmd("lock", "status", project)
     except FileNotFoundError as e:
-        raise Failed("lock.sh status", f"no script named {e}")
+        raise Failed("lock.py status", f"no script named {e}")
     done = subprocess.run(cmd, capture_output=True, text=True)
     if done.returncode != 0:
-        raise Failed("lock.sh status", done.stderr.strip() or f"exit {done.returncode}")
+        raise Failed("lock.py status", done.stderr.strip() or f"exit {done.returncode}")
     try:
         locks = [json.loads(line) for line in done.stdout.splitlines() if line.strip()]
     except ValueError as e:
-        raise Failed("lock.sh status", e)
+        raise Failed("lock.py status", e)
     return locks[0] if locks else None
 
 
@@ -135,7 +135,7 @@ def waiting(project, head, text):
                 f"Start it:\n{bot}\nor run the drive from a normal shell:\n{loop}")
     if len(head) + len("…" if text else "") + len(tail) + len("\n") <= CAP:
         return tail
-    start = "Start the question bot with question-bot.sh start on the project's QUESTIONS.md, or run" if has_board else "Run"
+    start = "Start the question bot with question-bot.py start on the project's QUESTIONS.md, or run" if has_board else "Run"
     return f"\nThe drive request waits. {start} the drive with drive-loop.sh from a normal shell on the project dir. " \
            "The project path is too long to print."
 

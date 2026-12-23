@@ -67,7 +67,7 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
 ```
 
 - **Bot**: at the start of every mode but `status`, run
-  `bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start --respect-manual $PROJECT_DIR/QUESTIONS.md`
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.py" start --respect-manual $PROJECT_DIR/QUESTIONS.md`
   (its header is the contract). Exit 0,
   a skip or `skipped:` line included, is success: no `issue:`, nothing under Needs you. A
   `normal-shell:` line (exit 4) or a `needs-you:` line (exit 5): put the command after that line under
@@ -75,7 +75,7 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
   posts the items once it runs. Under Needs you put the setup (`${CLAUDE_PLUGIN_ROOT}/docs/guide.md`,
   Answering questions from Discord) when settings are missing, or, when the bot cannot log in, the
   start command to run from a normal shell:
-  `bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start $PROJECT_DIR/QUESTIONS.md`.
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.py" start $PROJECT_DIR/QUESTIONS.md`.
 - **Cap**: `PROJECT.md` `maxOpenQuestions` bounds the items open at once; `board.py`'s docstring is the
   contract for the cap, `queued` items, and their promotion. Stages that raise several
   questions at once size them to the free slots, `$B free` (a number, or `none`): backlog intake,

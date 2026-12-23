@@ -19,15 +19,15 @@ for the first stage group with work (a `low` spec check shows as agent `ticket-l
 the stdout block with `changed: no`. Launches, writes, and locks nothing.
 
 Lock: with CODE_FACTORY_DRIVE_PASS=1 it runs under the caller's lock and takes none. Otherwise
-`lock.sh acquire <PROJECT_DIR> run` (refused: exit 1, `reason: lock held: <HELD line>`), renewed every
+`lock.py acquire <PROJECT_DIR> run` (refused: exit 1, `reason: lock held: <HELD line>`), renewed every
 max(1, CODE_FACTORY_LOCK_LEASE // 3) seconds (lease default 60) from a thread, released on every exit.
 Owner: CODE_FACTORY_LOCK_OWNER, else `run-pass-<pid>` (exported); never the session id, so a managing
 session's own lock is refused, not shared and released. Phases
-are recorded with `lock.sh phase` (failures ignored).
+are recorded with `lock.py phase` (failures ignored).
 
 Config: REPO.md (FACTORY_DIR) host, repo, baseBranch, pushState, worktreeRoot, models, choreBudget
 (default 2), babysit, and autoMerge's two-space-indented maxMergeRisk (empty or absent is unset;
-autoMerge.requiredChecks is read by ci-wait.sh through required-checks.py, not here); PROJECT.md reworkCap, respecThreshold, branchPrefix, questionBoard. Each is a column-0
+autoMerge.requiredChecks is read by ci-wait.py through required-checks.py, not here); PROJECT.md reworkCap, respecThreshold, branchPrefix, questionBoard. Each is a column-0
 `key: value` line of the frontmatter (the whole file when it has none); text from ` #` on is dropped;
 one pair of surrounding quotes is stripped. `models` is parsed by model.py (its header gives the
 forms); any other form: exit 10 `reason: config models`. A missing or malformed field the
@@ -39,11 +39,11 @@ Prescan (after `checkout.sh clean`, before any change; the first that holds is e
 <condition>`, nothing written): reports/driver-handoff.md exists; QUESTIONS.md has an `answered` item
 (`board.py list`); FACTORY_DIR/BACKLOG.md has a `- ` line whose first known tag is not `(milestone)`
 or that has none; origin/<baseBranch> (after `git fetch --no-auto-maintenance origin` in the code repo
-from code-repo.sh) differs from checkpoint.json lastBaseSha; an openPRs entry gh reports not a draft or
+from code-repo.py) differs from checkpoint.json lastBaseSha; an openPRs entry gh reports not a draft or
 not OPEN; a live row `blocked`, `bounced`, `in_progress`, or `needs_spec` while `next.py gaps <id>`
 prints a path; a live row in a status outside draft needs_spec spec_ready ready rework needs_review
 reviewed tested in_review awaiting_merge (`unknown status <id> <status>`); a `rework` row whose
-reworkCount is above reworkCap; checkpoint.json `milestone` set; `stale-body.sh open` prints a line.
+reworkCount is above reworkCap; checkpoint.json `milestone` set; `stale-body.py open` prints a line.
 A failing read is exit 10 naming it. Live = not integrated, superseded, or discarded.
 
 Launches: report path from `next.py report <id> <agent>` right before each launch (a rerun takes the
@@ -87,7 +87,7 @@ OPENED with one `pr: <id> <n> <sha> new` line: `gh pr view <n>` must show OPEN, 
 branchTip; then (1) checkpoint.json openPRs.<n> = {"headSha": <sha>} (2-space JSON, atomic replace),
 (2) row in_review pr=<n> branchTip=<sha>, (3) `checkout.sh task` must print <sha>. A failed check or
 step is an `error` item (plus `issue:` for a step) and stops the rest. Any other pr: line, or no line
-for the row, is a `return`; other words are a `return`. Then, with REPO.md babysit true, `ci-wait.sh
+for the row, is a `return`; other words are a `return`. Then, with REPO.md babysit true, `ci-wait.py
 <host>/<repo> <n> --factory FACTORY_DIR` in its own process group, killed after
 CODE_FACTORY_DRIVER_CI_TIMEOUT seconds (default 3600; exit 124): 0 logs `ci <n>: green`; its config exit
 5 (autoMerge.requiredChecks unreadable) is an `error` item naming autoMerge.requiredChecks and launches
@@ -164,10 +164,10 @@ rework = sys.modules.get("rework") or _load_rework()
 KNOWN = ("draft", "needs_spec", "spec_ready", "ready", "rework", "needs_review", "reviewed", "tested",
          "in_review", "awaiting_merge")
 RETIRED = ("integrated", "superseded", "discarded")
-CI_WAIT_CONFIG = 5  # ci-wait.sh: autoMerge.requiredChecks unreadable
+CI_WAIT_CONFIG = 5  # ci-wait.py: autoMerge.requiredChecks unreadable
 # Callees whose failure text names the .py. Not derived from the file script_cmd resolves: an unported
 # callee keeps its .sh name even while a stub .py runs.
-PORTED = ("graph",)
+PORTED = ("graph", "code-repo", "lock")
 LIMIT = re.compile(r"hit your [^\"]*limit", re.I)
 LIMIT_RESET = re.compile(r"resets [^\"(\\]*", re.I)
 PRE_APPROVED = "Pre-approved. Do not plan or ask; do the work and report."
@@ -1111,7 +1111,7 @@ class Pass:
         if rc == 0:
             self.log(f"ci {n}: green")
         elif rc == CI_WAIT_CONFIG:
-            self.add_handoff(rid, "error", "-", "-", str(rc), f"#{n}: autoMerge.requiredChecks unreadable (ci-wait.sh)")
+            self.add_handoff(rid, "error", "-", "-", str(rc), f"#{n}: autoMerge.requiredChecks unreadable (ci-wait.py)")
         else:
             self.add_handoff(rid, "ci", "babysitter", "-", str(rc), f"#{n}")
 

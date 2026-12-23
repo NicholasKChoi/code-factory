@@ -18,7 +18,7 @@ run
 
   Reads, all before any write: TASK-GRAPH.md, ARCHIVE.md, checkpoint.json, tickets/, run logs (state.py;
   an unreadable one is exit 2);
-  then `git fetch --no-auto-maintenance -q origin <baseBranch>` in the code repo code-repo.sh prints;
+  then `git fetch --no-auto-maintenance -q origin <baseBranch>` in the code repo code-repo.py prints;
   then one `gh pr list`. Tracked PRs: the `pr` cell (a bare PR number) of every graph row, plus every
   openPRs key. The base moved when the fetched tip differs from checkpoint.json lastBaseSha.
     un-drafted-only (base unchanged, no --always-read): `gh pr list --repo <host/repo> --state open
@@ -64,7 +64,7 @@ run
   blocks it when its tip is the current base tip (one a prefix of the other) and its result is
   `failed`, or, with no result field, its exit code is non-zero.
 
-  Exit 0 the call completed; 1 `git fetch`, code-repo.sh, or `gh` failed, or `gh` output was not a JSON
+  Exit 0 the call completed; 1 `git fetch`, code-repo.py, or `gh` failed, or `gh` output was not a JSON
   list (an object for `pr view`): nothing written, nothing on stdout; 2 bad arguments, a missing or
   unreadable REPO.md, an unknown humanReviewSignal form, or a malformed state file: nothing written,
   nothing on stdout; also 2 when a graph.py call or a checkpoint write fails mid-way: the failed call on
@@ -178,7 +178,7 @@ def fetch_tip(project, base):
     try:
         done = subprocess.run(plugin.script_cmd("code-repo", project), capture_output=True, text=True, timeout=60)
         if done.returncode:
-            raise ReadFailed("code-repo.sh: %s" % first_line(done.stderr or done.stdout))
+            raise ReadFailed("code-repo.py: %s" % first_line(done.stderr or done.stdout))
         repo = done.stdout.strip()
         done = subprocess.run(["git", "-C", repo, "fetch", "--no-auto-maintenance", "-q", "origin", base],
                               capture_output=True, text=True, timeout=FETCH_TIMEOUT)

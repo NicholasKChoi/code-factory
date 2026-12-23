@@ -1,179 +1,177 @@
-#!/usr/bin/env bash
-# Collects the retro's evidence for one window into a bundle dir (agents/retro.md), and records the
-# window's end in the project checkpoint once the retro is applied (pipelines/retro.md).
-#
-# Usage: retro-gather.sh gather <FACTORY_DIR> <PROJECT_DIR> <bundle dir> [--since-sha <sha>] [--since-date <YYYY-MM-DD>]
-#   Window start: without flags, <PROJECT_DIR>/checkpoint.json `retro` holds it as
-#   {"lastRun": "<YYYY-MM-DD>", "sha": "<state-branch SHA, full or abbreviated>"}; lastRun is the
-#   since-date and sha the since-sha. `stateSha` is read as an alias of `sha` (an older form);
-#   when both are present `sha` wins. A missing checkpoint.json, a missing `retro` key, or an empty
-#   `retro` object means the whole history and no since-date. Any other form (lastRun without sha or
-#   stateSha, a sha without lastRun, a lastRun that is not a YYYY-MM-DD date, a non-string sha,
-#   another key, unreadable JSON) exits 1 naming the field. Each flag overrides its checkpoint value
-#   on its own; the checkpoint is not read when both are given. due, trigger, and handoff read
-#   `retro` with this same reader.
-#   Pin: the state dir's HEAD, resolved to a full SHA before any collector starts, is the window end.
-#   Every state-branch read is taken at the pin (`git log <since-sha>..<pin>`, `git show <pin>:<path>`,
-#   `git ls-tree <pin>`), so a commit made during the run, and any uncommitted edit, falls in the next
-#   window. With no since-sha the git ranges cover the history up to the pin. A since-sha equal to the
-#   pin is an empty window.
-#   The cost source is the exception: drive-cost.py reads the working-tree drive logs and selects by
-#   date (--since <since-date>), so the pin does not bound it. The PR list `gh` reports merged since
-#   the since-date is a GitHub query and is not bounded by the pin either.
-#   Window tickets: every ticket the window touched, in any project: a row of projects/<slug>/
-#   TASK-GRAPH.md or ARCHIVE.md at the pin (rows found by an `id` and `status` header, the two files
-#   read as one set) that is absent or differs in any cell at the since-sha (every row with no
-#   since-sha), plus each ticket whose projects/<slug>/tickets/<id>-*.md file a commit in the window
-#   added or changed. A ticket's id is the leading `<PREFIX>-<n>` of its file name.
-#   Sources, run concurrently, one file each in the bundle dir:
-#     window-tickets window-tickets.md  one line per window ticket, sorted by slug then id:
-#                                       `<slug> <id> status=<s> pr=<pr> reworkCount=<n> rework=<n>
-#                                       respec=<n> ticket=<path>`; status, pr, and reworkCount are the
-#                                       pin's graph or archive cells (`-` when the cell is empty or
-#                                       absent, status `none` when no row has the id), rework and
-#                                       respec count the sections the tickets source holds for it,
-#                                       ticket is its tickets/ file at the pin or `none`
-#     tickets        tickets.md         `## Rework` and `## Re-spec` sections added in the window to any
-#                                       projects/*/tickets file, each after a line
-#                                       `=== <slug> <path> <commit>`
-#     gate-reports   gate-reports.md    for each window ticket, its
-#                                       projects/<slug>/reports/<id>-*.md files at the pin, each after
-#                                       `=== <path>`
-#     pr-comments    pr-comments.jsonl  pr-comments.py output for the union of the PR numbers in every
-#                                       projects/*/TASK-GRAPH.md `pr` column at the pin and the PRs gh
-#                                       lists merged on or after the since-date (every merged PR, up to
-#                                       1000, without one), each number fetched once; host and repo
-#                                       come from REPO.md at the pin
-#     evidence       evidence.md        RCAs (projects/*/reports/*-rca.md) and Bug tickets (Type Bug)
-#                                       added in the window, each after `=== rca <path>` or
-#                                       `=== bug <path>`, then `=== issue <path>: <line>` for each
-#                                       `issue:` line added in the window to a projects/*/reports/run-*.md
-#     graph-history  graph-history.txt  `git log --format='%h %s' <since-sha>..<pin>`
-#     priors         priors.md          every projects/*/retros/* and projects/*/reports/retro-*.md at
-#                                       the pin, each after `=== <path>`, then each LESSONS.md entry
-#                                       that has a `Retire when:` line, after `=== LESSONS.md`
-#     cost           cost.md            stdout of `drive-cost.py <PROJECT_DIR> [--since <since-date>]`
-#   A failed source's file holds `failed: exit <n>` and its stderr; the others still complete.
-#   Plugin scripts the sources run are found beside this script.
-#   The manifest, manifest.txt, is written last and holds the stdout lines below.
-#   Stdout on success, in this order:
-#     pin <full SHA>
-#     since-date <YYYY-MM-DD>|none          the effective since-date, after the flags
-#     since-sha <full SHA>|none             the effective since-sha, after the flags
-#     source <name> ok <file>               one line per source, in the order listed above
-#     source <name> failed <file> exit=<n> stderr=<last stderr line, or none>
-#   Exit codes (non-zero ones print the reason on stderr and write no manifest; on any of them the caller writes no retro and reports the exit and the reason):
-#     0  pin taken and manifest written, failed sources included; the caller reads the manifest first
-#        and treats a failed source as missing evidence
-#     1  window-start error (bad checkpoint form, bad --since-date, a since-sha that does not resolve
-#        or is not an ancestor of the pin); no collector ran; the caller writes no retro
-#     2  usage error (unknown flag, missing argument, a FACTORY_DIR or PROJECT_DIR that is not a
-#        directory, a bundle dir that exists and is not empty or cannot be created)
-#     3  the pin cannot be taken (the state dir is not the root of a git repo, or has no HEAD)
-#     4  interrupted by INT or TERM; every collector was stopped
-#   No process it started outlives it: each source runs in its own process group, killed after the
-#   source has written its result (before it is reaped) and on an interrupt.
-#
-# Usage: retro-gather.sh record <PROJECT_DIR> <bundle dir>
-#   Sets <PROJECT_DIR>/checkpoint.json retro.lastRun to today's local date and retro.sha to the
-#   bundle manifest's pin, removes retro.stateSha, and keeps every other key (a missing
-#   checkpoint.json starts as {}).
-#   It does not commit. Stdout: `recorded lastRun=<YYYY-MM-DD> sha=<pin>`.
-#   Exit codes: 0 written; 1 no manifest in the bundle, a manifest without a valid pin, a checkpoint
-#   that is not a JSON object, or a `retro` value that is not an object, with checkpoint.json left
-#   unchanged; 2 usage error; 4 interrupted. On every non-zero exit the caller still commits the Apply stage's edits and tells the owner the reason and that the window did not advance.
-#
-# Usage: retro-gather.sh due <PROJECT_DIR> <milestone id>
-#   Whether a retro is due for the milestone, decided by commit order, never by date. The state repo
-#   is the git root of <PROJECT_DIR>, and the graph is projects/<slug>/TASK-GRAPH.md in it, <slug>
-#   the directory name of <PROJECT_DIR>. Each version of the graph is read by the header row of its
-#   table: the `id`, `milestone`, and `status` cells are found by header name (separator rows
-#   skipped; a version with no table holding those three has no rows), so reformatting, realigning,
-#   or reordering rows changes nothing.
-#   A transition is a commit reachable from HEAD that changed the graph, at which a row with that
-#   milestone has status `integrated` while at its first parent the row with that id is absent or has
-#   another status (a root commit, or a parent without the file, has no rows). A row that leaves
-#   `integrated` and returns makes a new one. The working-tree graph counts as one more version after
-#   HEAD: a row integrated there and not at HEAD is a transition no retro.sha covers. History is
-#   read, so rows archived out of the current file still count.
-#   A transition is covered when it equals retro.sha or is an ancestor of it.
-#   Stdout, one line, exit 0:
-#     due: yes <reason>   retro.sha is set and a transition is not covered; or no retro.sha and the
-#                         milestone has a transition (the reason says no retro was recorded)
-#     due: no <reason>    every transition is covered, or the milestone has none; the reason says
-#                         which ("has no integrated transition" for none), and says no retro was
-#                         recorded when retro.sha is unset
-#   Exit 1, stderr reason, no `due:` line: a `retro` the reader rejects, a retro.sha that does not
-#   resolve to a commit in the state repo, or a state repo that cannot be read. Exit 2: usage (wrong
-#   argument count, a PROJECT_DIR that is not a directory). Callers treat any non-zero exit as not
-#   decided, never as `no`.
-#
-# Usage: retro-gather.sh trigger <PROJECT_DIR>
-#   Decides the two retro branches of manage.md Mode `next` step 2, and which milestone each checks.
-#   Milestone sections are the `## M<n>: <title>` headings of MILESTONES.md; a section's criteria are
-#   the rows with a non-empty `id` cell of its first table whose header row holds `id` and `status`;
-#   "every criterion done" means at least one such row and every one has status `done`. Cells split
-#   on unescaped `|` (scripts/mdtable.py); a row of a table read here whose cell count differs from
-#   its header's is a state file that cannot be read (exit 1, the reason names the file and line).
-#   Active milestone: checkpoint.json milestone.id when it is a string; otherwise the first section
-#   with a criterion not done (a section with no criterion row counts as not done); otherwise the last
-#   section. The previous milestone is the section just above it.
-#   Cases: `closing` when every criterion of the active milestone is done; it checks the active
-#   milestone. `opening` when no row of the working TASK-GRAPH.md (header-named `milestone` cell)
-#   names the active milestone and it has a criterion not done; it checks the previous milestone,
-#   which must exist and have every criterion done. The checked milestone's answer is `due`'s.
-#   A missing MILESTONES.md or TASK-GRAPH.md has no sections or rows, a missing checkpoint.json no
-#   milestone record and no retro.
-#   Stdout, one line, exit 0:
-#     retro: yes <id> <opening|closing> <reason>   a case holds and due for <id> is yes
-#     retro: no <reason>                           anything else; the reason names the milestone
-#                                                  it checked, when there was one
-#   Exit 1, stderr reason, no `retro:` line: due for the checked milestone would exit 1, a state file
-#   it reads cannot be read, or milestone.id names no section. Exit 2: usage. Callers treat any
-#   non-zero exit as not decided, never as `no`. It writes nothing.
-#
-# Usage: retro-gather.sh handoff <PROJECT_DIR> [<board item id>]
-#   Without an id: one line, as below, for every item of kind `handoff` on the board, in board order
-#   (none: no output, exit 0); the first item that exits 1 stops the walk after the lines before it.
-#   Keeps or clears the milestone-close retro handoff, read from <PROJECT_DIR>/QUESTIONS.md with the
-#   parser in bot/board.py (found beside this script's dir). The retro handoff is marked by the
-#   item field `retro: <milestone id>`; `blocks` is never read.
-#     handoff: clear <id>: <reason>; deleted   the item is unanswered, kind is `handoff`, `retro` is
-#                                              one milestone id (M<n>), and that milestone has at
-#                                              least one transition and every one is covered by
-#                                              retro.sha (due's rule); the item was then deleted
-#                                              through `board.py <QUESTIONS.md> delete <id>
-#                                              --unanswered`, and the line is printed only after
-#                                              that succeeded
-#     handoff: keep <id>: <reason>             anything else. An item answered when read, or
-#                                              answered by the time board.py holds the board lock
-#                                              for the delete (board.py exit 3), gets the reason
-#                                              that it is answered and its answer routes first,
-#                                              whatever else holds. Otherwise: another kind, no
-#                                              `retro` field (the owner answers it), a `retro`
-#                                              value that is not one id, due `yes`, no transition,
-#                                              or a due decision that would exit 1 (its reason in
-#                                              the line)
-#   Exit 0 for both lines. Exit 1, stderr reason, no `handoff:` line: the board or the item cannot be
-#   read, or `board.py delete` failed with an exit other than 3. Exit 2: usage. QUESTIONS.md is left
-#   unchanged on every `keep` and every non-zero exit; board.py is called only when the item reads
-#   as clear, and its exit 3 turns that into `keep`.
-set -euo pipefail
+#!/usr/bin/env python3
+"""Collects the retro's evidence for one window into a bundle dir (agents/retro.md), and records the
+window's end in the project checkpoint once the retro is applied (pipelines/retro.md).
 
-scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-exec python3 - "$scripts" "$@" <<'PY'
+Usage: retro-gather.py gather <FACTORY_DIR> <PROJECT_DIR> <bundle dir> [--since-sha <sha>] [--since-date <YYYY-MM-DD>]
+  Window start: without flags, <PROJECT_DIR>/checkpoint.json `retro` holds it as
+  {"lastRun": "<YYYY-MM-DD>", "sha": "<state-branch SHA, full or abbreviated>"}; lastRun is the
+  since-date and sha the since-sha. `stateSha` is read as an alias of `sha` (an older form);
+  when both are present `sha` wins. A missing checkpoint.json, a missing `retro` key, or an empty
+  `retro` object means the whole history and no since-date. Any other form (lastRun without sha or
+  stateSha, a sha without lastRun, a lastRun that is not a YYYY-MM-DD date, a non-string sha,
+  another key, unreadable JSON) exits 1 naming the field. Each flag overrides its checkpoint value
+  on its own; the checkpoint is not read when both are given. due, trigger, and handoff read
+  `retro` with this same reader.
+  Pin: the state dir's HEAD, resolved to a full SHA before any collector starts, is the window end.
+  Every state-branch read is taken at the pin (`git log <since-sha>..<pin>`, `git show <pin>:<path>`,
+  `git ls-tree <pin>`), so a commit made during the run, and any uncommitted edit, falls in the next
+  window. With no since-sha the git ranges cover the history up to the pin. A since-sha equal to the
+  pin is an empty window.
+  The cost source is the exception: drive-cost.py reads the working-tree drive logs and selects by
+  date (--since <since-date>), so the pin does not bound it. The PR list `gh` reports merged since
+  the since-date is a GitHub query and is not bounded by the pin either.
+  Window tickets: every ticket the window touched, in any project: a row of projects/<slug>/
+  TASK-GRAPH.md or ARCHIVE.md at the pin (rows found by an `id` and `status` header, the two files
+  read as one set) that is absent or differs in any cell at the since-sha (every row with no
+  since-sha), plus each ticket whose projects/<slug>/tickets/<id>-*.md file a commit in the window
+  added or changed. A ticket's id is the leading `<PREFIX>-<n>` of its file name.
+  Sources, run concurrently, one file each in the bundle dir:
+    window-tickets window-tickets.md  one line per window ticket, sorted by slug then id:
+                                      `<slug> <id> status=<s> pr=<pr> reworkCount=<n> rework=<n>
+                                      respec=<n> ticket=<path>`; status, pr, and reworkCount are the
+                                      pin's graph or archive cells (`-` when the cell is empty or
+                                      absent, status `none` when no row has the id), rework and
+                                      respec count the sections the tickets source holds for it,
+                                      ticket is its tickets/ file at the pin or `none`
+    tickets        tickets.md         `## Rework` and `## Re-spec` sections added in the window to any
+                                      projects/*/tickets file, each after a line
+                                      `=== <slug> <path> <commit>`
+    gate-reports   gate-reports.md    for each window ticket, its
+                                      projects/<slug>/reports/<id>-*.md files at the pin, each after
+                                      `=== <path>`
+    pr-comments    pr-comments.jsonl  pr-comments.py output for the union of the PR numbers in every
+                                      projects/*/TASK-GRAPH.md `pr` column at the pin and the PRs gh
+                                      lists merged on or after the since-date (every merged PR, up to
+                                      1000, without one), each number fetched once; host and repo
+                                      come from REPO.md at the pin
+    evidence       evidence.md        RCAs (projects/*/reports/*-rca.md) and Bug tickets (Type Bug)
+                                      added in the window, each after `=== rca <path>` or
+                                      `=== bug <path>`, then `=== issue <path>: <line>` for each
+                                      `issue:` line added in the window to a projects/*/reports/run-*.md
+    graph-history  graph-history.txt  `git log --format='%h %s' <since-sha>..<pin>`
+    priors         priors.md          every projects/*/retros/* and projects/*/reports/retro-*.md at
+                                      the pin, each after `=== <path>`, then each LESSONS.md entry
+                                      that has a `Retire when:` line, after `=== LESSONS.md`
+    cost           cost.md            stdout of `drive-cost.py <PROJECT_DIR> [--since <since-date>]`
+  A failed source's file holds `failed: exit <n>` and its stderr; the others still complete.
+  Plugin scripts the sources run are found beside this script.
+  The manifest, manifest.txt, is written last and holds the stdout lines below.
+  Stdout on success, in this order:
+    pin <full SHA>
+    since-date <YYYY-MM-DD>|none          the effective since-date, after the flags
+    since-sha <full SHA>|none             the effective since-sha, after the flags
+    source <name> ok <file>               one line per source, in the order listed above
+    source <name> failed <file> exit=<n> stderr=<last stderr line, or none>
+  Exit codes (non-zero ones print the reason on stderr and write no manifest; on any of them the caller writes no retro and reports the exit and the reason):
+    0  pin taken and manifest written, failed sources included; the caller reads the manifest first
+       and treats a failed source as missing evidence
+    1  window-start error (bad checkpoint form, bad --since-date, a since-sha that does not resolve
+       or is not an ancestor of the pin); no collector ran; the caller writes no retro
+    2  usage error (unknown flag, missing argument, a FACTORY_DIR or PROJECT_DIR that is not a
+       directory, a bundle dir that exists and is not empty or cannot be created)
+    3  the pin cannot be taken (the state dir is not the root of a git repo, or has no HEAD)
+    4  interrupted by INT or TERM; every collector was stopped
+  No process it started outlives it: each source runs in its own process group, killed after the
+  source has written its result (before it is reaped) and on an interrupt.
+
+Usage: retro-gather.py record <PROJECT_DIR> <bundle dir>
+  Sets <PROJECT_DIR>/checkpoint.json retro.lastRun to today's local date and retro.sha to the
+  bundle manifest's pin, removes retro.stateSha, and keeps every other key (a missing
+  checkpoint.json starts as {}).
+  It does not commit. Stdout: `recorded lastRun=<YYYY-MM-DD> sha=<pin>`.
+  Exit codes: 0 written; 1 no manifest in the bundle, a manifest without a valid pin, a checkpoint
+  that is not a JSON object, or a `retro` value that is not an object, with checkpoint.json left
+  unchanged; 2 usage error; 4 interrupted. On every non-zero exit the caller still commits the Apply stage's edits and tells the owner the reason and that the window did not advance.
+
+Usage: retro-gather.py due <PROJECT_DIR> <milestone id>
+  Whether a retro is due for the milestone, decided by commit order, never by date. The state repo
+  is the git root of <PROJECT_DIR>, and the graph is projects/<slug>/TASK-GRAPH.md in it, <slug>
+  the directory name of <PROJECT_DIR>. Each version of the graph is read by the header row of its
+  table: the `id`, `milestone`, and `status` cells are found by header name (separator rows
+  skipped; a version with no table holding those three has no rows), so reformatting, realigning,
+  or reordering rows changes nothing.
+  A transition is a commit reachable from HEAD that changed the graph, at which a row with that
+  milestone has status `integrated` while at its first parent the row with that id is absent or has
+  another status (a root commit, or a parent without the file, has no rows). A row that leaves
+  `integrated` and returns makes a new one. The working-tree graph counts as one more version after
+  HEAD: a row integrated there and not at HEAD is a transition no retro.sha covers. History is
+  read, so rows archived out of the current file still count.
+  A transition is covered when it equals retro.sha or is an ancestor of it.
+  Stdout, one line, exit 0:
+    due: yes <reason>   retro.sha is set and a transition is not covered; or no retro.sha and the
+                        milestone has a transition (the reason says no retro was recorded)
+    due: no <reason>    every transition is covered, or the milestone has none; the reason says
+                        which ("has no integrated transition" for none), and says no retro was
+                        recorded when retro.sha is unset
+  Exit 1, stderr reason, no `due:` line: a `retro` the reader rejects, a retro.sha that does not
+  resolve to a commit in the state repo, or a state repo that cannot be read. Exit 2: usage (wrong
+  argument count, a PROJECT_DIR that is not a directory). Callers treat any non-zero exit as not
+  decided, never as `no`.
+
+Usage: retro-gather.py trigger <PROJECT_DIR>
+  Decides the two retro branches of manage.md Mode `next` step 2, and which milestone each checks.
+  Milestone sections are the `## M<n>: <title>` headings of MILESTONES.md; a section's criteria are
+  the rows with a non-empty `id` cell of its first table whose header row holds `id` and `status`;
+  "every criterion done" means at least one such row and every one has status `done`. Cells split
+  on unescaped `|` (scripts/mdtable.py); a row of a table read here whose cell count differs from
+  its header's is a state file that cannot be read (exit 1, the reason names the file and line).
+  Active milestone: checkpoint.json milestone.id when it is a string; otherwise the first section
+  with a criterion not done (a section with no criterion row counts as not done); otherwise the last
+  section. The previous milestone is the section just above it.
+  Cases: `closing` when every criterion of the active milestone is done; it checks the active
+  milestone. `opening` when no row of the working TASK-GRAPH.md (header-named `milestone` cell)
+  names the active milestone and it has a criterion not done; it checks the previous milestone,
+  which must exist and have every criterion done. The checked milestone's answer is `due`'s.
+  A missing MILESTONES.md or TASK-GRAPH.md has no sections or rows, a missing checkpoint.json no
+  milestone record and no retro.
+  Stdout, one line, exit 0:
+    retro: yes <id> <opening|closing> <reason>   a case holds and due for <id> is yes
+    retro: no <reason>                           anything else; the reason names the milestone
+                                                 it checked, when there was one
+  Exit 1, stderr reason, no `retro:` line: due for the checked milestone would exit 1, a state file
+  it reads cannot be read, or milestone.id names no section. Exit 2: usage. Callers treat any
+  non-zero exit as not decided, never as `no`. It writes nothing.
+
+Usage: retro-gather.py handoff <PROJECT_DIR> [<board item id>]
+  Without an id: one line, as below, for every item of kind `handoff` on the board, in board order
+  (none: no output, exit 0); the first item that exits 1 stops the walk after the lines before it.
+  Keeps or clears the milestone-close retro handoff, read from <PROJECT_DIR>/QUESTIONS.md with the
+  parser in bot/board.py (found beside this script's dir). The retro handoff is marked by the
+  item field `retro: <milestone id>`; `blocks` is never read.
+    handoff: clear <id>: <reason>; deleted   the item is unanswered, kind is `handoff`, `retro` is
+                                             one milestone id (M<n>), and that milestone has at
+                                             least one transition and every one is covered by
+                                             retro.sha (due's rule); the item was then deleted
+                                             through `board.py <QUESTIONS.md> delete <id>
+                                             --unanswered`, and the line is printed only after
+                                             that succeeded
+    handoff: keep <id>: <reason>             anything else. An item answered when read, or
+                                             answered by the time board.py holds the board lock
+                                             for the delete (board.py exit 3), gets the reason
+                                             that it is answered and its answer routes first,
+                                             whatever else holds. Otherwise: another kind, no
+                                             `retro` field (the owner answers it), a `retro`
+                                             value that is not one id, due `yes`, no transition,
+                                             or a due decision that would exit 1 (its reason in
+                                             the line)
+  Exit 0 for both lines. Exit 1, stderr reason, no `handoff:` line: the board or the item cannot be
+  read, or `board.py delete` failed with an exit other than 3. Exit 2: usage. QUESTIONS.md is left
+  unchanged on every `keep` and every non-zero exit; board.py is called only when the item reads
+  as clear, and its exit 3 turns that into `keep`.
+"""
 import datetime, json, os, re, signal, subprocess, sys
 
-sys.path.insert(0, sys.argv[1])
+SCRIPTS = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, SCRIPTS)
 import mdtable  # noqa: E402
 import plugin  # noqa: E402
 
-USAGE = ("usage: retro-gather.sh gather <FACTORY_DIR> <PROJECT_DIR> <bundle dir> "
+USAGE = ("usage: retro-gather.py gather <FACTORY_DIR> <PROJECT_DIR> <bundle dir> "
          "[--since-sha <sha>] [--since-date <YYYY-MM-DD>]\n"
-         "       retro-gather.sh record <PROJECT_DIR> <bundle dir>\n"
-         "       retro-gather.sh due <PROJECT_DIR> <milestone id>\n"
-         "       retro-gather.sh trigger <PROJECT_DIR>\n"
-         "       retro-gather.sh handoff <PROJECT_DIR> [<board item id>]")
+         "       retro-gather.py record <PROJECT_DIR> <bundle dir>\n"
+         "       retro-gather.py due <PROJECT_DIR> <milestone id>\n"
+         "       retro-gather.py trigger <PROJECT_DIR>\n"
+         "       retro-gather.py handoff <PROJECT_DIR> [<board item id>]")
 SOURCES = (("window-tickets", "window-tickets.md"), ("tickets", "tickets.md"),
            ("gate-reports", "gate-reports.md"),
            ("pr-comments", "pr-comments.jsonl"), ("evidence", "evidence.md"),
@@ -184,7 +182,7 @@ SECTION = re.compile(r"## (Rework|Re-spec)\b")
 
 
 def die(code, msg):
-    sys.stderr.write("retro-gather.sh: %s\n" % msg)
+    sys.stderr.write("retro-gather.py: %s\n" % msg)
     sys.exit(code)
 
 
@@ -985,7 +983,7 @@ def handoff_one(board_py, path, project, qid, item):
 
 
 def main():
-    scripts, args = sys.argv[1], sys.argv[2:]
+    scripts, args = SCRIPTS, sys.argv[1:]
     signal.signal(signal.SIGINT, interrupted)
     signal.signal(signal.SIGTERM, interrupted)
     try:
@@ -1005,5 +1003,5 @@ def main():
         die(4, "interrupted")
 
 
-main()
-PY
+if __name__ == "__main__":
+    main()
