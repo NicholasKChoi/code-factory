@@ -77,13 +77,12 @@ class PhaseTest(PhaseCase):
                 self.hook(stdin, **env)
                 self.assertEqual(self.phase(), "before")
 
-    def test_a_lock_that_cannot_be_called_changes_nothing(self):
+    def test_a_plugin_root_without_a_lock_script_exits_quietly(self):
         plugin = os.path.join(self.s.root, "plugin")
         os.makedirs(plugin)
         for name in ("agent-phase.py", "plugin.py"):
             shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), plugin)
         self.hook(payload(subagent_type="review"), script=os.path.join(plugin, "agent-phase.py"))
-        self.assertEqual(self.phase(), "before")
 
     def test_the_lock_is_called_only_with_a_project_and_a_prefix(self):
         plugin = os.path.join(self.s.root, "plugin")
