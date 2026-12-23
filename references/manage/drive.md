@@ -33,7 +33,7 @@ script calls, Denied call): an `issue:` with the script's message, under Needs y
 - `babysit <key> <id> <n>`: Mode `babysit` for PR `#<n>` from its `start` call, so the wait runs again,
   since the head may have moved.
 - `auto-merge <key> <id> <n>`: Auto-merge for PR `#<n>`, caller `batch` (with `requireChecks` true,
-  first the `checks-evidence.sh` call `open-pr.py` would print, Open-PR pass).
+  first the `checks-evidence.py` call `open-pr.py` would print, Open-PR pass).
 
 Retire each routed line with, on its own:
 

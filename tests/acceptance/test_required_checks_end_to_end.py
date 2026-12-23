@@ -1,4 +1,4 @@
-"""Required checks through checks-evidence.sh and ci-wait.py: the passing and failing outcomes, and a bound on a hung watch."""
+"""Required checks through checks-evidence.py and ci-wait.py: the passing and failing outcomes, and a bound on a hung watch."""
 import time
 import unittest
 

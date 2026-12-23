@@ -49,11 +49,11 @@ The flags are the union of what the missing rules need, each at most once: none 
 only `checks-evidence` or `merge-message` rules prints plain `allow.py`.
 `[--user]` stays as shown (init.md Permissions explains the scope and flags and recommends
 `--with-prs`). `push.sh` is the broad rule: it passes any argument to `git push`, so it can force-push
-or delete a branch; `rebase.sh` (run by `rebases.py`) force-pushes the open PRs of a stack and a standalone or milestone PR that fell behind the base; the owner can decline both by omitting `--with-prs`. The `checks-evidence.sh` lookup
+or delete a branch; `rebase.sh` (run by `rebases.py`) force-pushes the open PRs of a stack and a standalone or milestone PR that fell behind the base; the owner can decline both by omitting `--with-prs`. The `checks-evidence.py` lookup
 fires whatever `requireChecks` is, since `allow.py` is idempotent and re-running it is harmless.
 What each missing rule costs, one entry per line:
 - `merge.py`: every auto-merge in a drive pass is denied, and so is the base merge that gives a checks-failed PR a new head.
-- `checks-evidence.sh`: the auto-merge's checks-evidence call and babysit's drive-pass CI wait are denied.
+- `checks-evidence.py`: the auto-merge's checks-evidence call and babysit's drive-pass CI wait are denied.
 - `merge-message.py`: the auto-merge's preparation call is denied.
 - `next.py`, `fold-knowledge.sh`, `discovery.sh`, or `question-bot.sh start`: the drive pass's call to that script is denied.
 - `decided.py`: the research agent's call is denied and its board items carry no `Decided so far` lines.

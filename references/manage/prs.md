@@ -141,7 +141,7 @@ line is never open: no caller reads it as a human-stop or open `needs-you:` line
 consideration re-checks the conditions.
 
 When the permission check denies `merge.py` (`qualify`, `open`, `run`, or `decline`) or
-`checks-evidence.sh`, stop merging (for babysit's call, end babysitting for the pass, Mode
+`checks-evidence.py`, stop merging (for babysit's call, end babysitting for the pass, Mode
 `babysit`), log an `issue:`, and put under Needs you (a handoff item in a drive pass) the handoff
 Plugin script calls, Denied call, gives for the denied script. Name the PRs that qualified. When the
 tech-lead, rebase, babysitter, or debugger agent reports `pr.sh` or `push.sh` denied, the debug
@@ -192,7 +192,7 @@ when the pass reaches it), where the agent the Gate order `ready, rework` row na
 ## Mode: `babysit <PR>`
 
 When `REPO.md` `babysit` is false, the factory starts no babysitting on its own after a push, so
-CI failures reach the owner through GitHub; Auto-merge still judges checks (`checks-evidence.sh`, its
+CI failures reach the owner through GitHub; Auto-merge still judges checks (`checks-evidence.py`, its
 header is the contract). This mode still runs when the user asks for it by name.
 
 `scripts/babysit.py` decides every step; its header is the contract (which wait, each exit and

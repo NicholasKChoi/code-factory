@@ -271,7 +271,7 @@ GATE = ('g = m.G.__new__(m.G); g.project, g.group, g.factory, g.out = P, "M1", F
 
 class PrintedTest(PluginCopyCase):
     """A command a caller prints for the manager starts with the interpreter word of the callee file that
-    exists, never sys.executable."""
+    exists, never sys.executable. A callee whose `.sh` is gone from scripts/ is checked in the `py` form only."""
 
     # caller, callee, snippet that sets result to the printed text, the text before the command
     ROWS = [
@@ -308,6 +308,8 @@ class PrintedTest(PluginCopyCase):
         env.pop("CODE_FACTORY_DRIVE_PASS", None)
         for (n, (caller, callee, snippet, lead)), (form, word) in itertools.product(
                 enumerate(self.ROWS), (("sh", "bash"), ("py", "python3"))):
+            if form == "sh" and not os.path.isfile(os.path.join(PLUGIN_ROOT, "scripts", callee + ".sh")):
+                continue
             with self.subTest(caller=caller, callee=callee, form=form):
                 scripts = self.plugin_with(n, [callee], form)
                 path = os.path.join(scripts, callee + "." + form)

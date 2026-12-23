@@ -103,7 +103,7 @@ class StartTest(BabysitCase):
 
     def test_foreground_checks_evidence_in_a_drive_pass(self):
         out = self.ok("start", 11, drive=True)
-        self.assertRegex(self.action(out), r"^wait foreground bash \S+/checks-evidence\.sh github\.com/o/r 11 "
+        self.assertRegex(self.action(out), r"^wait foreground python3 \S+/checks-evidence\.py github\.com/o/r 11 "
                                            + S1 + r" \S+$")
 
     def test_fills_an_absent_head_from_gh(self):
@@ -167,7 +167,7 @@ class VerdictTest(BabysitCase):
     def test_green_needs_evidence_when_checks_are_required(self):
         self.set_merge("low")
         out = self.ok("verdict", 11, self.report("verdict: GREEN\nhead: " + S1 + "\n"))
-        self.assertRegex(self.action(out), r"^wait foreground bash \S+/checks-evidence\.sh ")
+        self.assertRegex(self.action(out), r"^wait foreground python3 \S+/checks-evidence\.py ")
         self.assertIn(" evidence ", self.then(out))
 
     def test_evidence_is_passed_to_qualify(self):

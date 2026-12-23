@@ -15,7 +15,7 @@ Usage (every subcommand takes the same three leading arguments):
   <n>:merge    a candidate Mode `merge` step 3 already considered this pass
   -- <n>...    Mode `merge` only: consider just these PRs (the ones next.py names on `why:`), in
            candidate order; a PR not among the candidates is dropped
-  <exit> <line>  checks-evidence.sh's exit and its last non-empty output line (`''` for none)
+  <exit> <line>  checks-evidence.py's exit and its last non-empty output line (`''` for none)
 
 start reads the candidates (`next.py candidates`: TASK-GRAPH.md only) once, after the reconcile, so a
 PR a merge of this pass frees waits for a later pass; no two candidates stack on each other. With
@@ -24,7 +24,7 @@ REPO.md (<PROJECT_DIR>/../..) autoMerge.maxMergeRisk empty or absent, it logs
 no decline line. Otherwise it logs `open-pr: #<n> skipped (babysit in flight)` or
 `open-pr: #<n> skipped (merge considered)` for each skip argument that names a candidate, and walks
 the rest in graph row order. Per candidate:
-  requireChecks true: `action: wait foreground <checks-evidence.sh call>` for the recorded head
+  requireChecks true: `action: wait foreground <checks-evidence.py call>` for the recorded head
     (checkpoint.json openPRs.<n>.headSha, `""` when none), then: evidence.
   requireChecks false: `action: qualify` with <checks> `none`.
 evidence: exit 5 (the config exit) logs `issue: #<n> open-pr: autoMerge.requiredChecks in REPO.md is
