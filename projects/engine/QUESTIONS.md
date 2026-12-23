@@ -68,17 +68,17 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q245
+next: Q246
 
-## Q244: PR #369 (ENG-281 port push.sh) conflicts with main: rebase it
+## Q245: PRs #385 and #387: acceptance CI red, need a look or rerun
 kind: handoff
-blocks: ENG-283 (Port checkout.sh to checkout.py), ENG-284 (Port rebase.sh to rebase.py)
+blocks: none
 options: A) Done | B) Not now
-thread: 1585377514912743434
+thread: 1585390872357502991
 
-PR #369 (ENG-281, port push.sh to push.py) is CONFLICTING with main, so Auto-merge cannot merge it. Checks pass at the old head, but the merge-state is DIRTY.
-- 6 other M7 PRs were merged or retried this pass (#374, #395, #371, #375 merged; #385, #387 checks failing).
-- Needs: rebase or resolve conflicts on eng-281-port-push, from a terminal in the code repo (refresh skips milestone rows).
-Without it: ENG-281 stays awaiting_merge; ENG-283, ENG-284 wait on it; everything else proceeds.
+PRs #385 and #387 (M7) are not auto-merged: CI acceptance shard fails at their current heads (#385 shard 1 at 0e46851c, #387 shard 4 at f27bb3e).
+- Retried this pass; same result, so the retry will keep firing until the head moves or CI goes green.
+- Needs: look at the failing shard logs (or rerun if flaky) from a terminal in the code repo.
+Without it: those PRs stay open; other work proceeds. #369 was rebased (pushed 85169916) and will be retried next pass.
 
 ### Answer
