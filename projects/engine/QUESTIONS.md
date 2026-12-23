@@ -69,19 +69,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q244
-
-## Q243: PR 395 checks failed: look at acceptance shard 3?
-kind: handoff
-blocks: ENG-285 (Port babysit-start.sh to babysit-start.py)
-options: A) Done | B) Not now
-recommendation: A: the failure may be a flake; a rerun or a fix unblocks the stack
-links: https://github.com/NicholasKChoi/code-factory/pull/395
-priority: low
-thread: 1585350220361891863
-
-PR 395 (M7) was not auto-merged: acceptance (3) fails at head ceed5486 (check job passes, the other five acceptance shards pass).
-- Needs a look at the shard 3 failure: https://github.com/NicholasKChoi/code-factory/actions/runs/51278950171/job/158401606569
-- Run in a terminal in the code repo: gh run view 51278950171 --log-failed
-- Other M7 PRs wait on this stack; the factory retries after the base moves.
-
-### Answer
