@@ -371,7 +371,7 @@ class Headers(ScratchCase):
         path = os.path.realpath(os.path.join(PLUGIN_ROOT, "migrations", MIGRATION))
         versions = self.s.run("scripts/state-version.py", self.s.factory)
         self.assertIn(f"{path} required", versions.stdout.splitlines())
-        plan = self.s.run("scripts/upgrade-plan.sh", self.s.factory, self.s.project)
+        plan = self.s.run("scripts/upgrade-plan.py", self.s.factory, self.s.project)
         self.assertIn(f"{path} required", plan.stdout.splitlines())
 
 

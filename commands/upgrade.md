@@ -123,7 +123,7 @@ lines, still within the first five lines. Within its first five lines it says
 also within the first five lines, it says `unattended: yes` when it can run with no owner present (it
 asks the owner nothing and needs no normal shell beyond its own `normal-shell:` exit 3), else
 `unattended: no`; a manager pass's auto-upgrade stops before an `unattended: no` migration
-(`${CLAUDE_PLUGIN_ROOT}/scripts/upgrade-plan.sh` applies this rule). A missing
+(`${CLAUDE_PLUGIN_ROOT}/scripts/upgrade-plan.py` applies this rule). A missing
 `unattended:` line means safe to run unattended, so a `.py` step (or an existing `.sh` one) that needs a normal shell
 stops itself with exit 3 and a `normal-shell:` line. It must be
 idempotent, and must keep every value the owner set. A migration that rewrites a file the question bot

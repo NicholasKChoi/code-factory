@@ -105,7 +105,7 @@ auto-upgrade below first; otherwise, or when it leaves migrations pending, follo
 **Auto-upgrade**:
 
 1. Take the manager lock now (`lock.py acquire`, Manager lock), under the mode's own name (`run`, `drive`, `babysit`, `merge`, `milestone <id>` with its id, `debug`, `retro`, `discover`; `next` under `next`), instead of later in the mode. `HELD` stops the pass as Manager lock says, with no migration run.
-2. Plan: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/upgrade-plan.sh" "$FACTORY_DIR" "$PROJECT_DIR"`. Its
+2. Plan: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/upgrade-plan.py" "$FACTORY_DIR" "$PROJECT_DIR"`. Its
    header is the contract (what may run unattended, the repo guard, the exits); act only on its exit
    code and lines:
    - Exit 0: its lines are the plan.
@@ -137,7 +137,7 @@ only `optional` ones left, go on, and put "run `/code-factory:upgrade`" under Ne
 summary. The item names what stopped the auto-upgrade: the migration left (for an exit 3, with each
 printed `normal-shell:` command), a denied migration's file (to run with `/code-factory:upgrade`
 from a normal shell), the repo guard's holders (project, mode,
-phase), or the script's error message. A denied `upgrade-plan.sh` or `state-version.py` call, Load
+phase), or the script's error message. A denied `upgrade-plan.py` or `state-version.py` call, Load
 state's first one included, follows Plugin script calls, Denied call.
 
 ### New project
