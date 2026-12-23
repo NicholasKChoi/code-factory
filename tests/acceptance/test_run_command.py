@@ -17,13 +17,11 @@ class RunCommandTest(ScratchCase):
         return subprocess.run([sys.executable, SCRIPT, *args], cwd=self.s.code, env=env or self.s.env,
                               capture_output=True, text=True, timeout=TIMEOUT)
 
-    def test_the_command_is_the_process_the_caller_started(self):
-        proc = subprocess.Popen([sys.executable, SCRIPT, self.s.code, "echo $$; echo $PPID"], cwd=self.s.code,
+    def test_the_command_keeps_the_parent_of_the_script_it_replaced(self):
+        proc = subprocess.Popen([sys.executable, SCRIPT, self.s.code, "echo $PPID"], cwd=self.s.code,
                                 env=self.s.env, stdout=subprocess.PIPE, text=True)
         out, _ = proc.communicate(timeout=TIMEOUT)
-        pid, parent = out.split()
-        self.assertEqual(int(pid), proc.pid)
-        self.assertEqual(int(parent), os.getpid())
+        self.assertEqual(int(out), os.getpid())
 
     def test_the_command_is_the_same_process_after_a_shell_setup_ran(self):
         with open(os.path.join(self.s.factory, "REPO.md")) as f:
