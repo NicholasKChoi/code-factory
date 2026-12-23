@@ -52,6 +52,8 @@ class PhaseTest(PhaseCase):
              PREFIX + ": docs - a b c"),
             ("long text cut", payload(subagent_type="docs", description="x" * 300),
              PREFIX + ": " + ("docs - " + "x" * 300)[:120]),
+            ("whitespace collapsed before the cut", payload(subagent_type="docs", description="a    " * 100),
+             PREFIX + ": " + ("docs - " + " ".join(["a"] * 100))[:120]),
             ("nul dropped", payload(subagent_type="review", description="a\u0000b"), PREFIX + ": review - ab"),
             ("nul dropped after the cut", payload(subagent_type="docs", description="\u0000" * 10 + "x" * 300),
              PREFIX + ": docs - " + "x" * 103),
