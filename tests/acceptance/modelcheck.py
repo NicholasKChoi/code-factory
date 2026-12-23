@@ -6,9 +6,12 @@ exactly one transition or one `impossible` entry, and every state is reachable f
 
 A test class subclasses `ModelCase`, sets `MODEL`, and defines `state_<id>`, `is_<id>` for each state
 and `input_<id>` for each input (a `-` in an id is `_` in the method name). One test per transition and
-impl is generated: `py` runs `<SCRIPTS_DIR>/<py name>.py` and exists only when that file does; `sh` runs
+impl is generated, except that a transition's optional `impls` list (`sh`, `py`) limits its tests to the
+impls it names; totality and reachability count every transition either way. `py` runs `<SCRIPTS_DIR>/<py name>.py` and exists only when that file does; `sh` runs
 the live `<SCRIPTS_DIR>/<name>.sh` while it exists, else the copy at the model's `origin.commit` in
-`HISTORY_REPO`. `SCRIPTS_DIR`, `MODELS_DIR`, and `HISTORY_REPO` may be overridden by a subclass.
+`HISTORY_REPO`. `SCRIPTS_DIR`, `MODELS_DIR`, and `HISTORY_REPO` may be overridden by a subclass. Before each
+run a subclass may override `run_path(impl, path)` to run another file than the one named above, for
+example a copy of the plugin's scripts that the state builder has altered.
 """
 import dataclasses
 import importlib.util
@@ -30,6 +33,7 @@ BASE_NAMES = (
     "simplify-proof", "stale-body", "state-version", "test-parallel", "tree-record", "upgrade-plan",
 )
 KINDS = ("one-shot", "stateful", "loop")
+IMPLS = ("sh", "py")
 ID = re.compile(r"[a-z][a-z0-9-]*")
 COMMIT = re.compile(r"[0-9a-f]{7,40}")
 
@@ -47,6 +51,7 @@ class Transition:
     exit: int
     stdout: tuple
     stderr: tuple
+    impls: tuple = IMPLS
 
 
 @dataclasses.dataclass(frozen=True)
@@ -134,8 +139,20 @@ def _patterns(path, where, value):
     return tuple(value)
 
 
+def _impls(path, where, value):
+    names = _list(path, where, value)
+    if not names:
+        _fail(path, where, "must name at least one impl")
+    for name in names:
+        if name not in IMPLS:
+            _fail(path, where, f"{name!r} is not one of {', '.join(IMPLS)}")
+    if len(set(names)) != len(names):
+        _fail(path, where, "names an impl twice")
+    return tuple(names)
+
+
 def _transition(path, where, raw, states, inputs, exits):
-    t = _object(path, where, raw, ("id", "from", "input", "to", "exit", "stdout", "stderr"))
+    t = _object(path, where, raw, ("id", "from", "input", "to", "exit", "stdout", "stderr"), ("impls",))
     tid = _ident(path, f"{where}.id", t["id"])
     source = _string(path, f"{where}.from", t["from"])
     if source != "*" and source not in states:
@@ -149,8 +166,9 @@ def _transition(path, where, raw, states, inputs, exits):
     code = _int(path, f"{where}.exit", t["exit"])
     if code not in exits:
         _fail(path, f"{where}.exit", f"transition {tid!r}: exit {code} is not in exits")
+    impls = _impls(path, f"{where}.impls", t["impls"]) if "impls" in t else IMPLS
     return Transition(tid, source, name, target, code, _patterns(path, f"{where}.stdout", t["stdout"]),
-                      _patterns(path, f"{where}.stderr", t["stderr"]))
+                      _patterns(path, f"{where}.stderr", t["stderr"]), impls)
 
 
 def _impossible(path, where, raw, states, inputs):
@@ -307,7 +325,8 @@ def _generate(cls):
         impls.append(("py", py_path))
     for t in model.transitions:
         for impl, path in impls:
-            setattr(cls, _method(f"test_{impl}", t.id), _make_test(t, impl, path))
+            if impl in t.impls:
+                setattr(cls, _method(f"test_{impl}", t.id), _make_test(t, impl, path))
 
 
 def _make_test(transition, impl, path):
@@ -343,6 +362,11 @@ class ModelCase(ScratchCase):
         old = Scratch.old_scripts(model.origin_commit, self.HISTORY_REPO)
         return os.path.join(old, "scripts", model.script + ".sh")
 
+    def run_path(self, impl, path):
+        """The file to run for `impl` ("sh" or "py"), called once per state after its builder and input
+        method ran; `path` is the default. A subclass overrides it to run a file its builder wrote."""
+        return path
+
     def _call(self, name, *args):
         try:
             return getattr(self, name)(*args)
@@ -366,11 +390,12 @@ class ModelCase(ScratchCase):
                 if not self._call(_method("is", state)):
                     self.fail(f"{_method('is', state)} is false after {_method('state', state)}")
                 argv, options = self._input(_method("input", t.input))
-                done = self.s.run(path, *argv, impl=impl, env=options.get("env"),
+                run = self.run_path(impl, path)
+                done = self.s.run(run, *argv, impl=impl, env=options.get("env"),
                                   input=options.get("stdin") or "")
                 self.assertEqual(done.returncode, t.exit, f"exit code; stderr: {done.stderr!r}")
                 for stream, patterns in (("stdout", t.stdout), ("stderr", t.stderr)):
-                    problem = stream_problem(patterns, getattr(done, stream), os.path.basename(path))
+                    problem = stream_problem(patterns, getattr(done, stream), os.path.basename(run))
                     if problem:
                         self.fail(f"{stream}: {problem}")
                 self._assert_state_after(state if t.target == "=" else t.target)

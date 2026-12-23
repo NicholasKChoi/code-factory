@@ -41,7 +41,7 @@ flag) is one command in its own Bash call: `bash` (`python3` for the `.py` scrip
 result. The allow rules match only that shape, so a compound call is denied even with the rule present.
 
 - Banned: a shell variable that holds the script command and serves as the command word; the call
-  inside an assignment or a command substitution (`FACTORY_DIR=$(bash ... locate.sh)`); a command
+  inside an assignment or a command substitution (`FACTORY_DIR=$(python3 ... locate.py)`); a command
   substitution anywhere in the call, an argument included (call the inner script on its own first and
   pass the value it printed as a literal argument); anything before `bash`/`python3` in the same
   command (`cd`, an env assignment, `timeout`); joining it to another command with `;`, `&&`, `||`, or
@@ -62,8 +62,8 @@ the same script under another path counts as absent, and so does a settings file
 cannot be read.
 
 - Current rule absent from both: the handoff gives the `allow.py` command with the flag that adds that
-  script (none for the base group, `--with-run` for `run.sh` and `serve.sh start`, `--with-prs` for
-  `pr.sh`, `push.py`, `rebase.sh`, and `rebases.py`, `--with-merge` for `merge.py`): `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/allow.py" [flag]
+  script (none for the base group, `--with-run` for `run-command.py` and `serve.py start`, `--with-prs` for
+  `pr.py`, `push.py`, `rebase.sh`, and `rebases.py`, `--with-merge` for `merge.py`): `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/allow.py" [flag]
   "$(git rev-parse --show-toplevel)"` (`init.md` Permissions).
 - Current rule present: the handoff contains no `allow.py` command. It says the rule exists and the
   call was denied anyway (the call's shape or the classifier), names the denied call as written, and
@@ -73,7 +73,7 @@ cannot be read.
 ## Load state
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/locate.sh"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/locate.py"
 ```
 
 `FACTORY_DIR` is the path it prints and `PROJECT_DIR` is `$FACTORY_DIR/projects/<slug>`, both written as
@@ -181,7 +181,7 @@ board check (Question board) before its final summary, then the same `lock.py re
 ### Files
 
 If `$PROJECT_DIR/INVARIANTS.md` or `$PROJECT_DIR/CONTEXT.md` exists, the state dir predates the repo
-knowledge layer: run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/fold-knowledge.sh "$FACTORY_DIR"`, do the
+knowledge layer: run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fold-knowledge.py" "$FACTORY_DIR"`, do the
 follow-ups it prints that need no owner (show the owner the rest), and commit
 (`code-factory: fold knowledge to repo layer`) before anything else.
 
@@ -250,7 +250,7 @@ status; 1, 2, or a denied call, continue, logging one `issue:` line
 per pass that names the exit or the denial.
 
 A loop session also denies some `Agent` launches while the context is over the cap
-(`agent-cap-guard.sh`; its header lists them and why). On a denial, act as for exit 3. The same hook
+(`agent-cap-guard.py`; its header lists them and why). On a denial, act as for exit 3. The same hook
 denies them while plan usage is at the loop's usage cap: launch nothing more, log the `usage:` line the
 denial names, and end through the Final summary order with the terminal condition **usage cap**,
 every row keeping its status.
@@ -425,7 +425,7 @@ Rules:
 | PR un-drafted / merged | plan reconcile | `awaiting_merge` / `integrated` | |
 
 **Mutation record check**: before launching review on an implementer's `needs_review`, run
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.sh" check <task checkout> <base> <every implementer report of the ticket>`
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.py" check <task checkout> <base> <every implementer report of the ticket>`
 (Plugin script calls). A nonzero exit continues the implementer once with SendMessage, giving the
 printed lines and saying to fix only the record; review runs after that whatever the result, since it
 repeats the check.
@@ -654,7 +654,7 @@ eligible tasks in parallel:
 
    | line | what you do |
    |------|-------------|
-   | `integrated <id> #<n> old-tip <sha> base <b>` | apply the ticket's `On merge` items and retire lessons (On merge); run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.py" clean "$PROJECT_DIR" <n>`, which removes a merge-body file an interrupted Auto-merge left (a non-zero exit logs an `issue:` line naming the path it printed and changes no reconcile outcome); when the merged diff adds or changes a design doc or an API schema (such as `openapi.json`), delete each PROJECT.md `## Decisions` line it now states. When `<b>` is not `baseBranch` (a middle or top PR of a stack merged into the branch below it) and an open PR is based on its branch, put the stack under Needs you (a handoff item in a drive pass), with no `pr.sh base` and no `rebase.sh` call |
+   | `integrated <id> #<n> old-tip <sha> base <b>` | apply the ticket's `On merge` items and retire lessons (On merge); run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.py" clean "$PROJECT_DIR" <n>`, which removes a merge-body file an interrupted Auto-merge left (a non-zero exit logs an `issue:` line naming the path it printed and changes no reconcile outcome); when the merged diff adds or changes a design doc or an API schema (such as `openapi.json`), delete each PROJECT.md `## Decisions` line it now states. When `<b>` is not `baseBranch` (a middle or top PR of a stack merged into the branch below it) and an open PR is based on its branch, put the stack under Needs you (a handoff item in a drive pass), with no `pr.py base` and no `rebase.sh` call |
    | `rebase-above #<n> <branch> <old tip> <child>...` | Rebases, caller `reconcile` |
    | `awaiting_merge <id> #<n>`, `archived <id>`, `base <sha> ...` | nothing more |
    | `behind #<n> <branch>` | Rebases, caller `behind`, after the `integrated` and `rebase-above` work |

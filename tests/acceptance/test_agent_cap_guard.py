@@ -1,13 +1,17 @@
 import json
 import os
+import shutil
 import subprocess
+import sys
+import tempfile
 import time
 import unittest
 
-from fixture import PLUGIN_ROOT, ScratchCase
+from fixture import PLUGIN_ROOT, Scratch, ScratchCase
 from test_pass_context import CAP, OLD_MARKER, sub_agent, top
 
-SCRIPT = "scripts/agent-cap-guard.sh"
+SCRIPT = "scripts/agent-cap-guard.py"
+ARCHIVE_COMMIT = "f04bd5d8268c5ed5bad76cb76831b33077750831"
 START_OF_UNIT = ("implementer", "review", "acceptance-test", "spec-gate", "designer", "planner", "docs",
                  "debugger")
 ALWAYS_ALLOWED = ("ticket", "suite", "tech-lead", "babysitter", "rebase", "research", "discovery", "retro",
@@ -33,7 +37,7 @@ class GuardCase(ScratchCase):
         with open(path + ".cap") as f:
             return f.read()
 
-    def guard(self, stdin, stream=None, cap=CAP, usage_cap=None):
+    def guard(self, stdin, stream=None, cap=CAP, usage_cap=None, argv=None):
         env = {}
         if usage_cap is not None:
             env["CODE_FACTORY_DRIVE_USAGE_CAP"] = usage_cap
@@ -42,7 +46,8 @@ class GuardCase(ScratchCase):
         if cap is not None:
             env["CODE_FACTORY_DRIVE_CONTEXT_CAP"] = cap
         merged = {**self.s.env, **env}
-        return subprocess.run(["bash", os.path.join(PLUGIN_ROOT, SCRIPT)], input=stdin, env=merged,
+        argv = argv or [sys.executable, os.path.join(PLUGIN_ROOT, SCRIPT)]
+        return subprocess.run(argv, input=stdin, env=merged,
                               cwd=self.s.code, capture_output=True, text=True, timeout=60)
 
     def assert_allowed(self, done):
@@ -142,6 +147,71 @@ class FailOpenTest(GuardCase):
         for cap in ("abc", "-1", "1.5"):
             with self.subTest(cap):
                 self.assert_allowed(self.guard(payload("implementer"), path, cap))
+
+
+class OrderTest(GuardCase):
+    def test_usage_over_wins_and_leaves_the_marker(self):
+        path = self.stream(top(130000), usage(0.92))
+        reason = self.assert_denied(self.guard(payload("implementer"), path))
+        self.assertIn("usage: five_hour 92% of 90%", reason)
+        self.assertEqual(self.marker(path), OLD_MARKER)
+
+
+class ParityTest(GuardCase):
+    def test_deny_bytes_equal_the_archived_sh(self):
+        old = os.path.join(Scratch.old_scripts(ARCHIVE_COMMIT), "scripts", "agent-cap-guard.sh")
+        for name, lines in (("usage", [top(50000), usage(0.92)]), ("context", [top(130000)])):
+            with self.subTest(name):
+                path = self.stream(*lines)
+                new = self.guard(payload("implementer"), path)
+                self.assertNotEqual(new.stdout, "")
+                self.assertEqual(new.stdout, self.guard(payload("implementer"), path, argv=["bash", old]).stdout)
+
+
+class CalleeTest(GuardCase):
+    """The guard runs in a copy of the scripts dir whose callees the test chooses."""
+
+    def plugin(self, **callees):
+        scripts = os.path.join(tempfile.mkdtemp(dir=self.s.root), "scripts")
+        os.makedirs(scripts)
+        for name in ("agent-cap-guard.py", "plugin.py", "usage-cap.py", "pass-context.py"):
+            if name[:-3] not in callees:
+                shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), scripts)
+        for name, body in callees.items():
+            if body is not None:
+                with open(os.path.join(scripts, name + ".py"), "w") as f:
+                    f.write(body)
+        return [sys.executable, os.path.join(scripts, "agent-cap-guard.py")]
+
+    def test_context_check_runs_with_only_a_py_pass_context(self):
+        argv = self.plugin()
+        self.assert_denied(self.guard(payload("implementer"), self.stream(top(130000)), argv=argv))
+
+    def test_a_failing_callee_allows_the_launch(self):
+        over = "import sys\nprint(%r)\nsys.exit(%d)\n"
+        rows = {
+            "usage-cap exits 2 with an over line": {"usage-cap": over % ("over five_hour 99 0 90", 2)},
+            "usage-cap raises": {"usage-cap": "raise SystemExit('boom')\n"},
+            "usage-cap missing": {"usage-cap": None},
+            "pass-context over line with exit 0": {"pass-context": over % ("over 130000 120000", 0)},
+            "pass-context raises": {"pass-context": "raise RuntimeError\n"},
+            "pass-context missing": {"pass-context": None},
+        }
+        for name, callees in rows.items():
+            with self.subTest(name):
+                done = self.guard(payload("implementer"), self.stream(top(50000)), argv=self.plugin(**callees))
+                self.assert_allowed(done)
+
+    def test_empty_stream_env_skips_usage_and_still_runs_context(self):
+        calls = os.path.join(self.s.root, "calls")
+        record = "import sys\nopen(%r, 'a').write(sys.argv[0].rsplit('/', 1)[1] + '\\n')\nprint('ok')\n" % calls
+        argv = self.plugin(**{"usage-cap": record, "pass-context": record})
+        for stream, want in (("", ["pass-context.py"]), (self.stream(top(1)), ["usage-cap.py", "pass-context.py"])):
+            with self.subTest(stream=stream):
+                open(calls, "w").close()
+                self.guard(payload("implementer"), stream, argv=argv)
+                with open(calls) as f:
+                    self.assertEqual(f.read().split(), want)
 
 
 if __name__ == "__main__":

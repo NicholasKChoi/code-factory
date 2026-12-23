@@ -1,0 +1,7 @@
+{
+  "include": ["integrations", "scripts/managers.py"],
+  "extraPaths": ["scripts"],
+  "pythonVersion": "3.12",
+  "typeCheckingMode": "strict",
+  "reportMissingModuleSource": false
+}

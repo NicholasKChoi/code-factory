@@ -3,7 +3,7 @@ import unittest
 
 from fixture import ScratchCase
 
-SCRIPT = "scripts/mutation-items.sh"
+SCRIPT = "scripts/mutation-items.py"
 
 A_TEST = "it('a', () => {});\n" + "// filler\n" * 10 + "it('b', () => {});\n"
 B_TEST = "it('c', () => {});\n"

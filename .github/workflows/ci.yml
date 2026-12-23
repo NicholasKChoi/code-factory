@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
@@ -23,7 +23,9 @@ jobs:
         run: |
           for f in scripts/*.sh migrations/*.sh; do bash -n "$f" || exit 1; done
           shellcheck -S warning scripts/*.sh migrations/*.sh
-          python3 -m py_compile bot/*.py scripts/*.py tests/acceptance/*.py
+          python3 -m py_compile bot/*.py scripts/*.py tests/acceptance/*.py integrations/*/*.py
+      - name: Type check (integrations and the engine views they import)
+        run: npx --yes pyright@1.1.414 -p pyrightconfig.json
       - name: Migration numbers
         run: python3 scripts/migration-check.py
       - name: Install bot dependencies
@@ -32,7 +34,7 @@ jobs:
         run: python3 -m unittest discover -s bot/tests
 
   acceptance:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:

@@ -324,13 +324,13 @@ class CreateTest(CheckoutCase):
     def test_locate_and_run_work_from_inside_a_created_checkout(self):
         self.ok(self.task("eng-1", "origin/main"))
         path = self.p("eng-1")
-        self.assertEqual(self.ok(self.s.run("scripts/locate.sh", cwd=path)), self.s.factory)
+        self.assertEqual(self.ok(self.s.run("scripts/locate.py", cwd=path)), self.s.factory)
         repo = os.path.join(self.s.factory, "REPO.md")
         text = re.sub(r'(?m)^(\s*shellSetup:\s*)""', r'\1"export CF_PROBE=1"', open(repo).read())
         self.assertIn("CF_PROBE", text)
         with open(repo, "w") as f:
             f.write(text)
-        self.assertEqual(self.ok(self.s.run("scripts/run.sh", path, "echo $CF_PROBE")), "1")
+        self.assertEqual(self.ok(self.s.run("scripts/run-command.py", path, "echo $CF_PROBE")), "1")
 
 
 class SourceOrderTest(CheckoutCase):
@@ -2084,7 +2084,7 @@ class InstallDocsTest(CheckoutCase):
 
     def test_allow_with_prs_and_merge_adds_gh_rules_once(self):
         settings = os.path.join(self.s.code, ".claude", "settings.local.json")
-        gh_rules = ["Bash(bash %s/scripts/pr.sh *)" % os.path.realpath(PLUGIN_ROOT),
+        gh_rules = ["Bash(python3 %s/scripts/pr.py *)" % os.path.realpath(PLUGIN_ROOT),
                     "Bash(python3 %s/scripts/merge.py *)" % os.path.realpath(PLUGIN_ROOT)]
         first = self.s.run("scripts/allow.py", "--with-merge", "--with-prs", self.s.code,
                            check=True).stdout

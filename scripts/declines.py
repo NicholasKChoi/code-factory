@@ -23,7 +23,9 @@ prints(latest, cls, head) -> whether a new decline of `cls` (head: hex or None) 
 fires(latest, recorded) -> whether the PR needs an Auto-merge retry (recorded: the checkpoint
   head, or None). True when the latest class is in RETRYABLE, or is HEADED with a carried head and a
   recorded head that is not the same commit. False otherwise, including for no latest decline, an
-  unreadable class, and `no-head`.
+  unreadable class, and `no-head`. `checks-failed` is in both sets: a red check can turn green at
+  the same head (a flaky job rerun, a transient gh error in the wait), which no new head would ever
+  signal, so it is retried every pass and still logged once per head.
 
 HEADED holds the final classes (`risk`, `gate`, `stale-body`) and `checks-failed`: a new head can
   change their outcome, so each is retried and logged once per head.
@@ -38,7 +40,7 @@ from collections import namedtuple
 CLASSES = ("risk", "gate", "stale-body", "stack", "no-head", "checks-pending", "checks-failed",
            "merge-failed")
 HEADED = frozenset({"risk", "gate", "stale-body", "checks-failed"})
-RETRYABLE = frozenset({"checks-pending", "merge-failed", "stack"})
+RETRYABLE = frozenset({"checks-pending", "checks-failed", "merge-failed", "stack"})
 _HEX = r"[0-9a-f]{7,40}"
 HEX = re.compile(_HEX)
 CARRIED = re.compile(rf" head ({_HEX})$")

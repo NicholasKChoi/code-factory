@@ -1,0 +1,50 @@
+{
+  "script": "fold-knowledge",
+  "origin": {"path": "scripts/fold-knowledge.sh", "commit": "c4a1099df1b306d8d2d0c2dd2762187f0e46f759"},
+  "kind": "one-shot",
+  "exits": [0, 1],
+  "initial": ["no-projects", "bare", "fold-new", "fold-onto", "empty-files", "context-new", "context-onto", "context-project-only", "two-projects"],
+  "states": {
+    "no-projects": "the state dir has no projects/ directory and no root knowledge file",
+    "bare": "projects/test holds only PROJECT.md; no knowledge file anywhere",
+    "fold-new": "projects/alpha holds PROJECT.md, INVARIANTS.md, spec-checklist.md, and LESSONS.md with entries; no root knowledge file",
+    "fold-onto": "fold-new, and the root INVARIANTS.md, spec-checklist.md, and LESSONS.md exist",
+    "empty-files": "projects/alpha holds PROJECT.md and four knowledge files with no content: INVARIANTS.md of headings and a comment, spec-checklist.md of table rules, LESSONS.md of zero bytes, CONTEXT.md of a heading and a comment",
+    "context-new": "projects/alpha holds only a CONTEXT.md with the repo sections in three heading cases, project sections, a project section and a repo section of only a comment, and a heading that merely starts with a repo section's name; no PROJECT.md, no root CONTEXT.md",
+    "context-onto": "context-new, with an alpha PROJECT.md and a root CONTEXT.md already there",
+    "context-project-only": "projects/alpha holds only a CONTEXT.md with one project section; no root CONTEXT.md",
+    "two-projects": "projects/beta and projects/alpha each hold a LESSONS.md, and projects/NOTES.txt is a file; no root LESSONS.md",
+    "folded-new": "fold-new after a fold: the root files hold the entries under the alpha marker; the alpha knowledge files are gone",
+    "folded-onto": "fold-onto after a fold: the entries appended under the alpha marker; the alpha knowledge files are gone",
+    "folded-empty": "empty-files after a fold: the four knowledge files are gone; no root file exists",
+    "folded-context-new": "context-new after a fold: root CONTEXT.md created with the repo sections, PROJECT.md created with the project sections, CONTEXT.md gone",
+    "folded-context-onto": "context-onto after a fold: both files appended, alpha CONTEXT.md gone",
+    "folded-context-project-only": "context-project-only after a fold: PROJECT.md created, no root CONTEXT.md, alpha CONTEXT.md gone",
+    "folded-two": "two-projects after a fold: root LESSONS.md holds alpha then beta under their markers, both LESSONS.md files gone, NOTES.txt unchanged"
+  },
+  "inputs": {
+    "run": "<state dir>",
+    "no-argument": "no arguments",
+    "empty-argument": "one empty-string argument"
+  },
+  "transitions": [
+    {"id": "no-projects-run", "from": "no-projects", "input": "run", "to": "=", "exit": 1, "stdout": [], "stderr": ["^no projects/ under \\S+$"]},
+    {"id": "bare-run", "from": "bare", "input": "run", "to": "=", "exit": 0, "stdout": ["^nothing to fold$"], "stderr": []},
+    {"id": "fold-new-run", "from": "fold-new", "input": "run", "to": "folded-new", "exit": 0, "stdout": ["^changed: INVARIANTS\\.md$", "^changed: projects/alpha/INVARIANTS\\.md$", "^changed: spec-checklist\\.md$", "^changed: projects/alpha/spec-checklist\\.md$", "^changed: LESSONS\\.md$", "^changed: projects/alpha/LESSONS\\.md$", "^$", "^by hand:$", "^- move repo-wide lines from PROJECT\\.md Out of scope to CONTEXT\\.md Out of scope$", "^- add a `Paths:` line to each INVARIANTS\\.md, spec-checklist\\.md, and LESSONS\\.md entry tied to some code$", "^- add a `Retire when:` line to each LESSONS\\.md entry$", "^- merge duplicate headings and intros left at each `<!-- from project \\.\\.\\. -->` marker$"], "stderr": []},
+    {"id": "fold-onto-run", "from": "fold-onto", "input": "run", "to": "folded-onto", "exit": 0, "stdout": ["^changed: INVARIANTS\\.md$", "^changed: projects/alpha/INVARIANTS\\.md$", "^changed: spec-checklist\\.md$", "^changed: projects/alpha/spec-checklist\\.md$", "^changed: LESSONS\\.md$", "^changed: projects/alpha/LESSONS\\.md$", "^$", "^by hand:$", "^- move repo-wide lines from PROJECT\\.md Out of scope to CONTEXT\\.md Out of scope$", "^- add a `Paths:` line to each INVARIANTS\\.md, spec-checklist\\.md, and LESSONS\\.md entry tied to some code$", "^- add a `Retire when:` line to each LESSONS\\.md entry$", "^- merge duplicate headings and intros left at each `<!-- from project \\.\\.\\. -->` marker$"], "stderr": []},
+    {"id": "empty-files-run", "from": "empty-files", "input": "run", "to": "folded-empty", "exit": 0, "stdout": ["^changed: projects/alpha/INVARIANTS\\.md$", "^changed: projects/alpha/spec-checklist\\.md$", "^changed: projects/alpha/LESSONS\\.md$", "^changed: projects/alpha/CONTEXT\\.md$", "^$", "^by hand:$", "^- move repo-wide lines from PROJECT\\.md Out of scope to CONTEXT\\.md Out of scope$", "^- add a `Paths:` line to each INVARIANTS\\.md, spec-checklist\\.md, and LESSONS\\.md entry tied to some code$", "^- add a `Retire when:` line to each LESSONS\\.md entry$", "^- merge duplicate headings and intros left at each `<!-- from project \\.\\.\\. -->` marker$"], "stderr": []},
+    {"id": "context-new-run", "from": "context-new", "input": "run", "to": "folded-context-new", "exit": 0, "stdout": ["^changed: CONTEXT\\.md$", "^changed: projects/alpha/PROJECT\\.md$", "^changed: projects/alpha/CONTEXT\\.md$", "^$", "^by hand:$", "^- move repo-wide lines from PROJECT\\.md Out of scope to CONTEXT\\.md Out of scope$", "^- add a `Paths:` line to each INVARIANTS\\.md, spec-checklist\\.md, and LESSONS\\.md entry tied to some code$", "^- add a `Retire when:` line to each LESSONS\\.md entry$", "^- merge duplicate headings and intros left at each `<!-- from project \\.\\.\\. -->` marker$"], "stderr": []},
+    {"id": "context-onto-run", "from": "context-onto", "input": "run", "to": "folded-context-onto", "exit": 0, "stdout": ["^changed: CONTEXT\\.md$", "^changed: projects/alpha/PROJECT\\.md$", "^changed: projects/alpha/CONTEXT\\.md$", "^$", "^by hand:$", "^- move repo-wide lines from PROJECT\\.md Out of scope to CONTEXT\\.md Out of scope$", "^- add a `Paths:` line to each INVARIANTS\\.md, spec-checklist\\.md, and LESSONS\\.md entry tied to some code$", "^- add a `Retire when:` line to each LESSONS\\.md entry$", "^- merge duplicate headings and intros left at each `<!-- from project \\.\\.\\. -->` marker$"], "stderr": []},
+    {"id": "context-project-only-run", "from": "context-project-only", "input": "run", "to": "folded-context-project-only", "exit": 0, "stdout": ["^changed: projects/alpha/PROJECT\\.md$", "^changed: projects/alpha/CONTEXT\\.md$", "^$", "^by hand:$", "^- move repo-wide lines from PROJECT\\.md Out of scope to CONTEXT\\.md Out of scope$", "^- add a `Paths:` line to each INVARIANTS\\.md, spec-checklist\\.md, and LESSONS\\.md entry tied to some code$", "^- add a `Retire when:` line to each LESSONS\\.md entry$", "^- merge duplicate headings and intros left at each `<!-- from project \\.\\.\\. -->` marker$"], "stderr": []},
+    {"id": "two-projects-run", "from": "two-projects", "input": "run", "to": "folded-two", "exit": 0, "stdout": ["^changed: LESSONS\\.md$", "^changed: projects/alpha/LESSONS\\.md$", "^changed: projects/beta/LESSONS\\.md$", "^$", "^by hand:$", "^- move repo-wide lines from PROJECT\\.md Out of scope to CONTEXT\\.md Out of scope$", "^- add a `Paths:` line to each INVARIANTS\\.md, spec-checklist\\.md, and LESSONS\\.md entry tied to some code$", "^- add a `Retire when:` line to each LESSONS\\.md entry$", "^- merge duplicate headings and intros left at each `<!-- from project \\.\\.\\. -->` marker$"], "stderr": []},
+    {"id": "folded-new-run", "from": "folded-new", "input": "run", "to": "=", "exit": 0, "stdout": ["^nothing to fold$"], "stderr": []},
+    {"id": "folded-onto-run", "from": "folded-onto", "input": "run", "to": "=", "exit": 0, "stdout": ["^nothing to fold$"], "stderr": []},
+    {"id": "folded-empty-run", "from": "folded-empty", "input": "run", "to": "=", "exit": 0, "stdout": ["^nothing to fold$"], "stderr": []},
+    {"id": "folded-context-new-run", "from": "folded-context-new", "input": "run", "to": "=", "exit": 0, "stdout": ["^nothing to fold$"], "stderr": []},
+    {"id": "folded-context-onto-run", "from": "folded-context-onto", "input": "run", "to": "=", "exit": 0, "stdout": ["^nothing to fold$"], "stderr": []},
+    {"id": "folded-context-project-only-run", "from": "folded-context-project-only", "input": "run", "to": "=", "exit": 0, "stdout": ["^nothing to fold$"], "stderr": []},
+    {"id": "folded-two-run", "from": "folded-two", "input": "run", "to": "=", "exit": 0, "stdout": ["^nothing to fold$"], "stderr": []},
+    {"id": "no-argument", "from": "*", "input": "no-argument", "to": "=", "exit": 1, "stdout": [], "stderr": ["usage: {script} <FACTORY_DIR>$"]},
+    {"id": "empty-argument", "from": "*", "input": "empty-argument", "to": "=", "exit": 1, "stdout": [], "stderr": ["usage: {script} <FACTORY_DIR>$"]}
+  ]
+}

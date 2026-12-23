@@ -141,12 +141,20 @@ class DriveEndCase(ScratchCase):
             return f.read().splitlines()
 
 
-def load_module_at(path):
+def load_module_at(case, path):
+    modules, search_path = dict(sys.modules), list(sys.path)
+    case.addCleanup(restore_imports, modules, search_path)
     sys.modules.pop("plugin", None)  # else the copy reuses another dir's resolver
     spec = importlib.util.spec_from_file_location("drive_end_copy", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def restore_imports(modules, search_path):
+    sys.modules.clear()
+    sys.modules.update(modules)
+    sys.path[:] = search_path
 
 
 class ClassifyTest(DriveEndCase):
@@ -266,7 +274,7 @@ class EndTest(DriveEndCase):
 
 class LockReaderTest(DriveEndCase):
     def test_summarizing_several_logs_with_one_reader_reads_the_lock_once(self):
-        copy = load_module_at(self.plugin_copy(""))
+        copy = load_module_at(self, self.plugin_copy(""))
         reader = copy.LockReader()
         logs = [self.log([PASS_YES], age=500) for _ in range(3)]
         for log in logs:
@@ -277,7 +285,7 @@ class LockReaderTest(DriveEndCase):
         self.assertEqual(len(self.calls_of_lock()), 3)
 
     def test_a_failed_read_is_raised_again_for_every_log_and_never_read_as_no_locks(self):
-        copy = load_module_at(self.plugin_copy("exit 1"))
+        copy = load_module_at(self, self.plugin_copy("exit 1"))
         reader = copy.LockReader()
         for log in [self.log([PASS_YES], age=500) for _ in range(2)]:
             with self.assertRaises(copy.DriveEndError):

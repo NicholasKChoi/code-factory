@@ -75,6 +75,10 @@ BAD_MODELS = [
     ("unknown key", put([], "extra", 1), "extra: unknown key"),
     ("unknown origin key", put(["origin"], "extra", 1), "origin.extra: unknown key"),
     ("unknown transition key", put(["transitions", 0], "extra", 1), "transitions[0].extra: unknown key"),
+    ("impls not a list", put(["transitions", 0], "impls", "py"), "transitions[0].impls: must be a list"),
+    ("impls empty", put(["transitions", 0], "impls", []), "transitions[0].impls: must name at least one impl"),
+    ("impls unknown name", put(["transitions", 0], "impls", ["bash"]), "transitions[0].impls: 'bash' is not one of"),
+    ("impls repeated name", put(["transitions", 0], "impls", ["py", "py"]), "transitions[0].impls: names an impl twice"),
     ("missing key", drop([], "kind"), "kind: missing required key"),
     ("missing transition key", drop(["transitions", 1], "exit"), "transitions[1].exit: missing required key"),
     ("wrong type", put([], "exits", "0"), "exits: must be a list"),
@@ -125,6 +129,12 @@ class LoadModelTest(TempCase):
         model = load_model(self.write_model(BASE))
         self.assertEqual((model.script, model.initial), ("demo", ("idle",)))
         self.assertEqual([t.id for t in model.transitions], ["start-idle", "stop-any", "bad-any"])
+
+    def test_impls_default_to_both_and_a_listed_value_is_kept(self):
+        data = copy.deepcopy(BASE)
+        data["transitions"][0]["impls"] = ["py"]
+        model = load_model(self.write_model(data))
+        self.assertEqual([t.impls for t in model.transitions], [("py",), ("sh", "py"), ("sh", "py")])
 
     def test_a_state_reached_only_by_a_star_edge_is_accepted(self):
         data = copy.deepcopy(BASE)
@@ -366,6 +376,50 @@ class GeneratedTestsTest(TempCase):
         self.assertEqual(len(generated_names(toy_class(SCRIPTS_DIR=d))), TOY_TRANSITIONS)
         shutil.copy(os.path.join(MODELS, "toy.py"), d)
         self.assertEqual(len(generated_names(toy_class(SCRIPTS_DIR=d))), 2 * TOY_TRANSITIONS)
+
+    def test_impls_limit_the_generated_tests_of_their_transition_only(self):
+        rows = [("py only", ["py"], {"test_py_clear_off"}), ("sh only", ["sh"], {"test_sh_clear_off"}),
+                ("both", ["sh", "py"], {"test_py_clear_off", "test_sh_clear_off"})]
+        for name, impls, expected in rows:
+            with self.subTest(name):
+                cls = toy_class(MODELS_DIR=self.edited_models(lambda t: t["clear-off"].update(impls=impls)))
+                names = generated_names(cls)
+                self.assertEqual(len(names), 2 * TOY_TRANSITIONS - 2 + len(expected))
+                self.assertEqual({n for n in names if n.endswith("clear_off")}, expected)
+                result = run_suite(cls)
+                self.assertTrue(result.wasSuccessful(), report(result))
+
+    def test_the_path_hook_runs_the_file_its_builder_wrote_for_both_impls(self):
+        asked, log = [], os.path.join(self.tmp(), "ran")
+        marks = {"sh": ("#!/usr/bin/env bash\n", 'echo "$0" >> %s\n'),
+                 "py": ("#!/usr/bin/env python3\n", 'open(%r, "a").write(__import__("sys").argv[0] + "\\n")\n')}
+
+        def builder(name):
+            def build(self):
+                getattr(ToyMethods, name)(self)
+                alt = os.path.join(self.s.root, "alt")
+                os.makedirs(alt, exist_ok=True)
+                for ext, (shebang, mark) in marks.items():
+                    with open(os.path.join(MODELS, "toy." + ext)) as f:
+                        body = f.read().replace(shebang, "", 1)
+                    with open(os.path.join(alt, "toy-copy." + ext), "w") as f:
+                        f.write(shebang + mark % log + body)
+            return build
+
+        def run_path(self, impl, path):
+            asked.append((impl, os.path.basename(path)))
+            alt = os.path.join(self.s.root, "alt", "toy-copy." + impl)
+            return alt if os.path.exists(alt) else path
+
+        result = run_suite(toy_class(state_off=builder("state_off"), state_on=builder("state_on"),
+                                     run_path=run_path))
+        self.assertTrue(result.wasSuccessful(), report(result))
+        self.assertEqual(set(asked), {("sh", "toy.sh"), ("py", "toy.py")})
+        ran = set()
+        if os.path.exists(log):
+            with open(log) as f:
+                ran = {os.path.basename(line.strip()) for line in f}
+        self.assertEqual(ran, {"toy-copy.sh", "toy-copy.py"})
 
     def test_the_py_name_follows_renames_of_the_plugin_module(self):
         d = self.tmp()

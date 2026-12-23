@@ -9,11 +9,11 @@ Set up the factory for the git repo you are in. Run from the repo's main checkou
 
 ## 1. Locate and create state
 
-When the command has an argument, `FACTORY_DIR` is that argument and `locate.sh` is not called.
+When the command has an argument, `FACTORY_DIR` is that argument and `locate.py` is not called.
 Otherwise call it on its own, and `FACTORY_DIR` is the path it prints:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/locate.sh"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/locate.py"
 ```
 
 Then call, with that path written in:
@@ -32,7 +32,7 @@ If `init-state.sh` printed `worktree:`, or `REPO.md` exists and
 older version: run `/code-factory:upgrade` instead of re-deriving anything, then go on here only if
 the user wants REPO.md re-derived.
 
-If `locate.sh` returned a legacy `<repo-parent>/<repo-name>-factory` dir, offer to move it in, with the
+If `locate.py` returned a legacy `<repo-parent>/<repo-name>-factory` dir, offer to move it in, with the
 user running it themselves (it writes outside the sandbox): `! git worktree move <legacy-dir>
 <repo>/.claude/code-factory`, then run `/code-factory:upgrade`.
 
@@ -178,9 +178,9 @@ The owner installs the allow rules; init asks two things, then prints the comman
 2. **Rule groups**, each a flag:
    - base, always: the scripts `allow.py`'s base group grants (`allow.py --print` lists them: a `python3` rule
      for each script, and a `bash` rule while its `.sh` exists) and the state dir's files.
-   - `--with-run`: `run.sh` and `serve.sh start`, which run any command string. It removes most
+   - `--with-run`: `run-command.py` and `serve.py start`, which run any command string. It removes most
      prompts (toolchain and dev-server calls) but is broad; ask, never recommend it unasked.
-   - `--with-prs`: `pr.sh`, which the tech-lead gate needs to open draft PRs and set their bodies, `push.py`,
+   - `--with-prs`: `pr.py`, which the tech-lead gate needs to open draft PRs and set their bodies, `push.py`,
      which pushes branches (it passes any argument to `git push`, force-push included), and `rebase.sh`,
      which rebases and force-pushes the open PRs of a stack and a standalone or milestone PR that
      fell behind the base. Recommend it.

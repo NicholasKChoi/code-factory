@@ -108,14 +108,14 @@ PR as aborted with the conflict class and the files.
 ## Bookkeeping
 
 1. **Base branch**: if a rung merged or a branch was re-pointed, fix with
-   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/pr.sh base <host>/<repo> <n> <parent>` (host and repo from
+   `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pr.py base <host>/<repo> <n> <parent>` (host and repo from
    `REPO.md`). It reads the PR's base, sends no update when it already equals `<parent>`, and sends
    the branch name as a string; on a `failed:` line or a non-zero exit, record it in the report and go on.
 2. **Stack footer**: recompute it from the current topology for every PR in the stack. The marker text
    in `<!-- <stackMarker> -->` is `stackMarker` from `$PROJECT_DIR/PROJECT.md`; read that one field for
    this step (common.md skips the rest of PROJECT.md for rebase, and REPO.md has no such field). Write
    only the footer block to a file, starting with `<!-- <stackMarker> -->`, and never a full body. Apply
-   it with `bash ${CLAUDE_PLUGIN_ROOT}/scripts/pr.sh footer <host>/<repo> <n> <stackMarker> <file>`. The
+   it with `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pr.py footer <host>/<repo> <n> <stackMarker> <file>`. The
    script reads the PR body, keeps everything above the marker, replaces from the marker to the end
    (appends the block if the marker is missing), and sends no update when the read fails; on a
    `failed:` line or a non-zero exit, record it in the report and go on. Bare `#<n>` entries only.
@@ -136,7 +136,7 @@ reason: <one line>
 ```
 
 - `DONE`: every branch you were asked to rebase is pushed (or, for bookkeeping, the bookkeeping ran;
-  a failed `pr.sh` call goes in the table, not the verdict).
+  a failed `pr.py` call goes in the table, not the verdict).
 - `ABORTED`: a semantic or uncertain conflict at `at:`; nothing pushed for it or above it.
 - `FAILED`: anything else that stopped you at `at:` (a refusal, a cause you cannot explain, a
   failed fetch or push).

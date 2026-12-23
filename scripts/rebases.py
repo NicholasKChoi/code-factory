@@ -2,7 +2,7 @@
 """Runs manage.md Rebases as a step machine: finds the children, the retarget, the base-behind
 checkout, own-commit checks and form choice, the `rebase.sh --caller` call and its head record, the
 route of its `action:` line, the rebase agent's verdict, the `(rebase)` rework, the `behind:` log
-line, and the babysitting step (`babysit-start.sh`). The manager launches the rebase agent and makes
+line, and the babysitting step (`babysit-start.py`). The manager launches the rebase agent and makes
 the babysitting start each call names; everything else runs here. Stdlib only.
 
 Usage:
@@ -28,7 +28,7 @@ prints a `then:` line. <key> is printed in that line.
 
 start, per caller. update-push, fixed, direct, reconcile with old `none`: no rebase.sh call; the
 rebase agent for the whole stack. automerge and reconcile first retarget the lowest child
-(`pr.sh base <repo> <lowest child PR> <baseBranch>`; a failure logs an `issue:` and the run goes on).
+(`pr.py base <repo> <lowest child PR> <baseBranch>`; a failure logs an `issue:` and the run goes on).
 behind: the row's pre-call record, `checkout.sh task`, and the own-commit check (batch.py); a
 non-zero exit or a failed check is an `issue:` and a needs-you line, and no rebase.sh call. Then
 `git rev-list --merges origin/<baseBranch>..<branch>` in the task checkout: a merge commit is the
@@ -61,7 +61,7 @@ outcome is known; <result> is pushed, aborted, deferred, or failed.
 
 Babysitting step: update-push (the --pushed branches, then the children rebased), fixed (the branch,
 then the children rebased), direct and reconcile (the children rebased, as caller direct, only when
-at least one was): `babysit-start.sh <P> <caller> [--in-flight <pr>]... <branch>=<sha>...`, each sha
+at least one was): `babysit-start.py <P> <caller> [--in-flight <pr>]... <branch>=<sha>...`, each sha
 the last tip recorded. The children rebased are those with a recorded new tip, bottom-up, up to the
 first without one. Exit 0 `start #<pr> ...` is `babysit <pr>`; `skip:` is done; any other exit is an
 `issue:` and a needs-you line naming the walk list. automerge with --walk: `babysit` at the lowest
@@ -628,9 +628,9 @@ def babysit_step(r):
         r.log("rebase babysitting: %s" % out.strip())
         return r.done()
     text = "; ".join(lines_of(out + err)) or "exit %d" % code
-    r.issue("babysit-start.sh exit %d: %s" % (code, text))
+    r.issue("babysit-start.py exit %d: %s" % (code, text))
     prs = " ".join("#%s" % (r.pr_of(b) or b) for b in walk)
-    r.needs_you("babysitting not started for %s: babysit-start.sh exit %d: %s" % (prs, code, text))
+    r.needs_you("babysitting not started for %s: babysit-start.py exit %d: %s" % (prs, code, text))
     return r.done()
 
 

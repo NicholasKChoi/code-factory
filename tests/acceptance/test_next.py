@@ -591,6 +591,14 @@ class MergePickTest(ScratchCase):
             ("only another PR's decline", self.declined("checks-failed x", pr="2320"), "in_review", None),
             ("checks-failed at a new head", self.declined("checks-failed x head " + A), "in_review",
              {"232": {"headSha": B}}),
+            ("checks-failed at the same head", self.declined("checks-failed x head " + A), "in_review",
+             {"232": {"headSha": A}}),
+            ("checks-failed at the same head, carried abbreviated", self.declined("checks-failed x head " + A[:7]),
+             "in_review", {"232": {"headSha": A}}),
+            ("checks-failed with no carried head", self.declined("checks-failed x"), "in_review",
+             {"232": {"headSha": B}}),
+            ("checks-failed with no recorded head", self.declined("checks-failed x head " + A), "in_review",
+             {"13": {}}),
         ]
         for (name, line, status, heads), milestone in itertools.product(rows, ("none", "M1")):
             with self.subTest(name, milestone=milestone):
@@ -618,19 +626,13 @@ class MergePickTest(ScratchCase):
             ("final, headSha not hex", self.declined("risk head " + A), {}, {"232": {"headSha": "zzzzzzzz"}}),
             ("final, headSha upper-case", self.declined("risk head " + A), {}, {"232": {"headSha": B.upper()}}),
             ("final, headSha too short", self.declined("risk head " + A), {}, {"232": {"headSha": "bbbbbb"}}),
-            ("checks-failed at the same head", self.declined("checks-failed x head " + A), {},
-             {"232": {"headSha": A}}),
-            ("checks-failed at the same head, carried abbreviated", self.declined("checks-failed x head " + A[:7]),
-             {}, {"232": {"headSha": A}}),
-            ("checks-failed with no carried head", self.declined("checks-failed x"), {}, {"232": {"headSha": B}}),
-            ("checks-failed with no recorded head", self.declined("checks-failed x head " + A), {}, {"13": {}}),
             ("no-head", self.declined("no-head x head " + A), {}, {"232": {"headSha": B}}),
             ("unreadable class", self.declined("flaky x head " + A), {}, {"232": {"headSha": B}}),
-            ("another PR's decline", [self.declined("checks-failed x"), self.declined("checks-pending x", pr="2320")],
+            ("another PR's decline", [self.declined("risk x"), self.declined("checks-pending x", pr="2320")],
              {}, None),
             ("resolved merged", [self.declined("checks-pending x"), "resolved: PR #232 ENG-001 (merged)"], {}, None),
             ("resolved closed", [self.declined("stack x"), "resolved: PR #232 ENG-001 (closed)"], {}, None),
-            ("later non-firing class", [self.declined("checks-pending x"), self.declined("checks-failed y")],
+            ("later non-firing class", [self.declined("checks-pending x"), self.declined("risk y")],
              {}, None),
         ]
         for (name, line, cells, heads), milestone in itertools.product(rows, ("none", "M1")):
@@ -783,13 +785,14 @@ class MergePickTest(ScratchCase):
         self.s.add_row(id="ENG-002", title="t", milestone="none", status="awaiting_merge", pr="228")
         self.s.add_row(id="ENG-003", title="t", milestone="none", status="in_review", pr="227")
         self.log(self.declined("checks-pending x", pr="224"), self.declined("merge-failed y", pr="228"),
-                 self.declined("checks-failed z", pr="227"))
+                 self.declined("risk z", pr="227"))
         got = self.pick()
         self.assert_merge(got, "224", "228")
         self.assertNotRegex(got["why"], r"#227\b")
 
-    def test_convergence_a_final_or_checks_failed_retry_at_a_new_head_logs_once_and_stops_firing(self):
-        for cls in ("risk", "checks-failed"):
+    def test_convergence_a_retry_at_a_new_head_logs_once_and_only_a_final_class_stops_firing(self):
+        # checks-failed keeps firing at the same head (a rerun can turn it green), still logged once
+        for cls, after in (("risk", "continue"), ("checks-failed", "merge")):
             with self.subTest(cls):
                 self.fresh()
                 later = os.path.join(self.s.project, "reports", "run-20261128-100000.md")
@@ -802,7 +805,7 @@ class MergePickTest(ScratchCase):
                 self.assertEqual(done.stdout.splitlines(), [self.declined(cls + " x head " + B)])
                 self.log(done.stdout.strip(), name="run-20261128-100000.md")
                 got = self.pick()
-                self.assertEqual(got["pick"], "continue", got)
+                self.assertEqual(got["pick"], after, got)
                 again = self.s.run("scripts/merge.py", "decline", self.s.project, "232", cls, "x", B)
                 self.assertEqual((again.returncode, again.stdout), (0, ""), again.stderr)
 
@@ -811,7 +814,8 @@ class MergePickTest(ScratchCase):
         rows = []
         for cls in ("risk", "gate", "stale-body", "checks-failed"):
             rows.append((cls + " carrying a head", [self.declined(cls + " x head " + A)], cls, True, "merge"))
-            rows.append((cls + " carrying none", [self.declined(cls + " x")], cls, True, "continue"))
+            rows.append((cls + " carrying none", [self.declined(cls + " x")], cls, True,
+                         "merge" if cls == "checks-failed" else "continue"))
         for cls in ("stack", "checks-pending", "merge-failed"):
             rows.append((cls + " carrying a head", [self.declined(cls + " x head " + A)], cls, False, "merge"))
             rows.append((cls + " carrying none", [self.declined(cls + " x")], cls, False, "merge"))
@@ -863,7 +867,7 @@ class MergePickTest(ScratchCase):
         got = self.pick()
         self.assert_merge(got, "231")
         self.assertNotRegex(got["why"], r"#232\b", "the child of an open parent is not named")
-        self.log(self.declined("checks-failed x", pr="231"))
+        self.log(self.declined("risk x", pr="231"))
         got = self.pick()
         self.assertEqual(got["pick"], "continue", got)
         self.set_status("ENG-001", "integrated")

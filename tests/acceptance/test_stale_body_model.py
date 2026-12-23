@@ -138,6 +138,7 @@ class StaleBodyModel(ModelCase, StaleBodyCase):
     def input_usage_check_short(self): return ["check", REPO, self.s.project], {}
     def input_usage_check_long(self): return self.call("check", *["57"] * 96)
     def input_usage_check_pr(self): return self.call("check", "57", "x")
+    def input_usage_check_repo(self): return ["check", "repo", self.s.project, self.log], {}
     def input_usage_sweep_args(self): return ["sweep", self.s.project], {}
     def input_usage_resolve_reason(self): return self.call("resolve", "57", "maybe")
     def input_usage_resolve_pr(self): return self.call("resolve", "0", "rewritten")

@@ -13,7 +13,7 @@ import unittest
 from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase
 
 MIGRATION = "020-python-allow-rules.py"
-COPIED = ("plugin.py", "allow.py", "code-repo.py", "locate.sh")
+COPIED = ("plugin.py", "allow.py", "code-repo.py", "locate.py")
 FOREIGN = "Bash(bash /other/plugin/scripts/lock.sh *)"
 NETWORK = ("api.anthropic.com", "api.github.com")
 IS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
@@ -40,7 +40,7 @@ def write_json(path, data):
 
 
 class World:
-    """A plugin copy (the migration, plugin.py, the real allow.py, code-repo and locate), a code repo,
+    """A plugin copy (the migration, plugin.py, the real allow.py, code-repo.py and locate.py), a code repo,
     a state dir whose code-factory.repo names it, and a temp HOME. `real` runs the plugin tree itself."""
 
     def __init__(self, case, plugin_name="plugin", code_name="code", real=False):

@@ -1,10 +1,15 @@
 import os
+import signal
 import socket
 import subprocess
 import sys
+import time
 import unittest
 
 from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase
+
+sys.path.insert(0, os.path.join(PLUGIN_ROOT, "scripts"))
+import plugin  # noqa: E402
 
 
 def free_port():
@@ -32,7 +37,7 @@ class ServeCase(ScratchCase):
             else:
                 merged[key] = value
         return subprocess.run(
-            ["bash", os.path.join(PLUGIN_ROOT, "scripts/serve.sh"), *args],
+            [sys.executable, os.path.join(PLUGIN_ROOT, "scripts/serve.py"), *args],
             cwd=self.s.code, env=merged, capture_output=True, text=True, timeout=TIMEOUT,
         )
 
@@ -102,6 +107,87 @@ class ServeStateDirTest(ServeCase):
         with socket.socket() as sock:
             self.assertNotEqual(sock.connect_ex(("127.0.0.1", self.port)), 0)
         self.assertEqual(os.listdir(self.s.env["TMPDIR"]), [])
+
+
+def alive(pid):
+    try:
+        os.killpg(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def gone(pid, wait=10):
+    deadline = time.monotonic() + wait
+    while time.monotonic() < deadline:
+        if not alive(pid):
+            return True
+        time.sleep(0.05)
+    return not alive(pid)
+
+
+class ServeProcessTest(ServeCase):
+    def state_file(self, suffix):
+        return os.path.join(self.s.env["XDG_STATE_HOME"], "code-factory", "serve", f"{self.port}.{suffix}")
+
+    def kill_group(self, pid):
+        try:
+            os.killpg(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+    def test_script_cmd_resolves_to_the_py_and_the_sh_is_gone(self):
+        self.assertEqual(plugin.script_cmd("serve")[1], os.path.join(PLUGIN_ROOT, "scripts", "serve.py"))
+        self.assertFalse(os.path.exists(os.path.join(PLUGIN_ROOT, "scripts", "serve.sh")))
+
+    def test_stop_kills_the_whole_group_not_only_the_leader(self):
+        marker = os.path.join(self.s.root, "child.pid")
+        command = (f"sleep 300 & echo $! > {marker}; "
+                   f"exec {sys.executable} -m http.server {self.port} --bind 127.0.0.1")
+        self.ports.append(self.port)
+        started = self.serve("start", self.s.code, str(self.port), command, "30")
+        self.assertEqual(started.returncode, 0, started.stderr)
+        with open(self.state_file("pid")) as f:
+            leader = int(f.read())
+        with open(marker) as f:
+            child = int(f.read())
+        self.addCleanup(self.kill_group, leader)
+        self.assertEqual(os.getpgid(child), leader)
+        stopped = self.serve("stop", str(self.port))
+        self.assertEqual(stopped.returncode, 0, stopped.stderr)
+        self.assertTrue(gone(leader), "the group outlived stop")
+
+    def test_command_that_exits_at_once_fails_within_the_wait(self):
+        began = time.monotonic()
+        done = self.serve("start", self.s.code, str(self.port), "exit 3", "30")
+        self.assertEqual(done.returncode, 1)
+        self.assertLess(time.monotonic() - began, 10)
+        self.assertIn("exited before listening", done.stderr)
+        self.assertFalse(os.path.exists(self.state_file("pid")))
+
+    def test_log_tail_counts_only_newlines_as_line_breaks(self):
+        command = ('for i in $(seq 1 30); do echo "line $i"; done; '
+                   'printf "step\\r%.0s" $(seq 1 25); echo; exit 3')
+        done = self.serve("start", self.s.code, str(self.port), command, "30")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("line 12\n", done.stderr)
+        self.assertNotIn("line 11\n", done.stderr)
+
+    def test_captured_pipes_close_while_the_server_keeps_running(self):
+        self.ports.append(self.port)
+        command = f"{sys.executable} -m http.server {self.port} --bind 127.0.0.1"
+        proc = subprocess.Popen(
+            [sys.executable, os.path.join(PLUGIN_ROOT, "scripts/serve.py"), "start", self.s.code,
+             str(self.port), command, "30"],
+            cwd=self.s.code, env=self.s.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            _, err = proc.communicate(timeout=20)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+            self.fail("start kept the caller's pipes open after the script exited")
+        self.assertEqual(proc.returncode, 0, err)
+        self.assertEqual(self.serve("status", str(self.port)).stdout.strip(), "running")
 
 
 if __name__ == "__main__":

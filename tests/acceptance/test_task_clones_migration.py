@@ -209,7 +209,7 @@ class ConvertBranchWorktree(ConvertCase):
                          ["+refs/heads/*:refs/remotes/origin/*"])
         self.assertEqual(self.cfg(p, "user.name"), "Code Local")
         self.assertEqual(self.cfg(p, "user.email"), "local@example.invalid")
-        located = self.s.run("scripts/locate.sh", cwd=p)
+        located = self.s.run("scripts/locate.py", cwd=p)
         self.assertEqual(located.stdout.strip(), self.s.factory, located.stderr)
 
     def test_clone_config_has_no_user_identity_when_the_code_repo_has_none(self):
@@ -733,7 +733,7 @@ class Migration(ConvertCase):
                 self.assertIn(self.rule("checkout.sh"), allow)
                 self.assertIn(self.rule("graph.sh") if os.path.isfile(os.path.join(SCRIPTS_DIR, "graph.sh"))
                               else f"Bash(python3 {SCRIPTS_DIR}/graph.py *)", allow)
-                self.assertEqual(self.rule("run.sh") in allow, expect_run)
+                self.assertEqual(f"Bash(python3 {SCRIPTS_DIR}/run-command.py *)" in allow, expect_run)
                 self.assertIn("rule(s)", done.stdout)
 
     def test_unparsable_and_absent_settings_are_left_alone_and_nothing_is_printed(self):

@@ -7,7 +7,7 @@ Usage: agent-foreground-guard.py   (the hook JSON on stdin)
 Stdin: the hook payload; only tool_input.run_in_background is read. A launch is allowed only when it
   is the boolean false. true, absent, null, or any other value is denied, since an Agent call that
   leaves the flag unset can still start in the background.
-Applies to every subagent_type, unlike agent-cap-guard.sh: a background agent of any type outlives
+Applies to every subagent_type, unlike agent-cap-guard.py: a background agent of any type outlives
   the pass.
 Stdout: on a denied launch, one JSON line, a PreToolUse decision with permissionDecision deny whose
   reason tells the model to relaunch the same agent with run_in_background false, agents that may

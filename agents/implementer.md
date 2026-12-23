@@ -32,7 +32,7 @@ The ticket is pre-approved. Go from context to committed code in one pass.
    exact command. Prefer a command that runs without sudo; for a tool installed under the user's home
    (nvm, pyenv), sudo loses its PATH, so give `sudo env "PATH=$PATH" <cmd>`. Compare the installed
    runtime with the version the repo declares (`engines`, `.nvmrc`, `.tool-versions`, `go.mod`). On a
-   mismatch after `commands.shellSetup` (run.sh loads it), keep going and report it with the install command (`nvm install <version>`).
+   mismatch after `commands.shellSetup` (run-command.py loads it), keep going and report it with the install command (`nvm install <version>`).
 
 ## Checkout and branch
 
@@ -73,7 +73,7 @@ If a test can only pass by violating an invariant, the code is wrong.
 
 Check each test you add, and each table row, claimed case, or assertion you add or change in an added
 or pre-existing test; a pre-existing test's rows, cases, and assertions you leave untouched are not in
-it. `bash ${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.sh <task checkout> <base>` lists every test, row,
+it. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.py" <task checkout> <base>` lists every test, row,
 and assertion the checkout adds or changes (untracked test files included). Before building the table,
 read each `test` item's name and split it into the claims it makes (each condition, value, order, or
 state the name states); each claim is one more item on that list, with its own break. For each item, break the production code it covers (flip a condition, drop a call, return early),
@@ -86,10 +86,10 @@ states a choice, one break is the rejected alternative as a working implementati
 Tests). Run the breaks in the `mutate-<id>` scratch, never in the task checkout (common.md, Tests).
 
 The mutation rule and the Bug regression-at-base paragraph below apply to an acceptance spec file you
-added or edited, the same as to a unit test. Run one as a single `run.sh` command with
+added or edited, the same as to a unit test. Run one as a single `run-command.py` command with
 `commands.acceptanceSetup` first when set, then that spec file alone (`<setup> && <test>`), under
 `timeout`, using the harness's single-file invocation derived from `commands.acceptance` and the
-nearest existing spec; exports from one `run.sh` call do not reach the next. Never run the whole
+nearest existing spec; exports from one `run-command.py` call do not reach the next. Never run the whole
 `commands.acceptance` suite; that run is acceptance-test's. A spec never skips or branches on what the
 setup provides (common.md, Tests). When no single-file invocation can be derived, or the harness
 cannot be provisioned, that spec is a blocker: report it as `blocked` for that spec, never skip it
@@ -157,11 +157,11 @@ Commit to the task branch. Do not push, open PRs, or touch other branches.
   changed prose quoted; review files a `test` finding for a missing record or base prose that already
   gives the right behavior.
 - Mutation checks, under a `## Mutation checks` heading: quote the `at <sha> <hash>` line of the
-  `mutation-items.sh` run the table was built from, then a table with one row per item that run prints
+  `mutation-items.py` run the table was built from, then a table with one row per item that run prints
   for the task (checkout against the base), plus, for each `test` item, one claim row per claim its
   name makes. An item row's first cell is the item `file:line` alone; a claim row's first cell is
   `claim <file:line>`, then the claim's words, its own break, and the `file:line` of an assertion that
-  checks that claim. After writing the report and before handoff, run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.sh check
+  checks that claim. After writing the report and before handoff, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/mutation-items.py" check
   <task checkout> <base> <every implementer report of the ticket, the new one included>` at the final tip
   and fix every line it prints (a stale hash means a test file changed since: rebuild the table and
   re-run the breaks for every item whose line or text changed); never hand off with a problem standing.

@@ -17,7 +17,7 @@ files a handoff item for it (manage.md Mode: `drive`, Handoffs).
 ## 1. Check
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/locate.sh"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/locate.py"
 ```
 
 `FACTORY_DIR` is the path it prints. Then, each as its own call with the path written in:
@@ -55,14 +55,14 @@ What each missing rule costs, one entry per line:
 - `merge.py`: every auto-merge in a drive pass is denied, and so is the base merge that gives a checks-failed PR a new head.
 - `checks-evidence.py`: the auto-merge's checks-evidence call and babysit's drive-pass CI wait are denied.
 - `merge-message.py`: the auto-merge's preparation call is denied.
-- `next.py`, `fold-knowledge.sh`, `discovery.py`, or `question-bot.py start`: the drive pass's call to that script is denied.
+- `next.py`, `fold-knowledge.py`, `discovery.py`, or `question-bot.py start`: the drive pass's call to that script is denied.
 - `decided.py`: the research agent's call is denied and its board items carry no `Decided so far` lines.
 - `simplify-proof.py`: the batch gate's proof-check call is denied.
 - `gate.py`: every batch gate call is denied, so the pass stops each gate with an `issue:` line and opens no PR.
 - `batch.py`: the batch gate's `order` and `members` calls are denied, so the gate cannot decide membership and the pass stops that gate with an `issue:` line.
 - `batch-risk.py`: the batch gate's risk call is denied and the gate treats every member as `high` (manage.md Batch gate).
 - `push.py`: the push of a task branch is denied.
-- `pr.sh`: tech-lead cannot open a PR or set its body.
+- `pr.py`: tech-lead cannot open a PR or set its body.
 - `rebase.sh` or `rebases.py`: the manager's stack rebase and its rebase of a standalone or milestone PR behind the base are denied.
 - `stale-body.py`: every stale-body check is denied.
 - `pull-main.sh`: the reconcile's pull call is denied.
@@ -71,7 +71,7 @@ What each missing rule costs, one entry per line:
 - `verdict.py`: every gate agent's verdict check is denied in a drive pass.
 - `babysit.py`: every babysitting step is denied in a drive pass, so no PR is babysat and CI failures reach the owner through GitHub.
 - `open-pr.py`: every open-PR pass and Mode `merge` Auto-merge walk is denied in a drive pass, so no open PR is auto-merged there.
-- `babysit-start.sh`: the babysitting start after an update push or FIXED push that rebased PRs above it, and after a `direct` Rebases run, is denied, so nothing starts there.
+- `babysit-start.py`: the babysitting start after an update push or FIXED push that rebased PRs above it, and after a `direct` Rebases run, is denied, so nothing starts there.
 - `drive-cost.py`: an interactive retro's cost call stops for the owner's approval.
 - `run-pass.py`: an interactive call of the pass driver stops for the owner's approval.
 - `retro-gather.py`: the retro agent's `gather` call and the retro pipeline's `record` call each stop for the owner's approval.
