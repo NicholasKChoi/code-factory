@@ -73,3 +73,14 @@ none
 - Underspecified: "this PR's base tip" let a stacked port pin `origin.commit` to a dependency branch tip (`196bb49f`), which is not on `main` and leaves every fetched ref after the squash merge, failing `require_history` under `CI=true`; the design requires a commit on `main`, and no step re-pinned it.
 - Changed: Scope 1 and 5 and criterion 2 now pin `origin.commit` to the branch's merge-base with `origin/main` after rebasing onto `main` (ENG-275 is merged), and name the implementer's rework as the re-pin step; a later rebase needs no re-pin. Site lists refreshed against the new base: `scripts/merge.py` replaces the gone `merge.sh`, and the stale `ci-wait.sh` notes are dropped.
 - Branch work at `5fa384c` stands: the `.py`, the model's states and transitions, and the caller, test, and doc edits are unchanged (the `.sh` and its callees match between `196bb49f` and `origin/main`); the branch needs a rebase onto `origin/main` and a new `origin.commit`.
+
+## Rework 1 - 2026-12-22 (review)
+Source: reports/ENG-276-review-10.md; passed tips: none; bounced tip: a29cebbfa0d573c88b0eab25e40f84ee0bac4e61
+
+### Required fixes
+- [x] tests/acceptance/test_checks_evidence.py:335 - In a `mutate-276` scratch, run the breaks `repo` -> `"x/y/z"`, `pr` -> `pr + "0"`, `"30"` -> `"31"`, and `factory` -> `project` in the `script_cmd("ci-wait", ...)` call at `scripts/checks-evidence.py:108`. Confirm each fails `test_checks_evidence.py:341`. Add one row per claim, `| claim tests/acceptance/test_checks_evidence.py:335 <repo|pr|interval 30|factory> | <break> | test_checks_evidence.py:341 |`, to a new implementer report's Mutation checks, with a current `at` line.
+- [x] tests/acceptance/test_checks_evidence_model.py:163 - Add the claim row `| claim tests/acceptance/test_checks_evidence_model.py:163 the live checks-evidence.sh is gone | restore scripts/checks-evidence.sh | test_checks_evidence_model.py:164 |` after running that break in the mutation scratch.
+- [x] scripts/checks-evidence.py:90 - (text) Replace the docstring line with exactly:
+  """Whether a reports/run-*.md line holds `#<pr> babysit: GREEN at <head>` followed by a character
+  other than 0-9 and a-f, or by the end of the line."""
+  (indented four spaces as the current line is; keeps the run-*.md source, the GREEN text, and the limit on the follower)
