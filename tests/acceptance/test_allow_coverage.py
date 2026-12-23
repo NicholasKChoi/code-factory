@@ -151,9 +151,9 @@ class AllowCoverageTest(ScratchCase):
             "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/next.py\n"
             "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/next.py $P\n"
             "bash ${CLAUDE_PLUGIN_ROOT}/scripts/fold-knowledge.sh\n"
-            "bash ${CLAUDE_PLUGIN_ROOT}/scripts/discovery.sh due\n"
-            "bash ${CLAUDE_PLUGIN_ROOT}/scripts/discovery.sh record x\n"
-            "bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start x\n"
+            "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/discovery.py due\n"
+            "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/discovery.py record x\n"
+            'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.py" start x\n'
             'bash "${CLAUDE_PLUGIN_ROOT}/scripts/pull-main.sh" "$FACTORY_DIR" main')
         self.assertEqual(len(calls), 7)
         self.assertEqual(problems(calls, base, {}), [])
@@ -166,28 +166,28 @@ class AllowCoverageTest(ScratchCase):
 
     def test_a_nested_script_is_checked_against_the_rules(self):
         lint = collect_calls('python3 ${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py --spec '
-                             '"$(bash ${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.sh "$P")" t')
+                             '"$(python3 ${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.py "$P")" t')
         self.assertEqual(len(lint), 2)
         covering = {"ticket-lint.py": [Rule("python3", None, True)]}
         self.assertEqual(len(problems(lint, covering, {})), 1)
-        self.assertIn("code-repo.sh", problems(lint, covering, {})[0])
+        self.assertIn("code-repo.py", problems(lint, covering, {})[0])
         self.assertEqual(problems(lint, self.rules(), {}), [])
 
     def test_code_repo_rule_is_in_the_base_group_and_written_to_settings(self):
         out = self.s.run("scripts/allow.py", self.s.code, check=True).stdout
         with open(os.path.join(self.s.code, ".claude", "settings.local.json")) as f:
             allow = json.load(f)["permissions"]["allow"]
-        rule = f"Bash(bash {os.path.join(PLUGIN_ROOT, 'scripts')}/code-repo.sh *)"
+        rule = f"Bash(python3 {os.path.join(PLUGIN_ROOT, 'scripts')}/code-repo.py *)"
         self.assertIn("  " + rule + "\n", out)
         self.assertIn(rule, allow)
 
     def test_question_bot_is_allowed_for_start_only(self):
         rules = self.rules()
-        start = collect_calls("bash ${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.sh start x")
+        start = collect_calls('python3 "${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.py" start x')
         self.assertEqual(problems(start, rules, {}), [])
         for sub in ("stop", "status", "forget", "install-service", "uninstall-service", "run"):
             with self.subTest(sub):
-                call = collect_calls(f"bash ${{CLAUDE_PLUGIN_ROOT}}/scripts/question-bot.sh {sub} x")
+                call = collect_calls(f'python3 "${{CLAUDE_PLUGIN_ROOT}}/scripts/question-bot.py" {sub} x')
                 self.assertEqual(len(problems(call, rules, {})), 1)
 
     def test_rules_parse_for_every_bash_and_python_rule(self):
@@ -202,8 +202,8 @@ class AllowCoverageTest(ScratchCase):
         self.assertEqual(len(problems(calls, self.rules(), EXEMPT)), 1)
 
     def test_prefix_in_front_of_an_allowed_script_is_a_problem(self):
-        for text in ("timeout 60 bash ${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh status",
-                     "FOO=1 bash ${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh status"):
+        for text in ("timeout 60 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/lock.py status",
+                     "FOO=1 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/lock.py status"):
             with self.subTest(text):
                 self.assertEqual(len(problems(collect_calls(text), self.rules(), EXEMPT)), 1)
 
@@ -224,8 +224,8 @@ class AllowCoverageTest(ScratchCase):
                                  [Rule(interp, sub, True) for sub in ("status", "stop")])
                 self.assertEqual(sorted(run[serve], key=repr),
                                  [Rule(interp, sub, True) for sub in ("start", "status", "stop")])
-                self.assertEqual(base[f"question-bot.{ext}"], [Rule(interp, "start", True)])
                 self.assertEqual(base[f"locate.{ext}"], [Rule(interp, None, False)])
+        self.assertEqual(base["question-bot.py"], [Rule("python3", "start", True)])
 
     def test_exempt_entries_have_a_reason(self):
         for name, reason in EXEMPT.items():
@@ -236,10 +236,10 @@ class AllowCoverageTest(ScratchCase):
         self.assertEqual(stale_entries(EXEMPT, self.rules(), prompt_calls()), [])
 
     def test_allowed_or_uncalled_exempt_entry_is_stale(self):
-        calls = collect_calls("bash ${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh x\n"
+        calls = collect_calls("python3 ${CLAUDE_PLUGIN_ROOT}/scripts/lock.py x\n"
                               "bash ${CLAUDE_PLUGIN_ROOT}/scripts/other.sh x")
-        exempt = {"lock.sh": "r", "gone.sh": "r", "other.sh": "r"}
-        self.assertEqual(stale_entries(exempt, self.rules(), calls), ["gone.sh", "lock.sh"])
+        exempt = {"lock.py": "r", "gone.sh": "r", "other.sh": "r"}
+        self.assertEqual(stale_entries(exempt, self.rules(), calls), ["gone.sh", "lock.py"])
 
     def test_every_prompt_call_is_allowed_or_exempt(self):
         calls = prompt_calls()

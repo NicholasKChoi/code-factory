@@ -5,7 +5,7 @@ description: List the code-factory managers running now, on any repo, with their
 # code-factory: managers
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh" status
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lock.py" status
 ```
 
 Each output line is one live manager lock as JSON; locks whose lease lapsed are left out. Print a

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Bookkeeping for a design-ahead session (pipelines/milestone.md, Design ahead): designing the
-milestone after the one in delivery, beside the manager, under the design-lane lock (lock.sh --lane
+milestone after the one in delivery, beside the manager, under the design-lane lock (lock.py --lane
 design). Its record is <PROJECT_DIR>/design-ahead.json, {"id": "<milestone>", "step": "<stage>"}, the
 design lane's counterpart of checkpoint.json `milestone`; only this script writes or deletes it.
 Stdlib only. Callers run it as `python3 scripts/design-ahead.py`.
@@ -27,7 +27,7 @@ on unescaped `|`, scripts/mdtable.py). Graph rows are TASK-GRAPH.md rows with a 
   design-ahead.py adopt <PROJECT_DIR> <id>
     Run by the manager when it starts milestone <id> with no checkpoint.json `milestone` record.
     With no design-ahead.json, or one naming another milestone: prints `step: 0 criteria` and changes
-    nothing. While a design-lane lock on the project is live (`lock.sh status --lane design`): prints
+    nothing. While a design-lane lock on the project is live (`lock.py status --lane design`): prints
     `held <its mode> phase <its phase>`, exit 3, and changes nothing. Otherwise sets checkpoint.json
     `milestone` to {"id": <id>, "step": <recorded step>, "waiting": []}, keeping every other key,
     deletes design-ahead.json, and prints `step: <recorded step>`.
@@ -38,7 +38,7 @@ on unescaped `|`, scripts/mdtable.py). Graph rows are TASK-GRAPH.md rows with a 
     is retried while it fails naming `index.lock`, up to 20 tries 0.5 s apart. Prints
     `committed <sha>`, or `nothing to commit` when those files have no change. Pushes nothing.
 Exit 1: a state file that cannot be read (checkpoint.json or design-ahead.json that is not a JSON
-object, a malformed table row, a failed lock.sh status or git call), the reason on stderr; for
+object, a malformed table row, a failed lock.py status or git call), the reason on stderr; for
 commit, also no design-ahead.json. Exit 2: usage (an unknown subcommand, a wrong argument count, a
 <PROJECT_DIR> that is not a directory, an unknown step).
 """
@@ -188,14 +188,14 @@ def lane_holder(project):
     try:
         cmd = plugin.script_cmd("lock", "status", "--lane", "design", project)
     except FileNotFoundError as e:
-        raise Failure("lock.sh status failed: no script named %s" % e)
+        raise Failure("lock.py status failed: no script named %s" % e)
     done = subprocess.run(cmd, capture_output=True, text=True)
     if done.returncode != 0:
-        raise Failure("lock.sh status failed: %s" % (done.stderr.strip() or done.returncode))
+        raise Failure("lock.py status failed: %s" % (done.stderr.strip() or done.returncode))
     try:
         locks = [json.loads(line) for line in done.stdout.splitlines() if line.strip()]
     except ValueError as e:
-        raise Failure("lock.sh status printed unreadable output: %s" % e)
+        raise Failure("lock.py status printed unreadable output: %s" % e)
     return locks[0] if locks else None
 
 

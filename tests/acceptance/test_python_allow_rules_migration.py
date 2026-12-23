@@ -13,7 +13,7 @@ import unittest
 from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase
 
 MIGRATION = "020-python-allow-rules.py"
-COPIED = ("plugin.py", "allow.py", "code-repo.sh", "locate.sh")
+COPIED = ("plugin.py", "allow.py", "code-repo.py", "locate.sh")
 FOREIGN = "Bash(bash /other/plugin/scripts/lock.sh *)"
 NETWORK = ("api.anthropic.com", "api.github.com")
 IS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
@@ -327,7 +327,7 @@ class Failures(MigrationCase):
     def test_an_unresolvable_code_repo_or_a_missing_script_writes_nothing(self):
         rows = [("state dir outside any git repo", None, None),
                 ("no allow script", "allow.py", "allow"),
-                ("no code-repo script", "code-repo.sh", "code-repo")]
+                ("no code-repo script", "code-repo.py", "code-repo")]
         for name, removed, named in rows:
             with self.subTest(name):
                 w = self.world()
@@ -371,7 +371,7 @@ class Headers(ScratchCase):
         path = os.path.realpath(os.path.join(PLUGIN_ROOT, "migrations", MIGRATION))
         versions = self.s.run("scripts/state-version.py", self.s.factory)
         self.assertIn(f"{path} required", versions.stdout.splitlines())
-        plan = self.s.run("scripts/upgrade-plan.sh", self.s.factory, self.s.project)
+        plan = self.s.run("scripts/upgrade-plan.py", self.s.factory, self.s.project)
         self.assertIn(f"{path} required", plan.stdout.splitlines())
 
 

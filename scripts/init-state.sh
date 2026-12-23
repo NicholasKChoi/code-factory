@@ -5,7 +5,7 @@
 # files with the code. It is a clone, not a worktree: a worktree's gitdir lives under the code repo's
 # .git/worktrees/, which sandboxed sessions may not be able to write (issue #24). A clone keeps its
 # .git inside the state dir. Its origin is the code repo's origin, so pushes share it, and its
-# config names the code repo (code-factory.repo, read by code-repo.sh).
+# config names the code repo (code-factory.repo, read by code-repo.py).
 # A state dir inside the repo is added to .git/info/exclude so the main checkout never sees it.
 set -euo pipefail
 dir=$1
@@ -20,7 +20,7 @@ if [[ $dir == "$repo_root"/* ]]; then
   grep -qxF "$entry" "$exclude" 2>/dev/null || printf '%s\n' "$entry" >> "$exclude"
 fi
 if [[ -f "$dir/.git" ]]; then
-  echo "worktree: $dir (run migrate-state.sh to convert it to a clone)"
+  echo "worktree: $dir (run migrate-state.py to convert it to a clone)"
   exit 0
 fi
 if [[ -e "$dir/.git" ]]; then

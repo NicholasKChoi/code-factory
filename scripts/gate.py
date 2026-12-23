@@ -14,13 +14,13 @@ Usage:
   gate.py next       <PROJECT_DIR> <group>
   <group>  `none` or a milestone id, as for batch.py. <log> the current run log; every line this
            script logs is appended there as `HH:MM <line>`.
-  <exit> <line>  the checks-evidence.sh call's exit and last non-empty output line.
+  <exit> <line>  the checks-evidence.py call's exit and last non-empty output line.
 
 State: <FACTORY_DIR>/<worktreeRoot>/.batch-gate-<slug>-<group>.json, written atomically by every
 call and replaced whole by `start`; the other calls read it and exit 2 without it. A gate that a
 pass leaves unfinished is begun again by the next `start` (its tasks are still `tested`).
 
-start, in order: `stale-body.sh check <repo> <PROJECT_DIR> <log>` (its exit is not routed);
+start, in order: `stale-body.py check <repo> <PROJECT_DIR> <log>` (its exit is not routed);
 `batch.py order`; for each `sync` line bottom-up, `checkout.sh task <PROJECT_DIR> <branch>` unless a
 dep id's sync exited non-zero (a non-zero exit is a needs-you line naming the task and the script's
 message; nothing is pushed for it); the row's branchTip set to each synced tip; `batch.py members`;
@@ -31,7 +31,7 @@ member trim, tech-lead on opus). A member that has an update member above it thr
 among the members is a skipped trim whatever batch-risk.py says. Exit 2 from batch.py ends the gate
 with an `issue:`; every candidate stays tested.
 simplified: records each member's tip as branchTip; a report line `simplify-stop: <branch> <reason>`
-stops the gate (needs-you; tasks stay tested; no proof check). Else `simplify-proof.sh first` (or
+stops the gate (needs-you; tasks stay tested; no proof check). Else `simplify-proof.py first` (or
 `relaunch` over the stored range): 0 the suite; 3 an `issue:` and the one relaunch; 4 or other a
 needs-you stop.
 suited (verdict.py suite): PASS goes to the re-check (`environment: mismatch` adds a needs-you line
@@ -51,7 +51,7 @@ NEEDS_HUMAN_REVIEW with `pr:` lines sets only the `update` tasks in_review (a pu
 stays tested) and is a needs-you stop; without `pr:` lines it is a needs-you stop pointing at the
 report. NEEDS_SPEC sets needs_spec on each member its Spec gaps name (every member when none is
 named); NOT_LINEAR and EMPTY are needs-you stops. Each `body: <pr> rewritten|saved|unsaved <exit>`
-runs `stale-body.sh resolve ... rewritten|superseded` or `unsaved`, then `stale-body.sh check` for
+runs `stale-body.py resolve ... rewritten|superseded` or `unsaved`, then `stale-body.py check` for
 the PRs not rewritten. Each pushed branch is synced with `checkout.sh task` (Record origin's tip); a
 failure or a tip other than the pushed head is a needs-you line. Then the stack start: an update PR
 whose branch has an open PR above it outside the batch gives `rebases update-push` (every pushed
@@ -59,7 +59,7 @@ branch as a --pushed flag); else with REPO.md
 babysit true, `babysit` at the lowest pushed PR; else, with autoMerge.maxMergeRisk set, the merge
 queue (the opened PRs, bottom-up). An unparsed report gets one `continue tech-lead`, then a stop.
 next / checked: the merge queue, one PR at a time: with requireChecks true, the foreground
-checks-evidence.sh call, then (checked) `qualify` with its <exit>:<line>; with false, `qualify` with
+checks-evidence.py call, then (checked) `qualify` with its <exit>:<line>; with false, `qualify` with
 none. The queue's end is done.
 
 Stdout: zero or more `needs-you: <text>` lines, then one action line, then a `then:` line unless the

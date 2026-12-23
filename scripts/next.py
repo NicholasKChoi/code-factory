@@ -64,8 +64,8 @@ of those holds it prints `pick: run`, `forced: no`, with `why: lean: no low-risk
 <answered Q<n>, ...; open PRs; untagged backlog items>` naming each that holds. A firing merge
 candidate prints `pick: merge` in place of either, with that pick (`drained` or `run`) on `then:`.
 Env CODE_FACTORY_DRIVE_PASS=1 (a drive-loop.sh session, which runs due scanners at loop start):
-the pick form, plain and lean, does not run `discovery.sh due`, so it never picks `discover`. Any
-other value, or unset, keeps that rule. A failed `discovery.sh due` is not due, and a failed
+the pick form, plain and lean, does not run `discovery.py due`, so it never picks `discover`. Any
+other value, or unset, keeps that rule. A failed `discovery.py due` is not due, and a failed
 `board.py list` or `board.py free` reads as empty output.
 Reports of one id share one counter: reports/<id>-<kind>-<n>.md, any kind, and a higher n is a
 newer report. Names without a -<n>.md tail do not count, and <kind> is a lowercase letter, then

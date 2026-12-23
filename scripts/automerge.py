@@ -13,7 +13,7 @@ class's reads and writes never run once an earlier one is unmet:
                  medium, or high is unmet with detail `merge risk unreadable`. The ticket's risk tier
                  is never read.
   gate           unmet when <gate> is fail; empty detail.
-  stale-body     `stale-body.sh check <repo> <project-dir> <log> <pr>`; its stdout is parsed, never
+  stale-body     `stale-body.py check <repo> <project-dir> <log> <pr>`; its stdout is parsed, never
                  passed on. Exit 0 holds. Exit 3 with an `open #<pr> unsaved` line is class gate with
                  that line as detail (an unsaved body is an open needs-you: line); otherwise class
                  stale-body with the `open #<pr> stale-body` line. Any other exit is class gate with
@@ -33,7 +33,7 @@ class's reads and writes never run once an earlier one is unmet:
 All hold: prints `qualified #<pr> <pin>`, exit 0. One unmet: prints what merge.py decline prints for
 that class, detail, and the recorded head (never the pin): the repeat rule of declines.py, and a
 detail ending in ` head <hex>` dropped with an `issue:` line. It writes nothing but what
-stale-body.sh check writes, and never readies or merges a PR.
+stale-body.py check writes, and never readies or merges a PR.
 
 open prints `open #<pr> <decline line>` in ascending PR order for each PR named in a
 `needs-you: #<pr> not auto-merged:` line of reports/run-*.md whose declines.latest is not None and
@@ -139,12 +139,12 @@ def merge_risk(repo, pr):
 
 
 def stale_body(repo, project, log, pr):
-    """(class, detail) when `stale-body.sh check` leaves the PR unmet, else None."""
+    """(class, detail) when `stale-body.py check` leaves the PR unmet, else None."""
     try:
         done = subprocess.run(plugin.script_cmd("stale-body", "check", repo, project, log, pr),
                               capture_output=True, text=True)
     except OSError as e:
-        return "gate", first_line(str(e)) or "stale-body.sh check could not start"
+        return "gate", first_line(str(e)) or "stale-body.py check could not start"
     if done.returncode == 0:
         return None
     lines = [line.strip() for line in done.stdout.splitlines()]
@@ -153,7 +153,7 @@ def stale_body(repo, project, log, pr):
             return "gate", "open #%s unsaved" % pr
         return "stale-body", "open #%s stale-body" % pr if "open #%s stale-body" % pr in lines else ""
     return "gate", (first_line(done.stderr, done.stdout)
-                    or "stale-body.sh check exited %d" % done.returncode)
+                    or "stale-body.py check exited %d" % done.returncode)
 
 
 def blocking_dependency(rows, pr):

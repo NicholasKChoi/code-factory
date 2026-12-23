@@ -1,3 +1,4 @@
+import ast
 import hashlib
 import json
 import os
@@ -2117,10 +2118,10 @@ class InstallDocsTest(CheckoutCase):
         self.assertIn("unknown flag --with-everything", done.stderr)
 
     def test_code_repo_header_names_task_and_scratch_checkouts_and_resolves_them(self):
-        header = open(os.path.join(PLUGIN_ROOT, "scripts", "code-repo.sh")).read().split("set -euo")[0]
+        header = ast.get_docstring(ast.parse(open(os.path.join(PLUGIN_ROOT, "scripts", "code-repo.py")).read()))
         self.assertRegex(header, r"task or scratch\s+checkout")
         self.ok(self.task("eng-1", "origin/main"))
-        done = self.s.run("scripts/code-repo.sh", self.p("eng-1"), check=True)
+        done = self.s.run("scripts/code-repo.py", self.p("eng-1"), check=True)
         self.assertEqual(done.stdout.strip(), self.s.code)
 
 

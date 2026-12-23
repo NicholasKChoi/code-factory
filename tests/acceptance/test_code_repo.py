@@ -1,3 +1,4 @@
+import ast
 import os
 import re
 import subprocess
@@ -6,7 +7,7 @@ import unittest
 
 from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase
 
-SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "code-repo.sh")
+SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "code-repo.py")
 
 # argv: scripts dir, a directory outside any git repo. Prints the exception class name each caller raises.
 CALLERS = r"""
@@ -36,12 +37,12 @@ class OutsideCase(ScratchCase):
 
 class CodeRepoCase(OutsideCase):
     def code_repo(self, path):
-        return self.s.run("scripts/code-repo.sh", path, cwd=self.outside)
+        return self.s.run("scripts/code-repo.py", path, cwd=self.outside)
 
     def header_exit_code(self):
         with open(SCRIPT) as f:
-            header = f.read().split("set -euo", 1)[0]
-        found = re.findall(r"(?m)^# Exit (\d+):", header)
+            header = ast.get_docstring(ast.parse(f.read()))
+        found = re.findall(r"(?m)^Exit (\d+):", header)
         self.assertEqual(len(found), 1)
         return int(found[0])
 
@@ -74,6 +75,17 @@ class CodeRepoCase(OutsideCase):
                 done = self.code_repo(path)
                 self.assertEqual((done.returncode, done.stdout), (0, self.s.code + "\n"))
 
+    def test_script_is_a_python3_file_run_without_the_exec_bit(self):
+        with open(SCRIPT) as f:
+            text = f.read()
+        doc = ast.get_docstring(ast.parse(text))
+        self.assertTrue(text.startswith("#!/usr/bin/env python3\n"))
+        self.assertIn("code-repo.py", doc)
+        self.assertNotIn("code-repo.sh", doc)
+        self.assertFalse(os.stat(SCRIPT).st_mode & 0o111, "scripts/code-repo.py has an exec bit")
+        done = self.code_repo(self.s.code)
+        self.assertEqual((done.returncode, done.stdout), (0, self.s.code + "\n"))
+
 
 class CallerCase(OutsideCase):
     def test_locate_exits_non_zero_and_prints_no_state_dir(self):
@@ -94,7 +106,7 @@ class CallerCase(OutsideCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(len(lines), 2, done.stdout)
         self.assertTrue(lines[0].startswith("link raised Exit"), lines[0])
-        self.assertTrue(lines[1].startswith("reconcile raised ReadFailed code-repo.sh: "), lines[1])
+        self.assertTrue(lines[1].startswith("reconcile raised ReadFailed code-repo.py: "), lines[1])
 
 
 if __name__ == "__main__":

@@ -46,17 +46,17 @@ merged PR. The row's `branchTip` cannot stand in for it: simplify's new tips are
 any push.
 
 **Stale PR body**: when tech-lead's `pr.sh body` cannot rewrite a PR body, it saves the body or
-reports it unsaved. `bash "${CLAUDE_PLUGIN_ROOT}/scripts/stale-body.sh"` keeps every record of
+reports it unsaved. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/stale-body.py"` keeps every record of
 these; its header is the contract. Never delete such a file, PATCH a body, or write a `needs-you:`
 or `resolved:` line yourself. `gate.py` makes the gate's calls (its entry check and each tech-lead
 return); the others:
 
 - **Auto-merge** considering a PR, babysit GREEN included: `merge.py qualify` runs
-  `stale-body.sh check` for that PR itself and maps its open items to classes (Auto-merge).
+  `stale-body.py check` for that PR itself and maps its open items to classes (Auto-merge).
 - **Final summary**, after the closing board check and before Needs you is built:
-  `stale-body.sh sweep "$PROJECT_DIR" <log>`, then `stale-body.sh open "$PROJECT_DIR"` for the open
+  `stale-body.py sweep "$PROJECT_DIR" <log>`, then `stale-body.py open "$PROJECT_DIR"` for the open
   lines Needs you lists.
-- **Owner replaced a body** (said in a message or a board answer): `stale-body.sh resolve
+- **Owner replaced a body** (said in a message or a board answer): `stale-body.py resolve
   "$PROJECT_DIR" <log> <n> replaced`.
 
 A head-moved item clears only when the owner deletes its file (the next check or sweep resolves it)
@@ -80,9 +80,9 @@ The `scripts/merge.py` and `scripts/automerge.py` headers are the contract. `<ca
   risk tier does not count.
 - `gate`, your judgment, passed as `pass` or `fail`: every gate passed it (review, acceptance-test or
   a logged skip, suite, tech-lead with no blockers), and no human-stop or other `needs-you:` line is
-  open on it (a stale-body line is open while `stale-body.sh open` prints it; a decline line never
+  open on it (a stale-body line is open while `stale-body.py open` prints it; a decline line never
   is); `qualify` adds an unsaved body.
-- the `stale-body` condition: no stale-body file is left after `stale-body.sh check`, which the
+- the `stale-body` condition: no stale-body file is left after `stale-body.py check`, which the
   script runs (Stale PR body, Batch gate) once `risk` and `gate` hold.
 - the `stack` condition: every PR below it in the stack is merged.
 - the checks condition (`no-head`, `checks-pending`, `checks-failed`): with `requireChecks` true,
@@ -141,7 +141,7 @@ line is never open: no caller reads it as a human-stop or open `needs-you:` line
 consideration re-checks the conditions.
 
 When the permission check denies `merge.py` (`qualify`, `open`, `run`, or `decline`) or
-`checks-evidence.sh`, stop merging (for babysit's call, end babysitting for the pass, Mode
+`checks-evidence.py`, stop merging (for babysit's call, end babysitting for the pass, Mode
 `babysit`), log an `issue:`, and put under Needs you (a handoff item in a drive pass) the handoff
 Plugin script calls, Denied call, gives for the denied script. Name the PRs that qualified. When the
 tech-lead, rebase, babysitter, or debugger agent reports `pr.sh` or `push.py` denied, the debug
@@ -192,7 +192,7 @@ when the pass reaches it), where the agent the Gate order `ready, rework` row na
 ## Mode: `babysit <PR>`
 
 When `REPO.md` `babysit` is false, the factory starts no babysitting on its own after a push, so
-CI failures reach the owner through GitHub; Auto-merge still judges checks (`checks-evidence.sh`, its
+CI failures reach the owner through GitHub; Auto-merge still judges checks (`checks-evidence.py`, its
 header is the contract). This mode still runs when the user asks for it by name.
 
 `scripts/babysit.py` decides every step; its header is the contract (which wait, each exit and

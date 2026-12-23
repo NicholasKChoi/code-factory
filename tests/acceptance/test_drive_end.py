@@ -2,7 +2,6 @@ import hashlib
 import importlib.util
 import os
 import shutil
-import stat
 import subprocess
 import sys
 import time
@@ -102,18 +101,20 @@ class DriveEndCase(ScratchCase):
             return hashlib.sha1(f.read()).hexdigest()
 
     def hold_lock(self, owner):
-        done = self.s.run("scripts/lock.sh", "acquire", self.s.project, "drive",
+        done = self.s.run("scripts/lock.py", "acquire", self.s.project, "drive",
                           env={"CODE_FACTORY_LOCK_OWNER": owner})
         self.assertEqual(done.stdout.strip(), "ACQUIRED", done.stderr)
 
-    def broken_flock(self):
-        path = os.path.join(self.s.root, "bin", "flock")
-        self.write(path, "#!/bin/sh\nexit 1\n")
-        os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
+    def broken_mutex(self):
+        """Makes every lock call that takes the mutex fail: manager.mutex becomes a directory."""
+        path = os.path.join(self.s.env["XDG_STATE_HOME"], "code-factory", "manager.mutex")
+        if os.path.isfile(path):
+            os.remove(path)
+        os.makedirs(path)
 
     def plugin_copy(self, lock_sh, timeout=None):
-        """A copy of the script and bot/ with a stub lock.sh that appends a line to self.lock_calls
-        on each call, then runs lock_sh; returns the copied script's path."""
+        """A copy of the script and bot/ with a stub lock.py that appends a line to self.lock_calls
+        on each call, then runs the shell text lock_sh; returns the copied script's path."""
         plugin = os.path.join(self.s.root, "plugin")
         os.makedirs(os.path.join(plugin, "scripts"))
         shutil.copytree(os.path.join(PLUGIN_ROOT, "bot"), os.path.join(plugin, "bot"),
@@ -128,8 +129,9 @@ class DriveEndCase(ScratchCase):
         copy = os.path.join(plugin, "scripts", "drive-end.py")
         self.write(copy, text)
         self.lock_calls = os.path.join(self.s.root, "lock-calls")
-        self.write(os.path.join(plugin, "scripts", "lock.sh"),
-                   'echo "$@" >> "%s"\n%s\n' % (self.lock_calls, lock_sh))
+        self.write(os.path.join(plugin, "scripts", "lock.py"),
+                   "import os, sys\nwith open(%r, 'a') as f:\n    f.write(' '.join(sys.argv[1:]) + '\\n')\n"
+                   "os.execvp('bash', ['bash', '-c', %r])\n" % (self.lock_calls, lock_sh))
         return copy
 
     def calls_of_lock(self):
@@ -240,11 +242,11 @@ class EndTest(DriveEndCase):
         self.assertEqual(self.end_of(age=500), "interrupted")
 
     def test_lock_failure_is_an_error_never_interrupted(self):
-        self.broken_flock()
+        self.broken_mutex()
         done = self.classify(self.log([PASS_YES], age=500))
         self.assertEqual(done.returncode, 1)
         self.assertNotIn("interrupted", done.stdout)
-        self.assertTrue(done.stderr.startswith("drive-end.py: lock.sh status "), done.stderr)
+        self.assertTrue(done.stderr.startswith("drive-end.py: lock.py status "), done.stderr)
 
     def test_a_lock_call_that_does_not_return_in_time_is_an_error_never_interrupted(self):
         script = self.plugin_copy("sleep 30", timeout=1)
@@ -253,11 +255,11 @@ class EndTest(DriveEndCase):
                               capture_output=True, text=True, timeout=TIMEOUT, env=self.s.env)
         self.assertLess(time.time() - started, 20)
         self.assertEqual((done.returncode, done.stdout), (1, ""))
-        self.assertTrue(done.stderr.startswith("drive-end.py: lock.sh status "), done.stderr)
+        self.assertTrue(done.stderr.startswith("drive-end.py: lock.py status "), done.stderr)
         self.assertIn("did not return within 1 seconds", done.stderr)
 
     def test_lock_is_not_called_for_an_ended_or_fresh_log(self):
-        self.broken_flock()
+        self.broken_mutex()
         self.assertEqual(self.classify(self.log([*ENDED], age=500)).stdout.splitlines()[:1], ["end: ended"])
         self.assertEqual(self.classify(self.log([PASS_YES])).stdout.splitlines()[:1], ["end: running"])
 
@@ -474,7 +476,7 @@ class FooterTest(DriveEndCase):
             return f.read()
 
     def lock(self, project, owner, mode="build"):
-        done = self.s.run("scripts/lock.sh", "acquire", project, mode, env={"CODE_FACTORY_LOCK_OWNER": owner})
+        done = self.s.run("scripts/lock.py", "acquire", project, mode, env={"CODE_FACTORY_LOCK_OWNER": owner})
         self.assertEqual(done.stdout.strip(), "ACQUIRED", done.stderr)
 
     def test_prints_nothing_when_nothing_waits(self):
@@ -537,7 +539,7 @@ class FooterTest(DriveEndCase):
         self.project("bad", board_text(opened=4), [STOPPED, *ENDED])
         self.project("hung", None, [PASS_YES], age=500)
         self.project("good", board_text(opened=2), [DRAINED, *ENDED])
-        self.broken_flock()
+        self.broken_mutex()
         done = self.footer()
         self.assertEqual((done.returncode, done.stdout), (0, "◇ factory: 2 open\n"))
         self.assertIn("bad: ", done.stderr)

@@ -9,6 +9,7 @@ lands in the same state.
 import json
 import os
 import subprocess
+import sys
 import unittest
 
 from fixture import PLUGIN_ROOT, TIMEOUT
@@ -86,7 +87,7 @@ class DesignAheadModel(ModelCase):
             self.state_git("add", "--", os.path.join("projects", "test", RECORD))
             self.state_git("commit", "-q", "-m", "record")
         if lock:
-            self.s.run("scripts/lock.sh", "acquire", "--lane", "design", self.s.project, "design-ahead M2",
+            self.s.run("scripts/lock.py", "acquire", "--lane", "design", self.s.project, "design-ahead M2",
                        env=BOB, check=True)
 
     def core_holds(self, core):
@@ -98,11 +99,11 @@ class DesignAheadModel(ModelCase):
         return (self.read("MILESTONES.md"), self.read("TASK-GRAPH.md"), held) == (milestones, graph, checkpoint)
 
     def lock_live(self):
-        done = subprocess.run(["bash", os.path.join(PLUGIN_ROOT, "scripts", "lock.sh"), "status", "--lane",
+        done = subprocess.run([sys.executable, os.path.join(PLUGIN_ROOT, "scripts", "lock.py"), "status", "--lane",
                                "design", self.s.project], env=self.s.env, capture_output=True, text=True,
                               timeout=TIMEOUT)
         if done.returncode != 0:
-            raise RuntimeError(f"lock.sh status exited {done.returncode}: {done.stderr}")
+            raise RuntimeError(f"lock.py status exited {done.returncode}: {done.stderr}")
         return bool(done.stdout.strip())
 
     def lane_holds(self, state):

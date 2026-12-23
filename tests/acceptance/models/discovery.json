@@ -1,0 +1,1777 @@
+{
+ "script": "discovery",
+ "origin": {
+  "path": "scripts/discovery.sh",
+  "commit": "5351180519d178bd78d64707de780835537982d9"
+ },
+ "kind": "stateful",
+ "exits": [
+  0,
+  1,
+  2
+ ],
+ "initial": [
+  "empty",
+  "garbage",
+  "stale",
+  "synced",
+  "mid",
+  "fresh",
+  "docs-only",
+  "rec-docs",
+  "rec-standalone",
+  "rec-milestone"
+ ],
+ "states": {
+  "empty": "no discovery.json in the state dir",
+  "garbage": "discovery.json holds text that is not JSON",
+  "stale": "every scanner last ran long ago (docs and milestone with another SHA, standalone with marks issue=5 and keep=1)",
+  "synced": "as stale, but the docs entry holds the current base SHA",
+  "mid": "every scanner ran two hours ago; docs holds another SHA, standalone the marks issue=5 and keep=1",
+  "fresh": "every scanner ran just now; docs holds the current base SHA, standalone the marks issue=5 and keep=1",
+  "docs-only": "only docs ran, just now, at the current base SHA",
+  "rec-docs": "as stale, but docs ran just now at the current base SHA",
+  "rec-standalone": "as stale, but standalone ran just now at the current base SHA with the marks issue=9, keep=1, note=a=b",
+  "rec-milestone": "as stale, but milestone ran just now at the current base SHA"
+ },
+ "inputs": {
+  "due-defaults": "due with the intervals 24h, 24h, 7d and a failing gh",
+  "due-all-off": "due with every interval set to the empty string",
+  "due-no-block": "due with no discovery block in REPO.md",
+  "due-unparsable": "due with the intervals soon, 24 and -1h",
+  "due-forms-a": "due with the intervals 90m, 1h and 0.01w",
+  "due-forms-b": "due with the intervals 0.05d, 3h and 0.02w",
+  "due-forms-c": "due with the intervals 150m, 0.1d and 1w",
+  "due-newer-issue": "due with the intervals 24h, 24h, 7d and gh listing open issue 7",
+  "due-older-issue": "due with the intervals 24h, 24h, 7d and gh listing open issue 3",
+  "due-issue-at-mark": "due with the intervals 24h, 24h, 7d and gh listing open issue 5",
+  "due-gh-fails-with-issue": "due with the intervals 24h, 24h, 7d and a gh that prints issue 7 and exits 1",
+  "due-base-moved": "due after origin gained a commit, with the intervals 24h, 24h, 7d and a failing gh",
+  "due-fetch-fails": "due with an unreachable origin, the intervals 24h, 24h, 7d and a failing gh",
+  "record-docs": "record docs",
+  "record-standalone-marks": "record standalone issue=9 note=a=b",
+  "record-milestone-abbreviated-sha": "record milestone --sha <abbreviation of the first commit>, after origin gained a commit",
+  "record-no-scanner": "record with no scanner",
+  "record-unknown-scanner": "record bogus",
+  "record-sha-without-value": "record docs --sha",
+  "record-sha-not-a-commit": "record docs --sha no-such-rev issue=2",
+  "record-sha-names-a-tree": "record docs --sha <a tree id>",
+  "record-mark-without-equals": "record docs issue",
+  "record-valid-sha-then-bad-mark": "record docs --sha origin/main bad",
+  "base-remote-ref": "base, with origin/main and the local main at different commits",
+  "base-local-branch": "base, with no origin/main and a local main",
+  "base-key-empty": "base, with an empty baseBranch value in REPO.md",
+  "base-key-absent": "base, with no baseBranch line in REPO.md",
+  "base-named-branch": "base, with baseBranch dev, origin/dev and origin/main at different commits",
+  "base-unresolved": "base, with neither origin/main nor a local main",
+  "uncovered-lists": "uncovered, with gh listing 12 3 7 40 41 41 5 4 and #3, abc#4, #410, #7, #40 in the state files",
+  "uncovered-above": "uncovered 5, with gh listing 2 5 9 12",
+  "uncovered-other-files": "uncovered, with gh listing 6 and #6 only in a report and a discovery report",
+  "uncovered-all-named": "uncovered, with every open issue named in BACKLOG.md",
+  "uncovered-gh-fails": "uncovered, with a gh that exits 1",
+  "uncovered-gh-garbage": "uncovered, with a gh that prints text that is not integers",
+  "uncovered-bad-above": "uncovered x",
+  "usage-no-command": "no arguments",
+  "usage-no-state-dir": "due with no state dir",
+  "unknown-command": "frobnicate <state dir>",
+  "due-no-repo-md": "due, with no REPO.md in the state dir",
+  "record-no-repo-md": "record, with no REPO.md in the state dir",
+  "base-no-repo-md": "base, with no REPO.md in the state dir",
+  "uncovered-no-repo-md": "uncovered, with no REPO.md in the state dir"
+ },
+ "transitions": [
+  {
+   "id": "due-defaults-empty",
+   "from": "empty",
+   "input": "due-defaults",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-defaults-garbage",
+   "from": "garbage",
+   "input": "due-defaults",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-defaults-stale",
+   "from": "stale",
+   "input": "due-defaults",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-defaults-synced",
+   "from": "synced",
+   "input": "due-defaults",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-defaults-mid",
+   "from": "mid",
+   "input": "due-defaults",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "due-defaults-fresh",
+   "from": "fresh",
+   "input": "due-defaults",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "due-defaults-docs-only",
+   "from": "docs-only",
+   "input": "due-defaults",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-defaults-rec-docs",
+   "from": "rec-docs",
+   "input": "due-defaults",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-defaults-rec-standalone",
+   "from": "rec-standalone",
+   "input": "due-defaults",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-defaults-rec-milestone",
+   "from": "rec-milestone",
+   "input": "due-defaults",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-all-off",
+   "from": "*",
+   "input": "due-all-off",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "due-no-block",
+   "from": "*",
+   "input": "due-no-block",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "due-unparsable",
+   "from": "*",
+   "input": "due-unparsable",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-a-empty",
+   "from": "empty",
+   "input": "due-forms-a",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-a-garbage",
+   "from": "garbage",
+   "input": "due-forms-a",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-a-stale",
+   "from": "stale",
+   "input": "due-forms-a",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-a-synced",
+   "from": "synced",
+   "input": "due-forms-a",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-a-mid",
+   "from": "mid",
+   "input": "due-forms-a",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-a-fresh",
+   "from": "fresh",
+   "input": "due-forms-a",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-a-docs-only",
+   "from": "docs-only",
+   "input": "due-forms-a",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-a-rec-docs",
+   "from": "rec-docs",
+   "input": "due-forms-a",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-a-rec-standalone",
+   "from": "rec-standalone",
+   "input": "due-forms-a",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-a-rec-milestone",
+   "from": "rec-milestone",
+   "input": "due-forms-a",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-b-empty",
+   "from": "empty",
+   "input": "due-forms-b",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-b-garbage",
+   "from": "garbage",
+   "input": "due-forms-b",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-b-stale",
+   "from": "stale",
+   "input": "due-forms-b",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-b-synced",
+   "from": "synced",
+   "input": "due-forms-b",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-b-mid",
+   "from": "mid",
+   "input": "due-forms-b",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-b-fresh",
+   "from": "fresh",
+   "input": "due-forms-b",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-b-docs-only",
+   "from": "docs-only",
+   "input": "due-forms-b",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-b-rec-docs",
+   "from": "rec-docs",
+   "input": "due-forms-b",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-b-rec-standalone",
+   "from": "rec-standalone",
+   "input": "due-forms-b",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-b-rec-milestone",
+   "from": "rec-milestone",
+   "input": "due-forms-b",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-c-empty",
+   "from": "empty",
+   "input": "due-forms-c",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-c-garbage",
+   "from": "garbage",
+   "input": "due-forms-c",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-c-stale",
+   "from": "stale",
+   "input": "due-forms-c",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-c-synced",
+   "from": "synced",
+   "input": "due-forms-c",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-c-mid",
+   "from": "mid",
+   "input": "due-forms-c",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-c-fresh",
+   "from": "fresh",
+   "input": "due-forms-c",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-c-docs-only",
+   "from": "docs-only",
+   "input": "due-forms-c",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-c-rec-docs",
+   "from": "rec-docs",
+   "input": "due-forms-c",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-c-rec-standalone",
+   "from": "rec-standalone",
+   "input": "due-forms-c",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-forms-c-rec-milestone",
+   "from": "rec-milestone",
+   "input": "due-forms-c",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-newer-issue-empty",
+   "from": "empty",
+   "input": "due-newer-issue",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-newer-issue-garbage",
+   "from": "garbage",
+   "input": "due-newer-issue",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-newer-issue-stale",
+   "from": "stale",
+   "input": "due-newer-issue",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-newer-issue-synced",
+   "from": "synced",
+   "input": "due-newer-issue",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-newer-issue-mid",
+   "from": "mid",
+   "input": "due-newer-issue",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-newer-issue-fresh",
+   "from": "fresh",
+   "input": "due-newer-issue",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-newer-issue-docs-only",
+   "from": "docs-only",
+   "input": "due-newer-issue",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-newer-issue-rec-docs",
+   "from": "rec-docs",
+   "input": "due-newer-issue",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-newer-issue-rec-standalone",
+   "from": "rec-standalone",
+   "input": "due-newer-issue",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-newer-issue-rec-milestone",
+   "from": "rec-milestone",
+   "input": "due-newer-issue",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-older-issue-empty",
+   "from": "empty",
+   "input": "due-older-issue",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-older-issue-garbage",
+   "from": "garbage",
+   "input": "due-older-issue",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-older-issue-stale",
+   "from": "stale",
+   "input": "due-older-issue",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-older-issue-synced",
+   "from": "synced",
+   "input": "due-older-issue",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-older-issue-mid",
+   "from": "mid",
+   "input": "due-older-issue",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "due-older-issue-fresh",
+   "from": "fresh",
+   "input": "due-older-issue",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "due-older-issue-docs-only",
+   "from": "docs-only",
+   "input": "due-older-issue",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-older-issue-rec-docs",
+   "from": "rec-docs",
+   "input": "due-older-issue",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-older-issue-rec-standalone",
+   "from": "rec-standalone",
+   "input": "due-older-issue",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-older-issue-rec-milestone",
+   "from": "rec-milestone",
+   "input": "due-older-issue",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-issue-at-mark-empty",
+   "from": "empty",
+   "input": "due-issue-at-mark",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-issue-at-mark-garbage",
+   "from": "garbage",
+   "input": "due-issue-at-mark",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-issue-at-mark-stale",
+   "from": "stale",
+   "input": "due-issue-at-mark",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-issue-at-mark-synced",
+   "from": "synced",
+   "input": "due-issue-at-mark",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-issue-at-mark-mid",
+   "from": "mid",
+   "input": "due-issue-at-mark",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "due-issue-at-mark-fresh",
+   "from": "fresh",
+   "input": "due-issue-at-mark",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "due-issue-at-mark-docs-only",
+   "from": "docs-only",
+   "input": "due-issue-at-mark",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-issue-at-mark-rec-docs",
+   "from": "rec-docs",
+   "input": "due-issue-at-mark",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-issue-at-mark-rec-standalone",
+   "from": "rec-standalone",
+   "input": "due-issue-at-mark",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-issue-at-mark-rec-milestone",
+   "from": "rec-milestone",
+   "input": "due-issue-at-mark",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-gh-fails-with-issue-empty",
+   "from": "empty",
+   "input": "due-gh-fails-with-issue",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-gh-fails-with-issue-garbage",
+   "from": "garbage",
+   "input": "due-gh-fails-with-issue",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-gh-fails-with-issue-stale",
+   "from": "stale",
+   "input": "due-gh-fails-with-issue",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-gh-fails-with-issue-synced",
+   "from": "synced",
+   "input": "due-gh-fails-with-issue",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-gh-fails-with-issue-mid",
+   "from": "mid",
+   "input": "due-gh-fails-with-issue",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "due-gh-fails-with-issue-fresh",
+   "from": "fresh",
+   "input": "due-gh-fails-with-issue",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "due-gh-fails-with-issue-docs-only",
+   "from": "docs-only",
+   "input": "due-gh-fails-with-issue",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-gh-fails-with-issue-rec-docs",
+   "from": "rec-docs",
+   "input": "due-gh-fails-with-issue",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-gh-fails-with-issue-rec-standalone",
+   "from": "rec-standalone",
+   "input": "due-gh-fails-with-issue",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-gh-fails-with-issue-rec-milestone",
+   "from": "rec-milestone",
+   "input": "due-gh-fails-with-issue",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-base-moved-empty",
+   "from": "empty",
+   "input": "due-base-moved",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-base-moved-garbage",
+   "from": "garbage",
+   "input": "due-base-moved",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-base-moved-stale",
+   "from": "stale",
+   "input": "due-base-moved",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-base-moved-synced",
+   "from": "synced",
+   "input": "due-base-moved",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-base-moved-mid",
+   "from": "mid",
+   "input": "due-base-moved",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "due-base-moved-fresh",
+   "from": "fresh",
+   "input": "due-base-moved",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "due-base-moved-docs-only",
+   "from": "docs-only",
+   "input": "due-base-moved",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-base-moved-rec-docs",
+   "from": "rec-docs",
+   "input": "due-base-moved",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-base-moved-rec-standalone",
+   "from": "rec-standalone",
+   "input": "due-base-moved",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-base-moved-rec-milestone",
+   "from": "rec-milestone",
+   "input": "due-base-moved",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-fetch-fails-empty",
+   "from": "empty",
+   "input": "due-fetch-fails",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-fetch-fails-garbage",
+   "from": "garbage",
+   "input": "due-fetch-fails",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-fetch-fails-stale",
+   "from": "stale",
+   "input": "due-fetch-fails",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-fetch-fails-synced",
+   "from": "synced",
+   "input": "due-fetch-fails",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-fetch-fails-mid",
+   "from": "mid",
+   "input": "due-fetch-fails",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "due-fetch-fails-fresh",
+   "from": "fresh",
+   "input": "due-fetch-fails",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "due-fetch-fails-docs-only",
+   "from": "docs-only",
+   "input": "due-fetch-fails",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-fetch-fails-rec-docs",
+   "from": "rec-docs",
+   "input": "due-fetch-fails",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^standalone$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-fetch-fails-rec-standalone",
+   "from": "rec-standalone",
+   "input": "due-fetch-fails",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^milestone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "due-fetch-fails-rec-milestone",
+   "from": "rec-milestone",
+   "input": "due-fetch-fails",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^docs$",
+    "^standalone$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "record-docs-empty",
+   "from": "empty",
+   "input": "record-docs",
+   "to": "docs-only",
+   "exit": 0,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "record-docs-garbage",
+   "from": "garbage",
+   "input": "record-docs",
+   "to": "docs-only",
+   "exit": 0,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "record-docs-stale",
+   "from": "stale",
+   "input": "record-docs",
+   "to": "rec-docs",
+   "exit": 0,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "record-docs-synced",
+   "from": "synced",
+   "input": "record-docs",
+   "to": "rec-docs",
+   "exit": 0,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "record-docs-fresh",
+   "from": "fresh",
+   "input": "record-docs",
+   "to": "=",
+   "exit": 0,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "record-docs-docs-only",
+   "from": "docs-only",
+   "input": "record-docs",
+   "to": "=",
+   "exit": 0,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "record-docs-rec-docs",
+   "from": "rec-docs",
+   "input": "record-docs",
+   "to": "=",
+   "exit": 0,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "record-standalone-marks-stale",
+   "from": "stale",
+   "input": "record-standalone-marks",
+   "to": "rec-standalone",
+   "exit": 0,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "record-milestone-abbreviated-sha-stale",
+   "from": "stale",
+   "input": "record-milestone-abbreviated-sha",
+   "to": "rec-milestone",
+   "exit": 0,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "record-no-scanner",
+   "from": "*",
+   "input": "record-no-scanner",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^usage: {script} record <state dir> docs\\|standalone\\|milestone \\[--sha <rev>\\] \\[key=value \\.\\.\\.\\]$"
+   ]
+  },
+  {
+   "id": "record-unknown-scanner",
+   "from": "*",
+   "input": "record-unknown-scanner",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^usage: {script} record <state dir> docs\\|standalone\\|milestone \\[--sha <rev>\\] \\[key=value \\.\\.\\.\\]$"
+   ]
+  },
+  {
+   "id": "record-sha-without-value",
+   "from": "*",
+   "input": "record-sha-without-value",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^usage: {script} record <state dir> docs\\|standalone\\|milestone \\[--sha <rev>\\] \\[key=value \\.\\.\\.\\]$"
+   ]
+  },
+  {
+   "id": "record-sha-not-a-commit",
+   "from": "*",
+   "input": "record-sha-not-a-commit",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^not a commit: no-such-rev$"
+   ]
+  },
+  {
+   "id": "record-sha-names-a-tree",
+   "from": "*",
+   "input": "record-sha-names-a-tree",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^not a commit: [0-9a-f]{40}$"
+   ]
+  },
+  {
+   "id": "record-mark-without-equals",
+   "from": "*",
+   "input": "record-mark-without-equals",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^not key=value: issue$"
+   ]
+  },
+  {
+   "id": "record-valid-sha-then-bad-mark",
+   "from": "*",
+   "input": "record-valid-sha-then-bad-mark",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^not key=value: bad$"
+   ]
+  },
+  {
+   "id": "base-remote-ref",
+   "from": "*",
+   "input": "base-remote-ref",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^5d04d50feadd3dbb8f1c55444f18f599d46cac31$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "base-local-branch",
+   "from": "*",
+   "input": "base-local-branch",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^894337a99819306e0d4568340cf122f144837b1e$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "base-key-empty",
+   "from": "*",
+   "input": "base-key-empty",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^5d04d50feadd3dbb8f1c55444f18f599d46cac31$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "base-key-absent",
+   "from": "*",
+   "input": "base-key-absent",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^5d04d50feadd3dbb8f1c55444f18f599d46cac31$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "base-named-branch",
+   "from": "*",
+   "input": "base-named-branch",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^5d04d50feadd3dbb8f1c55444f18f599d46cac31$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "base-unresolved",
+   "from": "*",
+   "input": "base-unresolved",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "uncovered-lists",
+   "from": "*",
+   "input": "uncovered-lists",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^4$",
+    "^5$",
+    "^12$",
+    "^41$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "uncovered-above",
+   "from": "*",
+   "input": "uncovered-above",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^9$",
+    "^12$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "uncovered-other-files",
+   "from": "*",
+   "input": "uncovered-other-files",
+   "to": "=",
+   "exit": 0,
+   "stdout": [
+    "^6$"
+   ],
+   "stderr": []
+  },
+  {
+   "id": "uncovered-all-named",
+   "from": "*",
+   "input": "uncovered-all-named",
+   "to": "=",
+   "exit": 0,
+   "stdout": [],
+   "stderr": []
+  },
+  {
+   "id": "uncovered-gh-fails",
+   "from": "*",
+   "input": "uncovered-gh-fails",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^{script} uncovered: gh failed: "
+   ]
+  },
+  {
+   "id": "uncovered-gh-garbage",
+   "from": "*",
+   "input": "uncovered-gh-garbage",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^{script} uncovered: unexpected gh output$"
+   ]
+  },
+  {
+   "id": "uncovered-bad-above",
+   "from": "*",
+   "input": "uncovered-bad-above",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^usage: {script} uncovered <state dir> \\[<above>\\]$"
+   ]
+  },
+  {
+   "id": "usage-no-command",
+   "from": "*",
+   "input": "usage-no-command",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "usage: {script} due\\|record\\|base\\|uncovered <state dir> \\.\\.\\."
+   ]
+  },
+  {
+   "id": "usage-no-state-dir",
+   "from": "*",
+   "input": "usage-no-state-dir",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "usage: {script} due\\|record\\|base\\|uncovered <state dir> \\.\\.\\."
+   ]
+  },
+  {
+   "id": "unknown-command",
+   "from": "*",
+   "input": "unknown-command",
+   "to": "=",
+   "exit": 1,
+   "stdout": [],
+   "stderr": [
+    "^unknown command: frobnicate$"
+   ]
+  },
+  {
+   "id": "due-no-repo-md",
+   "from": "*",
+   "input": "due-no-repo-md",
+   "to": "=",
+   "exit": 2,
+   "stdout": [],
+   "stderr": [
+    "REPO\\.md: No such file or directory"
+   ]
+  },
+  {
+   "id": "record-no-repo-md",
+   "from": "*",
+   "input": "record-no-repo-md",
+   "to": "=",
+   "exit": 2,
+   "stdout": [],
+   "stderr": [
+    "REPO\\.md: No such file or directory"
+   ]
+  },
+  {
+   "id": "base-no-repo-md",
+   "from": "*",
+   "input": "base-no-repo-md",
+   "to": "=",
+   "exit": 2,
+   "stdout": [],
+   "stderr": [
+    "REPO\\.md: No such file or directory"
+   ]
+  },
+  {
+   "id": "uncovered-no-repo-md",
+   "from": "*",
+   "input": "uncovered-no-repo-md",
+   "to": "=",
+   "exit": 2,
+   "stdout": [],
+   "stderr": [
+    "REPO\\.md: No such file or directory"
+   ]
+  }
+ ],
+ "impossible": [
+  {
+   "from": "mid",
+   "input": "record-docs",
+   "why": "the write is the same merge as from stale; covered there"
+  },
+  {
+   "from": "rec-standalone",
+   "input": "record-docs",
+   "why": "the write is the same merge as from stale; covered there"
+  },
+  {
+   "from": "rec-milestone",
+   "input": "record-docs",
+   "why": "the write is the same merge as from stale; covered there"
+  },
+  {
+   "from": "empty",
+   "input": "record-standalone-marks",
+   "why": "the write is the same merge for every state; stale shows it keeps the other scanners and the other marks"
+  },
+  {
+   "from": "garbage",
+   "input": "record-standalone-marks",
+   "why": "the write is the same merge for every state; stale shows it keeps the other scanners and the other marks"
+  },
+  {
+   "from": "synced",
+   "input": "record-standalone-marks",
+   "why": "the write is the same merge for every state; stale shows it keeps the other scanners and the other marks"
+  },
+  {
+   "from": "mid",
+   "input": "record-standalone-marks",
+   "why": "the write is the same merge for every state; stale shows it keeps the other scanners and the other marks"
+  },
+  {
+   "from": "fresh",
+   "input": "record-standalone-marks",
+   "why": "the write is the same merge for every state; stale shows it keeps the other scanners and the other marks"
+  },
+  {
+   "from": "docs-only",
+   "input": "record-standalone-marks",
+   "why": "the write is the same merge for every state; stale shows it keeps the other scanners and the other marks"
+  },
+  {
+   "from": "rec-docs",
+   "input": "record-standalone-marks",
+   "why": "the write is the same merge for every state; stale shows it keeps the other scanners and the other marks"
+  },
+  {
+   "from": "rec-standalone",
+   "input": "record-standalone-marks",
+   "why": "the write is the same merge for every state; stale shows it keeps the other scanners and the other marks"
+  },
+  {
+   "from": "rec-milestone",
+   "input": "record-standalone-marks",
+   "why": "the write is the same merge for every state; stale shows it keeps the other scanners and the other marks"
+  },
+  {
+   "from": "empty",
+   "input": "record-milestone-abbreviated-sha",
+   "why": "the write is the same merge for every state; stale shows it stamps the full SHA of the revision, not the base"
+  },
+  {
+   "from": "garbage",
+   "input": "record-milestone-abbreviated-sha",
+   "why": "the write is the same merge for every state; stale shows it stamps the full SHA of the revision, not the base"
+  },
+  {
+   "from": "synced",
+   "input": "record-milestone-abbreviated-sha",
+   "why": "the write is the same merge for every state; stale shows it stamps the full SHA of the revision, not the base"
+  },
+  {
+   "from": "mid",
+   "input": "record-milestone-abbreviated-sha",
+   "why": "the write is the same merge for every state; stale shows it stamps the full SHA of the revision, not the base"
+  },
+  {
+   "from": "fresh",
+   "input": "record-milestone-abbreviated-sha",
+   "why": "the write is the same merge for every state; stale shows it stamps the full SHA of the revision, not the base"
+  },
+  {
+   "from": "docs-only",
+   "input": "record-milestone-abbreviated-sha",
+   "why": "the write is the same merge for every state; stale shows it stamps the full SHA of the revision, not the base"
+  },
+  {
+   "from": "rec-docs",
+   "input": "record-milestone-abbreviated-sha",
+   "why": "the write is the same merge for every state; stale shows it stamps the full SHA of the revision, not the base"
+  },
+  {
+   "from": "rec-standalone",
+   "input": "record-milestone-abbreviated-sha",
+   "why": "the write is the same merge for every state; stale shows it stamps the full SHA of the revision, not the base"
+  },
+  {
+   "from": "rec-milestone",
+   "input": "record-milestone-abbreviated-sha",
+   "why": "the write is the same merge for every state; stale shows it stamps the full SHA of the revision, not the base"
+  }
+ ]
+}

@@ -1,23 +1,13 @@
-"""`question-bot.sh start`: an installed service this session cannot reach, and `--respect-manual`."""
-import fcntl
+"""`question-bot.py start`: an installed service this session cannot reach, and `--respect-manual`."""
+import ast
 import os
-import stat
 import unittest
 
+from botfakes import STUB, UNIT, lock_held, write_executable
 from test_question_bot_stale import BotCase
 
-UNIT = "code-factory-bot.service"
 RESTART = f"systemctl --user restart {UNIT}"
 ENABLE = f"systemctl --user enable --now {UNIT}"
-STUB = """#!/usr/bin/env bash
-echo "$*" >> "$STUB_CALLS"
-case $2 in
-  show-environment) exit "$STUB_SHOW_ENV" ;;
-  is-enabled) exit "$STUB_ENABLED" ;;
-  show) [[ -z ${STUB_SHOW_FAIL:-} ]] || exit 1; echo "${STUB_MAINPID:-0}" ;;
-  start | restart) echo "logged in as stub" >> "$XDG_STATE_HOME/code-factory/bot.log" ;;
-esac
-"""
 
 
 class ServiceCase(BotCase):
@@ -26,10 +16,7 @@ class ServiceCase(BotCase):
         self.install(os.path.join(self.s.root, "plugin"))
         self.state = os.path.join(self.env["XDG_STATE_HOME"], "code-factory")
         self.calls = os.path.join(self.s.root, "systemctl-calls")
-        stub = os.path.join(self.s.root, "bin", "systemctl")
-        with open(stub, "w") as f:
-            f.write(STUB)
-        os.chmod(stub, os.stat(stub).st_mode | stat.S_IXUSR)
+        write_executable(os.path.join(self.s.root, "bin", "systemctl"), STUB)
         self.env.update(STUB_CALLS=self.calls, STUB_SHOW_ENV="0", STUB_ENABLED="0")
 
     def install_unit(self, reachable, enabled=True):
@@ -43,17 +30,7 @@ class ServiceCase(BotCase):
                         STUB_ENABLED="0" if reachable and enabled else "1")
 
     def bot_running(self):
-        try:
-            fd = os.open(os.path.join(self.state, "bot.lock"), os.O_RDONLY)
-        except FileNotFoundError:
-            return False
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            return False
-        except BlockingIOError:
-            return True
-        finally:
-            os.close(fd)
+        return lock_held(os.path.join(self.state, "bot.lock"))
 
     def read(self, name):
         try:
@@ -262,11 +239,9 @@ class RespectManual(ServiceCase):
 
 
 class Usage(ServiceCase):
-    def test_usage_is_the_whole_header_comment(self):
-        with open(os.path.join(self.plugin, "scripts", "question-bot.sh")) as f:
-            lines = f.read().splitlines()[1:]
-        end = next(i for i, line in enumerate(lines) if not line.startswith("#"))
-        header = [line[2:] if line.startswith("# ") else line[1:] for line in lines[:end]]
+    def test_usage_is_the_whole_module_docstring(self):
+        with open(os.path.join(self.plugin, "scripts", "question-bot.py")) as f:
+            header = ast.get_docstring(ast.parse(f.read()), clean=False).splitlines()
         done = self.script()
         self.assertNotEqual(done.returncode, 0)
         self.assertEqual(done.stderr.splitlines(), header)

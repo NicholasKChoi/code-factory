@@ -30,7 +30,7 @@ drafts repro items. Write every item to these rules:
   an upgrade, a command outside the sandbox). The title is the action; the body gives the exact
   command and where to run it, what waits on it, and what proceeds without it. The handoff that asks
   for the milestone-close retro also carries `retro: <milestone id>`; until the owner answers it, the
-  manager keeps or clears it only by `retro-gather.sh handoff`, which deletes it once every
+  manager keeps or clears it only by `retro-gather.py handoff`, which deletes it once every
   integration of that milestone is covered by the recorded retro. An answer on it is routed and the
   item then deleted, as any answered item is.
 - **Decided so far**: the research agent calls `scripts/decided.py` for the item's `blocks` ids and

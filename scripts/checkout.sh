@@ -165,7 +165,7 @@ load_factory() {
   wr=${wr:-worktrees}
   if [[ $wr == /* || /$wr/ == */../* || /$wr/ == */./* ]]; then die 2 "bad worktreeRoot $wr"; fi
   root=$factory/$wr
-  code=$(bash "$scripts/code-repo.sh" "$factory")
+  code=$(python3 "$scripts/code-repo.py" "$factory")
 }
 
 load_origin() {
