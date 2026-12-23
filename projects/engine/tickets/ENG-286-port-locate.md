@@ -70,6 +70,6 @@ none
 Source: reports/ENG-286-review-6.md; passed tips: none; bounced tip: ecb0600954c6414b5e9dc4573e6bde67f2ad6e84
 
 ### Required fixes
-- [ ] scripts/locate.py:16 - (text) Replace the two comment lines above `READ_STATE_DIR` with exactly:
+- [x] scripts/locate.py:16 - (text) Replace the two comment lines above `READ_STATE_DIR` with exactly:
   # Run as a child so a config that is not a JSON object ends the script with the interpreter's own
   # traceback from "<string>" and exit 1, as it always has; reading it in-process would change the traceback.

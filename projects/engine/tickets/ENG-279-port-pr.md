@@ -88,3 +88,10 @@ none
 - Underspecified: the ticket said the base already held ENG-270's end state (`pr.sh` calling `next.py`), but ENG-270 is not integrated. That left the spelling of the `unsaved` line, and the dual-spelling pattern, without a fixed base. Only a reviewer checked `origin.commit`, and the order with ENG-273, ENG-277, and ENG-278 was not stated.
 - Changed: Context and Scope 2 now describe ENG-270's end state. The `unsaved` pattern names `next.py` alone. A new test checks that `origin.commit` is an ancestor of `HEAD`, holds `pr.sh`, and holds no `next.sh`. Depends on adds ENG-273 and ENG-278, which edit the `rebases.py` docstring, the `stale-body` header, and `prs.md`. ENG-277 runs in parallel, as Scope 4 explains. The `allow.py` header example is gone, and `test_python_allow_rules_migration.py` is left alone.
 - No branch work exists.
+
+## Rework 1 - 2026-12-22 (review)
+Source: reports/ENG-279-review-6.md; passed tips: none; bounced tip: 0cb70d558af139cbb4962dd4b74d2ce953306238
+
+### Required fixes
+- [ ] tests/acceptance/test_pr_model.py:403 - Add a `ModelFileTest` in the shape of `test_checkout_model.py:554`. It builds a `PrModel` on a fresh `Scratch` and calls `world()`, collects the argv of every model input, and asserts `{"title", "create", "body", "footer", "base"} <= {a[0] for a in argv.values() if a}` and `[] in argv.values()`. Record the break: delete the `footer` and `footer-without-marker` inputs, their transitions, and their `impossible` entries from `models/pr.json`, and the subset assertion fails, because the set drops from {title, create, body, footer, base, frob} to {title, create, body, base, frob}.
+- [ ] tests/acceptance/test_pr.py:195 - In `test_the_stale_body_path_is_next_py_called_with_the_report_arguments`, assert the file at `path` reads `f"<!-- stale-body head: {SHA} -->\n## Summary\nhello\n"`. The stub never creates `path`, so the file is absent before the run. Record the break at `scripts/pr.py:238`: drop the head-line prefix, and the file reads `## Summary\nhello\n` instead.

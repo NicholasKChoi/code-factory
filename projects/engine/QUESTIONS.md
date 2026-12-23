@@ -97,18 +97,3 @@ ENG-276 (port checks-evidence) is parked as needs_spec: its model pins origin.co
 - Other M7 ports stacked on unmerged branches share this origin.commit problem
 
 ### Answer
-
-## Q237: Add phone-only factory sessions (no terminal) to the backlog?
-kind: decision
-options: A) Standalone bug: not a bug | B) Standalone chore: it changes owner-visible behavior | C) Debug: no cause to find | D) Milestone: add it as a new feature | E) Docs: not a docs gap | F) Drop: keep terminal handoffs
-recommendation: D: it adds owner-visible behavior and needs a design (who owns the server, nightly shutdown).
-priority: low
-thread: 1585088797119352832
-
-Only you can say if this is worth building: it adds a way to start factory sessions from your phone, and it adds scope to the backlog.
-- Today every handoff says to run a command in a terminal on the machine (docs/guide.md, drive handoffs). Eight past handoffs did.
-- Idea: keep a Claude Code Remote Control server running in the repo so a handoff can link to a session you open from the phone.
-- Open: the bot service stops at the 2AM shutdown, and the first run needs a terminal to accept Remote Control.
-- Scanner confidence: standard. Report: discovery/milestone-2026-12-22-1.md
-
-### Answer
