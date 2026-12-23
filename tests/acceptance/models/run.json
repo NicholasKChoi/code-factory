@@ -3,13 +3,14 @@
   "origin": {"path": "scripts/run.sh", "commit": "76b6f1f76f3eb8f6225db287142a3ae693fed01f"},
   "kind": "stateful",
   "exits": [0, 1, 2, 3, 128],
-  "initial": ["no-setup", "exports", "comment", "no-repo-md", "failing"],
+  "initial": ["no-setup", "exports", "comment", "no-repo-md", "failing", "pipe-fails"],
   "states": {
     "no-setup": "REPO.md has shellSetup: \"\"",
     "exports": "shellSetup prints to stdout and stderr, then exports CF_PROBE=1",
     "comment": "shellSetup exports CF_PROBE=2 and its line ends with a # comment that holds quote marks, after the closing quote",
     "no-repo-md": "the state dir holds no REPO.md",
-    "failing": "shellSetup prints to stdout and stderr, then fails"
+    "failing": "shellSetup prints to stdout and stderr, then fails",
+    "pipe-fails": "shellSetup prints to stdout, then runs a pipeline whose first stage fails and whose last succeeds"
   },
   "inputs": {
     "no-args": "no arguments",
@@ -20,7 +21,8 @@
     "exit-three": "command: exit 3",
     "several-args": "the command is the four arguments echo, 'a, an empty string, and b' (joined by single spaces: two spaces between a and b)",
     "print-dir": "command: pwd, with <dir> the code repo and the caller in the scratch root",
-    "dir-outside-repo": "<dir> is <root>/outside, in no git repo (GIT_CEILING_DIRECTORIES=<root>)"
+    "dir-outside-repo": "<dir> is <root>/outside, in no git repo (GIT_CEILING_DIRECTORIES=<root>)",
+    "sigpipe": "command: a pipeline whose reader closes early, then print the writer's exit status (141 under the default SIGPIPE disposition)"
   },
   "transitions": [
     {"id": "usage-no-args", "from": "*", "input": "no-args", "to": "=", "exit": 2, "stdout": [], "stderr": ["^usage: {script} <dir> <command string>$"]},
@@ -51,6 +53,17 @@
     {"id": "failing-streams-exit-zero", "from": "failing", "input": "streams-exit-zero", "to": "=", "exit": 2, "stdout": [], "stderr": ["^{script}: shellSetup failed: echo noise; echo err >&2; false$"]},
     {"id": "failing-exit-three", "from": "failing", "input": "exit-three", "to": "=", "exit": 2, "stdout": [], "stderr": ["^{script}: shellSetup failed: echo noise; echo err >&2; false$"]},
     {"id": "failing-several-args", "from": "failing", "input": "several-args", "to": "=", "exit": 2, "stdout": [], "stderr": ["^{script}: shellSetup failed: echo noise; echo err >&2; false$"]},
-    {"id": "failing-print-dir", "from": "failing", "input": "print-dir", "to": "=", "exit": 2, "stdout": [], "stderr": ["^{script}: shellSetup failed: echo noise; echo err >&2; false$"]}
+    {"id": "failing-print-dir", "from": "failing", "input": "print-dir", "to": "=", "exit": 2, "stdout": [], "stderr": ["^{script}: shellSetup failed: echo noise; echo err >&2; false$"]},
+    {"id": "failing-sigpipe", "from": "failing", "input": "sigpipe", "to": "=", "exit": 2, "stdout": [], "stderr": ["^{script}: shellSetup failed: echo noise; echo err >&2; false$"]},
+    {"id": "sigpipe-no-setup", "from": "no-setup", "input": "sigpipe", "to": "=", "exit": 0, "stdout": ["^141$"], "stderr": []},
+    {"id": "sigpipe-exports", "from": "exports", "input": "sigpipe", "to": "=", "exit": 0, "stdout": ["^141$"], "stderr": []},
+    {"id": "sigpipe-comment", "from": "comment", "input": "sigpipe", "to": "=", "exit": 0, "stdout": ["^141$"], "stderr": []},
+    {"id": "sigpipe-no-repo-md", "from": "no-repo-md", "input": "sigpipe", "to": "=", "exit": 0, "stdout": ["^141$"], "stderr": []},
+    {"id": "pipe-fails-print-probe", "from": "pipe-fails", "input": "print-probe", "to": "=", "exit": 2, "stdout": [], "stderr": ["^{script}: shellSetup failed: echo noise; false \\| true$"]},
+    {"id": "pipe-fails-streams-exit-zero", "from": "pipe-fails", "input": "streams-exit-zero", "to": "=", "exit": 2, "stdout": [], "stderr": ["^{script}: shellSetup failed: echo noise; false \\| true$"]},
+    {"id": "pipe-fails-exit-three", "from": "pipe-fails", "input": "exit-three", "to": "=", "exit": 2, "stdout": [], "stderr": ["^{script}: shellSetup failed: echo noise; false \\| true$"]},
+    {"id": "pipe-fails-several-args", "from": "pipe-fails", "input": "several-args", "to": "=", "exit": 2, "stdout": [], "stderr": ["^{script}: shellSetup failed: echo noise; false \\| true$"]},
+    {"id": "pipe-fails-print-dir", "from": "pipe-fails", "input": "print-dir", "to": "=", "exit": 2, "stdout": [], "stderr": ["^{script}: shellSetup failed: echo noise; false \\| true$"]},
+    {"id": "pipe-fails-sigpipe", "from": "pipe-fails", "input": "sigpipe", "to": "=", "exit": 2, "stdout": [], "stderr": ["^{script}: shellSetup failed: echo noise; false \\| true$"]}
   ]
 }

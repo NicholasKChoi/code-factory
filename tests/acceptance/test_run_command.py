@@ -26,12 +26,14 @@ class RunCommandTest(ScratchCase):
     def test_the_command_is_the_same_process_after_a_shell_setup_ran(self):
         with open(os.path.join(self.s.factory, "REPO.md")) as f:
             text = f.read()
+        self.assertIn('shellSetup: ""', text)
+        self.assertNotIn("CF_PROBE", self.s.env)
         with open(os.path.join(self.s.factory, "REPO.md"), "w") as f:
             f.write(text.replace('shellSetup: ""', 'shellSetup: "export CF_PROBE=1"'))
-        proc = subprocess.Popen([sys.executable, SCRIPT, self.s.code, "echo $$"], cwd=self.s.code,
+        proc = subprocess.Popen([sys.executable, SCRIPT, self.s.code, "echo $$ $CF_PROBE"], cwd=self.s.code,
                                 env=self.s.env, stdout=subprocess.PIPE, text=True)
         out, _ = proc.communicate(timeout=TIMEOUT)
-        self.assertEqual(int(out), proc.pid)
+        self.assertEqual(out.split(), [str(proc.pid), "1"])
 
     def test_a_locate_failure_is_the_exit_code_of_the_script(self):
         outside = os.path.join(self.s.root, "outside")

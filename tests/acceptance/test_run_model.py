@@ -18,6 +18,7 @@ SETUPS = {
     "exports": '"%sexport CF_PROBE=1"' % NOISE,
     "comment": '"export CF_PROBE=2"   # say "hi"',
     "failing": '"%sfalse"' % NOISE,
+    "pipe-fails": '"echo noise; false | true"',
 }
 SETUP_LINE = re.compile(r"(?m)^  shellSetup:.*$")
 PROBE = 'echo "probe=${CF_PROBE-unset}"'
@@ -53,12 +54,14 @@ class RunModel(ModelCase):
     def state_exports(self): self.set_setup("exports")
     def state_comment(self): self.set_setup("comment")
     def state_failing(self): self.set_setup("failing")
+    def state_pipe_fails(self): self.set_setup("pipe-fails")
     def state_no_repo_md(self): os.remove(self.repo_md)
 
     def is_no_setup(self): return self.has_setup("no-setup")
     def is_exports(self): return self.has_setup("exports")
     def is_comment(self): return self.has_setup("comment")
     def is_failing(self): return self.has_setup("failing")
+    def is_pipe_fails(self): return self.has_setup("pipe-fails")
     def is_no_repo_md(self): return not os.path.exists(self.repo_md)
 
     def input_no_args(self): return [], {}
@@ -68,6 +71,7 @@ class RunModel(ModelCase):
     def input_streams_exit_zero(self): return [self.s.code, "echo out; echo err >&2"], {}
     def input_exit_three(self): return [self.s.code, "exit 3"], {}
     def input_several_args(self): return [self.s.code, "echo", "'a", "", "b'"], {}
+    def input_sigpipe(self): return [self.s.code, 'yes | head -1 >/dev/null; echo "${PIPESTATUS[0]}"'], {}
 
     def input_print_dir(self):
         self.cwd = self.s.root

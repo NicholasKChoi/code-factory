@@ -8,6 +8,7 @@ which the permission checker often cannot parse and stops for the owner's approv
 """
 import os
 import re
+import signal
 import subprocess
 import sys
 
@@ -19,7 +20,7 @@ import plugin  # noqa: E402
 NAME = os.path.basename(__file__)
 SETUP_LINE = re.compile(r"\s*shellSetup:\s*\"(.*?)\"\s*(#.*)?$")
 # One bash evaluates the setup and then becomes the command, so what the setup exports reaches it.
-WITH_SETUP = ('setup=$1 cmd=$2; shift 2; eval "$setup" >/dev/null 2>&1 || '
+WITH_SETUP = ('set -o pipefail; setup=$1 cmd=$2; shift 2; eval "$setup" >/dev/null 2>&1 || '
               '{ echo "$0: shellSetup failed: $setup" >&2; exit 2; }; exec bash -c "$cmd"')
 
 
@@ -51,6 +52,9 @@ def main(argv):
 
     command = " ".join(argv[1:])
     setup = shell_setup(done.stdout.rstrip("\n"))
+    # Python starts with these ignored, and exec would pass the ignore on to the command.
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    signal.signal(signal.SIGXFSZ, signal.SIG_DFL)
     if setup:
         os.execvp("bash", ["bash", "-c", WITH_SETUP, NAME, setup, command])
     os.execvp("bash", ["bash", "-c", command])
