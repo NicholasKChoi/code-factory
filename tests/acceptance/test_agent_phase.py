@@ -86,6 +86,34 @@ class PhaseTest(PhaseCase):
         self.hook(payload(subagent_type="review"), script=os.path.join(plugin, "agent-phase.py"))
         self.assertEqual(self.phase(), "before")
 
+    def test_the_lock_is_called_only_with_a_project_and_a_prefix(self):
+        plugin = os.path.join(self.s.root, "plugin")
+        os.makedirs(plugin)
+        for name in ("agent-phase.py", "plugin.py"):
+            shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), plugin)
+        with open(os.path.join(plugin, "lock.py"), "w") as f:
+            f.write("import json, os, sys\n"
+                    "open(sys.argv[0] + '.calls', 'a').write(json.dumps([sys.argv[1:], "
+                    "os.environ.get('CODE_FACTORY_LOCK_OWNER')]) + '\\n')\n")
+        script = os.path.join(plugin, "agent-phase.py")
+        rows = [
+            ("both set", {}, [[["phase", self.s.project, PREFIX + ": review"], OWNER]]),
+            ("project of only whitespace", {"CODE_FACTORY_DRIVE_PROJECT": " "},
+             [[["phase", " ", PREFIX + ": review"], OWNER]]),
+            ("no project", {"CODE_FACTORY_DRIVE_PROJECT": ""}, []),
+            ("no prefix", {"CODE_FACTORY_DRIVE_PHASE": ""}, []),
+        ]
+        for name, env, want in rows:
+            with self.subTest(name):
+                self.hook(payload(subagent_type="review"), script=script, **env)
+                try:
+                    with open(script.replace("agent-phase", "lock") + ".calls") as f:
+                        got = [json.loads(line) for line in f]
+                    os.remove(script.replace("agent-phase", "lock") + ".calls")
+                except FileNotFoundError:
+                    got = []
+                self.assertEqual(got, want)
+
     def test_the_owner_reaches_the_lock(self):
         self.hook(payload(subagent_type="review"))
         self.assertEqual(self.phase(), PREFIX + ": review")

@@ -25,8 +25,6 @@ import plugin
 
 def phase_text():
     tool_input = json.load(sys.stdin)["tool_input"]
-    if not isinstance(tool_input, dict):
-        raise TypeError("tool_input is not an object")
     name = tool_input.get("subagent_type")
     name = name.removeprefix("code-factory:") if isinstance(name, str) and name.strip() else "agent"
     text = name
@@ -34,7 +32,7 @@ def phase_text():
     if isinstance(description, str) and description.strip():
         text += " - " + description
     text = " ".join(text.split())[:120]
-    # A text stdout could not print is no phase: the shell original printed it through a pipe.
+    # Text the stdout encoding rejects (a lone surrogate) records no phase.
     text.encode(sys.stdout.encoding or "utf-8", sys.stdout.errors or "strict")
     return text
 
@@ -50,6 +48,7 @@ def main():
 
 
 if __name__ == "__main__":
+    # Any failure, a payload that is not the hook JSON included, ends the script quietly: a hook never blocks a launch.
     try:
         main()
     except Exception:

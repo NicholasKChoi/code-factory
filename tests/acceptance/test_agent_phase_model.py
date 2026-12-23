@@ -3,6 +3,9 @@
 A state is the manager lock of the project: absent, held by another owner, held by the hook's owner with
 the phase `before`, or held by the hook's owner with the phase one recorded input leaves. The lock is
 written as JSON directly, so a builder never runs either impl, and the phase is read from the file.
+In every state the hook's owner also holds a lock on the code repo, the directory the hook runs in, with
+the phase `before`: an empty project directory resolves to that directory, so a call made with one
+changes that lock and leaves its state.
 A world with any other file in the state dir, or a phase no state names, classifies as no state.
 """
 import glob
@@ -25,6 +28,11 @@ RECORDED = {
     PREFIX + ": docs - a b c": "rec-collapsed",
     PREFIX + ": " + ("docs - " + "x" * 300)[:120]: "rec-cut",
 }
+
+
+def lock_path(state, directory):
+    key = hashlib.sha1(os.path.realpath(directory).encode()).hexdigest()[:16]
+    return os.path.join(state, "manager-%s.json" % key)
 
 
 def payload(**tool_input):
@@ -54,26 +62,35 @@ class AgentPhaseModel(RecordedStates, ModelCase):
     def state(self):
         return os.path.join(self.s.root, "state", "code-factory")
 
-    def lock_file(self):
-        key = hashlib.sha1(os.path.realpath(self.s.project).encode()).hexdigest()[:16]
-        return os.path.join(self.state, "manager-%s.json" % key)
+    def lock_file(self, directory=None):
+        return lock_path(self.state, directory or self.s.project)
+
+    def write_lock(self, directory, owner, phase):
+        epoch = int(time.time())
+        project = os.path.realpath(directory)
+        lock = dict(project=project, slug=os.path.basename(project), repo=self.s.code, owner=owner,
+                    kind="drive", session=owner, mode="drive", phase=phase, started=UPDATED, updated=UPDATED,
+                    renewedEpoch=epoch, updatedEpoch=epoch)
+        with open(self.lock_file(directory), "w") as f:
+            json.dump(lock, f)
 
     def build(self, owner=None, phase="before"):
         os.makedirs(self.s.project)
         os.makedirs(self.state, exist_ok=True)
-        if not owner:
-            return
-        epoch = int(time.time())
-        project = os.path.realpath(self.s.project)
-        lock = dict(project=project, slug=os.path.basename(project), repo=self.s.code, owner=owner,
-                    kind="drive", session=owner, mode="drive", phase=phase, started=UPDATED, updated=UPDATED,
-                    renewedEpoch=epoch, updatedEpoch=epoch)
-        with open(self.lock_file(), "w") as f:
-            json.dump(lock, f)
+        self.write_lock(self.s.code, OWNER, "before")
+        if owner:
+            self.write_lock(self.s.project, owner, phase)
 
     def classify(self):
-        known = {self.lock_file(), os.path.join(self.state, "manager.mutex")}
+        known = {self.lock_file(), self.lock_file(self.s.code), os.path.join(self.state, "manager.mutex")}
         if not set(glob.glob(os.path.join(self.state, "*"))) <= known:
+            return None
+        try:
+            with open(self.lock_file(self.s.code)) as f:
+                code_lock = json.load(f)
+        except FileNotFoundError:
+            return None
+        if (code_lock["owner"], code_lock["phase"]) != (OWNER, "before"):
             return None
         try:
             with open(self.lock_file()) as f:

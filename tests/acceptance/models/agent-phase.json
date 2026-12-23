@@ -26,7 +26,7 @@
     "description-not-string": "a payload with subagent_type `review` and description the number 5",
     "whitespace-collapsed": "a payload with subagent_type `docs` and description `a`, a newline, a tab, `b`, three spaces, `c`",
     "text-cut": "a payload with subagent_type `docs` and a 300-character description",
-    "project-empty": "a recording payload with CODE_FACTORY_DRIVE_PROJECT empty",
+    "project-empty": "a recording payload with CODE_FACTORY_DRIVE_PROJECT empty, which a lock call would read as the current directory, the code repo",
     "prefix-empty": "a recording payload with CODE_FACTORY_DRIVE_PHASE empty",
     "owner-empty": "a recording payload with CODE_FACTORY_LOCK_OWNER empty, so the lock reads the session id acceptance-session as the owner",
     "owner-other": "a recording payload with CODE_FACTORY_LOCK_OWNER carol, who holds nothing",
