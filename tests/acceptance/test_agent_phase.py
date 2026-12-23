@@ -52,6 +52,7 @@ class PhaseTest(PhaseCase):
              PREFIX + ": docs - a b c"),
             ("long text cut", payload(subagent_type="docs", description="x" * 300),
              PREFIX + ": " + ("docs - " + "x" * 300)[:120]),
+            ("nul dropped", payload(subagent_type="review", description="a\u0000b"), PREFIX + ": review - ab"),
         ]
         for name, stdin, want in rows:
             with self.subTest(name):

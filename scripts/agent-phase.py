@@ -32,6 +32,7 @@ def phase_text():
     if isinstance(description, str) and description.strip():
         text += " - " + description
     text = " ".join(text.split())[:120]
+    text = text.replace("\0", "")
     # Text the stdout encoding rejects (a lone surrogate) records no phase.
     text.encode(sys.stdout.encoding or "utf-8", sys.stdout.errors or "strict")
     return text
