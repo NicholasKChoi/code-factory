@@ -14,7 +14,7 @@ if HERE not in sys.path:
 import plugin  # noqa: E402
 
 # Run as a child so a config that is not a JSON object ends the script with the interpreter's own
-# traceback and exit 1, as it always has; reading it in-process would change both.
+# traceback from "<string>" and exit 1, as it always has; reading it in-process would change the traceback.
 READ_STATE_DIR = 'import json,sys; print(json.load(open(sys.argv[1])).get("stateDir",""))'
 
 
