@@ -85,15 +85,3 @@ What proceeds without it: gates on other tickets (rework, spec) continue.
 Run in a terminal in the code repo: /code-factory:manage engine babysit <PR> for each, or merge origin/main into each branch and push.
 
 ### Answer
-
-## Q239: Restart the question bot service (ENG-305 merged)
-kind: handoff
-options: A) Done | B) Not now
-recommendation: A: loads the merged question-bot.py
-thread: 1585145011379642370
-
-The question bot is running pre-ENG-305 code (merged this pass); a restart loads question-bot.py.
-- Run in a normal shell: systemctl --user restart code-factory-bot.service
-- Nothing else waits on it; drives and gates proceed without it.
-
-### Answer
