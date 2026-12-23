@@ -72,7 +72,7 @@ with the file and the evidence; later runs only look at what is new.
   `standalone bug` when the log names the cause, `debug` when it does not. One that fails and passes on
   the same SHA more than once: a flake, `standalone chore`, unless REPO.md CI behavior already lists it.
 - **Issues**: the issues to consider are exactly the numbers
-  `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/discovery.py uncovered "$FACTORY_DIR" <issue watermark>` prints:
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/discovery.py" uncovered "$FACTORY_DIR" <issue watermark>` prints:
   open issues above the watermark that no BACKLOG.md line, ticket, or board item names as `#<n>`.
   Read each with `gh issue view <n> --json number,title,labels,body`. Do not drop one because an
   earlier discovery report named it, because it reads as an owner proposal, or because you judge a
