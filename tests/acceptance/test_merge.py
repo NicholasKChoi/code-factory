@@ -482,6 +482,8 @@ class MergeRefreshTest(MergeMessageCase):
         for name, graph, puts in rows:
             with self.subTest(name):
                 self.rows(*graph)
+                self.write_checkpoint({"openPRs": {"12": {"headSha": PIN}}})
+                self.assertEqual(self.read_checkpoint()["openPRs"]["12"]["headSha"], PIN)
                 before = self.snapshot()
                 done = self.refresh()
                 self.assertEqual(len(self.puts()), puts, done.stdout + done.stderr)
