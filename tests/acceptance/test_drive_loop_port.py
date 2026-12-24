@@ -358,6 +358,7 @@ class RestartTest(unittest.TestCase):
                 if not queued:
                     self.assertFalse(os.path.exists(restarts), "the loop ran once")
                     continue
+                self.assertTrue(os.path.exists(restarts), "the loop started again")
                 with open(restarts) as f:
                     self.assertEqual([json.loads(line) for line in f],
                                      [{"argv": [*flags, s.project], "file": own, "flock": "free", "manager": ""}])

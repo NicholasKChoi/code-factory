@@ -660,7 +660,7 @@ class Loop:
         self.log = log
 
     def lock_cmd(self, *args, capture=False, quiet=False, stdout=None):
-        """Runs lock, resolved to whichever form exists at this call, so a port mid-run never breaks one."""
+        """Runs lock, resolved to whichever form exists at this call."""
         sink = subprocess.DEVNULL if quiet else None
         try:
             plugin = load_plugin(self.scripts)
