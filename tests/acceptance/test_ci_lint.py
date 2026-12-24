@@ -40,18 +40,20 @@ def lines_running(lint, command, target):
     return [line for line in lint if command in line and re.search(r"(?<![\w/])" + re.escape(target), line)]
 
 
-def load():
+def read_check_job():
     with open(WORKFLOW) as f:
         job = check_job(f.read())
     assert job is not None, "ci.yml has no check job"
-    return lint_lines(job)
+    return job
+
+
+def load():
+    return lint_lines(read_check_job())
 
 
 class ShellScriptsAreGone(unittest.TestCase):
     def test_no_command_names_a_scripts_sh_path(self):
-        with open(WORKFLOW) as f:
-            job = check_job(f.read())
-        self.assertIsNotNone(job, "ci.yml has no check job")
+        job = read_check_job()
         self.assertIn("migrations/*.sh", "\n".join(job))
         self.assertEqual([line for line in job if re.search(r"scripts/\S*\.sh", line)], [])
 
@@ -77,17 +79,13 @@ class EveryCommandRuns(unittest.TestCase):
                     lines_running(lint, "python3 -m unittest discover -s tests/acceptance -p", name), lint)
 
     def test_migration_check_runs_once_in_the_job(self):
-        with open(WORKFLOW) as f:
-            job = "\n".join(check_job(f.read()))
+        job = "\n".join(read_check_job())
         self.assertEqual(job.count("python3 scripts/migration-check.py"), 1)
 
 
 class GlobsMatchFiles(unittest.TestCase):
     def test_every_glob_in_the_job_matches_a_file(self):
-        with open(WORKFLOW) as f:
-            job = check_job(f.read())
-        self.assertIsNotNone(job, "ci.yml has no check job")
-        globs = path_globs(job)
+        globs = path_globs(read_check_job())
         self.assertIn("migrations/*.sh", globs)
         self.assertIn("migrations/*.py", globs)
         self.assertEqual(unmatched(globs), [])
