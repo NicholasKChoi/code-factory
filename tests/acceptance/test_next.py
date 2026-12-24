@@ -736,6 +736,15 @@ class MergePickTest(ScratchCase):
         self.fresh()
         self.assertEqual(self.pick()["pick"], "continue", "the value is read only when a candidate fires")
 
+    def test_unreadable_file_exit_ignores_an_answered_board_item(self):
+        self.fresh()
+        self.candidate(self.declined("checks-pending x"))
+        self.risk("hgh")
+        self.board(("Q1", True))
+        done = self.s.run("scripts/next.py", self.s.project)
+        self.assertEqual((done.returncode, done.stdout), (1, ""))
+        self.assertIn("hgh", done.stderr)
+
     def test_earlier_picks_come_before_merge(self):
         def tagged():
             self.backlog("- (standalone chore) tidy\n")
