@@ -942,6 +942,12 @@ class Loop:
         probe_cost = read_words(summarize(self.probe, 0).split("\n")[0], 3)[1]
         self.total, self.shown = add_cost(self.total, probe_cost)
 
+    def reset_wait(self, reset):
+        """(seconds to sleep, HH:MM it ends) for a window that resets at epoch `reset`: two minutes past
+        it, at most CODE_FACTORY_DRIVE_LIMIT_WAIT."""
+        wait_s = min(int(reset) - int(time.time()) + 120, self.limit_cap)
+        return wait_s, time.strftime("%H:%M", time.localtime(int(time.time()) + wait_s))
+
     def usage_gate(self, n):
         """The Usage cap check before pass n. Returns 0 to run the pass, 2 after waiting out a window
         (redo the pick), and 1 after logging a stop line (sets status)."""
@@ -961,10 +967,7 @@ class Loop:
             self.status = 1
             return 1
         self.usage_waits += 1
-        wait_s = int(reset) - int(time.time()) + 120
-        if wait_s > self.limit_cap:
-            wait_s = self.limit_cap
-        resume = time.strftime("%H:%M", time.localtime(int(time.time()) + wait_s))
+        wait_s, resume = self.reset_wait(reset)
         self.note("usage cap before pass %d: %s at %s%% of %s%%; paused until %s" % (n, window, pct, cap_pct, resume))
         self.phase("drive-loop paused at the usage cap until %s" % resume)
         pause(wait_s)
@@ -1112,10 +1115,7 @@ class Loop:
         # in a row, without counting it toward the pass cap.
         if result != "ok" and reset != "-" and self.limit_waits < 3:
             self.limit_waits += 1
-            wait_s = int(reset) - int(time.time()) + 120
-            if wait_s > self.limit_cap:
-                wait_s = self.limit_cap
-            resume = time.strftime("%H:%M", time.localtime(int(time.time()) + wait_s))
+            wait_s, resume = self.reset_wait(reset)
             self.note("pass %d hit the usage limit; paused until %s" % (n, resume))
             self.phase("drive-loop paused for the usage limit until %s" % resume)
             touch(self.rerun)
