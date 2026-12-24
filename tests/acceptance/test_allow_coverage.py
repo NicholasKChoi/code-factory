@@ -25,7 +25,7 @@ Call = namedtuple("Call", "name interp sub noargs prefixed")
 Rule = namedtuple("Rule", "interp sub wildcard")
 
 EXEMPT = {
-    "init-state.sh": "by design: creates the state dir; only the interactive init command runs it",
+    "init-state.py": "by design: creates the state dir; only the interactive init command runs it",
     "allow.py": "by design: edits the owner's permissions, so the owner approves each run",
 }
 

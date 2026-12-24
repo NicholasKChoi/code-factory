@@ -261,7 +261,7 @@ class OutputTest(MigrateCase):
 
     def test_init_state_names_the_py_for_a_worktree_state_dir(self):
         self.make_worktree(self.s.factory)
-        done = self.s.run("scripts/init-state.sh", self.s.factory)
+        done = self.s.run("scripts/init-state.py", self.s.factory)
         self.assertEqual(done.stdout, f"worktree: {self.s.factory} (run migrate-state.py to convert it to a clone)\n")
 
 
