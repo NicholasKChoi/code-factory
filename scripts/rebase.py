@@ -40,9 +40,13 @@ Steps, in order:
      - without --merged: <old-tip> is not origin/<parent> and equals the merge base of
        origin/<parent> and origin/<lowest child>;
      - fork form only: the child's PR reads mergeStateStatus DIRTY or BEHIND; `graph.py
-       <project-dir>/TASK-GRAPH.md list` has exactly one row whose branch is <child>, and it has
-       status `in_review`, whatever its milestone (a graph that cannot be read is exit 1); `fork`
-       resolves to a merge base (none is a mismatch), and origin/<child> is the commit <tip> names.
+       <project-dir>/TASK-GRAPH.md list branch status pr` has exactly one row whose branch is <child>,
+       whatever its milestone (a graph that cannot be read is exit 1), and it has status `in_review`,
+       or status `awaiting_merge` with a `pr` cell that is a bare PR number whose latest decline
+       (declines.py latest) is class `merge-failed`, the decline only Auto-merge's own merge attempt
+       logs (no decline, another class, one cleared by a later `resolved:` line, or decline files that
+       cannot be read fail it); `fork` resolves to a merge base (none is a mismatch), and
+       origin/<child> is the commit <tip> names.
   4. Per child, bottom-up, on a detached HEAD at origin/<child>:
      replay: `git rebase --onto <new parent tip> <old parent tip>`; a commit already on the new
        parent (patch-identical) is dropped by git;
@@ -78,8 +82,9 @@ Stdout:
                                   1, 2, any other           action: needs-you
                                   A refusal (owner answer Q219: no agent launch) is a fork-form
                                   check on the PR itself: its merge state is not DIRTY or BEHIND,
-                                  its graph rows are not exactly one `in_review` row (an
-                                  `awaiting_merge` row included), or origin/<child> is missing or is
+                                  its graph rows are not exactly one row that passes the status
+                                  rule of step 3 (an `awaiting_merge` row whose latest decline is
+                                  not `merge-failed` included), or origin/<child> is missing or is
                                   not the --expect tip.
 Head record, with --caller only: after each `pushed` line, openPRs.<PR>.headSha in
   <project-dir>/checkpoint.json is set to the pushed SHA, the PR being the `pr` cell of the one graph
@@ -395,18 +400,30 @@ class Rebase:
             return 0, ""
         return None
 
+    def merge_failed(self, pr):
+        """Whether the PR's latest decline is merge-failed; any doubt (a bad cell, an unreadable log) is no."""
+        if not re.fullmatch(r"[1-9][0-9]*", pr):
+            return False
+        try:
+            import declines
+
+            return getattr(declines.latest(self.project, pr), "cls", None) == "merge-failed"
+        except Exception:
+            return False
+
     def check_graph(self):
-        """The fork form's graph rule: exactly one row for the child, and it is in_review."""
+        """The fork form's graph rule: exactly one row for the child, in_review or merge-failed awaiting_merge."""
         c = self.children[0]
-        rc, graph = self.script("graph", os.path.join(self.project, "TASK-GRAPH.md"), "list", "branch", "status")
+        rc, graph = self.script("graph", os.path.join(self.project, "TASK-GRAPH.md"), "list", "branch", "status",
+                                "pr")
         if rc != 0:
             self.stop("failed", 1, 0, "graph.py list: " + first_line(graph))
         rows = [line for line in graph.split("\n") if line.split("\t")[1:2] == [c]]
         if len(rows) != 1:
             self.refused = True
             self.stop("base-mismatch", 4, 0, "%d graph rows have branch %s, not one" % (len(rows), c))
-        status = bash_fields(rows[0], 3)[2]
-        if status != "in_review":
+        _, _, status, pr = bash_fields(rows[0], 4)
+        if status != "in_review" and not (status == "awaiting_merge" and self.merge_failed(pr)):
             self.refused = True
             self.stop("base-mismatch", 4, 0, "graph row status is '%s', not in_review" % status)
 
