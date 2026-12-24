@@ -154,8 +154,8 @@ class SignalTest(unittest.TestCase):
             with self.subTest(signal=signum.name):
                 shell = self.outcome("sh", signum)
                 port = self.outcome("py", signum)
-                self.assertEqual(port, shell)
                 self.assertEqual(port[1:], (True, ""), "both locks are free")
+                self.assertEqual(port, shell)
 
 
 def utc(t):
@@ -253,9 +253,9 @@ class SettingsParityTest(unittest.TestCase):
             with self.subTest(name):
                 shell = self.session("sh", json.dumps(plugins))
                 port = self.session("py", json.dumps(plugins))
-                self.assertEqual(port, shell)
                 self.assertEqual([h["command"].split("/")[-1] for h in port[2]["PreToolUse"][0]["hooks"]],
                                  ["agent-cap-guard.py", "agent-foreground-guard.py", "agent-phase.py"])
+                self.assertEqual(port, shell)
 
 
 # Stands in for lock.py: records its argv in LOCK_CALLS, then runs the real lock.py at REAL_LOCK_PY.
@@ -372,10 +372,10 @@ class LogNameTest(unittest.TestCase):
         for name in ["drive-%s.md" % stamp] + ["drive-%s_%02d.md" % (stamp, n) for n in range(1, 100)]:
             open(os.path.join(reports, name), "w").close()
         done = start(s, [UNCHANGED], FROZEN_STAMP=stamp)
+        self.assertEqual(calls(s), [])
         self.assertEqual(done.returncode, 1)
         self.assertEqual(done.stderr.splitlines(),
                          ["drive-loop.py: no free log name for %s under %s/reports" % (stamp, s.project)])
-        self.assertEqual(calls(s), [])
         self.assertEqual(manager(s), "", "the exit released the manager lock")
 
 
