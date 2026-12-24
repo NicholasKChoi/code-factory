@@ -376,6 +376,10 @@ def kind_of(p):
     return "untagged" if os.path.exists(dot_git) else "plain"
 
 
+def rel_path(p):
+    return p[len(C.root) + 1:] if p.startswith(C.root + "/") else p
+
+
 def ancestors(rel):
     """Each dir strictly between <root> and <root>/<rel>, outermost first."""
     d = C.root
@@ -1044,7 +1048,7 @@ def judge_checkout(path, live, retired):
         if project_of(path) == C.slug:
             clean_remove(path)
     elif kind == "task":
-        b = path[len(C.root) + 1:] if path.startswith(C.root + "/") else path
+        b = rel_path(path)
         if b.startswith("debug/"):
             out(f"kept {path} (debug branch)")
         elif b in live:
@@ -1158,7 +1162,7 @@ def classify_legacy(p):
         return "detached", admin, ""
     if head.startswith("ref: refs/heads/") and len(head) > len("ref: refs/heads/"):
         branch = head[len("ref: refs/heads/"):]
-        rel = p[len(C.root) + 1:] if p.startswith(C.root + "/") else p
+        rel = rel_path(p)
         return ("branch" if branch == rel else "differs"), admin, branch
     return "broken", admin, ""
 
@@ -1220,7 +1224,7 @@ def convert_one(p, rerun):
         out(f"skipped {p} (operation in progress)")
         out(f"cleanup: {p} has a git operation in progress; finish or abort it, then run {rerun}")
     elif verdict == "differs":
-        want = p[len(C.root) + 1:] if p.startswith(C.root + "/") else p
+        want = rel_path(p)
         out(f"skipped {p} (branch differs from path)")
         out(f"cleanup: {p} is on branch {head_branch}, not {want}; switch it to {want} or move its work out "
             f"and delete it, then run {rerun}")
