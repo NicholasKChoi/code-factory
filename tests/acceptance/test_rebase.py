@@ -314,6 +314,28 @@ class RebaseTest(RebaseCase):
         self.assertRegex(self.last(done), r"^failed C: verify: commit \w+ is not one of the child's own commits")
         self.assertTrue(self.last(done).endswith("; unprocessed above: D"))
 
+    def test_verify_matches_author_author_date_and_whole_message_not_the_subject(self):
+        amends = {
+            "author": "--no-edit --author='Other Tester <other@example.invalid>'",
+            "author date": "--no-edit --date=2001-02-03T04:05:06",
+            "message body": "-m c2 -m 'a body the child never had'",
+        }
+        for name, amend in amends.items():
+            with self.subTest(name):
+                self.setUp()
+                a1, _ = self.stack(("B",))
+                before = self.refs()
+                hooks = os.path.join(self.s.root, "hooks")
+                self.write_exec(os.path.join(hooks, "post-rewrite"),
+                                '[ "$1" = rebase ] || exit 0\n'
+                                'git log --format=%s -1 | grep -qx b2 || exit 0\n'
+                                f'git commit -q --amend {amend}\n')
+                env = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.hooksPath", "GIT_CONFIG_VALUE_0": hooks}
+                done = self.rebase("A", a1, "B", env=env)
+                self.assertEqual(done.returncode, FAILED, done.stdout + done.stderr)
+                self.assertRegex(done.stdout, r"\Afailed B: verify: commit \w+ is not one of the child's own commits")
+                self.assertEqual(self.refs(), before)
+
     def refuse_on_origin(self, branch):
         self.write_exec(os.path.join(self.s.origin, "hooks", "update"),
                         f'[ "$1" != refs/heads/{branch} ] || {{ echo "{branch} is protected" >&2; exit 1; }}\n')
