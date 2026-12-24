@@ -13,6 +13,25 @@ from modelcheck import require_history
 
 OK, FAILED, USAGE, CONFLICT, MISMATCH = 0, 1, 2, 3, 4
 MILESTONES = ("none", "M1")
+# (shell header text, rebase.py header text): the fork-form status rule, which only rebase.py widens to a
+# merge-failed awaiting_merge row, so the header-equality test leaves these statements out on both sides.
+PORT_ONLY_STATEMENTS = (
+    ("<project-dir>/TASK-GRAPH.md list` has exactly one row whose branch is <child>, and it has\n"
+     "       status `in_review`, whatever its milestone (a graph that cannot be read is exit 1); `fork`\n"
+     "       resolves to a merge base (none is a mismatch), and origin/<child> is the commit <tip> names.",
+     "<project-dir>/TASK-GRAPH.md list branch status pr` has exactly one row whose branch is <child>,\n"
+     "       whatever its milestone (a graph that cannot be read is exit 1), and it has status `in_review`,\n"
+     "       or status `awaiting_merge` with a `pr` cell that is a bare PR number whose latest decline\n"
+     "       (declines.py latest) is class `merge-failed`, the decline only Auto-merge's own merge attempt\n"
+     "       logs (no decline, another class, one cleared by a later `resolved:` line, or decline files that\n"
+     "       cannot be read fail it); `fork` resolves to a merge base (none is a mismatch), and\n"
+     "       origin/<child> is the commit <tip> names."),
+    ("its graph rows are not exactly one `in_review` row (an\n"
+     "                                  `awaiting_merge` row included), or",
+     "its graph rows are not exactly one row that passes the status\n"
+     "                                  rule of step 3 (an `awaiting_merge` row whose latest decline is\n"
+     "                                  not `merge-failed` included), or"),
+)
 
 
 class RebaseCase(ScratchCase):
@@ -435,8 +454,12 @@ class RebaseTest(RebaseCase):
 class ForkCase(RebaseCase):
     """The fork form: one PR on main, with no PR below or above it, that fell behind main."""
 
-    def standalone(self, conflict=False, behind=True, state="DIRTY", milestone="none", status="in_review"):
-        """B (b1, b2) built on main, pushed; then main moves on by m2 unless `behind` is false."""
+    MERGE_FAILED = "10:00 needs-you: #7 not auto-merged: merge-failed gh pr merge: not mergeable"
+
+    def standalone(self, conflict=False, behind=True, state="DIRTY", milestone="none", status="in_review", pr="",
+                   declines=()):
+        """B (b1, b2) built on main, pushed; then main moves on by m2 unless `behind` is false. `declines` are
+        run-log lines; B's PR is 7."""
         self.on("main")
         self.put("s.txt", "base\n", "m1")
         self.push("main")
@@ -450,8 +473,19 @@ class ForkCase(RebaseCase):
             self.push("main")
         self.set_fork_pr(state)
         if status is not None:
-            self.s.add_row(id="T-1", title="t", milestone=milestone, status=status, branch="B")
+            self.s.add_row(id="T-1", title="t", milestone=milestone, status=status, branch="B", pr=pr)
+        if declines:
+            self.run_log(*declines)
         return self.tip("B")
+
+    def run_log(self, *lines):
+        os.makedirs(os.path.join(self.s.project, "reports"), exist_ok=True)
+        with open(os.path.join(self.s.project, "reports", "run-20261223-000000.md"), "w") as f:
+            f.write("".join(line + "\n" for line in lines))
+
+    def merge_failed(self, **kw):
+        """B's one row is awaiting_merge for PR 7, whose latest decline is merge-failed."""
+        return self.standalone(status="awaiting_merge", pr="7", declines=(self.MERGE_FAILED,), **kw)
 
     def set_fork_pr(self, state):
         with open(self.prs_file, "w") as f:
@@ -472,9 +506,13 @@ class ForkTest(ForkCase):
                 self.assertEqual(self.subjects("main~1..B"), ["m2", "b1", "b2"])
                 self.assertEqual(done.stdout.splitlines(), [f"pushed B {self.tip('B')} from {old}"])
 
-    def test_only_an_in_review_row_of_any_milestone_reading_dirty_or_behind_is_pushed(self):
+    def test_only_an_in_review_or_merge_failed_awaiting_merge_row_of_any_milestone_reading_dirty_or_behind_is_pushed(self):
         cases = {
             "awaiting_merge": ({"status": "awaiting_merge"}, r"graph row status is 'awaiting_merge'"),
+            "awaiting_merge merge-failed": ({"status": "awaiting_merge", "pr": "7", "declines": (self.MERGE_FAILED,)},
+                                            None),
+            "awaiting_merge merge-failed CLEAN": ({"status": "awaiting_merge", "pr": "7", "state": "CLEAN",
+                                                  "declines": (self.MERGE_FAILED,)}, r"PR merge state is CLEAN"),
             "no row": ({"status": None}, r"0 graph rows have branch B"),
             "CLEAN": ({"state": "CLEAN"}, r"PR merge state is CLEAN"),
             "UNKNOWN": ({"state": "UNKNOWN"}, r"PR merge state is UNKNOWN"),
@@ -710,6 +748,23 @@ class CallerTest(ForkCase):
         self.assertEqual(done.returncode, CONFLICT, done.stdout + done.stderr)
         self.assert_action(done, "action: rebase-agent one-pr B")
 
+    def test_behind_caller_routes_a_merge_failed_awaiting_merge_row_like_an_in_review_one(self):
+        old = self.merge_failed()
+        self.write_checkpoint({"openPRs": {"7": {"headSha": old}}})
+        done = self.call("behind", "main", "fork", "--expect", old, "B")
+        self.assertEqual(done.returncode, OK, done.stdout + done.stderr)
+        self.assertEqual(self.subjects("main~1..B"), ["m2", "b1", "b2"])
+        self.assertEqual(done.stdout.splitlines(), [f"pushed B {self.tip('B')} from {old}", "action: resync B"])
+        self.assertEqual(json.loads(self.read_checkpoint()), {"openPRs": {"7": {"headSha": self.tip("B")}}})
+        self.setUp()
+        old = self.merge_failed(conflict=True)
+        before = self.refs()
+        done = self.call("behind", "main", "fork", "--expect", old, "B")
+        self.assertEqual(done.returncode, CONFLICT, done.stdout + done.stderr)
+        self.assertEqual(self.refs(), before)
+        self.assertRegex(done.stdout, r"\Aconflict B: .*s\.txt; unprocessed above: none\n")
+        self.assert_action(done, "action: rebase-agent one-pr B")
+
     def test_behind_caller_sends_each_refusal_to_needs_you_and_pushes_nothing(self):
         def two_rows():
             old = self.standalone()
@@ -721,9 +776,30 @@ class CallerTest(ForkCase):
             self.on("B")
             return self.put("l.txt", "l\n", "local only")
 
+        def awaiting(pr="7", *declines):
+            return lambda: self.standalone(status="awaiting_merge", pr=pr, declines=declines)
+
+        def unreadable_declines():
+            old = self.merge_failed()
+            os.makedirs(os.path.join(self.s.project, "reports", "run-20261224-000000.md"))
+            return old
+
+        refused = "graph row status is 'awaiting_merge', not in_review"
         cases = {
             "awaiting_merge": (lambda: self.standalone(status="awaiting_merge"), "graph row status is 'awaiting_merge'"),
-            "no row": (lambda: self.standalone(status=None), "0 graph rows have branch B"),
+            "awaiting_merge, no decline": (awaiting("7", "10:00 nothing"), refused),
+            "awaiting_merge, another class": (
+                awaiting("7", "10:00 needs-you: #7 not auto-merged: checks-failed head %s" % ("a" * 40)), refused),
+            "awaiting_merge, merge-failed then another class": (
+                awaiting("7", self.MERGE_FAILED, "11:00 needs-you: #7 not auto-merged: checks-pending"), refused),
+            "awaiting_merge, merge-failed cleared": (
+                awaiting("7", self.MERGE_FAILED, "11:00 resolved: PR #7 run-1.md (closed)"), refused),
+            "awaiting_merge, pr cell not a bare number": (
+                awaiting("7a", "10:00 needs-you: #7a not auto-merged: merge-failed x"), refused),
+            "awaiting_merge, unreadable decline files": (unreadable_declines, refused),
+            "draft, merge-failed": (lambda: self.standalone(status="draft", pr="7", declines=(self.MERGE_FAILED,)),
+                                    "graph row status is 'draft'"),
+            "no row":(lambda: self.standalone(status=None), "0 graph rows have branch B"),
             "two rows": (two_rows, "2 graph rows have branch B"),
             "CLEAN": (lambda: self.standalone(state="CLEAN"), "PR merge state is CLEAN"),
             "unexpected tip": (unexpected_tip, r"origin/B is \w+, not the expected tip"),
@@ -741,6 +817,21 @@ class CallerTest(ForkCase):
                 self.assertEqual(self.refs(), before)
                 self.assertEqual(self.read_checkpoint(), cp)
                 self.assertRegex(done.stdout, r"\Abase-mismatch B: " + cause)
+                self.assert_action(done, "action: needs-you")
+
+    def test_behind_caller_refuses_an_awaiting_merge_row_whose_merge_failed_decline_belongs_to_another_pr(self):
+        for name, line in {
+            "other number": "10:00 needs-you: #8 not auto-merged: merge-failed gh pr merge: not mergeable",
+            "longer number sharing the prefix": "10:00 needs-you: #70 not auto-merged: merge-failed x",
+        }.items():
+            with self.subTest(name):
+                self.setUp()
+                old = self.standalone(status="awaiting_merge", pr="7", declines=(line,))
+                before = self.refs()
+                done = self.call("behind", "main", "fork", "--expect", old, "B")
+                self.assertEqual(done.returncode, MISMATCH, done.stdout + done.stderr)
+                self.assertEqual(self.refs(), before)
+                self.assertRegex(done.stdout, r"\Abase-mismatch B: graph row status is 'awaiting_merge', not in_review")
                 self.assert_action(done, "action: needs-you")
 
     def test_behind_caller_launches_the_agent_for_a_mismatch_that_is_not_a_refusal(self):
@@ -902,7 +993,11 @@ class PortTest(ForkCase):
             header.append(line[2:] if line.startswith("# ") else line[1:])
         with open(os.path.join(PLUGIN_ROOT, "scripts", "rebase.py")) as f:
             doc = ast.get_docstring(ast.parse(f.read()))
-        self.assertEqual(doc, "\n".join(header).replace("rebase.sh", "rebase.py"))
+        base = "\n".join(header).replace("rebase.sh", "rebase.py")
+        for n, (shell, port) in enumerate(PORT_ONLY_STATEMENTS):
+            self.assertEqual((base.count(shell), doc.count(port)), (1, 1), n)
+            base, doc = base.replace(shell, "<port-only %d>" % n), doc.replace(port, "<port-only %d>" % n)
+        self.assertEqual(doc, base)
 
     def test_usage_lines_and_the_head_record_name_rebase_py(self):
         done = self.s.run("scripts/rebase.py", self.s.project, "A", "nothex", "B")

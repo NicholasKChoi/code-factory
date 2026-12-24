@@ -405,13 +405,13 @@ class BehindTest(ReconcileCase):
         with open(self.path("reports/%s" % name), "w") as f:
             f.write("".join(l + "\n" for l in lines))
 
-    def selected(self, *logs, merge="DIRTY", status="in_review", milestone="M1"):
+    def selected(self, *logs, merge="DIRTY", status="in_review", milestone="M1", draft=True):
         self.setUp()
         self.row("T-1", pr="12", branch="b", status=status, milestone=milestone)
         self.checkpoint()
         for i, lines in enumerate(logs):
             self.log("run-2026122%d-000000.md" % i, *(l.format(tip=self.tip, tip9=self.tip[:9]) for l in lines))
-        self.answer([pr(12, "b", merge=merge)])
+        self.answer([pr(12, "b", merge=merge, draft=draft)])
         return "behind #12 b" in self.reconcile("--always-read")
 
     def test_selection(self):
@@ -421,6 +421,41 @@ class BehindTest(ReconcileCase):
         self.assertFalse(self.selected(merge="CLEAN"))
         self.assertFalse(self.selected(status="awaiting_merge"))
         self.assertFalse(self.selected(status="draft"))
+
+    def test_an_awaiting_merge_row_is_selected_only_while_its_latest_decline_is_merge_failed(self):
+        failed = "10:00 needs-you: #12 not auto-merged: merge-failed gh pr merge: not mergeable"
+        cases = [
+            ("merge-failed DIRTY", [failed], {}, True),
+            ("merge-failed BEHIND", [failed], {"merge": "BEHIND"}, True),
+            ("merge-failed CLEAN", [failed], {"merge": "CLEAN"}, False),
+            ("no decline", ["10:00 nothing here"], {}, False),
+            ("another class", ["10:00 needs-you: #12 not auto-merged: checks-failed head %s" % ("a" * 40)], {}, False),
+            ("merge-failed then another class",
+             [failed, "11:00 needs-you: #12 not auto-merged: checks-pending"], {}, False),
+            ("another PR's merge-failed", ["10:00 needs-you: #13 not auto-merged: merge-failed x"], {}, False),
+            ("cleared by a merge", [failed, "11:00 resolved: PR #12 run-1.md (merged)"], {}, False),
+            ("cleared by a close", [failed, "11:00 resolved: PR #12 run-1.md (closed)"], {}, False),
+            ("blocked by the dedupe", [failed, "11:00 behind: #12 exit 3 failed at {tip}"], {}, False),
+        ]
+        for name, lines, kw, want in cases:
+            with self.subTest(name):
+                self.assertEqual(self.selected(lines, status="awaiting_merge", draft=False, **kw), want)
+
+    def test_a_row_moved_to_awaiting_merge_in_the_same_call_is_selected_on_a_merge_failed_decline(self):
+        failed = "10:00 needs-you: #12 not auto-merged: merge-failed gh pr merge: not mergeable"
+        self.assertTrue(self.selected([failed], draft=False))
+        self.assertEqual(self.status("T-1"), "awaiting_merge")
+        self.assertFalse(self.selected(["10:00 nothing"], draft=False))
+        self.assertEqual(self.status("T-1"), "awaiting_merge")
+
+    def test_in_review_is_selected_whatever_its_decline_and_other_statuses_are_not(self):
+        failed = "10:00 needs-you: #12 not auto-merged: merge-failed x"
+        other = "10:00 needs-you: #12 not auto-merged: checks-failed head %s" % ("a" * 40)
+        for lines in ([failed], [other], ["10:00 nothing"]):
+            with self.subTest(lines=lines):
+                self.assertTrue(self.selected(lines))
+                self.assertFalse(self.selected(lines, status="draft"))
+                self.assertFalse(self.selected(lines, status="tested"))
 
     def test_dedupe(self):
         t, t9 = "{tip}", "{tip9}"

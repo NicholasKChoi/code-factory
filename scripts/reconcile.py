@@ -55,8 +55,12 @@ run
     5. lastBaseSha = the fetched tip when the base moved, unless the batched read reported
        mergeStateStatus UNKNOWN for an open PR whose row is in_review. The last write.
   Then, with no write: when the batched read ran, `behind #<pr> <branch>` for each open tracked PR
-  reading DIRTY or BEHIND whose row is in_review, unless the dedupe blocks it; then `refresh #<pr>` for
-  each open tracked PR; then `base <sha> moved|unchanged`.
+  reading DIRTY or BEHIND whose row is in_review, or is awaiting_merge with a latest decline
+  (declines.latest, read before any write) of class merge-failed, unless the dedupe blocks it; then
+  `refresh #<pr>` for each open tracked PR; then `base <sha> moved|unchanged`. Merge-failed comes only
+  from Auto-merge's own merge attempt (`merge.py run`), so it marks a PR Auto-merge chose to merge; an
+  awaiting_merge row with any other latest decline, none, or one a `resolved:` line cleared is not
+  selected. A run log that cannot be read for that decline is exit 2 before any write.
 
   Dedupe: a run-log line is PR <n>'s when it holds `behind: #<n> ` at its start or after whitespace (a
   time prefix). Fields after it: `exit <code>` or `merge`, then an optional result, then `at <tip>`;
@@ -403,6 +407,12 @@ def run(project, repo, base, always_read, skip):
         fields = "number,state,isDraft,headRefName" + extra
         prs = read_prs(repo, fields, "open", max(len(in_review), MIN_LIMIT), in_review)
     tickets = new_tickets(project, set(known))
+    stale = [n for n, p in prs.items() if batched and n in tracked and p.get("state") == "OPEN"
+             and p.get("mergeStateStatus") in ("DIRTY", "BEHIND")]
+    try:
+        merge_failed = {n for n in stale if getattr(declines.latest(project, n), "cls", None) == "merge-failed"}
+    except OSError as e:
+        raise Usage("cannot read run logs: %s" % e)
 
     # 1. rows for tickets without one
     for cells in tickets:
@@ -474,10 +484,10 @@ def run(project, repo, base, always_read, skip):
     if batched:
         mine = [n for n in tracked if n in open_prs]
         for n in mine:
-            p = open_prs[n]
-            if (p.get("mergeStateStatus") in ("DIRTY", "BEHIND")
-                    and status.get(row_of.get(n, {}).get("id")) == "in_review" and not blocked(logs, n, tip)):
-                say("behind #%s %s" % (n, p.get("headRefName")))
+            row_status = status.get(row_of.get(n, {}).get("id"))
+            if (n in stale and (row_status == "in_review" or row_status == "awaiting_merge" and n in merge_failed)
+                    and not blocked(logs, n, tip)):
+                say("behind #%s %s" % (n, open_prs[n].get("headRefName")))
         for n in mine:
             say("refresh #%s" % n)
     say("base %s %s" % (tip, "moved" if moved else "unchanged"))

@@ -12,8 +12,8 @@ plus graph rows for the test project (B 11, C 12, X 13, R 14, P 15, F 7, G 8, E 
 K twice, N with no origin branch), a project `other` whose graph has B with pr `#11` and no C, a project
 `broken` whose graph no reader accepts, and a test-project checkpoint.json. Each input writes the gh
 stub's PR list and, when it needs one, a step the stub runs while the list is read (move C on origin,
-lock the checkout root, signal the script), a git shim that fails one git call, or a hook that breaks
-verify. Every call starts from `ready`; a state after a call is which branches origin moved and how,
+lock the checkout root, signal the script), a git shim that fails one git call, a hook that breaks
+verify, or F's row set to awaiting_merge with a run log of decline lines. Every call starts from `ready`; a state after a call is which branches origin moved and how,
 which PR heads checkpoint.json records, and whether the scratch checkout is still there.
 """
 import atexit
@@ -31,6 +31,7 @@ BRANCHES = ("main", "A", "B", "C", "X", "R", "P", "F", "G", "E")
 ROWS = (("B", "11"), ("C", "12"), ("X", "13"), ("R", "14"), ("P", "15"), ("F", "7"), ("G", "8"), ("E", "9"),
         ("K", "17"), ("K", "17"), ("N", "18"))
 CHECKPOINT = {"openPRs": {"99": {"headSha": "c" * 40}}, "other": 1}
+MERGE_FAILED = "10:00 needs-you: #7 not auto-merged: merge-failed gh pr merge: not mergeable"
 PR_HEAD = {"B": "11", "C": "12", "F": "7"}
 REBASED = {"B": ("A", ["b1", "b2"]), "C": ("B", ["c1", "c2"]), "P": ("A", ["p1"]), "F": ("main", ["f1", "f2"])}
 STACK_PRS = {
@@ -371,6 +372,26 @@ class RebaseModel(ModelCase):
     def input_fork_stacked(self): return self.fork(caller="behind", extra=[(20, "Y", "F", "CLEAN")])
     def input_fork_new_parent_tip(self): return self.fork("E", caller="behind")
     def input_graph_fails(self): return self.fork(caller="behind", project="broken")
+
+    def awaiting_f(self, *declines, pr="7"):
+        """F's row (T-6) set to awaiting_merge with the pr cell `pr`, and a run log of `declines`."""
+        self.s.run("scripts/graph.py", os.path.join(self.project(), "TASK-GRAPH.md"), "set", "T-6",
+                   "status=awaiting_merge", "pr=" + pr, check=True)
+        self.write(os.path.join(self.project(), "reports", "run-20261223-000000.md"),
+                   "".join(line + "\n" for line in declines))
+        return self.fork(caller="behind")
+
+    def input_fork_merge_failed(self): return self.awaiting_f(MERGE_FAILED)
+    def input_refuse_awaiting_other_class(self):
+        return self.awaiting_f("10:00 needs-you: #7 not auto-merged: checks-failed head " + "a" * 40)
+    def input_refuse_awaiting_cleared(self):
+        return self.awaiting_f(MERGE_FAILED, "11:00 resolved: PR #7 run-1.md (merged)")
+    def input_refuse_awaiting_bad_pr(self):
+        return self.awaiting_f("10:00 needs-you: #7a not auto-merged: merge-failed x", pr="7a")
+
+    def input_refuse_awaiting_unreadable(self):
+        os.makedirs(os.path.join(self.project(), "reports", "run-20261224-000000.md"))
+        return self.awaiting_f(MERGE_FAILED)
 
     # Inputs: usage errors.
 
