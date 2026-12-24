@@ -819,6 +819,21 @@ class CallerTest(ForkCase):
                 self.assertRegex(done.stdout, r"\Abase-mismatch B: " + cause)
                 self.assert_action(done, "action: needs-you")
 
+    def test_behind_caller_refuses_an_awaiting_merge_row_whose_merge_failed_decline_belongs_to_another_pr(self):
+        for name, line in {
+            "other number": "10:00 needs-you: #8 not auto-merged: merge-failed gh pr merge: not mergeable",
+            "longer number sharing the prefix": "10:00 needs-you: #70 not auto-merged: merge-failed x",
+        }.items():
+            with self.subTest(name):
+                self.setUp()
+                old = self.standalone(status="awaiting_merge", pr="7", declines=(line,))
+                before = self.refs()
+                done = self.call("behind", "main", "fork", "--expect", old, "B")
+                self.assertEqual(done.returncode, MISMATCH, done.stdout + done.stderr)
+                self.assertEqual(self.refs(), before)
+                self.assertRegex(done.stdout, r"\Abase-mismatch B: graph row status is 'awaiting_merge', not in_review")
+                self.assert_action(done, "action: needs-you")
+
     def test_behind_caller_launches_the_agent_for_a_mismatch_that_is_not_a_refusal(self):
         old = self.standalone()
         self.on("C", "B")
