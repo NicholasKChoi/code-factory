@@ -225,6 +225,12 @@ class SimplifyTest(GateCase):
         out = self.call("simplified", self.report("p.md", body))
         self.assertTrue(self.action(out).startswith("launch suite "))
 
+    def test_relaunch_of_both_members_keeps_the_upper_members_base(self):
+        out = self.call("simplified", self.report("p.md", ""))
+        self.assertTrue(self.action(out).startswith("launch simplify "))
+        self.assertEqual(self.brief(out), ["eng-1 %s trim" % self.checkout("eng-1"),
+                                           "eng-2 %s trim base=eng-1" % self.checkout("eng-2")])
+
     def test_missing_proof_relaunches_once_then_stops(self):
         body = "simplify-proof: eng-1 commit %s\n" % self.tip("eng-1")
         out = self.call("simplified", self.report("p.md", body))
