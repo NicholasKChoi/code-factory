@@ -68,19 +68,15 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q247
+next: Q248
 
-## Q246: #385 needs a one-line test fix; #387 red is a flaky test
+## Q247: #369 (ENG-281) not auto-merged; blocks five tickets
 kind: handoff
 blocks: none
 options: A) Done | B) Not now
-thread: 1585429955745947689
-answered: 2026-12-23T22:53Z discord
+priority: high
+thread: 1585449895391658086
 
-RCA of the red shards (reports/pr-385-387-rca-1.md):
-- #385 (ENG-295): real defect. tests/acceptance/test_migrate_state.py:264 still runs scripts/init-state.sh, which the PR deleted. One-line fix to init-state.py; a rerun will not help.
-- #387 (ENG-304): not its defect. An order-dependent test already on main (test_stale_body_port.py caches a scratch 'plugin' module); filed to the backlog as a standalone bug. A rerun may pass.
-Needs: push the test fix to eng-295-port-init-state from a terminal in the code repo (or tell me to run it as rework). Without it: #385 stays open.
+PR #369 (ENG-281, port push) is un-drafted and CLEAN per GitHub now, but merge.py logged it as not auto-merged: gate head 2b2e8c5, an open stale-M7 handoff, and a conflict seen earlier. ENG-283, ENG-284, ENG-316, ENG-319 and ENG-322 wait on it. Needs: look at #369 in GitHub, and merge it or tell me to rebase it.
 
 ### Answer
-Run the rework for eng-295 and retry 387s ci
