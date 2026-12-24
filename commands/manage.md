@@ -307,13 +307,13 @@ from memory:
 14:31 SGS-004 acceptance-test: PASS -> tested
 14:50 batch SGS-004,SGS-009 tech-lead: opened #18, #19
 15:05 needs-you: #19 click Fight! with 10/0/5 vs 0/10/5 on the preview
-15:06 issue: auto mode blocked checkout.sh scratch; review returned BLOCKER
+15:06 issue: auto mode blocked checkout.py scratch; review returned BLOCKER
 ```
 
 Log every gate return and status change, every owner question or decision you need (`needs-you:`,
 with its `Q<n>` when it is on the board), a context cap stop (`cap:`, Files), a usage cap stop (`usage:`),
 and every problem with the factory itself (`issue:`): a blocked command, a workaround, an agent that
-could not do its job, leftovers on disk. Not issue lines: a failed `checkout.sh remove`
+could not do its job, leftovers on disk. Not issue lines: a failed `checkout.py remove`
 (deferred cleanup, common.md Checkouts) and a `.git/config.lock` error that a retry clears; log
 one only when the retry fails. When the mode ends, append `ended <HH:MM> <terminal
 condition>` at the step Final summary gives.
@@ -453,13 +453,13 @@ Before launching acceptance-test on a `reviewed` task, run
 ### Checkouts
 
 Every checkout is a standalone clone under `$FACTORY_DIR/<worktreeRoot>/`, made and removed only by
-`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh` (common.md Checkouts). `checkout.sh`'s header is the contract for each subcommand.
+`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py` (common.md Checkouts). `checkout.py`'s header is the contract for each subcommand.
 
 Never launch a code-factory agent with `isolation: worktree`: its sandbox limits writes to that
 worktree, so it cannot write its report or make its checkout under the state dir.
 
 Task checkouts are at `<branch>`: implementer and docs make them, acceptance-test, simplify, and
-rework reuse them, the manager syncs open-PR tasks with `checkout.sh task` (Batch gate, `gate.py`),
+rework reuse them, the manager syncs open-PR tasks with `checkout.py task` (Batch gate, `gate.py`),
 and the debugger's `debug/<id>` is one too. Scratch checkouts (`<batch>` is `<first id>-<last id>`):
 
 | agent | name | ref | task branches listed |
@@ -477,7 +477,7 @@ and the debugger's `debug/<id>` is one too. Scratch checkouts (`<batch>` is `<fi
 When an agent returns, remove any scratch it left, by its name from the table:
 
 ```bash
-bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" <name>
+python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py remove "$PROJECT_DIR" <name>
 ```
 
 A non-zero exit leaves the path as it is; note it in the `cleanup:` line and never delete it by
@@ -486,21 +486,21 @@ implementer checkout this way; simplify and rework still use it.
 
 `debug/<id>` branches belong to the debug pipeline. `clean` keeps their checkouts (`debug branch`);
 when you delete the branch (debug pipeline, Confirmed), remove its checkout with
-`checkout.sh remove "$PROJECT_DIR" debug/<id>`. Never stack on a debug branch, and never let
+`checkout.py remove "$PROJECT_DIR" debug/<id>`. Never stack on a debug branch, and never let
 tech-lead or babysit act on it.
 
 At the start of `run`, `drive`, `babysit`, and `merge` outside a drive pass, under
 the lock and before any agent launches, run
-`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh clean "$PROJECT_DIR"`. Log its output as one
+`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py clean "$PROJECT_DIR"`. Log its output as one
 `cleanup:` line, not an `issue:`: every `kept <path> (<reason>)` line whatever the reason, and its
 stale-admin-dir line. You never remove a kept path by other means. `remove failed` is deferred cleanup; `legacy worktree` is the
 legacy handoff below. No step removes `.claude/worktrees` entries or runs `git worktree prune`.
 
-Legacy handoff: a `checkout.sh` exit 5, a `clean` `legacy worktree` line, or a `normal-shell:` line
+Legacy handoff: a `checkout.py` exit 5, a `clean` `legacy worktree` line, or a `normal-shell:` line
 from migration 005 means a task worktree from before checkouts were clones is still on disk. Put
 under Needs you (a `kind=handoff` item with the board) both fixes: `/code-factory:upgrade`, and,
 when `stateVersion` is already 5 (a worktree `convert` skipped), the migration's `cleanup:` step
-followed by a rerun of `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh convert "$FACTORY_DIR"` from a
+followed by a rerun of `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py convert "$FACTORY_DIR"` from a
 normal shell. An upgrade alone has nothing left to do in that case.
 
 A task `blocked` on a missing prerequisite returns to `ready` once the user reports it fixed; the

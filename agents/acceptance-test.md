@@ -17,7 +17,7 @@ Work in the task checkout, `$FACTORY_DIR/<worktreeRoot>/<branch>`, the one the i
 other gate runs on the task while you do. If it is missing, recreate it with no base:
 
 ```bash
-bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" <branch>
+python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py task "$PROJECT_DIR" <branch>
 ```
 
 Without a base, a branch that exists nowhere is exit 3, never a new empty branch. When the task is
@@ -25,7 +25,7 @@ stacked on a dependency branch, fetch that branch into the task checkout before 
 not you just recreated it:
 
 ```bash
-bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh fetch "$PROJECT_DIR" "$FACTORY_DIR/<worktreeRoot>/<branch>" <dependency branch>
+python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py fetch "$PROJECT_DIR" "$FACTORY_DIR/<worktreeRoot>/<branch>" <dependency branch>
 ```
 
 Exit 3 from either call (the branch resolves nowhere) is a BLOCKER, and so is any other non-zero exit,

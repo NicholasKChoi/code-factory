@@ -93,11 +93,11 @@ with the file and the evidence; later runs only look at what is new.
   each one that names work rather than a note. Never sweep the whole repo.
 - **Lint drift**: when `commands.lint` is set and cheap, run it on the base in scratch checkout
   `discovery-lint`
-  (`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" discovery-lint origin/<baseBranch>`),
-  then remove it with `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" discovery-lint`
+  (`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py scratch "$PROJECT_DIR" discovery-lint origin/<baseBranch>`),
+  then remove it with `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py remove "$PROJECT_DIR" discovery-lint`
   (a failed remove is deferred cleanup). On a non-zero exit from `scratch`, skip this check and say
   so in your report with the script's message (common.md Checkouts). With no `PROJECT_DIR`, make no
-  `checkout.sh` call: skip this check and say in your report that it was skipped because no project
+  `checkout.py` call: skip this check and say in your report that it was skipped because no project
   was given. Warnings it reports are items only if new since the last SHA.
 
 Report the new watermarks.

@@ -29,7 +29,7 @@ prints a `then:` line. <key> is printed in that line.
 start, per caller. update-push, fixed, direct, reconcile with old `none`: no rebase.sh call; the
 rebase agent for the whole stack. automerge and reconcile first retarget the lowest child
 (`pr.py base <repo> <lowest child PR> <baseBranch>`; a failure logs an `issue:` and the run goes on).
-behind: the row's pre-call record, `checkout.sh task`, and the own-commit check (batch.py); a
+behind: the row's pre-call record, `checkout.py task`, and the own-commit check (batch.py); a
 non-zero exit or a failed check is an `issue:` and a needs-you line, and no rebase.sh call. Then
 `git rev-list --merges origin/<baseBranch>..<branch>` in the task checkout: a merge commit is the
 merge form (no rebase.sh call; the rebase agent in case base-behind-merge with the tip as expected
@@ -39,7 +39,7 @@ records each pushed tip, writes openPRs.<pr>.headSha for each `head of <child> n
 line, and routes its `action:` line:
   babysit-start          the babysitting step
   bookkeeping            the rebase agent, case bookkeeping
-  resync <branch>        checkout.sh task with the pre-call record and own-commit check again; a
+  resync <branch>        checkout.py task with the pre-call record and own-commit check again; a
                          failure is an `issue:` and a needs-you line for that task only
   rebase-agent from <c>  the rebase agent, case conflict, from <c>
   rebase-agent whole-stack   the rebase agent, case base-mismatch; for behind, base-behind-mismatch
@@ -392,7 +392,7 @@ def chain_above(r, prs, branch):
 
 
 def task_sync(r, branch):
-    """checkout.sh task with the pre-call record and own-commit check; an error text, or None."""
+    """checkout.py task with the pre-call record and own-commit check; an error text, or None."""
     try:
         gate = batch.Gate(r.project, "none")
     except batch.Fail as e:
@@ -403,7 +403,7 @@ def task_sync(r, branch):
     pre = gate.pre_call(row)
     code, out, err = run_script("checkout", "task", r.project, branch)
     if code != 0:
-        return "checkout.sh task exit %d: %s" % (code, (lines_of(err + out) or [""])[-1])
+        return "checkout.py task exit %d: %s" % (code, (lines_of(err + out) or [""])[-1])
     try:
         gate = batch.Gate(r.project, "none")
     except batch.Fail as e:

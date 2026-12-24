@@ -59,11 +59,11 @@ Build parent to child from base to head. Process parents before children.
 ## Cascade
 
 Work in your own scratch checkout, made with
-`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" rebase-<bottom branch> origin/<bottom branch>`
+`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py scratch "$PROJECT_DIR" rebase-<bottom branch> origin/<bottom branch>`
 (no task branches listed; it fetches origin). On a non-zero exit, stop and report the script's
 message (common.md Checkouts). Use detached HEAD; never check branches out by name. After writing
 your report, remove it with
-`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" rebase-<bottom branch>`; a
+`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py remove "$PROJECT_DIR" rebase-<bottom branch>`; a
 failed remove is deferred cleanup.
 
 The replay base is the parent's old tip, the commit the child was built on, as in the script; never

@@ -13,7 +13,7 @@ You are the **CI-parity suite gate** for a code-factory project. Read
 
 1. Make a scratch checkout at the top-of-stack SHA the manager names, with the top branch listed
    so the SHA resolves (task branches are not on origin until the PRs open):
-   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" suite-<batch> <tip> <top branch>`,
+   `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py scratch "$PROJECT_DIR" suite-<batch> <tip> <top branch>`,
    where `<batch>` is `<first id>-<last id>`. Run everything below in it. On a non-zero exit, report
    BLOCKER with the script's message (common.md Checkouts). Never run in or modify a task checkout.
 2. Check the runtime against the version the repo declares (`engines` in `package.json`, `.nvmrc`,
@@ -36,7 +36,7 @@ You are the **CI-parity suite gate** for a code-factory project. Read
 Collect every failure; do not stop at the first.
 
 Write your report, then remove the scratch with
-`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" suite-<batch>`; a failed remove
+`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py remove "$PROJECT_DIR" suite-<batch>`; a failed remove
 is deferred cleanup (common.md Checkouts).
 
 ## Classify each failure

@@ -40,7 +40,7 @@ class GateCase(ScratchCase):
                        dependsOn=deps)
         path = self.checkout(branch)
         base = deps.lower() if deps else "origin/main"
-        self.s.run("scripts/checkout.sh", "task", self.s.project, branch, base, check=True)
+        self.s.run("scripts/checkout.py", "task", self.s.project, branch, base, check=True)
         self.s.commit(path, "own-" + branch, "own\n", "own " + branch)
         return self.tip(branch)
 
@@ -122,12 +122,54 @@ class StartTest(GateCase):
         self.assertEqual(self.brief(out), ["eng-1 %s trim" % self.checkout("eng-1"),
                                            "eng-2 %s trim" % self.checkout("eng-2")])
 
-    def stubbed_gate(self, body):
+    def stubbed_gate(self, body, name="batch-risk.py"):
         root = os.path.join(self.s.root, "plugin")
         shutil.copytree(os.path.join(PLUGIN_ROOT, "scripts"), os.path.join(root, "scripts"))
-        with open(os.path.join(root, "scripts", "batch-risk.py"), "w") as f:
+        with open(os.path.join(root, "scripts", name), "w") as f:
             f.write(body)
         return os.path.join(root, "scripts", "gate.py")
+
+    def failing_checkout(self, from_call):
+        """A gate copy whose checkout.py runs the real one until call `from_call`, which exits 4."""
+        counter = os.path.join(self.s.root, "checkout-calls")
+        real = os.path.join(PLUGIN_ROOT, "scripts", "checkout.py")
+        return self.stubbed_gate(
+            "import os, sys\n"
+            f"n = (int(open({counter!r}).read()) if os.path.exists({counter!r}) else 0) + 1\n"
+            f"open({counter!r}, 'w').write(str(n))\n"
+            f"if n >= {from_call}:\n"
+            "    print('checkout.py: stub refusal', file=sys.stderr)\n"
+            "    sys.exit(4)\n"
+            f"os.execv(sys.executable, [sys.executable, {real!r}, *sys.argv[1:]])\n", "checkout.py")
+
+    def open_pr_member(self):
+        """ENG-1, tested, with an open PR whose recorded head is not its tip: a member the gate syncs."""
+        self.s.add_row(id="ENG-1", title="t", milestone=GROUP, status="tested", branch="eng-1", risk="low", pr="21")
+        self.s.run("scripts/checkout.py", "task", self.s.project, "eng-1", "origin/main", check=True)
+        self.s.commit(self.checkout("eng-1"), "own-eng-1", "own\n", "own eng-1")
+        with open(os.path.join(self.s.project, "checkpoint.json"), "w") as f:
+            json.dump({"openPRs": {"21": {"headSha": "0" * 40}}}, f)
+
+    def test_a_failed_sync_stop_names_checkout_py(self):
+        self.open_pr_member()
+        out = self.start(self.failing_checkout(1))
+        stops = [line for line in out + self.logged().splitlines() if "sync of eng-1" in line]
+        self.assertTrue(stops, out)
+        for line in stops:
+            self.assertIn("ENG-1 sync of eng-1 stopped (checkout.py exit 4): checkout.py: stub refusal", line)
+            self.assertNotIn("checkout.sh", line)
+
+    def test_a_failed_re_check_names_checkout_py(self):
+        self.open_pr_member()
+        script = self.failing_checkout(2)
+        self.assertTrue(self.action(self.start(script)).startswith("launch suite "))
+        report = self.report("s.md", "## Verdict\nverdict: PASS\nsha: %s\nenvironment: ok\n" % self.tip("eng-1"))
+        out = self.gate("suited", self.s.project, GROUP, report, script=script)
+        stops = [line for line in out + self.logged().splitlines() if "re-check" in line]
+        self.assertTrue(stops, out)
+        for line in stops:
+            self.assertIn("ENG-1 re-check: checkout.py task exit 4: checkout.py: stub refusal", line)
+            self.assertNotIn("checkout.sh", line)
 
     def test_failing_batch_risk_treats_every_member_as_high(self):
         self.two("low")

@@ -113,7 +113,7 @@ class AllowNetworkTest(ScratchCase):
         data = self.read()
         self.assertEqual(domains(data), HOSTS)
         allow = " ".join(data["permissions"]["allow"])
-        for script in ("checkout.sh", "run-command.py", "pr.py", "merge.py"):
+        for script in ("checkout.py", "run-command.py", "pr.py", "merge.py"):
             self.assertIn("/scripts/%s " % script, allow)
         self.assertNotIn("run.sh", allow)
 
@@ -297,7 +297,7 @@ class AllowMergeTest(ScratchCase):
         self.assertEqual(allow[:len(kept)], kept)
         self.assertEqual(allow.count(kept[3]), 1)
         self.assertIn(f"Bash(python3 {SCRIPTS}/graph.py *)", allow[len(kept):])
-        self.assertIn(f"Bash(bash {SCRIPTS}/checkout.sh *)", allow[len(kept):])
+        self.assertIn(f"Bash(python3 {SCRIPTS}/checkout.py *)", allow[len(kept):])
         self.assertEqual(first[0], f"{self.settings}: added {len(allow) - len(kept)} rule(s)")
         self.assertEqual(first[1:], ["  " + r for r in allow[len(kept):]])
         with open(self.settings, "rb") as f:

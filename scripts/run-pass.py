@@ -14,7 +14,7 @@ ok|needs-manager|error`, `changed: yes|no` (a row status or a ticket file change
 of the sessions' total_cost_usd), `headline: <text>`, and for needs-manager and error `reason: <text>`;
 a usage-limit stop adds `limit: <epoch|unknown>`. Every run-log line is also written to stderr.
 Exits: 0 ok; 10 needs-manager; 2 usage (stderr only); 1 error.
---dry-run: runs the prescan (without checkout.sh clean), prints `plan: <stage> <agent> <id> (<model>)`
+--dry-run: runs the prescan (without checkout.py clean), prints `plan: <stage> <agent> <id> (<model>)`
 for the first stage group with work (a `low` spec check shows as agent `ticket-lint`, model `-`), then
 the stdout block with `changed: no`. Launches, writes, and locks nothing.
 
@@ -35,7 +35,7 @@ driver needs: exit 10 `reason: config <field>` (host and repo are needed only fo
 branchPrefix only to name a branch, and a missing one is an `error` handoff item for that row). Every
 gh call takes `--repo <host>/<repo>`.
 
-Prescan (after `checkout.sh clean`, before any change; the first that holds is exit 10, `reason:
+Prescan (after `checkout.py clean`, before any change; the first that holds is exit 10, `reason:
 <condition>`, nothing written): reports/driver-handoff.md exists; QUESTIONS.md has an `answered` item
 (`board.py list`); FACTORY_DIR/BACKLOG.md has a `- ` line whose first known tag is not `(milestone)`
 or that has none; origin/<baseBranch> (after `git fetch --no-auto-maintenance origin` in the code repo
@@ -66,7 +66,7 @@ and every gap is mechanical; tech-lead takes batch-risk.py's `tech-lead:` line a
 Stages: 1 spec check on draft and needs_spec rows (low: ticket-lint --spec; else spec-gate, NEEDS_SPEC
 re-specs via the ticket agent unless a gap is [owner]); pass -> rework (row has a branch) or
 spec_ready, then ready when every dependsOn is integrated; other spec_ready rows are promoted the
-same way. 2 implementer on ready and rework rows (chore budget, derived branch, checkout.sh task,
+same way. 2 implementer on ready and rework rows (chore budget, derived branch, checkout.py task,
 in_progress, needs_review with a tip cat-file finds). 3 review on needs_review and acceptance-test on
 reviewed rows; APPROVE -> reviewed -> acceptance-test -> tested. Before each acceptance-test launch,
 gate-skip.py's decide on the task checkout, the row's branchTip, and origin/<baseBranch> (its header
@@ -85,7 +85,7 @@ Tech-lead on batch-risk's `tech-lead:` model (then REPO.md models), never rerun:
 missing or unparsed report, or limit stop is one `error` item (`PR state unknown`), row stays tested.
 OPENED with one `pr: <id> <n> <sha> new` line: `gh pr view <n>` must show OPEN, draft, head <sha> =
 branchTip; then (1) checkpoint.json openPRs.<n> = {"headSha": <sha>} (2-space JSON, atomic replace),
-(2) row in_review pr=<n> branchTip=<sha>, (3) `checkout.sh task` must print <sha>. A failed check or
+(2) row in_review pr=<n> branchTip=<sha>, (3) `checkout.py task` must print <sha>. A failed check or
 step is an `error` item (plus `issue:` for a step) and stops the rest. Any other pr: line, or no line
 for the row, is a `return`; other words are a `return`. Then, with REPO.md babysit true, `ci-wait.py
 <host>/<repo> <n> --factory FACTORY_DIR` in its own process group, killed after
@@ -765,7 +765,7 @@ class Pass:
         p = self.script("checkout", "task", self.project, branch, f"origin/{self.cfg['baseBranch']}", check=False)
         if p.returncode != 0:
             first = (p.stderr.strip() or p.stdout.strip()).split("\n")[0]
-            self.add_handoff(rid, "error", ln["agent"], "-", "-", f"checkout.sh exit {p.returncode}: {first}")
+            self.add_handoff(rid, "error", ln["agent"], "-", "-", f"checkout.py exit {p.returncode}: {first}")
             return False
         self.set_row(rid, status="in_progress", branch=branch)
         r["branch"] = branch
@@ -1061,9 +1061,9 @@ class Pass:
                 if line.split()[:1] in (["created"], ["updated"], ["reused"])]
         if p.returncode != 0:
             first = (p.stderr.strip() or p.stdout.strip()).split("\n")[0]
-            return fail(f"checkout.sh task exit {p.returncode}: {first}", issue=True)
+            return fail(f"checkout.py task exit {p.returncode}: {first}", issue=True)
         if tips[-1:] != [sha]:
-            return fail(f"checkout.sh task printed tip {tips[-1] if tips else 'none'}", issue=True)
+            return fail(f"checkout.py task printed tip {tips[-1] if tips else 'none'}", issue=True)
         return True
 
     def add_open_pr(self, n, sha):
@@ -1251,7 +1251,7 @@ class Pass:
                 self.step = "checkout clean"
                 p = self.script("checkout", "clean", self.project, check=False)
                 if p.returncode != 0:
-                    raise NeedsManager(f"read failed: checkout.sh clean exit {p.returncode}")
+                    raise NeedsManager(f"read failed: checkout.py clean exit {p.returncode}")
             self.phase("prescan")
             self.prescan()
             rows = self.rows()

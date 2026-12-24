@@ -37,14 +37,14 @@ For each member, bottom-up:
 2. Rebase the next member up onto this member's tip, in this order:
    1. Record the upper branch's fork point: the SHA that
       `git -C <upper checkout> merge-base <lower branch> <upper branch>` prints. Not
-      `rev-parse <lower branch>`: a `checkout.sh task` rerun for the upper task re-fetches the lower
+      `rev-parse <lower branch>`: a `checkout.py task` rerun for the upper task re-fetches the lower
       branch there, so its ref may already be the new tip.
-   2. `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh fetch "$PROJECT_DIR" <upper checkout> <lower branch>`
+   2. `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py fetch "$PROJECT_DIR" <upper checkout> <lower branch>`
    3. `git -C <upper checkout> rebase --onto <lower branch> <fork point SHA> <upper branch>`, with the
       SHA written out (a shell variable does not survive from one command to the next). The rebase
       drops an upper commit whose change is already on the lower branch.
 
-   When `checkout.sh fetch` or the rebase exits non-zero: after a failed rebase run
+   When `checkout.py fetch` or the rebase exits non-zero: after a failed rebase run
    `git -C <upper checkout> rebase --abort` and confirm HEAD is back at the upper branch's
    pre-rebase tip; then simplify no further branch, and write the report line
    `simplify-stop: <branch> <the step or commit that did not apply>`.

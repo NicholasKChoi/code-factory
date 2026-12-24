@@ -11,7 +11,7 @@ import unittest
 from fixture import PLUGIN_ROOT, ScratchCase
 from test_state_clone_migration import FakePlugin
 
-SCRIPT = "scripts/checkout.sh"
+SCRIPT = "scripts/checkout.py"
 MIGRATION = "migrations/005-task-clones.sh"
 SCRIPTS_DIR = os.path.join(PLUGIN_ROOT, "scripts")
 CONVERT_LINE = re.compile(
@@ -34,8 +34,8 @@ class ConvertCase(ScratchCase):
         super().setUp()
         self.root = os.path.join(self.s.factory, "worktrees")
         self.code = self.s.code
-        self.checkout_sh = os.path.realpath(os.path.join(PLUGIN_ROOT, SCRIPT))
-        self.rerun = f"bash '{self.checkout_sh}' convert '{self.s.factory}'"
+        self.checkout_py = os.path.realpath(os.path.join(PLUGIN_ROOT, SCRIPT))
+        self.rerun = f"python3 '{self.checkout_py}' convert '{self.s.factory}'"
         self.gh_log = os.path.join(self.s.root, "gh-calls")
         self.others = 0
         with open(os.path.join(self.s.root, "bin", "gh"), "w") as f:
@@ -67,7 +67,7 @@ class ConvertCase(ScratchCase):
 
     def assert_stderr_prefixed(self, done):
         for line in done.stderr.splitlines():
-            self.assertTrue(line.startswith("checkout.sh: "), f"unprefixed stderr: {line!r}")
+            self.assertTrue(line.startswith("checkout.py: "), f"unprefixed stderr: {line!r}")
 
     def ok(self, done):
         self.assertEqual(done.returncode, 0, done.stderr + done.stdout)
@@ -615,7 +615,7 @@ class ConvertQuiet(ConvertCase):
                 done = self.s.run(SCRIPT, "convert", *args)
                 self.assertEqual(done.returncode, 2)
                 self.assertEqual(done.stdout, "")
-                self.assertTrue(done.stderr.startswith("checkout.sh: "), done.stderr)
+                self.assertTrue(done.stderr.startswith("checkout.py: "), done.stderr)
                 self.assert_stderr_prefixed(done)
 
     def test_converted_checkout_is_usable_by_task_and_leaves_no_admin_entries(self):
@@ -730,7 +730,7 @@ class Migration(ConvertCase):
                     self.assertNotIn("rule(s)", done.stdout)
                     continue
                 allow = self.allowed()
-                self.assertIn(self.rule("checkout.sh"), allow)
+                self.assertIn(f"Bash(python3 {SCRIPTS_DIR}/checkout.py *)", allow)
                 self.assertIn(self.rule("graph.sh") if os.path.isfile(os.path.join(SCRIPTS_DIR, "graph.sh"))
                               else f"Bash(python3 {SCRIPTS_DIR}/graph.py *)", allow)
                 self.assertEqual(f"Bash(python3 {SCRIPTS_DIR}/run-command.py *)" in allow, expect_run)
@@ -758,7 +758,7 @@ class Migration(ConvertCase):
         lines = first.stdout.splitlines()
         self.assertEqual(first.returncode, 0, first.stderr)
         self.assertRegex(lines[0], r"settings\.local\.json: added [1-9]\d* rule\(s\)$")
-        self.assertIn(f"  {self.rule('checkout.sh')}", lines)
+        self.assertIn(f"  Bash(python3 {SCRIPTS_DIR}/checkout.py *)", lines)
         self.assertEqual(lines[-1], f"converted {p} eng-1")
         before = slurp(self.settings, "rb")
 
@@ -775,7 +775,7 @@ class Migration(ConvertCase):
         done = self.migrate(env=self.write_mounts(os.path.join(p, ".git")))
 
         self.assertEqual(done.returncode, 3, done.stderr)
-        self.assertIn(self.rule("checkout.sh"), self.allowed())
+        self.assertIn(f"Bash(python3 {SCRIPTS_DIR}/checkout.py *)", self.allowed())
         self.assert_legacy(p)
 
     def test_allow_failure_prints_the_cleanup_command_and_still_converts(self):

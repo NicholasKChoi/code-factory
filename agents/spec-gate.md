@@ -23,11 +23,11 @@ scratch checkout, with `<ref>` `origin/<baseBranch>` or the dependency branch an
 dependency branch listed:
 
 ```bash
-bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" spec-<id> <ref> <dependency branch> ...
+python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py scratch "$PROJECT_DIR" spec-<id> <ref> <dependency branch> ...
 ```
 
 Remove it after your report with
-`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" spec-<id>`; a failed remove is
+`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py remove "$PROJECT_DIR" spec-<id>`; a failed remove is
 deferred cleanup. A non-zero exit from `scratch` goes under Notes with the script's message (common.md
 Checkouts), and you judge from file reads.
 

@@ -28,8 +28,8 @@ written against it, so a name you fix here is the name every ticket uses.
    before your report:
 
    ```bash
-   bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" design-<milestone> origin/<baseBranch>
-   bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" design-<milestone>
+   python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py scratch "$PROJECT_DIR" design-<milestone> origin/<baseBranch>
+   python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py remove "$PROJECT_DIR" design-<milestone>
    ```
 3. Read the design docs CONTEXT.md lists for the areas involved.
 

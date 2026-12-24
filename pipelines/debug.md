@@ -29,7 +29,7 @@ answered, and otherwise `debug <item>` for the first `(debug)` item.
      then file its report's `## Proposed docs item` as `pipelines/standalone.md` `## ticket` says
      and add the standalone row (`graph.py add ... milestone=none criteria=none status=draft`).
      Before the spec-gate launch, delete the diagnostic branch (`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/push.py" <debug/<id> task checkout path> --delete debug/<id>`, then
-     `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" debug/<id>`, which removes
+     `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py remove "$PROJECT_DIR" debug/<id>`, which removes
      its task checkout and with it the local branch; its preview goes with it) and write the ticket
      path into the RCA's `Ticket` line. A failed remove is deferred cleanup (manage.md Checkouts).
      Log `debug: <id> confirmed -> <ticket>`, then spec-gate as usual.
@@ -48,6 +48,6 @@ Agents never sign in anywhere. A step that needs credentials, production, or the
 data) is a `confirmation` item the owner approves and runs; the debugger never does it.
 
 `debug/<id>` branches belong to this pipeline. Each lives in a task checkout at
-`$FACTORY_DIR/<worktreeRoot>/debug/<id>`, which `checkout.sh clean` keeps (`debug branch`); only the
+`$FACTORY_DIR/<worktreeRoot>/debug/<id>`, which `checkout.py clean` keeps (`debug branch`); only the
 Confirmed step above removes it. Never stack on the branch, and never let tech-lead or babysit act
 on it.

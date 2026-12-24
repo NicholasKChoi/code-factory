@@ -106,6 +106,29 @@ class RebaseCase(ScratchCase):
 
 
 class RebaseTest(RebaseCase):
+    def test_a_failed_scratch_call_names_checkout_py(self):
+        a1, _ = self.stack(("B",))
+        os.makedirs(os.path.dirname(self.scratch()), exist_ok=True)
+        with open(self.scratch(), "w") as f:
+            f.write("in the way\n")
+        done = self.rebase("A", a1, "B")
+        self.assertEqual(done.returncode, FAILED, done.stdout + done.stderr)
+        self.assertEqual(self.last(done), f"failed B: checkout.py scratch: checkout.py: not a directory: "
+                                          f"{self.scratch()}; unprocessed above: none")
+        self.assertNotIn("checkout.sh", done.stdout + done.stderr)
+
+    def test_a_failed_scratch_remove_names_checkout_py(self):
+        a1, _ = self.stack(("B",))
+        root = os.path.dirname(self.scratch())
+        self.addCleanup(lambda: os.path.isdir(root) and os.chmod(root, 0o755))
+        with open(self.on_list, "w") as f:
+            f.write(f"chmod a-w {shlex.quote(root)}\n")
+        done = self.rebase("A", a1, "B")
+        cleanup = [line for line in done.stdout.splitlines() if line.startswith("cleanup: ")]
+        self.assertEqual(cleanup, [f"cleanup: checkout.py remove rebase-A failed: checkout.py: could not remove "
+                                   f"{self.scratch()}"], done.stdout + done.stderr)
+        self.assertNotIn("checkout.sh", done.stdout + done.stderr)
+
     def test_clean_stack_lands_each_child_on_the_new_parent_with_only_its_own_commits(self):
         a1, a2 = self.stack(("B", "C"))
         self.assertFalse(self.is_ancestor(a2, self.tip("B")))

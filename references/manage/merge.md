@@ -9,7 +9,7 @@ Retries Auto-merge for the open PRs `next.py` names on `why:`. It runs only when
 Lock name `merge`.
 
 **Log and close**: outside a drive pass (an interactive `next` that picks `merge`), Mode `merge`
-keeps a run log (Run log: `runlog.py open` at its start), runs `checkout.sh clean` (Checkouts) under the lock before step 1, since the
+keeps a run log (Run log: `runlog.py open` at its start), runs `checkout.py clean` (Checkouts) under the lock before step 1, since the
 base-behind caller creates task checkouts, and never stops for a question (Question board). It is
 the session's mode until the session ends: the `then:` mode of step 4 runs inside it, in the same run
 log and under the same lock (the acquire only updates the lock's mode name), and the session ends
@@ -18,7 +18,7 @@ run log, `ended <HH:MM> <terminal condition>` with the condition the `then:` mod
 `drained` end gives, the state commit and push when `pushState` is true, `lock.py release`, the
 message). That order replaces the `then:` mode's own close; for `milestone <id>`, whose own close is
 the closing board check and the release, the Final summary order already holds both. Inside a drive
-pass, the drive's run log and lock hold: Mode `merge` opens no log, runs no `checkout.sh clean` (the
+pass, the drive's run log and lock hold: Mode `merge` opens no log, runs no `checkout.py clean` (the
 drive ran it at its start), and does not close; the drive pass ends as it does without it.
 
 Steps, under phases `reconcile` and `open-pr #<n>`:

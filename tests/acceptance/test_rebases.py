@@ -326,6 +326,15 @@ class BehindTest(RebasesCase):
         self.assertEqual(self.head(9), NEW1)
         self.assertIn("behind: #9 merge pushed at", self.logged())
 
+    def test_a_failed_task_sync_names_checkout_py(self):
+        self.write_exec(os.path.join(self.scripts, "checkout.py"),
+                        "import sys\nprint('checkout.py: stub refusal', file=sys.stderr)\nsys.exit(4)\n")
+        out = self.behind()
+        why = "checkout.py task exit 4: checkout.py: stub refusal"
+        self.assertEqual(out[0], f"needs-you: #9 base-behind rebase not run: {why}")
+        self.assertIn(f"issue: #9 base-behind: {why}", self.logged())
+        self.assertNotIn("checkout.sh", "\n".join(out) + self.logged())
+
     def test_refusal_is_needs_you_and_a_failed_line(self):
         self.rebase_out(4, "base-mismatch eng-9: not DIRTY; unprocessed above: none\naction: needs-you\n")
         out = self.behind()

@@ -157,7 +157,7 @@ the layer where it belongs (Delivery rules, below).
 The plugin's `code-repo` script prints the code repo's main checkout for a path (the current directory
 by default), and nothing else on stdout. It reads the `code-factory.repo` value from the path's git
 config first. The state dir and each checkout are separate clones, so their own git dir does not lead
-back to the code repo; `init-state.py` and `checkout.sh` tag them with that key. When the key is unset
+back to the code repo; `init-state.py` and `checkout.py` tag them with that key. When the key is unset
 or empty, it prints the parent of `git rev-parse --git-common-dir`, which is the main checkout from the
 code repo itself or any of its worktrees. For a nonexistent path, or a path outside any git repo with no
 `code-factory.repo` config, it prints nothing on stdout, writes git's fatal message on stderr, and
