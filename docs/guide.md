@@ -115,7 +115,7 @@ move the work, or when a stage needs a terminal.
 
 ```mermaid
 flowchart LR
-  CRON["bot: at boot"] --> LOOP["drive-loop.sh"]
+  CRON["bot: at boot"] --> LOOP["drive-loop.py"]
   SLASH["/drive"] --> LOOP
   BOARD["board answer"] --> LOOP
   LOOP -- "at loop start, when due" --> DISC["discover"]
@@ -351,7 +351,7 @@ Only you can use the Discord commands. Add `project` when the bot serves more th
 A drive runs passes until nothing can move without you.
 
 - **Starts** when you run `/drive`. With `driveOnAnswer: true`, each answer and each bot start also
-  starts one. To start one by hand, run `scripts/drive-loop.sh <state dir>/projects/<slug>`.
+  starts one. To start one by hand, run `python3 scripts/drive-loop.py <state dir>/projects/<slug>`.
 - **Stops** when only you can move the work, a milestone closes, or a pass fails. It also stops for
   an interactive session, and resumes once that session is done. When a plugin update removes a
   script it calls, it stops between passes and leaves a drive request, from which the bot starts it again on the
@@ -361,7 +361,7 @@ A drive runs passes until nothing can move without you.
   interrupted, pauses for the usage limit, or ends with items waiting on you.
 - **Loads** only code-factory and Claude Code's built-in plugins: no MCP servers, claude.ai
   connectors, or other plugins.
-- **Lean mode:** add `--lean` to `drive-loop.sh` for a cheaper drive. It leaves milestone, debug,
+- **Lean mode:** add `--lean` to `drive-loop.py` for a cheaper drive. It leaves milestone, debug,
   and standard- or high-risk work for later, and lists what it left under Needs you.
 - **Pass driver:** with `passDriver: script`, a script runs each pass in place of a model session.
   Agents still run as their own sessions, and a pass the script cannot handle falls back to a model

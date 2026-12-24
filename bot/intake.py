@@ -102,7 +102,7 @@ state_dir = board.state_dir
 
 
 def drive_request_path(project):
-    """Keyed like drive-loop.sh's own files, so both name one project the same way."""
+    """Keyed like drive-loop.py's own files, so both name one project the same way."""
     key = hashlib.sha1(os.path.realpath(project).encode()).hexdigest()[:16]
     return os.path.join(state_dir(), f"drive-{key}.request")
 

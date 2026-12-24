@@ -12,7 +12,7 @@ lives under ~/.local/state/code-factory/ ($XDG_STATE_HOME), outside the repos.
 
 Slash commands /bug, /chore, /docs, /feature, /drive, and /status run scripts/control.py on a served project
 (bot/slash.py). The bot starts drive loops: at startup for each project with driveOnAnswer, on an
-answer for such a project, and for each drive request control.py or drive-loop.sh leaves. Every
+answer for such a project, and for each drive request control.py or drive-loop.py leaves. Every
 REQUEST_CHECK seconds it rewrites its bot.alive heartbeat, which control.py reads to tell whether a
 bot serves a project, and takes the served projects' drive requests; a request waits in place while
 an interactive manager holds the project's manager lock or waits for it, and one with a lean=yes line
@@ -109,7 +109,7 @@ def plugin_cmd(name, *args):
 
 
 async def start_drive(project, why, *flags):
-    """Starts drive-loop.sh for the project, detached, logging why."""
+    """Starts drive-loop.py for the project, detached, logging why."""
     with open(os.path.join(os.path.expanduser(STATE_DIR), "drive-loop.log"), "a") as out:
         # Timestamped, so old lines are not read as current.
         out.write("%s %s: drive-loop %s\n"
@@ -182,7 +182,7 @@ def request_source(text):
 
 
 def request_lean(text):
-    """Whether a drive request asks for a --lean drive (a lean=yes line, which drive-loop.sh --lean
+    """Whether a drive request asks for a --lean drive (a lean=yes line, which drive-loop.py --lean
     writes)."""
     return request_field(text, "lean") == "yes"
 
@@ -203,7 +203,7 @@ async def lock_sh(*args):
 async def interactive_wait(project):
     """Why the project's drive must wait: a live interactive manager holds its manager lock, or a
     live yield request says an interactive session waits for it; None when neither holds. A read
-    that fails is logged and does not make it wait, since drive-loop.sh leaves the request again
+    that fails is logged and does not make it wait, since drive-loop.py leaves the request again
     when it meets an interactive holder or yields."""
     try:
         code, out, err = await lock_sh("status", project)

@@ -10,7 +10,7 @@ exactly one project under `projects/`, the slug is optional. The next word is th
 `docs`, or `feature`); the rest is the summary. With no kind or no summary, show the argument hint and stop.
 
 All decisions (the duplicate check, the tag, the drive request) belong to `control.py`. This command
-takes no manager lock, starts no manager, commits nothing, and runs neither `drive-loop.sh` nor `gh`.
+takes no manager lock, starts no manager, commits nothing, and runs neither `drive-loop.py` nor `gh`.
 
 ## Resolve the project
 

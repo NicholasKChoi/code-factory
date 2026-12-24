@@ -60,10 +60,10 @@ Needs you, start no launch of that line's routing, and route no further line thi
 ## Mode: `drive`
 
 Repeat drive passes without returning until a terminal condition. `drive once` runs a single pass
-and returns; `drive-loop.sh` runs each pass that way, except a pass-driver `run` pass (Fresh-session
+and returns; `drive-loop.py` runs each pass that way, except a pass-driver `run` pass (Fresh-session
 loop). With `babysit` true, start babysitting (Mode `babysit`) for each batch that opens or updates
 PRs (for a stack whose update push runs Rebases, through its `babysit` action) without blocking on
-it. Only a pass with `CODE_FACTORY_DRIVE_PASS=1` (each `drive-loop.sh` pass) runs the CI wait in the
+it. Only a pass with `CODE_FACTORY_DRIVE_PASS=1` (each `drive-loop.py` pass) runs the CI wait in the
 foreground; every other drive waits in the background.
 
 A **drive pass** is `next` step 2's pick, run as that mode with backlog intake once per pass (Backlog
@@ -78,7 +78,7 @@ run in an interactive session, Handoffs). That gives:
 | `run` | standalone ticket, delivery | runs |
 | `merge` | open-PR retry (Mode: `merge`), then its `then:` pick's row | runs |
 | `debug <id>` or `debug <item>` | debug open, pass | runs |
-| `discover` | discover | runs (`next.py` skips it in a `drive-loop.sh` pass; its header says why) |
+| `discover` | discover | runs (`next.py` skips it in a `drive-loop.py` pass; its header says why) |
 | `milestone <id>` resuming `checkpoint.json` `milestone` | its recorded stage | runs; `designQuestions: chat` at a stage before `3 tickets`: terminal: **design** |
 | `milestone <id>` covering a `code` criterion of a milestone that already has graph rows | `1 design` or `2 plan` | runs; `designQuestions: chat`: terminal: **design** |
 | `milestone <id>` for a milestone with no graph rows and no `checkpoint.json` record (starting it) | `0 criteria` (`board`) | `questionBoard` true: runs; false: terminal: **new milestone**; `designQuestions: chat`: terminal: **design** |
@@ -200,7 +200,7 @@ Steps, under phases `reconcile` and `open-pr #<n>`:
 
 ### Fresh-session loop
 
-`drive` keeps one session, so its context grows pass by pass. `scripts/drive-loop.sh <PROJECT_DIR>`
+`drive` keeps one session, so its context grows pass by pass. `scripts/drive-loop.py <PROJECT_DIR>`
 (`--lean` for `drive once lean` passes, Lean) instead runs each pass as a new headless `drive once`
 session, except under the pass driver below. Its header is the contract for everything else it does. Use it with `questionBoard: true`, so a question waits on the board instead of
 ending the loop; with `driveOnAnswer: true` too, the question bot starts it when the owner answers.

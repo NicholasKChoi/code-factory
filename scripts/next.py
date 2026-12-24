@@ -35,7 +35,7 @@ digits), or when no run log holds a decline or `resolved:` line for the PR at al
 REPO.md read: no file, no column-0 `autoMerge:` frontmatter line, no indented `maxMergeRisk:` under
 it, or an empty or `""` value turns the rule off; `low`, `medium`, or `high` (one pair of quotes
 allowed, a ` #` comment dropped) turns it on; `why:` names each firing PR and its decline class.
-`wait` means a pass would change nothing, so drive-loop.sh skips it: the milestone record is
+`wait` means a pass would change nothing, so drive-loop.py skips it: the milestone record is
 blocked, and nothing else can move: no other early pick, no answered board item, no
 `checkpoint.json` `openPRs` (a merge needs a gh read), no graph row in a gate-eligible status, and
 no untagged BACKLOG.md item while the board has a free slot (`board.py free` prints `none` or a
@@ -63,7 +63,7 @@ answered board item, no `openPRs`, and no untagged item while the board has a fr
 of those holds it prints `pick: run`, `forced: no`, with `why: lean: no low-risk work; pass for
 <answered Q<n>, ...; open PRs; untagged backlog items>` naming each that holds. A firing merge
 candidate prints `pick: merge` in place of either, with that pick (`drained` or `run`) on `then:`.
-Env CODE_FACTORY_DRIVE_PASS=1 (a drive-loop.sh session, which runs due scanners at loop start):
+Env CODE_FACTORY_DRIVE_PASS=1 (a drive-loop.py session, which runs due scanners at loop start):
 the pick form, plain and lean, does not run `discovery.py due`, so it never picks `discover`. Any
 other value, or unset, keeps that rule. A failed `discovery.py due` is not due, and a failed
 `board.py list` or `board.py free` reads as empty output.

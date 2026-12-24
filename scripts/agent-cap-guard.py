@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A Claude Code PreToolUse hook command for the `Agent` tool: denies the launch of an agent that starts
 a new unit of work once the drive-loop pass's plan usage is at its usage cap or its context is over
-its context cap. drive-loop.sh registers it
+its context cap. drive-loop.py registers it
 for every pass session, so an over-cap launch of an agent it denies (below) does not rest on the
 manager remembering the Context cap checkpoints.
 Usage: agent-cap-guard.py   (the hook JSON on stdin)
@@ -21,7 +21,7 @@ Agents denied over the cap, with or without the `code-factory:` prefix: implemen
 Usage first: `usage-cap.py <CODE_FACTORY_DRIVE_STREAM>` (its cap from CODE_FACTORY_DRIVE_USAGE_CAP,
   default 0.9; skipped when the stream env is empty). Its over result denies with a reason that tells
   the manager to launch nothing more, log `usage: <window> <pct>% of <cap>%`, and end with the
-  terminal condition usage cap; drive-loop.sh then waits for the window's reset before the next pass.
+  terminal condition usage cap; drive-loop.py then waits for the window's reset before the next pass.
 Then context: `pass-context.py check gate`, with this process's env (CODE_FACTORY_DRIVE_STREAM,
   CODE_FACTORY_DRIVE_CONTEXT_CAP); its over result also writes the stream's `.cap` marker, and denies
   with a reason that tells the manager to launch nothing more, log `cap: context <tokens> of <cap>`,

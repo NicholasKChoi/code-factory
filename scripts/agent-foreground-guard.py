@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A Claude Code PreToolUse hook command for the `Agent` tool: denies a launch that is not explicitly
-a foreground launch. drive-loop.sh registers it for every pass session, because `claude -p` ends the
+a foreground launch. drive-loop.py registers it for every pass session, because `claude -p` ends the
 session when the pass ends its turn and kills an agent still running in the background about 10
 minutes later, losing its work.
 Usage: agent-foreground-guard.py   (the hook JSON on stdin)

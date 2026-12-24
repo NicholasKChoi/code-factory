@@ -1,7 +1,7 @@
 """bot/run.py request_loop posts a drive's end to the owner once, and records what it posted.
 
 The bot runs in a subprocess with a stand-in for the discord package and bot/fake.py's FakeTransport,
-against fixture drive logs, the real scripts/drive-end.py, lock.py, and a stub drive-loop.sh.
+against fixture drive logs, the real scripts/drive-end.py, lock.py, and a stub drive-loop.py.
 """
 import hashlib
 import json
@@ -171,7 +171,8 @@ with open(cfg["out"], "w") as f:
     json.dump(out, f)
 """
 
-STUB_DRIVE = '#!/bin/bash\nprintf "%s\\n" "$*" >> "$CF_CALLED"\n'
+STUB_DRIVE = ('import os, sys\nwith open(os.environ["CF_CALLED"], "a") as f:\n'
+              '    f.write(" ".join(sys.argv[1:]) + "\\n")\n')
 PASS = "10:01 pass 1: ok changed=yes total=0.1 s"
 PASS2 = "10:31 pass 2: ok changed=yes total=0.1 s"
 ENDED = ["10:40 total cost: 1.92", "10:40 ended"]
@@ -203,7 +204,7 @@ class SweepCase(ScratchCase):
         os.makedirs(scripts)
         for name in ("lock.py", "plugin.py", "code-repo.py"):
             shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), scripts)
-        self.drive = self.write(os.path.join(scripts, "drive-loop.sh"), STUB_DRIVE)
+        self.drive = self.write(os.path.join(scripts, "drive-loop.py"), STUB_DRIVE)
         self.called = os.path.join(root, "called")
         self.env = dict(self.s.env, CF_BOT=BOT, CF_CALLED=self.called)
         self.state = os.path.join(root, "state", "code-factory")

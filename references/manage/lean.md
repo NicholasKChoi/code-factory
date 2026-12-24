@@ -4,7 +4,7 @@ Part of the manager prompt, `${CLAUDE_PLUGIN_ROOT}/commands/manage.md`, which th
 
 ## Lean
 
-A trailing `lean` on `next`, `run`, or `drive` (so `drive once lean`, and `drive-loop.sh --lean`)
+A trailing `lean` on `next`, `run`, or `drive` (so `drive once lean`, and `drive-loop.py --lean`)
 runs a low-cost pass: it works only on `low` risk tickets, and within them runs only the steps whose
 model (`model.py`, Risk and model choice) is `sonnet` or
 `haiku`. It never lowers a model to make a step cheap: a step that resolves to `opus` is deferred,
@@ -20,7 +20,7 @@ and its work waits, unchanged, for a pass without `lean`.
   pass defers when its model resolves to `opus` (Rows), and Auto-merge launches no model agent:
   while a candidate fires it prints `pick: merge` (Mode: `merge`) in place of either, with
   `then: run` or `then: drained`, so it never prints `pick: drained` then. `drained` ends the pass as Drained (Mode: `drive`); in a `drive` it is terminal, and
-  `drive-loop.sh --lean` starts no session on it.
+  `drive-loop.py --lean` starts no session on it.
 - **Rows**: only rows whose confirmed risk (after the `strongModelTriggers` and `criticalPaths`
   check) is `low` enter a gate; every other row keeps its status. Reconcile (`run` step 0) still runs
   over every row and PR. Its agent launches are the Rebases rebase agent's, from the reconcile caller
