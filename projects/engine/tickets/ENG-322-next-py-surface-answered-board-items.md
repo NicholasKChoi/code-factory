@@ -63,3 +63,9 @@ Source: reports/ENG-322-review-5.md; passed tips: none; bounced tip: c899a64a534
 - [ ] tests/acceptance/drive_loop_stubs.py:176 - Move the `# A checkpoint that gives a lean pass work ...` comment and `OPEN_PR = '{"openPRs": {"12": {}}}'` (lines 178-180) above line 176, so that `# Stands in for run-pass.py: records its call, ...` sits directly above `DRIVER_STUB`.
 - [ ] tests/acceptance/test_next_property.py:142 - After line 142 add `self.assertEqual(pick({**m, "items": []})["forced"], "no")`, so the "otherwise unforced" claim is checked against next.py. Breaking `scripts/next.py:467` (gate-status row forced `False` -> `True`) turns it from `forced: no` to `forced: yes` and fails it. Record that break as the claim row.
 - [ ] tests/acceptance/test_drive_loop.py:252 - In the implementer report's Mutation checks, add claim rows for the name claims of `tests/acceptance/test_drive_loop.py:252` (open pr; runs a pass), `tests/acceptance/test_drive_loop.py:260` (reruns an unchanged pass; answered item forces the pick), and `tests/acceptance/test_next_property.py:136` (answered item forces; gate status run; otherwise unforced). Each row names a break and the failing assertion that checks that claim.
+
+## Rework 2 - 2026-12-23 (review)
+Source: reports/ENG-322-review-7.md; passed tips: none; bounced tip: 8ac0a2b358d64f903da0f6036dfe4885af6068ef
+
+### Required fixes
+- [ ] tests/acceptance/test_next_property.py:136 - In the implementer report's Mutation checks, replace the claim row `claim test_next_property.py:136 "gate status run"`. Its current failing line (144) checks the oracle, not the pick. Run this break: `scripts/next.py:465` gate-status row pick `"run"` -> `"continue"`. Before the break `m` gives `pick: run` (one `spec_ready` row, plain mode, no earlier rule); after it, `pick: continue`. Record the failing line as `test_next_property.py:142`.
