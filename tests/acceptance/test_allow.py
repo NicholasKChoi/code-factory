@@ -523,8 +523,8 @@ class AllowPruneTest(ScratchCase):
             done = self.prune(*flags)
             self.assertEqual((done.returncode, done.stdout), (1, ""))
             self.assertIn("not valid JSON", done.stderr)
-        with open(self.settings) as f:
-            self.assertEqual(f.read(), "{ not json")
+            with open(self.settings) as f:
+                self.assertEqual(f.read(), "{ not json")
         plain = os.path.join(self.s.root, "plain")
         os.mkdir(plain)
         done = self.prune(path=plain)
