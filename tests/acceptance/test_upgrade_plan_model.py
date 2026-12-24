@@ -49,7 +49,10 @@ STATES = {
     "guard-other-project": (0, FULL, [OTHER], "dir"),
     "guard-design-lane": (0, FULL, [OWN, LANE], "dir"),
     "lock-unusable": (0, FULL, [], "file"),
+    "migration-unreadable": (0, {**FULL, "003-c.md": None}, [], "dir"),
+    "status-line-not-object": (0, FULL, [], "stub"),
 }
+NOT_AN_OBJECT = "print('[1]')\n"
 
 
 class UpgradePlanModel(ModelCase):
@@ -85,8 +88,15 @@ class UpgradePlanModel(ModelCase):
         version, migrations, locks, state_kind = STATES[name]
         migrations_dir = os.path.join(self.plugin, "migrations")
         for old in os.listdir(migrations_dir):
-            os.remove(os.path.join(migrations_dir, old))
+            old_path = os.path.join(migrations_dir, old)
+            if os.path.isdir(old_path):
+                os.rmdir(old_path)
+            else:
+                os.remove(old_path)
         for file, text in migrations.items():
+            if text is None:
+                os.mkdir(os.path.join(migrations_dir, file))
+                continue
             with open(os.path.join(migrations_dir, file), "w") as f:
                 f.write(text)
         if version is None:
@@ -103,6 +113,9 @@ class UpgradePlanModel(ModelCase):
                 f.write("not a directory\n")
             return
         os.makedirs(os.path.join(self.per_user_state, "code-factory"), exist_ok=True)
+        if state_kind == "stub":
+            with open(os.path.join(self.plugin, "scripts", "lock.py"), "w") as f:
+                f.write(NOT_AN_OBJECT)
         for lock in locks:
             self.write_lock(*lock)
 
@@ -126,7 +139,11 @@ class UpgradePlanModel(ModelCase):
         migrations = {}
         migrations_dir = os.path.join(self.plugin, "migrations")
         for file in sorted(os.listdir(migrations_dir)):
-            with open(os.path.join(migrations_dir, file)) as f:
+            path = os.path.join(migrations_dir, file)
+            if os.path.isdir(path):
+                migrations[file] = None
+                continue
+            with open(path) as f:
                 migrations[file] = f.read()
         if os.path.isfile(self.per_user_state):
             return version, migrations, [], "file"
@@ -139,7 +156,9 @@ class UpgradePlanModel(ModelCase):
                 lock = json.load(f)
             locks.append((lock["slug"], "code" if lock["repo"] == self.s.code else "elsewhere", lock.get("lane"),
                           lock["mode"], lock["phase"], time.time() - lock["renewedEpoch"] < 60))
-        return version, migrations, locks, "dir"
+        with open(os.path.join(self.plugin, "scripts", "lock.py")) as f:
+            stubbed = f.read() == NOT_AN_OBJECT
+        return version, migrations, locks, "stub" if stubbed else "dir"
 
     def holds(self, name):
         version, migrations, locks, state_kind = STATES[name]
@@ -169,6 +188,18 @@ class UpgradePlanModel(ModelCase):
 
     def state_lock_unusable(self):
         self.build("lock-unusable")
+
+    def state_migration_unreadable(self):
+        self.build("migration-unreadable")
+
+    def state_status_line_not_object(self):
+        self.build("status-line-not-object")
+
+    def is_migration_unreadable(self):
+        return self.holds("migration-unreadable")
+
+    def is_status_line_not_object(self):
+        return self.holds("status-line-not-object")
 
     def is_no_repo_md(self):
         return self.holds("no-repo-md")

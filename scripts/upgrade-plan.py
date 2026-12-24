@@ -12,8 +12,10 @@ Repo guard, checked before any migration is listed: a live lock (lock.py status)
 <PROJECT_DIR>'s realpath, or that is a design-lane lock (`"lane"` set; lock.py --lane) of any
 project, <PROJECT_DIR>'s included, since a design-ahead session writes state too. Each such holder is printed as `held <project> mode <mode> phase <phase>`.
 Exit 0: the plan (nothing printed when nothing is pending; the guard is then not checked).
-Exit 2: usage error, no REPO.md in <FACTORY_DIR>, or a failed state-version.py, code-repo.py, or
-        lock.py status; a message on stderr and no migration listed.
+Exit 2: usage error, no REPO.md in <FACTORY_DIR>, a failed state-version.py, code-repo.py, or
+        lock.py status, a lock.py status line that is not a JSON object, or a listed migration that
+        cannot be read (a check guarding a destructive step fails closed); a message on stderr and
+        no migration listed.
 Exit 4: the repo guard tripped; the holders are printed and no migration is listed.
 """
 import json
@@ -50,6 +52,8 @@ def guard(repo, project, locks):
         try:
             lock = json.loads(line)
         except ValueError:
+            lock = None
+        if not isinstance(lock, dict):
             fail(f"unreadable lock.py status line: {line}")
         if lock.get("repo") == repo and (lock.get("project") != project or lock.get("lane")):
             print("held %s mode %s phase %s" % (lock.get("project"), lock.get("mode"), lock.get("phase")))
@@ -61,8 +65,8 @@ def unattended_no(path):
     try:
         with open(path, "rb") as f:
             head = f.read().split(b"\n")[:5]
-    except OSError:
-        return False
+    except OSError as e:
+        fail(f"cannot read migration {path}: {e.strerror}")
     return "unattended: no" in b"\n".join(head).decode("utf-8", "replace")
 
 
@@ -84,13 +88,16 @@ def main(argv):
         fail("lock.py status failed; the repo guard cannot be checked")
     if guard(repo, os.path.realpath(project), locks):
         return 4
+    plan = []
     for line in versions.split("\n"):
         if line.startswith("current "):
             continue
         path = line.rsplit(" ", 1)[0]
         if unattended_no(path):
-            print(f"stop {path}")
+            plan.append(f"stop {path}")
             break
+        plan.append(line)
+    for line in plan:
         print(line)
     return 0
 
