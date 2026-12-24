@@ -214,6 +214,6 @@ Paths: `hooks/**`, `types/**`. No design doc.
 
 - The plugin runs from this repo's main checkout. When reconcile records a merge that changed a plugin directory (for
   example `commands/`, `agents/`, `pipelines/`, `references/`, `scripts/`, `migrations/`, `templates/`, `bot/`, `hooks/`),
-  it runs `pull-main.sh`, and files one handoff asking the owner to `git pull --ff-only` (and restart the bot if `bot/`
+  it runs `pull-main.py`, and files one handoff asking the owner to `git pull --ff-only` (and restart the bot if `bot/`
   changed) only when the script skips or `bot/` changed. Keep one open item; later merges extend its list of merged PRs.
 - Work directly on `main`; commit and push there (CLAUDE.md).
