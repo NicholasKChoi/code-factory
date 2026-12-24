@@ -454,13 +454,20 @@ class AllowPruneTest(ScratchCase):
         via_link = f"Bash(bash {link}/scripts/gone.sh *)"
         real = f"Bash(bash {self.scripts}/gone.sh *)"
         self.put({"permissions": {"allow": [via_link, real]}})
-        done = self.s.run(os.path.join(link, "scripts", "allow.py"), "--prune", self.s.code)
+        self.s.run(os.path.join(link, "scripts", "allow.py"), "--prune", self.s.code)
         self.assertEqual(self.allow_of(), [real])
 
     def test_print_lists_exactly_the_removed_rules_and_writes_nothing(self):
         r = self.rules()
-        for flags, path in (((), self.settings), (("--user",), self.user_settings)):
+        fresh = os.path.join(self.s.root, "fresh")
+        self.s.git("init", "-q", fresh, cwd=self.s.root)
+        for flags, path, absent, repo in (((), self.settings, os.path.join(fresh, ".claude"), fresh),
+                                          (("--user",), self.user_settings, os.path.dirname(self.user_settings),
+                                           self.s.code)):
             with self.subTest(flags=flags):
+                self.assertFalse(os.path.exists(absent))
+                self.assertEqual(self.prune("--print", *flags, path=repo).returncode, 0)
+                self.assertFalse(os.path.exists(absent))
                 self.put({"permissions": {"allow": [r["stale_glob"], r["other"], r["stale_bare"]]}}, path)
                 with open(path, "rb") as f:
                     before = f.read()
@@ -503,17 +510,17 @@ class AllowPruneTest(ScratchCase):
             self.assertEqual((f.read(), os.stat(self.settings).st_ino), ("", inode))
 
     def test_wrong_types_exit_1_with_one_stderr_line_and_leave_the_file(self):
-        rows = [("top level", "[1, 2]"), ("permissions", '{"permissions": "x"}'),
-                ("permissions.allow", '{"permissions": {"allow": {"a": 1}}}'),
-                ("permissions.allow", '{"permissions": {"allow": null}}')]
-        for key, text in rows:
+        rows = [("top level", "[1, 2]", "[1, 2]", "object"), ("permissions", '{"permissions": "x"}', '"x"', "object"),
+                ("permissions.allow", '{"permissions": {"allow": {"a": 1}}}', '{"a": 1}', "array"),
+                ("permissions.allow", '{"permissions": {"allow": null}}', "null", "array")]
+        for key, text, value, kind in rows:
             for flags in ((), ("--print",)):
                 with self.subTest(key=key, text=text, flags=flags):
                     self.put(text)
                     done = self.prune(*flags)
                     self.assertEqual((done.returncode, done.stdout), (1, ""))
-                    self.assertRegex(done.stderr, rf"^allow\.py: \S+: {re.escape(key)} is .*, not a JSON "
-                                                  r"(object|array); nothing written\n$")
+                    self.assertEqual(done.stderr, f"allow.py: {self.settings}: {key} is {value}, not a JSON "
+                                                  f"{kind}; nothing written\n")
                     with open(self.settings) as f:
                         self.assertEqual(f.read(), text)
 

@@ -40,21 +40,17 @@ def write_json(path, data):
 
 class World:
     """A plugin copy (the migration, plugin.py, the real allow.py, code-repo.py and locate.py), a code repo,
-    a state dir whose code-factory.repo names it, and a temp HOME. `real` runs the plugin tree itself."""
+    a state dir whose code-factory.repo names it, and a temp HOME."""
 
-    def __init__(self, case, plugin_name="plugin", code_name="code", real=False):
+    def __init__(self, case, plugin_name="plugin", code_name="code"):
         self.root = os.path.realpath(tempfile.mkdtemp(prefix="cf-migration-021-"))
         case.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
-        if real:
-            self.plugin = PLUGIN_ROOT
-        else:
-            self.plugin = os.path.join(self.root, plugin_name)
-            os.makedirs(os.path.join(self.plugin, "scripts"))
-            os.makedirs(os.path.join(self.plugin, "migrations"))
-            shutil.copy(os.path.join(PLUGIN_ROOT, "migrations", MIGRATION),
-                        os.path.join(self.plugin, "migrations"))
-            for name in COPIED:
-                shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), os.path.join(self.plugin, "scripts"))
+        self.plugin = os.path.join(self.root, plugin_name)
+        os.makedirs(os.path.join(self.plugin, "scripts"))
+        os.makedirs(os.path.join(self.plugin, "migrations"))
+        shutil.copy(os.path.join(PLUGIN_ROOT, "migrations", MIGRATION), os.path.join(self.plugin, "migrations"))
+        for name in COPIED:
+            shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), os.path.join(self.plugin, "scripts"))
         self.scripts = os.path.join(self.plugin, "scripts")
         self.migration = os.path.join(self.plugin, "migrations", MIGRATION)
         self.code = os.path.join(self.root, code_name)
@@ -68,7 +64,6 @@ class World:
         self.git("-C", self.state, "config", "code-factory.repo", self.code)
         self.repo_file = os.path.join(self.code, ".claude", "settings.local.json")
         self.user_file = os.path.join(self.home, ".claude", "settings.json")
-        self._printed = {}
 
     def git(self, *args):
         subprocess.run(["git", *args], env=self.env, check=True, capture_output=True, timeout=TIMEOUT)
@@ -125,7 +120,7 @@ class Result(MigrationCase):
             ("both files hold our rules: both are pruned", True, True, "both"),
             ("only the user file holds them: the repo file is not created", False, True, "user"),
             ("neither holds them: nothing is created", False, False, "none"),
-            ("the user file holds only another plugin's stale-looking rule: it is not selected", False,
+            ("the user file holds only another plugin's stale-looking rule: it is left byte-identical", False,
              "foreign", "none"),
         ]
         for name, repo_has, user_has, pruned in rows:
@@ -184,15 +179,17 @@ class NotWritable(MigrationCase):
         self.ok(w.migrate())
         self.assertEqual(self.allow_of(w.user_file), [])
 
-    def test_the_normal_shell_line_is_one_shell_command_with_spaced_paths(self):
+    def test_a_failed_write_exits_3_with_one_quoted_line_for_it_and_each_later_file(self):
         w = self.world(plugin_name="plug in", code_name="co de")
         write_json(w.repo_file, {"permissions": {"allow": [w.stale()]}})
         write_json(w.user_file, {"permissions": {"allow": [w.stale()]}})
+        user_bytes = slurp(w.user_file)
+        # A directory at <file>.tmp fails allow's write even for root, which passes every os.access check.
         os.mkdir(w.repo_file + ".tmp")
-        os.mkdir(w.user_file + ".tmp")
         done = w.migrate()
         self.assertEqual(done.returncode, 3, done.stderr)
-        self.assertIn("cannot write", done.stderr)
+        self.assertIn(f"allow.py: {w.repo_file}: cannot write: ", done.stderr)
+        self.assertEqual(slurp(w.user_file), user_bytes)
         lines = done.stdout.splitlines()
         allow = os.path.join(w.scripts, "allow.py")
         self.assertEqual([shlex.split(line[len("normal-shell: "):]) for line in lines],
