@@ -190,5 +190,66 @@ class ServeProcessTest(ServeCase):
         self.assertEqual(self.serve("status", str(self.port)).stdout.strip(), "running")
 
 
+class ServePortTest(ServeCase):
+    BAD_PORTS = ["../x", "a/b", "", "abc", "+80", "-1", " 80", "80 ", "80\n", "0", "65536", "080", "\u0663\u0663"]
+
+    def serve_dir(self):
+        return os.path.join(self.s.env["XDG_STATE_HOME"], "code-factory", "serve")
+
+    def run_sub(self, sub, port):
+        if sub == "start":
+            return self.serve("start", self.s.code, port, "exit 0", "5")
+        return self.serve(sub, port)
+
+    def test_bad_port_exits_2_naming_it_for_every_subcommand(self):
+        for sub in ("start", "stop", "status"):
+            for port in self.BAD_PORTS:
+                with self.subTest(sub=sub, port=port):
+                    done = self.run_sub(sub, port)
+                    self.assertEqual(done.returncode, 2, done.stderr)
+                    self.assertIn(repr(port), done.stderr)
+                    self.assertEqual(done.stdout, "")
+
+    def test_traversal_port_touches_nothing_outside_the_state_dir(self):
+        outside = os.path.join(os.path.dirname(self.serve_dir()), "x.pid")
+        os.makedirs(os.path.dirname(outside), exist_ok=True)
+        victim = subprocess.Popen(["sleep", "300"], start_new_session=True)
+        self.addCleanup(victim.wait)
+        self.addCleanup(self.kill_victim, victim)
+        with open(outside, "w") as f:
+            f.write("%d\n" % victim.pid)
+        self.assertEqual(self.run_sub("stop", "../x").returncode, 2)
+        self.assertEqual(self.run_sub("status", "../x").returncode, 2)
+        self.assertIsNone(victim.poll())
+        self.assertTrue(os.path.isfile(outside))
+        os.remove(outside)
+        self.assertEqual(self.run_sub("start", "../x").returncode, 2)
+        parent = os.path.dirname(self.serve_dir())
+        self.assertEqual([n for n in os.listdir(parent) if n != "serve"], [])
+        self.assertEqual(os.listdir(self.serve_dir()), [])
+
+    def kill_victim(self, victim):
+        try:
+            os.killpg(victim.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+    def test_range_ends_are_accepted_and_just_past_them_are_not(self):
+        for port, code in (("1", 0), ("65535", 0), ("0", 2), ("65536", 2)):
+            with self.subTest(port=port):
+                done = self.serve("status", port)
+                self.assertEqual(done.returncode, code, done.stderr)
+                if code == 0:
+                    self.assertEqual(done.stdout.strip(), "stopped")
+
+    def test_start_argument_count_is_checked_before_the_port(self):
+        for args in (["../x"], ["../x", "../x"], []):
+            with self.subTest(args=args):
+                done = self.serve("start", *args)
+                self.assertEqual(done.returncode, 2)
+                self.assertIn("usage: serve.py start <dir> <port> <command> [timeout]", done.stderr)
+                self.assertNotIn("invalid port", done.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

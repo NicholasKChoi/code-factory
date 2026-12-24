@@ -9,10 +9,13 @@ or pkill (each of which stops for the owner's approval or is blocked outright).
   serve.py stop <port>     Kills the process group started for <port>; confirms the port is free.
   serve.py status <port>   Prints running or stopped.
 
+<port> must be a canonical TCP port, 1 to 65535 in decimal digits; any other value exits 2.
+
 $STATE is ${CODE_FACTORY_SERVE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/code-factory/serve}, the
 per-user dir, so sessions with different TMPDIRs see the same servers.
 """
 import os
+import re
 import signal
 import socket
 import subprocess
@@ -35,6 +38,14 @@ def state_dir():
         return explicit
     base = os.environ.get("XDG_STATE_HOME") or os.path.join(os.path.expanduser("~"), ".local", "state")
     return os.path.join(base, "code-factory", "serve")
+
+
+def bad_port(port):
+    """True, after printing the reason, when port is not a canonical TCP port (1-65535, no sign or leading zero)."""
+    if re.fullmatch(r"[1-9][0-9]{0,4}", port) and int(port) <= 65535:
+        return False
+    print("%s: invalid port %r: expected a TCP port number from 1 to 65535" % (NAME, port), file=sys.stderr)
+    return True
 
 
 def listening(port):
@@ -125,6 +136,8 @@ def start(state, args):
         print("usage: %s start <dir> <port> <command> [timeout]" % NAME, file=sys.stderr)
         return 2
     directory, port, command = args[1:4]
+    if bad_port(port):
+        return 2
     limit = args[4] if len(args) > 4 and args[4] else "120"
     pid_file = os.path.join(state, "%s.pid" % port)
     log = os.path.join(state, "%s.log" % port)
@@ -172,6 +185,8 @@ def main(argv):
     if sub in ("stop", "status"):
         if len(argv) != 2:
             print("usage: %s %s <port>" % (NAME, sub), file=sys.stderr)
+            return 2
+        if bad_port(argv[1]):
             return 2
         if sub == "stop":
             return stop(state, argv[1])
