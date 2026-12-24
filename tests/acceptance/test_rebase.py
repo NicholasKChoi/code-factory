@@ -197,6 +197,17 @@ class RebaseTest(RebaseCase):
         self.assertEqual(done.stdout.splitlines()[0], f"pushed B {self.tip('B')} from {old_b}")
         self.assertRegex(self.last(done), r"^conflict C: .*s\.txt; unprocessed above: D$")
 
+    def test_a_conflicted_replay_is_aborted_in_the_scratch(self):
+        a1, _ = self.stack(("B",), conflict="B")
+        log = os.path.join(self.s.root, "git-calls")
+        self.write_exec(os.path.join(self.s.root, "bin", "git"),
+                        f'echo "$*" >> {shlex.quote(log)}\nexec {shlex.quote(shutil.which("git"))} "$@"\n')
+        done = self.rebase("A", a1, "B")
+        self.assertEqual(done.returncode, CONFLICT, done.stdout + done.stderr)
+        with open(log) as f:
+            calls = f.read().splitlines()
+        self.assertIn(f"-C {self.scratch()} rebase --abort", calls)
+
     def mismatch_cases(self):
         """name -> (builder returning the rebase.py arguments, the cause the mismatch line must give)."""
 
@@ -318,7 +329,7 @@ class RebaseTest(RebaseCase):
         amends = {
             "author": "--no-edit --author='Other Tester <other@example.invalid>'",
             "author date": "--no-edit --date=2001-02-03T04:05:06",
-            "message body": "-m c2 -m 'a body the child never had'",
+            "message body": "-m b2 -m 'a body the child never had'",
         }
         for name, amend in amends.items():
             with self.subTest(name):
