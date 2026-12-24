@@ -365,7 +365,8 @@ class Rebase:
         return prs
 
     def check_prs(self, raw):
-        """The PR rules of step 3; a failing rule is a base mismatch (a fork-form merge state, a refusal)."""
+        """The PR rules of step 3: None, or (child index, cause) of the first rule that fails. A fork-form
+        merge state that fails also marks the mismatch a refusal."""
         parent, merged, children = self.parent, self.merged, self.children
         try:
             prs = json.loads(raw)
