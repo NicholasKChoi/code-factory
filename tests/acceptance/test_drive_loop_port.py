@@ -15,8 +15,8 @@ from drive_loop_stubs import (DRIVER_STUB, RELEASE_LOCK, archived_plugin, discov
                               start, state_file, stub_env)
 from fixture import PLUGIN_ROOT, TIMEOUT, Scratch
 from modelcheck import load_model, require_history
-from test_drive_loop import (CHANGED, FAILED, UNCHANGED, calls, classified, driver_out, flag_value, loop_pids,
-                             set_pass_driver)
+from test_drive_loop import (CHANGED, FAILED, UNCHANGED, PassDriverTest, calls, classified, driver_out, flag_value,
+                             limit_step, loop_pids, set_pass_driver)
 
 LIVE_LOOP = os.path.join(PLUGIN_ROOT, "scripts", "drive-loop.py")
 ORIGIN = load_model(os.path.join(PLUGIN_ROOT, "tests", "acceptance", "models", "drive-loop.json")).origin_commit
@@ -427,6 +427,24 @@ class NoShellCommandsTest(unittest.TestCase):
                                   "pass 3: ok changed=no"])
         self.assertEqual(lines[-1], "ended")
         self.assertEqual(classified(done.stdout.splitlines()[-1])["class"], "nochange")
+
+
+class LauncherSeamTest(unittest.TestCase):
+    def test_the_launcher_patches_are_what_skip_the_usage_limit_wait(self):
+        def run(**env):
+            s = scratch(self)
+            s.add_row(id="ENG-001", title="t", milestone="none", risk="low", status="ready")
+            set_pass_driver(s, "script")
+            steps = [limit_step("unknown"), {"stdout": driver_out(cost="0.1")}]
+            return s, PassDriverTest.drive(self, s, steps, CODE_FACTORY_DRIVE_MAX="1",
+                                           SLEEPS=os.path.join(s.root, "sleeps"), **env)
+
+        s, (code, lines, _) = run()
+        self.assertEqual(code, 0, lines)
+        with open(os.path.join(s.root, "sleeps")) as f:
+            self.assertGreaterEqual(int(f.read().split()[0]), 3700)
+        with self.assertRaises(subprocess.TimeoutExpired):
+            run(DRIVE_LOOP_LAUNCHER="off")
 
 
 if __name__ == "__main__":
