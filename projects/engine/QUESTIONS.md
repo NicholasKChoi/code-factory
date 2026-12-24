@@ -69,16 +69,3 @@ An example, one of three items split from a backlog triage:
     - A deleted build's link shows a blank page instead of "not found". Low.
 
 next: Q248
-
-## Q247: #369 (ENG-281) not auto-merged; blocks five tickets
-kind: handoff
-blocks: none
-options: A) Done | B) Not now
-priority: high
-thread: 1585449895391658086
-answered: 2026-12-24T00:19Z discord
-
-PR #369 (ENG-281, port push) is un-drafted and CLEAN per GitHub now, but merge.py logged it as not auto-merged: gate head 2b2e8c5, an open stale-M7 handoff, and a conflict seen earlier. ENG-283, ENG-284, ENG-316, ENG-319 and ENG-322 wait on it. Needs: look at #369 in GitHub, and merge it or tell me to rebase it.
-
-### Answer
-A) Done
