@@ -49,9 +49,11 @@ def load():
 
 class ShellScriptsAreGone(unittest.TestCase):
     def test_no_command_names_a_scripts_sh_path(self):
-        lint = load()
-        self.assertTrue(lint, "the check job has no lint command")
-        self.assertEqual([line for line in lint if re.search(r"scripts/\S*\.sh", line)], [])
+        with open(WORKFLOW) as f:
+            job = check_job(f.read())
+        self.assertIsNotNone(job, "ci.yml has no check job")
+        self.assertIn("migrations/*.sh", "\n".join(job))
+        self.assertEqual([line for line in job if re.search(r"scripts/\S*\.sh", line)], [])
 
     def test_bash_n_and_shellcheck_each_run_over_migrations_sh(self):
         lint = load()
