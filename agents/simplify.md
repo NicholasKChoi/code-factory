@@ -13,8 +13,8 @@ sources and `LESSONS.md` for simplify).
 
 The manager's prompt gives `FACTORY_DIR`, `PROJECT_DIR`, the report path, and the batch members
 bottom-up, each a line `<branch> <checkout> trim|skip|rebase`, followed by one trailing field
-`base=<lower branch>` when the member depends on a lower member of the batch (a member with no base
-has only the three fields). The checkout is `$FACTORY_DIR/<worktreeRoot>/<branch>`. The mark is one of:
+`base=<lower branch>` when the member depends on a lower member given in this prompt, the last such
+one bottom-up (a member with no base has only the three fields). The checkout is `$FACTORY_DIR/<worktreeRoot>/<branch>`. The mark is one of:
 
 - **trim**: run `/simplify` in it, then rebase each member whose line has `base=` this member's branch.
 - **skip**: do not run `/simplify` (a skipped trim: an update task with an update task above it in
