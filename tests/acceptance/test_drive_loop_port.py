@@ -441,6 +441,7 @@ class LauncherSeamTest(unittest.TestCase):
 
         s, (code, lines, _) = run()
         self.assertEqual(code, 0, lines)
+        self.assertTrue(os.path.exists(os.path.join(s.root, "sleeps")))
         with open(os.path.join(s.root, "sleeps")) as f:
             self.assertGreaterEqual(int(f.read().split()[0]), 3700)
         with self.assertRaises(subprocess.TimeoutExpired):
