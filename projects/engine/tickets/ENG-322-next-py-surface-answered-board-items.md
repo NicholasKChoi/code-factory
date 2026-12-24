@@ -55,3 +55,11 @@ none
 - Underspecified: two more docstring statements (`merge` and lean pass-for `forced: no`) and four test sites that pin the old forced value.
 - Changed: Scope's docstring item and existing-tests list, a property-oracle criterion, and a no-duplicate-ids rule for the lean `why:`.
 - No branch work exists yet.
+
+## Rework 1 - 2026-12-23 (review)
+Source: reports/ENG-322-review-5.md; passed tips: none; bounced tip: c899a64a534afad525067622d4cdb5d222ebcc70
+
+### Required fixes
+- [ ] tests/acceptance/drive_loop_stubs.py:176 - Move the `# A checkpoint that gives a lean pass work ...` comment and `OPEN_PR = '{"openPRs": {"12": {}}}'` (lines 178-180) above line 176, so that `# Stands in for run-pass.py: records its call, ...` sits directly above `DRIVER_STUB`.
+- [ ] tests/acceptance/test_next_property.py:142 - After line 142 add `self.assertEqual(pick({**m, "items": []})["forced"], "no")`, so the "otherwise unforced" claim is checked against next.py. Breaking `scripts/next.py:467` (gate-status row forced `False` -> `True`) turns it from `forced: no` to `forced: yes` and fails it. Record that break as the claim row.
+- [ ] tests/acceptance/test_drive_loop.py:252 - In the implementer report's Mutation checks, add claim rows for the name claims of `tests/acceptance/test_drive_loop.py:252` (open pr; runs a pass), `tests/acceptance/test_drive_loop.py:260` (reruns an unchanged pass; answered item forces the pick), and `tests/acceptance/test_next_property.py:136` (answered item forces; gate status run; otherwise unforced). Each row names a break and the failing assertion that checks that claim.
