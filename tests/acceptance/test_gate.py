@@ -120,7 +120,23 @@ class StartTest(GateCase):
         out = self.start()
         self.assertTrue(self.action(out).startswith("launch simplify sonnet "))
         self.assertEqual(self.brief(out), ["eng-1 %s trim" % self.checkout("eng-1"),
+                                           "eng-2 %s trim base=eng-1" % self.checkout("eng-2")])
+
+    def test_independent_members_carry_no_base(self):
+        self.row("ENG-1", "high")
+        self.row("ENG-2", "high")
+        out = self.start()
+        self.assertEqual(self.brief(out), ["eng-1 %s trim" % self.checkout("eng-1"),
                                            "eng-2 %s trim" % self.checkout("eng-2")])
+
+    def test_base_is_the_member_depended_on_not_the_one_below(self):
+        self.row("ENG-1", "high")
+        self.row("ENG-2", "high")
+        self.row("ENG-3", "high", deps="ENG-1")
+        out = self.start()
+        self.assertEqual(self.brief(out), ["eng-1 %s trim" % self.checkout("eng-1"),
+                                           "eng-2 %s trim" % self.checkout("eng-2"),
+                                           "eng-3 %s trim base=eng-1" % self.checkout("eng-3")])
 
     def stubbed_gate(self, body, name="batch-risk.py"):
         root = os.path.join(self.s.root, "plugin")
@@ -177,7 +193,7 @@ class StartTest(GateCase):
         self.assertIn("issue: batch-risk.py exit 3: boom; every member treated as high", self.logged())
         self.assertIn("risk high, simplify run", self.logged())
         self.assertEqual(self.brief(out), ["eng-1 %s trim" % self.checkout("eng-1"),
-                                           "eng-2 %s trim" % self.checkout("eng-2")])
+                                           "eng-2 %s trim base=eng-1" % self.checkout("eng-2")])
 
     def test_unknown_risk_word_warning_names_the_script(self):
         self.row("ENG-1", "hgih")

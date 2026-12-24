@@ -23,7 +23,7 @@ and its `brief:` lines verbatim, on the model the action names.
 
 | Action | You |
 |--------|-----|
-| `launch simplify <model> <report>` | one `code-factory:simplify`, the `brief:` lines as its members |
+| `launch simplify <model> <report>` | one `code-factory:simplify`, the `brief:` lines as its members, each line carrying the member's `base=<lower branch>` when it has one |
 | `launch suite <model> <sha> <report>` | one `code-factory:suite` on that top-of-stack SHA |
 | `launch tech-lead <model> <report>` | one `code-factory:tech-lead`, the `brief:` lines as its batch, task-to-branch-to-base list, and risks |
 | `continue tech-lead <report> <reason>` | resume that tech-lead with the unparsed-report message and the reason |

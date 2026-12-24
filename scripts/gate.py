@@ -65,7 +65,9 @@ none. The queue's end is done.
 Stdout: zero or more `needs-you: <text>` lines, then one action line, then a `then:` line unless the
 action ends the gate:
   action: launch simplify <model> <report>      with one `brief: <branch> <checkout> trim|skip|rebase`
-                                                line per member, bottom-up
+                                                line per member, bottom-up, plus one trailing
+                                                `base=<lower branch>` field when the member depends
+                                                on a lower member of the brief (the last such one)
   action: launch suite <model> <sha> <report>
   action: launch tech-lead <model> <report>     with `brief:` lines: the batch name and scratch, one
                                                 line per member and base-only branch, bottom-up
@@ -329,7 +331,13 @@ def skipped_trims(rows, members):
 
 
 def launch_simplify(g, marks):
-    brief = ["%s %s %s" % (b, g.checkout(b), mark) for b, mark in marks]
+    ids = {m["branch"]: m["id"] for m in g.d["members"]}
+    in_brief = [b for b, _ in marks]
+    brief = []
+    for i, (b, mark) in enumerate(marks):
+        deps = set(state.deps(g.batch.rows[ids[b]]))
+        base = [lower for lower in in_brief[:i] if ids[lower] in deps]
+        brief.append("%s %s %s%s" % (b, g.checkout(b), mark, " base=" + base[-1] if base else ""))
     return g.action("launch simplify %s %s" % (g.model("simplify", g.d["risk"]), g.report("simplify")),
                     ("simplified", "<report>"), brief)
 
