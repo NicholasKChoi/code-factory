@@ -57,3 +57,18 @@ none
 - Underspecified: the brief line's new format; the ticket said a line "names" its base without saying where or how, so the `gate.py` header, `agents/simplify.md` Inputs and the tests could each pick a different form.
 - Changed: Scope states the contract (one trailing `base=<lower branch>` field after the mark; a member with no base keeps today's three fields), the base is not stored in gate state, criteria 1-5 assert that form, and the stale-doc sites (`agents/simplify.md` description and Inputs, `scripts/simplify-proof.py` header, `scripts/gate.py` header, `references/manage/prs.md` row) are each listed as required edits rather than conditional ones.
 - Branch work: none exists (no branch for ENG-316).
+
+## Rework 1 - 2026-12-23 (review, text)
+Source: reports/ENG-316-review-6.md; passed tips: none; bounced tip: 93394beb88e7bb754821f528fb991236257fe18e
+
+### Required fixes
+- [x] agents/simplify.md:15 - (text) replace "followed by one trailing field `base=<lower branch>` when the member depends on a lower member of the batch (a member with no base has only the three fields)." with exactly:
+  "followed by one trailing field `base=<lower branch>` when the member depends on a lower member given in this prompt, the last such one bottom-up (a member with no base has only the three fields)."
+
+## Rework 2 - 2026-12-23 (babysit)
+Source: reports/pr-402-babysitter-1.md; passed tips: review=9fd519fcf281b6d42e0dd3c46aa3f0e4201539d2, acceptance-test=aa87d745c05c5766efd06c99c48127f29de0153a; bounced tip: aa87d745c05c5766efd06c99c48127f29de0153a
+
+Findings: CI acceptance shard 3 fails `tests/acceptance/test_simplify_proof.py:182` (`HeaderTest.test_docstring_is_the_archived_sh_header_with_the_name_changed`): the ticket's new usage wording in `scripts/simplify-proof.py` (the "only rebased onto the new tip of the branch its brief line names" line, ~:98) no longer equals the archived `.sh` header the test compares against. Deterministic, caused by this diff.
+
+### Required fixes
+- [ ] tests/acceptance/test_simplify_proof.py:182 - make the header test pass with the intended new wording: keep the `simplify-proof.py` docstring as ENG-316 states it and update the test so the expected header is the archived header with the name change plus the one ticketed wording substitution (an explicit, named replacement in the test), so every other header line is still compared against the archive. Record a mutation claim row for the changed assertion line. Run the whole `test_simplify_proof.py` and the shard-3 modules locally.

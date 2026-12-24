@@ -56,3 +56,22 @@ none
 - Underspecified: a hand-counted migration total (19, actually 12 at the base) and an option to fold `migration-check.py` into the lint step, which would break the ENG-297 test.
 - Changed: the count became a rule; `migration-check.py` stays in the "Migration numbers" step; Scope 5 names `test_migration_check.py`.
 - Branch work: none exists.
+
+## Rework 1 - 2026-12-23 (review)
+Source: reports/ENG-308-review-6.md; passed tips: none; bounced tip: 604a2b97f9615405e053cfaf5161f5d0d4c0ba82
+
+### Required fixes
+- [ ] tests/acceptance/test_ci_lint.py:54 - scan every line of `check_job(...)`, not `lint_lines(...)`, with the `scripts/\S*\.sh` regex, and first assert the scanned job is non-empty and contains `migrations/*.sh`. Production change it must fail on: adding a `check` job step `run: bash scripts/drive-loop.sh --help` to `.github/workflows/ci.yml`. The match count goes from 0 before that change to 1 after it. Record a claim row for "no command in the check job" with that break.
+- [ ] ENG-308-implementer-5.md Mutation checks - add claim rows for `tests/acceptance/test_ci_lint.py:90` "a glob with no file is reported" (break: `unmatched` returns `[]`, fails at :93) and `tests/acceptance/test_ci_lint.py:97` "only the check job is read" (break: `check_job` never stops at the next job, fails at :99), in the next implementer report.
+
+## Rework 2 - 2026-12-23 (review)
+Source: reports/ENG-308-review-8.md; passed tips: none; bounced tip: 35e445857e64adb43d4eb71e29bac7cc803349fb
+
+### Required fixes
+- [ ] tests/acceptance/test_ci_lint.py:86 - take the globs from every line of `check_job(...)` (after asserting it is not None), not from `load()`/`lint_lines`, keeping the two `assertIn` lines and `assertEqual(unmatched(globs), [])`. Production change it must fail on: add a `check` job step `run: ls nothing-here/*.py` to `.github/workflows/ci.yml`. `unmatched(globs)` goes from `[]` before that change to `['nothing-here/*.py']` after it. Record a claim row `claim tests/acceptance/test_ci_lint.py:86 every glob in the job matches a file` with that break.
+
+## Rework 3 - 2026-12-23 (review)
+Source: reports/ENG-308-review-10.md; passed tips: none; bounced tip: 19db62a92590ad499b1f51c1973b88a789486291
+
+### Required fixes
+- [ ] tests/acceptance/test_ci_lint.py:43 - add a helper `read_check_job()` that opens `WORKFLOW`, calls `check_job`, asserts the result is not None ("ci.yml has no check job"), and returns the job lines. Make `load()` return `lint_lines(read_check_job())`. Have `test_no_command_names_a_scripts_sh_path` (:52-54), `test_migration_check_runs_once_in_the_job` (:80-81) and `test_every_glob_in_the_job_matches_a_file` (:87-89) call it instead of repeating the `open`/`check_job`/`assertIsNotNone` setup. Keep every later assertion unchanged, and re-record the Mutation checks rows for the shifted lines.

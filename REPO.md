@@ -19,7 +19,7 @@ passDriver: script                # session (default): every drive-loop pass is 
 commands:
   shellSetup: ""                  # run before every command, e.g. source ~/.nvm/nvm.sh && nvm use 24
   build: ""                       # e.g. make build
-  lint: "for f in scripts/*.sh migrations/*.sh; do bash -n \"$f\" || exit 1; done && python3 -m py_compile bot/*.py scripts/*.py tests/acceptance/*.py && if command -v shellcheck >/dev/null 2>&1; then shellcheck -S warning scripts/*.sh migrations/*.sh; else echo \"shellcheck not found; skipped\"; fi && python3 -m unittest discover -s tests/acceptance -p test_allow_coverage.py && python3 -m unittest discover -s tests/acceptance -p test_load_budget.py && python3 scripts/migration-check.py"
+  lint: "for f in migrations/*.sh; do bash -n \"$f\" || exit 1; done && python3 -m py_compile bot/*.py scripts/*.py tests/acceptance/*.py migrations/*.py && if command -v shellcheck >/dev/null 2>&1; then shellcheck -S warning migrations/*.sh; else echo \"shellcheck not found; skipped\"; fi && python3 -m unittest discover -s tests/acceptance -p test_allow_coverage.py && python3 -m unittest discover -s tests/acceptance -p test_load_budget.py && python3 scripts/migration-check.py"
   unit: "python3 -m unittest discover -s bot/tests"   # CI installs discord.py (bot/requirements.txt) so its tests run there; a local run without it skips them
   codegen: ""                     # e.g. make generate; followed by `git diff --exit-code`
   acceptance: "python3 -m unittest discover -s tests/acceptance"   # acceptance-test harness run command (integration suite, e2e, ...); hypothesis (tests/acceptance/requirements.txt) is absent in a fresh sandbox: the next property tests skip locally, run in CI
