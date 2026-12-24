@@ -181,6 +181,7 @@ def reset_rows(now):
         ("time with minutes", twelve(later, minutes=True), True),
         ("month-day time without a comma", "%s %s" % (day, twelve(ahead)), True),
         ("month-day time with a comma", "%s, %s" % (day, twelve(ahead)), False),
+        ("month-day year with no space after the comma", "%s,%d %s" % (day, today.tm_year, twelve(ahead)), False),
         ("time with a parenthesized zone", "%s (America/Los_Angeles)" % twelve(ahead), True),
         ("unparseable text", "soon", False),
         ("time already past today", past, True),

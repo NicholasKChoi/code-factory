@@ -477,7 +477,7 @@ MONTHS = {name: n for n, names in enumerate(
     [("january", "jan"), ("february", "feb"), ("march", "mar"), ("april", "apr"), ("may",), ("june", "jun"),
      ("july", "jul"), ("august", "aug"), ("september", "sep", "sept"), ("october", "oct"),
      ("november", "nov"), ("december", "dec")], 1) for name in names}
-_DATE = r"(?P<month>[a-z]+)\.?\s*(?P<day>\d{1,2})(?:(?:\s*,\s*|\s+)(?P<year>\d{4}))?"
+_DATE = r"(?P<month>[a-z]+)\.?\s*(?P<day>\d{1,2})(?:(?:\s*,\s+|\s+,?\s*)(?P<year>\d{4}))?"
 _TIME = (r"(?P<hour>\d{1,2})(?:\s*:\s*(?P<minute>\d{1,2})(?:\s*:\s*(?P<second>\d{1,2}))?)?"
          r"\s*(?P<meridian>a\.?m\.?|p\.?m\.?)?")
 _RESET_FORMS = [re.compile(r"%s\s+%s" % (_DATE, _TIME)), re.compile(r"%s\s+%s" % (_TIME, _DATE)),
