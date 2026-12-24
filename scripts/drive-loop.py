@@ -470,9 +470,10 @@ def add_cost(total, cost):
 
 
 # The reset time of a usage-limit message, in a subset of the forms GNU `date -d` reads: a month-day
-# (a month name or its 3-letter form, an optional year after a space or a comma), a clock time
-# (12-hour with am/pm, or 24-hour), or both in either order. Other forms date -d reads (weekdays,
-# relative words, zone names, numeric dates) fall back to an hour from now here.
+# (a month name or its 3-letter form, an optional year after a space, or after a comma with whitespace
+# before or after it), a clock time (12-hour with am/pm, or 24-hour), or both in either order. Other
+# forms date -d reads (weekdays, relative words, zone names, numeric dates) fall back to an hour from
+# now here.
 MONTHS = {name: n for n, names in enumerate(
     [("january", "jan"), ("february", "feb"), ("march", "mar"), ("april", "apr"), ("may",), ("june", "jun"),
      ("july", "jul"), ("august", "aug"), ("september", "sep", "sept"), ("october", "oct"),
