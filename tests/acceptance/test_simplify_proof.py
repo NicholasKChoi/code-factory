@@ -179,7 +179,10 @@ class HeaderTest(unittest.TestCase):
         want = "\n".join(re.sub(r"^# ?", "", line) for line in head).strip()
         with open(os.path.join(PLUGIN_ROOT, SCRIPT)) as f:
             doc = ast.get_docstring(ast.parse(f.read()))
-        self.assertEqual(doc, want.replace("simplify-proof.sh", "simplify-proof.py"))
+        want = want.replace("simplify-proof.sh", "simplify-proof.py")
+        old_line = "only rebased onto the new tip below it"
+        want = want.replace(old_line, "only rebased onto the new tip of the branch its brief line names")
+        self.assertEqual(doc, want)
 
 
 
