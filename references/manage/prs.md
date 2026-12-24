@@ -155,7 +155,7 @@ by Auto-merge or one `run` step 0.2 discovers, also by hand on GitHub), the open
 children) are rebased bottom-up; when a PR of any milestone with no open PR above it falls behind or
 conflicts with `baseBranch` (reconcile's Behind PRs), that one PR is rebased onto it.
 `scripts/rebases.py` decides every step; its header is the contract (the children it finds, the
-retarget, the base-behind checkout and own-commit check, the merge or fork form, its `rebase.sh`
+retarget, the base-behind checkout and own-commit check, the merge or fork form, its `rebase.py`
 call and head record, the `(rebase)` rework, the `behind:` log line, and the babysitting step). Each
 Rebases run (phase label `rebase #41-#43`) is one call, in the foreground with a Bash tool timeout of
 600000 ms, with `--lean` added in a lean pass:

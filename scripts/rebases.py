@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Runs manage.md Rebases as a step machine: finds the children, the retarget, the base-behind
-checkout, own-commit checks and form choice, the `rebase.sh --caller` call and its head record, the
+checkout, own-commit checks and form choice, the `rebase.py --caller` call and its head record, the
 route of its `action:` line, the rebase agent's verdict, the `(rebase)` rework, the `behind:` log
 line, and the babysitting step (`babysit-start.py`). The manager launches the rebase agent and makes
 the babysitting start each call names; everything else runs here. Stdlib only.
@@ -26,15 +26,15 @@ Usage:
 State: <FACTORY_DIR>/<worktreeRoot>/.rebases-<project slug>-<key>.json, written by every call that
 prints a `then:` line. <key> is printed in that line.
 
-start, per caller. update-push, fixed, direct, reconcile with old `none`: no rebase.sh call; the
+start, per caller. update-push, fixed, direct, reconcile with old `none`: no rebase.py call; the
 rebase agent for the whole stack. automerge and reconcile first retarget the lowest child
 (`pr.py base <repo> <lowest child PR> <baseBranch>`; a failure logs an `issue:` and the run goes on).
 behind: the row's pre-call record, `checkout.py task`, and the own-commit check (batch.py); a
-non-zero exit or a failed check is an `issue:` and a needs-you line, and no rebase.sh call. Then
+non-zero exit or a failed check is an `issue:` and a needs-you line, and no rebase.py call. Then
 `git rev-list --merges origin/<baseBranch>..<branch>` in the task checkout: a merge commit is the
-merge form (no rebase.sh call; the rebase agent in case base-behind-merge with the tip as expected
-tip); none is `rebase.sh --caller behind <baseBranch> fork --expect <tip> <branch>`. No children (and
-for automerge, none found) ends with done. Every other start runs `rebase.sh --caller <caller>`,
+merge form (no rebase.py call; the rebase agent in case base-behind-merge with the tip as expected
+tip); none is `rebase.py --caller behind <baseBranch> fork --expect <tip> <branch>`. No children (and
+for automerge, none found) ends with done. Every other start runs `rebase.py --caller <caller>`,
 records each pushed tip, writes openPRs.<pr>.headSha for each `head of <child> not recorded` stderr
 line, and routes its `action:` line:
   babysit-start          the babysitting step
@@ -55,7 +55,7 @@ origin/<baseBranch> into the branch) and sets the row to rework, reworkCount unc
 ticket already has two `(rebase)` Reworks, which is a needs-you human-stop; anything else is a
 needs-you line. Other callers: a word other than DONE is a needs-you line; then the babysitting step.
 
-behind: every run that made a rebase.sh call or used the merge form logs the line
+behind: every run that made a rebase.py call or used the merge form logs the line
 `reconcile.py behind <PROJECT_DIR> <pr> exit <code>|merge <result> <base tip>` prints, once its
 outcome is known; <result> is pushed, aborted, deferred, or failed.
 
@@ -71,7 +71,7 @@ Stdout: zero or more `needs-you: <text>` lines, then one action line, then a `th
 action ends the run:
   action: launch rebase <model> <report>     with `brief: <key>: <value>` lines: case, parent,
                                              old-tip, merged, children, expected-tip, script (one
-                                             per rebase.sh stdout line)
+                                             per rebase.py stdout line)
   action: continue rebase <report> <reason>  resume the agent with the unparsed-report message
   action: babysit <pr>                       Mode babysit's start call; ends the run
   action: done                               ends the run

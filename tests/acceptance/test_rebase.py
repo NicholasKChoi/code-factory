@@ -1,12 +1,15 @@
+import ast
 import json
 import os
 import re
 import shlex
+import shutil
 import stat
 import subprocess
 import unittest
 
-from fixture import WORKTREE_ROOT, ScratchCase
+from fixture import PLUGIN_ROOT, WORKTREE_ROOT, Scratch, ScratchCase
+from modelcheck import require_history
 
 OK, FAILED, USAGE, CONFLICT, MISMATCH = 0, 1, 2, 3, 4
 MILESTONES = ("none", "M1")
@@ -89,7 +92,7 @@ class RebaseCase(ScratchCase):
 
     def rebase(self, parent, old, *children, merged=None, env=None):
         args = [self.s.project, parent, old] + (["--merged", merged] if merged else []) + list(children)
-        return self.s.run("scripts/rebase.sh", *args, env=env)
+        return self.s.run("scripts/rebase.py", *args, env=env)
 
     def scratch(self, parent="A"):
         return os.path.join(self.s.factory, WORKTREE_ROOT, f"rebase-{parent}")
@@ -194,8 +197,19 @@ class RebaseTest(RebaseCase):
         self.assertEqual(done.stdout.splitlines()[0], f"pushed B {self.tip('B')} from {old_b}")
         self.assertRegex(self.last(done), r"^conflict C: .*s\.txt; unprocessed above: D$")
 
+    def test_a_conflicted_replay_is_aborted_in_the_scratch(self):
+        a1, _ = self.stack(("B",), conflict="B")
+        log = os.path.join(self.s.root, "git-calls")
+        self.write_exec(os.path.join(self.s.root, "bin", "git"),
+                        f'echo "$*" >> {shlex.quote(log)}\nexec {shlex.quote(shutil.which("git"))} "$@"\n')
+        done = self.rebase("A", a1, "B")
+        self.assertEqual(done.returncode, CONFLICT, done.stdout + done.stderr)
+        with open(log) as f:
+            calls = f.read().splitlines()
+        self.assertIn(f"-C {self.scratch()} rebase --abort", calls)
+
     def mismatch_cases(self):
-        """name -> (builder returning the rebase.sh arguments, the cause the mismatch line must give)."""
+        """name -> (builder returning the rebase.py arguments, the cause the mismatch line must give)."""
 
         def wrong_base():
             a1, _ = self.stack(("B", "C"))
@@ -311,6 +325,28 @@ class RebaseTest(RebaseCase):
         self.assertRegex(self.last(done), r"^failed C: verify: commit \w+ is not one of the child's own commits")
         self.assertTrue(self.last(done).endswith("; unprocessed above: D"))
 
+    def test_verify_matches_author_author_date_and_whole_message_not_the_subject(self):
+        amends = {
+            "author": "--no-edit --author='Other Tester <other@example.invalid>'",
+            "author date": "--no-edit --date=2001-02-03T04:05:06",
+            "message body": "-m b2 -m 'a body the child never had'",
+        }
+        for name, amend in amends.items():
+            with self.subTest(name):
+                self.setUp()
+                a1, _ = self.stack(("B",))
+                before = self.refs()
+                hooks = os.path.join(self.s.root, "hooks")
+                self.write_exec(os.path.join(hooks, "post-rewrite"),
+                                '[ "$1" = rebase ] || exit 0\n'
+                                'git log --format=%s -1 | grep -qx b2 || exit 0\n'
+                                f'git commit -q --amend {amend}\n')
+                env = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.hooksPath", "GIT_CONFIG_VALUE_0": hooks}
+                done = self.rebase("A", a1, "B", env=env)
+                self.assertEqual(done.returncode, FAILED, done.stdout + done.stderr)
+                self.assertRegex(done.stdout, r"\Afailed B: verify: commit \w+ is not one of the child's own commits")
+                self.assertEqual(self.refs(), before)
+
     def refuse_on_origin(self, branch):
         self.write_exec(os.path.join(self.s.origin, "hooks", "update"),
                         f'[ "$1" != refs/heads/{branch} ] || {{ echo "{branch} is protected" >&2; exit 1; }}\n')
@@ -422,7 +458,7 @@ class ForkCase(RebaseCase):
             json.dump([{"number": 7, "headRefName": "B", "baseRefName": "main", "mergeStateStatus": state}], f)
 
     def fork(self, *tail, env=None):
-        return self.s.run("scripts/rebase.sh", self.s.project, "main", "fork", *tail, env=env)
+        return self.s.run("scripts/rebase.py", self.s.project, "main", "fork", *tail, env=env)
 
 
 class ForkTest(ForkCase):
@@ -593,7 +629,7 @@ class ForkTest(ForkCase):
         }
         for name, (args, message) in cases.items():
             with self.subTest(name):
-                done = self.s.run("scripts/rebase.sh", self.s.project, "main", *args)
+                done = self.s.run("scripts/rebase.py", self.s.project, "main", *args)
                 self.assertEqual(done.returncode, USAGE, done.stdout + done.stderr)
                 self.assertIn(message, done.stderr)
                 self.assertFalse(os.path.exists(self.calls))
@@ -625,7 +661,7 @@ class CallerTest(ForkCase):
             self.s.add_row(id=f"T-{n}", title="t", milestone="M1", status="in_review", branch=b, pr=str(n))
 
     def call(self, caller, *args, env=None):
-        return self.s.run("scripts/rebase.sh", self.s.project, "--caller", caller, *args, env=env)
+        return self.s.run("scripts/rebase.py", self.s.project, "--caller", caller, *args, env=env)
 
     def assert_action(self, done, line):
         out = done.stdout.splitlines()
@@ -748,7 +784,7 @@ class CallerTest(ForkCase):
         old = self.standalone()
         for args in (("--caller", "babysit", "main", "fork", "--expect", old, "B"), ("--caller",)):
             with self.subTest(args):
-                done = self.s.run("scripts/rebase.sh", self.s.project, *args)
+                done = self.s.run("scripts/rebase.py", self.s.project, *args)
                 self.assertEqual(done.returncode, USAGE, done.stdout + done.stderr)
                 self.assertEqual(done.stdout, "")
                 self.assertIn("--caller takes", done.stderr)
@@ -824,24 +860,91 @@ class CallerTest(ForkCase):
         with open(self.on_list, "w") as f:
             f.write(f"chmod a-w {shlex.quote(root)}\n")
         done = self.call("direct", "A", a1, "B")
+        self.assertEqual(done.returncode, OK, done.stdout + done.stderr)
         out = done.stdout.splitlines()
         self.assertRegex(out[-2], r"^cleanup: ", done.stdout + done.stderr)
         self.assert_action(done, "action: babysit-start")
 
     def test_the_action_line_is_printed_on_a_signal_exit(self):
+        for sig in ("TERM", "INT"):
+            with self.subTest(sig):
+                self.setUp()
+                a1, _ = self.stack(("B",))
+                with open(self.on_list, "w") as f:
+                    f.write("p=$PPID t=\n"
+                            "while [ \"$p\" -gt 1 ]; do\n"
+                            "  tr '\\0' ' ' < /proc/$p/cmdline | grep -Eq '^[^ ]*python3?[.0-9]* [^ ]*/scripts/rebase\\.py ' && t=$p\n"
+                            "  p=$(ps -o ppid= -p \"$p\" | tr -d ' ')\n"
+                            "done\n"
+                            f"[ -n \"$t\" ] && kill -{sig} \"$t\"\n")
+                before = self.refs()
+                done = self.call("update-push", "A", a1, "B")
+                self.assertEqual(done.returncode, FAILED, done.stdout + done.stderr)
+                self.assertEqual(self.refs(), before)
+                self.assertEqual(done.stdout, "action: needs-you\n")
+                self.assertTrue(os.path.isdir(os.path.dirname(self.scratch())), "the scratch was made")
+                self.assertFalse(os.path.exists(self.scratch()))
+
+
+class PortTest(ForkCase):
+    """What only the Python port can show: its header, the `.py` names in its lines, and an exception's exit."""
+
+    def test_the_header_is_the_shell_header_with_the_name_changed(self):
+        with open(os.path.join(PLUGIN_ROOT, "tests", "acceptance", "models", "rebase.json")) as f:
+            commit = json.load(f)["origin"]["commit"]
+        require_history(self, PLUGIN_ROOT, commit)
+        with open(os.path.join(Scratch.old_scripts(commit), "scripts", "rebase.sh")) as f:
+            lines = f.read().splitlines()[1:]
+        header = []
+        for line in lines:
+            if not line.startswith("#"):
+                break
+            header.append(line[2:] if line.startswith("# ") else line[1:])
+        with open(os.path.join(PLUGIN_ROOT, "scripts", "rebase.py")) as f:
+            doc = ast.get_docstring(ast.parse(f.read()))
+        self.assertEqual(doc, "\n".join(header).replace("rebase.sh", "rebase.py"))
+
+    def test_usage_lines_and_the_head_record_name_rebase_py(self):
+        done = self.s.run("scripts/rebase.py", self.s.project, "A", "nothex", "B")
+        self.assertEqual(done.returncode, USAGE, done.stdout + done.stderr)
+        self.assertEqual(done.stderr.splitlines(), [
+            "rebase.py: bad old tip: 'nothex'",
+            "usage: rebase.py <project-dir> [--caller <caller>] <parent> <old-tip> [--merged <merged>] <child>...",
+            "       rebase.py <project-dir> [--caller behind] <parent> fork --expect <tip> <child>"])
         a1, _ = self.stack(("B",))
-        with open(self.on_list, "w") as f:
-            f.write("p=$PPID t=\n"
-                    "while [ \"$p\" -gt 1 ]; do\n"
-                    "  tr '\\0' ' ' < /proc/$p/cmdline | grep -Eq '^bash [^ ]*/scripts/rebase\\.sh ' && t=$p\n"
-                    "  p=$(ps -o ppid= -p \"$p\" | tr -d ' ')\n"
-                    "done\n"
-                    "[ -n \"$t\" ] && kill -TERM \"$t\"\n")
-        before = self.refs()
-        done = self.call("update-push", "A", a1, "B")
+        done = self.s.run("scripts/rebase.py", self.s.project, "--caller", "fixed", "A", a1, "B")
+        self.assertEqual(done.returncode, OK, done.stdout + done.stderr)
+        self.assertEqual(done.stderr, "rebase.py: head of B not recorded: 0 graph rows have branch B\n")
+
+    def test_a_failed_push_names_push_py(self):
+        a1, _ = self.stack(("B",))
+        self.write_exec(os.path.join(self.s.root, "bin", "git"),
+                        f'case " $* " in *" push origin "*) exit 1 ;; esac\nexec {shlex.quote(shutil.which("git"))} "$@"\n')
+        done = self.rebase("A", a1, "B")
         self.assertEqual(done.returncode, FAILED, done.stdout + done.stderr)
+        self.assertEqual(done.stdout, "failed B: push: push.py exited non-zero; unprocessed above: none\n")
+
+    def test_an_unexpected_exception_exits_1_through_the_cleanup(self):
+        a1, _ = self.stack(("B", "C"))
+        runner = os.path.join(self.s.root, "raising.py")
+        with open(runner, "w") as f:
+            f.write("import importlib.util, sys\n"
+                    f"spec = importlib.util.spec_from_file_location('rebase', {os.path.join(PLUGIN_ROOT, 'scripts', 'rebase.py')!r})\n"
+                    "rebase = importlib.util.module_from_spec(spec)\n"
+                    "spec.loader.exec_module(rebase)\n"
+                    "def boom(self):\n"
+                    "    raise RuntimeError('boom')\n"
+                    "rebase.Rebase.check_commits = boom\n"
+                    "sys.exit(rebase.main(sys.argv[1:]))\n")
+        before = self.refs()
+        done = self.s.run(runner, self.s.project, "--caller", "fixed", "A", a1, "B", "C")
+        self.assertEqual(done.returncode, FAILED, done.stdout + done.stderr)
+        self.assertNotIn("Traceback", done.stderr)
         self.assertEqual(self.refs(), before)
-        self.assertEqual(done.stdout, "action: needs-you\n")
+        self.assertTrue(os.path.isdir(os.path.dirname(self.scratch())), "the scratch was made")
+        self.assertFalse(os.path.exists(self.scratch()))
+        self.assertEqual(done.stdout.splitlines(), ["failed B: unexpected error: RuntimeError: boom; unprocessed above: C",
+                                                    "action: needs-you"])
 
 
 if __name__ == "__main__":

@@ -228,7 +228,7 @@ repro or a screenshot. Once the cause is confirmed, it writes the fix ticket.
 | suite | full CI-parity unit suite |
 | tech-lead | human-review decision; opens stacked draft PRs, or pushes a reworked branch to its open PR |
 | babysitter | classifies a red CI run: rerun a flake, push a mechanical fix, or escalate (off with `babysit: false`) |
-| rebase | finishes a stack rebase that `scripts/rebase.sh` stopped or could not run, resolves a mechanical conflict of a PR with its base, and repairs PR bases and stack footers |
+| rebase | finishes a stack rebase that `scripts/rebase.py` stopped or could not run, resolves a mechanical conflict of a PR with its base, and repairs PR bases and stack footers |
 | retro | history mining and improvement proposals |
 | discovery | one scheduled scanner (docs, standalone, or milestone) proposing backlog items with evidence |
 | research | options and a recommendation for one owner question, at the `REPO.md` `questionResearch` depth |

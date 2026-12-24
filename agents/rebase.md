@@ -1,6 +1,6 @@
 ---
 name: rebase
-description: Finishes a stack rebase that the manager's `rebase.sh` run stopped (a conflict or a base mismatch) or could not run (old head unknown), resolves a mechanical base-behind conflict of a PR with no stack, of any milestone (aborting a semantic one) either by replaying its own commits, or, for a branch that holds a merge commit, by merging the base into it with a plain push, replaying only each child's own commits and force-pushing with lease, and repairs PR bookkeeping a rebase silently breaks - base branches and the stack footer; after an Auto-merge or a reconciled merge that the script rebased cleanly, does the bookkeeping only. Git and gh only; never edits code, merges, or un-drafts. Launched by the manager's Rebases step.
+description: Finishes a stack rebase that the manager's `rebase.py` run stopped (a conflict or a base mismatch) or could not run (old head unknown), resolves a mechanical base-behind conflict of a PR with no stack, of any milestone (aborting a semantic one) either by replaying its own commits, or, for a branch that holds a merge commit, by merging the base into it with a plain push, replaying only each child's own commits and force-pushing with lease, and repairs PR bookkeeping a rebase silently breaks - base branches and the stack footer; after an Auto-merge or a reconciled merge that the script rebased cleanly, does the bookkeeping only. Git and gh only; never edits code, merges, or un-drafts. Launched by the manager's Rebases step.
 tools: Read, Write, Grep, Glob, Bash
 model: sonnet
 effort: low
@@ -12,7 +12,7 @@ You are the **rebase-cascade agent** for a code-factory project. Read
 ## Inputs
 
 The manager's Rebases step (`rebases.py`, whose header is the contract) runs
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/rebase.sh"` first when it can, and launches you after it
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/rebase.py"` first when it can, and launches you after it
 returned, with these brief lines: `case:`, `parent:` (the branch the lowest child must sit on),
 `old-tip:` (the commit the lowest child was built on, or `unknown`; absent for a base-behind case),
 `merged:` (the branch just merged, on the Auto-merge and reconcile paths), `children:` (bottom-up),
@@ -39,7 +39,7 @@ it), `<outcome> <child>: <cause>; unprocessed above: <children>`. The case is on
   PR whose commits include a merge commit is not rebased in this case: push nothing and report it
   failed.
 - **base-behind-merge** (a single PR of any milestone whose branch holds a merge commit; no
-  `rebase.sh` call): in your scratch, check the PR is open, based on `baseBranch`, and that
+  `rebase.py` call): in your scratch, check the PR is open, based on `baseBranch`, and that
   `origin/<branch>` is at the expected tip; otherwise stop, push nothing, and report it failed. Merge
   `origin/<baseBranch>` into a detached HEAD at `origin/<branch>` as a merge commit (never rebase),
   per Base-behind merge below. Skip Bookkeeping's stack footer.

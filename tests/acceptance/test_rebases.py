@@ -13,8 +13,7 @@ REPO = "github.com/o/r"
 OLD, NEW1, NEW2, NEW3 = "0" * 40, "1" * 40, "2" * 40, "3" * 40
 # A stack on eng-1: #12 eng-2 and #13 eng-3 above #11 eng-1.
 STACK = (("T-1", "eng-1", 11), ("T-2", "eng-2", 12), ("T-3", "eng-3", 13))
-REBASE_STUB = """#!/usr/bin/env bash
-exec python3 - "$@" <<'PY'
+REBASE_STUB = """#!/usr/bin/env python3
 import json, os, sys
 here = %r
 with open(os.path.join(here, "rebase-calls"), "a") as f:
@@ -24,7 +23,6 @@ with open(os.path.join(here, "rebase-out.json")) as f:
 sys.stdout.write(out.get("stdout", ""))
 sys.stderr.write(out.get("stderr", ""))
 sys.exit(out.get("code", 0))
-PY
 """
 GH_STUB = """#!/usr/bin/env python3
 import json, os, sys
@@ -49,7 +47,7 @@ class RebasesCase(ScratchCase):
         shutil.copytree(os.path.join(PLUGIN_ROOT, "scripts"), os.path.join(self.plugin, "scripts"))
         shutil.copytree(os.path.join(PLUGIN_ROOT, "agents"), os.path.join(self.plugin, "agents"))
         self.scripts = os.path.join(self.plugin, "scripts")
-        self.write_exec(os.path.join(self.scripts, "rebase.sh"), REBASE_STUB % self.scripts)
+        self.write_exec(os.path.join(self.scripts, "rebase.py"), REBASE_STUB % self.scripts)
         self.write_exec(os.path.join(self.s.root, "bin", "gh"), GH_STUB)
         self.log = os.path.join(self.s.project, "reports", "run-1.md")
         os.makedirs(os.path.dirname(self.log), exist_ok=True)
@@ -142,7 +140,7 @@ class StackTest(RebasesCase):
 
     def test_clean_update_push_records_heads_and_starts_babysitting_at_the_pushed_pr(self):
         self.rebase_out(0, self.pushed(("eng-2", NEW2), ("eng-3", NEW3)) + "action: babysit-start\n",
-                        "rebase.sh: head of eng-3 not recorded\n")
+                        "rebase.py: head of eng-3 not recorded\n")
         self.record({11: {"headSha": NEW1}, 12: {"headSha": NEW2}, 13: {"headSha": OLD}})
         out = self.start("update-push", "eng-1", OLD, "--pushed", "eng-1", "eng-2", "eng-3")
         self.assertEqual(out, ["action: babysit 11"])
@@ -193,7 +191,7 @@ class StackTest(RebasesCase):
 
     def test_aborted_agent_is_needs_you_and_babysits_only_the_rebased_children(self):
         self.rebase_out(3, self.pushed(("eng-2", NEW2)) + "action: rebase-agent from eng-3\n",
-                        "rebase.sh: head of eng-2 not recorded\n")
+                        "rebase.py: head of eng-2 not recorded\n")
         out = self.start("direct", "eng-1", OLD, "eng-2", "eng-3")
         done = self.then(out, self.report("verdict: ABORTED\nat: eng-3\nreason: semantic conflict\n"))
         self.assertTrue(done[0].startswith("needs-you: rebase direct aborted at eng-3"))

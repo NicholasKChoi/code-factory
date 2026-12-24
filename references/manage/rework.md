@@ -57,7 +57,7 @@ Two kinds of rework leave `reworkCount` alone; the heading suffix marks them:
   tech-lead's plain update push carries: a fix for a test the sibling's change made stale, or, for the
   aborted base-behind conflict, a merge of `origin/<baseBranch>` into the branch, run by the
   implementer or, for a Docs ticket, the docs agent. They never rebase or force-push a branch with an
-  open PR. A branch with no open PR may still be rebased in its rework. Only `rebase.sh` and the
+  open PR. A branch with no open PR may still be rebased in its rework. Only `rebase.py` and the
   rebase agent force-push.
 
 Cut a new ticket only for a distinct unit of work: another component, or a fix large enough to be its
