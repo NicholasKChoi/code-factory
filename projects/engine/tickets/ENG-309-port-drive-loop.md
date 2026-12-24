@@ -84,6 +84,7 @@ flowchart TD
 - [ ] The restart: an answer queued as the loop ends (rerun marker present at the end) starts a second run of the stub through `script_cmd("drive-loop", ...)`, with `--lean` carried over, with the flock free when it starts, with the manager lock free when it starts (the stub reads the lock script's status for the project) (respec 1), and with the same `drive-loop.py` file; when the marker is absent the loop exits with its status and runs once. A mutation of `drive-loop.py` that runs the exec before the manager-lock release fails this test (respec 1)
 - [ ] Docs and text: no prompt, doc, template, bot or script comment, or message in the doc paths (`commands/`, `references/`, `pipelines/`, `docs/`, `templates/`, `bot/`, `scripts/`) names `drive-loop.sh` except the code that parses a log written by an older loop (review-checked text; the guide's by-hand instruction uses the `python3` form)
 - [ ] Every other pre-existing test keeps its assertions; the edits are file, stub, and message names plus the shim-to-launcher setup in Scope items 3 and 4, and the implementer lists every edited test. `commands.lint`, the whole acceptance suite (`scripts/test-parallel.sh`), `test_allow_coverage.py`, and `test_load_budget.py` pass, and `python3 -m py_compile scripts/drive-loop.py` passes
+- [ ] A reset text whose month-day and year are joined by a comma with no whitespace after it (`Dec 21,2026 3pm`) waits the hour fallback in drive-loop.py, as the archived drive-loop.sh does (a row of the reset-text table) (rework 1)
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
@@ -95,3 +96,21 @@ none
 - Underspecified: Unverified assumptions omitted the `claude` stream-json event shapes, the usage-limit message text, and the `plugin list --json` shape the loop parses. Scope wrongly said the shell accepted `resets Dec 21, 3pm` (GNU `date -d` rejects the comma form) and pointed at `test_drive_loop.py` limit cases that use only the driver's `limit:` epoch. The restart criterion did not pin the manager-lock release before the exec, and the signal criterion covered only SIGTERM.
 - Changed: added the three external shapes to Unverified assumptions; rewrote the `limit_reset` Scope bullet (raw-text patterns, the per-form outcomes the port keeps); the reset-text criterion is now a two-impl table; the restart criterion requires the manager lock to be free at the second start, with an exec-before-release mutation; the signal rows now cover SIGTERM, SIGHUP, and SIGINT; Scope item 4 names `test_drive_end.py`, `test_plugin_callers.py`, `modelcheck.py`, and `lock.sh` as example sites.
 - Branch work: none, since the ticket has no branch.
+
+## Rework 1 - 2026-12-23 (review)
+Source: reports/ENG-309-review-6.md; passed tips: none; bounced tip: 4fe5e1c760d17e88c250fb2089bb72d9bee73607
+
+### Required fixes
+- [x] scripts/drive-loop.py:480 - Change the year separator in `_DATE` from `(?:\s*,\s*|\s+)` to `(?:\s*,\s+|\s+,?\s*)`. GNU `date -d` rejects a comma with no whitespace after it (`Dec 21,2026 3pm`), so with this change the port waits the hour fallback for it, as the archived `.sh` does, and the comment at :472 ("a subset of the forms GNU `date -d` reads") becomes true. Add the row `("month-day year with no space after the comma", "%s,%d %s" % (day, today.tm_year, twelve(ahead)), False)` to `reset_rows` in tests/acceptance/test_drive_loop_port.py. Before the fix it fails at :225: the port waits about 2-3 h and the shell waits 3720 s. After the fix both wait 3720 s. Record the current separator as its break.
+  criterion: new: A reset text whose month-day and year are joined by a comma with no whitespace after it (`Dec 21,2026 3pm`) waits the hour fallback in drive-loop.py, as the archived drive-loop.sh does (a row of the reset-text table)
+
+## Rework 2 - 2026-12-23 (review, text)
+Source: reports/ENG-309-review-8.md; passed tips: none; bounced tip: c0d43d91628ba961bcafa86ff45d2a005f34e32f
+
+### Required fixes
+- [x] scripts/drive-loop.py:473 - (text) Replace comment lines 472-475 with exactly:
+  # The reset time of a usage-limit message, in a subset of the forms GNU `date -d` reads: a month-day
+  # (a month name or its 3-letter form, an optional year after a space, or after a comma with whitespace
+  # before or after it), a clock time (12-hour with am/pm, or 24-hour), or both in either order. Other
+  # forms date -d reads (weekdays, relative words, zone names, numeric dates) fall back to an hour from
+  # now here.

@@ -47,3 +47,19 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2026-12-23 (review)
+Source: reports/ENG-318-review-4.md; passed tips: none; bounced tip: c88c9c80b11e5aefac65733ab53f3a6b752384aa
+
+### Required fixes
+- [ ] tests/acceptance/test_merge.py:490 - reset the checkpoint to `{"openPRs": {"12": {"headSha": PIN}}}` at the start of each subtest and assert `headSha == PIN` before the refresh, so the value goes from `PIN` to `NEW` on every pushing row. Record the break `scripts/refresh.py:177` `write_head(project, pr, new)` -> `write_head(project, pr, head)` failing at :490 on every `puts == 1` row (awaiting_merge included).
+- [ ] tests/acceptance/test_merge.py:468 - add claim rows to the Mutation checks record: `claim tests/acceptance/test_merge.py:468 live (retired dependents do not block)`, with a break dropping each retired status (or emptying `RETIRED`) failing at :487 on the integrated, superseded and discarded rows; and `claim tests/acceptance/test_merge.py:468 with a pr`, with M3 (`other_pr and` dropped) failing at :487 on "dependent with no pr".
+
+## Rework 2 - 2026-12-23 (babysit)
+Source: reports/pr-404-babysitter-1.md; passed tips: review-6 and acceptance-test-7 and suite at 58e578280f4f8e5669c0a11751e6a45b1b1b5e54; bounced tip: 58e578280f4f8e5669c0a11751e6a45b1b1b5e54 (CI on PR #404)
+
+### Findings
+- CI acceptance shard 3 fails deterministically: `tests/acceptance/test_plugin_callers.py` `CallerTest.test_each_caller_runs_its_callee_from_a_py_alone_or_beside_its_sh`, caller `refresh.py`, callee `graph`, both variants (`alone` and `both`): "AssertionError: 1 != 0" (the callee run exits 1). The change to `scripts/refresh.py` `graph_row` (which now reads the graph for dependents) is the likely cause.
+
+### Required fixes
+- [x] Reproduce locally with `python3 -m unittest tests.acceptance.test_plugin_callers` (or `python3 scripts/test-parallel.py`) and fix `scripts/refresh.py` (or the test's fixture graph) so the callee `graph` call exits 0 in both variants, without weakening the new dependents rule. Run the whole acceptance suite before handing off.

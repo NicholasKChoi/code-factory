@@ -68,4 +68,26 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q248
+next: Q250
+
+## Q248: Restart the question bot after the drive-loop port merge
+kind: handoff
+blocks: none
+options: A) Done | B) Not now
+recommendation: A: the bot must pick up bot/ changes before the next drive start
+thread: 1585545506719801385
+
+PR #405 (ENG-309, drive-loop.sh -> drive-loop.py) merged and changed bot/. The running bot still runs the old code. In a normal shell run: systemctl --user restart code-factory-bot.service
+
+### Answer
+
+## Q249: Prune stale git worktree admin dirs
+kind: handoff
+blocks: none
+options: A) Done | B) Not now
+recommendation: A: harmless cleanup
+thread: 1585545514227736626
+
+checkout.py clean found 5 stale worktree admin dirs in .git/worktrees. In a normal shell run: git -C /home/choin/git/code-factory worktree prune. Nothing waits on it.
+
+### Answer

@@ -1,7 +1,7 @@
 {
   "openPRs": {
-    "402": {
-      "headSha": "c6db768941cec73ee949f9f19b0778273405ee66",
+    "404": {
+      "headSha": "db09b31716a7e95395e673a9a0f27d9b049dad86",
       "rerunTally": {}
     }
   },
@@ -9,5 +9,5 @@
     "lastRun": "2026-12-17",
     "sha": "de77a25c2231571884ba7ea63950882d9954e01a"
   },
-  "lastBaseSha": "6fc2736e1bedfc574fc7cd2737af04af8b3ad4f1"
+  "lastBaseSha": "d7f67fa2104240271b9d94c9812542e8710d4631"
 }
