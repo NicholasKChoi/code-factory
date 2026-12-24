@@ -474,8 +474,6 @@ class Rebase:
 
     def verify(self, new, base, tip):
         """'' when HEAD holds the child's own commits on `new`; else the text that says why."""
-        said = []
-
         def git(*args, stdin=None):
             rc, out, err = self.run(["git", "-C", self.dir, *args], data=stdin)
             if rc != 0:
@@ -490,12 +488,13 @@ class Rebase:
             out = git("patch-id", "--stable", stdin=git("log", "-p", "--no-color", *spec).encode())
             return dict(reversed(line.split()) for line in out.splitlines())
 
+        said = ""
         try:
-            rc, out, err = self.run(["git", "-C", self.dir, "merge-base", "--is-ancestor", new, "HEAD"],
-                                    stderr=subprocess.STDOUT)
-            said.append(text(out))
+            rc, out, _ = self.run(["git", "-C", self.dir, "merge-base", "--is-ancestor", new, "HEAD"],
+                                  stderr=subprocess.STDOUT)
+            said = text(out)
             if rc:
-                return "".join(said) + "the new parent tip is not an ancestor of HEAD"
+                return said + "the new parent tip is not an ancestor of HEAD"
             own, got = commits("%s..%s" % (base, tip)), commits("%s..HEAD" % new)
             j, dropped = 0, []
             for g in got:
@@ -503,7 +502,7 @@ class Rebase:
                     dropped.append(own[j])
                     j += 1
                 if j == len(own):
-                    return "".join(said) + "commit %s is not one of the child's own commits in order" % g[0][:12]
+                    return said + "commit %s is not one of the child's own commits in order" % g[0][:12]
                 j += 1
             dropped += own[j:]
             if dropped:
@@ -511,9 +510,9 @@ class Rebase:
                 ids = patch_ids("--no-walk", *(c[0] for c in dropped))
                 lost = [c[0] for c in dropped if ids.get(c[0]) not in applied]
                 if lost:
-                    return "".join(said) + "own commit %s is missing" % lost[0][:12]
+                    return said + "own commit %s is missing" % lost[0][:12]
         except Exception:
-            return "".join(said) + "Traceback (most recent call last):"
+            return said + "Traceback (most recent call last):"
         return ""
 
     def record_head(self, child, sha):
