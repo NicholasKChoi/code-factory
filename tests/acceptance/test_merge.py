@@ -340,11 +340,12 @@ class MergeRefreshTest(MergeMessageCase):
         self.stub()
 
     def rows(self, *rows):
-        """rows: (id, milestone, status, pr)."""
+        """rows: (id, milestone, status, pr) or (id, milestone, status, pr, dependsOn)."""
         with open(os.path.join(self.s.project, "TASK-GRAPH.md"), "w") as f:
             f.write("# Task graph\n\n" + GRAPH_HEADER)
-            for tid, milestone, status, pr in rows:
-                f.write(f"| {tid} | x | {milestone} | | scripts | high | | | b | | {status} | 0 | {pr} | t.md |\n")
+            for tid, milestone, status, pr, *deps in rows:
+                f.write(f"| {tid} | x | {milestone} | | scripts | high | {''.join(deps)} | | b | | {status} | 0 | {pr} "
+                        "| t.md |\n")
 
     def write_checkpoint(self, data):
         with open(self.checkpoint, "w") as f:
@@ -437,7 +438,7 @@ class MergeRefreshTest(MergeMessageCase):
         rows = [
             ("no row", [("ENG-091", "none", "in_review", "120")], None),
             ("two rows", one + [("ENG-092", "none", "in_review", "12")], None),
-            ("milestone row", [("ENG-091", "M1", "in_review", "12")], None),
+            ("row with a live dependent", one + [("ENG-092", "M1", "in_review", "13", "ENG-091")], None),
             ("tested row", [("ENG-091", "none", "tested", "12")], None),
             ("no decline", one, []),
             ("resolved", one, [DECLINED, "09:30 resolved: PR #12 ENG-091 (closed)"]),
@@ -463,6 +464,35 @@ class MergeRefreshTest(MergeMessageCase):
         self.rows(("ENG-091", "none", "awaiting_merge", "12"))
         done = self.refresh()
         self.assertEqual(len(self.puts()), 1, "an awaiting_merge row is refreshed: " + done.stdout + done.stderr)
+
+    def test_a_milestone_row_is_refreshed_unless_a_live_row_with_a_pr_depends_on_it(self):
+        row = ("ENG-091", "M1", "in_review", "12")
+        # name, graph rows, PUTs sent
+        rows = [
+            ("milestone in_review", [row], 1),
+            ("milestone awaiting_merge", [("ENG-091", "M1", "awaiting_merge", "12")], 1),
+            ("dependent with a pr", [row, ("ENG-092", "M1", "in_review", "13", "ENG-091")], 0),
+            ("dependent among several deps", [row, ("ENG-092", "M1", "tested", "13", "ENG-090, ENG-091")], 0),
+            ("dependent integrated", [row, ("ENG-092", "M1", "integrated", "13", "ENG-091")], 1),
+            ("dependent superseded", [row, ("ENG-092", "M1", "superseded", "13", "ENG-091")], 1),
+            ("dependent discarded", [row, ("ENG-092", "M1", "discarded", "13", "ENG-091")], 1),
+            ("dependent with no pr", [row, ("ENG-092", "M1", "ready", "", "ENG-091")], 1),
+            ("row depending on another id", [row, ("ENG-092", "M1", "in_review", "13", "ENG-0910")], 1),
+        ]
+        for name, graph, puts in rows:
+            with self.subTest(name):
+                self.rows(*graph)
+                before = self.snapshot()
+                done = self.refresh()
+                self.assertEqual(len(self.puts()), puts, done.stdout + done.stderr)
+                if puts:
+                    self.assertEqual(done.stdout.splitlines(), [f"refresh: #12 pushed at {TIP} head {NEW}"])
+                    self.assertEqual(self.read_checkpoint()["openPRs"]["12"]["headSha"], NEW)
+                else:
+                    self.assert_skip(done)
+                    self.assertIn("ENG-092", done.stderr)
+                    self.assertEqual(self.gh_args(), [])
+                    self.assertEqual(self.snapshot(), before)
 
     def test_no_put_for_a_closed_pr_another_base_or_a_head_not_behind(self):
         rows = [

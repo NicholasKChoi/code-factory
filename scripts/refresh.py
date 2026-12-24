@@ -19,6 +19,7 @@ import plugin  # noqa: E402
 import state  # noqa: E402
 
 GH_TIMEOUT = 120
+RETIRED = ("integrated", "superseded", "discarded")
 
 
 class Skip(Exception):
@@ -44,21 +45,22 @@ def gh(*args):
 
 def graph_row(project, pr):
     try:
-        cmd = plugin.script_cmd("graph", os.path.join(project, "TASK-GRAPH.md"), "list", "pr", "milestone", "status")
+        cmd = plugin.script_cmd("graph", os.path.join(project, "TASK-GRAPH.md"), "list", "pr", "status", "dependsOn")
     except FileNotFoundError as e:
         raise Failed("graph.py list: no script named %s" % e)
     done = subprocess.run(cmd, capture_output=True, text=True)
     if done.returncode != 0:
         raise Failed("graph.py list: " + first_line(done.stderr, "exited %d" % done.returncode))
-    rows = [cells for cells in (line.split("\t") for line in done.stdout.splitlines())
-            if len(cells) == 4 and cells[1] == pr]
+    table = [cells for cells in (line.split("\t") for line in done.stdout.splitlines()) if len(cells) == 4]
+    rows = [cells for cells in table if cells[1] == pr]
     if len(rows) != 1:
         raise Skip("%d graph rows have pr %s, not one" % (len(rows), pr))
-    _, _, milestone, status = rows[0]
-    if milestone != "none":
-        raise Skip("graph row milestone is '%s', not none" % milestone)
+    tid, _, status, _ = rows[0]
     if status not in ("in_review", "awaiting_merge"):
         raise Skip("graph row status is '%s', not in_review or awaiting_merge" % status)
+    for other, other_pr, other_status, other_deps in table:
+        if other_pr and other_status not in RETIRED and tid in state.deps({"dependsOn": other_deps}):
+            raise Skip("%s has PR %s open above this one" % (other, other_pr))
 
 
 def read_checkpoint(project, pr):
