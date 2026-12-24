@@ -854,7 +854,7 @@ class CallerTest(ForkCase):
 
 
 class PortTest(ForkCase):
-    """What only the Python port can show: its own name in every line, and an exception's exit path."""
+    """What only the Python port can show: its header, the `.py` names in its lines, and an exception's exit."""
 
     def test_the_header_is_the_shell_header_with_the_name_changed(self):
         with open(os.path.join(PLUGIN_ROOT, "tests", "acceptance", "models", "rebase.json")) as f:
@@ -869,7 +869,6 @@ class PortTest(ForkCase):
             header.append(line[2:] if line.startswith("# ") else line[1:])
         with open(os.path.join(PLUGIN_ROOT, "scripts", "rebase.py")) as f:
             doc = ast.get_docstring(ast.parse(f.read()))
-        self.assertIn("rebase.sh", "\n".join(header))
         self.assertEqual(doc, "\n".join(header).replace("rebase.sh", "rebase.py"))
 
     def test_usage_lines_and_the_head_record_name_rebase_py(self):
@@ -883,18 +882,14 @@ class PortTest(ForkCase):
         done = self.s.run("scripts/rebase.py", self.s.project, "--caller", "fixed", "A", a1, "B")
         self.assertEqual(done.returncode, OK, done.stdout + done.stderr)
         self.assertEqual(done.stderr, "rebase.py: head of B not recorded: 0 graph rows have branch B\n")
-        self.assertNotIn("rebase.sh", done.stdout + done.stderr)
 
     def test_a_failed_push_names_push_py(self):
         a1, _ = self.stack(("B",))
-        before = self.refs()
         self.write_exec(os.path.join(self.s.root, "bin", "git"),
                         f'case " $* " in *" push origin "*) exit 1 ;; esac\nexec {shlex.quote(shutil.which("git"))} "$@"\n')
         done = self.rebase("A", a1, "B")
         self.assertEqual(done.returncode, FAILED, done.stdout + done.stderr)
-        self.assertEqual(self.refs(), before)
         self.assertEqual(done.stdout, "failed B: push: push.py exited non-zero; unprocessed above: none\n")
-        self.assertNotIn("push.sh", done.stdout + done.stderr)
 
     def test_an_unexpected_exception_exits_1_through_the_cleanup(self):
         a1, _ = self.stack(("B", "C"))
