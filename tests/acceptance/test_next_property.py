@@ -142,6 +142,7 @@ class NextModelExampleTest(unittest.TestCase):
         self.assertEqual({k: pick(m)[k] for k in ("pick", "forced")}, {"pick": "run", "forced": "yes"})
         check_forced(self, m)
         self.assertEqual(oracle({**m, "items": []})[4], False)
+        self.assertEqual(pick({**m, "items": []})["forced"], "no")
         check_forced(self, {**m, "items": [], "backlog": ["(standalone bug) x"], "step": "2 plan", "waiting": []})
 
 
