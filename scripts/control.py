@@ -9,7 +9,7 @@ Usage:
 file appends a tagged bullet to the repo's BACKLOG.md and, when PROJECT.md sets
 `driveOnAnswer: true`, also leaves a drive request. drive checks the manager lock, then leaves a
 drive request. A request is a file in the per-user state dir, left for the question bot to start
-drive-loop.sh --from-answer from. A bot serves a project when its bot.alive heartbeat there is
+drive-loop.py --from-answer from. A bot serves a project when its bot.alive heartbeat there is
 fresh and lists the resolved project dir. Neither action commits.
 
 status prints where the project stands: manager lock, task counts, ready ids, question board, and
@@ -136,7 +136,7 @@ def waiting(project, head, text):
     if len(head) + len("…" if text else "") + len(tail) + len("\n") <= CAP:
         return tail
     start = "Start the question bot with question-bot.py start on the project's QUESTIONS.md, or run" if has_board else "Run"
-    return f"\nThe drive request waits. {start} the drive with drive-loop.sh from a normal shell on the project dir. " \
+    return f"\nThe drive request waits. {start} the drive with drive-loop.py from a normal shell on the project dir. " \
            "The project path is too long to print."
 
 

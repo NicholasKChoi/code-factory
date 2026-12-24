@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One manager per project: a lock both interactive /code-factory:manage sessions and drive-loop.sh
+"""One manager per project: a lock both interactive /code-factory:manage sessions and drive-loop.py
 take, which also records the manager's current phase for the status display.
 
   lock.py acquire <PROJECT_DIR> <mode> [--force]
@@ -45,17 +45,17 @@ subcommand, prints a usage line (exit 2). `status <PROJECT_DIR>` prints only the
 `status --lane design <PROJECT_DIR>` only the lane lock; `status` with no project prints both kinds
 for every project, and renew and end cover both.
 
-The holder is an owner ID, not a process: $CODE_FACTORY_LOCK_OWNER (drive-loop.sh sets its own, so
+The holder is an owner ID, not a process: $CODE_FACTORY_LOCK_OWNER (drive-loop.py sets its own, so
 every pass shares the loop's lock), else $CLAUDE_CODE_SESSION_ID. A lock is a lease: it is live
 while its owner renewed it in the last $CODE_FACTORY_LOCK_LEASE seconds (default 60). The plugin's
 hooks module renews this session's locks every 10 seconds and ends them when the session ends;
-drive-loop.sh renews its own. No process check is involved, so a sandboxed Bash call (its own PID
+drive-loop.py renews its own. No process check is involved, so a sandboxed Bash call (its own PID
 namespace) and the session outside it agree on every lock. A lapsed lease that nobody took over
 comes back on the owner's next renew or phase (a machine that slept).
 A drive-loop pass (CODE_FACTORY_DRIVE_PASS=1) works under the loop's lock; its release leaves it to
 the loop.
 Lock files: ${XDG_STATE_HOME:-~/.local/state}/code-factory/manager-<hash of PROJECT_DIR>.json
-(hash: the first 16 hex digits of the SHA-1 of the project's real path, as drive-loop.sh keys its
+(hash: the first 16 hex digits of the SHA-1 of the project's real path, as drive-loop.py keys its
 drive-<hash>.* files).
 """
 import fcntl

@@ -47,7 +47,7 @@ PASS_YES = "10:01 pass 1: ok changed=yes total=0.1 s"
 STOPPED = "10:09 stopped: pass failed (error); answers are still waiting"
 CAP = "10:09 stopped at the 20-pass cap"
 YIELD = "10:09 stopped before pass 3: an interactive session is waiting for the manager lock"
-# The line drive-loop.sh writes when a script it calls is gone (test_drive_loop.py PluginUpdateTest).
+# The line drive-loop.py writes when a script it calls is gone (test_drive_loop.py PluginUpdateTest).
 UPDATED = ("10:09 plugin-updated: next.sh is missing from /plugin/scripts; the loop ends and starts again "
            "from its drive request")
 WAIT = "10:09 pass 2 not run: next.sh pick wait (every ticket waits on an answer)"
@@ -191,6 +191,26 @@ class ClassifyTest(DriveEndCase):
             with self.subTest(name):
                 got = self.fields(self.log(lines))
                 self.assertEqual((got["class"], got["reason"]), (cls, reason))
+
+    def test_a_log_names_callees_in_either_spelling_with_one_outcome(self):
+        # name, log lines with {ext} for the callee's extension, class
+        for name, lines, cls in [
+            ("plugin update", [PASS_YES, "10:09 plugin-updated: next.{ext} is missing from /p/scripts; the loop "
+                                         "ends and starts again from its drive request"], "yield"),
+            ("wait pick", ["10:09 pass 2 not run: next.{ext} pick wait (every ticket waits)"], "wait"),
+            ("drained pick", ["10:09 pass 2 not run: next.{ext} pick drained (nothing low risk left)"], "drained"),
+            ("proxy stop", [PASS_YES, "10:09 stopped: pass failed (error): the sandbox proxy refused the model API "
+                                      "connection; from a normal shell, run python3 /p/scripts/allow.{ext} "
+                                      "--with-network /r; answers are still waiting"], "stop"),
+            ("forced-pick stop", [PASS_NO, "10:09 stopped: two passes in a row changed nothing despite next.{ext} "
+                                           "pick run"], "stop"),
+            ("discovery issue", ["10:00 issue: discovery.{ext} due exited 2; discovery skipped", PASS_NO], "nochange"),
+        ]:
+            with self.subTest(name):
+                got = {ext: self.fields(self.log([line.format(ext=ext) for line in lines] + ENDED))
+                       for ext in ("sh", "py")}
+                self.assertEqual(got["sh"]["class"], cls)
+                self.assertEqual(got["py"], {k: v.replace(".sh", ".py") for k, v in got["sh"].items()})
 
     def test_the_last_line_of_a_kind_decides(self):
         first, last = "10:05 stopped: first reason", "10:09 stopped: last reason"

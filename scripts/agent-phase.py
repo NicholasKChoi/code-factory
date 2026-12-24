@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A Claude Code PreToolUse hook command for the `Agent` tool: records the agent a drive-loop pass is
 launching as the manager lock's phase, so `lock.py status` (and the managers listing) shows what a
-pass is doing without the manager calling `lock.py phase` itself. drive-loop.sh registers it for
+pass is doing without the manager calling `lock.py phase` itself. drive-loop.py registers it for
 every session it starts.
 Usage: agent-phase.py   (the hook JSON on stdin)
 Stdin: the hook payload; only tool_input.subagent_type and tool_input.description are read.

@@ -28,7 +28,7 @@ uncovered $FACTORY_DIR [<above>]           # open issues above <above> no backlo
 
 ## Mode: `discover [<scanner>]`
 
-`next` picks it when `discovery.py due` exits 0, except in a `drive-loop.sh` session: the loop runs due
+`next` picks it when `discovery.py due` exits 0, except in a `drive-loop.py` session: the loop runs due
 scanners at its start, in one `discover` session, and its passes never pick it. With a scanner
 named, run only that one, due or not.
 

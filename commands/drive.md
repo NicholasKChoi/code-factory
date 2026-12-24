@@ -9,7 +9,7 @@ Arguments: `$ARGUMENTS`: the project slug, optional when exactly one project is 
 
 All decisions (the lock check, the request write, whether a bot serves the project) belong to
 `control.py`. This command takes no manager lock, starts no manager, commits nothing, and runs neither
-`drive-loop.sh` nor `gh`. A request does not start a drive at once: a running question bot reads it
+`drive-loop.py` nor `gh`. A request does not start a drive at once: a running question bot reads it
 and starts the drive.
 
 ## Resolve the project

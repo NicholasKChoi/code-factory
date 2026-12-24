@@ -43,11 +43,11 @@ CHANNEL, OWNER, ME = 500, "42", 7
 
 
 def scripts_dir(parent, drive_loop):
-    """A scripts dir for run.SCRIPTS_DIR: a drive-loop.sh stub with the given body beside copies of the
+    """A scripts dir for run.SCRIPTS_DIR: a drive-loop.py stub with the given Python body beside copies of the
     real lock.py, the plugin.py and code-repo.py it calls."""
     scripts = os.path.join(parent, "scripts")
     os.makedirs(scripts)
-    with open(os.path.join(scripts, "drive-loop.sh"), "w") as f:
+    with open(os.path.join(scripts, "drive-loop.py"), "w") as f:
         f.write(drive_loop)
     for name in ("lock.py", "plugin.py", "code-repo.py"):
         shutil.copy(os.path.join(os.path.dirname(LOCK), name), scripts)
@@ -327,7 +327,7 @@ class DriveHookTest(unittest.IsolatedAsyncioTestCase):
         self.project = os.path.join(self.dir, "proj")
         os.makedirs(self.project)
         self.called = os.path.join(self.dir, "called")
-        stub = scripts_dir(self.dir, f'echo "$@" > {self.called}\n')
+        stub = scripts_dir(self.dir, f'import sys\nopen({self.called!r}, "w").write(" ".join(sys.argv[1:]) + "\\n")\n')
         self.saved = run.SCRIPTS_DIR, run.STATE_DIR
         run.SCRIPTS_DIR, run.STATE_DIR = stub, self.dir
 
@@ -359,7 +359,7 @@ class BootDriveTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
         self.called = os.path.join(self.dir, "called")
-        stub = scripts_dir(self.dir, f'echo "$@" >> {self.called}\n')
+        stub = scripts_dir(self.dir, f'import sys\nopen({self.called!r}, "a").write(" ".join(sys.argv[1:]) + "\\n")\n')
         self.saved = run.SCRIPTS_DIR, run.STATE_DIR
         run.SCRIPTS_DIR, run.STATE_DIR = stub, self.dir
 
@@ -746,7 +746,7 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
         env = mock.patch.dict(os.environ, XDG_STATE_HOME=os.path.join(self.dir, "xdg"))
         env.start()
         self.addCleanup(env.stop)
-        stub = scripts_dir(self.dir, f'sleep 0.3\necho "$@" >> {os.path.join(self.dir, "called")}\n')
+        stub = scripts_dir(self.dir, f'import sys, time\ntime.sleep(0.3)\nopen({os.path.join(self.dir, "called")!r}, "a").write(" ".join(sys.argv[1:]) + "\\n")\n')
         self.saved = run.SCRIPTS_DIR, run.STATE_DIR
         run.SCRIPTS_DIR, run.STATE_DIR = stub, self.dir
         self.starts, self.sweeps, self.alive_fails, self.fail_start = [], 0, False, set()
@@ -1073,7 +1073,7 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
                 stub = os.path.join(self.dir, "lock-stub")
                 shutil.rmtree(stub, ignore_errors=True)
                 os.makedirs(stub)
-                shutil.copy(os.path.join(run.SCRIPTS_DIR, "drive-loop.sh"), stub)
+                shutil.copy(os.path.join(run.SCRIPTS_DIR, "drive-loop.py"), stub)
                 with open(os.path.join(stub, "lock.py"), "w") as f:
                     f.write(f'import sys\ncmd = sys.argv[1:2]\nif cmd == ["status"]:\n'
                             f'    sys.stdout.write({out!r})\n    sys.exit({status_rc})\n'

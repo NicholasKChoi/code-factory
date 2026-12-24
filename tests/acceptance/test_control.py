@@ -203,7 +203,7 @@ class DriveTest(ControlCase):
         self.assertEqual(done.stdout, "")
 
     def test_waiting_reply_names_the_bot_start_only_with_a_board(self):
-        loop = f"drive-loop.sh {self.s.project}"
+        loop = f"drive-loop.py {self.s.project}"
         for has_board in (False, True):
             with self.subTest(board=has_board):
                 self.clear_state()
@@ -275,13 +275,13 @@ class LongPathTest(ControlCase):
                     short_project, short = self.probe(action, board_file, low)
                     _, past = self.probe(action, board_file, high)
                     growth = short.count(short_project)
-                    self.assertIn(f"drive-loop.sh {short_project}", short)
+                    self.assertIn(f"drive-loop.py {short_project}", short)
                     self.assertEqual(f"question-bot.py start {short_project}/QUESTIONS.md" in short, board_file)
                     self.assertGreater(len(short) + growth, 1900, "the full commands would fit one char further")
                     self.assertGreater(growth, 0)
                     self.assertNotIn(before_project, past)
                     self.assertIn("The drive request waits", past)
-                    self.assertIn("drive-loop.sh", past)
+                    self.assertIn("drive-loop.py", past)
                     self.assertEqual("question-bot.py start" in past, board_file)
 
     def test_fit_adds_no_ellipsis_to_an_empty_text(self):
@@ -442,7 +442,7 @@ class FileTest(ControlCase):
                 if code == 0:
                     self.assertTrue(done.stdout.endswith("\nA drive starts in about a minute.\n"))
                 if code == 4:
-                    self.assertIn(f"drive-loop.sh {self.s.project}\n", done.stdout)
+                    self.assertIn(f"drive-loop.py {self.s.project}\n", done.stdout)
                     self.assertIn(f"question-bot.py start {self.s.project}/QUESTIONS.md\n", done.stdout)
 
     def test_backlog_that_is_a_directory_exits_1_and_writes_nothing(self):

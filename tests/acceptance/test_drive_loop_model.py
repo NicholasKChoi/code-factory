@@ -1,9 +1,10 @@
-"""The total state-machine model of drive-loop.sh (models/drive-loop.json) and the tests around it.
+"""The total state-machine model of drive-loop (models/drive-loop.json) and the tests around it.
 
 A state is a world the loop starts in or leaves: which locks are held, the drive and rerun marker files,
 the last log's lines, how many stub sessions ran. A start world also fixes the stub program (the steps the
 claude and pass-driver stubs play) and the loop's configuration, written to `world.json` in the scratch.
 Every transition runs the loop to its exit from a per-test copy of the plugin's scripts."""
+import ast
 import fcntl
 import glob
 import hashlib
@@ -16,11 +17,11 @@ import subprocess
 import sys
 import unittest
 
-from drive_loop_stubs import DRIVER_STUB, RELEASE_STUB, WRITE_SHIM, discovery_lock, state_file, stub_env
+from drive_loop_stubs import DRIVER_STUB, RELEASE_LOCK, WRITE_SHIM, archived_bot, discovery_lock, launcher, state_file, stub_env
 from fixture import PLUGIN_ROOT, TIMEOUT, Scratch
 from modelcheck import ModelCase, load_model
 
-LIVE_LOOP = os.path.join(PLUGIN_ROOT, "scripts", "drive-loop.sh")
+LIVE_LOOP = os.path.join(PLUGIN_ROOT, "scripts", "drive-loop.py")
 
 
 def resolved(name):
@@ -213,6 +214,8 @@ class World:
         bot = os.path.join(os.path.dirname(scripts), "bot")
         if os.path.isdir(bot):
             shutil.copytree(bot, os.path.join(self.root, "bot"), ignore=ignore)
+        else:
+            archived_bot(load_model(MODEL_FILE).origin_commit, self.root)
         install = self.load()["install"]
         for name in install["remove"]:
             os.remove(self.script(name))
@@ -236,7 +239,7 @@ class World:
             "DRIVER_LOCK": state_file(self.s, "lock"),
         }
         return stub_env(self.s, data["steps"], data["due"], STUB_PLUGIN_ROOT=self.root,
-                        CODE_FACTORY_LOCK_LEASE="2", CODE_FACTORY_DRIVE_LIMIT_WAIT="1",
+                        CODE_FACTORY_LOCK_LEASE="2", CODE_FACTORY_DRIVE_LIMIT_WAIT="1", FAST_RENEW="1",
                         **shim, **{**data["env"], **extra})
 
     def run(self, path, argv, **extra):
@@ -336,16 +339,17 @@ class World:
 
 
 def loop_pids(root):
-    """Pids of live processes running a drive-loop file under `root` (the loop and its lock renewer)."""
+    """Pids of live processes running a drive-loop file under `root`, or its launcher there (the loop and
+    a shell loop's lock renewer)."""
     found = []
-    needle = os.path.join(root, "scripts", "drive-loop.").encode()
+    needles = (os.path.join(root, "scripts", "drive-loop.").encode(), os.path.join(root, "launch", "drive-loop.py").encode())
     for pid in filter(str.isdigit, os.listdir("/proc")):
         try:
             with open("/proc/%s/cmdline" % pid, "rb") as f:
                 argv = f.read().split(b"\0")
         except OSError:
             continue
-        if any(a.startswith(needle) for a in argv):
+        if any(a.startswith(needles) for a in argv):
             found.append(int(pid))
     return found
 
@@ -487,9 +491,9 @@ START = {
     "capped-twice": lambda w, c: program(w, "capped-twice", [over_context(), over_context(), UNCHANGED]),
     "unfinished-agent": lambda w, c: program(w, "unfinished-agent",
                                              [{"agents": [["bg", "a1"]]}, UNCHANGED]),
-    "rerun-at-end": lambda w, c: (w.put("bin/python3", RELEASE_STUB),
+    "rerun-at-end": lambda w, c: (w.edit_install(write={LOCK: RELEASE_LOCK}),
                                   program(w, "rerun-at-end", [UNCHANGED, UNCHANGED],
-                                          env={"SLOW_RENEW": "1"})),
+                                          env={"SLOW_RENEW": "1", "REAL_LOCK_PY": LIVE_LOCK})),
     "yield-waiting": lambda w, c: (yield_file(w), program(w, "yield-waiting", [CHANGED])),
     "yield-waiting-full": lambda w, c: (yield_file(w), request_file(w, FULL_REQUEST),
                                         program(w, "yield-waiting-full", [CHANGED])),
@@ -504,10 +508,16 @@ START = {
     "between-plugin-py": lambda w, c: (removes_after_acquire(w, "plugin.py"),
                                        program(w, "between-plugin-py", [CHANGED])),
 }
+def own_file(case):
+    """The loop file of the impl under test."""
+    return "drive-loop.sh" if getattr(case, "impl", None) == "sh" else "drive-loop.py"
+
+
 for _name, _target in (("guard", GUARD), ("lock", LOCK), ("plugin-py", "plugin.py"),
-                       ("next", NEXT), ("self", "drive-loop.sh")):
-    START["pass1-" + _name] = (lambda target, name: lambda w, c: program(
-        w, name, [{**CHANGED, "remove": [w.script(target)]}, CHANGED, UNCHANGED], removed=target))(_target, "pass1-" + _name)
+                       ("next", NEXT), ("self", own_file)):
+    START["pass1-" + _name] = (lambda target, name: lambda w, c: (lambda t: program(
+        w, name, [{**CHANGED, "remove": [w.script(t)]}, CHANGED, UNCHANGED], removed=t))(
+        target(c) if callable(target) else target))(_target, "pass1-" + _name)
 START.update({
     "discovery-due": lambda w, c: program(w, "discovery-due", [{"cost": 0.25}, UNCHANGED], due=["standalone"]),
     "discovery-error": lambda w, c: program(w, "discovery-error", [FAILED, UNCHANGED], due=["standalone"]),
@@ -603,9 +613,15 @@ class Methods:
             self.world().forget()
         return super()._call(name, *args)
 
+    def _run_transition(self, t, impl, path):
+        self.impl = impl
+        return super()._run_transition(t, impl, path)
+
     def run_path(self, impl, path):
+        """The plugin copy's loop: the shell file as it is, the Python one through the launcher."""
         self.world().forget()
-        return self.world().copy_plugin(path)
+        run = self.world().copy_plugin(path)
+        return launcher(run, self.world().root) if impl == "py" else run
 
     # states
     def start_world(self, name):
@@ -758,10 +774,10 @@ def tree_hash(root):
 
 
 def array(name):
-    """The words of the bash array `name` in the live loop's source."""
+    """The strings of the module-level list `name` in the live loop's source."""
     with open(LIVE_LOOP) as f:
-        found = re.search(r"^%s=\(([^)]*)\)" % name, f.read(), re.M)
-    return found.group(1).split() if found else []
+        found = re.search(r"^%s = (\[[^\]]*\])" % name, f.read(), re.M)
+    return ast.literal_eval(found.group(1)) if found else []
 
 
 def fresh_world(case):

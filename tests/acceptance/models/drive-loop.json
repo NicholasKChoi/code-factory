@@ -2,7 +2,7 @@
  "script": "drive-loop",
  "origin": {
   "path": "scripts/drive-loop.sh",
-  "commit": "c4a1099df1b306d8d2d0c2dd2762187f0e46f759"
+  "commit": "998df6f3c683ac91819d4e365dcf31ae2ca9870f"
  },
  "kind": "loop",
  "exits": [

@@ -1,7 +1,7 @@
 """bot/run.py request_loop takes a drive request, and a taken file a dead bot left, as one drive.
 
 The bot runs in a subprocess with a stand-in for the discord package, against the real lock.py and
-intake modules and a stub drive-loop.sh that records its arguments.
+intake modules and a stub drive-loop.py that records its arguments.
 """
 import hashlib
 import json
@@ -64,7 +64,8 @@ if mode == "race":
     assert raced == [0], raced
 """
 
-STUB_DRIVE = '#!/bin/bash\nprintf "%s\\n" "$*" >> "$CF_CALLED"\n'
+STUB_DRIVE = ('import os, sys\nwith open(os.environ["CF_CALLED"], "a") as f:\n'
+              '    f.write(" ".join(sys.argv[1:]) + "\\n")\n')
 
 # argv: bot dir, a run.py source function name or default, then pids; prints their identities as JSON.
 IDENTITIES = r"""
@@ -95,7 +96,7 @@ class TakeRequestCase(ScratchCase):
         os.makedirs(scripts)
         for name in ("lock.py", "plugin.py", "code-repo.py"):
             shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), scripts)
-        self.drive = os.path.join(scripts, "drive-loop.sh")
+        self.drive = os.path.join(scripts, "drive-loop.py")
         with open(self.drive, "w") as f:
             f.write(STUB_DRIVE)
         os.makedirs(os.path.join(root, "state", "code-factory"))

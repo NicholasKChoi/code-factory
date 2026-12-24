@@ -563,7 +563,7 @@ pipeline has any.
    In a lean pass, run it with a trailing `lean` (Lean); its `drained` pick ends the pass drained.
    Its `pick:` is the mode unless it is `continue`; then go on from "No active milestone". Never
    pick from a previous run log, and never override a `pick:` other than `continue`:
-   a pass that drains past a `forced: yes` pick has skipped work, and `drive-loop.sh` reruns it.
+   a pass that drains past a `forced: yes` pick has skipped work, and `drive-loop.py` reruns it.
    Log `pick: <mode> (next.py: <why>)`. When `why:` names a stale checkpoint milestone record,
    delete `checkpoint.json` `milestone` and commit the state. `scripts/next.py`'s docstring is the
    contract for the picks the script decides (milestone record, RCA, `(debug)` item, due discovery,
