@@ -62,3 +62,4 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-320 | Rebase an awaiting_merge PR whose Auto-merge squash failed on a conflict | none | none | | high | ENG-284,ENG-295,ENG-304,ENG-308,ENG-309,ENG-310,ENG-317 | | | | spec_ready | | | tickets/ENG-320-rebase-awaiting-merge-after-failed-merge.md |
 | ENG-322 | next.py surfaces answered board items so a pass routes them | none | none | | standard | ENG-281,ENG-283,ENG-284,ENG-309 | | | | spec_ready | | | tickets/ENG-322-next-py-surface-answered-board-items.md |
 | ENG-323 | rebase.py gh failure cause line drops the joined fallback text | none | none | | standard | ENG-284,ENG-320 | | | | spec_ready | | | tickets/ENG-323-rebase-py-gh-cause-line.md |
+| ENG-324 | Document rebase.py gh pr list failure cause | none | none | | low | ENG-323 | | | | draft | | | tickets/ENG-324-document-rebase-py-gh-failure-cause.md |
