@@ -31,11 +31,11 @@ scratch checkout, with `<ref>` `origin/<baseBranch>` or the dependency branch an
 dependency branch listed:
 
 ```bash
-bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" ticket-<id> <ref> <dependency branch> ...
+python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py scratch "$PROJECT_DIR" ticket-<id> <ref> <dependency branch> ...
 ```
 
 Remove it after your report with
-`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" ticket-<id>`; a failed remove is
+`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py remove "$PROJECT_DIR" ticket-<id>`; a failed remove is
 deferred cleanup. Name a non-zero exit from `scratch` in your report with the script's message
 (common.md Checkouts).
 
@@ -234,8 +234,8 @@ check, a mutation check) against the current code, and fix any criterion that di
   the stated count) contradicts it: fix the criterion or Scope.
 - A mutation criterion can fail: the code it mutates exists, and the named test or check exercises
   that code. When the check already exists, apply the mutation in scratch checkout `ticket-<id>`
-  (`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" ticket-<id> <ref> ...`, as
-  above), run the check, confirm it fails, and remove the scratch with `checkout.sh remove`.
+  (`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py scratch "$PROJECT_DIR" ticket-<id> <ref> ...`, as
+  above), run the check, confirm it fails, and remove the scratch with `checkout.py remove`.
 
 ### Diagrams (only when triggered)
 

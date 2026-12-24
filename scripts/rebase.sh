@@ -24,7 +24,7 @@
 #   <child>...     the open-PR branches above, bottom-up
 #
 # Steps, in order:
-#   1. `checkout.sh scratch <project-dir> rebase-<parent> origin/<parent>` (characters of <parent>
+#   1. `checkout.py scratch <project-dir> rebase-<parent> origin/<parent>` (characters of <parent>
 #      outside [A-Za-z0-9._-] become `-`), which fetches origin; a fetch that falls back to old refs
 #      is a failure.
 #   2. `gh pr list --repo <host>/<repo> --search "is:open is:pr author:<prAuthor>"
@@ -54,7 +54,7 @@
 #      The pushed tip is the next child's new parent tip; the child's step-1 origin tip is the next
 #      child's old parent tip.
 #   5. On every exit after step 1: `git rebase --abort` when a rebase is stopped, then
-#      `checkout.sh remove <project-dir> rebase-<parent>`.
+#      `checkout.py remove <project-dir> rebase-<parent>`.
 #
 # Stdout:
 #   pushed <child> <sha> from <old>  right after each push, on every exit; <old> is origin/<child> from
@@ -215,8 +215,8 @@ cleanup() {
   [[ -z $gh_err ]] || rm -f -- "$gh_err"
   [[ -n $dir ]] || return 0
   if in_rebase; then git -C "$dir" rebase --abort >/dev/null 2>&1; fi
-  out=$(bash "$here/checkout.sh" remove "$project" "$name" 2>&1) ||
-    echo "cleanup: checkout.sh remove $name failed: $(first_line "$out")"
+  out=$(python3 "$here/checkout.py" remove "$project" "$name" 2>&1) ||
+    echo "cleanup: checkout.py remove $name failed: $(first_line "$out")"
 }
 # Writes openPRs.<PR>.headSha for a pushed child (header, Head record); stdout stays the script's.
 record_head() {
@@ -259,10 +259,10 @@ except (ImportError, ValueError, OSError) as e:  # mdtable.TableError and StateE
 PY
 }
 
-out=$(bash "$here/checkout.sh" scratch "$project" "$name" "origin/$parent" 2>&1) ||
-  stop failed 1 0 "checkout.sh scratch: $(first_line "$out")"
+out=$(python3 "$here/checkout.py" scratch "$project" "$name" "origin/$parent" 2>&1) ||
+  stop failed 1 0 "checkout.py scratch: $(first_line "$out")"
 dir=$(sed -n 's/^created \(.*\) [0-9a-f]\{40\}$/\1/p' <<< "$out")
-[[ -n $dir ]] || stop failed 1 0 "checkout.sh scratch printed no checkout: $(first_line "$out")"
+[[ -n $dir ]] || stop failed 1 0 "checkout.py scratch printed no checkout: $(first_line "$out")"
 if grep -q 'using the last-fetched refs' <<< "$out"; then
   stop failed 1 0 "fetch from origin failed"
 fi

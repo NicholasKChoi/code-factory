@@ -28,7 +28,7 @@ The ticket is pre-approved. Go from context to a committed doc change in one pas
 ## Checkout and branch
 
 ```bash
-bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" <branch> <base>
+python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py task "$PROJECT_DIR" <branch> <base>
 ```
 
 Run it on the first pass and on rework alike: it creates the task checkout at

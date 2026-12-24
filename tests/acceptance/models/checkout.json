@@ -1,6 +1,6 @@
 {
   "script": "checkout",
-  "origin": {"path": "scripts/checkout.sh", "commit": "fc5887baba5501cef53bc7718b697fa4dbef3c71"},
+  "origin": {"path": "scripts/checkout.sh", "commit": "421181e4ebd506380d7d4ff1bda4862653938894"},
   "kind": "stateful",
   "exits": [0, 1, 2, 3, 4, 5],
   "initial": ["empty", "debug-task", "stale-admin", "task-clean", "task-live", "task-retired", "task-archived", "task-bad-graph", "task-behind", "task-rewritten", "task-replay", "task-conflict", "task-stuck", "task-dirty", "task-untracked", "legacy", "legacy-detached", "legacy-differs", "legacy-operation", "untagged", "scratch-own", "scratch-other", "plain", "plain-holding", "file", "link"],

@@ -22,7 +22,7 @@ off on: would a demanding senior engineer stop this merge?
    its branch tip. It is not a batch member: you read it as a base and never push it or touch its PR.
 3. Make a scratch checkout at the top branch with each base-only branch and every branch of the
    batch listed, bottom up:
-   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" tech-lead-<batch> <top> <branch> ...`,
+   `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py scratch "$PROJECT_DIR" tech-lead-<batch> <top> <branch> ...`,
    where `<batch>` is `<first id>-<last id>` of the batch members. It fetches origin and each listed
    branch into the scratch, where they are local branches: a new task's branch is not on origin
    before your push, and an update task's `origin/<branch>` is still the old PR head. On a
@@ -117,11 +117,11 @@ its old head. "no PRs opened" covers that.
    was created: an already-open update PR may have a new head and body. Never retry the push
    with force (the script retries only a transport failure, over HTTPS, never a rejection). After a
    rebase (the rebase script or the rebase agent) or a babysitter fix moves `origin/<branch>`, a plain push suffices only because the
-   manager syncs each open-PR task onto it with `checkout.sh task` in the Batch gate (`gate.py start`), before
+   manager syncs each open-PR task onto it with `checkout.py task` in the Batch gate (`gate.py start`), before
    simplify and suite, makes a sync that changed the task's own commits a human-stop, and syncs each
    update task again before launching you. It holds for a branch origin has not moved since that
    last sync; a later move reaches you as a non-fast-forward rejection, the human-stop above. After
-   you return, the manager runs `checkout.sh task` on each task you pushed, so its task checkout holds
+   you return, the manager runs `checkout.py task` on each task you pushed, so its task checkout holds
    the pushed head as `origin/<branch>` for the next sync.
 4. New tasks only, bottom up:
    `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/pr.py create <host>/<repo> "$PROJECT_DIR" <dependency branch or baseBranch> <branch> <task ids>`
@@ -244,7 +244,7 @@ has at least one entry, the line range behind its factor.
 ## Report back
 
 Write your report, then remove the scratch with
-`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" tech-lead-<batch>`; a failed
+`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py remove "$PROJECT_DIR" tech-lead-<batch>`; a failed
 remove is deferred cleanup (common.md Checkouts).
 
 Decision; for opened and updated PRs, bottom to top, each URL with its base, `new` or `update`, and

@@ -1,4 +1,4 @@
-"""State-machine model of scripts/checkout.sh (tests/acceptance/models/checkout.json).
+"""State-machine model of the archived scripts/checkout.sh and of scripts/checkout.py (tests/acceptance/models/checkout.json).
 
 Every state is a world around the path `<root>/eng-1` (what sits there, its graph row, how it relates to
 origin's `eng-1`), plus the few bystanders the cases need (a `debug/eng-1` task checkout, a stale
@@ -565,3 +565,19 @@ class ModelFileTest(unittest.TestCase):
         self.assertTrue(any("{script}" in p for _, p in patterns))
         for tid, pattern in patterns:
             self.assertIsNone(INTERPRETER_OR_EXTENSION.search(pattern), f"{tid}: {pattern}")
+
+    def git(self, *args):
+        done = subprocess.run(["git", "-C", PLUGIN_ROOT, *args], capture_output=True, text=True, timeout=TIMEOUT)
+        return done.returncode, done.stdout.strip()
+
+    def test_origin_commit_holds_the_last_shell_original_and_the_tree_has_none(self):
+        origin, path = self.model.origin_commit, self.model.origin_path
+        self.assertEqual(path, "scripts/checkout.sh")
+        self.assertFalse(os.path.lexists(os.path.join(PLUGIN_ROOT, path)), f"{path} is still in the tree")
+        self.assertEqual(self.git("rev-parse", "-q", "--verify", origin + "^{commit}")[0], 0,
+                         f"origin.commit {origin} does not resolve")
+        self.assertEqual(self.git("merge-base", "--is-ancestor", origin, "HEAD")[0], 0,
+                         f"origin.commit {origin} is not an ancestor of HEAD")
+        deleting = self.git("log", "-1", "--format=%H", "--", path)[1]
+        self.assertEqual(self.git("rev-parse", f"{origin}:{path}"), self.git("rev-parse", f"{deleting}^:{path}"),
+                         f"{path} at origin.commit is not its last version before {deleting}")

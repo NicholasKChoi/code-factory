@@ -18,7 +18,7 @@ that still performs the write.
 ## Setup
 
 ```bash
-bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" review-<branch> <branch> <branch> [<dependency branch>]
+python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py scratch "$PROJECT_DIR" review-<branch> <branch> <branch> [<dependency branch>]
 ```
 
 List the dependency branch too when the task is stacked. The scratch fetches each listed branch from
@@ -28,7 +28,7 @@ report BLOCKER with the script's message (common.md Checkouts).
 
 Work in that scratch. Diff: `git diff <base>...HEAD`, where `<base>` is the dependency branch when
 stacked, else `origin/<baseBranch>` (the scratch has no local base branch). After writing your
-report, remove it with `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" review-<branch>`; a failed
+report, remove it with `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py remove "$PROJECT_DIR" review-<branch>`; a failed
 remove is deferred cleanup.
 
 **Delta mode.** On a rework where you were not the gate that bounced the task, the manager passes the

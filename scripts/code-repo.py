@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Prints the code repo's main checkout for a path in the code repo, one of its worktrees, its factory
 state dir, or a task or scratch checkout. The state dir and the checkouts are separate clones, so
-their own git dir does not lead back to the code repo; init-state.py and checkout.sh record the code
+their own git dir does not lead back to the code repo; init-state.py and checkout.py record the code
 repo in the clone's config as code-factory.repo.
 Usage: code-repo.py [path]   (default: the current directory)
 Exit 128: the path is outside any git repo or does not exist, with no code-factory.repo config; git's fatal text is on stderr and stdout is empty.

@@ -2,7 +2,7 @@
 """Decides Batch gate step 1 (scripts/gate.py start): which `tested` tasks to sync, the recorded heads to fill, the
 own-commit check around each sync, and which tasks join the batch as new or update, are skipped, are
 base-only branches, or leave. Stdlib only. The manager calls `order` once per gate, runs
-`checkout.sh task` for each `sync` line, then calls `members`.
+`checkout.py task` for each `sync` line, then calls `members`.
 
 Usage:
   batch.py order <PROJECT_DIR> <host/owner/repo> <group>
@@ -42,7 +42,7 @@ fills, every other key kept). A present `headSha` is never read from gh or overw
 or a failed gh call leaves the head absent and writes one stderr line; the exit code stays 0.
 stdout:
   filled #<pr> <sha>                one per head written
-  sync <id> <branch> [<dep id>...]  one per sync id, bottom-up: run checkout.sh task on it, unless a
+  sync <id> <branch> [<dep id>...]  one per sync id, bottom-up: run checkout.py task on it, unless a
                                     dep id names a stopped task (then skip the line and pass the id in
                                     neither flag); pass every other sync id as --synced (exit 0) or
                                     --stopped (non-zero exit)

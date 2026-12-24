@@ -86,17 +86,17 @@ move between checkouts by local fetch and stay off origin until tech-lead pushes
 
 - Work only inside your own checkout. Never `cd` into or write to the main checkout or another agent's
   checkout. A stray reset in a shared checkout destroys uncommitted work.
-- Create and remove checkouts only with `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh` (`task`,
+- Create and remove checkouts only with `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py` (`task`,
   `scratch`, `fetch`, `remove`). Never `git worktree add`.
 - Never delete a checkout path by hand, nor a `.tmp-*` entry under `<worktreeRoot>` (an in-progress
-  create that only `checkout.sh clean` removes). That holds when `checkout.sh` refuses a target with
+  create that only `checkout.py clean` removes). That holds when `checkout.py` refuses a target with
   exit 2 (such as an untagged clone or a dir that holds checkouts): it is left
   intact by design, and you report the refusal like any other failed call.
-- A `checkout.sh` exit 4 (the call would lose work) or 5 (a legacy worktree at the path) is reported
+- A `checkout.py` exit 4 (the call would lose work) or 5 (a legacy worktree at the path) is reported
   as `blocked`, or as your role's BLOCKER-style verdict, with the script's message; for 5, the message
   points at `/code-factory:upgrade`.
-- A `checkout.sh remove` that fails is deferred cleanup, not an `issue:`; note the path and continue.
-- **Own-commit check**: `checkout.sh task` on an existing checkout can rebase the branch's local-only
+- A `checkout.py remove` that fails is deferred cleanup, not an `issue:`; note the path and continue.
+- **Own-commit check**: `checkout.py task` on an existing checkout can rebase the branch's local-only
   commits onto a moved `origin/<branch>`, which rewrites or drops them. An agent that makes the call
   guards it:
   - **Pre-call record**, taken in the task checkout before the call: the branch tip
@@ -116,7 +116,7 @@ move between checkouts by local fetch and stay off origin until tech-lead pushes
     post-call tip equals the pre-call tip.
   - A patch-id also hashes the context lines, so a rebase onto a base that changed lines next to a
     task's hunks changes the list without a conflict; that failure is expected and fail-safe.
-- Never use bare `git stash`. A stash dies with its checkout when `checkout.sh remove` deletes it;
+- Never use bare `git stash`. A stash dies with its checkout when `checkout.py remove` deletes it;
   commit instead.
 
 ## Processes
@@ -216,7 +216,7 @@ whole test: a row or claimed case that no break can fail is dead and is rewritte
 assertion no break can fail is deleted.
 
 A mutation check never edits the task checkout. It runs in a scratch checkout of the task branch named
-`mutate-<id>` (`checkout.sh scratch`, `<ref>` the branch, the branch and any dependency branch listed, as
+`mutate-<id>` (`checkout.py scratch`, `<ref>` the branch, the branch and any dependency branch listed, as
 `agents/review.md` Setup does), in these steps:
 
 1. Before creating the scratch, record the task checkout's state with
@@ -224,7 +224,7 @@ A mutation check never edits the task checkout. It runs in a scratch checkout of
    untracked files) and one hash over the tracked diff and the contents of every untracked,
    non-ignored file. Status alone misses a further edit to a file already listed as modified or
    untracked, so the hash is part of the record. A non-zero exit is reported in the role's own blocked verdict (`blocked` for the implementer, BLOCKER for acceptance-test), never recorded as a match.
-2. Create the scratch as `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" mutate-<id> <branch> <branch>`
+2. Create the scratch as `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py scratch "$PROJECT_DIR" mutate-<id> <branch> <branch>`
    (add the dependency branch when stacked). For every path the step 1 listing names, make the scratch
    hold the task checkout's version: copy in modified, added, and untracked files, delete deleted files,
    and for a rename delete the old path and copy the new one. Commit that state in the scratch with
@@ -242,7 +242,7 @@ A mutation check never edits the task checkout. It runs in a scratch checkout of
 4. For each break: make it in the scratch, run the test, confirm it fails on its own check, then reset
    the file (`git checkout -- <file>`, then `git diff --exit-code`) before the next break, so breaks
    never stack.
-5. Remove the scratch with `checkout.sh remove "$PROJECT_DIR" mutate-<id>` (a failed remove is deferred
+5. Remove the scratch with `checkout.py remove "$PROJECT_DIR" mutate-<id>` (a failed remove is deferred
    cleanup), then run `tree-record.py` on the task checkout again and confirm the output (listing and
    hash) is identical to step 1; a failed call is reported as in step 1.
 

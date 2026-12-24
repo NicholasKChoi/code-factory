@@ -37,7 +37,7 @@ The ticket is pre-approved. Go from context to committed code in one pass.
 ## Checkout and branch
 
 ```bash
-bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh task "$PROJECT_DIR" <branch> <base>
+python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py task "$PROJECT_DIR" <branch> <base>
 ```
 
 Run it on the first pass and on rework alike: it creates the task checkout at
@@ -99,10 +99,10 @@ report `blocked`; a skip with a permitted, stated
 condition is reported as skipped with that condition, not `blocked`.
 
 On a Bug ticket, also run the regression test the ticket names against the base, in a scratch
-checkout: `bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" regress-<id> <base>`,
+checkout: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py scratch "$PROJECT_DIR" regress-<id> <base>`,
 adding the dependency branch after `<base>` when the task is stacked. Copy the test into it, run it,
 confirm it fails on the assertion that names the bug, then
-`bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" regress-<id>` (a failed remove
+`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py remove "$PROJECT_DIR" regress-<id>` (a failed remove
 is deferred cleanup). A non-zero exit from `scratch` is reported as `blocked` with its message.
 
 On a prose-only Bug (Context says the change is prompt prose only; no script, migration, or code a

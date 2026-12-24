@@ -1,16 +1,19 @@
 import ast
 import hashlib
+import importlib.util
 import json
 import os
 import re
 import shutil
+import signal
 import subprocess
+import sys
 import time
 import unittest
 
-from fixture import PLUGIN_ROOT, ScratchCase
+from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase
 
-SCRIPT = "scripts/checkout.sh"
+SCRIPT = "scripts/checkout.py"
 ACTION_LINE = re.compile(r"^(created|reused|updated) \S+ [0-9a-f]{40}$|^fetched \S+ [0-9a-f]{40}$"
                          r"|^(removed|absent) \S+$"
                          r"|^kept \S+ \((live row|debug branch|no graph row|legacy worktree"
@@ -19,8 +22,9 @@ ACTION_LINE = re.compile(r"^(created|reused|updated) \S+ [0-9a-f]{40}$|^fetched 
                          r"git -C '\S+' worktree prune$")
 
 
+SHELL_NAME = re.compile(r"\bbash\b|checkout\.sh")
 RAW_GIT = "RAWGIT boom"
-PREFIXED_RAW_GIT = f"checkout.sh: {RAW_GIT}"
+PREFIXED_RAW_GIT = f"checkout.py: {RAW_GIT}"
 
 
 class CheckoutCase(ScratchCase):
@@ -30,7 +34,7 @@ class CheckoutCase(ScratchCase):
         self.gh_log = os.path.join(self.s.root, "gh-calls")
         self.git_log = os.path.join(self.s.root, "git-calls")
         self.others = 0
-        self.checkout_sh = os.path.realpath(os.path.join(PLUGIN_ROOT, SCRIPT))
+        self.checkout_py = os.path.realpath(os.path.join(PLUGIN_ROOT, SCRIPT))
         self.uses_legacy = False
         self.write_gh_logger()
         self.origin_refs = self.refs(self.s.origin)
@@ -44,7 +48,7 @@ class CheckoutCase(ScratchCase):
 
     def assert_no_gh_call_and_origin_untouched(self):
         if os.path.exists(self.gh_log):
-            self.assertEqual(open(self.gh_log).read(), "", "checkout.sh called gh")
+            self.assertEqual(open(self.gh_log).read(), "", "checkout.py called gh")
         self.assertEqual(self.refs(self.s.origin), self.origin_refs, "origin refs changed")
 
     def refs(self, repo):
@@ -64,7 +68,8 @@ class CheckoutCase(ScratchCase):
         for line in done.stdout.splitlines():
             self.assertRegex(line, ACTION_LINE)
         for line in done.stderr.splitlines():
-            self.assertTrue(line.startswith("checkout.sh: "), f"unprefixed stderr line: {line!r}")
+            self.assertTrue(line.startswith("checkout.py: "), f"unprefixed stderr line: {line!r}")
+        self.assertNotRegex(done.stdout + done.stderr, SHELL_NAME)
         return done
 
     def task(self, *args, env=None):
@@ -87,7 +92,7 @@ class CheckoutCase(ScratchCase):
     def assert_exit5(self, done, path):
         self.assert_exit(done, 5, path)
         self.assertIn("/code-factory:upgrade", done.stderr)
-        self.assertIn(f"bash '{self.checkout_sh}' convert '{self.s.factory}'", done.stderr)
+        self.assertIn(f"python3 '{self.checkout_py}' convert '{self.s.factory}'", done.stderr)
 
     def tmp_left(self):
         found = []
@@ -407,7 +412,7 @@ class OfflineAndFailureTest(CheckoutCase):
         self.addCleanup(os.rename, self.s.origin + ".gone", self.s.origin)
         done = self.task("eng-1", "origin/main")
         self.ok(done)
-        self.assertIn("checkout.sh: warn:", done.stderr)
+        self.assertIn("checkout.py: warn:", done.stderr)
         remotes = self.s.git("for-each-ref", "--format=%(refname)", "refs/remotes",
                              cwd=self.p("eng-1"))
         self.assertIn("refs/remotes/origin/main", remotes)
@@ -433,7 +438,7 @@ class OfflineAndFailureTest(CheckoutCase):
         self.addCleanup(os.chmod, self.root, 0o755)
         self.assertFalse(os.access(self.root, os.W_OK), "running as root")
         done = self.task("eng-1", "origin/main")
-        self.assert_exit(done, 1, "checkout.sh: ")
+        self.assert_exit(done, 1, "checkout.py: ")
 
     def test_target_appearing_during_create_is_never_replaced(self):
         makers = {
@@ -459,7 +464,7 @@ class OfflineAndFailureTest(CheckoutCase):
 
 
 class GitStderrTest(CheckoutCase):
-    """A failing git prints only checkout.sh:-prefixed lines (`co` checks every stderr line)."""
+    """A failing git prints only checkout.py:-prefixed lines (`co` checks every stderr line)."""
 
     def setUp(self):
         super().setUp()
@@ -478,7 +483,7 @@ class GitStderrTest(CheckoutCase):
                 done = self.task("eng-9", "origin/main")
                 self.assert_exit(done, 1)
                 self.assert_raw_prefixed(done)
-                failed = [l for l in done.stderr.splitlines() if l.startswith("checkout.sh: failed:")]
+                failed = [l for l in done.stderr.splitlines() if l.startswith("checkout.py: failed:")]
                 self.assertEqual(len(failed), 1, done.stderr)
                 self.assertIn(name, failed[0])
                 self.assertNotIn("return 1", done.stderr)
@@ -569,7 +574,7 @@ class GitStderrTest(CheckoutCase):
         self.assertEqual(done.returncode, 1, done.stderr)
         self.assert_raw_prefixed(done)
         for line in done.stderr.splitlines():
-            self.assertTrue(line.startswith("checkout.sh: "), f"unprefixed stderr line: {line!r}")
+            self.assertTrue(line.startswith("checkout.py: "), f"unprefixed stderr line: {line!r}")
 
 
 class RefusalTest(CheckoutCase):
@@ -684,7 +689,7 @@ class RefusalTest(CheckoutCase):
             with self.subTest(args=args):
                 done = self.co(*args)
                 self.assertEqual(done.returncode, 2)
-                self.assertTrue(done.stderr.startswith("checkout.sh: "), done.stderr)
+                self.assertTrue(done.stderr.startswith("checkout.py: "), done.stderr)
                 self.assertEqual(done.stdout, "")
 
 
@@ -1005,7 +1010,7 @@ class RepeatTest(CheckoutCase):
         open(os.path.join(self.path, "f.txt"), "w").write("dirty\n")
         done = self.task("eng-1")
         self.assertEqual(self.ok(done), f"reused {self.path} {self.created}")
-        self.assertIn(f"checkout.sh: warn: uncommitted changes in {self.path}", done.stderr)
+        self.assertIn(f"checkout.py: warn: uncommitted changes in {self.path}", done.stderr)
         self.assertEqual(open(os.path.join(self.path, "f.txt")).read(), "dirty\n")
 
     def test_untracked_file_alone_neither_warns_nor_blocks_reuse(self):
@@ -1791,7 +1796,7 @@ class ScratchTest(ScratchBase):
                      ("clean",), ("clean", self.s.project, "extra")):
             with self.subTest(args=args[:1] + args[2:]):
                 done = self.co(*args)
-                self.assert_exit(done, 2, "checkout.sh: usage")
+                self.assert_exit(done, 2, "checkout.py: usage")
 
     def test_clone_or_config_failure_removes_the_tmp_dir_exit_1_leaving_the_path_absent(self):
         for pattern in ("clone", "config code-factory.repo", "config code-factory.project"):
@@ -2061,9 +2066,9 @@ class StaleAdminDirTest(ScratchBase):
 
 class ScratchDocsTest(CheckoutCase):
     def test_header_documents_scratch_and_clean_with_the_closed_reason_list(self):
-        header = open(self.checkout_sh).read().split("set -Eeuo")[0]
-        for text in ("checkout.sh scratch <PROJECT_DIR> <name> <ref> [<task branch> ...]",
-                     "checkout.sh clean  <PROJECT_DIR>", "`created <path> <sha>`",
+        header = ast.get_docstring(ast.parse(open(self.checkout_py).read()))
+        for text in ("checkout.py scratch <PROJECT_DIR> <name> <ref> [<task branch> ...]",
+                     "checkout.py clean  <PROJECT_DIR>", "`created <path> <sha>`",
                      "`removed <path>`", "kept <path> (<reason>)"):
             self.assertIn(text, header)
         for reason in ("live row", "debug branch", "no graph row", "legacy worktree",
@@ -2074,13 +2079,13 @@ class ScratchDocsTest(CheckoutCase):
 class InstallDocsTest(CheckoutCase):
     def test_allow_adds_a_checkout_rule_once(self):
         settings = os.path.join(self.s.code, ".claude", "settings.local.json")
-        rule = "Bash(bash %s/scripts/checkout.sh *)" % os.path.realpath(PLUGIN_ROOT)
+        rule = "Bash(python3 %s/scripts/checkout.py *)" % os.path.realpath(PLUGIN_ROOT)
         first = self.s.run("scripts/allow.py", self.s.code, check=True).stdout
         self.assertIn(rule, first)
         self.assertIn(rule, open(settings).read())
         second = self.s.run("scripts/allow.py", self.s.code, check=True).stdout
         self.assertIn("added 0 rule(s)", second)
-        self.assertEqual(open(settings).read().count("checkout.sh"), 1)
+        self.assertEqual(open(settings).read().count("checkout.py"), 1)
 
     def test_allow_with_prs_and_merge_adds_gh_rules_once(self):
         settings = os.path.join(self.s.code, ".claude", "settings.local.json")
@@ -2305,7 +2310,7 @@ class FetchBoundTest(CheckoutCase):
                         done = self.co("scratch", self.s.project, "bad-scratch", "origin/main", env=env)
                     else:
                         done = self.co("fetch", self.s.project, target, "topic", env=env)
-                    self.assert_exit(done, 2, "checkout.sh: CODE_FACTORY_FETCH_TIMEOUT must be")
+                    self.assert_exit(done, 2, "checkout.py: CODE_FACTORY_FETCH_TIMEOUT must be")
                     self.assertIn(f"got '{bad}'", done.stderr)
                     self.assertEqual(self.fetch_calls(), [])
                     self.assertFalse(os.path.exists(self.p("bad-task")))
@@ -2317,6 +2322,224 @@ class FetchBoundTest(CheckoutCase):
         done = self.co("remove", self.s.project, "doomed", env={"CODE_FACTORY_FETCH_TIMEOUT": "abc"})
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertFalse(os.path.exists(self.p("doomed")))
+
+
+class RowsTest(ScratchBase):
+    def test_a_live_row_here_keeps_a_branch_archived_in_a_project_read_later(self):
+        self.row("shared", "in_progress")
+        self.make_project("zz", dict(id="Z-1", branch="shared", status="integrated"))
+        self.s.run("scripts/graph.py", self.graph("zz"), "archive", "Z-1", check=True)
+        self.assertTrue(os.path.exists(os.path.join(self.project_dir("zz"), "ARCHIVE.md")))
+        self.ok(self.task("shared", "origin/main"))
+        self.assertEqual(self.ok(self.clean()), f"kept {self.p('shared')} (live row)")
+        self.assertTrue(os.path.isdir(self.p("shared", ".git")))
+
+    def test_another_projects_unreadable_archive_exits_1_removing_nothing(self):
+        self.row("gone", "integrated")
+        self.ok(self.task("gone", "origin/main"))
+        self.make_project("other", dict(id="O-1", branch="x", status="integrated"))
+        self.s.run("scripts/graph.py", self.graph("other"), "archive", "O-1", check=True)
+        archive = os.path.join(self.project_dir("other"), "ARCHIVE.md")
+        os.chmod(archive, 0)
+        self.addCleanup(os.chmod, archive, 0o644)
+        done = self.clean()
+        self.assert_exit(done, 1, f"cannot read rows of {archive}")
+        self.assertEqual(done.stdout, "")
+        self.assertTrue(os.path.isdir(self.p("gone", ".git")))
+
+    def test_a_clone_whose_git_is_a_symlink_is_kept_untagged_on_a_retired_row(self):
+        real = self.make_clone(os.path.join(self.s.root, "real-clone"), "task")
+        os.makedirs(self.p("u-link"))
+        os.symlink(os.path.join(real, ".git"), self.p("u-link", ".git"))
+        self.row("u-link", "integrated")
+        self.assertEqual(self.ok(self.clean()), f"kept {self.p('u-link')} (no checkout tag)")
+        self.assertTrue(os.path.islink(self.p("u-link", ".git")))
+
+    def test_a_scratch_leftover_that_cannot_be_removed_exits_1(self):
+        own = self.make_scratch(self.p("s"), "test")
+        rm = os.path.join(self.s.root, "bin", "rm")
+        with open(rm, "w") as f:
+            f.write("#!/usr/bin/env bash\nexit 1\n")
+        os.chmod(rm, 0o755)
+        self.addCleanup(os.remove, rm)
+        self.assert_exit(self.scratch("s", "origin/main"), 1, f"could not remove {own}")
+        self.assertEqual(self.cfg(own, "code-factory.project"), "test")
+        self.assertEqual(self.tmp_left(), [])
+
+
+STUB_PY = """import os, sys
+with open({log!r}, "a") as f:
+    f.write("py {name} " + " ".join(sys.argv[1:]) + "\\n")
+{body}
+os.execv(sys.executable, [sys.executable, {real!r}, *sys.argv[1:]])
+"""
+STUB_SH = """#!/usr/bin/env bash
+echo "sh {name} $*" >> {log!r}
+exec python3 {real!r} "$@"
+"""
+
+
+class CalleeTest(ScratchBase):
+    """checkout.py in a plugin copy whose code-repo and graph are stubs that log their form and args."""
+
+    def setUp(self):
+        super().setUp()
+        self.log = os.path.join(self.s.root, "callee-log")
+        self.row("gone", "integrated")
+        self.ok(self.task("gone", "origin/main"))
+
+    def copy(self, forms, body=""):
+        """forms: callee name -> py, sh, both, or none; `body` runs in the .py stubs before the exec."""
+        scripts = os.path.join(self.s.root, "plugin", "scripts")
+        shutil.rmtree(os.path.dirname(scripts), ignore_errors=True)
+        os.makedirs(scripts)
+        for name in ("checkout.py", "plugin.py"):
+            shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), scripts)
+        for name, form in forms.items():
+            real = os.path.join(PLUGIN_ROOT, "scripts", name + ".py")
+            fields = dict(log=self.log, name=name, real=real, body=body)
+            if form in ("py", "both"):
+                with open(os.path.join(scripts, name + ".py"), "w") as f:
+                    f.write(STUB_PY.format(**fields))
+            if form in ("sh", "both"):
+                with open(os.path.join(scripts, name + ".sh"), "w") as f:
+                    f.write(STUB_SH.format(**fields))
+        if os.path.exists(self.log):
+            os.remove(self.log)
+        return os.path.join(scripts, "checkout.py")
+
+    def logged(self):
+        return open(self.log).read().splitlines() if os.path.exists(self.log) else []
+
+    def test_each_callee_runs_in_the_form_script_cmd_picks_with_the_same_arguments(self):
+        graph = os.path.join(self.s.project, "TASK-GRAPH.md")
+        for form, ran in (("py", "py"), ("sh", "sh"), ("both", "py")):
+            with self.subTest(form=form):
+                self.ok(self.task("gone", "origin/main"))
+                done = self.s.run(self.copy({"code-repo": form, "graph": form}), "clean", self.s.project)
+                self.assertEqual(self.ok(done), f"removed {self.p('gone')}")
+                self.assertEqual(self.logged(), [f"{ran} code-repo {self.s.factory}",
+                                                 f"{ran} graph {graph} list branch status"])
+
+    def test_a_missing_or_failing_callee_exits_1_removing_nothing(self):
+        cases = (("code-repo missing", {"graph": "py"}, ""),
+                 ("graph missing", {"code-repo": "py"}, ""),
+                 ("graph fails", {"code-repo": "py", "graph": "py"},
+                  "if sys.argv[1:2] != [{factory!r}]:\n    sys.exit(3)".format(factory=self.s.factory)))
+        for name, forms, body in cases:
+            with self.subTest(name):
+                done = self.s.run(self.copy(forms, body), "clean", self.s.project)
+                self.assert_exit(done, 1)
+                self.assertEqual(done.stdout, "")
+                for line in done.stderr.splitlines():
+                    self.assertTrue(line.startswith("checkout.py: "), line)
+                self.assertTrue(os.path.isdir(self.p("gone", ".git")))
+
+    def test_a_graph_line_with_fewer_than_three_fields_adds_nothing(self):
+        script = self.copy({"code-repo": "py"})
+        with open(os.path.join(os.path.dirname(script), "graph.py"), "w") as f:
+            f.write("import sys\nsys.stdout.write('T-1\\tshort\\nT-2\\tgone\\tintegrated\\n')\n")
+        self.ok(self.task("short", "origin/main"))
+        done = self.s.run(script, "clean", self.s.project)
+        self.assertEqual(sorted(self.ok(done).splitlines()),
+                         [f"kept {self.p('short')} (no graph row)", f"removed {self.p('gone')}"])
+
+
+class SignalTest(CheckoutCase):
+    """A create whose process group gets SIGTERM while git runs into the .tmp-* dir."""
+
+    def sleeper(self, pattern, n):
+        """A git wrapper whose call matching `pattern` writes its pid to a flag file and sleeps."""
+        flag = os.path.join(self.s.root, f"sleeping-{n}")
+        self.git_wrapper(f'case " $* " in *"{pattern}"*) echo $$ > "{flag}"; exec sleep 30;; esac')
+        return flag
+
+    @staticmethod
+    def running(pid):
+        try:
+            with open(f"/proc/{pid}/stat") as f:
+                return f.read().rsplit(") ", 1)[1][0] != "Z"
+        except OSError:
+            return False
+
+    def lingers(self, pid):
+        deadline = time.monotonic() + 10
+        while self.running(pid) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        return self.running(pid)
+
+    def stop(self, proc, flag):
+        """Kills the script's group, then fails if the recorded sleeper (under `timeout`, in a group of
+        its own) still runs, killing it first so it never leaks."""
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.wait(timeout=TIMEOUT)
+        if not os.path.exists(flag):
+            return
+        pid = int(open(flag).read())
+        survived = self.lingers(pid)
+        if survived:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        self.assertFalse(survived, f"git {pid} outlived the script")
+
+    def test_sigterm_during_the_clone_or_fetch_stops_git_and_removes_the_tmp_dir_and_any_new_parent(self):
+        cases = (("task clone", ["task", self.s.project, "a/b", "origin/main"], " clone -q ", "a/b"),
+                 ("task fetch", ["task", self.s.project, "c/d", "origin/main"], " fetch -q --prune origin", "c/d"),
+                 ("scratch clone", ["scratch", self.s.project, "s1", "origin/main"], " clone -q ", "s1"),
+                 ("scratch fetch", ["scratch", self.s.project, "s2", "origin/main"], " fetch -q --prune origin",
+                  "s2"))
+        for n, (name, args, pattern, target) in enumerate(cases):
+            with self.subTest(name):
+                flag = self.sleeper(pattern, n)
+                # Not pipes: a git left running would hold them open, and a read would wait for it.
+                err_path = os.path.join(self.s.root, f"stderr-{n}")
+                with open(err_path, "w") as err_file:
+                    proc = subprocess.Popen([sys.executable, os.path.join(PLUGIN_ROOT, SCRIPT), *args],
+                                            cwd=self.s.code, env=self.s.env, stdout=subprocess.DEVNULL,
+                                            stderr=err_file, start_new_session=True)
+                self.addCleanup(self.stop, proc, flag)
+                deadline = time.monotonic() + TIMEOUT
+                while not os.path.exists(flag) and proc.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                self.assertTrue(os.path.exists(flag), f"git never reached {pattern!r}")
+                self.assertNotEqual(self.tmp_left(), [], "no tmp dir while git runs")
+                os.killpg(proc.pid, signal.SIGTERM)
+                proc.wait(timeout=TIMEOUT)
+                self.assertEqual(proc.returncode, 128 + signal.SIGTERM, open(err_path).read())
+                self.assertFalse(self.lingers(int(open(flag).read())), "git outlived the script")
+                self.assertEqual(self.tmp_left(), [])
+                self.assertFalse(os.path.lexists(self.p(target)))
+                self.assertFalse(os.path.lexists(self.p(target.split("/")[0])))
+
+
+class MoveTest(unittest.TestCase):
+    """The move into place, loaded from checkout.py as a module."""
+
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location("checkout_port", os.path.join(PLUGIN_ROOT, SCRIPT))
+        self.mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.mod)
+        self.dir = os.path.join(os.environ.get("TMPDIR") or "/tmp", f"move-test-{os.getpid()}")
+        os.makedirs(os.path.join(self.dir, "src"))
+        self.addCleanup(shutil.rmtree, self.dir)
+        with open(os.path.join(self.dir, "src", "f"), "w") as f:
+            f.write("f")
+
+    def test_the_move_never_replaces_an_empty_dir_that_appeared_at_the_target(self):
+        src, dst = os.path.join(self.dir, "src"), os.path.join(self.dir, "dst")
+        os.mkdir(dst)
+        self.mod.rename_noreplace(src, dst)
+        self.assertEqual(os.listdir(dst), [])
+        self.assertEqual(os.listdir(src), ["f"])
+        os.rmdir(dst)
+        self.mod.rename_noreplace(src, dst)
+        self.assertFalse(os.path.exists(src))
+        self.assertEqual(os.listdir(dst), ["f"])
 
 
 if __name__ == "__main__":

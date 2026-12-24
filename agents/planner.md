@@ -26,8 +26,8 @@ full.
    search there, and remove it before your report:
 
    ```bash
-   bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" plan-<milestone> origin/<baseBranch>
-   bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" plan-<milestone>
+   python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py scratch "$PROJECT_DIR" plan-<milestone> origin/<baseBranch>
+   python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py remove "$PROJECT_DIR" plan-<milestone>
    ```
 
 ## Plan

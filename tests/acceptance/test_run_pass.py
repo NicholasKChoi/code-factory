@@ -253,7 +253,7 @@ class RunPassCase(ScratchCase):
 
     def branch(self, name):
         """A task checkout with one commit; returns its tip."""
-        self.s.run("scripts/checkout.sh", "task", self.s.project, name, "origin/main", check=True)
+        self.s.run("scripts/checkout.py", "task", self.s.project, name, "origin/main", check=True)
         d = os.path.join(self.s.factory, "worktrees", name)
         return self.s.commit(d, "work.txt", name + "\n", "work")
 
@@ -651,7 +651,7 @@ class ReviewStageTest(RunPassCase):
 
     def reviewed_with(self, rid, path, **kw):
         br = f"eng-{rid.split('-')[1]}-add-widget"
-        self.s.run("scripts/checkout.sh", "task", self.s.project, br, "origin/main", check=True)
+        self.s.run("scripts/checkout.py", "task", self.s.project, br, "origin/main", check=True)
         tip = self.s.commit(os.path.join(self.s.factory, "worktrees", br), path, "x\n", "change " + path)
         self.row(rid, status="reviewed", branch=br, branchTip=tip, **kw)
 
@@ -1026,6 +1026,30 @@ class FakePluginCase(RunPassCase):
                 self.assertEqual(p.returncode, 10, self.out + self.err)
                 self.assertEqual(self.field("reason"), f"read failed: {shown} exit {code}: boom")
 
+    def test_a_failed_checkout_clean_names_checkout_py(self):
+        self.row(status="draft")
+        script = self.fake_plugin("checkout.py", "import os, sys\n"
+                                  "if sys.argv[1:2] == ['clean']:\n"
+                                  "    print('checkout.py: cannot read rows', file=sys.stderr)\n"
+                                  "    sys.exit(1)\n" + GRAPH_EXEC)
+        p = self.run_driver(script=script)
+        self.assertEqual(p.returncode, 10, self.out + self.err)
+        self.assertEqual(self.field("reason"), "read failed: checkout.py clean exit 1")
+        self.assertNotIn("checkout.sh", self.out + self.err)
+
+    def test_a_failed_implementer_checkout_names_checkout_py(self):
+        self.row(status="ready")
+        script = self.fake_plugin("checkout.py", "import os, sys\n"
+                                  "if sys.argv[1:2] == ['task']:\n"
+                                  "    print('checkout.py: stub refusal', file=sys.stderr)\n"
+                                  "    sys.exit(4)\n" + GRAPH_EXEC)
+        p = self.run_driver(script=script)
+        self.assertEqual(p.returncode, 10, self.out + self.err)
+        self.assertEqual(self.calls("implementer"), [])
+        self.assertRegex(self.handoff()[0], r"^h1 ENG-7 error implementer - - checkout\.py exit 4: "
+                                            r"checkout\.py: stub refusal$")
+        self.assertNotIn("checkout.sh", "\n".join(self.handoff()))
+
     def test_a_missing_graph_script_is_named_graph_py(self):
         self.row(status="draft")
         script = self.fake_plugin("graph.py", "")
@@ -1333,7 +1357,7 @@ class BatchGateTest(FakePluginCase):
         self.assertEqual(self.open_prs(), {})
 
     def logging_plugin(self, graph_body=None, checkout_task=None):
-        """A plugin copy whose graph.py and checkout.sh log calls to STUB_DIR (graph-set, co-task)."""
+        """A plugin copy whose graph.py and checkout.py log calls to STUB_DIR (graph-set, co-task)."""
         script = self.fake_plugin("graph.py", "import os, sys\n"
                                   "if sys.argv[2:3] == ['set']:\n"
                                   "    cp = os.path.join(os.path.dirname(sys.argv[1]), 'checkpoint.json')\n"
@@ -1341,10 +1365,19 @@ class BatchGateTest(FakePluginCase):
                                   "    with open(os.path.join(os.environ['STUB_DIR'], 'graph-set'), 'a') as f:\n"
                                   "        f.write(' '.join(sys.argv[1:]) + ' openPRs=%s\\n' % count)\n"
                                   f"    {graph_body or 'pass'}\n" + GRAPH_EXEC)
-        with open(os.path.join(os.path.dirname(script), "checkout.sh"), "w") as f:
-            f.write('#!/usr/bin/env bash\nif [[ $1 == task ]]; then echo "graph-done=$(cat "$STUB_DIR/graph-set" '
-                    '2>/dev/null | grep -c in_review)" >> "$STUB_DIR/co-task"; ' + (checkout_task or ":") + '; fi\n'
-                    f'exec bash {PLUGIN_ROOT}/scripts/checkout.sh "$@"\n')
+        with open(os.path.join(os.path.dirname(script), "checkout.py"), "w") as f:
+            f.write("import os, subprocess, sys\n"
+                    "stub = os.environ['STUB_DIR']\n"
+                    "if sys.argv[1:2] == ['task']:\n"
+                    "    sets = os.path.join(stub, 'graph-set')\n"
+                    "    done = sum('in_review' in ln for ln in open(sets)) if os.path.exists(sets) else 0\n"
+                    "    with open(os.path.join(stub, 'co-task'), 'a') as log:\n"
+                    "        log.write('graph-done=%d\\n' % done)\n"
+                    f"    body = {checkout_task!r}\n"
+                    "    if body:\n"
+                    "        sys.exit(subprocess.run(['bash', '-c', body]).returncode)\n"
+                    f"os.execv(sys.executable, [sys.executable, {os.path.join(PLUGIN_ROOT, 'scripts', 'checkout.py')!r},"
+                    " *sys.argv[1:]])\n")
         return script
 
     def logged(self, name):
@@ -1389,7 +1422,7 @@ class BatchGateTest(FakePluginCase):
         sets = [ln for ln in self.logged("graph-set") if "in_review" in ln]
         self.assertEqual(len(sets), 1)
         self.assertTrue(sets[0].endswith("openPRs=1"), "the openPRs entry is written before the row")
-        self.assertEqual(self.logged("co-task"), ["graph-done=1"], "checkout.sh task runs after the row")
+        self.assertEqual(self.logged("co-task"), ["graph-done=1"], "checkout.py task runs after the row")
 
     def test_no_open_prs_key(self):
         self.checkpoint2({}, with_prs=False)
@@ -1630,8 +1663,8 @@ class BatchGateTest(FakePluginCase):
         self.assertEqual(self.logged("co-task"), [])
 
     def test_checkout_after_open_fails(self):
-        for rid, body, why in (("ENG-1", "exit 1", "checkout.sh task exit 1"),
-                               ("ENG-2", f"echo reused /x {'3' * 40}; exit 0", f"checkout.sh task printed tip {'3' * 40}")):
+        for rid, body, why in (("ENG-1", "exit 1", "checkout.py task exit 1"),
+                               ("ENG-2", f"echo reused /x {'3' * 40}; exit 0", f"checkout.py task printed tip {'3' * 40}")):
             with self.case([rid], body):
                 script = self.logging_plugin(checkout_task=body)
                 tip = self.make_tested(rid)

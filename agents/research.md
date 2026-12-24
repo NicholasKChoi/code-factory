@@ -36,8 +36,8 @@ the owner can answer.
    for reading (experiments still go in the scratchpad), and remove it before your report:
 
    ```bash
-   bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh scratch "$PROJECT_DIR" research-<id> origin/<baseBranch>
-   bash ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.sh remove "$PROJECT_DIR" research-<id>
+   python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py scratch "$PROJECT_DIR" research-<id> origin/<baseBranch>
+   python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py remove "$PROJECT_DIR" research-<id>
    ```
 3. List two to four options. For each: what it means concretely, its cost, what it rules out, and any
    invariant or decision it conflicts with.
