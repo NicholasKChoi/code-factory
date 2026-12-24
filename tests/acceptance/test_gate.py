@@ -39,7 +39,7 @@ class GateCase(ScratchCase):
         self.s.add_row(id=tid, title="t", milestone=GROUP, status=status, branch=branch, risk=risk,
                        dependsOn=deps)
         path = self.checkout(branch)
-        base = deps.lower() if deps else "origin/main"
+        base = re.split(r"[\s,]+", deps)[-1].lower() if deps else "origin/main"
         self.s.run("scripts/checkout.py", "task", self.s.project, branch, base, check=True)
         self.s.commit(path, "own-" + branch, "own\n", "own " + branch)
         return self.tip(branch)
@@ -137,6 +137,13 @@ class StartTest(GateCase):
         self.assertEqual(self.brief(out), ["eng-1 %s trim" % self.checkout("eng-1"),
                                            "eng-2 %s trim" % self.checkout("eng-2"),
                                            "eng-3 %s trim base=eng-1" % self.checkout("eng-3")])
+
+    def test_base_is_the_last_dependency_bottom_up(self):
+        self.row("ENG-1", "high")
+        self.row("ENG-2", "high")
+        self.row("ENG-3", "high", deps="ENG-2, ENG-1")
+        out = self.start()
+        self.assertEqual(self.brief(out)[2], "eng-3 %s trim base=eng-2" % self.checkout("eng-3"))
 
     def stubbed_gate(self, body, name="batch-risk.py"):
         root = os.path.join(self.s.root, "plugin")
