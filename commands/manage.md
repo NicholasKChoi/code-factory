@@ -666,7 +666,7 @@ eligible tasks in parallel:
    the Auto-merge caller rebases the PRs above it.
    Where the repo's REPO.md Conventions say the plugin runs from the main checkout, and a PR merged
    this pass changed a plugin directory, run
-   `bash "${CLAUDE_PLUGIN_ROOT}/scripts/pull-main.sh" "$FACTORY_DIR" <baseBranch>` in place of the
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pull-main.py" "$FACTORY_DIR" <baseBranch>` in place of the
    Conventions' "HEAD is not the new base tip" test. Its first word decides: `current` is nothing to
    do and no handoff; `pulled` is no handoff; `skipped` files (or extends) the single open handoff,
    which quotes the skip reason and asks the owner to pull. A `bot/` change still files or extends
