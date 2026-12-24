@@ -15,8 +15,8 @@
 #   1. resolve the code repo with code-repo <state-dir>;
 #   2. plan: run allow --prune [--user] --print <code repo> per selected file, the repo file first; a
 #      file is pending when it lists a rule to remove; no pending file: exit 0;
-#   3. check, before any write, that each pending file is writable: no path component above it is a
-#      non-directory, the file and its nearest existing directory pass os.access W_OK;
+#   3. check, before any write, that each pending file is writable: the file and its directory pass
+#      os.access W_OK;
 #   4. run allow --prune [--user] <code repo> on each pending file, the repo file before the user file.
 # Stdout: nothing, except one `normal-shell: python3 '<scripts>/allow.py' --prune [--user] '<code repo>'`
 # line (a shell command, paths shell-quoted) per file left for the owner to run from a normal shell.
@@ -85,14 +85,7 @@ def ours(rules):
 
 
 def not_writable(path):
-    node = os.path.dirname(path)
-    while not os.path.lexists(node):
-        node = os.path.dirname(node)
-    if not os.path.isdir(node):
-        return True
-    if os.path.lexists(path) and not os.access(path, os.W_OK):
-        return True
-    return not os.access(node, os.W_OK)
+    return not (os.access(path, os.W_OK) and os.access(os.path.dirname(path), os.W_OK))
 
 
 def normal_shell(code, flags):
