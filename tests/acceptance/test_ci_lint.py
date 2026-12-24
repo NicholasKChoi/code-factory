@@ -84,7 +84,10 @@ class EveryCommandRuns(unittest.TestCase):
 
 class GlobsMatchFiles(unittest.TestCase):
     def test_every_glob_in_the_job_matches_a_file(self):
-        globs = path_globs(load())
+        with open(WORKFLOW) as f:
+            job = check_job(f.read())
+        self.assertIsNotNone(job, "ci.yml has no check job")
+        globs = path_globs(job)
         self.assertIn("migrations/*.sh", globs)
         self.assertIn("migrations/*.py", globs)
         self.assertEqual(unmatched(globs), [])
