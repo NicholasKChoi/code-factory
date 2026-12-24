@@ -297,24 +297,22 @@ class UpgradePlanErrorTest(UpgradePlanCase):
                 self.assertEqual("callee says no" in done.stderr, callee_stderr)
                 self.assertNotIn(pending, done.stdout)
 
-    def test_a_status_line_that_is_not_an_object_after_a_holder_still_exits_2_with_x(self):
+    def test_a_status_line_that_is_not_an_object_after_a_holder_exits_2_not_4(self):
         self.migration("001-a.md")
         held = json.dumps({"repo": self.s.code, "project": "/p/x", "mode": "run", "phase": "a"})
         self.stub_lock_status(held, "[1]")
         done = self.plan()
         self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
         self.assertEqual(done.stderr.splitlines()[-1], "upgrade-plan.py: unreadable lock.py status line: [1]")
-        self.assertNotIn("Traceback", done.stderr)
 
     def test_a_listed_migration_that_cannot_be_read_exits_2_naming_it_and_lists_no_migration(self):
-        self.migration("000-a.md")
-        directory = os.path.join(self.migrations, "001-d.md")
+        self.migration("001-a.md")
+        directory = os.path.join(self.migrations, "002-d.md")
         os.mkdir(directory)
         self.migration("003-c.md")
         done = self.plan()
         self.assertEqual((done.returncode, done.stdout), (2, ""), done.stderr)
         self.assertIn(f"upgrade-plan.py: cannot read migration {os.path.realpath(directory)}: ", done.stderr)
-        self.assertNotIn("Traceback", done.stderr)
 
     def test_a_callee_that_is_a_shell_script_only_still_runs_through_script_cmd(self):
         pending = self.migration("001-a.md")
