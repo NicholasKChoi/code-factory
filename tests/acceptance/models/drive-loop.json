@@ -51,7 +51,7 @@
   "manager-other"
  ],
  "states": {
-  "idle": "answered board, no lock held, no log; the claude stub's one pass changes nothing",
+  "idle": "an open PR in the checkpoint, no lock held, no log; the claude stub's one pass changes nothing",
   "pass-cap": "three changing passes queued and a pass cap of 2",
   "wait-pick": "a milestone waits on an open question, so next picks wait",
   "backlog-debug": "a (debug) backlog item: a plain loop's pick is forced, a lean loop's is drained",

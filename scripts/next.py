@@ -11,16 +11,20 @@ Usage: next.py <PROJECT_DIR>
 The pick form prints three lines, or four with `merge`:
   pick: <mode>     milestone <id> | debug <id> | debug item | discover | run | merge | continue
                    | drained (lean only) | wait
-  why: <reason>
+  why: <reason>    names every answered board item, sorted by id number, as `answered Q<n>, ...`
+                   in the parenthesis after the reason whenever one exists (the lean pass-for
+                   reason already names them)
   forced: yes|no   yes: a pass on this pick always changes state (it files, tags, records, or
-                   starts the work), so a pass that changes nothing has skipped it
+                   starts the work, or routes an answered board item and deletes it), so a pass
+                   that changes nothing has skipped it; always yes while an answered board item
+                   exists
   then: <pick>     only with `merge`: the pick the same state gives with the merge rule off
                    (continue, wait, milestone <id>, run, or drained)
 `continue` means none of these rules matched: the pass goes on with step 2 from "No active
 milestone". A `milestone` record whose step is not a stage 0-4 name is stale and ignored; the
 reason says so.
 The rules are one ordered table (RULES); the first row whose condition holds gives the pick.
-`merge` (forced: no; plain and lean) comes after the forced standalone (plain) or low-risk (lean)
+`merge` (forced: no, yes with an answered board item; plain and lean) comes after the forced standalone (plain) or low-risk (lean)
 `run` picks (a tagged item, a re-specced row) and before every later pick (the unforced `run` for
 a row in a gate status, lean's pass-for `run`, `drained`, the blocked milestone's pick, `wait`,
 `continue`), which it names on `then:`. Its candidates are TASK-GRAPH.md rows of any
@@ -57,11 +61,11 @@ A BACKLOG.md item is a line starting `- `; it is untagged when no known tag `(mi
 `lean` (manage.md, Lean) picks only work a lean pass can do: a milestone record, an RCA, and a
 (debug) item are deferred (named in the reason) instead of picked; discovery and tagged backlog
 items pick as above; then rows of any milestone with risk `low` count (a re-specced one forces
-`run`, one in a gate status picks `run` unforced), and every other row is ignored. With none of
+`run`, one in a gate status picks `run` unforced unless an answered board item exists), and every other row is ignored. With none of
 these it prints `pick: drained` (forced: no) in place of `continue`, but only when there is no
 answered board item, no `openPRs`, and no untagged item while the board has a free slot; when one
-of those holds it prints `pick: run`, `forced: no`, with `why: lean: no low-risk work; pass for
-<answered Q<n>, ...; open PRs; untagged backlog items>` naming each that holds. A firing merge
+of those holds it prints `pick: run`, `forced: no` (`yes` when an answered board item is among
+them), with `why: lean: no low-risk work; pass for <answered Q<n>, ...; open PRs; untagged backlog items>` naming each that holds. A firing merge
 candidate prints `pick: merge` in place of either, with that pick (`drained` or `run`) on `then:`.
 Env CODE_FACTORY_DRIVE_PASS=1 (a drive-loop.py session, which runs due scanners at loop start):
 the pick form, plain and lean, does not run `discovery.py due`, so it never picks `discover`. Any
@@ -402,15 +406,18 @@ def tagged(s):
     return [t for t in s.tags if t in ("standalone bug", "standalone chore", "docs")]
 
 
+def answered_note(s):
+    return "answered " + ", ".join(sorted(answered(s), key=lambda q: (len(q), q)))
+
+
 def movers(s):
     """What a pass can act on while no other pick matched: answered board items, open PRs (a merge
     needs a gh read), and untagged backlog items triage can ask about."""
     free = s.free.strip()
     slots = free == "none" or (free.isdigit() and int(free) > 0)
     found = []
-    done = answered(s)
-    if done:
-        found.append("answered " + ", ".join(sorted(done, key=lambda q: (len(q), q))))
+    if answered(s):
+        found.append(answered_note(s))
     if s.open_prs:
         found.append("open PRs")
     if s.untagged and slots:
@@ -418,9 +425,11 @@ def movers(s):
     return found
 
 
-def notes(s):
+def notes(s, rule):
     ms = s.milestone
     found = []
+    if answered(s) and rule.name != "lean pass":
+        found.append(answered_note(s))
     if isinstance(ms, dict) and ms.get("id"):
         if ms.get("step") in STAGES and s.lean:
             found.append("lean defers milestone %s at step %s" % (ms["id"], ms["step"]))
@@ -481,10 +490,10 @@ def decide(s, rules=RULES):
         if pick == FAIL:
             raise Failure(why)
         then = decide(s, rules[i + 1:]).pick if rule.name == "merge" else None
-        extra = notes(s)
+        extra = notes(s, rule)
         if extra:
             why = "%s (%s)" % (why, "; ".join(extra))
-        return Pick(pick, why, rule.forced, then)
+        return Pick(pick, why, rule.forced or bool(answered(s)), then)
     raise AssertionError("the continue row always matches")
 
 

@@ -12,7 +12,7 @@ import time
 import unittest
 from unittest import mock
 
-from drive_loop_stubs import (RELEASE_LOCK, discovery_lock, discovery_off, driver_plugin, plugin_copy, release_queues_rerun, start,
+from drive_loop_stubs import (OPEN_PR, RELEASE_LOCK, discovery_lock, discovery_off, driver_plugin, plugin_copy, release_queues_rerun, start,
                               state_file)
 from fixture import PLUGIN_ROOT, Scratch
 
@@ -224,17 +224,16 @@ class ForcedPickTest(unittest.TestCase):
 class LeanLoopTest(unittest.TestCase):
     """--lean takes forced picks from `next.py lean`, which defers a (debug) item."""
 
-    answered = False
+    board = None
 
     def run_loop(self, flags):
         s = self.s = Scratch()
         self.addCleanup(s.cleanup)
         with open(os.path.join(s.factory, "BACKLOG.md"), "w") as f:
             f.write("# Backlog\n\n- (debug) page blank\n")
-        if self.answered:
-            with open(os.path.join(s.project, "QUESTIONS.md"), "w") as f:
-                f.write("\n\nnext: Q2\n\n## Q1: q\nkind: decision\nanswered: 2026-11-18T00:00Z test\n\n"
-                        "### Answer\nyes\n")
+        if self.board:
+            with open(os.path.join(s.project, self.board[0]), "w") as f:
+                f.write(self.board[1])
         return DriveLoopTest.drive(self, s, [UNCHANGED, UNCHANGED, UNCHANGED], flags)
 
     def test_plain_loop_reruns_the_forced_debug_pick(self):
@@ -250,12 +249,20 @@ class LeanLoopTest(unittest.TestCase):
         self.assertEqual(re.findall(r" pass \d+: .* changed=(\w+) ", "\n".join(lines)), [])
         self.assertFalse(os.path.exists(os.path.join(self.s.root, "counter")), "no claude session ran")
 
-    def test_lean_loop_with_an_answered_item_runs_a_pass(self):
-        self.answered = True
+    def test_lean_loop_with_an_open_pr_runs_a_pass(self):
+        self.board = ("checkpoint.json", OPEN_PR)
         code, lines, _ = self.run_loop(("--lean",))
         self.assertEqual(code, 0, lines)
         self.assertFalse(any(" not run: " in line for line in lines), lines)
         self.assertEqual(re.findall(r" pass \d+: .* changed=(\w+) ", "\n".join(lines)), ["no"])
+
+
+    def test_lean_loop_reruns_an_unchanged_pass_while_an_answered_item_forces_the_pick(self):
+        self.board = ("QUESTIONS.md", "\n\nnext: Q2\n\n## Q1: q\nkind: decision\n"
+                      "answered: 2026-11-18T00:00Z test\n\n### Answer\nyes\n")
+        code, lines, _ = self.run_loop(("--lean",))
+        self.assertEqual(code, 1, lines)
+        self.assertTrue(any("skipped next.py pick run" in line for line in lines), lines)
 
 
 class WaitPickTest(unittest.TestCase):
@@ -483,10 +490,9 @@ class DeferredDriveTest(unittest.TestCase):
             open(state_file(s, "yield"), "w").close()
         else:
             steps = [{**CHANGED, "yield_age": 0}, UNCHANGED]
-            # An answered item, so next.py lean has a pick and a lean loop runs pass 1.
-            with open(os.path.join(s.project, "QUESTIONS.md"), "w") as f:
-                f.write("\n\nnext: Q2\n\n## Q1: q\nkind: decision\nanswered: 2026-11-18T00:00Z test\n\n"
-                        "### Answer\nyes\n")
+            # An open PR, so next.py lean has a pick and a lean loop runs pass 1.
+            with open(os.path.join(s.project, "checkpoint.json"), "w") as f:
+                f.write(OPEN_PR)
         return DriveLoopTest.start(s, steps, flags, **self.env(s), **env)
 
     @staticmethod
@@ -1665,7 +1671,6 @@ DEBOUNCE = "0.05"
 LITERAL = ["drive-loop.py", "code-repo.py", "next.py", "discovery.py", "usage-cap.py", "run-pass.py", "plugin.py"]
 GUARDS = ["agent-cap-guard", "agent-foreground-guard", "agent-phase"]
 RESOLVED = ["lock", *GUARDS]
-ANSWERED = "\n\nnext: Q2\n\n## Q1: q\nkind: decision\nanswered: 2026-11-18T00:00Z test\n\n### Answer\nyes\n"
 
 
 def classified(log):
@@ -1904,8 +1909,8 @@ class PluginUpdateTest(unittest.TestCase):
             for flags in ((), ("--lean",)):
                 with self.subTest(form=form, flags=flags):
                     s = self.scratch()
-                    with open(os.path.join(s.project, "QUESTIONS.md"), "w") as f:
-                        f.write(ANSWERED)
+                    with open(os.path.join(s.project, "checkpoint.json"), "w") as f:
+                        f.write(OPEN_PR)
                     self.queue_rerun_at_release()
                     step = dict(UNCHANGED)
                     if form == "py":
@@ -1992,10 +1997,9 @@ class PluginUpdateRequestTest(unittest.TestCase):
     def end(self, flags, **env):
         """A loop whose pass 1 removes discovery.py; returns the scratch and the finished process."""
         s = self.scratch()
-        # An answered item, so next.py lean has a pick and a lean loop runs pass 1.
-        with open(os.path.join(s.project, "QUESTIONS.md"), "w") as f:
-            f.write("\n\nnext: Q2\n\n## Q1: q\nkind: decision\nanswered: 2026-11-18T00:00Z test\n\n"
-                    "### Answer\nyes\n")
+        # An open PR, so next.py lean has a pick and a lean loop runs pass 1.
+        with open(os.path.join(s.project, "checkpoint.json"), "w") as f:
+            f.write(OPEN_PR)
         steps = [{**CHANGED, "remove": [self.script("discovery.py")]}, CHANGED, UNCHANGED]
         return s, DriveLoopTest.start(s, steps, flags, plugin=self.root, **self.env, **env)
 
@@ -2012,9 +2016,8 @@ class PluginUpdateRequestTest(unittest.TestCase):
 
     def test_a_full_request_is_not_downgraded(self):
         s = self.scratch()
-        with open(os.path.join(s.project, "QUESTIONS.md"), "w") as f:
-            f.write("\n\nnext: Q2\n\n## Q1: q\nkind: decision\nanswered: 2026-11-18T00:00Z test\n\n"
-                    "### Answer\nyes\n")
+        with open(os.path.join(s.project, "checkpoint.json"), "w") as f:
+            f.write(OPEN_PR)
         os.makedirs(os.path.dirname(request_path(s)), exist_ok=True)
         with open(request_path(s), "w") as f:
             f.write(self.FULL)

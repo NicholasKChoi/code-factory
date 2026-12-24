@@ -193,6 +193,42 @@ class NextTest(ScratchCase):
         self.board(("Q1", True), ("Q2", False))
         self.assertEqual(self.pick()["pick"], "milestone M2")
 
+    def test_answered_items_force_the_pick_and_are_named_on_why(self):
+        def gate_row():
+            self.s.add_row(id="ENG-001", title="t", milestone="none", status="spec_ready")
+
+        def low_risk_row():
+            self.s.add_row(id="ENG-001", title="t", milestone="M1", status="spec_ready", risk="low")
+
+        # name, setup, form, pick, text the why names before the answered ids
+        rows = [
+            ("gate-status row", gate_row, "plain", "run", "standalone row(s) in a gate status: ENG-001"),
+            ("nothing else", lambda: None, "plain", "continue", "no early pick"),
+            ("lean low-risk row", low_risk_row, "lean", "run", "low-risk row(s) in a gate status: ENG-001"),
+            ("lean pass", lambda: None, "lean", "run", "lean: no low-risk work; pass for"),
+        ]
+        for name, setup, form, want, head in rows:
+            with self.subTest(name):
+                shutil.copy(os.path.join(PLUGIN_ROOT, "templates", "TASK-GRAPH.md"),
+                            os.path.join(self.s.project, "TASK-GRAPH.md"))
+                setup()
+                self.board(("Q1", True), ("Q2", False), ("Q10", True), ("Q3", True))
+                got = self.lean() if form == "lean" else self.pick()
+                self.assertEqual((got["pick"], got["forced"]), (want, "yes"), got)
+                self.assertIn(head, got["why"])
+                self.assertEqual(re.findall(r"answered (Q[\d, Q]+)", got["why"]), ["Q1, Q3, Q10"], got)
+
+    def test_open_and_queued_items_leave_forced_and_why_alone(self):
+        self.s.add_row(id="ENG-001", title="t", milestone="none", status="spec_ready")
+        self.s_board_open()
+        queued = "\n## Q3: q\nkind: decision\nqueued: yes\n\n### Answer\n"
+        with open(os.path.join(self.s.project, "QUESTIONS.md"), "a") as f:
+            f.write(queued)
+        got = self.pick()
+        self.assertEqual((got["pick"], got["forced"]), ("run", "no"), got)
+        self.assertNotIn("answered", got["why"])
+        self.assertEqual(got["why"], "standalone row(s) in a gate status: ENG-001")
+
     def test_blocked_milestone_lets_tagged_work_run(self):
         self.blocked_m2()
         self.s_board_open()
@@ -336,6 +372,8 @@ class NextTest(ScratchCase):
         rows = [
             ("nothing", None, None, {}, "", "drained", None),
             ("answered board item", [("Q1", False), ("Q2", True)], None, {}, "", "run", "answered Q2"),
+            ("several answered items", [("Q10", True), ("Q2", True), ("Q3", False), ("Q1", True)], None, {}, "",
+             "run", "answered Q1, Q2, Q10"),
             ("open PRs", None, None, {"openPRs": {"12": {}}}, "", "run", "open PRs"),
             ("untagged item, free slot 1", [("Q1", False)], 2, {}, "- idea\n", "run", "untagged backlog items"),
             ("untagged item, no cap", [("Q1", False)], None, {}, "- idea\n", "run", "untagged backlog items"),
@@ -356,9 +394,12 @@ class NextTest(ScratchCase):
                 self.checkpoint(checkpoint)
                 self.backlog(backlog)
                 got = self.lean()
-                self.assertEqual((got["pick"], got["forced"]), (want, "no"), got)
+                has_answered = any(done for _, done in items or [])
+                self.assertEqual((got["pick"], got["forced"]), (want, "yes" if has_answered else "no"), got)
                 if why:
                     self.assertIn("lean: no low-risk work; pass for " + why, got["why"])
+                if has_answered:
+                    self.assertEqual(got["why"].count("answered"), 1, "the ids are named once")
 
     def test_untagged_means_no_known_tag_anywhere_on_the_bullet(self):
         # form, backlog, expected pick: a non-leading known tag is tagged, an unknown leading
@@ -565,8 +606,8 @@ class MergePickTest(ScratchCase):
         if heads is not None:
             self.checkpoint({"openPRs": heads})
 
-    def assert_merge(self, got, *prs):
-        self.assertEqual((got["pick"], got["forced"]), ("merge", "no"), got)
+    def assert_merge(self, got, *prs, forced="no"):
+        self.assertEqual((got["pick"], got["forced"]), ("merge", forced), got)
         for pr in prs:
             self.assertRegex(got["why"], r"#%s\b" % pr)
 
@@ -695,6 +736,15 @@ class MergePickTest(ScratchCase):
         self.fresh()
         self.assertEqual(self.pick()["pick"], "continue", "the value is read only when a candidate fires")
 
+    def test_unreadable_file_exit_ignores_an_answered_board_item(self):
+        self.fresh()
+        self.candidate(self.declined("checks-pending x"))
+        self.risk("hgh")
+        self.board(("Q1", True))
+        done = self.s.run("scripts/next.py", self.s.project)
+        self.assertEqual((done.returncode, done.stdout), (1, ""))
+        self.assertIn("hgh", done.stderr)
+
     def test_earlier_picks_come_before_merge(self):
         def tagged():
             self.backlog("- (standalone chore) tidy\n")
@@ -755,17 +805,18 @@ class MergePickTest(ScratchCase):
         def answered():
             self.board(("Q1", True))
 
-        # name, form, setup, decline line, the pick with the rule off
+        # name, form, setup, the pick with the rule off, forced (an answered item forces every pick)
         rows = [
-            ("nothing else", "plain", lambda: None, "continue"),
-            ("blocked milestone, nothing else moving", "plain", blocked(), "wait"),
+            ("nothing else", "plain", lambda: None, "continue", "no"),
+            ("blocked milestone, nothing else moving", "plain", blocked(), "wait", "no"),
             ("blocked milestone with open PRs", "plain", blocked({"openPRs": {"232": {"headSha": B}}}),
-             "milestone M2"),
-            ("blocked milestone with a live row", "plain", blocked_live_row, "milestone M2"),
-            ("lean with an answered item", "lean", answered, "run"),
-            ("lean with nothing else", "lean", lambda: None, "drained"),
+             "milestone M2", "no"),
+            ("blocked milestone with a live row", "plain", blocked_live_row, "milestone M2", "no"),
+            ("lean with an answered item", "lean", answered, "run", "yes"),
+            ("plain with an answered item", "plain", answered, "continue", "yes"),
+            ("lean with nothing else", "lean", lambda: None, "drained", "no"),
         ]
-        for (name, form, setup, base), milestone in itertools.product(rows, ("none", "M1")):
+        for (name, form, setup, base, forced), milestone in itertools.product(rows, ("none", "M1")):
             with self.subTest(name, milestone=milestone):
                 self.fresh()
                 self.risk("high")
@@ -773,11 +824,11 @@ class MergePickTest(ScratchCase):
                 setup()
                 run = self.lean if form == "lean" else self.pick
                 got = run()
-                self.assert_merge(got, "232")
+                self.assert_merge(got, "232", forced=forced)
                 self.risk("")
                 off = run()
                 self.assertNotIn("then", off)
-                self.assertEqual(off["pick"], base)
+                self.assertEqual((off["pick"], off["forced"]), (base, forced), off)
                 self.assertEqual(got["then"], off["pick"])
 
     def test_why_names_every_firing_pr(self):

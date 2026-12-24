@@ -76,7 +76,7 @@ def write_state(root, m):
 
 def oracle(m):
     """(forced pick exists, the pick of an earlier rule that fires or None, record blocked,
-    something can move) from m."""
+    something can move, an answered board item exists) from m."""
     states = {"Q%d" % n: state for n, (_, _, state) in enumerate(m["items"], 1)}
     live = m["step"] in STAGES
     handoff = any(kind == "handoff" and state != "answered" and blocks.replace(",", " ").split()[0] == MID
@@ -96,7 +96,7 @@ def oracle(m):
              or any(st_ in ELIGIBLE for _, st_, _ in m["rows"])
              or "answered" in states.values()
              or ("untagged idea" in m["backlog"] and slot))
-    return forced, earlier, blocked, bool(moves)
+    return forced, earlier, blocked, bool(moves), "answered" in states.values()
 
 
 def pick(m):
@@ -109,6 +109,18 @@ def pick(m):
     return dict(line.split(": ", 1) for line in done.stdout.splitlines())
 
 
+def check_forced(test, m):
+    """The forced-pick property for one model: the pick, and `forced` unless an earlier rule fires
+    or an answered board item exists."""
+    forced, earlier, _, _, answered = oracle(m)
+    if forced or answered:
+        got = pick(m)
+        if forced:
+            test.assertEqual(got["pick"], earlier or "run", (m, got))
+        unforced = earlier is not None and earlier != "debug item"
+        test.assertEqual(got["forced"], "no" if unforced and not answered else "yes", (m, got))
+
+
 class NextModelExampleTest(unittest.TestCase):
     """A fixed model the property test may not draw, run without hypothesis."""
 
@@ -116,10 +128,22 @@ class NextModelExampleTest(unittest.TestCase):
         m = {"step": "2 plan", "waiting": ["Q1"], "design": None, "items": [("decision", "M7 (other)", "open")],
              "cap": None, "backlog": [], "rows": [("M1", "in_review", "none")], "open_prs": False,
              "risk": "high"}
-        _, _, blocked, moves = oracle(m)
+        _, _, blocked, moves, _ = oracle(m)
         self.assertTrue(blocked, m)
         self.assertTrue(moves, "the model fires the milestone row")
         self.assertEqual(pick(m)["pick"], "merge")
+
+    def test_an_answered_item_forces_a_gate_status_run_that_is_otherwise_unforced(self):
+        m = {"step": None, "waiting": [], "design": None, "items": [("decision", "M7 (other)", "answered")],
+             "cap": None, "backlog": [], "rows": [("none", "spec_ready", "none")], "open_prs": False,
+             "risk": '""'}
+        forced, _, _, _, answered = oracle(m)
+        self.assertEqual((forced, answered), (False, True))
+        self.assertEqual({k: pick(m)[k] for k in ("pick", "forced")}, {"pick": "run", "forced": "yes"})
+        check_forced(self, m)
+        self.assertEqual(oracle({**m, "items": []})[4], False)
+        self.assertEqual(pick({**m, "items": []})["forced"], "no")
+        check_forced(self, {**m, "items": [], "backlog": ["(standalone bug) x"], "step": "2 plan", "waiting": []})
 
 
 if given is not None:
@@ -159,17 +183,12 @@ if given is not None:
         @PROPERTY
         @given(models())
         def test_forced_pick_runs_unless_an_earlier_rule_fires(self, m):
-            forced, earlier, _, _ = oracle(m)
-            if forced:
-                got = pick(m)
-                self.assertEqual(got["pick"], earlier or "run", (m, got))
-                unforced = earlier is not None and earlier != "debug item"
-                self.assertEqual(got["forced"], "no" if unforced else "yes", (m, got))
+            check_forced(self, m)
 
         @PROPERTY
         @given(models())
         def test_wait_exactly_when_blocked_and_nothing_moves(self, m):
-            _, _, blocked, moves = oracle(m)
+            _, _, blocked, moves, _ = oracle(m)
             got = pick(m)
             self.assertEqual(got["pick"] == "wait", bool(blocked) and not moves, (m, got))
 else:

@@ -11,7 +11,7 @@ import sys
 import time
 import unittest
 
-from drive_loop_stubs import (DRIVER_STUB, RELEASE_LOCK, archived_plugin, discovery_off, launcher, plugin_copy,
+from drive_loop_stubs import (DRIVER_STUB, OPEN_PR, RELEASE_LOCK, archived_plugin, discovery_off, launcher, plugin_copy,
                               start, state_file, stub_env)
 from fixture import PLUGIN_ROOT, TIMEOUT, Scratch
 from modelcheck import load_model, require_history
@@ -343,9 +343,8 @@ class RestartTest(unittest.TestCase):
         for flags, queued in [((), True), (("--lean",), True), ((), False)]:
             with self.subTest(flags=flags, queued=queued):
                 s = scratch(self)
-                with open(os.path.join(s.project, "QUESTIONS.md"), "w") as f:
-                    f.write("\n\nnext: Q2\n\n## Q1: q\nkind: decision\nanswered: 2026-11-18T00:00Z test\n\n"
-                            "### Answer\nyes\n")
+                with open(os.path.join(s.project, "checkpoint.json"), "w") as f:
+                    f.write(OPEN_PR)
                 root = plugin_copy(s)
                 own = os.path.join(root, "scripts", "drive-loop.py")
                 real = hidden_lock(s)

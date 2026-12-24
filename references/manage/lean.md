@@ -15,7 +15,8 @@ and its work waits, unchanged, for a pass without `lean`.
   debugger, or retro, and never starts a milestone. Where the plain form prints `continue`, it
   prints `pick: drained` only when no answered board item, no open PR (`checkpoint.json`
   `openPRs`), and no untagged backlog item while the board has a free slot remains; otherwise it
-  prints `pick: run` (`why:` names what remains), so reconcile, answer routing, and triage still
+  prints `pick: run` (`why:` names what remains, and the pick is `forced: yes` while an answered
+  item remains), so reconcile, answer routing, and triage still
   run. Lean takes the merge rule too, since reconcile launches at most the rebase agent, which a lean
   pass defers when its model resolves to `opus` (Rows), and Auto-merge launches no model agent:
   while a candidate fires it prints `pick: merge` (Mode: `merge`) in place of either, with

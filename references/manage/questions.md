@@ -107,7 +107,8 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
   again and route every item answered since, as below: an answer that arrives while you hold the lock
   starts no pass of its own. If one unblocks work, do that work before ending; never report an item
   open that the list shows answered.
-- **At the start of every mode, and of every turn that resumes one**, `$B list`. For each `answered` item, `$B get <id>`, route the answer
+- **At the start of every mode, and of every turn that resumes one**, `$B list`; in a drive pass,
+  a `why:` from `next.py` naming answered board items triggers it as well. For each `answered` item, `$B get <id>`, route the answer
   per Owner answers, then `$B delete <id>`, which closes its thread unless a follow-up filed with
   `followup=<id>` took it over (Filing). Log `answer: Q<n> -> <where it
   went>`.
