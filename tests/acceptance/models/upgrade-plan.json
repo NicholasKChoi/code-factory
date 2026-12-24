@@ -3,7 +3,7 @@
   "origin": {"path": "scripts/upgrade-plan.sh", "commit": "979b61a172808224a5abb6b0e327ca726c43bd92"},
   "kind": "stateful",
   "exits": [0, 2, 4],
-  "initial": ["no-repo-md", "nothing-pending", "pending-full", "pending-stop", "guard-other-project", "guard-design-lane", "lock-unusable"],
+  "initial": ["no-repo-md", "nothing-pending", "pending-full", "pending-stop", "guard-other-project", "guard-design-lane", "lock-unusable", "migration-unreadable", "status-line-not-object"],
   "states": {
     "no-repo-md": "the state dir holds no REPO.md; the plugin's migrations dir holds 001-a.md and 002-b.md; no lock is held",
     "nothing-pending": "REPO.md says stateVersion: 2, the highest migration number (001-a.md, 002-b.md), so nothing is pending; another project's live lock on the same code repo is held",
@@ -11,7 +11,9 @@
     "pending-stop": "stateVersion: 0 with 001-a.md, 002-b.md, 003-c.md (unattended: no on line 2) and 004-d.md pending; no lock is held",
     "guard-other-project": "stateVersion: 0 with 001-a.md and 002-b.md pending; another project's live lock on the same code repo is held, mode milestone M1, phase building",
     "guard-design-lane": "stateVersion: 0 with 001-a.md and 002-b.md pending; this project's own live manager lock and a live design-lane lock of this project (mode design-ahead M2, phase starting) are held",
-    "lock-unusable": "stateVersion: 0 with 001-a.md and 002-b.md pending; the per-user state dir path is a regular file, so lock.py status exits 1"
+    "lock-unusable": "stateVersion: 0 with 001-a.md and 002-b.md pending; the per-user state dir path is a regular file, so lock.py status exits 1",
+    "migration-unreadable": "stateVersion: 0 with 001-a.md, 002-b.md and 003-c.md pending, where 003-c.md is a directory, not a file; no lock is held",
+    "status-line-not-object": "stateVersion: 0 with 001-a.md and 002-b.md pending; lock.py status prints the valid JSON line [1], which is not an object"
   },
   "inputs": {
     "plan": "<FACTORY_DIR> <PROJECT_DIR>, the scratch state dir and project",
@@ -37,6 +39,10 @@
     {"id": "plan-lock-unusable", "from": "lock-unusable", "input": "plan", "to": "=", "exit": 2,
      "stdout": [], "stderr": ["^lock\\.py: cannot create the state dir ",
                                "^{script}: lock\\.py status failed; the repo guard cannot be checked$"]},
+    {"id": "plan-migration-unreadable", "from": "migration-unreadable", "input": "plan", "to": "=", "exit": 2,
+     "impls": ["py"], "stdout": [], "stderr": ["^{script}: cannot read migration \\S+/migrations/003-c\\.md: "]},
+    {"id": "plan-status-line-not-object", "from": "status-line-not-object", "input": "plan", "to": "=", "exit": 2,
+     "impls": ["py"], "stdout": [], "stderr": ["^{script}: unreadable lock\\.py status line: \\[1\\]$"]},
     {"id": "outside-no-repo-md", "from": "no-repo-md", "input": "outside-project", "to": "=", "exit": 2,
      "stdout": [], "stderr": ["^{script}: state-version\\.py exited 2: no REPO\\.md in \\S+$"]},
     {"id": "outside-nothing-pending", "from": "nothing-pending", "input": "outside-project", "to": "=", "exit": 0,
@@ -50,6 +56,10 @@
     {"id": "outside-guard-design-lane", "from": "guard-design-lane", "input": "outside-project", "to": "=", "exit": 2,
      "stdout": [], "stderr": ["^fatal: ", "^{script}: cannot resolve the code repo of \\S+/outside$"]},
     {"id": "outside-lock-unusable", "from": "lock-unusable", "input": "outside-project", "to": "=", "exit": 2,
-     "stdout": [], "stderr": ["^fatal: ", "^{script}: cannot resolve the code repo of \\S+/outside$"]}
+     "stdout": [], "stderr": ["^fatal: ", "^{script}: cannot resolve the code repo of \\S+/outside$"]},
+    {"id": "outside-migration-unreadable", "from": "migration-unreadable", "input": "outside-project", "to": "=", "exit": 2,
+     "impls": ["py"], "stdout": [], "stderr": ["^fatal: ", "^{script}: cannot resolve the code repo of \\S+/outside$"]},
+    {"id": "outside-status-line-not-object", "from": "status-line-not-object", "input": "outside-project", "to": "=", "exit": 2,
+     "impls": ["py"], "stdout": [], "stderr": ["^fatal: ", "^{script}: cannot resolve the code repo of \\S+/outside$"]}
   ]
 }

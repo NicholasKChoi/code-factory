@@ -273,6 +273,9 @@ class UpgradePlanErrorTest(UpgradePlanCase):
              "upgrade-plan.py: lock.py status failed; the repo guard cannot be checked", False),
             ("a status line that is not JSON", {"lock.py": "print('not json')\n"}, (self.s.factory, self.s.project),
              "upgrade-plan.py: unreadable lock.py status line: not json", False),
+            *[(f"a status line that is JSON but not an object: {line}", {"lock.py": f"print({line!r})\n"},
+               (self.s.factory, self.s.project), f"upgrade-plan.py: unreadable lock.py status line: {line}", False)
+              for line in ("[1]", "1", "null", '"text"')],
         ]
         for name, stubs, args, message, callee_stderr in cases:
             with self.subTest(name):
@@ -294,6 +297,23 @@ class UpgradePlanErrorTest(UpgradePlanCase):
                 self.assertEqual("callee says no" in done.stderr, callee_stderr)
                 self.assertNotIn(pending, done.stdout)
 
+    def test_a_status_line_that_is_not_an_object_after_a_holder_exits_2_not_4(self):
+        self.migration("001-a.md")
+        held = json.dumps({"repo": self.s.code, "project": "/p/x", "mode": "run", "phase": "a"})
+        self.stub_lock_status(held, "[1]")
+        done = self.plan()
+        self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+        self.assertEqual(done.stderr.splitlines()[-1], "upgrade-plan.py: unreadable lock.py status line: [1]")
+
+    def test_a_listed_migration_that_cannot_be_read_exits_2_naming_it_and_lists_no_migration(self):
+        self.migration("001-a.md")
+        directory = os.path.join(self.migrations, "002-d.md")
+        os.mkdir(directory)
+        self.migration("003-c.md")
+        done = self.plan()
+        self.assertEqual((done.returncode, done.stdout), (2, ""), done.stderr)
+        self.assertIn(f"upgrade-plan.py: cannot read migration {os.path.realpath(directory)}: ", done.stderr)
+
     def test_a_callee_that_is_a_shell_script_only_still_runs_through_script_cmd(self):
         pending = self.migration("001-a.md")
         os.remove(os.path.join(self.scripts, "code-repo.py"))
@@ -303,31 +323,6 @@ class UpgradePlanErrorTest(UpgradePlanCase):
         done = self.plan()
         self.assertEqual((done.returncode, done.stdout.splitlines()), (4, ["held /p/x mode run phase a"]), done.stderr)
         self.assertNotIn(pending, done.stdout)
-
-
-class UpgradePlanQuirkTest(UpgradePlanCase):
-    """Behaviors the shell script had that the port keeps, recorded by running it at the base."""
-
-    def test_a_valid_json_status_line_that_is_not_an_object_ends_with_exit_1_after_the_holders_before_it(self):
-        self.migration("001-a.md")
-        held = json.dumps({"repo": self.s.code, "project": "/p/x", "mode": "run", "phase": "a"})
-        for line in ("[1]", "1", "null", '"text"'):
-            with self.subTest(line):
-                self.stub_lock_status(line)
-                done = self.plan()
-                self.assertEqual((done.returncode, done.stdout), (1, ""), done.stderr)
-                self.stub_lock_status(held, line)
-                done = self.plan()
-                self.assertEqual((done.returncode, done.stdout), (1, "held /p/x mode run phase a\n"), done.stderr)
-
-    def test_a_listed_migration_that_cannot_be_read_is_listed_unchanged(self):
-        directory = os.path.join(self.migrations, "001-d.md")
-        os.mkdir(directory)
-        after = self.migration("003-c.md")
-        done = self.plan()
-        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        self.assertEqual(done.stdout.splitlines(),
-                         [f"{os.path.realpath(directory)} optional", f"{after} optional"])
 
 
 class UpgradePlanAllowTest(ScratchCase):
