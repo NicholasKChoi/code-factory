@@ -119,6 +119,7 @@ class ChatDesignStageTest(ScratchCase):
             ("answered handoff", items(("Q1", "handoff", "M5 (search page)", "answered"))),
         ]
         for name, setup in rows:
+            forced = "yes" if name == "answered handoff" else "no"
             with self.subTest(name):
                 self.design_questions("chat")
                 self.record("1 design")
@@ -126,7 +127,7 @@ class ChatDesignStageTest(ScratchCase):
                 self.assertEqual(self.pick()["pick"], "wait", "the base state is blocked")
                 changed = setup()
                 got = self.pick(DRIVE if changed is None else changed)
-                self.assertEqual((got["pick"], got["forced"]), ("milestone M5", "no"), got)
+                self.assertEqual((got["pick"], got["forced"]), ("milestone M5", forced), got)
                 self.assertNotIn("handoff", got["why"], "the chat rule fired")
 
     def test_unknown_design_questions_value_fails_only_when_the_rule_reads_it(self):

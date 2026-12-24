@@ -175,6 +175,10 @@ def release_queues_rerun(root):
 
 # Stands in for run-pass.py: records its call, applies its step's state changes, then prints the
 # step's canned stdout and exits with its code (a step past the list exits 99 with no output).
+# A checkpoint that gives a lean pass work (an open PR) without forcing the pick, which an answered board
+# item does.
+OPEN_PR = '{"openPRs": {"12": {}}}'
+
 DRIVER_STUB = """#!/usr/bin/env python3
 import json, os, re, signal, subprocess, sys
 

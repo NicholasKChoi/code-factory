@@ -47,7 +47,7 @@ ERR_PROXY_TUNNEL (the sandbox proxy refused the model API; the stop line names p
 --with-network). Each pass runs with CODE_FACTORY_DRIVE_PASS=1,
 so its own lock release leaves the loop's lock in place; the loop never exports it, so its own
 release does release. Before each pass the loop runs CODE_FACTORY_DRIVE_PASS=1 next.py, which
-then never picks `discover`; a pass that changes nothing while next.py reported a `forced: yes` pick skipped visible
+then never picks `discover`; a pass that changes nothing while next.py reported a `forced: yes` pick (including any pick made while an answered board item exists) skipped visible
 work, so it is rerun once, and a second such pass stops the loop with exit 1. A pass whose stream
 shows an agent launched in the background with no completion notification by its result event gets
 an `issue:` line in the log; when the pass succeeded it also counts as a pass that changed something,

@@ -17,7 +17,7 @@ import subprocess
 import sys
 import unittest
 
-from drive_loop_stubs import DRIVER_STUB, RELEASE_LOCK, WRITE_SHIM, archived_bot, discovery_lock, launcher, state_file, stub_env
+from drive_loop_stubs import DRIVER_STUB, OPEN_PR, RELEASE_LOCK, WRITE_SHIM, archived_bot, discovery_lock, launcher, state_file, stub_env
 from fixture import PLUGIN_ROOT, TIMEOUT, Scratch
 from modelcheck import ModelCase, load_model
 
@@ -34,7 +34,6 @@ LIVE_LOCK = os.path.join(PLUGIN_ROOT, "scripts", LOCK)
 CHANGED = {"changed": True}
 UNCHANGED = {}
 FAILED = {"failed": True}
-ANSWERED = "\n\nnext: Q2\n\n## Q1: q\nkind: decision\nanswered: 2026-11-18T00:00Z test\n\n### Answer\nyes\n"
 WAITING = "\n\nnext: Q2\n\n## Q1: q\nkind: decision\n\n### Answer\n"
 TUNNEL = "API Error: Unable to connect (ERR_PROXY_TUNNEL: 403 Forbidden)"
 FULL_REQUEST = "at=2026-11-18T17:02:11-0800\nsource=Discord\n"
@@ -417,12 +416,13 @@ def end_kind(w):
 
 
 # Each start world is a function of the World: its name, the board and files, the stub program.
-def answered(w):
-    with open(os.path.join(w.s.project, "QUESTIONS.md"), "w") as f:
-        f.write(ANSWERED)
+def open_pr(w):
+    """Gives a lean pass work (so it runs) without forcing the pick (an answered item forces it)."""
+    with open(os.path.join(w.s.project, "checkpoint.json"), "w") as f:
+        f.write(OPEN_PR)
 
 
-def program(w, name, steps, board=answered, **fields):
+def program(w, name, steps, board=open_pr, **fields):
     data = {"name": name, "steps": steps}
     data.update(fields)
     if board:
