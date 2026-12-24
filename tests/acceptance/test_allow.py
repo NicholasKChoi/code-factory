@@ -388,6 +388,163 @@ class AllowLocateTest(ScratchCase):
         self.assertIn("locate: no repo", done.stderr)
 
 
+class AllowPruneTest(ScratchCase):
+    def setUp(self):
+        super().setUp()
+        self.scripts = temp_scripts(self)
+        self.home = os.path.join(self.s.root, "home")
+        self.settings = os.path.join(self.s.code, ".claude", "settings.local.json")
+        self.user_settings = os.path.join(self.home, ".claude", "settings.json")
+
+    def prune(self, *flags, path=None):
+        return self.s.run(os.path.join(self.scripts, "allow.py"), "--prune", *flags, path or self.s.code,
+                          env={"HOME": self.home})
+
+    def put(self, data, path=None):
+        path = path or self.settings
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        write(path, data if isinstance(data, str) else json.dumps(data))
+        return path
+
+    def allow_of(self, path=None):
+        with open(path or self.settings) as f:
+            return json.load(f)["permissions"]["allow"]
+
+    def rules(self):
+        s = self.scripts
+        return {
+            "stale_glob": f"Bash(bash {s}/gone.sh *)",
+            "stale_bare": f"Bash(bash {s}/locate.sh)",
+            "stale_pinned": f"Bash(bash {s}/serve.sh stop *)",
+            "live": f"Bash(bash {s}/live.sh *)",
+            "foreign": "Bash(bash /other/plugin/scripts/gone.sh *)",
+            "py": f"Bash(python3 {s}/gone.py *)",
+            "subdir": f"Bash(bash {s}/sub/gone.sh *)",
+            "read": "Read(//f/**)",
+            "other": "Bash(true)",
+        }
+
+    def test_removes_only_rules_whose_sh_is_gone_and_keeps_the_rest_in_order(self):
+        r = self.rules()
+        write(os.path.join(self.scripts, "live.sh"), "")
+        kept = [r["foreign"], 7, r["live"], r["py"], r["read"], r["subdir"], r["other"]]
+        stale = [r["stale_glob"], r["stale_bare"], r["stale_pinned"]]
+        before = [stale[0], kept[0], kept[1], stale[1], kept[2], kept[3], stale[2], kept[4], kept[5], kept[6]]
+        self.put({"model": "x", "permissions": {"allow": before, "deny": ["Bash(rm)"]}})
+        done = self.prune()
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        self.assertEqual(done.stdout.splitlines(), [f"{self.settings}: pruned 3 rule(s)"] + ["  " + x for x in stale])
+        with open(self.settings) as f:
+            data = json.load(f)
+        self.assertEqual(data["permissions"]["allow"], kept)
+        self.assertEqual((data["model"], data["permissions"]["deny"]), ("x", ["Bash(rm)"]))
+
+    def test_a_rule_is_pruned_only_while_its_sh_is_missing(self):
+        rule = f"Bash(bash {self.scripts}/x.sh *)"
+        self.put({"permissions": {"allow": [rule]}})
+        write(os.path.join(self.scripts, "x.sh"), "")
+        self.assertEqual(self.prune().stdout, f"{self.settings}: pruned 0 rule(s)\n")
+        self.assertEqual(self.allow_of(), [rule])
+        os.remove(os.path.join(self.scripts, "x.sh"))
+        self.assertEqual(self.prune().stdout, f"{self.settings}: pruned 1 rule(s)\n  {rule}\n")
+        self.assertEqual(self.allow_of(), [])
+
+    def test_rules_naming_a_symlinked_scripts_dir_are_the_ones_removed(self):
+        link = os.path.join(self.s.root, "plugin-link")
+        os.symlink(os.path.dirname(self.scripts), link)
+        via_link = f"Bash(bash {link}/scripts/gone.sh *)"
+        real = f"Bash(bash {self.scripts}/gone.sh *)"
+        self.put({"permissions": {"allow": [via_link, real]}})
+        done = self.s.run(os.path.join(link, "scripts", "allow.py"), "--prune", self.s.code)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.allow_of(), [real])
+
+    def test_print_lists_exactly_the_removed_rules_and_writes_nothing(self):
+        r = self.rules()
+        for flags, path in (((), self.settings), (("--user",), self.user_settings)):
+            with self.subTest(flags=flags):
+                self.put({"permissions": {"allow": [r["stale_glob"], r["other"], r["stale_bare"]]}}, path)
+                with open(path, "rb") as f:
+                    before = f.read()
+                done = self.prune("--print", *flags)
+                self.assertEqual((done.returncode, done.stdout), (0, f"{r['stale_glob']}\n{r['stale_bare']}\n"))
+                with open(path, "rb") as f:
+                    self.assertEqual(f.read(), before)
+                run = self.prune(*flags)
+                self.assertIn(": pruned 2 rule(s)", run.stdout)
+                self.assertEqual(self.allow_of(path), [r["other"]])
+
+    def test_user_flag_acts_on_the_home_settings_only(self):
+        r = self.rules()
+        self.put({"permissions": {"allow": [r["stale_glob"]]}})
+        self.put({"permissions": {"allow": [r["stale_glob"]]}}, self.user_settings)
+        self.assertIn(f"{self.user_settings}: pruned 1 rule(s)", self.prune("--user").stdout)
+        self.assertEqual((self.allow_of(self.user_settings), self.allow_of()), ([], [r["stale_glob"]]))
+
+    def test_a_rerun_removes_nothing_rewrites_nothing_and_leaves_no_tmp(self):
+        self.put({"permissions": {"allow": [self.rules()["stale_glob"]]}})
+        self.prune()
+        with open(self.settings, "rb") as f:
+            first = f.read()
+        inode = os.stat(self.settings).st_ino
+        done = self.prune()
+        self.assertEqual(done.stdout, f"{self.settings}: pruned 0 rule(s)\n")
+        with open(self.settings, "rb") as f:
+            self.assertEqual((f.read(), os.stat(self.settings).st_ino), (first, inode))
+        self.assertFalse(os.path.exists(self.settings + ".tmp"))
+
+    def test_an_absent_or_empty_file_is_not_created_or_rewritten(self):
+        for flags, path in (((), self.settings), (("--user",), self.user_settings)):
+            done = self.prune(*flags)
+            self.assertEqual((done.returncode, os.path.exists(path)), (0, False))
+        self.assertFalse(os.path.exists(os.path.dirname(self.user_settings)))
+        self.put("")
+        inode = os.stat(self.settings).st_ino
+        self.assertEqual(self.prune().returncode, 0)
+        with open(self.settings) as f:
+            self.assertEqual((f.read(), os.stat(self.settings).st_ino), ("", inode))
+
+    def test_wrong_types_exit_1_with_one_stderr_line_and_leave_the_file(self):
+        rows = [("top level", "[1, 2]"), ("permissions", '{"permissions": "x"}'),
+                ("permissions.allow", '{"permissions": {"allow": {"a": 1}}}'),
+                ("permissions.allow", '{"permissions": {"allow": null}}')]
+        for key, text in rows:
+            for flags in ((), ("--print",)):
+                with self.subTest(key=key, text=text, flags=flags):
+                    self.put(text)
+                    done = self.prune(*flags)
+                    self.assertEqual((done.returncode, done.stdout), (1, ""))
+                    self.assertRegex(done.stderr, rf"^allow\.py: \S+: {re.escape(key)} is .*, not a JSON "
+                                                  r"(object|array); nothing written\n$")
+                    with open(self.settings) as f:
+                        self.assertEqual(f.read(), text)
+
+    def test_invalid_json_and_a_non_git_repo_dir_fail_before_any_write(self):
+        self.put("{ not json")
+        for flags in ((), ("--print",)):
+            done = self.prune(*flags)
+            self.assertEqual((done.returncode, done.stdout), (1, ""))
+            self.assertIn("not valid JSON", done.stderr)
+        with open(self.settings) as f:
+            self.assertEqual(f.read(), "{ not json")
+        plain = os.path.join(self.s.root, "plain")
+        os.mkdir(plain)
+        done = self.prune(path=plain)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertEqual(os.listdir(plain), [])
+
+    def test_prune_with_an_adding_flag_exits_2_and_writes_nothing(self):
+        text = json.dumps({"permissions": {"allow": [self.rules()["stale_glob"]]}})
+        self.put(text)
+        for flag in ("--with-run", "--with-prs", "--with-merge", "--with-network"):
+            with self.subTest(flag):
+                done = self.prune(flag)
+                self.assertEqual((done.returncode, done.stdout), (2, ""))
+                self.assertIn(flag, done.stderr)
+                with open(self.settings) as f:
+                    self.assertEqual(f.read(), text)
+
+
 def write(path, text):
     with open(path, "w") as f:
         f.write(text)
