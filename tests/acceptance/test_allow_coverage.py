@@ -160,7 +160,7 @@ class AllowCoverageTest(ScratchCase):
         push = collect_calls("python3 ${CLAUDE_PLUGIN_ROOT}/scripts/push.py -u feature")
         self.assertEqual(len(problems(push, base, {})), 1)
         self.assertEqual(problems(push, prs, {}), [])
-        rebase = collect_calls('bash "${CLAUDE_PLUGIN_ROOT}/scripts/rebase.sh" "$PROJECT_DIR" a 1234567 b')
+        rebase = collect_calls('python3 "${CLAUDE_PLUGIN_ROOT}/scripts/rebase.py" "$PROJECT_DIR" a 1234567 b')
         self.assertEqual(len(problems(rebase, base, {})), 1)
         self.assertEqual(problems(rebase, prs, {}), [])
 
