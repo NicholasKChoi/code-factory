@@ -184,7 +184,7 @@ class NotWritable(MigrationCase):
         write_json(w.repo_file, {"permissions": {"allow": [w.stale()]}})
         write_json(w.user_file, {"permissions": {"allow": [w.stale()]}})
         user_bytes = slurp(w.user_file)
-        # A directory at <file>.tmp fails allow's write even for root, which passes every os.access check.
+        # A directory at <file>.tmp fails allow's write even for root, whose os.access W_OK check passes.
         os.mkdir(w.repo_file + ".tmp")
         done = w.migrate()
         self.assertEqual(done.returncode, 3, done.stderr)
