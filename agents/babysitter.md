@@ -53,7 +53,7 @@ git commit -m "<what the tool fixed>"
 Then push in its own call, with the scratch checkout's path:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/push.sh" <scratch checkout path> HEAD:<head>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/push.py" <scratch checkout path> HEAD:<head>
 ```
 
 A non-zero exit from `checkout.sh scratch` is **ESCALATE** with the script's message (common.md

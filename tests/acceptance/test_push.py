@@ -7,6 +7,7 @@ import unittest
 
 from fixture import ScratchCase
 
+SCRIPT = "scripts/push.py"
 SSH_ORIGIN = "git@example.test:owner/repo.git"
 GIT_SHIM = """#!/usr/bin/env python3
 import json, os, re, sys
@@ -15,6 +16,10 @@ root = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(os.path.dirname(root), "git.log"), "a") as f:
     f.write(json.dumps(argv) + "\\n")
 retry = [i for i, a in enumerate(argv) if re.match(r"url\\..*\\.pushInsteadOf=", a)]
+if "push" in argv and not retry and os.path.exists(os.path.join(root, "first-ignores-term")):
+    import signal, time
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    time.sleep(60)
 if retry:
     if os.path.exists(os.path.join(root, "retry-hangs")):
         os.execvp("sleep", ["sleep", "60"])
@@ -70,7 +75,7 @@ class PushCase(ScratchCase):
         return self.s.commit(self.s.code, name + ".txt", text, "work")
 
     def push(self, *args, **env):
-        return self.s.run("scripts/push.sh", self.s.code, *args, env=env)
+        return self.s.run(SCRIPT, self.s.code, *args, env=env)
 
     def push_calls(self):
         if not os.path.exists(self.log):
@@ -144,6 +149,40 @@ class PushTest(PushCase):
                 self.assertEqual(len(retries), 1)
                 self.assertIn(f"url.{https}.pushInsteadOf={origin}", retries[0])
 
+    def test_urls_without_an_https_form_are_not_retried(self):
+        cases = [
+            "git@example.test:repo.git",
+            "git@example.test:a/b/c.git",
+            "git@example.test:/owner/repo.git",
+            "git@example.test:owner/repo.git/extra",
+            "ssh://git@example.test/repo",
+            "ssh://git@example.test/a/b/c",
+            "ssh://git@example.test:port/owner/repo",
+            "ssh://example.test/owner/repo",
+            "https://example.test/owner/repo.git",
+            "svn@example.test:owner/repo.git",
+        ]
+        self.branch()
+        self.ssh("ssh-unreachable")
+        for origin in cases:
+            with self.subTest(origin=origin):
+                if os.path.exists(self.log):
+                    os.remove(self.log)
+                self.set_origin(origin)
+                done = self.push("topic")
+                self.assertEqual(done.returncode, 128, done.stderr)
+                self.assertEqual(len(self.push_calls()), 1)
+
+    def test_trailing_slash_is_stripped_before_the_retry(self):
+        self.branch()
+        self.ssh("ssh-unreachable")
+        self.set_origin("ssh://git@example.test/owner/repo.git/")
+        self.push("topic")
+        retries = self.retries()
+        self.assertEqual(len(retries), 1)
+        self.assertIn("url.https://example.test/owner/repo.git.pushInsteadOf="
+                      "ssh://git@example.test/owner/repo.git/", retries[0])
+
     def test_origin_without_https_form_is_pushed_once(self):
         self.branch()
         missing = os.path.join(self.s.root, "missing.git")
@@ -196,6 +235,39 @@ class PushTest(PushCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(len(self.retries()), 1)
         self.assertEqual(self.origin_sha("topic"), new)
+
+    def test_timeout_that_is_not_a_whole_number_runs_no_git(self):
+        self.branch()
+        os.remove(self.log)
+        for value in ("0", "-3", "soon", "5\n", "1.5"):
+            with self.subTest(value=value):
+                done = self.push("topic", CODE_FACTORY_PUSH_TIMEOUT=value)
+                self.assertEqual(done.returncode, 2, done.stderr)
+                self.assertIn(f"CODE_FACTORY_PUSH_TIMEOUT must be a whole number of seconds, got '{value}'",
+                              done.stderr)
+                self.assertFalse(os.path.exists(self.log))
+
+    def test_missing_checkout_and_no_arguments_run_no_git(self):
+        missing = os.path.join(self.s.root, "nowhere")
+        done = self.s.run(SCRIPT, missing, "topic")
+        self.assertEqual(done.returncode, 2)
+        self.assertIn(f"no checkout at {missing}", done.stderr)
+        done = self.s.run(SCRIPT)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("usage: push.py <checkout dir>", done.stderr)
+        self.assertFalse(os.path.exists(self.log))
+
+    def test_hard_kill_after_timeout_is_status_137_and_retried(self):
+        self.branch()
+        self.set_origin(SSH_ORIGIN)
+        self.write_flag("first-ignores-term")
+        self.land_on_origin()
+        started = time.monotonic()
+        done = self.push("topic", CODE_FACTORY_PUSH_TIMEOUT="1")
+        self.assertGreaterEqual(time.monotonic() - started, 5)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(len(self.retries()), 1)
+        self.assertIn("(status 137); retrying over HTTPS", done.stderr)
 
     def test_hanging_transport_is_killed_and_retried(self):
         self.branch()

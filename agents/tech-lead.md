@@ -99,7 +99,7 @@ its old head. "no PRs opened" covers that.
 2. Never operate on the base branch. For each batch member, `gh pr view <branch> --json number,url,isDraft`;
    update an existing PR instead of duplicating it. A branch with an open PR is an update even when
    the manager marked it new; this does not apply to a base-only branch, which is never an update.
-3. `bash ${CLAUDE_PLUGIN_ROOT}/scripts/push.sh <scratch path> <branch>` for each task, new and update alike, bottom up across
+3. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/push.py" <scratch path> <branch>` for each task, new and update alike, bottom up across
    the whole batch. Never push a base-only branch. No new commits. Never force-push: only the rebase step force-pushes (`--force-with-lease`), through
    `${CLAUDE_PLUGIN_ROOT}/scripts/rebase.sh` or the rebase agent. A push rejected as non-fast-forward, for a new or an update
    task, stops the batch: push nothing further and open no PRs. Before reporting, rewrite the body

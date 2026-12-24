@@ -48,7 +48,7 @@ The flags are the union of what the missing rules need, each at most once: none 
 `--with-merge` group. So a gap of
 only `checks-evidence` or `merge-message` rules prints plain `allow.py`.
 `[--user]` stays as shown (init.md Permissions explains the scope and flags and recommends
-`--with-prs`). `push.sh` is the broad rule: it passes any argument to `git push`, so it can force-push
+`--with-prs`). `push.py` is the broad rule: it passes any argument to `git push`, so it can force-push
 or delete a branch; `rebase.sh` (run by `rebases.py`) force-pushes the open PRs of a stack and a standalone or milestone PR that fell behind the base; the owner can decline both by omitting `--with-prs`. The `checks-evidence.py` lookup
 fires whatever `requireChecks` is, since `allow.py` is idempotent and re-running it is harmless.
 What each missing rule costs, one entry per line:
@@ -61,7 +61,7 @@ What each missing rule costs, one entry per line:
 - `gate.py`: every batch gate call is denied, so the pass stops each gate with an `issue:` line and opens no PR.
 - `batch.py`: the batch gate's `order` and `members` calls are denied, so the gate cannot decide membership and the pass stops that gate with an `issue:` line.
 - `batch-risk.py`: the batch gate's risk call is denied and the gate treats every member as `high` (manage.md Batch gate).
-- `push.sh`: the push of a task branch is denied.
+- `push.py`: the push of a task branch is denied.
 - `pr.py`: tech-lead cannot open a PR or set its body.
 - `rebase.sh` or `rebases.py`: the manager's stack rebase and its rebase of a standalone or milestone PR behind the base are denied.
 - `stale-body.py`: every stale-body check is denied.

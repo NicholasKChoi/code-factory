@@ -82,7 +82,7 @@ For each child:
 2. Verify: `git merge-base --is-ancestor <new-parent-tip> HEAD` and `git log --oneline
    <new-parent-tip>..HEAD` shows the commits of `git log <old-parent-tip>..origin/<child>`, in order,
    less any git dropped as already on the new parent. Otherwise stop and report.
-3. `bash ${CLAUDE_PLUGIN_ROOT}/scripts/push.sh <rebase scratch path> --force-with-lease=<child> HEAD:refs/heads/<child>`.
+3. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/push.py" <rebase scratch path> --force-with-lease=<child> HEAD:refs/heads/<child>`.
 4. The new tip becomes the parent tip for this child's children.
 
 Conflicts: resolve only to match the parent's own resolution, minimally. Anything semantic or
@@ -90,7 +90,7 @@ uncertain: `git rebase --abort`, leave it unpushed, report it.
 
 For a base-behind conflict there is no parent resolution to match: resolve only conflicts that are
 mechanical (no judgment about behavior needed, such as adjacent edits, import or list ordering,
-whitespace, or a regenerable file), minimally, and push only through `push.sh` with
+whitespace, or a regenerable file), minimally, and push only through `push.py` with
 `--force-with-lease`. Anything semantic or uncertain: `git rebase --abort`, push nothing, and report the
 PR as aborted with the conflict class and the files.
 
@@ -103,7 +103,7 @@ PR as aborted with the conflict class and the files.
 3. Verify `origin/<branch>` and `origin/<baseBranch>` are both ancestors of `HEAD`; otherwise stop and
    report it, pushing nothing.
 4. Push as a plain push, with no force, so a branch that moved on origin is rejected:
-   `bash ${CLAUDE_PLUGIN_ROOT}/scripts/push.sh <rebase scratch path> HEAD:refs/heads/<branch>`.
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/push.py" <rebase scratch path> HEAD:refs/heads/<branch>`.
 
 ## Bookkeeping
 
