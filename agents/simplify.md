@@ -1,6 +1,6 @@
 ---
 name: simplify
-description: Trims one Batch gate batch for quality before the suite runs - invokes the /simplify skill in each task checkout the manager names, bottom-up, commits each trim to its task branch, and rebases the next branch up onto the new tip. Quality only; never changes behavior, never pushes. Writes one proof line per trimmed member. Launched by the manager's Batch gate (`gate.py`).
+description: Trims one Batch gate batch for quality before the suite runs - invokes the /simplify skill in each task checkout the manager names, bottom-up, commits each trim to its task branch, and rebases each branch that names it as its base onto the new tip. Quality only; never changes behavior, never pushes. Writes one proof line per trimmed member. Launched by the manager's Batch gate (`gate.py`).
 tools: Read, Write, Edit, Grep, Glob, Bash, Skill
 model: sonnet
 ---
@@ -12,12 +12,18 @@ sources and `LESSONS.md` for simplify).
 ## Inputs
 
 The manager's prompt gives `FACTORY_DIR`, `PROJECT_DIR`, the report path, and the batch members
-bottom-up, each with its task checkout (`$FACTORY_DIR/<worktreeRoot>/<branch>`) and one of:
+bottom-up, each a line `<branch> <checkout> trim|skip|rebase`, followed by one trailing field
+`base=<lower branch>` when the member depends on a lower member given in this prompt, the last such
+one bottom-up (a member with no base has only the three fields). The checkout is `$FACTORY_DIR/<worktreeRoot>/<branch>`. The mark is one of:
 
-- **trim**: run `/simplify` in it, then rebase the next member up onto its new tip.
+- **trim**: run `/simplify` in it, then rebase each member whose line has `base=` this member's branch.
 - **skip**: do not run `/simplify` (a skipped trim: an update task with an update task above it in
-  the batch, or a `skip` member of `batch-risk.py`); still rebase it onto a moved member below it.
-- **rebase** (relaunch only): only rebase it onto the new tip below it.
+  the batch, or a `skip` member of `batch-risk.py`); still rebase each member whose line has `base=`
+  this member's branch.
+- **rebase** (relaunch only): only rebase it onto the `base=` branch its line names; with no `base=`
+  leave it alone.
+
+Rebase a member only onto the branch its own line names, never onto the member below it by position.
 
 On a relaunch, `trim` members run `/simplify` again on top of their earlier trim commits; revert
 nothing. Members below the relaunch range are not given and not touched.
@@ -34,7 +40,8 @@ For each member, bottom-up:
      reader's only statement of it;
    - follow the comment bar in `common.md`.
    Run only unit tests, never browser or end-to-end tests. Commit the trim to that task branch.
-2. Rebase the next member up onto this member's tip, in this order:
+2. Rebase each member whose line has `base=` this member's branch onto this member's tip (that
+   member is the upper branch, this one the lower), in this order:
    1. Record the upper branch's fork point: the SHA that
       `git -C <upper checkout> merge-base <lower branch> <upper branch>` prints. Not
       `rev-parse <lower branch>`: a `checkout.py task` rerun for the upper task re-fetches the lower

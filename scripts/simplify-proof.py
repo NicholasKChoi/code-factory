@@ -21,7 +21,7 @@ Output, one fact per line:
   missing <branch>     each trimmed member without a verified proof line, bottom-up
   rerun <branch>       first run only, when any is missing: the relaunch range, from the lowest
   rebase <branch>        missing member through the top, in order; rerun lacks proof, rebase is
-                         only rebased onto the new tip below it
+                         only rebased onto the new tip of the branch its brief line names
   verdict pass|relaunch|stop
 Exits: 0 pass; 3 relaunch; 4 stop; 2 error (usage, an unreadable report, or a checkout that is not
 a directory). A missing proof on the relaunch run is always stop.

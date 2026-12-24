@@ -39,7 +39,7 @@ class GateCase(ScratchCase):
         self.s.add_row(id=tid, title="t", milestone=GROUP, status=status, branch=branch, risk=risk,
                        dependsOn=deps)
         path = self.checkout(branch)
-        base = deps.lower() if deps else "origin/main"
+        base = re.split(r"[\s,]+", deps)[-1].lower() if deps else "origin/main"
         self.s.run("scripts/checkout.py", "task", self.s.project, branch, base, check=True)
         self.s.commit(path, "own-" + branch, "own\n", "own " + branch)
         return self.tip(branch)
@@ -120,7 +120,30 @@ class StartTest(GateCase):
         out = self.start()
         self.assertTrue(self.action(out).startswith("launch simplify sonnet "))
         self.assertEqual(self.brief(out), ["eng-1 %s trim" % self.checkout("eng-1"),
+                                           "eng-2 %s trim base=eng-1" % self.checkout("eng-2")])
+
+    def test_independent_members_carry_no_base(self):
+        self.row("ENG-1", "high")
+        self.row("ENG-2", "high")
+        out = self.start()
+        self.assertEqual(self.brief(out), ["eng-1 %s trim" % self.checkout("eng-1"),
                                            "eng-2 %s trim" % self.checkout("eng-2")])
+
+    def test_base_is_the_member_depended_on_not_the_one_below(self):
+        self.row("ENG-1", "high")
+        self.row("ENG-2", "high")
+        self.row("ENG-3", "high", deps="ENG-1")
+        out = self.start()
+        self.assertEqual(self.brief(out), ["eng-1 %s trim" % self.checkout("eng-1"),
+                                           "eng-2 %s trim" % self.checkout("eng-2"),
+                                           "eng-3 %s trim base=eng-1" % self.checkout("eng-3")])
+
+    def test_base_is_the_last_dependency_bottom_up(self):
+        self.row("ENG-1", "high")
+        self.row("ENG-2", "high")
+        self.row("ENG-3", "high", deps="ENG-2, ENG-1")
+        out = self.start()
+        self.assertEqual(self.brief(out)[2], "eng-3 %s trim base=eng-2" % self.checkout("eng-3"))
 
     def stubbed_gate(self, body, name="batch-risk.py"):
         root = os.path.join(self.s.root, "plugin")
@@ -177,7 +200,7 @@ class StartTest(GateCase):
         self.assertIn("issue: batch-risk.py exit 3: boom; every member treated as high", self.logged())
         self.assertIn("risk high, simplify run", self.logged())
         self.assertEqual(self.brief(out), ["eng-1 %s trim" % self.checkout("eng-1"),
-                                           "eng-2 %s trim" % self.checkout("eng-2")])
+                                           "eng-2 %s trim base=eng-1" % self.checkout("eng-2")])
 
     def test_unknown_risk_word_warning_names_the_script(self):
         self.row("ENG-1", "hgih")
@@ -201,6 +224,12 @@ class SimplifyTest(GateCase):
         body = "".join("simplify-proof: %s commit %s\n" % (b, self.tip(b)) for b in ("eng-1", "eng-2"))
         out = self.call("simplified", self.report("p.md", body))
         self.assertTrue(self.action(out).startswith("launch suite "))
+
+    def test_relaunch_of_both_members_keeps_the_upper_members_base(self):
+        out = self.call("simplified", self.report("p.md", ""))
+        self.assertTrue(self.action(out).startswith("launch simplify "))
+        self.assertEqual(self.brief(out), ["eng-1 %s trim" % self.checkout("eng-1"),
+                                           "eng-2 %s trim base=eng-1" % self.checkout("eng-2")])
 
     def test_missing_proof_relaunches_once_then_stops(self):
         body = "simplify-proof: eng-1 commit %s\n" % self.tip("eng-1")
