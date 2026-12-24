@@ -71,10 +71,12 @@ decline: applies the repeat rule of declines.py to the PR's latest decline line 
   `issue: #<pr> decline detail dropped: ...`, printed whether or not the decline line printed.
   Exit 0 in each case.
 
-refresh: brings a standalone PR declined checks-failed up to date with the base, so CI runs on a new
+refresh: brings a PR declined checks-failed up to date with the base, so CI runs on a new
   head (scripts/refresh.py). In order, stopping at the first that applies:
   - skip unless exactly one `graph.py list` row of <project-dir>/TASK-GRAPH.md has pr <pr>, with
-    milestone none and status in_review or awaiting_merge (a failed graph read is `failed`);
+    status in_review or awaiting_merge, of any milestone (a failed graph read is `failed`);
+  - skip when another row with a pr, whose status is not integrated, superseded, or discarded, lists
+    the row's id in dependsOn: that PR has an open PR above it, which update-branch would leave behind;
   - skip unless the PR's latest decline (as decline reads it) is checks-failed carrying a head;
   - read <project-dir>/checkpoint.json (missing: {}); not a JSON object, or an `openPRs` or
     `openPRs.<pr>` present and not an object, is `failed`. No gh call comes before this step;
