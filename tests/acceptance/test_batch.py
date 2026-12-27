@@ -4,48 +4,35 @@ import subprocess
 import unittest
 
 from fixture import PLUGIN_ROOT, TIMEOUT, WORKTREE_ROOT, ScratchCase
+import ghstub
 
 SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "batch.py")
 REPO = "github.com/owner/repo"
 GROUP = "M1"
 FAKE = "f" * 40
-GH_STUB = """#!/usr/bin/env python3
-import json, os, sys
-here = os.path.dirname(os.path.abspath(__file__))
-with open(os.path.join(here, "gh-calls"), "a") as f:
-    f.write(json.dumps(sys.argv[1:]) + "\\n")
-with open(os.path.join(here, "gh-answers")) as f:
-    answers = json.load(f)
-code, out = answers.get(sys.argv[3] if len(sys.argv) > 3 else "", [1, ""])
-sys.stdout.write(out)
-sys.exit(code)
-"""
 
 
 def pr_view(sha, state="OPEN"):
-    return [0, json.dumps({"headRefOid": sha, "state": state})]
+    return dict(state=state, isDraft=True, mergedAt="2026-12-20T00:00:00Z" if state == "MERGED" else None,
+                headRefName="b", headRefOid=sha, baseRefName="main", mergeStateStatus="CLEAN")
 
 
 class BatchCase(ScratchCase):
     def setUp(self):
         super().setUp()
         self.bin = os.path.join(self.s.root, "bin")
-        with open(os.path.join(self.bin, "gh"), "w") as f:
-            f.write(GH_STUB)
+        ghstub.install(self.bin)
         self.answer({})
         self.heads = {}
         self.record = os.path.join(self.s.factory, WORKTREE_ROOT, ".batch-sync-test.json")
 
-    def answer(self, answers):
-        with open(os.path.join(self.bin, "gh-answers"), "w") as f:
-            json.dump(answers, f)
+    def answer(self, prs):
+        """prs: {number: a pr_view, or [exit code, output]}."""
+        ghstub.answer(self.bin, [], {int(n): v if isinstance(v, list) else {"number": int(n), **v}
+                                     for n, v in prs.items()})
 
-    def gh_calls(self):
-        path = os.path.join(self.bin, "gh-calls")
-        if not os.path.exists(path):
-            return []
-        with open(path) as f:
-            return [json.loads(line) for line in f]
+    def gh_paths(self):
+        return [c[-1] for c in ghstub.calls(self.bin)]
 
     def batch(self, *args):
         return subprocess.run(["python3", SCRIPT, *args], cwd=self.s.code, env=self.s.env,
@@ -135,7 +122,7 @@ class OrderTest(BatchCase):
         self.assertEqual(after, {"retro": {"kept": True}, "openPRs": {
             "12": {"headSha": FAKE, "rerunTally": 2},
             "13": {"headSha": "1" * 40}, "11": {"headSha": "3" * 40}}})
-        self.assertEqual(sorted(c[2] for c in self.gh_calls()), ["11", "13", "14", "15"])
+        self.assertEqual(sorted(self.gh_paths()), ["repos/owner/repo/pulls/%d" % n for n in (11, 13, 14, 15)])
         self.assertIn("#14", done.stderr)
         self.assertIn("#15", done.stderr)
 
@@ -148,7 +135,7 @@ class OrderTest(BatchCase):
         self.row("ENG-10", "tested", pr="10", head="other")
         self.assertEqual(self.order(), [
             "sync ENG-3 eng-3", "sync ENG-1 eng-1 ENG-3 ENG-2", "sync ENG-4 eng-4", "sync ENG-10 eng-10"])
-        self.assertEqual(self.gh_calls(), [])
+        self.assertEqual(self.gh_paths(), [])
 
     def test_group_without_candidates_prints_none(self):
         self.row("ENG-1", "tested", pr="1", head="other", milestone="M2")
@@ -163,7 +150,7 @@ class OrderTest(BatchCase):
         done = self.batch("order", self.s.project, REPO, GROUP)
         self.assertEqual((done.returncode, done.stdout), (2, ""))
         self.assertIn(".batch-sync-test.json", done.stderr)
-        self.assertEqual(self.gh_calls(), [])
+        self.assertEqual(self.gh_paths(), [])
         done = self.members("--synced", "ENG-1")
         self.assertEqual((done.returncode, done.stdout), (2, ""))
         self.assertIn(".batch-sync-test.json", done.stderr)
@@ -177,8 +164,7 @@ class OrderTest(BatchCase):
         self.assertEqual(self.gate(), [
             "base-only ENG-1 eng-1 #1", "update ENG-2 eng-2 eng-1 #2", "new ENG-3 eng-3 eng-2",
             "batch: ENG-2-ENG-3 ENG-2 ENG-3"])
-        self.assertEqual(self.gh_calls(), [["pr", "view", pr, "--repo", REPO, "--json", "headRefOid,state"]
-                                           for pr in ("1", "2")])
+        self.assertEqual(self.gh_paths(), ["repos/owner/repo/pulls/1", "repos/owner/repo/pulls/2"])
         for branch, before in refs.items():
             self.assertEqual(self.s.git("for-each-ref", cwd=self.checkout(branch)), before, branch)
 

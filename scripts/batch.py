@@ -36,7 +36,7 @@ directory, then a rename), creating worktreeRoot when absent; `members` only rea
 order: writes the sync record first (a failed write is exit 2 before any gh call). Then, for each
 open-PR row a candidate reaches through dependsOn and each open-PR candidate, in bottom-up order over
 those rows, whose checkpoint entry has no `headSha` key, it calls
-`gh pr view <pr> --repo <host/owner/repo> --json headRefOid,state`; when `state` is `OPEN` and
+the PR is read over REST (ghapi.py); when its `state` is `OPEN` and
 `headRefOid` is a 40-hex SHA, the head is written with state.update_checkpoint (one write for all
 fills, every other key kept). A present `headSha` is never read from gh or overwritten. A PR not OPEN
 or a failed gh call leaves the head absent and writes one stderr line; the exit code stays 0.
@@ -101,6 +101,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import ghapi  # noqa: E402
 import link  # noqa: E402
 import mdtable  # noqa: E402
 import state  # noqa: E402
@@ -108,7 +109,6 @@ import state  # noqa: E402
 USAGE = ("usage: batch.py order <PROJECT_DIR> <host/owner/repo> <group>\n"
          "       batch.py members <PROJECT_DIR> <group> [--synced <id>]... [--stopped <id>]...")
 GIT_TIMEOUT = 120
-GH_TIMEOUT = 60
 COLUMNS = ("id", "milestone", "status", "branch", "pr", "dependsOn")
 WAITING = ("in_review", "awaiting_merge")
 MEMBER = ("new", "update")
@@ -307,22 +307,13 @@ def write_record(gate):
 
 def gh_head(repo, pr):
     try:
-        done = subprocess.run(["gh", "pr", "view", pr, "--repo", repo, "--json", "headRefOid,state"],
-                              capture_output=True, text=True, timeout=GH_TIMEOUT)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        return None, "gh pr view #%s failed: %s" % (pr, e)
-    if done.returncode != 0:
-        return None, "gh pr view #%s exited %d" % (pr, done.returncode)
-    try:
-        data = json.loads(done.stdout)
-    except ValueError:
-        data = None
-    if not isinstance(data, dict) or not isinstance(data.get("headRefOid"), str):
-        return None, "gh pr view #%s: unreadable output" % pr
-    if data.get("state") != "OPEN":
-        return None, "PR #%s is %s, head not filled" % (pr, data.get("state"))
-    if not SHA.fullmatch(data["headRefOid"]):
-        return None, "gh pr view #%s: headRefOid is not a SHA" % pr
+        data = ghapi.view_pr(repo, pr)
+    except (ghapi.GhError, ValueError) as e:
+        return None, "PR #%s not read: %s" % (pr, e)
+    if data["state"] != "OPEN":
+        return None, "PR #%s is %s, head not filled" % (pr, data["state"])
+    if not isinstance(data["headRefOid"], str) or not SHA.fullmatch(data["headRefOid"]):
+        return None, "PR #%s: its head is not a SHA" % pr
     return data["headRefOid"], None
 
 

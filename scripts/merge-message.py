@@ -6,7 +6,7 @@ Usage: merge-message.py prepare <host/owner/repo> <pr> <project-dir> <squash|mer
   <project-dir>  holds PROJECT.md (idPrefix), TASK-GRAPH.md, the ticket files, and reports/
   [trailer]      the co-author trailer line; empty or absent: none
 prepare with rebase: no gh call, no file, no output (each commit keeps its own message).
-prepare with squash or merge: reads `gh pr view <pr> --json title,body`, the graph rows whose `pr`
+prepare with squash or merge: reads the PR's title and body over REST (ghapi.py), the graph rows whose `pr`
 cell is <pr>, and each row's ticket file (the `ticket` cell, relative to <project-dir>); writes the
 body to the path `next.py <project-dir> report pr-<pr> merge-body` prints, and prints two lines:
   subject: <the PR title as read, no suffix>
@@ -40,7 +40,6 @@ Exit 2: usage error (argument count, a non-numeric pr, an unknown subcommand or 
   project dir, a trailer holding a line break), with a stderr message; no gh call and no file.
 """
 import glob
-import json
 import os
 import re
 import subprocess
@@ -48,6 +47,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import ghapi  # noqa: E402
 import plugin  # noqa: E402
 
 USAGE = ("usage: merge-message.py prepare <host/owner/repo> <pr> <project-dir> <squash|merge|rebase> [trailer]\n"
@@ -99,14 +99,9 @@ def field(text, name):
     return m.group(1).strip() if m else ""
 
 
-def build(view, project, pr, trailer):
-    """(title, body text) from the `gh pr view` output `view` (bytes); raises Failure."""
+def build(title, pr_body, project, pr, trailer):
+    """(title, body text) from the PR's title and body; raises Failure."""
     import mdtable
-    try:
-        data = json.loads(view.decode("utf-8"))
-        title, pr_body = data["title"], data.get("body") or ""
-    except (OSError, ValueError, KeyError, TypeError):
-        raise Failure("PR read", "gh pr view returned no JSON title") from None
     title = " ".join(str(title or "").splitlines())
     if not title.strip():
         raise Failure("title check", "the PR title is empty")
@@ -171,15 +166,14 @@ def build(view, project, pr, trailer):
     return title, text
 
 
-def run_gh(repo, pr):
+def read_pr(repo, pr):
     try:
-        done = subprocess.run(["gh", "pr", "view", pr, "--repo", repo, "--json", "title,body"],
-                              stdout=subprocess.PIPE)
-    except OSError:
-        raise Failure("PR read", "gh pr view exited 127") from None
-    if done.returncode != 0:
-        raise Failure("PR read", "gh pr view exited %d" % done.returncode)
-    return done.stdout
+        data = ghapi.get(repo, "pulls/" + pr)
+        return data["title"], data.get("body") or ""
+    except (ghapi.GhError, ValueError) as e:
+        raise Failure("PR read", str(e)) from None
+    except (KeyError, TypeError, AttributeError):
+        raise Failure("PR read", "the answer has no title") from None
 
 
 def body_path(project, pr):
@@ -199,9 +193,9 @@ def body_path(project, pr):
 def prepare(repo, pr, project, trailer):
     sys.stdout.reconfigure(encoding="utf-8")
     try:
-        view = run_gh(repo, pr)
+        pr_title, pr_body = read_pr(repo, pr)
         try:
-            title, text = build(view, project, pr, trailer)
+            title, text = build(pr_title, pr_body, project, pr, trailer)
         except Failure:
             raise
         except Exception:

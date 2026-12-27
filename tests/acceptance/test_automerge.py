@@ -520,7 +520,7 @@ class CallChainTest(AutomergeCase):
                     "  'pr ready'*|'pr merge'*) exit 0 ;;\n"
                     f"  *headRefOid*) echo {NEW} ;;\n"
                     "  *baseRefName*) echo main ;;\n"
-                    f"  'pr view'*) printf '%s\\n' {meta} ;;\n"
+                    f"  'pr view'*|'api '*) printf '%s\\n' {meta} ;;\n"
                     "  *) exit 0 ;;\n"
                     "esac\n")
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)

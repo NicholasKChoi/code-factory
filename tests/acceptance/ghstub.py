@@ -27,7 +27,8 @@ def rest(p, single):
 
 
 def reply(code, out):
-    sys.stdout.write(out if isinstance(out, str) else json.dumps(out))
+    sys.stdout.buffer.write((out if isinstance(out, str) else json.dumps(out)).encode("utf-8", "surrogateescape"))
+    sys.stdout.flush()
     sys.exit(code)
 
 

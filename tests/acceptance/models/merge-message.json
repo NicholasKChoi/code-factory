@@ -37,7 +37,7 @@
   "transitions": [
     {"id": "ready-prepare", "from": "ready", "input": "prepare", "to": "prepared", "exit": 0, "stdout": ["^subject: chore: squash commits carry a context body$", "^body-file: /.*/pr-12-merge-body-[0-9]+\\.md$"], "stderr": []},
     {"id": "ready-prepare-merge-trailer", "from": "ready", "input": "prepare-merge-trailer", "to": "prepared", "exit": 0, "stdout": ["^subject: chore: squash commits carry a context body$", "^body-file: /.*/pr-12-merge-body-[0-9]+\\.md$"], "stderr": []},
-    {"id": "gh-fails-prepare", "from": "gh-fails", "input": "prepare", "to": "=", "exit": 1, "stdout": ["^#12: PR read failed: gh pr view exited 1$"], "stderr": []},
+    {"id": "gh-fails-prepare", "from": "gh-fails", "input": "prepare", "to": "=", "exit": 1, "stdout": ["^#12: PR read failed: (gh pr view exited 1|gh api pulls/12: exit 1)$"], "stderr": []},
     {"id": "empty-title-prepare", "from": "empty-title", "input": "prepare", "to": "=", "exit": 1, "stdout": ["^#12: title check failed: "], "stderr": []},
     {"id": "no-profile-prepare", "from": "no-profile", "input": "prepare", "to": "=", "exit": 1, "stdout": ["^#12: project profile read failed: "], "stderr": []},
     {"id": "no-graph-prepare", "from": "no-graph", "input": "prepare", "to": "=", "exit": 1, "stdout": ["^#12: task graph read failed: "], "stderr": []},

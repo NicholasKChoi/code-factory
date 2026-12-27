@@ -52,7 +52,8 @@ FILES = {
 }
 BODY = re.compile(r"a/projects/test/reports/pr-12-merge-body-[0-9]+\.md")
 
-PREPARE = ["pr", "view", "12", "--repo", REPO, "--json", "title,body"]
+PREPARE = ["pr", "view", "12", "--repo", REPO, "--json", "title,body"]  # what the shell version ran
+PREPARE_REST = ["api", "--hostname", "github.com", "repos/owner/repo/pulls/12"]
 BASE = ["pr", "view", "12", "--repo", REPO, "--json", "baseRefName", "-q", ".baseRefName"]
 READY = ["pr", "ready", "12", "--repo", REPO]
 MERGE = ["pr", "merge", "12", "--repo", REPO, "--squash", "--match-head-commit", PIN, "--admin",
@@ -114,6 +115,7 @@ class MergeModel(ModelCase):
             return []
         with open(self.calls_log) as f:
             calls = [line.rstrip("\x1f").split("\x1f") for line in f.read().splitlines()]
+        calls = [PREPARE if c == PREPARE_REST else c for c in calls]
         prefix = os.path.join(self.s.root, "w") + os.sep
         return [["<body>" if a.startswith(prefix) and BODY.fullmatch(a[len(prefix):]) else a for a in c]
                 for c in calls]

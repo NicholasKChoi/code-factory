@@ -69,6 +69,7 @@ class GhapiTest(ScratchCase):
     def test_unusable_answers_raise(self):
         cases = {
             "non-zero exit": ([], {7: [1, "boom"]}, 1),
+            "not UTF-8": ("\udce9", {7: [0, "\udce9"]}, 0),
             "not JSON": ("<html>", {7: [0, "<html>"]}, 0),
             "wrong shape": ({"message": "x"}, {7: [0, {"message": "x"}]}, 0),
         }
