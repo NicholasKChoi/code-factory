@@ -1,0 +1,86 @@
+"""A fake `gh` that answers REST pull request reads from PRs written with `gh pr --json` field names."""
+import json
+import os
+
+STUB = '''#!/usr/bin/env python3
+import json, os, re, sys
+here = os.path.dirname(os.path.abspath(__file__))
+argv = sys.argv[1:]
+with open(os.path.join(here, "gh-calls"), "a") as f:
+    f.write(json.dumps(argv) + "\\n")
+with open(os.path.join(here, "gh-answers")) as f:
+    answers = json.load(f)
+
+
+def rest(p, single):
+    if not isinstance(p, dict) or "number" not in p:
+        return p
+    n = p["number"]
+    out = {"number": n, "state": "open" if p["state"] == "OPEN" else "closed", "draft": p["isDraft"],
+           "merged_at": p.get("mergedAt"), "head": {"ref": p["headRefName"], "sha": p.get("headRefOid", "f" * 40)},
+           "base": {"ref": p["baseRefName"]}, "title": p.get("title", "t"), "body": p.get("body"),
+           "labels": p.get("labels", [])}
+    if single:
+        out["merged"] = p["state"] == "MERGED"
+        out["mergeable_state"] = p["mergeStateStatus"].lower()
+    return out
+
+
+def reply(code, out):
+    sys.stdout.write(out if isinstance(out, str) else json.dumps(out))
+    sys.exit(code)
+
+
+code, listed = answers["list"]
+prs = listed if isinstance(listed, list) else []
+
+
+def view(n):
+    if "view:" + n in answers:
+        return answers["view:" + n]
+    found = [p for p in prs if str(p["number"]) == n]
+    return [0, found[0]] if found else [1, "no answer for " + n]
+
+
+if argv[:2] == ["pr", "view"]:
+    code, out = view(argv[2])
+    reply(code, {k: out.get(k) for k in argv[argv.index("--json") + 1].split(",")} if isinstance(out, dict) else out)
+if argv[0] != "api":
+    reply(1, "GraphQL is not available")
+path = argv[-1]
+one = re.search(r"/pulls/(\\d+)$", path)
+if one:
+    code, out = view(one.group(1))
+    reply(code, rest(out, True))
+query = dict(kv.split("=") for kv in path.partition("?")[2].split("&"))
+if not isinstance(listed, list):
+    reply(code, listed)
+if query["state"] == "open":
+    prs = [p for p in prs if p["state"] == "OPEN"]
+size, page = int(query["per_page"]), int(query["page"])
+reply(code, [rest(p, False) for p in prs[size * (page - 1):size * page]])
+'''
+
+
+def install(bin_dir):
+    path = os.path.join(bin_dir, "gh")
+    with open(path, "w") as f:
+        f.write(STUB)
+    os.chmod(path, 0o755)
+
+
+def answer(bin_dir, listed, views=None, code=0):
+    """listed: the repo's PRs. views: {number: PR, or [exit code, output]} for one read alone."""
+    answers = {"list": [code, listed]}
+    for n, v in (views or {}).items():
+        answers["view:%d" % n] = v if isinstance(v, list) else [0, v]
+    with open(os.path.join(bin_dir, "gh-answers"), "w") as f:
+        json.dump(answers, f)
+
+
+def calls(bin_dir):
+    path = os.path.join(bin_dir, "gh-calls")
+    if not os.path.exists(path):
+        return []
+    with open(path) as f:
+        return [json.loads(line) for line in f]

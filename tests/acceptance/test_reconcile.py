@@ -6,21 +6,10 @@ import subprocess
 import unittest
 
 from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase
+import ghstub
 
 SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "reconcile.py")
 REPO = "github.com/owner/repo"
-GH_STUB = """#!/usr/bin/env python3
-import json, os, sys
-here = os.path.dirname(os.path.abspath(__file__))
-with open(os.path.join(here, "gh-calls"), "a") as f:
-    f.write(json.dumps(sys.argv[1:]) + "\\n")
-with open(os.path.join(here, "gh-answers")) as f:
-    answers = json.load(f)
-key = "list" if sys.argv[2] == "list" else "view:" + sys.argv[3]
-code, out = answers.get(key, [1, "no answer for " + key])
-sys.stdout.write(out if isinstance(out, str) else json.dumps(out))
-sys.exit(code)
-"""
 
 
 def pr(n, head, base="main", state="OPEN", draft=True, merge="CLEAN", **extra):
@@ -32,26 +21,20 @@ class ReconcileCase(ScratchCase):
     def setUp(self):
         super().setUp()
         self.bin = os.path.join(self.s.root, "bin")
-        with open(os.path.join(self.bin, "gh"), "w") as f:
-            f.write(GH_STUB)
+        ghstub.install(self.bin)
         self.answer([])
         self.tip = self.s.git("rev-parse", "origin/main")
 
     # ---- helpers
 
     def answer(self, listed, views=None, code=0):
-        answers = {"list": [code, listed]}
-        for n, v in (views or {}).items():
-            answers["view:%d" % n] = [0, v] if not isinstance(v, list) else v
-        with open(os.path.join(self.bin, "gh-answers"), "w") as f:
-            json.dump(answers, f)
+        ghstub.answer(self.bin, listed, views, code)
 
     def gh_calls(self):
-        path = os.path.join(self.bin, "gh-calls")
-        if not os.path.exists(path):
-            return []
-        with open(path) as f:
-            return [json.loads(line) for line in f]
+        return ghstub.calls(self.bin)
+
+    def gh_paths(self):
+        return [c[-1].split("repos/owner/repo/")[1] for c in self.gh_calls()]
 
     def path(self, name):
         return os.path.join(self.s.project, name)
@@ -246,9 +229,8 @@ class SignalTest(ReconcileCase):
                 self.assertEqual([l for l in out if l.startswith("awaiting_merge")],
                                  ["awaiting_merge %s #7" % t for t in sorted(want)])
                 self.assertEqual(self.status("T-2"), "in_review")
-                fields = self.gh_calls()[0][self.gh_calls()[0].index("--json") + 1]
-                extra = {"undraft": None, "approve": "reviewDecision", "label": "labels"}[name]
-                self.assertEqual(fields.split(",")[-1] == extra, extra is not None)
+                graphql = [c[2] for c in self.gh_calls() if c[0] == "pr"]
+                self.assertEqual(graphql, ["7", "8"] if name == "approve" else [])
 
     def test_repo_md_without_the_field_is_undraft(self):
         path = os.path.join(self.s.factory, "REPO.md")
@@ -270,13 +252,7 @@ class ReadFormTest(ReconcileCase):
         self.answer([pr(10, "b0", merge="DIRTY"), pr(11, "b1"), pr(12, "b2", draft=False)])
         out = self.reconcile()
         self.assertEqual(out, ["awaiting_merge T-2 #12", "base %s unchanged" % self.tip])
-        calls = self.gh_calls()
-        self.assertEqual(len(calls), 1)
-        c = calls[0]
-        self.assertEqual(c[:2], ["pr", "list"])
-        self.assertEqual(c[c.index("--state") + 1], "open")
-        self.assertEqual(c[c.index("--json") + 1], "number,state,isDraft,headRefName")
-        self.assertGreaterEqual(int(c[c.index("--limit") + 1]), 3)
+        self.assertEqual(self.gh_paths(), ["pulls?state=open&per_page=100&page=1"])
         self.assertEqual(self.cp()["lastBaseSha"], self.tip)
 
     def test_always_read_makes_the_batched_read_without_archive_or_last_base_rewrite(self):
@@ -289,23 +265,16 @@ class ReadFormTest(ReconcileCase):
         self.assertEqual(out, ["behind #7 b", "refresh #7", "base %s unchanged" % self.tip])
         self.assertEqual(self.read("checkpoint.json"), before)
         self.assertEqual(self.status("T-0"), "integrated")
-        c = self.gh_calls()[0]
-        self.assertEqual(c[c.index("--state") + 1], "all")
+        self.assertEqual(self.gh_paths(), ["pulls?state=all&per_page=100&page=1", "pulls/7"])
 
-    def test_batched_argv_and_view_fallback(self):
+    def test_batched_reads_open_tracked_prs_and_the_ones_the_list_lacks(self):
         self.row("T-1", pr="7", branch="b")
         self.row("T-2", pr="8", branch="c")
         self.checkpoint({"openPRs": {"30": {"headSha": "a" * 40}}, "lastBaseSha": "0" * 40})
         self.answer([pr(7, "b")], views={8: pr(8, "c", state="MERGED"), 30: pr(30, "x")})
         out = self.reconcile()
         self.assertIn("integrated T-2 #8 old-tip none base main", out)
-        calls = self.gh_calls()
-        lst = calls[0]
-        self.assertEqual(lst[lst.index("--json") + 1],
-                         "number,state,isDraft,mergedAt,headRefName,baseRefName,mergeStateStatus")
-        self.assertGreaterEqual(int(lst[lst.index("--limit") + 1]), 3)
-        self.assertEqual(sorted(c[2] for c in calls[1:]), ["30", "8"])
-        self.assertTrue(all(c[:2] == ["pr", "view"] for c in calls[1:]))
+        self.assertEqual(self.gh_paths(), ["pulls?state=all&per_page=100&page=1", "pulls/7", "pulls/8", "pulls/30"])
 
     def test_unknown_holds_back_last_base_sha_only_for_an_in_review_row(self):
         for status, held in (("in_review", True), ("awaiting_merge", False)):
