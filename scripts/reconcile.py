@@ -19,18 +19,19 @@ run
   Reads, all before any write: TASK-GRAPH.md, ARCHIVE.md, checkpoint.json, tickets/, run logs (state.py;
   an unreadable one is exit 2);
   then `git fetch --no-auto-maintenance -q origin <baseBranch>` in the code repo code-repo.py prints;
-  then one `gh pr list`. Tracked PRs: the `pr` cell (a bare PR number) of every graph row, plus every
-  openPRs key. The base moved when the fetched tip differs from checkpoint.json lastBaseSha.
-    un-drafted-only (base unchanged, no --always-read): `gh pr list --repo <host/repo> --state open
-      --json number,state,isDraft,headRefName[,reviewDecision|,labels] --limit <n>`, n at least the
-      tracked PRs whose row is in_review (and at least 100). It decides only the review signal.
-    batched (otherwise): `gh pr list --repo <host/repo> --state all --json
-      number,state,isDraft,mergedAt,headRefName,baseRefName,mergeStateStatus[,signal field]
-      --limit <n>`, n at least the tracked PRs (and at least 100).
+  then the PRs, over REST (ghapi.py). Tracked PRs: the `pr` cell (a bare PR number) of every graph
+  row, plus every openPRs key. The base moved when the fetched tip differs from checkpoint.json lastBaseSha.
+    un-drafted-only (base unchanged, no --always-read): the newest n open PRs, n at least the tracked
+      PRs whose row is in_review (and at least 100). It decides only the review signal.
+    batched (otherwise): the newest n PRs in any state, n at least the tracked PRs (and at least 100),
+      then on its own each tracked PR the list shows open (a REST list has no mergeStateStatus) or
+      merged with a row not yet integrated (a list has only merged_at; the single read says `merged`).
     A tracked PR the form needs (every tracked PR batched; those with an in_review row un-drafted-only)
-    that the list lacks is read with `gh pr view <pr> --repo <host/repo> --json <same fields>`; in the
-    un-drafted-only form one that is not OPEN is left for the next batched read. Merged is `state`
-    MERGED; mergedAt decides nothing.
+    that the list lacks is read on its own; in the un-drafted-only form one that is not OPEN is left
+    for the next batched read. Merged is `state` MERGED; mergedAt alone decides nothing.
+    Signal approve only: REST has no reviewDecision, so each open PR with an in_review row also gets
+    `gh pr view <pr> --repo <host/repo> --json reviewDecision`. That call is GraphQL, so this signal
+    fails (exit 1) in a Claude Code cloud session.
 
   Writes, in this order; each line is printed and flushed right after the write it reports:
     1. 0.1: a ticket tickets/<ID>-*.md whose id has no row in TASK-GRAPH.md or ARCHIVE.md gets a
@@ -64,8 +65,8 @@ run
   blocks it when its tip is the current base tip (one a prefix of the other) and its result is
   `failed`, or, with no result field, its exit code is non-zero.
 
-  Exit 0 the call completed; 1 `git fetch`, code-repo.py, or `gh` failed, or `gh` output was not a JSON
-  list (an object for `pr view`): nothing written, nothing on stdout; 2 bad arguments, a missing or
+  Exit 0 the call completed; 1 `git fetch`, code-repo.py, or `gh` failed, or `gh` output was not the
+  PR or PR list asked for: nothing written, nothing on stdout; 2 bad arguments, a missing or
   unreadable REPO.md, an unknown humanReviewSignal form, or a malformed state file: nothing written,
   nothing on stdout; also 2 when a graph.py call or a checkpoint write fails mid-way: the failed call on
   stderr, stdout holds exactly the completed actions' lines, lastBaseSha unchanged, and a rerun
@@ -88,12 +89,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import declines  # noqa: E402
+import ghapi  # noqa: E402
 import mdtable  # noqa: E402
 import next as nx  # noqa: E402
 import plugin  # noqa: E402
 import state  # noqa: E402
 
-GH_TIMEOUT = 120
 FETCH_TIMEOUT = 300
 MIN_LIMIT = 100
 PR = re.compile(r"[1-9][0-9]*")
@@ -135,10 +136,6 @@ def signal_setting(project):
     if value in ("undraft", "approve") or re.fullmatch(r"label:\S.*", value):
         return value
     raise Usage("unknown humanReviewSignal value in REPO.md: %r" % value)
-
-
-def signal_field(signal):
-    return {"undraft": "", "approve": ",reviewDecision"}.get(signal, ",labels")
 
 
 def carries(pr, signal):
@@ -193,33 +190,34 @@ def fetch_tip(project, base):
         raise ReadFailed(str(e))
 
 
-def gh(*args):
+def review_decision(repo, n):
     try:
-        done = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=GH_TIMEOUT)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        raise ReadFailed("gh %s: %s" % (args[1], e))
-    if done.returncode:
-        raise ReadFailed("gh %s: %s" % (args[1], first_line(done.stderr) or "exit %d" % done.returncode))
-    try:
-        return json.loads(done.stdout)
-    except ValueError as e:
-        raise ReadFailed("gh %s output is not JSON: %s" % (args[1], e))
+        done = subprocess.run(["gh", "pr", "view", n, "--repo", repo, "--json", "reviewDecision"],
+                              capture_output=True, text=True, timeout=ghapi.TIMEOUT)
+        if done.returncode:
+            raise ReadFailed("gh pr view %s: %s" % (n, first_line(done.stderr) or "exit %d" % done.returncode))
+        return json.loads(done.stdout)["reviewDecision"]
+    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError) as e:
+        raise ReadFailed("gh pr view %s: %s" % (n, e))
 
 
-def read_prs(repo, fields, state_arg, limit, needed):
-    """{number str: pr dict} from one list call, plus one view call per needed PR the list lacks."""
-    listed = gh("pr", "list", "--repo", repo, "--state", state_arg, "--json", fields, "--limit", str(limit))
-    if not isinstance(listed, list) or not all(isinstance(p, dict) and "number" in p for p in listed):
-        raise ReadFailed("gh pr list output is not a PR list")
-    prs = {str(p["number"]): p for p in listed}
-    for n in needed:
-        if n in prs:
-            continue
-        view = gh("pr", "view", n, "--repo", repo, "--json", fields)
-        if not isinstance(view, dict):
-            raise ReadFailed("gh pr view %s output is not a PR object" % n)
-        view.setdefault("number", int(n))
-        prs[n] = view
+def read_prs(repo, batched, tracked, in_review, integrated, signal):
+    """{number str: pr dict} of the PRs the read form lists or needs."""
+    needed = tracked if batched else in_review
+    try:
+        listed = ghapi.list_prs(repo, "all" if batched else "open", max(len(needed), MIN_LIMIT))
+        prs = {str(p["number"]): p for p in listed}
+        for n in needed:
+            listed_state = prs[n]["state"] if n in prs else None
+            if listed_state is None or batched and (
+                    listed_state == "OPEN" or listed_state == "MERGED" and n not in integrated):
+                prs[n] = ghapi.view_pr(repo, n)
+    except (ghapi.GhError, ValueError) as e:
+        raise ReadFailed(str(e))
+    if signal == "approve":
+        for n in in_review:
+            if prs[n]["state"] == "OPEN":
+                prs[n]["reviewDecision"] = review_decision(repo, n)
     return prs
 
 
@@ -395,13 +393,8 @@ def run(project, repo, base, always_read, skip):
     last = cp.get("lastBaseSha")
     moved = not (isinstance(last, str) and last == tip)
     batched = moved or always_read
-    extra = signal_field(signal)
-    if batched:
-        fields = "number,state,isDraft,mergedAt,headRefName,baseRefName,mergeStateStatus" + extra
-        prs = read_prs(repo, fields, "all", max(len(tracked), MIN_LIMIT), tracked)
-    else:
-        fields = "number,state,isDraft,headRefName" + extra
-        prs = read_prs(repo, fields, "open", max(len(in_review), MIN_LIMIT), in_review)
+    integrated = [n for n in tracked if row_of.get(n, {}).get("status") == "integrated"]
+    prs = read_prs(repo, batched, tracked, in_review, integrated, signal)
     tickets = new_tickets(project, set(known))
 
     # 1. rows for tickets without one
