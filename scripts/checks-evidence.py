@@ -6,7 +6,8 @@ Usage: checks-evidence.py <host/owner/repo> <pr> <recorded-head> <project-dir> [
   <project-dir>    holds the run logs, reports/run-*.md; its grandparent is the factory dir whose
                    REPO.md autoMerge.requiredChecks required-checks.py reads, before any gh call
   [bound-seconds]  how long the CI watch may run, default 300; ci-wait.py polls every 30 seconds
-The current head is the PR's head from GitHub, read over REST (ghapi.py), never the recorded head. With requiredChecks
+The current head is the PR's head from GitHub, read over REST (ghapi.py), never the recorded head.
+With requiredChecks
 empty, a run-log line `#<pr> babysit: GREEN at <current head>` counts only when the current head
 equals the recorded head; with it non-empty no logged GREEN counts, since one predates the
 required-name check. Otherwise ci-wait.py runs with --factory and --bound.

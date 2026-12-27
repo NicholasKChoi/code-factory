@@ -8,7 +8,8 @@ Contract:
   repo is `<host>/<owner>/<name>`, or `<owner>/<name>` for gh's default host.
   get(repo, path) -> the decoded JSON of GET repos/<owner>/<name>/<path>.
   view_pr(repo, number) -> dict      one PR, with mergeStateStatus.
-  list_prs(repo, state, limit, base=None) -> [dict]   only PRs into branch `base` when given; newest first, at most `limit` (at least 1); state is `open`,
+  list_prs(repo, state, limit, base=None) -> [dict]   newest first, at most `limit` (at least 1), only
+      PRs into branch `base` when it is given; state is `open`,
       `closed`, or `all`. No mergeStateStatus: REST computes it only for a single PR. One call per 100,
       each page asked for by number, ending at the first page that is not full.
   A PR dict: number (int), state (OPEN, CLOSED, MERGED), isDraft, mergedAt (None unless merged),
