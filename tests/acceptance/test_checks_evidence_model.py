@@ -25,6 +25,9 @@ cfg = json.load(open(os.path.join(d, "gh.json")))
 if sys.argv[1:3] == ["pr", "view"]:
     print(cfg["view"])
     sys.exit(cfg.get("view_code", 0))
+if sys.argv[1] == "api":
+    print(json.dumps({"head": {"sha": cfg["view"]}}) if not cfg.get("view_code") else "")
+    sys.exit(cfg.get("view_code", 0))
 if sys.argv[1:3] == ["pr", "checks"]:
     if "--watch" in sys.argv:
         sys.exit(cfg.get("watch", 0))

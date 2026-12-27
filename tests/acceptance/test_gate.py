@@ -3,9 +3,16 @@ import os
 import re
 import shutil
 import subprocess
+import sys
+import types
 import unittest
+from unittest import mock
 
 from fixture import PLUGIN_ROOT, TIMEOUT, WORKTREE_ROOT, ScratchCase
+import ghstub
+
+sys.path.insert(0, os.path.join(PLUGIN_ROOT, "scripts"))
+import gate  # noqa: E402
 
 SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "gate.py")
 REPO = "github.com/owner/repo"
@@ -15,8 +22,9 @@ import json, os, sys
 here = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(here, "gh-calls"), "a") as f:
     f.write(json.dumps(sys.argv[1:]) + "\\n")
-sys.stdout.write("[]" if sys.argv[1:3] == ["pr", "list"] else "")
-sys.exit(0 if sys.argv[1:3] == ["pr", "list"] else 1)
+listing = sys.argv[1] == "api" and "/pulls?" in sys.argv[-1]
+sys.stdout.write("[]" if listing else "")
+sys.exit(0 if listing else 1)
 """
 
 
@@ -338,6 +346,23 @@ class UsageTest(GateCase):
     def test_bad_arguments(self):
         self.gate("start", "relative", self.log, REPO, GROUP, code=2)
         self.gate("bogus", self.s.project, GROUP, code=2)
+
+
+
+class PrsAboveTest(ScratchCase):
+    def test_only_open_prs_into_the_branch_and_none_when_the_read_fails(self):
+        def pr(n, head, base, state="OPEN"):
+            return dict(number=n, state=state, isDraft=True, mergedAt=None, headRefName=head, baseRefName=base)
+        bin_dir = os.path.join(self.s.root, "bin")
+        ghstub.install(bin_dir)
+        g = types.SimpleNamespace(d={"repo": REPO})
+        prs = [pr(4, "up", "eng-1"), pr(3, "shut", "eng-1", "CLOSED"), pr(2, "eng-1", "main")]
+        with mock.patch.dict(os.environ, {"PATH": bin_dir + os.pathsep + os.environ["PATH"]}):
+            ghstub.answer(bin_dir, prs)
+            self.assertEqual(gate.gh_above(g, "eng-1"), [(4, "up")])
+            self.assertEqual(gate.gh_above(g, "up"), [])
+            ghstub.answer(bin_dir, [], code=1)
+            self.assertEqual(gate.gh_above(g, "eng-1"), [])
 
 
 if __name__ == "__main__":

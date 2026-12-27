@@ -8,7 +8,7 @@ Contract:
   repo is `<host>/<owner>/<name>`, or `<owner>/<name>` for gh's default host.
   get(repo, path) -> the decoded JSON of GET repos/<owner>/<name>/<path>.
   view_pr(repo, number) -> dict      one PR, with mergeStateStatus.
-  list_prs(repo, state, limit) -> [dict]   newest first, at most `limit` (at least 1); state is `open`,
+  list_prs(repo, state, limit, base=None) -> [dict]   only PRs into branch `base` when given; newest first, at most `limit` (at least 1); state is `open`,
       `closed`, or `all`. No mergeStateStatus: REST computes it only for a single PR. One call per 100,
       each page asked for by number, ending at the first page that is not full.
   A PR dict: number (int), state (OPEN, CLOSED, MERGED), isDraft, mergedAt (None unless merged),
@@ -23,6 +23,7 @@ Contract:
 """
 import json
 import subprocess
+import urllib.parse
 
 TIMEOUT = 120
 PAGE = 100
@@ -89,12 +90,13 @@ def view_pr(repo, number):
     return out
 
 
-def list_prs(repo, state, limit):
+def list_prs(repo, state, limit, base=None):
     if state not in ("open", "closed", "all"):
         raise ValueError("state is open, closed, or all: %r" % state)
+    into = "&base=%s" % urllib.parse.quote(base, safe="") if base is not None else ""
     out, page = [], 1
     while True:
-        path = "pulls?state=%s&per_page=%d&page=%d" % (state, PAGE, page)
+        path = "pulls?state=%s%s&per_page=%d&page=%d" % (state, into, PAGE, page)
         got = get(repo, path)
         if not isinstance(got, list):
             raise GhError("gh api %s output is not a PR list" % path)

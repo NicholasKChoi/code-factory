@@ -511,12 +511,14 @@ class CallChainTest(AutomergeCase):
 
     def chain_stub(self, checks="exit 0"):
         path = os.path.join(self.s.root, "bin", "gh")
-        meta = shlex.quote(json.dumps({"title": "feat: chain", "body": pr_body(risk="**low** - prose")}))
+        meta = shlex.quote(json.dumps({"title": "feat: chain", "body": pr_body(risk="**low** - prose"),
+                                       "head": {"sha": NEW}}))
         with open(path, "w") as f:
             f.write("#!/usr/bin/env bash\n"
                     f"printf '%s\\x1f' \"$@\" >> {shlex.quote(self.calls)}; echo >> {shlex.quote(self.calls)}\n"
                     'case "$1 $2 $*" in\n'
                     f"  'pr checks'*) {checks} ;;\n"
+                    f"  'api '*) printf '%s\\n' {meta} ;;\n"
                     "  'pr ready'*|'pr merge'*) exit 0 ;;\n"
                     f"  *headRefOid*) echo {NEW} ;;\n"
                     "  *baseRefName*) echo main ;;\n"

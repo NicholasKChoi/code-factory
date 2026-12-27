@@ -61,6 +61,13 @@ class GhapiTest(ScratchCase):
                 self.assertEqual([p["number"] for p in listed], list(range(total, total - got, -1)))
                 self.assertEqual(len(self.paths()), pages)
 
+    def test_a_base_keeps_only_prs_into_that_branch(self):
+        listed = [pr(3), pr(2), pr(1)]
+        listed[1]["baseRefName"] = "a/b&c"
+        ghstub.answer(self.bin, listed)
+        self.assertEqual([p["number"] for p in ghapi.list_prs(REPO, "open", 100, base="a/b&c")], [2])
+        self.assertEqual(self.paths(), ["repos/owner/repo/pulls?state=open&base=a%2Fb%26c&per_page=100&page=1"])
+
     def test_no_host_uses_the_default_host(self):
         ghstub.answer(self.bin, [pr(7)])
         ghapi.view_pr("owner/repo", 7)

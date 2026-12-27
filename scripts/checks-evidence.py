@@ -6,13 +6,13 @@ Usage: checks-evidence.py <host/owner/repo> <pr> <recorded-head> <project-dir> [
   <project-dir>    holds the run logs, reports/run-*.md; its grandparent is the factory dir whose
                    REPO.md autoMerge.requiredChecks required-checks.py reads, before any gh call
   [bound-seconds]  how long the CI watch may run, default 300; ci-wait.py polls every 30 seconds
-The current head is the PR's headRefOid from GitHub, never the recorded head. With requiredChecks
+The current head is the PR's head from GitHub, read over REST (ghapi.py), never the recorded head. With requiredChecks
 empty, a run-log line `#<pr> babysit: GREEN at <current head>` counts only when the current head
 equals the recorded head; with it non-empty no logged GREEN counts, since one predates the
 required-name check. Otherwise ci-wait.py runs with --factory and --bound.
 Prints one line on stdout: the outcome and the head it judged (ci-wait.py's output goes to stderr).
 Exit 0: qualified, by a logged GREEN at the current head or a ci-wait.py pass in this call.
-Exit 1: gh pr view failed or returned no head (nothing else ran), or ci-wait.py exited 1.
+Exit 1: the PR read failed or returned no head (nothing else ran), or ci-wait.py exited 1.
 Exit 2: usage error; no gh call.
 Exit 5: autoMerge.requiredChecks could not be read (required-checks.py's stderr says why); no gh
   call, and the line does not read as qualified.
@@ -30,6 +30,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import ghapi  # noqa: E402
 import plugin  # noqa: E402
 
 CONFIG = 5
@@ -71,17 +72,14 @@ def required_names(pr, factory):
 def current_head(pr, repo):
     """The head gh reports; exits 1 with the `no current head` line when there is none."""
     try:
-        done = subprocess.run(["gh", "pr", "view", pr, "--repo", repo, "--json", "headRefOid",
-                               "--jq", ".headRefOid"], stdout=subprocess.PIPE, text=True, errors="replace")
-        failed = done.returncode != 0
-    except OSError:
-        failed = True
-    if failed:
-        print(f"#{pr}: no current head (gh pr view failed)")
+        head = ghapi.get(repo, f"pulls/{pr}")["head"]["sha"]
+    except (ghapi.GhError, ValueError) as e:
+        print(f"#{pr}: no current head ({e})")
         sys.exit(1)
-    head = done.stdout.rstrip("\n")
-    if not HEAD.fullmatch(head):
-        print(f"#{pr}: no current head (gh pr view returned '{head}')")
+    except (KeyError, TypeError):
+        head = ""
+    if not isinstance(head, str) or not HEAD.fullmatch(head):
+        print(f"#{pr}: no current head (GitHub returned '{head}')")
         sys.exit(1)
     return head
 
