@@ -27,7 +27,8 @@ def rest(p, single):
 
 
 def reply(code, out):
-    sys.stdout.write(out if isinstance(out, str) else json.dumps(out))
+    sys.stdout.buffer.write((out if isinstance(out, str) else json.dumps(out)).encode("utf-8", "surrogateescape"))
+    sys.stdout.flush()
     sys.exit(code)
 
 
@@ -60,6 +61,13 @@ if query["state"] == "open":
 size, page = int(query["per_page"]), int(query["page"])
 reply(code, [rest(p, False) for p in prs[size * (page - 1):size * page]])
 '''
+
+
+def rest_pr(title="t", body="", sha="f" * 40, number=12):
+    """GitHub's whole REST answer for one open PR, for a stub that prints a fixed answer."""
+    return {"number": number, "state": "open", "draft": True, "merged": False, "merged_at": None,
+            "head": {"ref": "b", "sha": sha}, "base": {"ref": "main"}, "title": title, "body": body,
+            "labels": [], "mergeable_state": "clean"}
 
 
 def install(bin_dir):

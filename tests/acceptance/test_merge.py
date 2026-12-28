@@ -135,7 +135,7 @@ class MergeRunTest(MergeMessageCase):
         done = self.run_merge()
         self.assertEqual(done.returncode, 3)
         self.assertRegex(done.stdout, r"^declined #12 merge-failed: #12: PR read failed")
-        self.assertEqual([c[:2] for c in self.calls_args()], [["pr", "view"]])
+        self.assertEqual([c[-1] for c in self.calls_args()], ["repos/owner/repo/pulls/12"])
 
     def test_usage_errors_make_no_gh_call(self):
         for args in (("squash", "xyz", "false"), ("squash", PIN, "yes"), ("fast", PIN, "false")):
@@ -166,7 +166,7 @@ class MergeRunTest(MergeMessageCase):
                 done = self.run_merge()
                 self.assertEqual(done.returncode, 3, done.stdout + done.stderr)
                 self.assertEqual(done.stdout.splitlines(), [f"declined #12 merge-failed: {detail}"])
-                self.assertEqual([c[:2] for c in self.calls_args()], [["pr", "view"]], "no ready, no merge")
+                self.assertEqual([c[-1] for c in self.calls_args()], ["repos/owner/repo/pulls/12"], "no ready, no merge")
                 self.assertEqual(self.bodies(), [])
 
     def test_a_pr_based_on_a_quoted_base_branch_is_read_before_ready_and_merges(self):

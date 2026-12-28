@@ -18,7 +18,7 @@ Contract:
   `merged` is true, or, where the answer has no `merged` (a list), when `merged_at` is set.
   REST has no reviewDecision; a caller that needs it still asks `gh pr view`.
   GhError: gh is missing, timed out (TIMEOUT seconds a call), or exited non-zero, its output is not
-  JSON, or the answer is not a PR or a list of PRs. The message is one line naming the call.
+  UTF-8 JSON, or the answer is not a PR or a list of PRs. The message is one line naming the call.
   ValueError: a malformed repo or state.
 """
 import json
@@ -48,13 +48,13 @@ def get(repo, path):
     cmd = ["gh", "api", *(["--hostname", host] if host else []), "repos/%s/%s" % (slug, path)]
     what = "gh api %s" % path
     try:
-        done = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT)
+        done = subprocess.run(cmd, capture_output=True, timeout=TIMEOUT)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise GhError("%s: %s" % (what, e))
     if done.returncode:
-        raise GhError("%s: %s" % (what, _first_line(done.stderr) or "exit %d" % done.returncode))
+        raise GhError("%s: %s" % (what, _first_line(done.stderr.decode("utf-8", "replace")) or "exit %d" % done.returncode))
     try:
-        return json.loads(done.stdout)
+        return json.loads(done.stdout.decode("utf-8"))
     except ValueError as e:
         raise GhError("%s output is not JSON: %s" % (what, e))
 

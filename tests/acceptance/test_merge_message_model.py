@@ -17,6 +17,7 @@ import stat
 import unittest
 from collections import namedtuple
 
+import ghstub
 from modelcheck import ModelCase
 from test_merge_message import GRAPH_HEADER, REPO, TITLE, pr_body
 
@@ -38,7 +39,7 @@ def graph(pr="12"):
 
 
 def view(title=TITLE, body=None):
-    return json.dumps({"title": title, "body": pr_body() if body is None else body}).encode()
+    return json.dumps(ghstub.rest_pr(title, pr_body() if body is None else body)).encode()
 
 
 FILES = {"PROJECT.md": PROJECT.encode(), "TASK-GRAPH.md": graph().encode(), TICKET_PATH: TICKET.encode()}

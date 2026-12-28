@@ -7,6 +7,7 @@ import subprocess
 import sys
 import unittest
 
+import ghstub
 from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase
 from test_merge_message import GRAPH_HEADER, REPO, pr_body
 
@@ -511,7 +512,7 @@ class CallChainTest(AutomergeCase):
 
     def chain_stub(self, checks="exit 0"):
         path = os.path.join(self.s.root, "bin", "gh")
-        meta = shlex.quote(json.dumps({"title": "feat: chain", "body": pr_body(risk="**low** - prose")}))
+        meta = shlex.quote(json.dumps(ghstub.rest_pr("feat: chain", pr_body(risk="**low** - prose"), sha=NEW)))
         with open(path, "w") as f:
             f.write("#!/usr/bin/env bash\n"
                     f"printf '%s\\x1f' \"$@\" >> {shlex.quote(self.calls)}; echo >> {shlex.quote(self.calls)}\n"
@@ -520,7 +521,7 @@ class CallChainTest(AutomergeCase):
                     "  'pr ready'*|'pr merge'*) exit 0 ;;\n"
                     f"  *headRefOid*) echo {NEW} ;;\n"
                     "  *baseRefName*) echo main ;;\n"
-                    f"  'pr view'*) printf '%s\\n' {meta} ;;\n"
+                    f"  'pr view'*|'api '*) printf '%s\\n' {meta} ;;\n"
                     "  *) exit 0 ;;\n"
                     "esac\n")
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)

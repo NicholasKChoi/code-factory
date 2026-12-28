@@ -73,7 +73,7 @@
   },
   "transitions": [
     {"id": "run-merged", "from": "idle", "input": "run-merged", "to": "merged", "exit": 0, "stdout": ["^merged #12 at aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa$"], "stderr": []},
-    {"id": "run-prepare-fails", "from": "idle", "input": "run-prepare-fails", "to": "prepare-read", "exit": 3, "stdout": ["^declined #12 merge-failed: #12: PR read failed: gh pr view exited 1$"], "stderr": []},
+    {"id": "run-prepare-fails", "from": "idle", "input": "run-prepare-fails", "to": "prepare-read", "exit": 3, "stdout": ["^declined #12 merge-failed: #12: PR read failed: (gh pr view exited 1|gh api pulls/12: exit 1)$"], "stderr": []},
     {"id": "run-base-read-fails", "from": "idle", "input": "run-base-read-fails", "to": "base-read", "exit": 3, "stdout": ["^declined #12 merge-failed: PR base read failed$"], "stderr": []},
     {"id": "run-base-differs", "from": "idle", "input": "run-base-differs", "to": "base-read", "exit": 3, "stdout": ["^declined #12 merge-failed: PR base eng-1-parent is not baseBranch main$"], "stderr": []},
     {"id": "run-no-base-branch", "from": "idle", "input": "run-no-base-branch", "to": "base-read", "exit": 3, "stdout": ["^declined #12 merge-failed: no baseBranch in REPO.md$"], "stderr": []},

@@ -11,6 +11,7 @@ import subprocess
 import unittest
 
 from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase
+import ghstub
 
 REPO = "github.com/owner/repo"
 TITLE = "chore: squash commits carry a context body"
@@ -51,7 +52,7 @@ class MergeMessageCase(ScratchCase):
                 f.write(raw)
         else:
             with open(self.view, "w", encoding="utf-8") as f:
-                json.dump({"title": title, "body": pr_body() if body is None else body}, f,
+                json.dump(ghstub.rest_pr(title, pr_body() if body is None else body), f,
                           ensure_ascii=not utf8)
         path = os.path.join(self.s.root, "bin", "gh")
         with open(path, "w") as f:
@@ -113,7 +114,7 @@ class PrepareMethodTest(MergeMessageCase):
                 path = out[1][len("body-file: "):]
                 self.assertTrue(os.path.isabs(path), path)
                 self.assertRegex(os.path.basename(path), r"^pr-12-merge-body-\d+\.md$")
-        self.assertEqual(self.gh_calls()[0], f"pr view 12 --repo {REPO} --json title,body")
+        self.assertEqual(self.gh_calls()[0], "api --hostname github.com repos/owner/repo/pulls/12")
 
     def test_subject_is_the_title_exactly(self):
         for title in (TITLE, "squash commits carry a context body"):
@@ -318,6 +319,7 @@ class PrepareFailureTest(MergeMessageCase):
         self.script = shutil.copy(os.path.join(PLUGIN_ROOT, self.script), scripts)
         shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "mdtable.py"), scripts)
         shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "plugin.py"), scripts)
+        shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "ghapi.py"), scripts)
         body = os.path.join(self.reports, "pr-12-merge-body-1.md")
         os.symlink("/dev/full", body)
         with open(os.path.join(scripts, "next.py"), "w") as f:
@@ -332,6 +334,7 @@ class PrepareFailureTest(MergeMessageCase):
         self.script = shutil.copy(os.path.join(PLUGIN_ROOT, self.script), scripts)
         shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "mdtable.py"), scripts)
         shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "plugin.py"), scripts)
+        shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "ghapi.py"), scripts)
         record = os.path.join(self.s.root, "counter-calls")
         with open(os.path.join(scripts, "next.py"), "w") as f:
             f.write("import json, sys\n"
