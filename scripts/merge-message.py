@@ -168,12 +168,10 @@ def build(title, pr_body, project, pr, trailer):
 
 def read_pr(repo, pr):
     try:
-        data = ghapi.get(repo, "pulls/" + pr)
-        return data["title"], data.get("body") or ""
+        data = ghapi.view_pr(repo, pr)
     except (ghapi.GhError, ValueError) as e:
         raise Failure("PR read", str(e)) from None
-    except (KeyError, TypeError, AttributeError):
-        raise Failure("PR read", "the answer has no title") from None
+    return data["title"], data["body"]
 
 
 def body_path(project, pr):

@@ -11,6 +11,7 @@ import subprocess
 import unittest
 
 from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase
+import ghstub
 
 REPO = "github.com/owner/repo"
 TITLE = "chore: squash commits carry a context body"
@@ -51,7 +52,7 @@ class MergeMessageCase(ScratchCase):
                 f.write(raw)
         else:
             with open(self.view, "w", encoding="utf-8") as f:
-                json.dump({"title": title, "body": pr_body() if body is None else body}, f,
+                json.dump(ghstub.rest_pr(title, pr_body() if body is None else body), f,
                           ensure_ascii=not utf8)
         path = os.path.join(self.s.root, "bin", "gh")
         with open(path, "w") as f:

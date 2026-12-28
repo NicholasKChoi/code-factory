@@ -18,6 +18,7 @@ import shlex
 import stat
 import unittest
 
+import ghstub
 from fixture import PLUGIN_ROOT
 from modelcheck import ModelCase
 from test_merge_message import GRAPH_HEADER, REPO, pr_body
@@ -79,7 +80,7 @@ class MergeModel(ModelCase):
     def write_stub(self):
         view = os.path.join(self.s.root, "gh-view.json")
         with open(view, "w") as f:
-            json.dump({"title": TITLE, "body": pr_body()}, f)
+            json.dump(ghstub.rest_pr(TITLE, pr_body()), f)
         calls, reports = shlex.quote(self.calls_log), shlex.quote(os.path.join(self.project("a"), "reports"))
         path = os.path.join(self.s.root, "bin", "gh")
         with open(path, "w") as f:
