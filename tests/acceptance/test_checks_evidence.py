@@ -33,19 +33,18 @@ class ChecksEvidenceCase(ScratchCase):
             f.write(f"---\nautoMerge:\n  maxMergeRisk: high\n  requiredChecks: {value}\n---\n")
 
     def stub_gh(self, head=A, view_code=0, checks=1, entries=None):
-        """A gh that answers the REST PR read with head and `pr checks` with exit checks (HANG: sleeps),
-        appending each call's subcommand to self.calls. With entries, `pr checks --json` prints them."""
-        checks_body = "exec sleep 30" if checks == HANG else f"exit {checks}"
-        if entries is not None:
-            checks_body = (f'if [[ " $* " == *" --json "* ]]; then printf "%s\\n" {shlex.quote(json.dumps(entries))}; '
-                           f"exit 8; fi; {checks_body}")
+        """A gh that answers the REST reads: the PR with head, and its checks: `entries` when given, else one
+        that passes (checks 0) or fails. HANG: the checks read sleeps. self.calls gets each call's arguments."""
+        if entries is None:
+            entries = [{"name": "ci", "workflow": "", "bucket": "pass" if checks == 0 else "fail"}]
+        hang = "  */check-runs*) exec sleep 30 ;;\n" if checks == HANG else ""
         path = os.path.join(self.s.root, "bin", "gh")
         with open(path, "w") as f:
             f.write("#!/usr/bin/env bash\n"
-                    f"printf '%s %s\\n' \"$1\" \"$2\" >> {shlex.quote(self.calls)}\n"
-                    'case "$1 $2" in\n'
-                    f"  'api '*) printf '%s\\n' {shlex.quote(json.dumps(ghstub.rest_pr(sha=head)))}; exit {view_code} ;;\n"
-                    f"  'pr checks') {checks_body} ;;\n"
+                    f"printf '%s\\n' \"$*\" >> {shlex.quote(self.calls)}\n"
+                    'case "$*" in\n'
+                    f"  */pulls/*) printf '%s\\n' {shlex.quote(json.dumps(ghstub.rest_pr(sha=head)))}; exit {view_code} ;;\n"
+                    + hang + ghstub.checks_cases(entries) +
                     "esac\n"
                     "exit 99\n")
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
@@ -67,6 +66,9 @@ class ChecksEvidenceCase(ScratchCase):
             return []
         return open(self.calls).read().splitlines()
 
+    def checks_read(self):
+        return any("/check-runs" in c for c in self.gh_calls())
+
     def assert_pin(self, pr, head, out, qualified):
         """The pin is the capture of `^#<pr>: qualified at (\\S+)`; a declined line must not match it
         and must read `not qualified at <head>`."""
@@ -85,10 +87,10 @@ class ChecksEvidenceCase(ScratchCase):
 class ChecksEvidenceDecisionTest(ChecksEvidenceCase):
     def test_decisions(self):
         # A GREEN that must not count is paired with failing checks, so loosening the GREEN check
-        # turns exit 1 into exit 0 without a `pr checks` call.
+        # turns exit 1 into exit 0 without a read of the checks.
         cases = [
             # name, current head, recorded, run-log lines, checks exit, expected exit,
-            #   pr checks called
+            #   checks read
             ("1 stale recorded head and GREEN at the old head", B, A,
              [f"#12 babysit: GREEN at {A}"], 1, 1, True),
             ("2 GREEN at the current head equal to the recorded head", A, A,
@@ -103,8 +105,8 @@ class ChecksEvidenceDecisionTest(ChecksEvidenceCase):
              [f"#12 babysit: GREEN at {A}a"], 1, 1, True),
             ("6 no logged GREEN, checks pass", A, A,
              ["#12 babysit: started"], 0, 0, True),
-            ("6 no logged GREEN, checks fail with their own code", A, A,
-             ["#12 babysit: started"], 8, 8, True),
+            ("6 no logged GREEN, checks fail", A, A,
+             ["#12 babysit: started"], 1, 1, True),
             ("GREEN at current head but nothing recorded", A, "",
              [f"#12 babysit: GREEN at {A}"], 1, 1, True),
         ]
@@ -118,8 +120,8 @@ class ChecksEvidenceDecisionTest(ChecksEvidenceCase):
                 self.stub_gh(head=head, checks=checks)
                 done = self.evidence("12", recorded)
                 self.assertEqual(done.returncode, code, done.stdout + done.stderr)
-                self.assertEqual("pr checks" in self.gh_calls(), checked, self.gh_calls())
-                self.assertIn("api --hostname", self.gh_calls())
+                self.assertEqual(self.checks_read(), checked, self.gh_calls())
+                self.assertTrue(self.gh_calls()[0].endswith("/pulls/12"), self.gh_calls())
                 self.assertEqual(len(done.stdout.splitlines()), 1, done.stdout)
                 self.assertIn(head, done.stdout)
                 self.assert_pin("12", head, done.stdout, code == 0)
@@ -131,7 +133,7 @@ class ChecksEvidenceDecisionTest(ChecksEvidenceCase):
         done = self.evidence("12", A, "2")
         elapsed = time.monotonic() - start
         self.assertEqual(done.returncode, 124, done.stdout + done.stderr)
-        self.assertIn("pr checks", self.gh_calls())
+        self.assertTrue(self.checks_read())
         self.assertIn("pending", done.stdout)
         self.assert_pin("12", A, done.stdout, False)
         self.assertLess(elapsed, 15)
@@ -146,7 +148,7 @@ class ChecksEvidenceDecisionTest(ChecksEvidenceCase):
             f.write(body)
         done = self.evidence("12", A, "2")
         self.assertEqual(done.returncode, 124, done.stdout + done.stderr)
-        self.assertTrue(os.path.isfile(pidfile), "the hanging pr checks never started")
+        self.assertTrue(os.path.isfile(pidfile), "the hanging checks read never started")
         with open(pidfile) as f:
             pid = int(f.read())
         self.addCleanup(self._kill_quietly, pid)
@@ -176,7 +178,7 @@ class ChecksEvidenceDecisionTest(ChecksEvidenceCase):
                 self.stub_gh(head=head, checks=0)
                 done = self.evidence("12", head)
                 self.assertEqual(done.returncode, code, done.stdout + done.stderr)
-                self.assertEqual("pr checks" in self.gh_calls(), qualified, self.gh_calls())
+                self.assertEqual(self.checks_read(), qualified, self.gh_calls())
                 if qualified:
                     self.assert_pin("12", head, done.stdout, True)
                 else:
@@ -192,7 +194,7 @@ class ChecksEvidenceDecisionTest(ChecksEvidenceCase):
                 self.stub_gh(head=head, view_code=view_code, checks=0)
                 done = self.evidence("12", A)
                 self.assertNotEqual(done.returncode, 0, done.stdout)
-                self.assertEqual(self.gh_calls(), ["api --hostname"])
+                self.assertEqual(self.gh_calls(), ["api --hostname github.com repos/owner/repo/pulls/12"])
 
 
 class RequiredChecksEvidenceTest(ChecksEvidenceCase):
@@ -217,7 +219,7 @@ class RequiredChecksEvidenceTest(ChecksEvidenceCase):
                 self.stub_gh(head=A, checks=0, entries=[{"name": "vercel", "workflow": "", "bucket": "pass"}])
                 done = self.evidence("12", A, "2")
                 self.assertEqual(done.returncode, code, done.stdout + done.stderr)
-                self.assertEqual("pr checks" in self.gh_calls(), checked, self.gh_calls())
+                self.assertEqual(self.checks_read(), checked, self.gh_calls())
 
     def test_logged_green_does_not_qualify_a_skipped_required_check(self):
         self.write_run_log(f"#12 babysit: GREEN at {A}")
@@ -229,7 +231,7 @@ class RequiredChecksEvidenceTest(ChecksEvidenceCase):
                 self.stub_gh(head=A, checks=0, entries=[{"name": "ci", "workflow": "", "bucket": "skipping"}])
                 done = self.evidence("12", A, "2")
                 self.assertEqual(done.returncode, code, done.stdout + done.stderr)
-                self.assertEqual("pr checks" in self.gh_calls(), checked, self.gh_calls())
+                self.assertEqual(self.checks_read(), checked, self.gh_calls())
                 self.assert_pin("12", A, done.stdout, code == 0)
 
     def test_malformed_required_checks_exit_5_before_any_gh_call(self):

@@ -12,22 +12,25 @@ from fixture import PLUGIN_ROOT
 from modelcheck import ModelCase
 from test_ci_wait import GH_STUB, NO_CHECKS, REPO, check
 
+# `watch`, `watch_err`, `json`, and `json_code` script the `gh pr checks` calls of the shell version; the REST
+# reads answer `rest` or `rest_err`, or without either the checks of `json`.
 FAIL_ERR = "X  ci  1m  https://example.invalid\n"
 BOOM = "gh: network down\n"
 LOOKALIKES = [check("vercel", "pass"), check("ci-extra", "pass"), check("lint", "pass", "ci-x")]
 
 SCENARIOS = {
-    "idle-watch-passes": ("[]", {"watch": 0}),
-    "idle-watch-fails": ("[]", {"watch": 1, "watch_err": FAIL_ERR}),
-    "idle-no-checks": ("[]", {"watch": 1, "watch_err": NO_CHECKS + "\n"}),
-    "idle-watch-errors": ("[]", {"watch": 8, "watch_err": BOOM}),
+    "idle-watch-passes": ("[]", {"watch": 0, "rest": [[check("vercel", "pass")]]}),
+    "idle-watch-fails": ("[]", {"watch": 1, "watch_err": FAIL_ERR, "rest": [[check("ci", "fail")]]}),
+    "idle-no-checks": ("[]", {"watch": 1, "watch_err": NO_CHECKS + "\n", "rest": [[]]}),
+    "idle-watch-errors": ("[]", {"watch": 1, "watch_err": BOOM, "rest_err": BOOM}),
     "idle-watch-hangs": ("[]", {"hang": "watch"}),
     "idle-watch-exits-124": ("[]", {"watch": 124}),
-    "req-watch-fails": ("[ci]", {"watch": 1, "watch_err": FAIL_ERR, "json": [check("ci", "pass")]}),
-    "req-watch-errors": ("[ci]", {"watch": 8, "watch_err": BOOM, "json": [check("ci", "pass")]}),
+    "req-watch-fails": ("[ci]", {"watch": 1, "watch_err": FAIL_ERR, "json": [check("ci", "pass")],
+                              "rest": [[check("lint", "fail")]]}),
+    "req-watch-errors": ("[ci]", {"watch": 1, "watch_err": BOOM, "rest_err": BOOM, "json": [check("ci", "pass")]}),
     "req-watch-hangs": ("[ci]", {"hang": "watch", "json": [check("ci", "pass")]}),
     "req-no-checks-yet": ("[ci]", {"watch": 1, "watch_err": NO_CHECKS + "\n", "json": [check("ci", "pass")]}),
-    "req-no-checks-at-all": ("[ci]", {"watch": 1, "watch_err": NO_CHECKS + "\n", "json": None}),
+    "req-no-checks-at-all": ("[ci]", {"watch": 1, "watch_err": NO_CHECKS + "\n", "json": None, "rest": [[]]}),
     "ci-passing": ("[ci]", {"json": [check("ci", "pass")]}),
     "ci-passing-by-workflow": ("[ci]", {"json": [check("build", "pass", "ci")]}),
     "ci-duplicates-passing": ("[ci]", {"json": [check("ci", "pass"), check("ci", "pass")]}),

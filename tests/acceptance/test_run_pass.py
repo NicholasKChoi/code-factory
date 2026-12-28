@@ -1245,6 +1245,8 @@ class LockTest(RunPassCase):
 
 GH_STUB = r'''#!/usr/bin/env python3
 import json, os, sys, time
+sys.path.insert(0, TESTS_DIR)
+import ghstub
 d = os.environ["STUB_DIR"]
 a = sys.argv[1:]
 with open(os.path.join(d, "gh.log"), "a") as f:
@@ -1257,12 +1259,15 @@ if a[:2] == ["pr", "view"]:
     st = {"isDraft": True, "state": "OPEN", "headRefOid": cfg.get("heads", {}).get(a[2], "")}
     st.update(cfg.get("view", {}))
     print(json.dumps(st))
-elif a[:2] == ["pr", "checks"]:
-    if cfg.get("checks_sleep"):
+elif a[0] == "api" and "/pulls/" in a[-1]:
+    print(json.dumps(ghstub.rest_pr(sha=cfg.get("heads", {}).get(a[-1].rsplit("/", 1)[1], ""))))
+elif a[0] == "api":
+    if "/check-runs" in a[-1] and cfg.get("checks_sleep"):
         open(os.path.join(d, "gh-checks.pid"), "w").write(str(os.getpid()))
         time.sleep(cfg["checks_sleep"])
-    sys.exit(cfg.get("checks_code", 0))
-'''
+    checks = ghstub.rest_checks([{"name": "ci", "workflow": "", "bucket": cfg.get("checks", "pass")}])
+    print(json.dumps(next(body for part, body in checks.items() if part in a[-1])))
+'''.replace("TESTS_DIR", repr(os.path.dirname(os.path.abspath(__file__))))
 
 
 class BatchGateTest(FakePluginCase):
@@ -1348,6 +1353,9 @@ class BatchGateTest(FakePluginCase):
         log = os.path.join(self.stub_dir, "gh.log")
         return [ln for ln in (self.read(log).splitlines() if os.path.exists(log) else []) if ln.startswith(sub)]
 
+    def checks_reads(self):
+        return sum("/check-runs" in c for c in self.gh_calls("api "))
+
     def report_name(self, agent, rid):
         return "reports/" + os.path.basename(self.calls(agent, rid)[-1]["report"])
 
@@ -1409,7 +1417,7 @@ class BatchGateTest(FakePluginCase):
         self.assertRegex(tl["report"], r"reports/batch-ENG-7-ENG-7-tech-lead-\d+\.md$")
         self.assertIn("ENG-7 -> eng-7-add-widget -> origin/main, **new**, risk standard", tl["prompt"])
         self.assertIn("ci 301: green", self.err)
-        self.assertEqual(len(self.gh_calls("pr checks 301")), 1)
+        self.assertEqual(self.checks_reads(), 1)
         self.assertTrue(self.state_clean())
 
     def test_record_order(self):
@@ -1677,7 +1685,7 @@ class BatchGateTest(FakePluginCase):
                 row = self.get(rid)
                 self.assertEqual((row["status"], row["pr"]), ("in_review", "301"))
                 self.assertEqual(self.open_prs(), {"301": {"headSha": tip}})
-                self.assertEqual(self.gh_calls("pr checks"), [])
+                self.assertEqual(self.checks_reads(), 0)
 
     def test_tech_lead_never_rerun(self):
         for rid, entry, code in (("ENG-1", {"report": opened("ENG-1 301 {branchTip} new"), "is_error": True}, 10),
@@ -1694,7 +1702,7 @@ class BatchGateTest(FakePluginCase):
                 self.assertEqual(len(errors), 1, self.handoff())
                 self.assertIn("PR state unknown", errors[0])
                 self.assert_tested_no_pr(rid)
-                self.assertEqual(self.gh_calls("pr checks"), [])
+                self.assertEqual(self.checks_reads(), 0)
                 if code == 1:
                     self.assertEqual(self.field("reason"), "usage-limit")
 
@@ -1702,12 +1710,12 @@ class BatchGateTest(FakePluginCase):
 
     def test_ci_fails(self):
         self.make_tested()
-        self.gh_cfg["checks_code"] = 8
+        self.gh_cfg["checks"] = "fail"
         self.pass_suite()
         self.opened_reply()
         p = self.run_driver()
         self.assertEqual(p.returncode, 10)
-        self.assertEqual(self.handoff(), ["h1 ENG-7 ci babysitter - 8 #301"])
+        self.assertEqual(self.handoff(), ["h1 ENG-7 ci babysitter - 1 #301"])
         self.assertEqual(self.get()["status"], "in_review")
 
     def test_ci_timeout_kills_gh(self):
@@ -1753,7 +1761,7 @@ class BatchGateTest(FakePluginCase):
         self.opened_reply()
         p = self.run_driver()
         self.assertEqual(p.returncode, 10)
-        self.assertEqual(self.gh_calls("pr checks"), [])
+        self.assertEqual(self.checks_reads(), 0)
         self.assertEqual(self.handoff(), ["h1 ENG-7 auto-merge - - - #301"])
 
     def test_dry_run(self):

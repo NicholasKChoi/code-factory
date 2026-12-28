@@ -7,38 +7,35 @@ Usage: ci-wait.py <host/owner/repo> <pr> [interval-seconds] --factory <factory-d
   --bound             end the whole run after this many seconds; without it there is no ceiling
 The options come after the positionals, in either order; the first argument starting with `--` ends
 the positionals.
-With no required names, it runs one `gh pr checks --watch --fail-fast`, which passes on whatever
-checks exist. With required names, after that watch passes (or reports no checks on the head), it
-polls `gh pr checks --json name,workflow,bucket` every interval. A name matches each entry whose
-`name` or `workflow` equals it whole; the name is satisfied when it has at least one entry and every
-one is `pass`; any `fail`, `cancel`, or `skipping` entry fails the run; no entry or a `pending` one
-keeps polling.
-Exit 0: the watch passed and every required name is satisfied.
-Exit 1: a required check failed, was cancelled or skipped, or its --json read failed (stderr names it);
-  the watch's own exit 1 (a check failed) also passes through as 1.
+Every interval it reads the PR's head and that commit's checks over REST (ghapi.py), until they settle:
+one failed, or none is pending. With no required names, checks that settle without a failure pass,
+whatever they are; a cancelled or skipped one is not a failure, as in `gh pr checks`. With required
+names, a name matches each check whose name or workflow equals it whole; it is satisfied when it has at
+least one check and every one is `pass`; a matching check that failed, was cancelled, or was skipped
+fails the run; a name with no check yet, or a pending one, keeps the wait going.
+Exit 0: the checks settled without a failure and every required name is satisfied.
+Exit 1: a check failed, a required one was cancelled or skipped, there are no checks and no required
+  names, or GitHub could not be read; stderr says which. The manager launches the babysitter to
+  classify it.
 Exit 2: usage error; no gh call.
 Exit 5: required-checks.py could not read autoMerge.requiredChecks (its stderr says why); no gh call.
 Exit 124: --bound reached; stderr names each required name still absent or pending.
-Any other non-zero: the watch's exit (a check failed, there are no checks, or gh errored); the
-manager launches the babysitter to classify it.
 """
-import json
 import os
 import re
 import subprocess
 import sys
-import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import ghapi  # noqa: E402
 import plugin  # noqa: E402
 
 START = time.monotonic()
 CONFIG = 5
 BOUND_REACHED = 124
-NO_CHECKS = b"no checks reported"
 POSITIVE = re.compile(r"[1-9][0-9]*")
 USAGE = ("usage: ci-wait.py <host/owner/repo> <pr> [interval-seconds] --factory <factory-dir> "
          "[--bound <seconds>]")
@@ -87,119 +84,58 @@ def required_names(factory):
     return listed.split("\n") if listed else []
 
 
-def seconds():
-    return int(time.monotonic() - START)
+def at_bound(bound, waiting):
+    what = "required checks absent or pending: " + ", ".join(waiting) if waiting else "checks still pending"
+    print(f"ci-wait.py: bound {bound}s reached; {what}", file=sys.stderr)
+    return BOUND_REACHED
 
 
-class Run:
-    def __init__(self, bound, names):
-        self.bound = bound
-        self.names = names
-        self.waiting = list(names)
-
-    def at_bound(self):
-        if self.names:
-            print(f"ci-wait.py: bound {self.bound}s reached; required checks absent or pending: "
-                  + ", ".join(self.waiting), file=sys.stderr)
-        else:
-            print(f"ci-wait.py: bound {self.bound}s reached; checks still pending", file=sys.stderr)
-        sys.exit(BOUND_REACHED)
-
-    def gh(self, args, stdout, stderr):
-        """Runs gh and returns its exit code; ends the run at the bound.
-
-        Under a bound gh runs inside `timeout`, which holds the deadline in its own process group, so
-        gh still ends at the bound when this process is killed first."""
-        cmd = ["gh", *args]
-        if self.bound is not None:
-            left = self.bound - seconds()
-            if left <= 0:
-                self.at_bound()
-            cmd = ["timeout", str(left), *cmd]
-        try:
-            proc = subprocess.Popen(cmd, stdout=stdout, stderr=stderr)
-        except OSError as e:
-            print(f"ci-wait.py: {cmd[0]}: {e}", file=sys.stderr)
-            return 127
-        # Not subprocess.run: on KeyboardInterrupt it SIGKILLs `timeout`, which orphans gh.
-        code = proc.wait()
-        if self.bound is not None and code == BOUND_REACHED:
-            self.at_bound()
-        return 128 - code if code < 0 else code
-
-    def watch(self, pr, repo, interval):
-        """The one `gh pr checks --watch`; returns (exit code, its stderr bytes)."""
-        with tempfile.TemporaryFile() as errs:
-            code = self.gh(["pr", "checks", pr, "--repo", repo, "--watch", "--fail-fast", "--interval", str(interval)],
-                           None, errs)
-            errs.seek(0)
-            return code, errs.read()
-
-    def read_checks(self, pr, repo):
-        """One `--json` read; returns (stdout text, stderr bytes) of gh, whatever its exit code."""
-        with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as errs:
-            self.gh(["pr", "checks", pr, "--repo", repo, "--json", "name,workflow,bucket"], out, errs)
-            out.seek(0)
-            errs.seek(0)
-            return out.read().decode("utf-8", "replace"), errs.read()
-
-
-def write_stderr(data):
-    sys.stderr.flush()
-    sys.stderr.buffer.write(data)
-    sys.stderr.buffer.flush()
-
-
-def still_waiting(names, text, errs):
-    """The names still absent or pending, in order; None (stderr says why) when one failed or gh printed no list."""
-    if not text.strip() and NO_CHECKS in errs:
-        entries = []
-    else:
-        try:
-            entries = json.loads(text)
-        except ValueError:
-            entries = None
-    if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
-        write_stderr(errs)
-        print("ci-wait.py: gh pr checks --json printed no list of checks", file=sys.stderr)
-        return None
+def judge(names, checks):
+    """(failure text or None, required names absent or pending, in order)."""
     failed, waiting = [], []
     for name in names:
-        buckets = [e.get("bucket") for e in entries if name in (e.get("name"), e.get("workflow"))]
+        buckets = [c["bucket"] for c in checks if name in (c["name"], c["workflow"])]
         bad = sorted({b for b in buckets if b in ("fail", "cancel", "skipping")})
         if bad:
             failed.append(f"{name} ({', '.join(bad)})")
         elif not buckets or any(b != "pass" for b in buckets):
             waiting.append(name)
     if failed:
-        print("ci-wait.py: required check failed: " + "; ".join(failed), file=sys.stderr)
-        return None
-    return waiting
+        return "required check failed: " + "; ".join(failed), waiting
+    others = [c["name"] for c in checks if c["bucket"] == "fail"]
+    return ("check failed: " + "; ".join(others) if others else None), waiting
 
 
 def main(argv):
     repo, pr, interval, factory, bound = parse(argv)
     names = required_names(factory)
-    run = Run(bound, names)
-    code, errs = run.watch(pr, repo, interval)
-    write_stderr(errs)
-    if code != 0 and (not names or NO_CHECKS not in errs):
-        return code
-    if not names:
-        return 0
+    deadline = None if bound is None else START + bound
+    waiting, told = list(names), False
     while True:
-        text, errs = run.read_checks(pr, repo)
-        waiting = still_waiting(names, text, errs)
-        if waiting is None:
+        try:
+            head = ghapi.view_pr(repo, pr, deadline)["headRefOid"]
+            checks = ghapi.list_checks(repo, head, deadline)
+        except (ghapi.GhError, ValueError) as e:
+            if deadline is not None and time.monotonic() >= deadline:
+                return at_bound(bound, waiting)
+            print(f"ci-wait.py: {e}", file=sys.stderr)
             return 1
-        if not waiting:
-            return 0
-        run.waiting = waiting
+        failure, waiting = judge(names, checks)
+        buckets = [c["bucket"] for c in checks]
+        if "fail" in buckets or "pending" not in buckets:
+            if failure:
+                print(f"ci-wait.py: {failure}", file=sys.stderr)
+                return 1
+            if not checks and not told:
+                print(f"ci-wait.py: no checks reported on #{pr}", file=sys.stderr)
+                told = True
+            if not waiting:
+                return 0 if checks else 1
         pause = interval
-        if bound is not None:
-            if bound - seconds() <= 0:
-                run.at_bound()
-            pause = min(pause, bound - seconds())
+        if deadline is not None:
+            pause = min(pause, deadline - time.monotonic())
+            if pause <= 0:
+                return at_bound(bound, waiting)
         time.sleep(pause)
 
 

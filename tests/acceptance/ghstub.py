@@ -1,6 +1,7 @@
 """A fake `gh` that answers REST pull request reads from PRs written with `gh pr --json` field names."""
 import json
 import os
+import shlex
 
 STUB = '''#!/usr/bin/env python3
 import json, os, re, sys, urllib.parse
@@ -70,6 +71,24 @@ def rest_pr(title="t", body="", sha="f" * 40, number=12):
     return {"number": number, "state": "open", "draft": True, "merged": False, "merged_at": None,
             "head": {"ref": "b", "sha": sha}, "base": {"ref": "main"}, "title": title, "body": body,
             "labels": [], "mergeable_state": "clean"}
+
+
+def rest_checks(entries):
+    """{part of the REST path: answer} for checks written as `gh pr checks --json name,workflow,bucket` gives
+    them. Each is its own workflow run with its own event, so two of one name both count."""
+    ends = {"pass": "success", "fail": "failure", "cancel": "cancelled", "skipping": "skipped"}
+    runs = [{"id": i, "name": e["name"], "status": "completed" if e["bucket"] in ends else "in_progress",
+             "conclusion": ends.get(e["bucket"]), "started_at": "2026-12-01T00:00:00Z",
+             "check_suite": {"id": i}, "app": {"slug": "github-actions"}} for i, e in enumerate(entries)]
+    workflows = [{"check_suite_id": i, "name": e["workflow"], "event": f"e{i}"} for i, e in enumerate(entries)]
+    return {"/check-runs": {"check_runs": runs}, "/status": {"statuses": []},
+            "/actions/runs": {"workflow_runs": workflows}}
+
+
+def checks_cases(entries):
+    """The arms of a bash `case "$*" in` that answer the reads of rest_checks."""
+    return "".join(f"  *{part}*) printf '%s\\n' {shlex.quote(json.dumps(body))}; exit 0 ;;\n"
+                   for part, body in rest_checks(entries).items())
 
 
 def install(bin_dir):

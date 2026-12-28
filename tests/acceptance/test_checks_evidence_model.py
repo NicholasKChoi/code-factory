@@ -26,11 +26,20 @@ cfg = json.load(open(os.path.join(d, "gh.json")))
 if sys.argv[1:3] == ["pr", "view"]:
     print(cfg["view"])
     sys.exit(cfg.get("view_code", 0))
-if sys.argv[1] == "api":
+if sys.argv[1] == "api" and "/pulls/" in sys.argv[-1]:
     print(open(os.path.join(d, "rest.json")).read() if not cfg.get("view_code") else "")
     sys.exit(cfg.get("view_code", 0))
+if sys.argv[1] == "api":
+    if "err" in cfg:
+        sys.stderr.write(cfg["err"])
+        sys.exit(1)
+    for part, body in json.load(open(os.path.join(d, "checks.json"))).items():
+        if part in sys.argv[-1]:
+            print(json.dumps(body))
+            sys.exit(0)
 if sys.argv[1:3] == ["pr", "checks"]:
     if "--watch" in sys.argv:
+        sys.stderr.write(cfg.get("err", "X  ci  1m  https://example.invalid\n" if cfg.get("watch") == 1 else ""))
         sys.exit(cfg.get("watch", 0))
     print(json.dumps(cfg.get("json", [])))
     sys.exit(cfg.get("json_code", 0))
@@ -50,7 +59,7 @@ SCENARIOS = {
     "logged-green-required": ("[ci]", {"view": A, "json": PENDING_CI, "json_code": 8}, f"#12 babysit: GREEN at {A}"),
     "no-log-passes": ("[]", {"view": A}, None),
     "no-log-fails": ("[]", {"view": A, "watch": 1}, None),
-    "no-log-errors": ("[]", {"view": A, "watch": 8}, None),
+    "no-log-errors": ("[]", {"view": A, "watch": 1, "err": "gh: network down\n"}, None),
     "no-log-bound": ("[]", {"view": A, "watch": 124}, None),
     "required-absent": ("[ci, e2e]", {"view": A, "json": PASSING_CI, "json_code": 8}, None),
 }
@@ -85,6 +94,9 @@ def scenario_methods():
                 json.dump(cfg, f)
             with open(os.path.join(self.stub_dir, "rest.json"), "w") as f:
                 json.dump(ghstub.rest_pr(sha=cfg["view"]), f)
+            bucket = {0: "pass", 1: "fail", 124: "pending"}[cfg.get("watch", 0)]
+            with open(os.path.join(self.stub_dir, "checks.json"), "w") as f:
+                json.dump(ghstub.rest_checks(cfg.get("json") or [{"name": "ci", "workflow": "", "bucket": bucket}]), f)
             with open(os.path.join(self.s.root, "bin", "gh"), "w") as f:
                 f.write(GH_STUB)
             os.chmod(os.path.join(self.s.root, "bin", "gh"), 0o755)
