@@ -3,7 +3,7 @@ import json
 import os
 
 STUB = '''#!/usr/bin/env python3
-import json, os, re, sys
+import json, os, re, sys, urllib.parse
 here = os.path.dirname(os.path.abspath(__file__))
 argv = sys.argv[1:]
 with open(os.path.join(here, "gh-calls"), "a") as f:
@@ -53,11 +53,13 @@ one = re.search(r"/pulls/(\\d+)$", path)
 if one:
     code, out = view(one.group(1))
     reply(code, rest(out, True))
-query = dict(kv.split("=") for kv in path.partition("?")[2].split("&"))
+query = dict(urllib.parse.parse_qsl(path.partition("?")[2]))
 if not isinstance(listed, list):
     reply(code, listed)
 if query["state"] == "open":
     prs = [p for p in prs if p["state"] == "OPEN"]
+if "base" in query:
+    prs = [p for p in prs if p["baseRefName"] == query["base"]]
 size, page = int(query["per_page"]), int(query["page"])
 reply(code, [rest(p, False) for p in prs[size * (page - 1):size * page]])
 '''

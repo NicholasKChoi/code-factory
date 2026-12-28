@@ -95,6 +95,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import automerge  # noqa: E402
 import batch  # noqa: E402
+import ghapi  # noqa: E402
 import next as nx  # noqa: E402
 import plugin  # noqa: E402
 import state  # noqa: E402
@@ -472,11 +473,9 @@ def launch_tech_lead(g):
 
 
 def gh_above(g, branch):
-    code, out, _ = run("gh", "pr", "list", "--repo", g.d["repo"], "--base", branch, "--state", "open",
-                       "--json", "number,headRefName")
     try:
-        return [(p["number"], p["headRefName"]) for p in json.loads(out)] if code == 0 else []
-    except (ValueError, KeyError, TypeError):
+        return [(p["number"], p["headRefName"]) for p in ghapi.list_prs(g.d["repo"], "open", 100, base=branch)]
+    except (ghapi.GhError, ValueError):
         return []
 
 

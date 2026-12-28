@@ -9,6 +9,7 @@ import tempfile
 import time
 import unittest
 
+import ghstub
 from fixture import PLUGIN_ROOT, ScratchCase
 
 A, B, C = "a" * 40, "b" * 40, "c" * 40
@@ -32,7 +33,7 @@ class ChecksEvidenceCase(ScratchCase):
             f.write(f"---\nautoMerge:\n  maxMergeRisk: high\n  requiredChecks: {value}\n---\n")
 
     def stub_gh(self, head=A, view_code=0, checks=1, entries=None):
-        """A gh that answers `pr view` with head and `pr checks` with exit checks (HANG: sleeps),
+        """A gh that answers the REST PR read with head and `pr checks` with exit checks (HANG: sleeps),
         appending each call's subcommand to self.calls. With entries, `pr checks --json` prints them."""
         checks_body = "exec sleep 30" if checks == HANG else f"exit {checks}"
         if entries is not None:
@@ -43,7 +44,7 @@ class ChecksEvidenceCase(ScratchCase):
             f.write("#!/usr/bin/env bash\n"
                     f"printf '%s %s\\n' \"$1\" \"$2\" >> {shlex.quote(self.calls)}\n"
                     'case "$1 $2" in\n'
-                    f"  'pr view') printf '%s\\n' {shlex.quote(head)}; exit {view_code} ;;\n"
+                    f"  'api '*) printf '%s\\n' {shlex.quote(json.dumps(ghstub.rest_pr(sha=head)))}; exit {view_code} ;;\n"
                     f"  'pr checks') {checks_body} ;;\n"
                     "esac\n"
                     "exit 99\n")
@@ -118,7 +119,7 @@ class ChecksEvidenceDecisionTest(ChecksEvidenceCase):
                 done = self.evidence("12", recorded)
                 self.assertEqual(done.returncode, code, done.stdout + done.stderr)
                 self.assertEqual("pr checks" in self.gh_calls(), checked, self.gh_calls())
-                self.assertIn("pr view", self.gh_calls())
+                self.assertIn("api --hostname", self.gh_calls())
                 self.assertEqual(len(done.stdout.splitlines()), 1, done.stdout)
                 self.assertIn(head, done.stdout)
                 self.assert_pin("12", head, done.stdout, code == 0)
@@ -191,7 +192,7 @@ class ChecksEvidenceDecisionTest(ChecksEvidenceCase):
                 self.stub_gh(head=head, view_code=view_code, checks=0)
                 done = self.evidence("12", A)
                 self.assertNotEqual(done.returncode, 0, done.stdout)
-                self.assertEqual(self.gh_calls(), ["pr view"])
+                self.assertEqual(self.gh_calls(), ["api --hostname"])
 
 
 class RequiredChecksEvidenceTest(ChecksEvidenceCase):
@@ -260,10 +261,10 @@ print("ci")
 
 class RequiredChecksCallTest(ChecksEvidenceCase):
     def scripts_dir(self):
-        """A scripts dir holding both scripts, plugin.py, and a stub required-checks.py."""
+        """A scripts dir holding both scripts, ghapi.py, plugin.py, and a stub required-checks.py."""
         d = os.path.join(self.s.root, "scripts-copy")
         os.makedirs(d)
-        for name in ("checks-evidence.py", "ci-wait.py", "plugin.py"):
+        for name in ("checks-evidence.py", "ci-wait.py", "ghapi.py", "plugin.py"):
             shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), d)
         with open(os.path.join(d, "required-checks.py"), "w") as f:
             f.write(STUB_REQUIRED)
@@ -305,7 +306,7 @@ class StubbedCiWaitTest(ChecksEvidenceCase):
     def run_with_stub(self, body, bound="2"):
         """checks-evidence.py in a scripts dir whose ci-wait.py is a stub running `body`."""
         d = tempfile.mkdtemp(dir=self.s.root)
-        for name in ("checks-evidence.py", "required-checks.py", "plugin.py"):
+        for name in ("checks-evidence.py", "required-checks.py", "ghapi.py", "plugin.py"):
             shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), d)
         with open(os.path.join(d, "ci-wait.py"), "w") as f:
             f.write("import sys\n" + body)

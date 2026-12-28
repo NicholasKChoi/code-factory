@@ -518,6 +518,7 @@ class CallChainTest(AutomergeCase):
                     f"printf '%s\\x1f' \"$@\" >> {shlex.quote(self.calls)}; echo >> {shlex.quote(self.calls)}\n"
                     'case "$1 $2 $*" in\n'
                     f"  'pr checks'*) {checks} ;;\n"
+                    f"  'api '*) printf '%s\\n' {meta} ;;\n"
                     "  'pr ready'*|'pr merge'*) exit 0 ;;\n"
                     f"  *headRefOid*) echo {NEW} ;;\n"
                     "  *baseRefName*) echo main ;;\n"

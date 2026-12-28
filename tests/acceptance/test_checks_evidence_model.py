@@ -8,6 +8,7 @@ import json
 import os
 import unittest
 
+import ghstub
 from fixture import PLUGIN_ROOT
 from modelcheck import ModelCase
 
@@ -24,6 +25,9 @@ with open(os.path.join(d, "calls"), "a") as f:
 cfg = json.load(open(os.path.join(d, "gh.json")))
 if sys.argv[1:3] == ["pr", "view"]:
     print(cfg["view"])
+    sys.exit(cfg.get("view_code", 0))
+if sys.argv[1] == "api":
+    print(open(os.path.join(d, "rest.json")).read() if not cfg.get("view_code") else "")
     sys.exit(cfg.get("view_code", 0))
 if sys.argv[1:3] == ["pr", "checks"]:
     if "--watch" in sys.argv:
@@ -79,6 +83,8 @@ def scenario_methods():
             os.makedirs(self.stub_dir)
             with open(os.path.join(self.stub_dir, "gh.json"), "w") as f:
                 json.dump(cfg, f)
+            with open(os.path.join(self.stub_dir, "rest.json"), "w") as f:
+                json.dump(ghstub.rest_pr(sha=cfg["view"]), f)
             with open(os.path.join(self.s.root, "bin", "gh"), "w") as f:
                 f.write(GH_STUB)
             os.chmod(os.path.join(self.s.root, "bin", "gh"), 0o755)
