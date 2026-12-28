@@ -9,8 +9,9 @@ Contract:
   get(repo, path, deadline=None) -> the decoded JSON of GET repos/<owner>/<name>/<path>.
   view_pr(repo, number, deadline=None) -> dict      one PR, with mergeStateStatus.
   list_prs(repo, state, limit, base=None) -> [dict]   newest first, at most `limit` (at least 1), only
-      PRs into branch `base` when it is given; state is `open`, `closed`, or `all`. No mergeStateStatus: REST computes it only for a single PR. One call per 100,
-      each page asked for by number, ending at the first page that is not full.
+      PRs into branch `base` when it is given; state is `open`, `closed`, or `all`. No mergeStateStatus:
+      REST computes it only for a single PR. One call per 100, each page asked for by number, ending at
+      the first page that is not full.
   list_checks(repo, sha, deadline=None) -> [dict]   the check runs and commit statuses of the commit;
       sha is all 40 characters (GitHub finds no workflows for a shorter one).
   A deadline is a time.monotonic() value: no call runs past it, and one due after it is a GhError.
