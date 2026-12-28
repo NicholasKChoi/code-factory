@@ -64,6 +64,13 @@ reply(code, [rest(p, False) for p in prs[size * (page - 1):size * page]])
 '''
 
 
+def rest_pr(title="t", body="", sha="f" * 40, number=12):
+    """GitHub's whole REST answer for one open PR, for a stub that prints a fixed answer."""
+    return {"number": number, "state": "open", "draft": True, "merged": False, "merged_at": None,
+            "head": {"ref": "b", "sha": sha}, "base": {"ref": "main"}, "title": title, "body": body,
+            "labels": [], "mergeable_state": "clean"}
+
+
 def install(bin_dir):
     path = os.path.join(bin_dir, "gh")
     with open(path, "w") as f:

@@ -73,12 +73,10 @@ def required_names(pr, factory):
 def current_head(pr, repo):
     """The head gh reports; exits 1 with the `no current head` line when there is none."""
     try:
-        head = ghapi.get(repo, f"pulls/{pr}")["head"]["sha"]
+        head = ghapi.view_pr(repo, pr)["headRefOid"]
     except (ghapi.GhError, ValueError) as e:
         print(f"#{pr}: no current head ({e})")
         sys.exit(1)
-    except (KeyError, TypeError):
-        head = ""
     if not isinstance(head, str) or not HEAD.fullmatch(head):
         print(f"#{pr}: no current head (GitHub returned '{head}')")
         sys.exit(1)

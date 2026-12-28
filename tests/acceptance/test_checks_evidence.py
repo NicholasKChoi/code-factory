@@ -9,6 +9,7 @@ import tempfile
 import time
 import unittest
 
+import ghstub
 from fixture import PLUGIN_ROOT, ScratchCase
 
 A, B, C = "a" * 40, "b" * 40, "c" * 40
@@ -43,7 +44,7 @@ class ChecksEvidenceCase(ScratchCase):
             f.write("#!/usr/bin/env bash\n"
                     f"printf '%s %s\\n' \"$1\" \"$2\" >> {shlex.quote(self.calls)}\n"
                     'case "$1 $2" in\n'
-                    f"  'api '*) printf '%s\\n' {shlex.quote(json.dumps({'head': {'sha': head}}))}; exit {view_code} ;;\n"
+                    f"  'api '*) printf '%s\\n' {shlex.quote(json.dumps(ghstub.rest_pr(sha=head)))}; exit {view_code} ;;\n"
                     f"  'pr checks') {checks_body} ;;\n"
                     "esac\n"
                     "exit 99\n")
