@@ -80,7 +80,7 @@ refresh: brings a PR declined checks-failed up to date with the base, so CI runs
   - skip unless the PR's latest decline (as decline reads it) is checks-failed carrying a head;
   - read <project-dir>/checkpoint.json (missing: {}); not a JSON object, or an `openPRs` or
     `openPRs.<pr>` present and not an object, is `failed`. No gh call comes before this step;
-  - `gh pr view <pr> --json state,headRefOid,baseRefName`: a failed read or no head is `failed`;
+  - read the PR over REST (ghapi.py): a failed read or no head is `failed`;
     skip a PR not OPEN or whose base is not <base-branch>;
   - head not the same commit as the carried head: write it to `openPRs.<pr>.headSha` and print
     `recorded`, or skip when that field already is the same commit;
@@ -90,7 +90,7 @@ refresh: brings a PR declined checks-failed up to date with the base, so CI runs
     `behind_by` is `failed`; skip at `behind_by` 0;
   - one `gh api -X PUT repos/<owner>/<repo>/pulls/<pr>/update-branch -f expected_head_sha=<head>`,
     never repeated: non-zero is `failed` with gh's first stderr line. Then up to
-    CODE_FACTORY_REFRESH_READS (default 12) `gh pr view` head reads, each after
+    CODE_FACTORY_REFRESH_READS (default 12) reads of the PR's head, each after
     CODE_FACTORY_REFRESH_INTERVAL seconds (default 5); the first head not the same commit as <head>
     is written to `openPRs.<pr>.headSha` and printed as `pushed`; none within the bound is `failed`.
   The checkpoint write replaces the file atomically (temp file in <project-dir>, then rename), keeps

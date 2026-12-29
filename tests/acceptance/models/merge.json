@@ -92,7 +92,7 @@
     {"id": "decline-repeat", "from": "idle", "input": "decline-repeat", "to": "=", "exit": 0, "stdout": [], "stderr": []},
     {"id": "decline-faked-head", "from": "idle", "input": "decline-faked-head", "to": "=", "exit": 0, "stdout": ["^needs-you: #12 not auto-merged: risk$", "^issue: #12 decline detail dropped: it ended in a head SHA"], "stderr": []},
     {"id": "refresh-recorded", "from": "idle", "input": "refresh-recorded", "to": "head-recorded", "exit": 0, "stdout": ["^refresh: #12 recorded at dddddddddddddddddddddddddddddddddddddddd head cccccccccccccccccccccccccccccccccccccccc$"], "stderr": []},
-    {"id": "refresh-view-fails", "from": "idle", "input": "refresh-view-fails", "to": "refresh-read", "exit": 1, "stdout": ["^refresh: #12 failed at dddddddddddddddddddddddddddddddddddddddd: gh pr view: HTTP 404$"], "stderr": []},
+    {"id": "refresh-view-fails", "from": "idle", "input": "refresh-view-fails", "to": "refresh-read", "exit": 1, "stdout": ["^refresh: #12 failed at dddddddddddddddddddddddddddddddddddddddd: (gh pr view: HTTP 404|gh api pulls/12: exit 1)$"], "stderr": []},
     {"id": "refresh-skip", "from": "idle", "input": "refresh-skip", "to": "=", "exit": 0, "stdout": [], "stderr": ["^{script} refresh: #13 skipped: "]},
     {"id": "usage-none", "from": "idle", "input": "usage-none", "to": "=", "exit": 2, "stdout": [], "stderr": ["^usage: {script} qualify ", "^       {script} run ", "^       {script} decline ", "^       {script} open ", "^       {script} refresh "]},
     {"id": "usage-unknown", "from": "idle", "input": "usage-unknown", "to": "=", "exit": 2, "stdout": [], "stderr": ["^usage: {script} qualify ", "^       {script} run ", "^       {script} decline ", "^       {script} open ", "^       {script} refresh "]},

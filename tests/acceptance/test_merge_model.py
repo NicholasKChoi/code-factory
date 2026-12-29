@@ -54,7 +54,7 @@ FILES = {
 BODY = re.compile(r"a/projects/test/reports/pr-12-merge-body-[0-9]+\.md")
 
 PREPARE = ["pr", "view", "12", "--repo", REPO, "--json", "title,body"]  # what the shell version ran
-PREPARE_REST = ["api", "--hostname", "github.com", "repos/owner/repo/pulls/12"]
+PR_REST = ["api", "--hostname", "github.com", "repos/owner/repo/pulls/12"]
 BASE = ["pr", "view", "12", "--repo", REPO, "--json", "baseRefName", "-q", ".baseRefName"]
 READY = ["pr", "ready", "12", "--repo", REPO]
 MERGE = ["pr", "merge", "12", "--repo", REPO, "--squash", "--match-head-commit", PIN, "--admin",
@@ -80,7 +80,7 @@ class MergeModel(ModelCase):
     def write_stub(self):
         view = os.path.join(self.s.root, "gh-view.json")
         with open(view, "w") as f:
-            json.dump(ghstub.rest_pr(TITLE, pr_body()), f)
+            json.dump(ghstub.rest_pr(TITLE, pr_body(), sha="@head@"), f)
         calls, reports = shlex.quote(self.calls_log), shlex.quote(os.path.join(self.project("a"), "reports"))
         path = os.path.join(self.s.root, "bin", "gh")
         with open(path, "w") as f:
@@ -96,7 +96,7 @@ class MergeModel(ModelCase):
                     "    printf '{\"state\": \"OPEN\", \"headRefOid\": \"%s\", \"baseRefName\": \"main\"}\\n' \"$head\" ;;\n"
                     "  *headRefOid*) echo \"$head\" ;;\n"
                     "  *baseRefName*) [ \"${STUB_BASE:-main}\" != fail ] || exit 1; echo \"${STUB_BASE:-main}\" ;;\n"
-                    f"  *) [ -z \"$STUB_VIEW\" ] || exit 1; cat {shlex.quote(view)} ;;\n"
+                    f"  *) [ -z \"$STUB_VIEW\" ] || exit 1; sed \"s/@head@/$head/\" {shlex.quote(view)} ;;\n"
                     "esac\n")
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
 
@@ -116,7 +116,7 @@ class MergeModel(ModelCase):
             return []
         with open(self.calls_log) as f:
             calls = [line.rstrip("\x1f").split("\x1f") for line in f.read().splitlines()]
-        calls = [PREPARE if c == PREPARE_REST else c for c in calls]
+        calls = [(REFRESH if self.sub == "refresh" else PREPARE) if c == PR_REST else c for c in calls]
         prefix = os.path.join(self.s.root, "w") + os.sep
         return [["<body>" if a.startswith(prefix) and BODY.fullmatch(a[len(prefix):]) else a for a in c]
                 for c in calls]
@@ -170,6 +170,7 @@ class MergeModel(ModelCase):
     state_qualified = state_refresh_read = state_head_recorded = state_prepare_read
 
     def call(self, *argv, **stub):
+        self.sub = argv[0] if argv else None
         return list(argv), {"env": {"STUB_" + k.upper(): v for k, v in stub.items()}}
 
     def run_input(self, project="a", pin=PIN, method="squash", admin="true", **stub):
