@@ -510,19 +510,19 @@ class CallChainTest(AutomergeCase):
     """The open-PR pass order: checks-evidence.py, its exit and line as qualify's <checks>, then
     merge.py run at qualify's pin, against one gh stub."""
 
-    def chain_stub(self, checks="exit 0"):
+    def chain_stub(self, bucket="pass"):
+        checks = ghstub.checks_cases([{"name": "ci", "workflow": "", "bucket": bucket}])
         path = os.path.join(self.s.root, "bin", "gh")
         meta = shlex.quote(json.dumps(ghstub.rest_pr("feat: chain", pr_body(risk="**low** - prose"), sha=NEW)))
         with open(path, "w") as f:
             f.write("#!/usr/bin/env bash\n"
                     f"printf '%s\\x1f' \"$@\" >> {shlex.quote(self.calls)}; echo >> {shlex.quote(self.calls)}\n"
-                    'case "$1 $2 $*" in\n'
-                    f"  'pr checks'*) {checks} ;;\n"
+                    'case "$1 $2 $*" in\n' + checks +
                     f"  'api '*) printf '%s\\n' {meta} ;;\n"
                     "  'pr ready'*|'pr merge'*) exit 0 ;;\n"
                     f"  *headRefOid*) echo {NEW} ;;\n"
                     "  *baseRefName*) echo main ;;\n"
-                    f"  'pr view'*|'api '*) printf '%s\\n' {meta} ;;\n"
+                    f"  'pr view'*) printf '%s\\n' {meta} ;;\n"
                     "  *) exit 0 ;;\n"
                     "esac\n")
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
@@ -555,7 +555,7 @@ class CallChainTest(AutomergeCase):
         self.assertEqual(merge[0][merge[0].index("--match-head-commit") + 1], NEW)
 
     def test_checks_pending_at_the_bound_declines_with_no_merge_call(self):
-        self.chain_stub(checks="exec sleep 30")
+        self.chain_stub("pending")
         checks = self.evidence("1")
         self.assertTrue(checks.startswith("124:"), checks)
         done = self.qualify(caller="open-pr", checks=checks)

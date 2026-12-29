@@ -13,13 +13,14 @@ equals the recorded head; with it non-empty no logged GREEN counts, since one pr
 required-name check. Otherwise ci-wait.py runs with --factory and --bound.
 Prints one line on stdout: the outcome and the head it judged (ci-wait.py's output goes to stderr).
 Exit 0: qualified, by a logged GREEN at the current head or a ci-wait.py pass in this call.
-Exit 1: the PR read failed or returned no head (nothing else ran), or ci-wait.py exited 1.
+Exit 1: the PR read failed or returned no head (nothing else ran), or ci-wait.py exited 1 (a check
+  failed, there are no checks, or GitHub could not be read).
 Exit 2: usage error; no gh call.
 Exit 5: autoMerge.requiredChecks could not be read (required-checks.py's stderr says why); no gh
   call, and the line does not read as qualified.
 Exit 124: checks still pending at the bound, or a required check still absent or pending (the
   line names each).
-Any other non-zero: ci-wait.py's exit (a check failed, no checks, or gh errored).
+Any other non-zero: ci-wait.py's exit.
 """
 import glob
 import os

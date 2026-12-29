@@ -1,5 +1,6 @@
 import os
 import sys
+import time
 import unittest
 from unittest import mock
 
@@ -96,6 +97,82 @@ class GhapiTest(ScratchCase):
             with self.assertRaises(ValueError):
                 call()
         self.assertEqual(ghstub.calls(self.bin), [])
+
+
+class ListChecksTest(unittest.TestCase):
+    """The answers are GitHub's own shapes; `get` is replaced, so the paths and the paging are seen."""
+    SHA = "a" * 40
+
+    def checks(self, runs=(), statuses=(), workflows=()):
+        answers = {"check-runs": ("check_runs", list(runs)), "status": ("statuses", list(statuses)),
+                   "runs": ("workflow_runs", list(workflows))}
+        self.paths = []
+
+        def get(repo, path, deadline=None):
+            self.paths.append(path)
+            key, items = answers[path.split("?")[0].rsplit("/", 1)[1]]
+            page = int(path.rsplit("page=", 1)[1])
+            return {key: items[100 * (page - 1):100 * page]}
+
+        with mock.patch.object(ghapi, "get", get):
+            return [(c["name"], c["workflow"], c["bucket"]) for c in ghapi.list_checks(REPO, self.SHA)]
+
+    def run_of(self, name="ci", conclusion="success", started="2026-12-01T00:00:00Z", suite=1, app="github-actions",
+               status="completed", ident=1):
+        return {"id": ident, "name": name, "status": status, "conclusion": conclusion, "started_at": started,
+                "check_suite": {"id": suite}, "app": {"slug": app}}
+
+    def test_buckets(self):
+        ends = {"success": "pass", "failure": "fail", "timed_out": "fail", "action_required": "fail",
+                "cancelled": "cancel", "skipped": "skipping", "neutral": "skipping", "stale": "pending"}
+        self.assertEqual(self.checks([self.run_of(e, e, app="x") for e in ends]), [(e, "", b) for e, b in ends.items()])
+        for status in ("queued", "in_progress", "waiting", "requested", "pending"):
+            self.assertEqual(self.checks([self.run_of(status=status, conclusion=None, app="x")]), [("ci", "", "pending")])
+
+    def test_commit_statuses_count_as_checks(self):
+        states = {"success": "pass", "failure": "fail", "error": "fail", "pending": "pending"}
+        self.assertEqual(self.checks(statuses=[{"context": s, "state": s} for s in states]),
+                         [(s, "", b) for s, b in states.items()])
+
+    def test_only_the_newest_run_of_one_name_workflow_and_event_counts(self):
+        flows = [{"check_suite_id": s, "name": "CI", "event": e} for s, e in ((1, "push"), (2, "push"), (3, "pull_request"))]
+        old = self.run_of(conclusion="failure", suite=1)
+        new = self.run_of(started="2026-12-01T01:00:00Z", suite=2, ident=2)
+        queued = self.run_of(status="queued", conclusion=None, started=None, suite=2, ident=3)
+        other = self.run_of(conclusion="cancelled", suite=3, ident=4)
+        self.assertEqual(self.checks([new, old], workflows=flows), [("ci", "CI", "pass")])
+        self.assertEqual(self.checks([queued, new], workflows=flows), [("ci", "CI", "pending")])
+        self.assertEqual(sorted(self.checks([new, other], workflows=flows)), [("ci", "CI", "cancel"), ("ci", "CI", "pass")])
+
+    def test_every_page_is_read_and_workflows_only_for_github_actions(self):
+        runs = [self.run_of("r%d" % i, app="vercel") for i in range(100)] + [self.run_of("last", "failure", app="vercel")]
+        self.assertEqual(self.checks(runs)[-1], ("last", "", "fail"))
+        at = "commits/%s/" % self.SHA
+        self.assertEqual(self.paths, [at + "check-runs?per_page=100&page=1", at + "check-runs?per_page=100&page=2",
+                                      at + "status?per_page=100&page=1"])
+
+    def test_an_answer_in_another_form_is_an_error(self):
+        for name, runs in (("no name", [{"id": 1}]), ("not an object", ["ci"])):
+            with self.subTest(name), self.assertRaises(ghapi.GhError):
+                self.checks(runs)
+
+
+class DeadlineTest(ScratchCase):
+    def test_no_call_starts_after_the_deadline_and_none_runs_past_it(self):
+        bin_dir = os.path.join(self.s.root, "bin")
+        path = os.path.join(bin_dir, "gh")
+        with open(path, "w") as f:
+            f.write("#!/bin/sh\necho x >> \"$(dirname \"$0\")/calls\"\nexec sleep 30\n")
+        os.chmod(path, 0o755)
+        with mock.patch.dict(os.environ, {"PATH": bin_dir + os.pathsep + os.environ["PATH"]}):
+            with self.assertRaisesRegex(ghapi.GhError, "deadline passed"):
+                ghapi.get(REPO, "pulls/1", time.monotonic() - 1)
+            self.assertFalse(os.path.exists(os.path.join(bin_dir, "calls")))
+            start = time.monotonic()
+            with self.assertRaises(ghapi.GhError):
+                ghapi.get(REPO, "pulls/1", start + 1)
+            self.assertLess(time.monotonic() - start, 5)
+            self.assertTrue(os.path.exists(os.path.join(bin_dir, "calls")))
 
 
 if __name__ == "__main__":
