@@ -12,6 +12,7 @@ import types
 import unittest
 from unittest import mock
 
+import ghstub
 from fixture import PLUGIN_ROOT, ScratchCase
 
 SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "run-pass.py")
@@ -383,8 +384,9 @@ class PrescanTest(RunPassCase):
 
     def test_pr_reads(self):
         self.checkpoint({"openPRs": {"12": {"headSha": "abc"}}})
-        for gh, reason in [({"stdout": '{"isDraft":false,"state":"OPEN"}'}, "PR #12"),
-                           ({"stdout": '{"isDraft":true,"state":"MERGED"}'}, "PR #12"),
+        for gh, reason in [({"stdout": json.dumps(dict(ghstub.rest_pr(), draft=False))}, "PR #12"),
+                           ({"stdout": json.dumps(ghstub.rest_pr(state="CLOSED"))}, "PR #12"),
+                           ({"stdout": "not JSON"}, "read failed: gh api pulls/12 output is not JSON"),
                            ({"code": 1}, "read failed")]:
             with self.subTest(gh=gh):
                 self.s.stub_gh(**gh)
@@ -392,7 +394,7 @@ class PrescanTest(RunPassCase):
 
     def test_open_draft_pr_passes(self):
         self.checkpoint({"openPRs": {"12": {"headSha": "abc"}}})
-        self.s.stub_gh(stdout='{"isDraft":true,"state":"OPEN"}')
+        self.s.stub_gh(stdout=json.dumps(ghstub.rest_pr()))
         self.run_driver()
         self.assertIn("pick: run (driver)", self.err)
 
@@ -1253,14 +1255,11 @@ with open(os.path.join(d, "gh.log"), "a") as f:
     f.write(" ".join(a) + "\n")
 path = os.path.join(d, "gh.json")
 cfg = json.load(open(path)) if os.path.exists(path) else {}
-if a[:2] == ["pr", "view"]:
+if a[0] == "api" and "/pulls/" in a[-1]:
     if cfg.get("view_code"):
         sys.exit(cfg["view_code"])
-    st = {"isDraft": True, "state": "OPEN", "headRefOid": cfg.get("heads", {}).get(a[2], "")}
-    st.update(cfg.get("view", {}))
-    print(json.dumps(st))
-elif a[0] == "api" and "/pulls/" in a[-1]:
-    print(json.dumps(ghstub.rest_pr(sha=cfg.get("heads", {}).get(a[-1].rsplit("/", 1)[1], ""))))
+    pr = ghstub.rest_pr(sha=cfg.get("heads", {}).get(a[-1].rsplit("/", 1)[1], ""))
+    print(json.dumps({**pr, **cfg.get("view", {})}))
 elif a[0] == "api":
     if "/check-runs" in a[-1] and cfg.get("checks_sleep"):
         open(os.path.join(d, "gh-checks.pid"), "w").write(str(os.getpid()))
@@ -1629,10 +1628,10 @@ class BatchGateTest(FakePluginCase):
                 self.assertEqual("301" in self.open_prs(), recorded)
 
     def test_pr_view_mismatch(self):
-        for rid, view, code, why in (("ENG-1", {"isDraft": False}, 0, "PR is not a draft"),
-                                     ("ENG-2", {"state": "CLOSED"}, 0, "PR state CLOSED"),
-                                     ("ENG-3", {"headRefOid": "2" * 40}, 0, f"PR head {'2' * 40}"),
-                                     ("ENG-4", {}, 1, "gh pr view exit 1")):
+        for rid, view, code, why in (("ENG-1", {"draft": False}, 0, "PR is not a draft"),
+                                     ("ENG-2", {"state": "closed"}, 0, "PR state CLOSED"),
+                                     ("ENG-3", {"head": {"ref": "b", "sha": "2" * 40}}, 0, f"PR head {'2' * 40}"),
+                                     ("ENG-4", {}, 1, "gh api pulls/301: exit 1")):
             with self.case([rid], rid):
                 tip = self.make_tested(rid)
                 self.gh_cfg.update(view=view, view_code=code)

@@ -32,8 +32,8 @@ autoMerge.requiredChecks is read by ci-wait.py through required-checks.py, not h
 one pair of surrounding quotes is stripped. `models` is parsed by model.py (its header gives the
 forms); any other form: exit 10 `reason: config models`. A missing or malformed field the
 driver needs: exit 10 `reason: config <field>` (host and repo are needed only for a gh call;
-branchPrefix only to name a branch, and a missing one is an `error` handoff item for that row). Every
-gh call takes `--repo <host>/<repo>`.
+branchPrefix only to name a branch, and a missing one is an `error` handoff item for that row). PRs
+of <host>/<repo> are read over REST (ghapi.py).
 
 Prescan (after `checkout.py clean`, before any change; the first that holds is exit 10, `reason:
 <condition>`, nothing written): reports/driver-handoff.md exists; QUESTIONS.md has an `answered` item
@@ -83,7 +83,7 @@ stale-test/impl-defect -> driver-written Rework (gate suite, `passed tips: none;
 spec-gap -> needs_spec plus a `return`, environmental or another task -> `return`; BLOCKER -> `return`.
 Tech-lead on batch-risk's `tech-lead:` model (then REPO.md models), never rerun: an error, timeout,
 missing or unparsed report, or limit stop is one `error` item (`PR state unknown`), row stays tested.
-OPENED with one `pr: <id> <n> <sha> new` line: `gh pr view <n>` must show OPEN, draft, head <sha> =
+OPENED with one `pr: <id> <n> <sha> new` line: GitHub must show PR <n> OPEN, draft, head <sha> =
 branchTip; then (1) checkpoint.json openPRs.<n> = {"headSha": <sha>} (2-space JSON, atomic replace),
 (2) row in_review pr=<n> branchTip=<sha>, (3) `checkout.py task` must print <sha>. A failed check or
 step is an `error` item (plus `issue:` for a step) and stops the rest. Any other pr: line, or no line
@@ -144,6 +144,7 @@ verdict = sys.modules.get("verdict") or _load("verdict", "verdict.py")
 gate_skip = sys.modules.get("gate_skip") or _load("gate_skip", "gate-skip.py")
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import ghapi  # noqa: E402
 import model  # noqa: E402
 import plugin  # noqa: E402
 import runlog  # noqa: E402
@@ -440,13 +441,11 @@ class Pass:
                                     what="git rev-parse").stdout.strip(), "rev-parse")
         need(base != cp.get("lastBaseSha"), f"origin/{self.cfg['baseBranch']} moved since lastBaseSha")
         for n in sorted((cp.get("openPRs") or {}), key=str):
-            out = read(lambda: self.sh(["gh", "pr", "view", str(n), "--repo", self.gh_repo(), "--json",
-                                        "isDraft,state"], what="gh pr view").stdout, "gh")
             try:
-                st = json.loads(out)
-            except ValueError:
-                raise NeedsManager(f"read failed: gh pr view {n}: not JSON")
-            need(st.get("isDraft") is not True or st.get("state") != "OPEN", f"PR #{n} not an open draft")
+                st = ghapi.view_pr(self.gh_repo(), n)
+            except (ghapi.GhError, ValueError) as e:
+                raise NeedsManager(f"read failed: {e}")
+            need(st["isDraft"] is not True or st["state"] != "OPEN", f"PR #{n} not an open draft")
         rows = read(self.rows, "graph")
         for rid, r in rows.items():
             st = r["status"]
@@ -1016,7 +1015,7 @@ class Pass:
             self.add_handoff(rid, "auto-merge", why=f"#{n}")
 
     def record_pr(self, ln, r, n, sha):
-        """Verifies the opened PR with gh pr view, then records it: the openPRs entry, the row, and
+        """Verifies the opened PR on GitHub, then records it: the openPRs entry, the row, and
         the task checkout's origin tip. True when every step held."""
         rid = ln["id"]
 
@@ -1027,24 +1026,15 @@ class Pass:
             return False
 
         try:
-            repo = self.gh_repo()
-        except NeedsManager as e:
+            st = ghapi.view_pr(self.gh_repo(), n)
+        except (NeedsManager, ghapi.GhError, ValueError) as e:
             return fail(str(e))
-        p = self.sh(["gh", "pr", "view", n, "--repo", repo, "--json", "headRefOid,isDraft,state"], check=False)
-        if p.returncode != 0:
-            return fail(f"gh pr view exit {p.returncode}")
-        try:
-            st = json.loads(p.stdout)
-        except ValueError:
-            return fail("gh pr view printed no JSON")
-        if not isinstance(st, dict):
-            return fail("gh pr view printed no JSON object")
-        if st.get("state") != "OPEN":
-            return fail(f"PR state {st.get('state')}")
-        if st.get("isDraft") is not True:
+        if st["state"] != "OPEN":
+            return fail(f"PR state {st['state']}")
+        if st["isDraft"] is not True:
             return fail("PR is not a draft")
-        if st.get("headRefOid") != sha:
-            return fail(f"PR head {st.get('headRefOid')}")
+        if st["headRefOid"] != sha:
+            return fail(f"PR head {st['headRefOid']}")
         if sha != r["branchTip"]:
             return fail(f"pr: sha is not branchTip {r['branchTip']}")
         try:
