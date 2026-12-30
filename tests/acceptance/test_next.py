@@ -321,7 +321,7 @@ class NextTest(ScratchCase):
                    json.dumps({"standalone": {"at": int(time.time())}}))
         log = os.path.join(self.s.root, "gh-calls")
         gh = os.path.join(self.s.root, "bin", "gh")
-        self.write(gh, '#!/usr/bin/env bash\necho "$*" >> %s\necho 0\n' % shlex.quote(log))
+        self.write(gh, '#!/usr/bin/env bash\necho "$*" >> %s\necho "[]"\n' % shlex.quote(log))
         os.chmod(gh, 0o755)
         for value, calls in ((None, 1), ("1", 0)):
             with self.subTest(value=value):
@@ -333,7 +333,7 @@ class NextTest(ScratchCase):
                 if os.path.exists(log):
                     with open(log) as f:
                         made = f.read().splitlines()
-                self.assertEqual(len([c for c in made if c.startswith("issue list")]), calls, made)
+                self.assertEqual(len([c for c in made if "/issues?" in c]), calls, made)
 
     def pick_from_root(self, drop=()):
         """Runs next.py from a plugin root whose `discovery` exists only as discovery.py."""

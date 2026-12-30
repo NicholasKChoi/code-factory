@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 import time
@@ -49,6 +50,20 @@ class GhapiTest(ScratchCase):
                 else:
                     with self.assertRaisesRegex(ghapi.GhError, "gh api user output has no login"):
                         ghapi.login(REPO)
+
+    def test_open_issues_leave_out_pull_requests_and_read_every_page(self):
+        path = os.path.join(self.bin, "gh")
+        first = [{"number": n, **({"pull_request": {}} if n % 2 else {})} for n in range(200, 100, -1)]
+        for page, rows in ((1, first), (2, [{"number": 9}])):
+            with open(os.path.join(self.bin, "page%d" % page), "w") as f:
+                json.dump(rows, f)
+        with open(path, "w") as f:
+            f.write('#!/bin/sh\nfor a; do :; done\ncat "%s/page${a##*=}"\n' % self.bin)
+        self.assertEqual(ghapi.list_open_issues(REPO), [*range(200, 100, -2), 9])
+        with open(os.path.join(self.bin, "page1"), "w") as f:
+            f.write('[{"id": 1}]')
+        with self.assertRaisesRegex(ghapi.GhError, "is not an issue list"):
+            ghapi.list_open_issues(REPO)
 
     def test_state_is_the_same_in_a_view_and_a_list(self):
         ghstub.answer(self.bin, [pr(1), pr(2, "CLOSED"), pr(3, "MERGED")])

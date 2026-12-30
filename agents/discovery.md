@@ -74,7 +74,7 @@ with the file and the evidence; later runs only look at what is new.
 - **Issues**: the issues to consider are exactly the numbers
   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/discovery.py" uncovered "$FACTORY_DIR" <issue watermark>` prints:
   open issues above the watermark that no BACKLOG.md line, ticket, or board item names as `#<n>`.
-  Read each with `gh issue view <n> --json number,title,labels,body`. Do not drop one because an
+  Read each with `gh api repos/<repo>/issues/<n> --jq '{number, title, labels: [.labels[].name], body}'`. Do not drop one because an
   earlier discovery report named it, because it reads as an owner proposal, or because you judge a
   ticket covers it under other words: the script decides coverage. Each is an item, except one that
   is not work (a question, a duplicate of another open issue, or work a merged ticket already did;

@@ -17,6 +17,7 @@ import subprocess
 import time
 import unittest
 
+import ghstub
 from fixture import PLUGIN_ROOT, TIMEOUT
 from modelcheck import ModelCase
 
@@ -144,9 +145,9 @@ class DiscoveryModel(ModelCase):
         for scanner, value in zip(("docs", "standalone", "milestone"), (docs, standalone, milestone)):
             self.edit_repo_md(rf"(?m)^(  {scanner}:)\s*\S+", rf'\1 "{value}"')
 
-    def due(self, intervals=INTERVALS, gh=("", 1)):
+    def due(self, intervals=INTERVALS, gh=((), 1)):
         self.intervals(*intervals)
-        self.s.stub_gh(stdout=gh[0], code=gh[1])
+        ghstub.stub_issues(self.s, *gh[0], code=gh[1])
         return self.call("due")
 
     def push_commit(self):
@@ -161,10 +162,10 @@ class DiscoveryModel(ModelCase):
     def input_due_forms_a(self): return self.due(("90m", "1h", "0.01w"))
     def input_due_forms_b(self): return self.due(("0.05d", "3h", "0.02w"))
     def input_due_forms_c(self): return self.due(("150m", "0.1d", "1w"))
-    def input_due_newer_issue(self): return self.due(gh=("7", 0))
-    def input_due_older_issue(self): return self.due(gh=("3", 0))
-    def input_due_issue_at_mark(self): return self.due(gh=("5", 0))
-    def input_due_gh_fails_with_issue(self): return self.due(gh=("7", 1))
+    def input_due_newer_issue(self): return self.due(gh=((7,), 0))
+    def input_due_older_issue(self): return self.due(gh=((3,), 0))
+    def input_due_issue_at_mark(self): return self.due(gh=((5,), 0))
+    def input_due_gh_fails_with_issue(self): return self.due(gh=((7,), 1))
 
     def input_due_no_block(self):
         self.edit_repo_md(r"(?ms)^discovery:.*?(?=^prAuthor:)", "")
@@ -250,29 +251,29 @@ class DiscoveryModel(ModelCase):
             f.write(text)
 
     def uncovered(self, gh, *args, code=0):
-        self.s.stub_gh(stdout=gh, code=code)
+        ghstub.stub_issues(self.s, *gh, code=code)
         return self.call("uncovered", *args)
 
     def input_uncovered_lists(self):
         self.write("BACKLOG.md", "- fix (issue #3), abc#4, see #410\n")
         self.write("projects/test/tickets/T-1.md", "Source: GitHub issue #7\n")
         self.write("projects/test/QUESTIONS.md", "asks about #40\n")
-        return self.uncovered("12\n3\n7\n40\n41\n41\n5\n4")
+        return self.uncovered((12, 3, 7, 40, 41, 41, 5, 4))
 
-    def input_uncovered_above(self): return self.uncovered("2\n5\n9\n12", "5")
+    def input_uncovered_above(self): return self.uncovered((2, 5, 9, 12), "5")
 
     def input_uncovered_other_files(self):
         self.write("discovery/standalone-2026-01-01-1.md", "Issue #6 reported\n")
         self.write("projects/test/reports/run-1.md", "#6\n")
-        return self.uncovered("6")
+        return self.uncovered((6,))
 
     def input_uncovered_all_named(self):
         self.write("BACKLOG.md", "- #6 and #8\n")
-        return self.uncovered("6\n8")
+        return self.uncovered((6, 8))
 
-    def input_uncovered_gh_fails(self): return self.uncovered("6", code=1)
-    def input_uncovered_gh_garbage(self): return self.uncovered("six")
-    def input_uncovered_bad_above(self): return self.uncovered("6", "x")
+    def input_uncovered_gh_fails(self): return self.uncovered((6,), code=1)
+    def input_uncovered_gh_garbage(self): return self.uncovered(("six",))
+    def input_uncovered_bad_above(self): return self.uncovered((6,), "x")
 
     def input_usage_no_command(self): return [], {}
     def input_usage_no_state_dir(self): return ["due"], {}

@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import unittest
 
+import ghstub
 from fixture import PLUGIN_ROOT, ScratchCase
 
 SCANNERS = ("docs", "standalone", "milestone")
@@ -124,11 +125,11 @@ class DiscoveryTest(ScratchCase):
         self.only("standalone")
         self.assertEqual(self.record("standalone", "issue=5").returncode, 0)
         self.assertEqual(self.due(), (1, []))
-        self.s.stub_gh(stdout="7")
+        ghstub.stub_issues(self.s, 7)
         self.assertEqual(self.due(), (0, ["standalone"]))
 
     def test_only_standalone_is_due_early_for_a_newer_issue(self):
-        self.s.stub_gh(stdout="7")
+        ghstub.stub_issues(self.s, 7)
         pusher = os.path.join(self.s.root, "pusher")
         self.s.git("clone", "-q", self.s.origin, pusher, cwd=self.s.root)
         for scanner, early in (("milestone", False), ("docs", False), ("standalone", True)):
@@ -145,13 +146,14 @@ class DiscoveryTest(ScratchCase):
     def test_standalone_not_early_for_an_older_issue_or_failing_gh(self):
         self.only("standalone")
         self.assertEqual(self.record("standalone", "issue=5").returncode, 0)
-        self.s.stub_gh(stdout="7")
+        ghstub.stub_issues(self.s, 7)
         self.assertEqual(self.due(), (0, ["standalone"]))
-        for name, stub in (("older issue", {"stdout": "3"}),
-                           ("issue at the mark", {"stdout": "5"}),
-                           ("gh fails", {"stdout": "7", "code": 1})):
+        for name, stub in (("only a newer PR", {"numbers": [3], "prs": [9]}),
+                           ("older issue", {"numbers": [3]}),
+                           ("issue at the mark", {"numbers": [5]}),
+                           ("gh fails", {"numbers": [7], "code": 1})):
             with self.subTest(name):
-                self.s.stub_gh(**stub)
+                ghstub.stub_issues(self.s, *stub.pop("numbers"), **stub)
                 self.assertEqual(self.due(), (1, []))
 
     def uncovered(self, *args):
@@ -164,38 +166,53 @@ class DiscoveryTest(ScratchCase):
             f.write(text)
 
     def test_uncovered_lists_open_issues_no_state_file_names(self):
-        self.s.stub_gh(stdout="12\n3\n7\n40\n41\n5")
+        ghstub.stub_issues(self.s, 12, 3, 7, 40, 41, 5)
         self.write_state_file("BACKLOG.md", "# Backlog\n\n- (standalone chore) fix it (GitHub issue #3)\n")
         self.write_state_file("projects/p/tickets/P-001-x.md", "Source: GitHub issue #7\n")
         self.write_state_file("projects/p/QUESTIONS.md", "Q1 asks about #40.\n")
         done = self.uncovered()
         self.assertEqual((done.returncode, done.stdout.split()), (0, ["5", "12", "41"]))
 
+    def test_uncovered_leaves_out_pull_requests(self):
+        ghstub.stub_issues(self.s, 4, prs=(5, 6))
+        self.assertEqual(self.uncovered().stdout.split(), ["4"])
+
+    def test_uncovered_without_a_repo_in_repo_md_fails(self):
+        ghstub.stub_issues(self.s, 4)
+        path = os.path.join(self.s.factory, "REPO.md")
+        with open(path) as f:
+            text = f.read()
+        with open(path, "w") as f:
+            f.write(re.sub(r"(?m)^repo:.*$", 'repo: ""', text))
+        done = self.uncovered()
+        self.assertEqual((done.returncode, done.stdout), (1, ""))
+        self.assertIn("REPO.md has no host or repo", done.stderr)
+
     def test_uncovered_does_not_match_longer_numbers_or_ids(self):
-        self.s.stub_gh(stdout="4\n41\n9")
+        ghstub.stub_issues(self.s, 4, 41, 9)
         self.write_state_file("BACKLOG.md", "- see #410 and ENG#41, Q#9, issue4\n")
         done = self.uncovered()
         self.assertEqual(done.stdout.split(), ["4", "9", "41"])
 
     def test_uncovered_respects_the_above_argument(self):
-        self.s.stub_gh(stdout="2\n5\n9")
+        ghstub.stub_issues(self.s, 2, 5, 9)
         done = self.uncovered("5")
         self.assertEqual((done.returncode, done.stdout.split()), (0, ["9"]))
 
     def test_uncovered_ignores_reports_and_other_files(self):
-        self.s.stub_gh(stdout="6")
+        ghstub.stub_issues(self.s, 6)
         self.write_state_file("discovery/standalone-2026-01-01-1.md", "Issue #6 reported\n")
         self.write_state_file("projects/p/reports/run-1.md", "#6\n")
         self.assertEqual(self.uncovered().stdout.split(), ["6"])
 
     def test_uncovered_fails_when_gh_fails(self):
-        self.s.stub_gh(stdout="6", code=1)
+        ghstub.stub_issues(self.s, 6, code=1)
         done = self.uncovered()
         self.assertEqual((done.returncode, done.stdout), (1, ""))
         self.assertIn("gh failed", done.stderr)
 
     def test_uncovered_rejects_a_bad_above(self):
-        self.s.stub_gh(stdout="6")
+        ghstub.stub_issues(self.s, 6)
         self.assertNotEqual(self.uncovered("x").returncode, 0)
 
     def test_record_stamps_at_and_sha_and_merges_marks(self):
@@ -272,13 +289,13 @@ class DiscoveryTest(ScratchCase):
         return os.path.join(scripts, "discovery.py")
 
     def test_it_runs_without_the_exec_bit_from_a_plugin_dir_holding_code_repo_through_the_resolver(self):
-        script = self.plugin_dir("discovery.py", "plugin.py", "code-repo.py")
+        script = self.plugin_dir("discovery.py", "ghapi.py", "plugin.py", "code-repo.py")
         self.assertFalse(os.access(script, os.X_OK))
         done = self.s.run(script, "due", self.s.factory)
         self.assertEqual((done.returncode, done.stdout.split()), (0, list(SCANNERS)))
 
     def test_it_exits_2_naming_code_repo_when_the_plugin_dir_lacks_it(self):
-        script = self.plugin_dir("discovery.py", "plugin.py")
+        script = self.plugin_dir("discovery.py", "ghapi.py", "plugin.py")
         done = self.s.run(script, "due", self.s.factory)
         self.assertEqual((done.returncode, done.stdout), (2, ""))
         self.assertIn("code-repo", done.stderr)
