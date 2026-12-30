@@ -8,7 +8,7 @@ Usage: automerge.py qualify <host/owner/repo> <pr> <project-dir> <caller> <log> 
 qualify evaluates the classes in Decline line order and stops at the first unmet one, so a later
 class's reads and writes never run once an earlier one is unmet:
   risk           the bold word on the first non-empty line under the `## Merge risk` heading of
-                 `gh pr view <pr> --repo <repo> --json body`; unmet when above maxMergeRisk
+                 the PR's body, read over REST (ghapi.py); unmet when above maxMergeRisk
                  (low < medium < high). A failed read, no such section, or a word other than low,
                  medium, or high is unmet with detail `merge risk unreadable`. The ticket's risk tier
                  is never read.
@@ -44,7 +44,6 @@ unreadable TASK-GRAPH.md, ARCHIVE.md, or run log is exit 2 with a stderr message
 <decline line> is the last such line for the PR (logs in name order, lines in file order), from that
 `needs-you:` to the right-stripped end. It reads no gh and no checkpoint.json.
 """
-import json
 import os
 import re
 import subprocess
@@ -53,12 +52,12 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import declines  # noqa: E402
+import ghapi  # noqa: E402
 import mdtable  # noqa: E402
 import next as nx  # noqa: E402
 import plugin  # noqa: E402
 import state  # noqa: E402
 
-GH_TIMEOUT = 120
 LEVELS = ("low", "medium", "high")
 QUALIFIED = re.compile(r"qualified at (%s)(?![0-9a-f])" % declines.HEX.pattern)
 UNREADABLE = "merge risk unreadable"
@@ -122,12 +121,8 @@ def read_state(project):
 def merge_risk(repo, pr):
     """The bold word on the first non-empty line under `## Merge risk`, or None."""
     try:
-        done = subprocess.run(["gh", "pr", "view", pr, "--repo", repo, "--json", "body"],
-                              capture_output=True, text=True, timeout=GH_TIMEOUT)
-        body = json.loads(done.stdout)["body"] if done.returncode == 0 else None
-    except (OSError, subprocess.TimeoutExpired, ValueError, TypeError, KeyError):
-        return None
-    if not isinstance(body, str):
+        body = ghapi.view_pr(repo, pr)["body"]
+    except (ghapi.GhError, ValueError):
         return None
     lines = iter(body.splitlines())
     for line in lines:

@@ -18,7 +18,7 @@ Items. A file reports/pr-<n>-stale-body-<k>.md is an open item while it exists. 
   file. Closing a file deletes it and logs `resolved: PR #<n> <file> (<reason>)`.
 
 check: for each <pr> (default: every PR with a file or an open unsaved line), reads
-  `gh pr view <pr> --json state,headRefOid`.
+  its state and head over REST (ghapi.py).
   merged or closed: closes each file and an open unsaved line (`merged` or `closed`); no PATCH.
   open: of several files keeps the highest <k> and closes the rest (`superseded`). When the kept
     file's first line is `<!-- stale-body head: <SHA> -->` and SHA equals the head, PATCHes the
@@ -42,6 +42,9 @@ Exit 0: done, and for check no checked PR has an open item. 3: check left an ope
   error, with a stderr message and no gh call or change.
 """
 import glob, os, re, subprocess, sys, time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ghapi  # noqa: E402
 
 USAGE = [line.replace("Usage:", "usage:", 1) for line in __doc__.splitlines()
          if line.startswith(("Usage: ", "       stale-body.py "))]
@@ -195,13 +198,12 @@ if not prs:
     prs = sorted(found, key=int)
 host, slug = repo.split("/", 1)
 for pr in prs:
-    view = subprocess.run(["gh", "pr", "view", pr, "--repo", repo, "--json", "state,headRefOid",
-                           "-q", ".state + \" \" + .headRefOid"], capture_output=True, text=True)
-    if view.returncode != 0 or len(view.stdout.split()) != 2:
-        detail = (view.stderr.strip().splitlines() or ["no state"])[0]
-        emit("issue: PR #%s state read failed: %s" % (pr, detail))
+    try:
+        view = ghapi.view_pr(repo, pr)
+    except (ghapi.GhError, ValueError) as e:
+        emit("issue: PR #%s state read failed: %s" % (pr, e))
         continue
-    state, head = view.stdout.split()
+    state, head = view["state"], view["headRefOid"]
     if state in ("MERGED", "CLOSED"):
         reason = state.lower()
         for _, rel in files(pr):

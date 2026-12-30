@@ -1,7 +1,9 @@
+import json
 import os
 import shlex
 import stat
 
+import ghstub
 from fixture import ScratchCase
 
 REPO = "github.com/owner/repo"
@@ -27,9 +29,11 @@ class StaleBodyCase(ScratchCase):
     def gh_text(self, state="OPEN", head=HEAD, patch=0, view=0):
         return ("#!/usr/bin/env bash\n"
                 f"echo \"$*\" >> {shlex.quote(self.calls)}\n"
-                'case "$1 $2" in\n'
-                f"  'pr view') [ {view} = 0 ] || {{ echo 'no such PR' >&2; exit 1; }}; echo '{state} {head}' ;;\n"
-                f"  'api --hostname') exit {patch} ;;\n"
+                'case "$*" in\n'
+                f"  *PATCH*) exit {patch} ;;\n"
+                f"  pr\\ view*|*/pulls/*) [ {view} = 0 ] || {{ echo 'no such PR' >&2; exit 1; }} ;;&\n"
+                f"  pr\\ view*) echo '{state} {head}' ;;\n"
+                f"  */pulls/*) echo {shlex.quote(json.dumps(ghstub.rest_pr(sha=head, state=state)))} ;;\n"
                 "esac\n")
 
     def gh(self, **world):
@@ -93,7 +97,7 @@ class CheckTest(StaleBodyCase):
         rel = self.saved(57, 3, head=OLD)
         done = self.sb("check", "57")
         self.assertEqual(done.returncode, 3)
-        self.assertFalse(any(c.startswith("api") for c in self.gh_calls()))
+        self.assertFalse(any("PATCH" in c for c in self.gh_calls()))
         self.assertTrue(self.logged()[0].startswith(f"needs-you: PR #57 head moved after {rel} was written"))
 
     def test_older_files_are_superseded(self):
@@ -112,7 +116,7 @@ class CheckTest(StaleBodyCase):
         self.assertFalse(self.exists(rel))
         self.assertEqual(self.logged()[1:], [f"resolved: PR #57 {rel} (merged)",
                                              "resolved: PR #57 unsaved (merged)"])
-        self.assertFalse(any(c.startswith("api") for c in self.gh_calls()))
+        self.assertFalse(any("PATCH" in c for c in self.gh_calls()))
 
     def test_failed_read_changes_nothing(self):
         rel = self.saved(57, 3)
@@ -120,7 +124,7 @@ class CheckTest(StaleBodyCase):
         done = self.sb("check", "57")
         self.assertEqual(done.returncode, 3)
         self.assertTrue(self.exists(rel))
-        self.assertEqual(self.logged(), ["issue: PR #57 state read failed: no such PR"])
+        self.assertEqual(self.logged(), ["issue: PR #57 state read failed: gh api pulls/57: no such PR"])
 
 
 class LinesTest(StaleBodyCase):

@@ -3,10 +3,12 @@ import importlib.util
 import io
 import json
 import os
+import shlex
 import subprocess
 import unittest
 from unittest import mock
 
+import ghstub
 from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase
 
 SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "driver-handoff.py")
@@ -192,7 +194,7 @@ class NextTest(HandoffCase):
         with open(path, "w") as f:
             f.write(f'#!/usr/bin/env bash\necho "$*" >> {self.gh_log}\n')
             if code == 0:
-                f.write(f"echo {state}\n")
+                f.write(f"echo {shlex.quote(json.dumps(ghstub.rest_pr(state=state)))}\n")
             else:
                 f.write(f"echo gh broke >&2\nexit {code}\n")
         os.chmod(path, 0o755)
@@ -283,7 +285,7 @@ class NextTest(HandoffCase):
                         self.assertIsNone(self.remaining())
                     calls = self.gh_calls()
                     if status == "in_review" and recorded:
-                        self.assertEqual(calls, [f"pr view {n} --repo {self.REPO} --json state -q .state"])
+                        self.assertEqual(calls, [f"api --hostname github.com repos/{self.REPO.split('/', 1)[1]}/pulls/{n}"])
                     else:
                         self.assertEqual(calls, [], "gh called for a line already retired")
 

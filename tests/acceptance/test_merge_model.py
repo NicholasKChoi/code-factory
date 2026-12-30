@@ -116,7 +116,8 @@ class MergeModel(ModelCase):
             return []
         with open(self.calls_log) as f:
             calls = [line.rstrip("\x1f").split("\x1f") for line in f.read().splitlines()]
-        calls = [(REFRESH if self.sub == "refresh" else PREPARE) if c == PR_REST else c for c in calls]
+        shell = {"refresh": [REFRESH], "qualify": [RISK, STALE]}.get(self.sub, [PREPARE])
+        calls = [shell.pop(0) if c == PR_REST and shell else c for c in calls]
         prefix = os.path.join(self.s.root, "w") + os.sep
         return [["<body>" if a.startswith(prefix) and BODY.fullmatch(a[len(prefix):]) else a for a in c]
                 for c in calls]
