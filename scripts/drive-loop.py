@@ -816,6 +816,9 @@ class Loop:
         os.environ["CODE_FACTORY_LOCK_OWNER"] = self.owner
         rc, held = self.lock_cmd("acquire", self.project, "drive-loop", capture=True)
         if rc:
+            if rc != 3:
+                print("%s: cannot take the manager lock for %s" % (NAME, self.slug), file=sys.stderr, flush=True)
+                raise Stop(1)
             holder = held[len("HELD "):] if held.startswith("HELD ") else held
             if self.from_answer and held.startswith("HELD interactive "):
                 self.close_flock()
