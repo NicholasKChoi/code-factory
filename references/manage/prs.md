@@ -87,7 +87,7 @@ The `scripts/merge.py` and `scripts/automerge.py` headers are the contract. `<ca
 - the `stack` condition: every PR below it in the stack is merged.
 - the checks condition (`no-head`, `checks-pending`, `checks-failed`): with `requireChecks` true,
   `<checks>` is `<exit>:<line>` from the call that judged the PR's head: the wait `babysit.py` named (it
-  fills `<checks>` itself; a babysitter verdict is never evidence), or the call `open-pr.py` prints (Open-PR pass). A caller with none this pass makes that call
+  fills `<checks>` itself), or the call `open-pr.py` prints (Open-PR pass). A caller with none this pass makes that call
   first; never pass a made-up value. With `requireChecks` false, it is `none`.
 
 | exit | meaning | you |
@@ -214,7 +214,7 @@ you (a handoff item in a drive pass). No model runs while CI is in flight.
 |--------|-----|
 | `wait foreground <cmd>` | run it in the foreground with a Bash tool timeout of 360000 ms; in a drive pass do not end the turn while it runs |
 | `wait background <cmd>` | run it as a background command and take its exit when notified |
-| `launch babysitter <pr> <head> <tally> <report>` | first the `check babysit` context check (Files); then one `code-factory:babysitter` with `FACTORY_DIR`, `PROJECT_DIR`, the PR, the expected head, the tally, and the report path |
+| `launch babysitter <pr> <head> <tally> <report>` | first the `check babysit` context check (Files); then one `code-factory:babysitter` with `FACTORY_DIR`, `PROJECT_DIR`, the PR, the head, the tally, the `brief:` lines, and the report path |
 | `rebases fixed <branch> <old head>` | Rebases with those caller words; the wait restarts only through its `babysit` action |
 | `rework <task id> <report>` | Rework in place: append a `## Rework N` with the failing check from the report, set `in_review → rework`, relaunch the implementer; the fix reaches the PR only through a tech-lead update push, which starts babysitting again |
 | `qualify <cmd>` | Auto-merge: replace `<gate>` with your gate judgment and run it, then its exit table; on any exit but 0, run the `then:` line; on 0, Auto-merge's exit 0 bullet continues the walk |

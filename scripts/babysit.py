@@ -15,43 +15,56 @@ Usage (every subcommand takes the same four leading arguments):
           (`''` for none). A denied wait is not passed here: the manager ends the walk itself.
 
 Reads: <PROJECT_DIR>/TASK-GRAPH.md (the PR's row by its `pr` cell, `#` optional), checkpoint.json,
-the factory's REPO.md (<PROJECT_DIR>/../..: autoMerge.maxMergeRisk and requireChecks), and the env
+the factory's REPO.md (<PROJECT_DIR>/../..: autoMerge.maxMergeRisk, requireChecks, and, through
+required-checks.py, requiredChecks), and the env
 var CODE_FACTORY_DRIVE_PASS. Writes: checkpoint.json openPRs.<pr>.headSha (start's fill, FIXED) and
-openPRs.<pr>.rerunTally (PENDING, RERAN, FIXED with a `tally:` key), and the run log.
-GitHub is read over REST (ghapi.py): `start` reads the PR's head only when none is recorded; `up`
-lists the open PRs based on the PR's branch.
+openPRs.<pr>.rerunTally (RERAN, FIXED with a `tally:` key), and the run log.
+GitHub is read over REST (ghapi.py): `start` reads the PR's head only when none is recorded; the
+triage below reads the PR and its head's checks; `up` lists the open PRs based on the PR's branch.
 
 Subcommands:
   start     the CI wait for the PR's recorded head (filled from gh when absent).
   waited    the wait's exit: 0 logs `#<pr> babysit: GREEN at <head>` and is checks evidence;
             124 logs `#<pr> babysit: pending at bound` and ends the walk (no babysitter, no GREEN);
             5 is the config exit: an `issue:` and a needs-you line naming REPO.md, and the walk ends;
-            any other exit launches the babysitter.
+            any other exit is triaged (below).
   verdict   the babysitter's report (verdict.py babysitter):
-              GREEN       logs GREEN at the recorded head; never checks evidence itself, so with
-                          requireChecks true the next action is the foreground checks-evidence.py
-                          call (then: evidence)
-              PENDING, RERAN   store the tally, wait again
+              RERAN       store the tally, wait again
               FIXED       store head (and tally), log the new head; when an open PR is based on
                           the PR's branch, `action: rebases fixed` (its babysitting step restarts
                           the wait); otherwise wait again on the new head
               ESCALATE    scope scoped: `action: rework` (the walk ends); unscoped: a needs-you line
                           and the walk ends
-              STOPPED     logs the stop and moves up (no GREEN, no handoff, headSha unchanged)
-              unparsed    first time: an `issue:` and the babysitter again (then: verdict --retry);
+              unparsed    first time: an `issue:` and the triage again (a babysitter it launches has
+                          then: verdict --retry);
                           with --retry: an `issue:`, a needs-you line, and the walk ends
-  evidence  checks-evidence.py's exit after a babysitter GREEN: 5 as in waited; any other exit is
+  evidence  checks-evidence.py's exit after a triage GREEN: 5 as in waited; any other exit is
             passed to qualify as <exit>:<line>.
   up        the next PR up: the one open PR whose base is this PR's branch; none ends the walk.
-GREEN routing (waited 0, verdict GREEN, evidence): with maxMergeRisk empty or absent, up. Otherwise
+Triage of a wait that did not pass, by the first that holds:
+  the PR is not open, is no longer a draft, or is not at the recorded head: logs
+      `#<pr> babysit: STOPPED closed|ready|moved (<why>)` and moves up (no GREEN, headSha unchanged)
+  a check failed, or one autoMerge.requiredChecks names was cancelled or skipped (ci-wait.py's rule):
+      the babysitter, with a brief line per such check
+  a check is pending, or a required one is absent: wait again
+  no check at all: read again up to NO_CHECKS_READS times, NO_CHECKS_WAIT seconds apart, since GitHub
+      shows none right after a push; still none: a needs-you line, and the walk ends
+  otherwise: logs GREEN at the recorded head. This is never checks evidence itself, so with
+      requireChecks true the next action is the foreground checks-evidence.py call (then: evidence)
+  An unreadable requiredChecks goes as exit 5 of a wait.
+GREEN routing (waited 0, triage GREEN, evidence): with maxMergeRisk empty or absent, up. Otherwise
 `action: qualify` with <checks> `<exit>:<line>` of the call that judged the head when requireChecks
 is true, `none` when false.
 
 Stdout: zero or more `needs-you: <text>` lines (the manager files each as Needs you, or a handoff
-item in a drive pass), then exactly one action line, then a `then:` line unless the action is done:
+item in a drive pass), then exactly one action line, then the `brief:` lines of a babysitter launch,
+then a `then:` line unless the action is done:
   action: wait foreground <command>     run it in the foreground, Bash tool timeout 360000 ms
   action: wait background <command>     run it as a background command; take its exit when notified
   action: launch babysitter <pr> <head> <tally json> <report>
+      brief: branch: <the PR's branch>
+      brief: failed: <check> (<fail|cancel|skipping>) run <run id> job <job id>     a GitHub Actions check
+      brief: failed: <check> (<fail|cancel|skipping>) <url or none>                 any other
   action: rebases fixed <branch> <old head>
   action: rework <task id> <report>
   action: qualify <merge.py qualify command, with the literal <gate> for the manager's judgment>
@@ -64,7 +77,9 @@ open PR above; stderr says why and nothing is printed on stdout.
 """
 import json
 import os
+import re
 import shlex
+import subprocess
 import sys
 import time
 
@@ -85,6 +100,9 @@ USAGE = ("usage: babysit.py start|waited|verdict|evidence|up <PROJECT_DIR> <log>
 CI_BOUND = 3600
 CI_INTERVAL = 60
 CONFIG = 5
+NO_CHECKS_READS = 5
+NO_CHECKS_WAIT = 15
+JOB = re.compile(r"/actions/runs/([0-9]+)/job/([0-9]+)")
 
 
 class Fail(Exception):
@@ -112,8 +130,9 @@ class Ctx:
     def needs_you(self, text):
         self.out.append("needs-you: " + text)
 
-    def action(self, text, then=None):
+    def action(self, text, then=None, brief=()):
         self.out.append("action: " + text)
+        self.out.extend("brief: " + b for b in brief)
         if then:
             self.out.append("then: " + then)
         return self.out
@@ -192,11 +211,73 @@ def wait(ctx):
     return ctx.action("wait background " + cmd, ctx.call("waited", "<exit>", "<line>"))
 
 
-def launch(ctx, retry=False):
+def required_names(ctx):
+    """(autoMerge.requiredChecks, ""), or (None, why) when required-checks.py cannot read it."""
+    try:
+        done = subprocess.run(plugin.script_cmd("required-checks", ctx.factory), capture_output=True, text=True)
+    except OSError as e:
+        raise Fail("cannot run required-checks: %s" % e)
+    if done.returncode:
+        return None, one_line(done.stderr)
+    return done.stdout.splitlines(), ""
+
+
+def stopped(pr, expected):
+    """(word, why) when the PR is no longer the one this walk watches, else None."""
+    if pr["state"] != "OPEN":
+        return "closed", "PR is %s" % pr["state"]
+    if not pr["isDraft"]:
+        return "ready", "PR is no longer a draft"
+    if expected and not pr["headRefOid"].startswith(expected):
+        return "moved", "head is %s, expected %s" % (pr["headRefOid"], expected)
+    return None
+
+
+def triage(ctx, retry=False):
+    names, why = required_names(ctx)
+    if names is None:
+        return config_exit(ctx, why)
+    expected = recorded(ctx)
+    for left in reversed(range(NO_CHECKS_READS)):
+        try:
+            pr = ghapi.view_pr(ctx.repo, ctx.pr)
+            stop = stopped(pr, expected)
+            checks = [] if stop else ghapi.list_checks(ctx.repo, pr["headRefOid"])
+        except (ghapi.GhError, ValueError) as e:
+            raise Fail(str(e))
+        if stop:
+            ctx.logline("#%s babysit: STOPPED %s (%s)" % (ctx.pr, *stop))
+            return up(ctx)
+        if checks or names or not left:
+            break
+        time.sleep(NO_CHECKS_WAIT)
+    failed = [c for c in checks if c["bucket"] == "fail"
+              or c["bucket"] in ("cancel", "skipping") and {c["name"], c["workflow"]} & set(names)]
+    if failed:
+        return launch(ctx, pr["headRefName"], failed, retry)
+    if any(c["bucket"] == "pending" for c in checks) or set(names) - {n for c in checks for n in (c["name"], c["workflow"])}:
+        ctx.logline("#%s babysit: checks still pending" % ctx.pr)
+        return wait(ctx)
+    if not checks:
+        ctx.logline("#%s babysit: no checks at %s" % (ctx.pr, pr["headRefOid"]))
+        ctx.needs_you("#%s not babysat: GitHub shows no checks on its head" % ctx.pr)
+        return ctx.action("done")
+    ctx.logline("#%s babysit: GREEN at %s" % (ctx.pr, expected or pr["headRefOid"]))
+    return green(ctx, None)
+
+
+def failed_line(check):
+    job = JOB.search(check["url"])
+    where = "run %s job %s" % job.groups() if job else check["url"] or "none"
+    return "failed: %s (%s) %s" % (one_line(check["name"]), check["bucket"], one_line(where))
+
+
+def launch(ctx, branch, failed, retry):
     head = recorded(ctx) or "none"
     then = ctx.call("verdict", "<report>", *(["--retry"] if retry else []))
     return ctx.action("launch babysitter %s %s %s %s" % (
-        ctx.pr, head, json.dumps(tally(ctx), separators=(",", ":")), report_path(ctx)), then)
+        ctx.pr, head, json.dumps(tally(ctx), separators=(",", ":")), report_path(ctx)), then,
+        ["branch: " + branch, *map(failed_line, failed)])
 
 
 def config_exit(ctx, line):
@@ -250,7 +331,7 @@ def cmd_waited(ctx, code, line):
         return ctx.action("done")
     if code == CONFIG:
         return config_exit(ctx, one_line(line))
-    return launch(ctx)
+    return triage(ctx)
 
 
 def cmd_verdict(ctx, report, retry):
@@ -259,17 +340,14 @@ def cmd_verdict(ctx, report, retry):
     except vd.Unparsed as e:
         ctx.logline("issue: #%s babysitter report unparsed (%s): %s" % (ctx.pr, e, report))
         if not retry:
-            return launch(ctx, retry=True)
+            return triage(ctx, retry=True)
         ctx.needs_you("#%s babysitter report unparsed twice: %s" % (ctx.pr, report))
         return ctx.action("done")
     word, keys = v.word, v.keys
     if "tally" in keys:
         write_entry(ctx, rerunTally=json.loads(keys["tally"]))
-    if word == "GREEN":
-        ctx.logline("#%s babysit: GREEN at %s" % (ctx.pr, recorded(ctx)))
-        return green(ctx, None)
-    if word in ("PENDING", "RERAN"):
-        ctx.logline("#%s babysitter: %s" % (ctx.pr, word))
+    if word == "RERAN":
+        ctx.logline("#%s babysitter: RERAN" % ctx.pr)
         return wait(ctx)
     if word == "FIXED":
         old = recorded(ctx) or "none"
@@ -279,14 +357,11 @@ def cmd_verdict(ctx, report, retry):
         if above(ctx, branch):
             return ctx.action("rebases fixed %s %s" % (branch, old))
         return wait(ctx)
-    if word == "ESCALATE":
-        ctx.logline("#%s babysitter: ESCALATE %s (%s)" % (ctx.pr, keys["scope"], keys["reason"]))
-        if keys["scope"] == "scoped":
-            return ctx.action("rework %s %s" % (row_for(ctx)["id"], report))
-        ctx.needs_you("#%s CI: %s (%s)" % (ctx.pr, keys["reason"], report))
-        return ctx.action("done")
-    ctx.logline("#%s babysit: STOPPED %s (%s)" % (ctx.pr, keys["stop"], keys["reason"]))
-    return up(ctx)
+    ctx.logline("#%s babysitter: ESCALATE %s (%s)" % (ctx.pr, keys["scope"], keys["reason"]))
+    if keys["scope"] == "scoped":
+        return ctx.action("rework %s %s" % (row_for(ctx)["id"], report))
+    ctx.needs_you("#%s CI: %s (%s)" % (ctx.pr, keys["reason"], report))
+    return ctx.action("done")
 
 
 def cmd_evidence(ctx, code, line):

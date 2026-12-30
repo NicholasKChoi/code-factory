@@ -179,6 +179,12 @@ class ListChecksTest(unittest.TestCase):
         for status in ("queued", "in_progress", "waiting", "requested", "pending"):
             self.assertEqual(self.checks([self.run_of(status=status, conclusion=None, app="x")]), [("ci", "", "pending")])
 
+    def test_each_check_has_the_page_github_links_it_to(self):
+        runs = {"check_runs": [dict(self.run_of(app="x"), details_url="https://x/1"), self.run_of("bare", app="x")]}
+        statuses = {"statuses": [{"context": "s", "state": "success", "target_url": None}]}
+        with mock.patch.object(ghapi, "get", lambda repo, path, deadline=None: runs if "check-runs" in path else statuses):
+            self.assertEqual([c["url"] for c in ghapi.list_checks(REPO, self.SHA)], ["https://x/1", "", ""])
+
     def test_commit_statuses_count_as_checks(self):
         states = {"success": "pass", "failure": "fail", "error": "fail", "pending": "pending"}
         self.assertEqual(self.checks(statuses=[{"context": s, "state": s} for s in states]),
