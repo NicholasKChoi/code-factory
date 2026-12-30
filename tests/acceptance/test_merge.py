@@ -25,70 +25,152 @@ class MergeRunTest(MergeMessageCase):
         with open(os.path.join(self.s.factory, "REPO.md"), "w") as f:
             f.write("---\nhost: github.com\n%s\n---\n" % line)
 
-    def stub(self, ready=0, merge=0, head=PIN, title=TITLE, base="main"):
-        """A gh that logs each call's arguments (unit-separated) and answers by subcommand; base None
-        fails the PR base read."""
+    def stub(self, ready=0, merge=0, head=PIN, title=TITLE, base="main", draft=True, states=("clean",)):
+        """A gh that logs each call's arguments (unit-separated) and answers it. The PR reads give, in order:
+        merge-message prepare's title and body; the PR's base and draft flag (base None: the read fails);
+        then one merge state each (None: the read fails), the last one and `head` from there on. A merge
+        copies the commit message file it was given to `sent`."""
         super().stub_gh(title=title)
         path = os.path.join(self.s.root, "bin", "gh")
-        base_answer = "exit 1" if base is None else f"echo {base}"
+        self.sent = os.path.join(self.s.root, "sent.md")
+        reads = [None if base is None else dict(ghstub.rest_pr(), draft=draft, base={"ref": base})]
+        reads += [None if state is None else dict(ghstub.rest_pr(sha=head), draft=False, mergeable_state=state)
+                  for state in states]
+        for n, answer in enumerate(reads, 2):
+            with open(f"{self.view}.{n}", "w") as f:
+                f.write("" if answer is None else json.dumps(answer))
+        view, last = shlex.quote(self.view), len(reads) + 1
+        if os.path.exists(self.calls):
+            os.remove(self.calls)
         with open(path, "w") as f:
             f.write("#!/usr/bin/env bash\n"
                     f"printf '%s\\x1f' \"$@\" >> {shlex.quote(self.calls)}; echo >> {shlex.quote(self.calls)}\n"
-                    'case "$1 $2 $*" in\n'
-                    f"  'pr ready'*) [ {ready} = 0 ] || echo 'not allowed to ready' >&2; exit {ready} ;;\n"
-                    f"  'pr merge'*) [ {merge} = 0 ] || echo 'head commit mismatch' >&2; exit {merge} ;;\n"
-                    f"  *headRefOid*) echo {head} ;;\n"
-                    f"  *baseRefName*) {base_answer} ;;\n"
-                    f"  *) cat {shlex.quote(self.view)} ;;\n"
+                    'case "$*" in\n'
+                    f"  'pr ready'*|*ccr/ready_for_review) [ {ready} = 0 ] || echo 'not allowed to ready' >&2; exit {ready} ;;\n"
+                    '  *pulls/12/merge*) for a in "$@"; do case $a in commit_message=@*) '
+                    f'cp "${{a#commit_message=@}}" {shlex.quote(self.sent)};; esac; done\n'
+                    f"    [ {merge} = 0 ] || echo 'head commit mismatch' >&2; exit {merge} ;;\n"
+                    "  *repos/owner/repo/pulls/12)\n"
+                    f"    n=$(grep -c 'pulls/12.$' {shlex.quote(self.calls)})\n"
+                    f"    [ $n -gt 1 ] || {{ cat {view}; exit; }}\n"
+                    f"    [ $n -lt {last} ] || n={last}\n"
+                    f"    [ -s {view}.$n ] || {{ echo 'read boom' >&2; exit 1; }}\n"
+                    f"    cat {view}.$n ;;\n"
+                    "  *) echo 'unexpected gh call' >&2; exit 1 ;;\n"
                     "esac\n")
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
 
     def all_calls_args(self):
         return [line.rstrip("\x1f").split("\x1f") for line in self.gh_calls()]
 
-    def calls_args(self):
-        """Every call but the PR base read, which the base-branch tests check on their own."""
-        return [c for c in self.all_calls_args() if "baseRefName" not in c]
+    def steps(self):
+        """What each call did, in order: read, `gh pr ready`, cloud ready, or merge."""
+        names = {"repos/owner/repo/pulls/12": "read", "repos/owner/repo/pulls/12/merge": "merge",
+                 "repos/owner/repo/pulls/12/ccr/ready_for_review": "cloud ready"}
+        return [" ".join(["gh", *c[:2]]) if c[0] != "api" else next(names[a] for a in c if a in names)
+                for c in self.all_calls_args()]
 
-    def run_merge(self, method="squash", admin="false", *trailer, pin=PIN):
-        return self.s.run(self.script, "run", REPO, "12", self.s.project, method, pin, admin, *trailer)
+    def merge_call(self):
+        return [c for c in self.all_calls_args() if "repos/owner/repo/pulls/12/merge" in c][0]
+
+    def run_merge(self, method="squash", admin="false", *trailer, pin=PIN, env=None):
+        return self.s.run(self.script, "run", REPO, "12", self.s.project, method, pin, admin, *trailer, env=env)
 
     def test_merges_at_the_pin_with_subject_and_body_as_single_arguments(self):
         done = self.run_merge("squash", "true", TRAILER)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertEqual(done.stdout.splitlines(), [f"merged #12 at {PIN}"])
-        merge = [c for c in self.calls_args() if c[:2] == ["pr", "merge"]][0]
-        self.assertIn("--squash", merge)
-        self.assertEqual(merge[merge.index("--match-head-commit") + 1], PIN)
-        self.assertIn("--admin", merge)
-        self.assertEqual(merge[merge.index("--subject") + 1], TITLE)
-        body = merge[merge.index("--body-file") + 1]
-        self.assertFalse(os.path.exists(body), "clean removes the body file")
-        self.assertEqual([c[:2] for c in self.calls_args()][1:], [["pr", "ready"], ["pr", "merge"]])
+        merge = self.merge_call()
+        self.assertEqual(merge[:-1], [
+            "api", "--hostname", "github.com", "-X", "PUT", "repos/owner/repo/pulls/12/merge",
+            "-f", "merge_method=squash", "-f", "sha=" + PIN, "-f", "commit_title=" + TITLE, "-F"])
+        self.assertTrue(merge[-1].startswith("commit_message=@"), merge)
+        with open(self.sent) as f:
+            self.assertTrue(f.read().endswith("\n\n" + TRAILER + "\n"))
+        self.assertEqual(self.bodies(), [], "clean removes the body file")
+        self.assertEqual(self.steps(), ["read", "read", "gh pr ready", "merge"])
+
+    def test_the_environment_picks_the_one_way_to_mark_a_draft_ready(self):
+        # CLAUDE_CODE_REMOTE, draft, the ready call fails, the ready steps
+        rows = [("true", True, 0, ["cloud ready"]), ("true", True, 1, ["cloud ready"]),
+                ("", True, 0, ["gh pr ready"]), ("", True, 1, ["gh pr ready"]),
+                ("false", True, 0, ["gh pr ready"]), ("true", False, 0, []), ("", False, 0, [])]
+        for remote, draft, fails, steps in rows:
+            with self.subTest(remote=remote, draft=draft, fails=fails):
+                self.stub(ready=fails, draft=draft)
+                done = self.run_merge(env={"CLAUDE_CODE_REMOTE": remote})
+                self.assertEqual(done.returncode, 3 if fails else 0, done.stdout + done.stderr)
+                self.assertEqual(self.steps(), ["read", "read", *steps, *([] if fails else ["read", "merge"])])
+
+    def test_without_admin_a_state_that_breaks_the_base_branch_rules_stops_the_merge(self):
+        for state, why in (("blocked", "the base branch's rules prohibit the merge"),
+                           ("behind", "the head branch is not up to date with the base branch"),
+                           ("dirty", "the branch has merge conflicts")):
+            with self.subTest(state):
+                self.stub(states=(state,))
+                done = self.run_merge()
+                self.assertEqual((done.returncode, done.stdout.splitlines()),
+                                 (3, [f"declined #12 merge-failed: merge state {state.upper()}: {why}"]))
+                self.assertNotIn("merge", self.steps())
+                self.assertEqual(self.bodies(), [])
+                self.stub(states=(state,))
+                self.assertEqual(self.run_merge("squash", "true").returncode, 0, "admin passes the rules")
+        for state in ("clean", "unstable", "has_hooks"):
+            with self.subTest(state):
+                self.stub(states=(state,))
+                self.assertEqual(self.run_merge().returncode, 0)
+
+    def test_a_merge_state_read_that_fails_stops_the_merge(self):
+        self.stub(states=(None,))
+        done = self.run_merge()
+        self.assertEqual((done.returncode, done.stdout.splitlines()), (
+            3, ["declined #12 merge-failed: merge state read failed: gh api pulls/12: read boom"]))
+        self.assertNotIn("merge", self.steps())
+
+    def fast_copy(self):
+        """A copy of the scripts whose merge.py does not wait between merge state reads."""
+        scripts = os.path.join(self.s.root, "fast")
+        shutil.copytree(os.path.join(PLUGIN_ROOT, "scripts"), scripts, ignore=shutil.ignore_patterns("__pycache__"))
+        path = os.path.join(scripts, "merge.py")
+        with open(path) as f:
+            text = f.read()
+        self.assertIn("\nSTATE_WAIT = 2\n", text)
+        with open(path, "w") as f:
+            f.write(text.replace("\nSTATE_WAIT = 2\n", "\nSTATE_WAIT = 0\n"))
+        self.script = path
+
+    def test_a_merge_state_not_computed_yet_is_read_again_up_to_six_times(self):
+        self.fast_copy()
+        for states, code, reads in ((("unknown", "unknown", "clean"), 0, 3), (("unknown", "blocked"), 3, 2),
+                                    (("unknown",), 3, 6)):
+            with self.subTest(states):
+                self.stub(states=states)
+                done = self.run_merge()
+                self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+                self.assertEqual(self.steps(), ["read", "read", "gh pr ready", *["read"] * reads,
+                                                *(["merge"] if code == 0 else [])])
+        self.assertEqual(done.stdout.splitlines(),
+                         ["declined #12 merge-failed: merge state UNKNOWN: GitHub has not computed it"])
 
     def test_title_with_shell_metacharacters_reaches_gh_as_text(self):
         title = "fix: `rm -rf` $HOME \"quoted\" it's"
         self.stub(title=title)
         done = self.run_merge()
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        merge = [c for c in self.calls_args() if c[:2] == ["pr", "merge"]][0]
-        self.assertEqual(merge[merge.index("--subject") + 1], title)
+        self.assertIn("commit_title=" + title, self.merge_call())
 
     def test_rebase_passes_no_subject_or_body(self):
         done = self.run_merge("rebase")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        merge = [c for c in self.calls_args() if c[:2] == ["pr", "merge"]][0]
-        self.assertNotIn("--subject", merge)
-        self.assertNotIn("--body-file", merge)
-        self.assertNotIn("--admin", merge)
+        self.assertEqual(self.merge_call()[6:], ["-f", "merge_method=rebase", "-f", "sha=" + PIN])
 
     def test_ready_failure_runs_no_merge_and_cleans(self):
         self.stub(ready=1)
         done = self.run_merge()
         self.assertEqual(done.returncode, 3)
         self.assertEqual(done.stdout.splitlines(),
-                         ["declined #12 merge-failed: gh pr ready: not allowed to ready"])
-        self.assertNotIn(["pr", "merge"], [c[:2] for c in self.calls_args()])
+                         ["declined #12 merge-failed: mark ready: not allowed to ready"])
+        self.assertEqual(self.steps(), ["read", "read", "gh pr ready"])
         self.assertEqual(self.bodies(), [])
 
     def test_merge_failure_names_a_moved_head_and_cleans(self):
@@ -96,20 +178,20 @@ class MergeRunTest(MergeMessageCase):
         done = self.run_merge()
         self.assertEqual(done.returncode, 3)
         self.assertEqual(done.stdout.splitlines(),
-                         [f"declined #12 merge-failed: gh pr merge: head commit mismatch; "
+                         [f"declined #12 merge-failed: merge: head commit mismatch; "
                           f"head moved from {PIN} to {OTHER}"])
         self.assertEqual(self.bodies(), [])
-        self.assertEqual(sum(c[:2] == ["pr", "merge"] for c in self.calls_args()), 1, "no retry")
+        self.assertEqual(self.steps().count("merge"), 1, "no retry")
 
     def test_merge_failure_at_the_same_head_adds_no_head_note(self):
         self.stub(merge=1)
         done = self.run_merge()
-        self.assertEqual(done.stdout.strip(), "declined #12 merge-failed: gh pr merge: head commit mismatch")
+        self.assertEqual(done.stdout.strip(), "declined #12 merge-failed: merge: head commit mismatch")
 
     def test_merge_failure_at_a_head_the_short_pin_abbreviates_adds_no_head_note(self):
         self.stub(merge=1, head=PIN)
         done = self.run_merge(pin=PIN[:7])
-        self.assertEqual(done.stdout.splitlines(), ["declined #12 merge-failed: gh pr merge: head commit mismatch"])
+        self.assertEqual(done.stdout.splitlines(), ["declined #12 merge-failed: merge: head commit mismatch"])
 
     def test_silent_prepare_and_clean_failures_name_merge_message_py(self):
         scripts = os.path.join(self.s.root, "scripts")
@@ -121,7 +203,7 @@ class MergeRunTest(MergeMessageCase):
         rows = [
             ("5", "0", 0, 3, ["declined #12 merge-failed: merge-message.py prepare exited 5"]),
             ("0", "1", 0, 0, [f"merged #12 at {PIN}", clean_failed]),
-            ("0", "1", 1, 3, ["declined #12 merge-failed: gh pr ready: not allowed to ready", clean_failed]),
+            ("0", "1", 1, 3, ["declined #12 merge-failed: mark ready: not allowed to ready", clean_failed]),
         ]
         for prepare, clean, ready, code, lines in rows:
             with self.subTest(prepare=prepare, clean=clean, ready=ready):
@@ -136,7 +218,7 @@ class MergeRunTest(MergeMessageCase):
         done = self.run_merge()
         self.assertEqual(done.returncode, 3)
         self.assertRegex(done.stdout, r"^declined #12 merge-failed: #12: PR read failed")
-        self.assertEqual([c[-1] for c in self.calls_args()], ["repos/owner/repo/pulls/12"])
+        self.assertEqual(self.steps(), ["read"])
 
     def test_usage_errors_make_no_gh_call(self):
         for args in (("squash", "xyz", "false"), ("squash", PIN, "yes"), ("fast", PIN, "false")):
@@ -149,7 +231,7 @@ class MergeRunTest(MergeMessageCase):
         rows = [
             ("based on its parent's branch", "eng-1-parent", "baseBranch: main",
              "PR base eng-1-parent is not baseBranch main"),
-            ("base read fails", None, "baseBranch: main", "PR base read failed"),
+            ("base read fails", None, "baseBranch: main", "PR base read failed: gh api pulls/12: read boom"),
             ("no baseBranch line", "main", "repo: owner/repo", "no baseBranch in REPO.md"),
             ("empty baseBranch", "main", 'baseBranch: ""   # unset', "no baseBranch in REPO.md"),
             ("baseBranch indented", "main", "  baseBranch: main", "no baseBranch in REPO.md"),
@@ -157,8 +239,6 @@ class MergeRunTest(MergeMessageCase):
         ]
         for name, base, line, detail in rows:
             with self.subTest(name):
-                if os.path.exists(self.calls):
-                    os.remove(self.calls)
                 if line is None:
                     os.remove(os.path.join(self.s.factory, "REPO.md"))
                 else:
@@ -167,7 +247,7 @@ class MergeRunTest(MergeMessageCase):
                 done = self.run_merge()
                 self.assertEqual(done.returncode, 3, done.stdout + done.stderr)
                 self.assertEqual(done.stdout.splitlines(), [f"declined #12 merge-failed: {detail}"])
-                self.assertEqual([c[-1] for c in self.calls_args()], ["repos/owner/repo/pulls/12"], "no ready, no merge")
+                self.assertEqual(self.steps(), ["read", "read"], "no ready, no merge")
                 self.assertEqual(self.bodies(), [])
 
     def test_a_pr_based_on_a_quoted_base_branch_is_read_before_ready_and_merges(self):
@@ -176,9 +256,7 @@ class MergeRunTest(MergeMessageCase):
         done = self.run_merge()
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertEqual(done.stdout.splitlines(), [f"merged #12 at {PIN}"])
-        calls = self.all_calls_args()
-        read = calls.index(["pr", "view", "12", "--repo", REPO, "--json", "baseRefName", "-q", ".baseRefName"])
-        self.assertLess(read, calls.index(next(c for c in calls if c[:2] == ["pr", "ready"])))
+        self.assertEqual(self.steps(), ["read", "read", "gh pr ready", "read", "merge"])
 
 
 class MergeDeclineTest(MergeMessageCase):

@@ -64,6 +64,9 @@ RISK = ["pr", "view", "12", "--repo", REPO, "--json", "body"]
 STALE = ["pr", "view", "12", "--repo", REPO, "--json", "state,headRefOid", "-q", '.state + " " + .headRefOid']
 REFRESH = ["pr", "view", "12", "--repo", REPO, "--json", "state,headRefOid,baseRefName"]
 MERGED = [PREPARE, BASE, READY, MERGE]
+MERGE_REST = ["api", "--hostname", "github.com", "-X", "PUT", "repos/owner/repo/pulls/12/merge",
+              "-f", "merge_method=squash", "-f", "sha=" + PIN, "-f", "commit_title=" + TITLE,
+              "-F", "commit_message=@<body>"]
 
 
 class MergeModel(ModelCase):
@@ -89,14 +92,18 @@ class MergeModel(ModelCase):
                     'head=${STUB_HEAD:-' + PIN + '}\n'
                     'case "$1 $2 $*" in\n'
                     "  'pr ready'*) [ -z \"$STUB_READY\" ] || { echo 'not allowed to ready' >&2; exit 1; } ;;\n"
-                    f"  'pr merge'*) [ -z \"$STUB_LOCK\" ] || chmod 500 {reports}\n"
+                    f"  'pr merge'*|*pulls/12/merge*) [ -z \"$STUB_LOCK\" ] || chmod 500 {reports}\n"
                     "    [ -z \"$STUB_MERGE\" ] || { echo 'head commit mismatch' >&2; exit 1; } ;;\n"
                     "  *'state,headRefOid -q'*) echo \"OPEN $head\" ;;\n"
                     "  *state,headRefOid,baseRefName*) [ -z \"$STUB_VIEW\" ] || { echo 'HTTP 404' >&2; exit 1; }\n"
                     "    printf '{\"state\": \"OPEN\", \"headRefOid\": \"%s\", \"baseRefName\": \"main\"}\\n' \"$head\" ;;\n"
                     "  *headRefOid*) echo \"$head\" ;;\n"
                     "  *baseRefName*) [ \"${STUB_BASE:-main}\" != fail ] || exit 1; echo \"${STUB_BASE:-main}\" ;;\n"
-                    f"  *) [ -z \"$STUB_VIEW\" ] || exit 1; sed \"s/@head@/$head/\" {shlex.quote(view)} ;;\n"
+                    f"  *) [ -z \"$STUB_VIEW\" ] || exit 1; base=main\n"
+                    # From the second PR read on, the PR as merge.py run sees it.
+                    f"    if [ \"$(grep -c 'pulls/12.$' {calls})\" -gt 1 ]; then base=${{STUB_BASE:-main}}; fi\n"
+                    "    [ $base != fail ] || exit 1\n"
+                    f"    sed \"s/@head@/$head/; s/\\\"ref\\\": \\\"main\\\"/\\\"ref\\\": \\\"$base\\\"/\" {shlex.quote(view)} ;;\n"
                     "esac\n")
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
 
@@ -116,11 +123,11 @@ class MergeModel(ModelCase):
             return []
         with open(self.calls_log) as f:
             calls = [line.rstrip("\x1f").split("\x1f") for line in f.read().splitlines()]
-        shell = {"refresh": [REFRESH], "qualify": [RISK, STALE]}.get(self.sub, [PREPARE])
+        shell = {"refresh": [REFRESH], "qualify": [RISK, STALE]}.get(self.sub, [PREPARE, BASE, HEAD])
         calls = [shell.pop(0) if c == PR_REST and shell else c for c in calls]
-        prefix = os.path.join(self.s.root, "w") + os.sep
-        return [["<body>" if a.startswith(prefix) and BODY.fullmatch(a[len(prefix):]) else a for a in c]
-                for c in calls]
+        prefix = re.escape(os.path.join(self.s.root, "w") + os.sep)
+        calls = [[re.sub("^(commit_message=@)?" + prefix + BODY.pattern + "$", r"\1<body>", a) for a in c] for c in calls]
+        return [MERGE if c == MERGE_REST else c for c in calls]
 
     def tree(self):
         top = os.path.join(self.s.root, "w")

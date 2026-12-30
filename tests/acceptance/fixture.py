@@ -15,6 +15,7 @@ PLUGIN_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__
 TIMEOUT = 60
 WORKTREE_ROOT = "worktrees"
 REMOVED_VARS = (
+    "CLAUDE_CODE_REMOTE",
     "CODE_FACTORY_DIR",
     "CODE_FACTORY_LOCK_OWNER",
     "CODE_FACTORY_DRIVE_PASS",
