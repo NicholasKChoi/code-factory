@@ -5,9 +5,8 @@ Usage: ticket-deps.py [--repo-md <REPO.md>] <TASK-GRAPH.md> <ticket file>
 
 Takes the ticket's Scope paths (before `**Out of scope:**`). For every other graph row whose status is
 not integrated, superseded, or discarded, it takes that row's ticket-file Scope paths plus, when the row
-has a `pr`, the files of that PR from `gh pr view <pr> --repo <host>/<repo> --json files` (read-only;
-host and repo from REPO.md). A failed `gh` call prints `unavailable: PR <n> ...` and the row's Scope
-paths alone are used.
+has a `pr`, every file of that PR, read over REST (ghapi.py; host and repo from REPO.md). A failed read
+prints `unavailable: PR <n> ...` and the row's Scope paths alone are used.
 Paths listed in REPO.md `hubFiles` (empty when absent) are skipped on both sides: their conflicts are
 mechanical and left to the rebase agent.
 When a path remains shared and the ticket's Depends on does not already reach the row (directly or
@@ -18,14 +17,14 @@ REPO.md is --repo-md, else the one in the state dir above the ticket's projects/
 Exit 0 whether or not anything was added; exit 1 with a message for an unreadable graph or ticket.
 """
 import importlib.util
-import json
 import os
 import re
-import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GH_TIMEOUT = 60
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import ghapi  # noqa: E402
 
 
 def load_lint():
@@ -56,12 +55,8 @@ def pr_files(pr, slug):
     if not slug:
         return set(), "no host and repo in REPO.md"
     try:
-        done = subprocess.run(["gh", "pr", "view", pr, "--repo", slug, "--json", "files"],
-                              capture_output=True, text=True, timeout=GH_TIMEOUT)
-        if done.returncode != 0:
-            return set(), done.stderr.strip() or "gh exited %d" % done.returncode
-        return {f["path"] for f in json.loads(done.stdout)["files"]}, None
-    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError) as e:
+        return set(ghapi.list_files(slug, pr)), None
+    except (ghapi.GhError, ValueError) as e:
         return set(), str(e)
 
 

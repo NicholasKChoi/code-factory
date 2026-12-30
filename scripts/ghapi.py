@@ -12,6 +12,7 @@ Contract:
       PRs into branch `base` when it is given; state is `open`, `closed`, or `all`. No mergeStateStatus:
       REST computes it only for a single PR. One call per 100, each page asked for by number, ending at
       the first page that is not full.
+  list_files(repo, number) -> [str]   the path of every file the PR changes, a renamed one by its new path.
   list_checks(repo, sha, deadline=None) -> [dict]   the check runs and commit statuses of the commit;
       sha is all 40 characters (GitHub finds no workflows for a shorter one).
   A deadline is a time.monotonic() value: no call runs past it, and one due after it is a GhError.
@@ -120,18 +121,26 @@ def list_prs(repo, state, limit, base=None):
 
 
 def _pages(repo, path, key, deadline):
-    """Every object in the `key` list of a paged answer."""
+    """Every object in the `key` list of a paged answer, or in the answer itself when key is None."""
     out, page = [], 1
     while True:
         at = "%s%sper_page=%d&page=%d" % (path, "&" if "?" in path else "?", PAGE, page)
         got = get(repo, at, deadline)
-        items = got.get(key) if isinstance(got, dict) else None
+        items = got if key is None else got.get(key) if isinstance(got, dict) else None
         if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
-            raise GhError("gh api %s output has no %s list" % (at, key))
+            raise GhError("gh api %s output has no %s list" % (at, key or "object"))
         out.extend(items)
         if len(items) < PAGE:
             return out
         page += 1
+
+
+def list_files(repo, number):
+    path = "pulls/%s/files" % number
+    try:
+        return [f["filename"] for f in _pages(repo, path, None, None)]
+    except KeyError:
+        raise GhError("gh api %s output is not a file list" % path)
 
 
 def list_checks(repo, sha, deadline=None):

@@ -92,6 +92,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import batch  # noqa: E402
+import ghapi  # noqa: E402
 import link  # noqa: E402
 import next as nx  # noqa: E402
 import plugin  # noqa: E402
@@ -250,15 +251,10 @@ class R:
             raise Fail(str(e))
 
     def open_prs(self):
-        code, out, err = run("gh", "pr", "list", "--repo", self.d["repo"], "--state", "open", "--json",
-                             "number,headRefName,baseRefName", "--limit", "200")
         try:
-            prs = json.loads(out) if code == 0 else None
-            prs = {str(p["number"]): p for p in prs}
-        except (ValueError, KeyError, TypeError):
-            prs = None
-        if prs is None:
-            raise Fail("gh pr list failed: %s" % (err.strip() or out.strip()))
+            prs = {str(p["number"]): p for p in ghapi.list_prs(self.d["repo"], "open", 200)}
+        except (ghapi.GhError, ValueError) as e:
+            raise Fail(str(e))
         self.d["prs"] = {p["headRefName"]: n for n, p in prs.items()}
         return prs
 
