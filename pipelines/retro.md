@@ -40,7 +40,7 @@ such a PR whose latest Auto-merge decline can change on a retry (manage.md Mode:
      the exact edit, the evidence, and `retro <date>, <confidence>`, tagged `(docs)` when the edit is
      to a doc in the code repo (docs pipeline). Log `retro-backlog: <title>`.
    - **engine** layer, approved or auto-filed: file the report's issue draft:
-     `gh issue create -R <repo> --title "<title>" --body-file <draft>`, where `<repo>` is the
+     `gh api -X POST repos/<repo>/issues -f title="<title>" -F body=@<draft> --jq .html_url`, where `<repo>` is the
      `OWNER/REPO` of `git -C ${CLAUDE_PLUGIN_ROOT} remote get-url origin` and is
      `NicholasKChoi/code-factory` when the plugin has no git remote. Log
      `engine-issue: <URL> <title>`. Never edit plugin files from a project session, even when the fix

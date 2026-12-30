@@ -49,7 +49,8 @@ Start from `${CLAUDE_PLUGIN_ROOT}/templates/REPO.md`, keeping its `stateVersion`
 guesses. Delegate the exploration to an Explore agent and have it return only the values and the file
 each came from:
 
-- `host`, `repo`, `baseBranch`: `gh repo view --json nameWithOwner,defaultBranchRef,url`.
+- `host`, `repo`, `baseBranch`: the host in `git remote get-url origin`, then
+  `gh api --hostname <host> 'repos/{owner}/{repo}' --jq '{full_name, default_branch}'` (gh fills in the braces).
 - `commands.shellSetup`: what a fresh shell needs before the toolchain runs, from `.nvmrc`,
   `.node-version`, package.json `engines`, `.python-version`, or a checked-in venv, e.g.
   `source ~/.nvm/nvm.sh && nvm use 24`. Check that it works in a plain `bash -c`. Empty when the
@@ -106,7 +107,8 @@ each came from:
 - Areas: the pages, services, or packages a diff can touch, each with its path globs and its design
   doc if one exists.
 - Recurring review findings: correctness and lifecycle issues human reviewers or the PR bot raised on
-  recent merged PRs (`gh pr list --state merged --limit 20`, then their review comments). With no
+  recent PRs (`gh api --hostname <host> 'repos/<repo>/pulls/comments?sort=created&direction=desc&per_page=100'
+  --jq '.[] | {pull_request_url, author: .user.login, path, body}'`). With no
   review comments, use fix commits (`git log`) instead.
 
 ### Review versus acceptance
