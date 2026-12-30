@@ -16,7 +16,7 @@ import unittest
 
 from fixture import PLUGIN_ROOT
 from modelcheck import ModelCase
-from test_retro_gather import (BOARD_HEAD, FAKE_GH, GIT_SHIM, GRAPH_HEAD, T, answered, board_item, graph_text,
+from test_retro_gather import (BOARD_HEAD, BOOM, FAKE_GH, GIT_SHIM, GRAPH_HEAD, T, answered, board_item, graph_text,
                                milestones_text, section)
 
 LATE_ANSWER = '''import os, sys
@@ -225,7 +225,7 @@ class RetroGatherModel(ModelCase):
         write(os.path.join(self.d, "log-wait"), "")
         ticket = os.path.join(self.f, T)
         write(os.path.join(self.d, "gh-hook.sh"),
-              'if [ "$1 $2" = "pr list" ]; then\n'
+              'if [ -n "$LIST" ]; then\n'
               f'  printf "%s" {shlex.quote(section(9, "LATE-gh"))} >> {shlex.quote(ticket)}\n'
               f'  git -C {shlex.quote(self.f)} commit -qam late-gh\n'
               '  : > "$RG_TEST_DIR/committed"\nfi\n')
@@ -279,7 +279,8 @@ class RetroGatherModel(ModelCase):
         self.history()
         write(os.path.join(self.d, "gh-hook.sh"), 'echo "gh: boom" >&2\nexit 3\n')
         self.gather_ok(("THIRD",), (), failed=("pr-comments",))
-        self.checks.append(lambda: read(os.path.join(self.out, "pr-comments.jsonl")) == "failed: exit 3\ngh: boom\n")
+        self.checks.append(lambda: read(os.path.join(self.out, "pr-comments.jsonl")) in (
+            "failed: exit 3\ngh: boom\n", "failed: exit 1\n%s\n" % BOOM))
         return self.gather()
 
     def input_gather_failed_cost(self):

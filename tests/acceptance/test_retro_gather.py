@@ -9,6 +9,7 @@ import sys
 import time
 import unittest
 
+import ghstub
 from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase
 
 sys.path.insert(0, os.path.join(PLUGIN_ROOT, "bot"))
@@ -19,11 +20,14 @@ GRAPH_HEAD = ("| id | title | pr | ticket |\n"
 T = "projects/test/tickets/ENG-1-a.md"
 WINDOW_SOURCES = ("window-tickets", "tickets", "gate-reports", "evidence", "graph-history")
 
+BOOM = "gh api pulls?state=closed&per_page=100&page=1: gh: boom"
 FAKE_GH = r'''#!/usr/bin/env bash
 d=$RG_TEST_DIR
 printf '%s\x1f' "$@" >> "$d/gh-calls"; echo >> "$d/gh-calls"
+case "$*" in "pr list"*|*"/pulls?"*) LIST=1 ;; *) LIST= ;; esac
 if [ -f "$d/gh-hook.sh" ]; then . "$d/gh-hook.sh"; fi
 if [ "$1 $2" = "pr list" ]; then cat "$d/merged" 2>/dev/null; exit 0; fi
+if [ -n "$LIST" ]; then cat "$d/closed.json" 2>/dev/null || echo '[]'; exit 0; fi
 for a in "$@"; do case $a in repos/*) printf '{"endpoint": "%s"}\n' "$a" ;; esac; done
 '''
 
@@ -109,7 +113,7 @@ class RetroCase(ScratchCase):
         os.mkdir(self.d)
         self.plugin = os.path.join(self.s.root, "plugin", "scripts")
         os.makedirs(self.plugin)
-        for name in ("retro-gather.py", "pr-comments.py", "mdtable.py", "plugin.py"):
+        for name in ("retro-gather.py", "pr-comments.py", "mdtable.py", "plugin.py", "ghapi.py"):
             shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), self.plugin)
         self.write(os.path.join(self.plugin, "drive-cost.py"), FAKE_COST)
         self.write(os.path.join(self.s.root, "bin", "gh"), FAKE_GH, mode=0o755)
@@ -210,6 +214,11 @@ class RetroCase(ScratchCase):
             return []
         return [line[:-1].split("\x1f") for line in self.read(path).splitlines()]
 
+    def closed(self, *prs):
+        """The repo's closed PRs: (number, when it was merged or None)."""
+        self.write(os.path.join(self.d, "closed.json"), json.dumps(
+            [dict(ghstub.rest_pr(number=n, state="CLOSED"), merged_at=at) for n, at in prs]))
+
     def comment_fetches(self):
         return [a for call in self.gh_calls() for a in call
                 if a.startswith("repos/owner/name/pulls/") and a.endswith("/comments")]
@@ -266,7 +275,7 @@ class PinTest(RetroCase):
         pre = self.head()
         self.shim_git(log_wait=True)
         self.write(os.path.join(self.d, "gh-hook.sh"),
-                   'if [ "$1 $2" = "pr list" ]; then\n'
+                   'if [ -n "$LIST" ]; then\n'
                    f'  printf "%s" {shlex.quote(section(2, "LATE-gh"))} >> {shlex.quote(os.path.join(self.f, rel))}\n'
                    f'  git -C {shlex.quote(self.f)} commit -qam late-gh\n'
                    '  : > "$RG_TEST_DIR/committed"\nfi\n')
@@ -435,14 +444,11 @@ class PrCommentsTest(RetroCase):
     def test_union_of_graph_and_merged_prs_each_fetched_once(self):
         self.commit("graph", {"projects/test/TASK-GRAPH.md": "| ENG-1 | a | 11 | t |\n| ENG-2 | b | 12 | t |\n"
                                                             "| ENG-3 | c |  | t |\n"})
-        self.write(os.path.join(self.d, "merged"), "12\n20\n")
+        self.closed((12, "2026-11-02T00:00:00Z"), (20, "2026-11-05T10:00:00Z"), (21, "2026-11-01T23:59:59Z"),
+                    (22, None))
         p, bundle = self.ok_gather("--since-date", "2026-11-02")
         self.assertEqual(sorted(self.comment_fetches()),
                          [f"repos/owner/name/pulls/{n}/comments" for n in (11, 12, 20)])
-        listing = [c for c in self.gh_calls() if c[:2] == ["pr", "list"]]
-        self.assertEqual(len(listing), 1)
-        self.assertIn("merged:>=2026-11-02", listing[0])
-        self.assertIn("--repo", listing[0])
         self.assertIn('{"endpoint": "repos/owner/name/pulls/20/comments"}',
                       self.source(bundle, "pr-comments"))
 
@@ -452,16 +458,16 @@ class PrCommentsTest(RetroCase):
                    "import json, sys\nopen(%r, 'w').write(json.dumps(sys.argv[1:]))\n"
                    "print('{\"stub\": 1}')\n" % argv)
         self.commit("graph", {"projects/test/TASK-GRAPH.md": "| ENG-1 | a | 11 | t |\n"})
-        self.write(os.path.join(self.d, "merged"), "20\n")
+        self.closed((20, "2026-11-05T10:00:00Z"))
         p, bundle = self.ok_gather()
         self.assertEqual(json.loads(self.read(argv)), ["github.com/owner/name", "11", "20"])
         self.assertEqual(self.source(bundle, "pr-comments"), '{"stub": 1}\n')
 
     def test_no_since_date_lists_every_merged_pr(self):
-        p, bundle = self.ok_gather()
-        listing = [c for c in self.gh_calls() if c[:2] == ["pr", "list"]]
-        self.assertEqual(len(listing), 1)
-        self.assertFalse([a for a in listing[0] if a.startswith("merged:")])
+        self.closed((20, "2026-11-05T10:00:00Z"), (21, "2020-01-01T00:00:00Z"), (22, None))
+        self.ok_gather()
+        self.assertEqual(sorted(self.comment_fetches()),
+                         [f"repos/owner/name/pulls/{n}/comments" for n in (20, 21)])
 
 
 class ConcurrencyTest(RetroCase):
@@ -479,9 +485,9 @@ class FailureTest(RetroCase):
         self.write(os.path.join(self.d, "gh-hook.sh"), 'echo "gh: boom" >&2\nexit 3\n')
         p, bundle = self.ok_gather()
         m = self.manifest(bundle)
-        self.assertEqual(m["source pr-comments"], "failed pr-comments.jsonl exit=3 stderr=gh: boom")
-        self.assertIn("source pr-comments failed pr-comments.jsonl exit=3 stderr=gh: boom\n", p.stdout)
-        self.assertEqual(self.source(bundle, "pr-comments"), "failed: exit 3\ngh: boom\n")
+        self.assertEqual(m["source pr-comments"], "failed pr-comments.jsonl exit=1 stderr=" + BOOM)
+        self.assertIn("source pr-comments failed pr-comments.jsonl exit=1 stderr=%s\n" % BOOM, p.stdout)
+        self.assertEqual(self.source(bundle, "pr-comments"), "failed: exit 1\n%s\n" % BOOM)
         for name in ("window-tickets", "tickets", "gate-reports", "evidence", "graph-history",
                      "priors", "cost"):
             self.assertTrue(m["source " + name].startswith("ok "), name)

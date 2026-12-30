@@ -18,8 +18,8 @@ Usage: retro-gather.py gather <FACTORY_DIR> <PROJECT_DIR> <bundle dir> [--since-
   window. With no since-sha the git ranges cover the history up to the pin. A since-sha equal to the
   pin is an empty window.
   The cost source is the exception: drive-cost.py reads the working-tree drive logs and selects by
-  date (--since <since-date>), so the pin does not bound it. The PR list `gh` reports merged since
-  the since-date is a GitHub query and is not bounded by the pin either.
+  date (--since <since-date>), so the pin does not bound it. The list of PRs merged since the
+  since-date is a GitHub query and is not bounded by the pin either.
   Window tickets: every ticket the window touched, in any project: a row of projects/<slug>/
   TASK-GRAPH.md or ARCHIVE.md at the pin (rows found by an `id` and `status` header, the two files
   read as one set) that is absent or differs in any cell at the since-sha (every row with no
@@ -40,10 +40,10 @@ Usage: retro-gather.py gather <FACTORY_DIR> <PROJECT_DIR> <bundle dir> [--since-
                                       projects/<slug>/reports/<id>-*.md files at the pin, each after
                                       `=== <path>`
     pr-comments    pr-comments.jsonl  pr-comments.py output for the union of the PR numbers in every
-                                      projects/*/TASK-GRAPH.md `pr` column at the pin and the PRs gh
-                                      lists merged on or after the since-date (every merged PR, up to
-                                      1000, without one), each number fetched once; host and repo
-                                      come from REPO.md at the pin
+                                      projects/*/TASK-GRAPH.md `pr` column at the pin and the PRs
+                                      GitHub lists merged on or after the since-date (every merged PR
+                                      without one; at most the 1000 newest), each number
+                                      fetched once; host and repo come from REPO.md at the pin
     evidence       evidence.md        RCAs (projects/*/reports/*-rca.md) and Bug tickets (Type Bug)
                                       added in the window, each after `=== rca <path>` or
                                       `=== bug <path>`, then `=== issue <path>: <line>` for each
@@ -163,6 +163,7 @@ import datetime, json, os, re, signal, subprocess, sys
 
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SCRIPTS)
+import ghapi  # noqa: E402
 import mdtable  # noqa: E402
 import plugin  # noqa: E402
 
@@ -432,12 +433,13 @@ def collect_pr_comments(repo, ctx):
     host, slug = frontmatter_value(repo_md, "host"), frontmatter_value(repo_md, "repo")
     if not host or not slug:
         raise Failed(1, "REPO.md at the pin has no host or repo\n")
-    cmd = ["gh", "pr", "list", "--repo", "%s/%s" % (host, slug), "--state", "merged",
-           "--limit", "1000", "--json", "number", "--jq", ".[].number"]
-    if ctx["since_date"]:
-        cmd += ["--search", "merged:>=%s" % ctx["since_date"]]
-    merged = {int(n) for n in run(cmd).split()}
-    prs = sorted(graph_prs(repo) | merged)
+    try:
+        closed = ghapi.list_prs("%s/%s" % (host, slug), "closed", sys.maxsize)
+    except (ghapi.GhError, ValueError) as e:
+        raise Failed(1, "%s\n" % e)
+    since = ctx["since_date"] or ""
+    merged = [p["number"] for p in closed if p["mergedAt"] and p["mergedAt"][:10] >= since][:1000]
+    prs = sorted(graph_prs(repo).union(merged))
     if not prs:
         return ""
     return run(plugin.script_cmd("pr-comments", "%s/%s" % (host, slug), *map(str, prs)))

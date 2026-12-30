@@ -24,6 +24,7 @@ import shutil
 import subprocess
 import unittest
 
+import ghstub
 from fixture import PLUGIN_ROOT, TIMEOUT, WORKTREE_ROOT, Scratch
 from modelcheck import ModelCase
 
@@ -161,9 +162,8 @@ class RebaseModel(ModelCase):
         self.write(os.path.join(self.project("broken"), "TASK-GRAPH.md"), built["graph"] + "| broken |\n")
         self.write(self.path("bin", "gh"),
                    "#!/usr/bin/env bash\n"
-                   f"[ ! -f {shlex.quote(self.path('on-list.sh'))} ] || bash {shlex.quote(self.path('on-list.sh'))} >&2\n"
                    "[ -z \"${STUB_GH_FAIL-}\" ] || { echo 'gh: auth required' >&2; exit 4; }\n"
-                   f"cat {shlex.quote(self.path('prs.json'))}\n", 0o755)
+                   'case "$*" in\n' + ghstub.pr_arms(self.path("prs.json"), self.path("on-list.sh")) + "esac\n", 0o755)
 
     def state_scratch_left(self): self.fail("only ready is built")
     state_b_pushed = state_bc_pushed = state_bc_recorded = state_b_recorded = state_scratch_left
@@ -238,13 +238,7 @@ class RebaseModel(ModelCase):
     # Input plumbing: argv after the project dir, the gh stub's PR list, and the scenario's extras.
 
     def call(self, *argv, prs="bc", caller=None, project="test", env=None):
-        listed = []
-        for row in STACK_PRS[prs] if isinstance(prs, str) else prs:
-            pr = {"number": row[0], "headRefName": row[1], "baseRefName": row[2]}
-            if len(row) > 3:
-                pr["mergeStateStatus"] = row[3]
-            listed.append(pr)
-        self.write(self.path("prs.json"), json.dumps(listed))
+        ghstub.write_prs(self.path("prs.json"), STACK_PRS[prs] if isinstance(prs, str) else prs)
         head = [self.project(project)] + (["--caller", caller] if caller else [])
         return head + list(argv), {"env": env or {}}
 

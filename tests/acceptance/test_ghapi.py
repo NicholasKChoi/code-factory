@@ -35,8 +35,20 @@ class GhapiTest(ScratchCase):
         self.assertEqual(ghapi.view_pr(REPO, "7"), {
             "number": 7, "state": "OPEN", "isDraft": True, "mergedAt": None, "headRefName": "b7",
             "headRefOid": "a" * 40, "baseRefName": "main", "title": "T", "body": "",
-            "labels": [{"name": "x"}], "mergeStateStatus": "BEHIND"})
+            "labels": [{"name": "x"}], "author": {"login": ""}, "mergeStateStatus": "BEHIND"})
         self.assertEqual(ghstub.calls(self.bin), [["api", "--hostname", "github.com", "repos/owner/repo/pulls/7"]])
+
+    def test_login_is_the_signed_in_user_of_the_repos_host(self):
+        path = os.path.join(self.bin, "gh")
+        for body, want in (('{"login": "octocat"}', "octocat"), ("[]", None), ("{}", None), ('{"login": ""}', None)):
+            with self.subTest(body):
+                with open(path, "w") as f:
+                    f.write("#!/bin/sh\n[ \"$*\" = 'api --hostname github.com user' ] && echo '%s'\n" % body)
+                if want:
+                    self.assertEqual(ghapi.login(REPO), want)
+                else:
+                    with self.assertRaisesRegex(ghapi.GhError, "gh api user output has no login"):
+                        ghapi.login(REPO)
 
     def test_state_is_the_same_in_a_view_and_a_list(self):
         ghstub.answer(self.bin, [pr(1), pr(2, "CLOSED"), pr(3, "MERGED")])
