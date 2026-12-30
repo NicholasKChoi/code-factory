@@ -35,7 +35,7 @@ Rules:
   state takes a path relative to FACTORY_DIR, or an absolute one under it; a path that resolves
   outside FACTORY_DIR is exit 3. It is also exit 3 when pushState is not true, the file is not at
   origin/<stateBranch>, or it differs from the working copy, so an unpushed edit is never linked.
-  preview takes the PR head SHA from `gh pr view`, lists that SHA's deployments (first 100), orders
+  preview takes the PR head SHA over REST (ghapi.py), lists that SHA's deployments (first 100), orders
   them newest first by created_at, and takes each one's newest status by created_at. The first
   deployment whose newest status is `success` with a non-empty environment_url wins, whatever its
   environment. A failed gh call, or no such deployment, is exit 3.
@@ -52,6 +52,7 @@ from urllib.parse import quote
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import ghapi  # noqa: E402
 import plugin  # noqa: E402
 
 USAGE = (
@@ -260,8 +261,10 @@ def newest_first(items):
 
 def preview_url(factory, number):
     host, slug = repo_identity(factory)
-    head = gh_json("pr", "view", str(number), "--repo", f"{host}/{slug}", "--json", "headRefOid")
-    sha = head.get("headRefOid") if isinstance(head, dict) else None
+    try:
+        sha = ghapi.view_pr(f"{host}/{slug}", number)["headRefOid"]
+    except (ghapi.GhError, ValueError) as err:
+        raise no_url(str(err))
     if not isinstance(sha, str) or not SHA.match(sha):
         raise no_url("the PR head SHA is unreadable")
     deployments = gh_json("api", "--hostname", host, f"repos/{slug}/deployments?sha={sha}&per_page=100")

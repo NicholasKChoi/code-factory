@@ -7,6 +7,7 @@ import subprocess
 import sys
 import unittest
 
+import ghstub
 from fixture import PLUGIN_ROOT, TIMEOUT, WORKTREE_ROOT, ScratchCase
 
 REPO = "github.com/o/r"
@@ -29,7 +30,7 @@ import json, os, sys
 here = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(here, "gh-calls"), "a") as f:
     f.write(json.dumps(sys.argv[1:]) + "\\n")
-if sys.argv[1:3] == ["pr", "list"]:
+if "/pulls?" in sys.argv[-1]:
     with open(os.path.join(here, "gh-prs.json")) as f:
         sys.stdout.write(f.read())
     sys.exit(0)
@@ -68,7 +69,8 @@ class RebasesCase(ScratchCase):
 
     def prs(self, triples):
         with open(os.path.join(self.s.root, "bin", "gh-prs.json"), "w") as f:
-            json.dump([{"number": n, "headRefName": h, "baseRefName": b} for n, h, b in triples], f)
+            json.dump([dict(ghstub.rest_pr(number=n), head={"ref": h, "sha": OLD}, base={"ref": b})
+                       for n, h, b in triples], f)
 
     def record(self, prs):
         with open(self.checkpoint, "w") as f:
@@ -241,6 +243,12 @@ class StackTest(RebasesCase):
         self.assertIn("base=main", [c[-1] for c in self.gh_calls() if "repos/o/r/pulls/12" in c])
         done = self.then(out, self.report("verdict: DONE\n"))
         self.assertEqual(done, ["action: babysit 12"])
+
+    def test_a_failed_pr_list_is_exit_2_and_never_no_children(self):
+        with open(os.path.join(self.s.root, "bin", "gh-prs.json"), "w") as f:
+            f.write('{"message": "x"}')
+        self.assertEqual(self.start("direct", "eng-1", OLD, code=2), [])
+        self.assertEqual(self.rebase_calls(), [])
 
     def test_no_children_is_done(self):
         out = self.start("direct", "eng-3", OLD)

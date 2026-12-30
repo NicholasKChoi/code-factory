@@ -42,9 +42,10 @@ class TicketDepsTest(ScratchCase):
             f.write("#!/usr/bin/env python3\nimport json, sys\n"
                     f"open({self.gh_calls!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')\n"
                     f"prs = {({str(k): v for k, v in prs.items()})!r}\n"
-                    f"if sys.argv[3] in {[str(p) for p in self.gh_fail]!r}:\n"
+                    "pr = sys.argv[-1].partition('/pulls/')[2].partition('/files?')[0]\n"
+                    f"if pr in {[str(p) for p in self.gh_fail]!r}:\n"
                     "    sys.stderr.write('boom\\n'); sys.exit(1)\n"
-                    "print(json.dumps({'files': [{'path': p} for p in prs.get(sys.argv[3], [])]}))\n")
+                    "print(json.dumps([{'filename': p} for p in prs.get(pr, [])]))\n")
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
 
     def ticket(self, tid, scope, deps="none"):
@@ -86,7 +87,7 @@ class TicketDepsTest(ScratchCase):
         self.assertEqual(field, "ENG-1")
         self.assertEqual(out.splitlines(), ["ENG-9 depends on ENG-1: src/a.py (from PR 7)"])
         with open(self.gh_calls) as f:
-            self.assertIn("pr view 7 --repo github.com/owner/repo --json files", f.read())
+            self.assertIn("api --hostname github.com repos/owner/repo/pulls/7/files?", f.read())
 
     def test_hub_files_add_nothing_from_scope_or_pr_and_empty_hub_files_does(self):
         self.stub_gh({7: ["docs/hub.md"]})

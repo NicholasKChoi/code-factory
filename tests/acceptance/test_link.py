@@ -4,6 +4,7 @@ import re
 import subprocess
 import unittest
 
+import ghstub
 from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase
 
 LINK = os.path.join(PLUGIN_ROOT, "scripts", "link.py")
@@ -13,7 +14,7 @@ GH_SHIM = """#!/usr/bin/env bash
 DIR=%s
 echo "$*" >> "$DIR/gh.log"
 case "$*" in
-  *"pr view"*) f=$DIR/head.json ;;
+  *"/pulls/9") f=$DIR/head.json ;;
   *"/statuses"*) args="$*"; id=${args##*deployments/}; id=${id%%%%/*}; f=$DIR/st-$id.json ;;
   *"/deployments?"*) f=$DIR/dep.json ;;
   *) exit 1 ;;
@@ -277,7 +278,7 @@ class StateTest(LinkCase):
 class PreviewTest(LinkCase):
     def stage(self, deployments, head=HEAD_SHA):
         """deployments: (id, created_at, environment, [(state, created_at, environment_url), ...])."""
-        self.write("head.json", {"headRefOid": head})
+        self.write("head.json", ghstub.rest_pr(sha=head, number=9))
         self.write("dep.json", [{"id": i, "created_at": at, "environment": env}
                                 for i, at, env, _ in deployments])
         for i, _, _, statuses in deployments:
@@ -357,6 +358,12 @@ class PreviewTest(LinkCase):
             (2, "2026-01-02T00:00:00Z", "preview", [("success", "2026-01-02T00:01:00Z", "https://new.example/")]),
         ])
         os.remove(os.path.join(self.ghdir, "st-2.json"))
+        self.no_url("preview", "9")
+
+    def test_a_pr_that_cannot_be_read_exits_3(self):
+        self.stage([(1, "2026-01-01T00:00:00Z", "preview", [("success", "2026-01-01T00:01:00Z", "https://x.example/")])])
+        self.ok("preview", "9")
+        os.remove(os.path.join(self.ghdir, "head.json"))
         self.no_url("preview", "9")
 
 

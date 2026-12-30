@@ -99,6 +99,29 @@ class GhapiTest(ScratchCase):
         self.assertEqual(ghstub.calls(self.bin), [])
 
 
+class ListFilesTest(unittest.TestCase):
+    def files(self, answer):
+        self.paths = []
+
+        def get(repo, path, deadline=None):
+            self.paths.append(path)
+            page = int(path.rsplit("page=", 1)[1])
+            return answer[100 * (page - 1):100 * page] if isinstance(answer, list) else answer
+
+        with mock.patch.object(ghapi, "get", get):
+            return ghapi.list_files(REPO, 7)
+
+    def test_every_page_is_read_and_a_rename_counts_by_its_new_path(self):
+        names = ["f%d" % i for i in range(100)] + ["new"]
+        self.assertEqual(self.files([{"filename": n, "previous_filename": "old"} for n in names]), names)
+        self.assertEqual(self.paths, ["pulls/7/files?per_page=100&page=1", "pulls/7/files?per_page=100&page=2"])
+
+    def test_an_answer_in_another_form_is_an_error(self):
+        for answer in ({"message": "x"}, ["f"], [{"path": "f"}]):
+            with self.subTest(answer), self.assertRaises(ghapi.GhError):
+                self.files(answer)
+
+
 class ListChecksTest(unittest.TestCase):
     """The answers are GitHub's own shapes; `get` is replaced, so the paths and the paging are seen."""
     SHA = "a" * 40
