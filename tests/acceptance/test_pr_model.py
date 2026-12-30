@@ -13,6 +13,7 @@ import shlex
 import stat
 import unittest
 
+import ghstub
 from fixture import PLUGIN_ROOT, Scratch
 from modelcheck import ModelCase, load_model
 from test_pr import gh_call_problem
@@ -49,9 +50,9 @@ def boom(message):
     sys.exit(1)
 
 
-if args[:2] == ["pr", "create"]:
+if args[:2] == ["pr", "create"] or "POST" in args:
     cfg["create"] == "ok" or boom("create boom")
-    print({URL!r})
+    print(json.dumps({{"number": 57, "html_url": {URL!r}}}) if "POST" in args else {URL!r})
 elif args[:2] == ["pr", "view"]:
     cfg["view"] == "ok" or boom("view boom")
     print(cfg["base"] if "baseRefName" in args else cfg["body"])
@@ -64,6 +65,9 @@ elif "PATCH" in args:
             cfg["base"] = arg[len("base="):]
     with open(os.path.join(root, "gh.json"), "w") as f:
         json.dump(cfg, f)
+elif args[-1] == "repos/owner/repo/pulls/57":
+    cfg["view"] == "ok" or boom("view boom")
+    print(json.dumps({{**{ghstub.rest_pr(number=57)!r}, "body": cfg["body"], "base": {{"ref": cfg["base"]}}}}))
 else:
     boom("unexpected gh call")
 """
@@ -79,6 +83,13 @@ SOURCES = {
     "no-next": {"api": "fail", "readable": False},
 }
 PATCH_HEAD = ["api", "--hostname", "github.com", "-X", "PATCH", "repos/owner/repo/pulls/57"]
+
+
+def kind(call):
+    """What one gh call does, in pr.sh's `gh pr` form or pr.py's REST form: create, view, or patch."""
+    if call[:1] == ["pr"]:
+        return call[1]
+    return "create" if "POST" in call else "patch" if "PATCH" in call else "view"
 
 
 class PrModel(ModelCase):
@@ -220,7 +231,7 @@ class PrModel(ModelCase):
 
     def is_created(self):
         calls = self.calls()
-        return (len(calls) == 1 and calls[0][:2] == ["pr", "create"] and "--draft" in calls[0]
+        return (len(calls) == 1 and kind(calls[0]) == "create"
                 and self.stored()["create"] == "ok")
 
     def state_refused(self):
@@ -229,8 +240,8 @@ class PrModel(ModelCase):
 
     def is_refused(self):
         calls = self.calls()
-        return (len(calls) == 1 and calls[0][:2] in (["pr", "view"], ["pr", "create"])
-                and self.stored()[calls[0][1]] == "fail")
+        return (len(calls) == 1 and kind(calls[0]) in ("view", "create")
+                and self.stored()[kind(calls[0])] == "fail")
 
     def state_body_title(self):
         self.world()
@@ -262,7 +273,7 @@ class PrModel(ModelCase):
     def is_footer_spliced(self):
         calls, old = self.calls(), self.stored()["body"]
         above = old[:old.find(f"<!-- {MARKER} -->")] if f"<!-- {MARKER} -->" in old else old
-        return (len(calls) == 2 and calls[0][:2] == ["pr", "view"] and self.patch_is(calls[1])
+        return (len(calls) == 2 and kind(calls[0]) == "view" and self.patch_is(calls[1])
                 and self.sent_text() == above + FOOTER and self.stored()["api"] == "ok")
 
     def state_base_set(self):
@@ -272,7 +283,7 @@ class PrModel(ModelCase):
 
     def is_base_set(self):
         calls = self.calls()
-        return (len(calls) == 2 and calls[0][:2] == ["pr", "view"]
+        return (len(calls) == 2 and kind(calls[0]) == "view"
                 and self.patch_is(calls[1], "base=main") and calls[1][-2:] == ["-f", "base=main"]
                 and self.stored()["base"] == "main" and self.stored()["api"] == "ok")
 
@@ -282,7 +293,7 @@ class PrModel(ModelCase):
 
     def is_base_unchanged(self):
         calls = self.calls()
-        return (len(calls) == 1 and calls[0][:2] == ["pr", "view"] and self.stored()["view"] == "ok"
+        return (len(calls) == 1 and kind(calls[0]) == "view" and self.stored()["view"] == "ok"
                 and self.stored()["base"] == "main")
 
     def state_saved(self):

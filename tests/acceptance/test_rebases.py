@@ -34,9 +34,10 @@ if "/pulls?" in sys.argv[-1]:
     with open(os.path.join(here, "gh-prs.json")) as f:
         sys.stdout.write(f.read())
     sys.exit(0)
-if sys.argv[1:3] == ["api", "repos/o/r/pulls/12"] or sys.argv[1:2] == ["api"]:
-    sys.stdout.write(json.dumps({"base": {"ref": "main"}}))
-    sys.exit(0)
+if "PATCH" not in sys.argv and "/pulls/" in sys.argv[-1]:
+    with open(os.path.join(here, "gh-prs.json")) as f:
+        prs = {str(p["number"]): p for p in json.load(f)}
+    sys.stdout.write(json.dumps(prs[sys.argv[-1].rsplit("/", 1)[1]]))
 sys.exit(0)
 """
 
