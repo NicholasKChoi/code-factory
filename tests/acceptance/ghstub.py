@@ -99,6 +99,20 @@ def pr_arms(path, hook):
             f"  *) [ ! -f {hook} ] || bash {hook} >&2; cat {path} ;;\n")
 
 
+def stub_issues(scratch, *numbers, prs=(), code=0):
+    """Makes the scratch's gh list these open issues, and `prs` as GitHub lists open pull requests among them,
+    over REST and to `gh issue list` alike. A number that is not an int makes both answers unusable."""
+    rows = [{"number": n} for n in numbers] + [{"number": n, "pull_request": {}} for n in prs]
+    listed = json.dumps(rows) if all(isinstance(n, int) for n in numbers) else str(numbers[0])
+    path = os.path.join(scratch.root, "bin", "gh")
+    with open(path, "w") as f:
+        f.write('#!/usr/bin/env bash\ncase "$*" in\n'
+                "  *' repos/owner/name/issues?state=open&per_page=100&page=1') printf '%%s\\n' %s ;;\n"
+                "  'issue list '*) printf '%%s\\n' %s ;;\n  *) exit 1 ;;\nesac\nexit %d\n"
+                % (shlex.quote(listed), shlex.quote("\n".join(map(str, numbers))), code))
+    os.chmod(path, 0o755)
+
+
 def rest_checks(entries):
     """{part of the REST path: answer} for checks written as `gh pr checks --json name,workflow,bucket` gives
     them. Each is its own workflow run with its own event, so two of one name both count."""

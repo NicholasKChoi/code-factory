@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reads pull requests over GitHub's REST API, through `gh api`. A module, not a command. Stdlib only.
+"""Reads pull requests and issues over GitHub's REST API, through `gh api`. A module, not a command. Stdlib only.
 
 `gh pr` and `gh issue` use GraphQL, which a Claude Code cloud session refuses (HTTP 403); `gh api` REST
 calls work there and on the owner's machine. Callers keep the field names and values `gh pr --json` uses.
@@ -13,6 +13,7 @@ Contract:
       PRs into branch `base` when it is given; state is `open`, `closed`, or `all`. No mergeStateStatus:
       REST computes it only for a single PR. One call per 100, each page asked for by number, ending at
       the first page that is not full.
+  list_open_issues(repo, deadline=None) -> [int]   the number of every open issue, pull requests left out.
   list_files(repo, number) -> [str]   the path of every file the PR changes, a renamed one by its new path.
   list_checks(repo, sha, deadline=None) -> [dict]   the check runs and commit statuses of the commit;
       sha is all 40 characters (GitHub finds no workflows for a shorter one).
@@ -146,6 +147,15 @@ def _pages(repo, path, key, deadline):
         if len(items) < PAGE:
             return out
         page += 1
+
+
+def list_open_issues(repo, deadline=None):
+    path = "issues?state=open"
+    try:
+        # GitHub lists pull requests as issues too, marked by this key.
+        return [i["number"] for i in _pages(repo, path, None, deadline) if "pull_request" not in i]
+    except KeyError:
+        raise GhError("gh api %s output is not an issue list" % path)
 
 
 def list_files(repo, number):

@@ -15,6 +15,7 @@ Usage: discovery.py due <state dir>      prints each due scanner; exit 0 when an
                                          default 0), ascending, one per line, that no BACKLOG.md
                                          line, projects/*/tickets/*.md, or projects/*/QUESTIONS.md
                                          names as `#<n>`; exit 1 when gh fails
+Issues are read over REST (ghapi.py) from the repo REPO.md `host` and `repo` name.
 A scanner is due when its interval (e.g. 24h, 7d; "" or a missing block: off) has passed since its
 last run. `docs` is due only when the base branch moved since its last run too. `standalone` is
 also due before its interval when an open issue is numbered above its `issue` watermark.
@@ -29,6 +30,7 @@ import subprocess
 import sys
 import time
 
+import ghapi
 import plugin
 
 NAME = "discovery.py"
@@ -55,15 +57,28 @@ def seconds(v):
     return float(m.group(1)) * {"m": 60, "h": 3600, "d": 86400, "w": 604800}[m.group(2)] if m else None
 
 
-def new_issue(last, repo):
+def open_issues(d, seconds):
+    """The open issue numbers of REPO.md's repo; GhError when they are not read within `seconds`."""
+    found = {}
+    with open(os.path.join(d, "REPO.md"), errors="replace") as f:
+        for line in f:
+            m = re.match(r"(host|repo):[ \t]*[\"']?([^\"'\s#]+)", line)
+            if m:
+                found.setdefault(m.group(1), m.group(2))
+    if len(found) != 2:
+        raise ghapi.GhError("REPO.md has no host or repo")
+    try:
+        return ghapi.list_open_issues("%s/%s" % (found["host"], found["repo"]), time.monotonic() + seconds)
+    except ValueError as e:
+        raise ghapi.GhError(str(e))
+
+
+def new_issue(last, d):
     """True when an open issue is numbered above the `issue` watermark; False when gh fails."""
     try:
         mark = int(last.get("marks", {}).get("issue", 0))
-        out = subprocess.run(["gh", "issue", "list", "--state", "open", "--limit", "1",
-                              "--json", "number", "--jq", ".[0].number // 0"],
-                             cwd=repo, capture_output=True, text=True, timeout=30)
-        return out.returncode == 0 and int(out.stdout.strip() or 0) > mark
-    except (OSError, ValueError, subprocess.SubprocessError):
+        return max(open_issues(d, 30), default=0) > mark
+    except (OSError, ValueError, ghapi.GhError):
         return False
 
 
@@ -81,7 +96,7 @@ def run(cmd, d, sha, repo, args):
             if every is None:
                 continue
             last = state.get(scanner, {})
-            if now - last.get("at", 0) < every and not (scanner == "standalone" and new_issue(last, repo)):
+            if now - last.get("at", 0) < every and not (scanner == "standalone" and new_issue(last, d)):
                 continue
             if scanner == "docs" and last.get("sha") and last["sha"] == sha:
                 continue
@@ -118,30 +133,20 @@ def run(cmd, d, sha, repo, args):
             sys.exit(1)
         print(sha)
     elif cmd == "uncovered":
-        uncovered(d, repo, args)
+        uncovered(d, args)
     else:
         sys.exit("unknown command: " + cmd)
 
 
-def uncovered(d, repo, args):
+def uncovered(d, args):
     try:
         above = int(args[0]) if args else 0
     except ValueError:
         sys.exit("usage: %s uncovered <state dir> [<above>]" % NAME)
     try:
-        out = subprocess.run(["gh", "issue", "list", "--state", "open", "--limit", "1000",
-                              "--json", "number", "--jq", ".[].number"],
-                             cwd=repo, capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.SubprocessError) as e:
+        numbers = sorted(set(open_issues(d, 60)))
+    except (OSError, ghapi.GhError) as e:
         sys.stderr.write("%s uncovered: gh failed: %s\n" % (NAME, e))
-        sys.exit(1)
-    if out.returncode != 0:
-        sys.stderr.write("%s uncovered: gh failed: %s\n" % (NAME, out.stderr.strip()))
-        sys.exit(1)
-    try:
-        open_issues = sorted({int(n) for n in out.stdout.split()})
-    except ValueError:
-        sys.stderr.write("%s uncovered: unexpected gh output\n" % NAME)
         sys.exit(1)
     files = [os.path.join(d, "BACKLOG.md")]
     files += glob.glob(os.path.join(d, "projects", "*", "tickets", "*.md"))
@@ -152,7 +157,7 @@ def uncovered(d, repo, args):
             named.update(int(n) for n in re.findall(r"(?<![\w#])#(\d+)(?!\d)", open(f).read()))
         except (FileNotFoundError, IsADirectoryError):
             pass
-    for n in open_issues:
+    for n in numbers:
         if n > above and n not in named:
             print(n)
 

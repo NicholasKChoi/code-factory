@@ -1575,7 +1575,7 @@
    "exit": 1,
    "stdout": [],
    "stderr": [
-    "^{script} uncovered: unexpected gh output$"
+    "^{script} uncovered: (unexpected gh output$|gh failed: gh api \\S+ output is not JSON: )"
    ]
   },
   {
