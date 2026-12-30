@@ -34,6 +34,10 @@ def read(path):
         return f.read()
 
 
+def pr_json(body):
+    return json.dumps(ghstub.rest_pr(body=body, sha=HEAD))
+
+
 class AutomergeCase(ScratchCase):
     """PR #12 (row ENG-2, risk tier low) over ENG-1 (#11, integrated): a world where #12 qualifies."""
 
@@ -50,16 +54,15 @@ class AutomergeCase(ScratchCase):
 
     def stub(self):
         """A gh that logs each call's arguments (unit-separated) and answers by subcommand; no body
-        file fails the body read."""
+        file fails the PR read."""
         path = os.path.join(self.s.root, "bin", "gh")
         calls, body = shlex.quote(self.calls), shlex.quote(self.body)
         with open(path, "w") as f:
             f.write("#!/usr/bin/env bash\n"
                     f"printf '%s\\x1f' \"$@\" >> {calls}; echo >> {calls}\n"
                     'case "$*" in\n'
-                    f"  'pr view'*--json\\ body*) [ -f {body} ] && cat {body} ;;\n"
-                    f"  'pr view'*state,headRefOid*) echo OPEN {HEAD} ;;\n"
-                    "  api*) exit 0 ;;\n"
+                    "  *PATCH*) exit 0 ;;\n"
+                    f"  *repos/owner/repo/pulls/12) [ -f {body} ] && cat {body} ;;\n"
                     "  *) exit 1 ;;\n"
                     "esac\n")
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
@@ -79,7 +82,7 @@ class AutomergeCase(ScratchCase):
             if os.path.exists(self.body):
                 os.remove(self.body)
         else:
-            self.write(self.body, json.dumps({"body": pr_body(risk=risk)}))
+            self.write(self.body, pr_json(pr_body(risk=risk)))
         if os.path.exists(self.calls):
             os.remove(self.calls)
 
@@ -170,17 +173,17 @@ class QualifyClassTest(AutomergeCase):
 
     def test_risk_above_the_maximum_reads_only_the_merge_risk_line(self):
         self.world(maximum="medium")
-        self.write(self.body, json.dumps({"body": "## Summary\n**low** blast radius\n\n## Merge risk\n\n"
-                                                  "**high** - x\n\n## Review focus\n**low**\n"}))
+        self.write(self.body, pr_json("## Summary\n**low** blast radius\n\n## Merge risk\n\n"
+                                      "**high** - x\n\n## Review focus\n**low**\n"))
         done = self.qualify()
         self.assertEqual(self.declined(done), "risk")
         self.assertEqual(done.stdout, self.decline("risk", "merge risk high is above maxMergeRisk medium"))
 
     def test_unreadable_merge_risk_is_risk_with_a_fixed_detail(self):
         bodies = [
-            ("no Merge risk section", json.dumps({"body": "## Summary\n**low** - x\n"})),
-            ("word not low, medium, or high", json.dumps({"body": pr_body(risk="**severe** - x")})),
-            ("no bold word", json.dumps({"body": pr_body(risk="low - x")})),
+            ("no Merge risk section", pr_json("## Summary\n**low** - x\n")),
+            ("word not low, medium, or high", pr_json(pr_body(risk="**severe** - x"))),
+            ("no bold word", pr_json(pr_body(risk="low - x"))),
             ("not JSON", "low"),
             (None, None),
         ]
@@ -241,8 +244,8 @@ class QualifyStaleBodyTest(AutomergeCase):
                 self.world(**world)
                 self.stale_file()
                 self.qualify(**args)
-                state_reads = [c for c in self.gh_calls() if "state,headRefOid" in c]
-                self.assertEqual(bool(state_reads), runs)
+                # The risk class reads the PR once; stale-body.py reads it again.
+                self.assertEqual(len(self.gh_calls()), 2 if runs else 1)
                 logged = read(self.log) if os.path.exists(self.log) else ""
                 self.assertEqual("needs-you: PR #12 head moved" in logged, runs, logged)
 
@@ -522,7 +525,6 @@ class CallChainTest(AutomergeCase):
                     "  'pr ready'*|'pr merge'*) exit 0 ;;\n"
                     f"  *headRefOid*) echo {NEW} ;;\n"
                     "  *baseRefName*) echo main ;;\n"
-                    f"  'pr view'*) printf '%s\\n' {meta} ;;\n"
                     "  *) exit 0 ;;\n"
                     "esac\n")
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)

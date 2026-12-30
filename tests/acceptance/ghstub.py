@@ -66,9 +66,10 @@ reply(code, [rest(p, False) for p in prs[size * (page - 1):size * page]])
 '''
 
 
-def rest_pr(title="t", body="", sha="f" * 40, number=12):
-    """GitHub's whole REST answer for one open PR, for a stub that prints a fixed answer."""
-    return {"number": number, "state": "open", "draft": True, "merged": False, "merged_at": None,
+def rest_pr(title="t", body="", sha="f" * 40, number=12, state="OPEN"):
+    """GitHub's whole REST answer for one PR, for a stub that prints a fixed answer."""
+    return {"number": number, "state": "open" if state == "OPEN" else "closed", "draft": True,
+            "merged": state == "MERGED", "merged_at": None,
             "head": {"ref": "b", "sha": sha}, "base": {"ref": "main"}, "title": title, "body": body,
             "labels": [], "mergeable_state": "clean"}
 

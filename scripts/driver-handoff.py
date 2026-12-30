@@ -43,9 +43,8 @@ log; each line this script appends to it is `HH:MM ` prefixed. Per line it does 
                         action: auto-merge <key> <id> <n>             auto-merge line, PR #<n> live
                       the manager removes these lines with `done` when their routing is far enough
   kept                a line whose decision fails (no graph row, an unreadable TASK-GRAPH.md or
-                      checkpoint.json, or a failed `gh pr view <n> --repo <host/owner/repo> --json
-                      state`) logs an `issue:` and prints a needs-you line; the line stays for the
-                      next pass
+                      checkpoint.json, or a failed read of PR <n>, over REST with ghapi.py) logs an
+                      `issue:` and prints a needs-you line; the line stays for the next pass
   A live PR: the row's status in TASK-GRAPH.md (`graph.py get <id>` beside this script) is in_review,
   checkpoint.json openPRs has the key <n>, and gh reports state OPEN. gh is called only for a ci or
   auto-merge line whose row and openPRs entry are live.
@@ -75,6 +74,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import ghapi  # noqa: E402
 import plugin  # noqa: E402
 
 KINDS = ("return", "error", "state", "ci", "auto-merge")
@@ -184,13 +184,9 @@ def open_prs(project):
 
 def pr_state(repo, n):
     try:
-        p = subprocess.run(["gh", "pr", "view", n, "--repo", repo, "--json", "state", "-q", ".state"],
-                           capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        raise Fail(f"gh pr view #{n}: {e}")
-    if p.returncode != 0:
-        raise Fail(f"gh pr view #{n}: {p.stderr.strip() or f'exit {p.returncode}'}")
-    return p.stdout.strip()
+        return ghapi.view_pr(repo, n)["state"]
+    except (ghapi.GhError, ValueError) as e:
+        raise Fail(str(e))
 
 
 def decide(project, repo, rid, kind, why):
