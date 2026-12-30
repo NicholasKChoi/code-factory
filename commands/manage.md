@@ -164,7 +164,8 @@ the background and act on its output:
 
 - `ACQUIRED`: go on.
 - `HELD <holder>`: another manager is working on this project. Do nothing else: tell the user who
-  holds it and stop. Under `claude -p`, end with
+  holds it and stop; `HELD on another machine` is a manager of this project elsewhere (`REPO.md`
+  `globalLock`). Under `claude -p`, end with
   `blocked: manager lock held`. Pass `--force` only when the owner says the other manager is gone.
 - Any other non-zero exit (for example 2): report the script's error output and stop.
 - `phase` printing `NOT HELD`: with no holder, acquire again; with a holder, stop as for `HELD`.

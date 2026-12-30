@@ -376,6 +376,7 @@ A drive runs passes until nothing can move without you.
 | `maxOpenQuestions` | `PROJECT.md` | `5` | caps how many questions are open at once |
 | `questionBot` | `PROJECT.md` | `auto` | `manual` means you start the bot yourself |
 | `designQuestions` | `PROJECT.md` | `board` | `chat` keeps a milestone's criteria, design, and plan questions in an interactive session; drives stop before them and do other work first |
+| `globalLock` | `REPO.md` | `false` | `true` stops managers on two machines from running one project at once; none starts while GitHub is out of reach |
 | `passDriver` | `REPO.md` | `session` | `script` runs passes without a model session |
 | `CODE_FACTORY_DRIVE_CONTEXT_CAP` | environment | `400000` | token count at which a pass ends cleanly and the next one resumes; `0` turns it off |
 

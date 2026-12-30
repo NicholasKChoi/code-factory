@@ -54,15 +54,32 @@ namespace) and the session outside it agree on every lock. A lapsed lease that n
 comes back on the owner's next renew or phase (a machine that slept).
 A drive-loop pass (CODE_FACTORY_DRIVE_PASS=1) works under the loop's lock; its release leaves it to
 the loop.
+
+Across machines: with `globalLock: true` in the project's REPO.md (<PROJECT_DIR>/../..; absent is false) a
+manager lock also holds global-lock.py's lease, which every machine sees. The design lane never does.
+  acquire: after the local lock is taken. Another machine's lease gives `HELD on another machine: <holder>`
+    (exit 3); a lease that cannot be read or written gives exit 1 (GitHub out of reach never counts as
+    free). Either way the local lock is dropped again, unless a drive pass is under its loop's. An
+    acquire of a lock you hold keeps a lease with over half its time left. A lapsed local lock that is
+    taken over passes its lease on: its manager was on this machine. --force also takes the lease.
+  renew: starts `lock.py renew-global <PROJECT_DIR> <lease owner>` in the background when the last renewal
+    is RENEW_AFTER seconds old, at most once every RETRY_AFTER seconds, so a renew stays quick.
+  phase: also `NOT HELD: <why>` (exit 3) once the lease is lost to another machine or ran out.
+  release: frees the lease too; when that fails it says so on stderr, still exits 0, and the lease runs
+    out by itself. end: the same, in the background.
+Its lock file then has `global`: {"owner": the random lease owner, "until", "renewed", "tried" (epoch
+seconds), "lost": who took it}.
 Lock files: ${XDG_STATE_HOME:-~/.local/state}/code-factory/manager-<hash of PROJECT_DIR>.json
 (hash: the first 16 hex digits of the SHA-1 of the project's real path, as drive-loop.py keys its
 drive-<hash>.* files).
 """
+import calendar
 import fcntl
 import hashlib
 import json
 import os
 import re
+import secrets
 import signal
 import subprocess
 import sys
@@ -78,6 +95,9 @@ LANE_COMMANDS = ("acquire", "phase", "release", "status")
 LANE_USAGE = "usage: lock.py acquire|phase|release|status --lane design <PROJECT_DIR> ..."
 WAIT_USAGE = "usage: lock.py acquire <PROJECT_DIR> <mode> --wait [timeout-seconds]"
 NOTE_EVERY_MS = 60000
+RENEW_AFTER = 300
+RETRY_AFTER = 60
+HALF_LEASE = 450     # of global-lock.py's 900
 
 
 def fail(message, code):
@@ -263,10 +283,45 @@ def take_mutex(state):
     return fd
 
 
+def wants_global(project):
+    """REPO.md's globalLock. A REPO.md that is missing or has no such field is false."""
+    try:
+        with open(os.path.join(os.path.realpath(project), "..", "..", "REPO.md"), encoding="utf-8", errors="replace") as f:
+            line = next((line for line in f if line.startswith("globalLock:")), "globalLock: false")
+    except OSError:
+        return False
+    value = re.fullmatch(r"globalLock:\s+(true|false)\s*(\s#.*)?", line.rstrip())
+    if not value:
+        fail("lock.py: REPO.md globalLock must be true or false, got '%s'" % line[len("globalLock:"):].strip(), 2)
+    return value.group(1) == "true"
+
+
+def global_lock(cmd, lock, *args):
+    """(exit code, output line) of global-lock.py <cmd> for this lock's lease."""
+    try:
+        done = subprocess.run(plugin.script_cmd("global-lock", cmd, lock["repo"], lock["slug"], lock["global"]["owner"],
+                                                *args), capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    except (OSError, KeyError) as e:
+        return 1, "global-lock.py: cannot run: %s" % e
+    return exit_status(done.returncode), (done.stdout.strip() or done.stderr.strip())
+
+
+def until(line):
+    """The epoch second in an `... until <time>` line."""
+    return calendar.timegm(time.strptime(line.rsplit(" ", 1)[1], "%Y-%m-%dT%H:%M:%SZ"))
+
+
+def background(*args):
+    subprocess.Popen([sys.executable, os.path.abspath(__file__), *args], stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
 class Locks:
     """The read-modify-write of the lock files, run while the mutex is held."""
 
-    def __init__(self, state, owner, kind, session, repo, lane, args):
+    def __init__(self, state, owner, kind, session, repo, lane, args, across=False):
+        self.across = across    # take global-lock.py's lease too
+        self.after = None       # what to do once the mutex is dropped: (method, lock)
         self.state, self.owner, self.kind = state, owner, kind
         self.session, self.repo, self.lane, self.args = session, repo, lane, args
         self.now = time.strftime("%Y-%m-%dT%H:%M:%S%z")
@@ -340,11 +395,23 @@ class Locks:
             self.lapsed_warning(lock)
             lock.update(mode=args[1], updated=self.now)
         else:
+            # A forced takeover of a live lock takes the lease too: its holder is on this machine.
+            lease = (lock or {}).get("global")
             lock = dict(project=project, slug=os.path.basename(project), repo=self.repo,
                         owner=self.owner, kind=self.kind, session=self.session,
                         mode=args[1], phase="starting", started=self.now, updated=self.now)
             if self.lane:
                 lock["lane"] = self.lane
+            if lease and self.across:
+                lock["global"] = dict(lease, until=0)
+        if self.across:
+            lease = lock.setdefault("global", {"owner": secrets.token_hex(16), "until": 0})
+            if lease.get("lost") or lease["until"] - self.epoch <= HALF_LEASE:
+                self.save(path, lock)
+                self.after = (self.acquire_global, lock)
+                return 0
+        else:
+            lock.pop("global", None)
         self.save(path, lock)
         print("ACQUIRED")
         return 0
@@ -355,6 +422,10 @@ class Locks:
         lock = self.load(path)
         if not self.mine(lock):
             print("NOT HELD" + (": " + self.summary(lock) if self.live(lock) else ""))
+            return 3
+        lease = lock.get("global")
+        if lease and (lease.get("lost") or lease["until"] <= self.epoch):
+            print("NOT HELD" + (": " + lease["lost"] if lease.get("lost") else ""))
             return 3
         self.lapsed_warning(lock)
         lock.update(phase=" ".join(self.args[1:]), updated=self.now)
@@ -372,6 +443,9 @@ class Locks:
             return 0
         if os.path.exists(path) and (lock is None or self.mine(lock) or not self.live(lock)):
             os.remove(path)
+            if lock and lock.get("global"):
+                self.after = (self.release_global, lock)
+                return 0
         print("RELEASED")
         return 0
 
@@ -381,10 +455,78 @@ class Locks:
             lock = self.load(path)
             if lock is None or lock["owner"] != self.args[0]:
                 continue
+            lease = lock.get("global")
             if cmd == "end":
                 os.remove(path)
+                if lease:
+                    background("release-global", lock["repo"], lock["slug"], lease["owner"])
             else:
+                if (lease and not lease.get("lost") and self.epoch - lease.get("renewed", 0) >= RENEW_AFTER
+                        and self.epoch - lease.get("tried", 0) >= RETRY_AFTER):
+                    lease["tried"] = self.epoch
+                    background("renew-global", lock["project"], lease["owner"])
                 self.save(path, lock, phase_update=False)
+        return 0
+
+    # The lease, with the mutex dropped: these wait on the network --------------------------------
+
+    def settle(self, lease_owner, change):
+        """Runs change(path, lock) under the mutex if the lock file still has this lease; whether it did."""
+        fd = take_mutex(self.state)
+        try:
+            _, path = self.path_for(self.args[0])
+            lock = self.load(path)
+            if lock is None or lock.get("global", {}).get("owner") != lease_owner:
+                return False
+            change(path, lock)
+            return True
+        finally:
+            os.close(fd)
+
+    def acquire_global(self, lock):
+        lease = lock["global"]["owner"]
+        code, line = global_lock("acquire", lock, self.args[1], *(["--force"] if "--force" in self.args[2:] else []))
+        if code == 0:
+            def held(path, now):
+                now["global"] = {"owner": lease, "until": until(line), "renewed": self.epoch}
+                self.save(path, now)
+            if self.settle(lease, held):
+                print("ACQUIRED")
+                return 0
+            global_lock("release", lock)
+            print("HELD by another manager on this machine, which took the lock meanwhile")
+            return 3
+        if not self.drive_pass:
+            self.settle(lease, lambda path, now: os.remove(path))
+        if code == 3:
+            print("HELD on another machine: " + line[len("HELD "):])
+            return 3
+        fail("lock.py: the lock across machines (REPO.md globalLock) could not be taken: " + line, 1)
+
+    def release_global(self, lock):
+        code, line = global_lock("release", lock)
+        if code:
+            print("lock.py: the lock across machines was not freed and runs out by itself: " + line, file=sys.stderr)
+        print("RELEASED")
+        return 0
+
+    def renew_global(self):
+        found = []
+        self.settle(self.args[1], lambda path, now: found.append(now))
+        if not found:
+            return 0
+        code, line = global_lock("renew", found[0])
+
+        def renewed(path, now):
+            if code == 0:
+                now["global"].update(until=until(line), renewed=int(time.time()))
+            elif code == 3:
+                now["global"]["lost"] = line[len("LOST "):]
+            with open(path + ".tmp", "w") as f:    # not save(): only the owner's renew extends the local lease
+                json.dump(now, f)
+            os.replace(path + ".tmp", path)
+
+        self.settle(self.args[1], renewed)
         return 0
 
     def status(self):
@@ -416,14 +558,25 @@ def main(argv):
         args = args[2:]
     if cmd == "yield-requested":
         return yield_requested(state, args)
+    if cmd == "release-global" and len(args) == 3:
+        return global_lock("release", {"repo": args[0], "slug": args[1], "global": {"owner": args[2]}})[0]
+    if cmd == "renew-global" and len(args) == 2:
+        return Locks(state, owner, kind, "", "", "", args).renew_global()
     if cmd == "acquire" and "--wait" in args:
         return wait(state, args, lane)
     if lane and cmd == "acquire" and (kind == "drive" or os.environ.get("CODE_FACTORY_DRIVE_PASS") == "1"):
         fail("lock.py: the design lane is interactive-only; a drive cannot take it", 2)
     repo = code_repo(args[0]) if cmd == "acquire" and args and args[0] else ""
-    take_mutex(state)
+    across = cmd == "acquire" and not lane and len(args) > 1 and wants_global(args[0])
+    mutex = take_mutex(state)
     session = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
-    return Locks(state, owner, kind, session, repo, lane, args).run(cmd)
+    locks = Locks(state, owner, kind, session, repo, lane, args, across)
+    code = locks.run(cmd)
+    if locks.after is None:
+        return code
+    os.close(mutex)
+    method, lock = locks.after
+    return method(lock)
 
 
 if __name__ == "__main__":
