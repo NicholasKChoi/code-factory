@@ -18,8 +18,8 @@ Reads: <PROJECT_DIR>/TASK-GRAPH.md (the PR's row by its `pr` cell, `#` optional)
 the factory's REPO.md (<PROJECT_DIR>/../..: autoMerge.maxMergeRisk and requireChecks), and the env
 var CODE_FACTORY_DRIVE_PASS. Writes: checkpoint.json openPRs.<pr>.headSha (start's fill, FIXED) and
 openPRs.<pr>.rerunTally (PENDING, RERAN, FIXED with a `tally:` key), and the run log.
-gh: `start` reads `gh pr view <pr> --json headRefOid` only when no head is recorded; `up` reads
-`gh pr list --base <branch> --state open --json number`.
+GitHub is read over REST (ghapi.py): `start` reads the PR's head only when none is recorded; `up`
+lists the open PRs based on the PR's branch.
 
 Subcommands:
   start     the CI wait for the PR's recorded head (filled from gh when absent).
@@ -65,7 +65,6 @@ open PR above; stderr says why and nothing is printed on stdout.
 import json
 import os
 import shlex
-import subprocess
 import sys
 import time
 
@@ -74,6 +73,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import automerge  # noqa: E402
 import declines  # noqa: E402
+import ghapi  # noqa: E402
 import mdtable  # noqa: E402
 import next as nx  # noqa: E402
 import plugin  # noqa: E402
@@ -82,7 +82,6 @@ import verdict as vd  # noqa: E402
 
 USAGE = ("usage: babysit.py start|waited|verdict|evidence|up <PROJECT_DIR> <log> <host/owner/repo> <pr> "
          "[<exit> <line> | <report> [--retry]]")
-GH_TIMEOUT = 120
 CI_BOUND = 3600
 CI_INTERVAL = 60
 CONFIG = 5
@@ -118,16 +117,6 @@ class Ctx:
         if then:
             self.out.append("then: " + then)
         return self.out
-
-
-def gh(*args):
-    try:
-        done = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=GH_TIMEOUT)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        raise Fail("gh %s failed: %s" % (args[0], e))
-    if done.returncode != 0:
-        raise Fail("gh %s %s failed: %s" % (args[0], args[1], (done.stderr or done.stdout).strip()))
-    return done.stdout
 
 
 def row_for(ctx):
@@ -242,10 +231,12 @@ def checks_arg(code, line):
 
 def cmd_start(ctx):
     if recorded(ctx) is None:
-        head = gh("pr", "view", str(ctx.pr), "--repo", ctx.repo, "--json", "headRefOid",
-                  "--jq", ".headRefOid").strip()
-        if not declines.HEX.fullmatch(head):
-            raise Fail("gh pr view %s returned no head: %r" % (ctx.pr, head))
+        try:
+            head = ghapi.view_pr(ctx.repo, ctx.pr)["headRefOid"]
+        except (ghapi.GhError, ValueError) as e:
+            raise Fail(str(e))
+        if not isinstance(head, str) or not declines.HEX.fullmatch(head):
+            raise Fail("GitHub returned no head for PR #%s: %r" % (ctx.pr, head))
         write_entry(ctx, headSha=head)
     return wait(ctx)
 
@@ -305,11 +296,10 @@ def cmd_evidence(ctx, code, line):
 
 
 def above(ctx, branch):
-    out = gh("pr", "list", "--repo", ctx.repo, "--base", branch, "--state", "open", "--json", "number")
     try:
-        prs = [p["number"] for p in json.loads(out or "[]")]
-    except (ValueError, KeyError, TypeError) as e:
-        raise Fail("gh pr list returned unreadable output: %s" % e)
+        prs = [p["number"] for p in ghapi.list_prs(ctx.repo, "open", 100, base=branch)]
+    except (ghapi.GhError, ValueError) as e:
+        raise Fail(str(e))
     if len(prs) > 1:
         raise Fail("more than one open PR is based on %s: %s" % (branch, prs))
     return prs[0] if prs else None

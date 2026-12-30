@@ -15,6 +15,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import declines  # noqa: E402
+import ghapi  # noqa: E402
 import plugin  # noqa: E402
 import state  # noqa: E402
 
@@ -90,20 +91,17 @@ def write_head(project, pr, head):
 
 
 def read_pr(repo, pr, base_branch):
-    code, out, err = gh("pr", "view", pr, "--repo", repo, "--json", "state,headRefOid,baseRefName")
-    if code != 0:
-        raise Failed("gh pr view: " + first_line(err, "exited %d" % code))
     try:
-        view = json.loads(out)
-    except ValueError:
-        view = None
-    head = view.get("headRefOid") if isinstance(view, dict) else None
+        view = ghapi.view_pr(repo, pr)
+    except (ghapi.GhError, ValueError) as e:
+        raise Failed(str(e))
+    head = view["headRefOid"]
     if not isinstance(head, str) or not declines.HEX.fullmatch(head):
-        raise Failed("gh pr view printed no PR head")
-    if view.get("state") != "OPEN":
-        raise Skip("PR state is %s, not OPEN" % view.get("state"))
-    if view.get("baseRefName") != base_branch:
-        raise Skip("PR base is %s, not %s" % (view.get("baseRefName"), base_branch))
+        raise Failed("GitHub returned no PR head")
+    if view["state"] != "OPEN":
+        raise Skip("PR state is %s, not OPEN" % view["state"])
+    if view["baseRefName"] != base_branch:
+        raise Skip("PR base is %s, not %s" % (view["baseRefName"], base_branch))
     return head
 
 
@@ -142,9 +140,11 @@ def push(host, slug, repo, pr, head):
     interval = float(os.environ.get("CODE_FACTORY_REFRESH_INTERVAL") or 5)
     for _ in range(reads):
         time.sleep(interval)
-        code, out, _ = gh("pr", "view", pr, "--repo", repo, "--json", "headRefOid", "-q", ".headRefOid")
-        new = out.strip()
-        if code == 0 and declines.HEX.fullmatch(new) and not declines.same_commit(new, head):
+        try:
+            new = ghapi.view_pr(repo, pr)["headRefOid"]
+        except ghapi.GhError:
+            continue
+        if isinstance(new, str) and declines.HEX.fullmatch(new) and not declines.same_commit(new, head):
             return new
     raise Failed("update-branch accepted, but the head stayed %s after %d reads %gs apart"
                  % (head, reads, interval))

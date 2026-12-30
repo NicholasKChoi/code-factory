@@ -4,6 +4,7 @@ import shlex
 import shutil
 import stat
 
+import ghstub
 from fixture import PLUGIN_ROOT
 from test_merge_message import GRAPH_HEADER, REPO, TITLE, TRAILER, MergeMessageCase
 
@@ -357,8 +358,8 @@ class MergeRefreshTest(MergeMessageCase):
 
     def stub(self, view=None, compare=None, put=0, polled=NEW):
         """A gh that logs each call's arguments (unit-separated). view and compare: the JSON answers
-        (False: the call fails); put: the update-branch exit; polled: the head the later reads print."""
-        view = {"state": "OPEN", "headRefOid": PIN, "baseRefName": "main"} if view is None else view
+        (False: the call fails); put: the update-branch exit; polled: the head the PR reads after it print."""
+        view = ghstub.rest_pr(sha=PIN) if view is None else view
         compare = {"behind_by": 3, "ahead_by": 1} if compare is None else compare
         answers = {}
         for name, value in (("view", view), ("compare", compare)):
@@ -375,8 +376,8 @@ class MergeRefreshTest(MergeMessageCase):
                     f"  *update-branch*) [ {put} = 0 ] || echo 'merge conflict between base and head' >&2;"
                     f" exit {put} ;;\n"
                     f"  *compare/*) {answers['compare']} ;;\n"
-                    f"  *state,headRefOid,baseRefName*) {answers['view']} ;;\n"
-                    f"  *headRefOid*) echo {polled} ;;\n"
+                    f"  */pulls/12) if grep -q update-branch {shlex.quote(self.calls)}; then"
+                    f" echo {shlex.quote(json.dumps(ghstub.rest_pr(sha=polled)))}; else {answers['view']}; fi ;;\n"
                     "  *) exit 99 ;;\n"
                     "esac\n")
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
@@ -422,7 +423,7 @@ class MergeRefreshTest(MergeMessageCase):
         self.assertEqual(self.puts(), [["api", "--hostname", "github.com", "-X", "PUT",
                                         "repos/owner/repo/pulls/12/update-branch",
                                         "-f", "expected_head_sha=" + PIN]])
-        compare = [c for c in self.gh_args() if c[:1] == ["api"] and "PUT" not in c]
+        compare = [c for c in self.gh_args() if "/compare/" in c[-1]]
         self.assertEqual(compare, [["api", "--hostname", "github.com", f"repos/owner/repo/compare/{TIP}...{PIN}"]])
         self.assertEqual(self.read_checkpoint(), {
             "lastBaseSha": "e" * 40, "openPRs": {"12": {"headSha": NEW, "rerunTally": 2}, "13": {"headSha": OTHER}}})
@@ -497,8 +498,8 @@ class MergeRefreshTest(MergeMessageCase):
 
     def test_no_put_for_a_closed_pr_another_base_or_a_head_not_behind(self):
         rows = [
-            ("closed", {"state": "CLOSED", "headRefOid": PIN, "baseRefName": "main"}, None),
-            ("another base", {"state": "OPEN", "headRefOid": PIN, "baseRefName": "eng-1-parent"}, None),
+            ("closed", dict(ghstub.rest_pr(sha=PIN), state="closed"), None),
+            ("another base", dict(ghstub.rest_pr(sha=PIN), base={"ref": "eng-1-parent"}), None),
             ("not behind", None, {"behind_by": 0, "ahead_by": 2}),
         ]
         for name, view, compare in rows:
@@ -542,8 +543,8 @@ class MergeRefreshTest(MergeMessageCase):
             ("put rejected", {"put": 1}, "gh api update-branch: merge conflict between base and head", 1),
             ("head never moves", {"polled": PIN}, f"head stayed {PIN} after 3 reads", 1),
             ("head read prints an abbreviation of the old head", {"polled": PIN[:7]}, "after 3 reads", 1),
-            ("view fails", {"view": False}, "gh pr view: HTTP 404", 0),
-            ("view prints no head", {"view": {"state": "OPEN", "baseRefName": "main"}}, "no PR head", 0),
+            ("view fails", {"view": False}, "gh api pulls/12: HTTP 404", 0),
+            ("view prints no head", {"view": ghstub.rest_pr(sha=None)}, "no PR head", 0),
             ("compare fails", {"compare": False}, "gh api compare: HTTP 404", 0),
             ("compare has no behind_by", {"compare": {"ahead_by": 1}}, "no behind_by", 0),
         ]
@@ -557,12 +558,12 @@ class MergeRefreshTest(MergeMessageCase):
                 self.assertEqual(self.snapshot(), before)
 
     def test_a_head_that_moved_since_the_decline_is_recorded_without_a_put(self):
-        self.stub(view={"state": "OPEN", "headRefOid": NEW, "baseRefName": "main"})
+        self.stub(view=ghstub.rest_pr(sha=NEW))
         done = self.refresh()
         self.assertEqual((done.returncode, done.stdout.splitlines()),
                          (0, [f"refresh: #12 recorded at {TIP} head {NEW}"]), done.stderr)
         self.assertEqual(self.read_checkpoint()["openPRs"]["12"], {"headSha": NEW, "rerunTally": 2})
-        self.assertEqual([c[:2] for c in self.gh_args()], [["pr", "view"]])
+        self.assertEqual([c[-1] for c in self.gh_args()], ["repos/owner/repo/pulls/12"])
         for recorded in (NEW, NEW[:7]):
             with self.subTest(recorded=recorded):
                 self.write_checkpoint({"openPRs": {"12": {"headSha": recorded}}})

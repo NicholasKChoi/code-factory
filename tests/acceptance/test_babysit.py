@@ -1,12 +1,11 @@
 import json
 import os
 import re
-import shlex
-import stat
 import subprocess
 import sys
 import unittest
 
+import ghstub
 from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase
 
 SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "babysit.py")
@@ -40,20 +39,15 @@ class BabysitCase(ScratchCase):
             return json.load(f)["openPRs"][str(pr)]
 
     def gh(self, bases, view="", code=0):
-        """A gh stub: `pr list --base <b>` prints bases[b] as [{"number": n}], `pr view` prints view."""
-        table = {b: json.dumps([{"number": n} for n in ns]) for b, ns in bases.items()}
-        lines = ["#!/usr/bin/env bash", f"echo \"$*\" >> {shlex.quote(os.path.join(self.s.root, 'gh.calls'))}"]
-        if code:
-            lines.append(f"exit {code}")
-        lines.append('if [ "$1 $2" = "pr view" ]; then echo %s; exit 0; fi' % shlex.quote(view))
-        lines.append('base=""; while [ $# -gt 0 ]; do [ "$1" = --base ] && base=$2; shift; done')
-        for b, out in table.items():
-            lines.append('[ "$base" = %s ] && { echo %s; exit 0; }' % (shlex.quote(b), shlex.quote(out)))
-        lines.append("echo '[]'")
-        path = os.path.join(self.s.root, "bin", "gh")
-        with open(path, "w") as f:
-            f.write("\n".join(lines) + "\n")
-        os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
+        """GitHub with bases[b] the open PRs into branch b, and every PR read alone at head `view`."""
+        def pr(n, base):
+            return dict(number=n, state="OPEN", isDraft=True, headRefName="b%d" % n, headRefOid=view, baseRefName=base,
+                        mergeStateStatus="CLEAN")
+        listed = [pr(n, b) for b, ns in bases.items() for n in ns]
+        bin_dir = os.path.join(self.s.root, "bin")
+        ghstub.install(bin_dir)
+        views = {n: [code, ""] if code else pr(n, "main") for _, n, _ in STACK}
+        ghstub.answer(bin_dir, listed, views, code)
 
     def set_merge(self, risk, require="true"):
         with open(self.repo_md) as f:
@@ -224,6 +218,12 @@ class UpTest(BabysitCase):
         done = self.call("up", 11)
         self.assertEqual((done.returncode, done.stdout), (2, ""))
         self.assertIn("more than one open PR", done.stderr)
+
+    def test_a_failed_list_is_exit_2_and_never_the_end_of_the_walk(self):
+        self.gh({}, code=1)
+        done = self.call("up", 11)
+        self.assertEqual((done.returncode, done.stdout), (2, ""))
+        self.assertIn("gh api pulls?state=open&base=eng-1-low", done.stderr)
 
     def test_no_row_is_exit_2(self):
         self.assertEqual(self.call("up", 99).returncode, 2)
