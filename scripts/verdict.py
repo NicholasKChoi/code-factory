@@ -12,7 +12,7 @@ Agents and their verdict words (WORDS, case-sensitive):
   acceptance-test  PASS IMPL_DEFECT SPEC_GAP BLOCKER SKIPPED
   suite            PASS FAIL BLOCKER
   tech-lead        OPENED NEEDS_HUMAN_REVIEW NEEDS_SPEC NOT_LINEAR EMPTY
-  babysitter       GREEN PENDING RERAN FIXED ESCALATE STOPPED
+  babysitter       RERAN FIXED ESCALATE
   rebase           DONE ABORTED FAILED
 
 Report grammar (any break is "unparsed"):
@@ -60,10 +60,9 @@ one item, "gaps" = a Spec gaps section with at least one item):
     number a positive integer, sha 7-40 lowercase hex. NEEDS_SPEC needs gaps. Each `body:` (any word)
     is `<number> rewritten`, `<number> saved`, or `<number> unsaved <next.py exit>`, its number that of
     an `update` `pr:` line; every `update` `pr:` line has one.
-  babysitter: GREEN and FIXED need `head` (7-40 lowercase hex; FIXED: the pushed SHA). RERAN needs
+  babysitter: FIXED needs `head` (7-40 lowercase hex, the pushed SHA). RERAN needs
     `tally`; `tally`, when present, is a one-line JSON object of job name to non-negative integer.
-    ESCALATE needs `scope` (scoped|unscoped) and `reason`; STOPPED needs `stop` (closed|ready|moved)
-    and `reason`. `scope` only with ESCALATE, `stop` only with STOPPED.
+    ESCALATE needs `scope` (scoped|unscoped) and `reason`. `scope` only with ESCALATE.
   rebase: each `pushed:` (any word) is `<branch> <sha>` (sha 7-40 lowercase hex), each branch once.
     ABORTED and FAILED need `at` (the branch it stopped at) and `reason`; DONE has neither.
 
@@ -95,7 +94,7 @@ WORDS = {
     "acceptance-test": ("PASS", "IMPL_DEFECT", "SPEC_GAP", "BLOCKER", "SKIPPED"),
     "suite": ("PASS", "FAIL", "BLOCKER"),
     "tech-lead": ("OPENED", "NEEDS_HUMAN_REVIEW", "NEEDS_SPEC", "NOT_LINEAR", "EMPTY"),
-    "babysitter": ("GREEN", "PENDING", "RERAN", "FIXED", "ESCALATE", "STOPPED"),
+    "babysitter": ("RERAN", "FIXED", "ESCALATE"),
     "rebase": ("DONE", "ABORTED", "FAILED"),
 }
 REPEATABLE = {"pr", "fail", "body", "pushed"}
@@ -458,10 +457,9 @@ def rule_tech_lead(v):
 
 
 def rule_babysitter(v):
-    require_keys(v, "babysitter", ("GREEN", "FIXED"), ("head",))
+    require_keys(v, "babysitter", ("FIXED",), ("head",))
     require_keys(v, "babysitter", ("RERAN",), ("tally",))
     require_keys(v, "babysitter", ("ESCALATE",), ("scope", "reason"))
-    require_keys(v, "babysitter", ("STOPPED",), ("stop", "reason"))
     if "head" in v.keys:
         need(re.fullmatch(r"[0-9a-f]{7,40}", v.keys["head"]), "babysitter: head is not 7-40 lowercase hex")
     if "tally" in v.keys:
@@ -472,11 +470,8 @@ def rule_babysitter(v):
         need(isinstance(t, dict) and all(isinstance(k, str) and type(n) is int and n >= 0 for k, n in t.items()),
              "babysitter: tally is not a JSON object of job name to non-negative integer")
     need(v.word == "ESCALATE" or "scope" not in v.keys, "babysitter: scope appears only with ESCALATE")
-    need(v.word == "STOPPED" or "stop" not in v.keys, "babysitter: stop appears only with STOPPED")
     if "scope" in v.keys:
         need(v.keys["scope"] in ("scoped", "unscoped"), "babysitter: scope is not scoped or unscoped")
-    if "stop" in v.keys:
-        need(v.keys["stop"] in ("closed", "ready", "moved"), "babysitter: stop is not closed, ready or moved")
 
 
 def rule_rebase(v):

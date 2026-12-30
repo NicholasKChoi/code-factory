@@ -20,7 +20,8 @@ Contract:
   A deadline is a time.monotonic() value: no call runs past it, and one due after it is a GhError.
   A check dict is what `gh pr checks --json name,workflow,bucket` gives: workflow is `` for a check no
   GitHub Actions workflow made; bucket is pass, fail, cancel, skipping (neutral too), or pending. As in
-  gh, only the newest run counts among those with the same name, workflow, and event.
+  gh, only the newest run counts among those with the same name, workflow, and event. Its `url` is the
+  page GitHub links the check to, `` for none.
   A PR dict: number (int), state (OPEN, CLOSED, MERGED), isDraft, mergedAt (None unless merged),
   headRefName, headRefOid, baseRefName, title, body (`` when empty), labels (list of objects with
   `name`), author (object with `login`, `<name>[bot]` for a GitHub App), and from view_pr
@@ -180,8 +181,9 @@ def list_checks(repo, sha, deadline=None):
             workflow, event = workflows.get(r["check_suite"]["id"], ("", ""))
             state = r["conclusion"] if r["status"] == "completed" else r["status"]
             latest[r["name"], workflow, event] = {"name": r["name"], "workflow": workflow,
-                                                  "bucket": BUCKETS.get(state, "pending")}
-        return [*latest.values(), *({"name": s["context"], "workflow": "", "bucket": BUCKETS.get(s["state"], "pending")}
-                                    for s in statuses)]
+                                                  "bucket": BUCKETS.get(state, "pending"),
+                                                  "url": r.get("details_url") or ""}
+        return [*latest.values(), *({"name": s["context"], "workflow": "", "bucket": BUCKETS.get(s["state"], "pending"),
+                                     "url": s.get("target_url") or ""} for s in statuses)]
     except (KeyError, TypeError):
         raise GhError("the checks of %s are not in the form GitHub documents" % sha)

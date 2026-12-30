@@ -38,16 +38,29 @@ class BabysitCase(ScratchCase):
         with open(self.checkpoint) as f:
             return json.load(f)["openPRs"][str(pr)]
 
-    def gh(self, bases, view="", code=0):
-        """GitHub with bases[b] the open PRs into branch b, and every PR read alone at head `view`."""
+    def gh(self, bases, view="", code=0, checks=(), **fields):
+        """GitHub with bases[b] the open PRs into branch b, and every PR read alone at head `view`, with
+        `fields` over its own; `checks` are (name, bucket) pairs on every head."""
         def pr(n, base):
             return dict(number=n, state="OPEN", isDraft=True, headRefName="b%d" % n, headRefOid=view, baseRefName=base,
                         mergeStateStatus="CLEAN")
         listed = [pr(n, b) for b, ns in bases.items() for n in ns]
         bin_dir = os.path.join(self.s.root, "bin")
         ghstub.install(bin_dir)
-        views = {n: [code, ""] if code else pr(n, "main") for _, n, _ in STACK}
-        ghstub.answer(bin_dir, listed, views, code)
+        views = {n: [code, ""] if code else dict(pr(n, "main"), **fields) for _, n, _ in STACK}
+        ghstub.answer(bin_dir, listed, views, code, [{"name": n, "workflow": "", "bucket": b} for n, b in checks])
+
+    def ci(self, *checks, **fields):
+        """PR #11 at its recorded head with these checks, and #12 based on it."""
+        self.gh({"eng-1-low": [12], "eng-2-top": []}, view=S1, checks=checks, **fields)
+
+    def require(self, *names):
+        with open(self.repo_md) as f:
+            text = f.read()
+        text, n = re.subn(r"(?m)^  requiredChecks:.*$", "  requiredChecks: [%s]" % ", ".join(names), text)
+        self.assertEqual(n, 1)
+        with open(self.repo_md, "w") as f:
+            f.write(text)
 
     def set_merge(self, risk, require="true"):
         with open(self.repo_md) as f:
@@ -61,7 +74,10 @@ class BabysitCase(ScratchCase):
         env = dict(self.s.env)
         if drive:
             env["CODE_FACTORY_DRIVE_PASS"] = "1"
-        done = subprocess.run([sys.executable, SCRIPT, sub, self.s.project, self.log, REPO, str(pr), *rest],
+        # No wait between the reads of a head that has no checks yet.
+        fast = ("import sys; sys.path.insert(0, %r); import babysit; babysit.NO_CHECKS_WAIT = 0; "
+                "sys.exit(babysit.main(sys.argv[1:]))" % os.path.dirname(SCRIPT))
+        done = subprocess.run([sys.executable, "-c", fast, sub, self.s.project, self.log, REPO, str(pr), *rest],
                               env=env, capture_output=True, text=True, timeout=TIMEOUT)
         return done
 
@@ -148,22 +164,73 @@ class WaitedTest(BabysitCase):
 
     def test_failure_launches_the_babysitter(self):
         self.record({11: {"headSha": S1, "rerunTally": {"test": 2}}})
+        self.ci(("lint", "pass"), ("e2e / chrome", "fail"), ("slow", "pending"), ("old", "cancel"))
         out = self.ok("waited", 11, "1", "fail")
         report = os.path.join(self.s.project, "reports", "pr-11-babysitter-1.md")
-        self.assertEqual(self.action(out), f'launch babysitter 11 {S1} {{"test":2}} {report}')
+        self.assertEqual(out[:-1], [f'action: launch babysitter 11 {S1} {{"test":2}} {report}', "brief: branch: b11",
+                                    "brief: failed: e2e / chrome (fail) run 101 job 201"])
         self.assertTrue(self.then(out).endswith(" 11 <report>"))
+
+    def test_a_required_check_that_was_cancelled_or_skipped_failed(self):
+        self.require("ci", "e2e")
+        self.ci(("ci", "cancel"), ("e2e", "skipping"), ("docs", "skipping"))
+        out = self.ok("waited", 11, "1", "fail")
+        self.assertEqual(out[2:4], ["brief: failed: ci (cancel) run 100 job 200", "brief: failed: e2e (skipping) run 101 job 201"])
+        self.assertEqual(len(out), 5)
+
+    def test_a_pr_that_is_no_longer_the_one_watched_moves_the_walk_up(self):
+        for fields, log in (({"state": "CLOSED"}, "closed (PR is CLOSED)"), ({"state": "MERGED"}, "closed (PR is MERGED)"),
+                            ({"isDraft": False}, "ready (PR is no longer a draft)"),
+                            ({"headRefOid": NEW}, f"moved (head is {NEW}, expected {S1})")):
+            with self.subTest(log):
+                self.ci(("ci", "fail"), **fields)
+                out = self.ok("waited", 11, "1", "fail")
+                self.assertRegex(self.action(out), r"^wait background \S+ \S+ github\.com/o/r 12 ")
+                self.assertEqual(self.logged()[-1], "#11 babysit: STOPPED " + log)
+                self.assertEqual(self.entry(11)["headSha"], S1)
+
+    def test_checks_still_going_or_a_required_one_absent_wait_again(self):
+        for names, checks in (((), [("ci", "pending"), ("lint", "pass")]), (("ci",), [("lint", "pass")]), (("ci",), [])):
+            with self.subTest(names=names, checks=checks):
+                self.require(*names)
+                self.ci(*checks)
+                out = self.ok("waited", 11, "1", "x")
+                self.assertRegex(self.action(out), r"^wait background \S+ \S+ github\.com/o/r 11 ")
+                self.assertNotIn("GREEN", " ".join(self.logged()))
+
+    def test_checks_that_pass_after_all_are_green_without_evidence(self):
+        self.ci(("ci", "pass"), ("docs", "skipping"))
+        self.assertRegex(self.action(self.ok("waited", 11, "1", "x")), r"^wait background \S+ \S+ github\.com/o/r 12 ")
+        self.assertEqual(self.logged()[-1], "#11 babysit: GREEN at " + S1)
+        self.set_merge("low")
+        out = self.ok("waited", 11, "1", "x")
+        self.assertRegex(self.action(out), r"^wait foreground python3 \S+/checks-evidence\.py ")
+        self.assertIn(" evidence ", self.then(out))
+
+    def test_a_head_with_no_checks_is_read_five_times_then_handed_off(self):
+        self.ci()
+        out = self.ok("waited", 11, "1", "x")
+        self.assertEqual(out, ["needs-you: #11 not babysat: GitHub shows no checks on its head", "action: done"])
+        reads = [c for c in ghstub.calls(os.path.join(self.s.root, "bin")) if "/check-runs?" in c[-1]]
+        self.assertEqual(len(reads), 5)
+
+    def test_unreadable_required_checks_are_a_config_exit(self):
+        self.require("[")
+        self.ci(("ci", "fail"))
+        out = self.ok("waited", 11, "1", "x")
+        self.assertTrue(out[0].startswith("needs-you: #11 not babysat: fix autoMerge.requiredChecks"))
+
+    def test_a_failed_read_is_exit_2(self):
+        self.gh({}, code=1)
+        done = self.call("waited", 11, "1", "x")
+        self.assertEqual((done.returncode, done.stdout), (2, ""))
+        self.assertIn("gh api pulls/11", done.stderr)
 
     def test_bad_exit_is_usage(self):
         self.assertEqual(self.call("waited", 11, "x", "y").returncode, 2)
 
 
 class VerdictTest(BabysitCase):
-    def test_green_needs_evidence_when_checks_are_required(self):
-        self.set_merge("low")
-        out = self.ok("verdict", 11, self.report("verdict: GREEN\nhead: " + S1 + "\n"))
-        self.assertRegex(self.action(out), r"^wait foreground python3 \S+/checks-evidence\.py ")
-        self.assertIn(" evidence ", self.then(out))
-
     def test_evidence_is_passed_to_qualify(self):
         self.set_merge("low")
         out = self.ok("evidence", 11, "124", "pending")
@@ -196,16 +263,12 @@ class VerdictTest(BabysitCase):
         self.assertTrue(out[0].startswith("needs-you: #11 CI: infra"))
         self.assertEqual(out[-1], "action: done")
 
-    def test_stopped_moves_up_without_green(self):
-        out = self.ok("verdict", 11, self.report("verdict: STOPPED\nstop: ready\nreason: not a draft\n"))
-        self.assertIn(" 12 ", self.action(out))
-        self.assertNotIn("GREEN", " ".join(self.logged()))
-        self.assertEqual(self.entry(11)["headSha"], S1)
-
     def test_unparsed_relaunches_once_then_hands_off(self):
         path = self.report("verdict: MAYBE\n")
+        self.ci(("ci", "fail"))
         out = self.ok("verdict", 11, path)
         self.assertTrue(self.action(out).startswith("launch babysitter 11 "))
+        self.assertIn("brief: failed: ci (fail) run 100 job 200", out)
         self.assertTrue(self.then(out).endswith("<report> --retry"))
         out = self.ok("verdict", 11, path, "--retry")
         self.assertTrue(out[0].startswith("needs-you: #11 babysitter report unparsed twice"))

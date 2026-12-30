@@ -50,6 +50,9 @@ if argv[:2] == ["pr", "view"]:
 if argv[0] != "api":
     reply(1, "GraphQL is not available")
 path = argv[-1]
+for part, body in answers.get("checks", {}).items():
+    if part + "?" in path:
+        reply(0, body)
 one = re.search(r"/pulls/(\\d+)$", path)
 if one:
     code, out = view(one.group(1))
@@ -118,7 +121,8 @@ def rest_checks(entries):
     them. Each is its own workflow run with its own event, so two of one name both count."""
     ends = {"pass": "success", "fail": "failure", "cancel": "cancelled", "skipping": "skipped"}
     runs = [{"id": i, "name": e["name"], "status": "completed" if e["bucket"] in ends else "in_progress",
-             "conclusion": ends.get(e["bucket"]), "started_at": "2026-12-01T00:00:00Z",
+             "conclusion": ends.get(e["bucket"]), "details_url": f"https://github.com/o/r/actions/runs/{100 + i}/job/{200 + i}",
+             "started_at": "2026-12-01T00:00:00Z",
              "check_suite": {"id": i}, "app": {"slug": "github-actions"}} for i, e in enumerate(entries)]
     workflows = [{"check_suite_id": i, "name": e["workflow"], "event": f"e{i}"} for i, e in enumerate(entries)]
     return {"/check-runs": {"check_runs": runs}, "/status": {"statuses": []},
@@ -138,9 +142,10 @@ def install(bin_dir):
     os.chmod(path, 0o755)
 
 
-def answer(bin_dir, listed, views=None, code=0):
-    """listed: the repo's PRs. views: {number: PR, or [exit code, output]} for one read alone."""
-    answers = {"list": [code, listed]}
+def answer(bin_dir, listed, views=None, code=0, checks=()):
+    """listed: the repo's PRs. views: {number: PR, or [exit code, output]} for one read alone. checks: what
+    rest_checks takes, the same for every commit."""
+    answers = {"list": [code, listed], "checks": rest_checks(checks)}
     for n, v in (views or {}).items():
         answers["view:%d" % n] = v if isinstance(v, list) else [0, v]
     with open(os.path.join(bin_dir, "gh-answers"), "w") as f:
