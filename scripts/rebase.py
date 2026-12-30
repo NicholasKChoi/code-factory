@@ -557,7 +557,8 @@ class Rebase:
 
     def push(self, i, tip):
         c = self.children[i]
-        rc, out = self.script("push", self.dir, "--force-with-lease=%s:%s" % (c, tip), "HEAD:refs/heads/" + c)
+        rc, out = self.script("push", "--project", self.project, self.dir, "--force-with-lease=%s:%s" % (c, tip),
+                              "HEAD:refs/heads/" + c)
         if rc != 0:
             out = out or "push.py exited non-zero"
             line = next((x for x in out.split("\n") if PUSH_ERROR.match(x)), None)

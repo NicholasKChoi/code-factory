@@ -50,10 +50,11 @@ git commit -m "<what the tool fixed>"
 Then push in its own call, with the scratch checkout's path:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/push.py" <scratch checkout path> HEAD:<branch>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/push.py" --project "$PROJECT_DIR" <scratch checkout path> HEAD:<branch>
 ```
 
-A non-zero exit from `checkout.py scratch` is **ESCALATE** with the script's message (common.md
+A non-zero exit from `checkout.py scratch`, or exit 3 from `push.py` (this machine lost the manager
+lock; never push another way), is **ESCALATE** with the script's message (common.md
 Checkouts). Read `git status` before staging: if it shows anything you did not intend, stop and
 escalate without staging. Never stage the whole tree at once. Write your report,
 then remove the scratch with

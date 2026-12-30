@@ -83,7 +83,7 @@ For each child:
 2. Verify: `git merge-base --is-ancestor <new-parent-tip> HEAD` and `git log --oneline
    <new-parent-tip>..HEAD` shows the commits of `git log <old-parent-tip>..origin/<child>`, in order,
    less any git dropped as already on the new parent. Otherwise stop and report.
-3. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/push.py" <rebase scratch path> --force-with-lease=<child> HEAD:refs/heads/<child>`.
+3. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/push.py" --project "$PROJECT_DIR" <rebase scratch path> --force-with-lease=<child> HEAD:refs/heads/<child>`.
 4. The new tip becomes the parent tip for this child's children.
 
 Conflicts: resolve only to match the parent's own resolution, minimally. Anything semantic or
@@ -104,7 +104,10 @@ PR as aborted with the conflict class and the files.
 3. Verify `origin/<branch>` and `origin/<baseBranch>` are both ancestors of `HEAD`; otherwise stop and
    report it, pushing nothing.
 4. Push as a plain push, with no force, so a branch that moved on origin is rejected:
-   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/push.py" <rebase scratch path> HEAD:refs/heads/<branch>`.
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/push.py" --project "$PROJECT_DIR" <rebase scratch path> HEAD:refs/heads/<branch>`.
+
+A push that exits 3 means this machine lost the manager lock: push nothing more, by any command, and
+report it with the script's line.
 
 ## PR bases
 

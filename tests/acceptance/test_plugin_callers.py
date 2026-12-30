@@ -200,7 +200,7 @@ class CallerTest(PluginCopyCase):
              'subject = subprocess.run(["git", "-C", F, "log", "-1", "--format=%s"], capture_output=True, '
              'text=True).stdout\nresult = [subject.startswith("code-factory: driver pass: "), '
              '"state push failed" in open(d.log_path).read()]',
-             {"push": ("", 0)}, [[F, "HEAD"]], [True, False]),
+             {"push": ("", 0)}, [["--project", P, F, "HEAD"]], [True, False]),
             ("run-pass.py", "ci-wait",
              'd = m.Pass(P); d.cfg = {"babysit": True, "host": "github.com", "repo": "o/r"}\n'
              'd.ci_wait("ENG-1", "5")\nresult = d.handoff',

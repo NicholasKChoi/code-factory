@@ -169,6 +169,8 @@ the background and act on its output:
   `blocked: manager lock held`. Pass `--force` only when the owner says the other manager is gone.
 - Any other non-zero exit (for example 2): report the script's error output and stop.
 - `phase` printing `NOT HELD`: with no holder, acquire again; with a holder, stop as for `HELD`.
+- `merge.py run` exit 5, or `push.py --project` exit 3, yours or a subagent's: nothing was merged or
+  pushed. Log an `issue:` line with the output, then record a phase: `NOT HELD` as above, else go on.
 
 Record what you are doing with
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lock.py" phase $PROJECT_DIR "<phase>"` whenever it changes, in a
@@ -370,7 +372,8 @@ agent did its work, workarounds, and cleanup belong in Factory issues or the log
 ## Commits
 
 After each wave, and at the end of a `run`, `drive`, `babysit`, or `merge` outside a drive pass (Final summary), commit the state dir
-with a message naming what changed, and push the state branch when `pushState` is true. Never put a PR number in a commit message.
+with a message naming what changed, and push the state branch when `pushState` is true, only after
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lock.py" recheck $PROJECT_DIR` exits 0 (else as Manager lock says for exit 5). Never put a PR number in a commit message.
 A `squash` or `merge` auto-merge's commit message is the one `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.py" prepare` writes (Auto-merge).
 
 If the state commit fails with `Read-only file system` and `$FACTORY_DIR/.git` is a file, the state

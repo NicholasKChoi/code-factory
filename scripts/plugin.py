@@ -17,6 +17,9 @@ Contract:
   printed(name) -> str
     `bash <abs .sh>` or `python3 <abs .py>`, the shell-quoted path of script_cmd(name) with no
     arguments, for a command line a prompt prints.
+  lock_lost(project) -> str
+    Runs `lock.py recheck <project>`: "" when it exits 0, else one line saying why the caller must not
+    merge or push (`the manager lock is lost: ...` or lock.py's error).
 
 Command form:
   python3 plugin.py exec <name> [args...]
@@ -27,6 +30,7 @@ Command form:
 """
 import os
 import shlex
+import subprocess
 import sys
 
 RENAMES = {"run": "run-command"}
@@ -52,6 +56,19 @@ def script_cmd(name, *args):
 def printed(name):
     cmd = script_cmd(name)
     return "%s %s" % ("bash" if cmd[0] == "bash" else "python3", shlex.quote(cmd[1]))
+
+
+def lock_lost(project):
+    try:
+        done = subprocess.run(script_cmd("lock", "recheck", project), capture_output=True, text=True,
+                              stdin=subprocess.DEVNULL)
+    except OSError as e:
+        return "lock.py recheck did not run: %s" % e
+    if done.returncode == 0:
+        return ""
+    if done.returncode == 3:
+        return "the manager lock is lost: " + done.stdout.strip()
+    return (done.stderr.strip().splitlines() or ["lock.py recheck exited %d" % done.returncode])[-1]
 
 
 def _main(argv):

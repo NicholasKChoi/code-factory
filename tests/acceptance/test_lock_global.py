@@ -186,6 +186,70 @@ class LockGlobalTest(ScratchCase):
         self.assertIn("drive-loop.py: cannot take the manager lock for test", done.stderr)
         self.assertNotIn("already running", done.stderr)
 
+    def recheck(self, **kw):
+        return self.call("recheck", self.s.project, **kw)
+
+    def test_recheck_with_the_setting_off_is_ok_without_a_lock(self):
+        self.setting("false")
+        os.rename(self.s.origin, self.s.origin + ".gone")
+        self.assertEqual(self.recheck(), (0, "OK", ""))
+
+    def test_recheck_asks_origin_and_keeps_a_fresh_lease_as_it_is(self):
+        self.assertEqual(self.recheck(), (3, "NOT HELD", ""))
+        self.acquire()
+        before = self.lock()
+        self.assertEqual(self.recheck(session="a-subagent"), (0, "OK", ""))
+        self.assertEqual((self.lock(), self.commits()), (before, 1))
+
+    def test_recheck_after_a_sleep_renews_unless_another_machine_took_over(self):
+        self.acquire()
+        self.lock(until=int(time.time()) - 3000)
+        self.assertEqual(self.recheck(), (0, "OK", ""))
+        self.assertGreater(self.lock()["global"]["until"], time.time() + 800)
+        self.assertEqual(self.acquire("--force", machine="two", session="bob")[0], 0)
+        for until in (3000, -3000):    # check, then renew
+            with self.subTest(until):
+                self.lock(until=int(time.time()) + until, lost="")
+                code, out, _ = self.recheck()
+                self.assertEqual(code, 3)
+                self.assertRegex(out, r"^NOT HELD: local manager, mode run, until ")
+                self.assertEqual(self.call("phase", self.s.project, "x")[:2], (3, out))
+        self.assertEqual(self.record()["owner"], self.lock_of("two")["global"]["owner"])
+
+    def lock_of(self, machine):
+        [path] = self.files(machine)
+        with open(path) as f:
+            return json.load(f)
+
+    def test_recheck_with_origin_out_of_reach_is_exit_1_and_loses_nothing(self):
+        self.acquire()
+        before = self.lock()
+        os.rename(self.s.origin, self.s.origin + ".gone")
+        code, out, err = self.recheck()
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("could not be checked: global-lock.py: cannot read origin", err)
+        self.assertEqual(self.lock(), before)
+
+    def script(self, name, *args, **env):
+        env = {**self.s.env, "XDG_STATE_HOME": os.path.join(self.s.root, "one"), **env}
+        return subprocess.run([sys.executable, os.path.join(PLUGIN_ROOT, "scripts", name), *args], capture_output=True,
+                              text=True, timeout=TIMEOUT, env=env)
+
+    def pushed(self, branch):
+        return subprocess.run(["git", "-C", self.s.origin, "rev-parse", "-q", "--verify", "refs/heads/" + branch],
+                              capture_output=True).returncode == 0
+
+    def test_push_for_a_project_needs_the_lease(self):
+        self.acquire()
+        self.assertEqual(self.script("push.py", "--project", self.s.project, self.s.code, "HEAD:refs/heads/mine").returncode, 0)
+        self.assertTrue(self.pushed("mine"))
+        self.assertEqual(self.acquire("--force", machine="two", session="bob")[0], 0)
+        done = self.script("push.py", "--project", self.s.project, self.s.code, "HEAD:refs/heads/late")
+        self.assertEqual(done.returncode, 3, done.stderr)
+        self.assertRegex(done.stderr, r"^push\.py: not pushed: the manager lock is lost: NOT HELD: local manager, .*\n$")
+        self.assertFalse(self.pushed("late"))
+        self.assertEqual(self.script("push.py", self.s.code, "HEAD:refs/heads/plain").returncode, 0)
+
     def test_the_design_lane_has_no_lease(self):
         self.assertEqual(self.call("acquire", "--lane", "design", self.s.project, "design-ahead")[0], 0)
         self.assertNotIn("global", self.lock())

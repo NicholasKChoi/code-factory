@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Pushes a code branch to origin, falling back to HTTPS when the SSH transport fails or hangs.
-Usage: push.py <checkout dir> <git push arguments after the remote ...>
+Usage: push.py [--project <PROJECT_DIR>] <checkout dir> <git push arguments after the remote ...>
   e.g. push.py "$DIR" my-branch
        push.py "$DIR" --force-with-lease=my-branch HEAD:refs/heads/my-branch
        push.py "$DIR" --delete debug/x
@@ -13,6 +13,9 @@ still pushes to the remote `origin` (only its push URL is overridden for that co
 --force-with-lease=<ref> resolves against origin/<ref>), and origin's configured URL is not changed.
 Any other status, including 1 (the remote rejected the push), is returned as is without a retry,
 and so is any origin URL that has no HTTPS form.
+--project is for a manager's push and its subagents': `lock.py recheck <PROJECT_DIR>` runs first, and
+unless it exits 0 (REPO.md globalLock is off, or this machine still has the lock) nothing is pushed, one
+stderr line says why, and the exit is 3, which git push never gives.
 Exit status: the last attempt's; 2 for a bad CODE_FACTORY_PUSH_TIMEOUT or a missing checkout dir;
 1 when no checkout dir is given.
 """
@@ -20,6 +23,8 @@ import os
 import re
 import subprocess
 import sys
+
+import plugin
 
 SCP_URL = re.compile(r"git@([^:/]+):([^/][^:]*)")
 SSH_URL = re.compile(r"ssh://git@([^:/]+)(?::[0-9]+)?/(.+)", re.DOTALL)
@@ -66,8 +71,11 @@ def origin_url(checkout):
 
 
 def main(argv):
+    project = None
+    if argv[:1] == ["--project"] and len(argv) > 1:
+        project, argv = argv[1], argv[2:]
     if not argv or not argv[0]:
-        err("usage: push.py <checkout dir> <git push arguments ...>\n")
+        err("usage: push.py <checkout dir> <git push arguments ...>, or --project <PROJECT_DIR> before them\n")
         return 1
     checkout, args = argv[0], argv[1:]
     limit = os.environ.get("CODE_FACTORY_PUSH_TIMEOUT") or "30"
@@ -77,6 +85,11 @@ def main(argv):
     if not os.path.isdir(checkout):
         err(f"push.py: no checkout at {checkout}\n")
         return 2
+
+    why = plugin.lock_lost(project) if project is not None else ""
+    if why:
+        err(f"push.py: not pushed: {why}\n")
+        return 3
 
     rc, first = attempt(limit, checkout, "push", "origin", *args)
     if rc == 0:

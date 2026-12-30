@@ -1158,7 +1158,7 @@ class Pass:
         if r.returncode != 0 and "nothing to commit" not in r.stdout + r.stderr:
             raise DriverError(f"state commit failed: {(r.stderr or r.stdout).strip()}")
         if self.cfg.get("pushState"):
-            p = self.script("push", self.factory, "HEAD", check=False)
+            p = self.script("push", "--project", self.project, self.factory, "HEAD", check=False)
             if p.returncode != 0:
                 line = f"{self.now()} issue: state push failed (exit {p.returncode})"
                 print(line, file=sys.stderr)

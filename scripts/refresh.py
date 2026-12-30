@@ -172,6 +172,9 @@ def refresh(repo, pr, project, base_branch, base_tip):
         raise Skip("the latest refresh line already failed at %s" % base_tip)
     if behind_by(host, slug, base_tip, head) == 0:
         raise Skip("head %s is not behind %s" % (head, base_tip))
+    why = plugin.lock_lost(project)
+    if why:
+        raise Skip(why)
     new = push(host, slug, repo, pr, head)
     try:
         write_head(project, pr, new)
