@@ -18,12 +18,22 @@ tally means zeros.
 
 ## Tick
 
-1. `gh pr checks <n>` and `gh pr view <n> --json state,isDraft,headRefOid`. A draft PR is the PR this
-   agent watches: `state` is `OPEN`, `isDraft` is `true`, and `headRefOid` equals the expected SHA is
+1. Read the PR, then the checks of the expected SHA:
+
+   ```bash
+   gh api --hostname <host> 'repos/<repo>/pulls/<n>' --jq '{state, merged, draft, head: .head.sha}'
+   gh api --hostname <host> 'repos/<repo>/commits/<expected sha>/check-runs?per_page=100' --jq '.check_runs[] | {name, status, conclusion, details_url}'
+   gh api --hostname <host> 'repos/<repo>/commits/<expected sha>/status?per_page=100' --jq '.statuses[] | {context, state, target_url}'
+   ```
+
+   A check run whose `status` is not `completed` is still running, as is a status that is `pending`.
+   A `skipped` or `neutral` conclusion counts as a pass. A GitHub Actions check has its run id in
+   `details_url`, after `/actions/runs/`. A draft PR is the PR this
+   agent watches: `state` is `open`, `draft` is `true`, and `head` equals the expected SHA is
    the normal case, so go on to step 2. Stop with **STOPPED** only on one of these:
-   - `state` is not `OPEN`: `stop: closed`, reason "PR is <state>, not babysitting".
-   - `isDraft` is `false`: `stop: ready`, reason "PR is no longer a draft, not babysitting".
-   - `headRefOid` differs from the expected SHA: `stop: moved`, reason "head SHA changed to <sha>,
+   - `state` is not `open`: `stop: closed`, reason "PR is <merged or closed>, not babysitting".
+   - `draft` is `false`: `stop: ready`, reason "PR is no longer a draft, not babysitting".
+   - `head` differs from the expected SHA: `stop: moved`, reason "head SHA changed to <sha>,
      expected <sha>".
 2. All required checks pass: **GREEN** with the head SHA.
 3. Anything still running: **PENDING** with what is in flight.

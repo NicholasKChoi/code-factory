@@ -51,8 +51,11 @@ it), `<outcome> <child>: <cause>; unprocessed above: <children>`. The case is on
 Verify against GitHub first:
 
 ```bash
-gh pr list --search "is:open is:pr author:<prAuthor>" --json number,headRefName,baseRefName,isDraft --limit 100
+gh api --hostname <host> --paginate 'repos/<repo>/pulls?state=open&per_page=100' --jq '.[] | {number, head: .head.ref, base: .base.ref, draft, author: .user.login}'
 ```
+
+Keep only the PRs by `prAuthor` (`@me` is what `gh api --hostname <host> user --jq .login` prints;
+`app/<name>` is `<name>[bot]`).
 
 Build parent to child from base to head. Process parents before children.
 
@@ -72,7 +75,8 @@ The first child you replay takes as its old parent tip the given old tip when it
 else the `from <old>` of the pushed line of the child below it; each next child takes the
 `origin/<child below>` your checkout fetched, before you pushed it. On a base mismatch whose cause is
 the old tip, and on a whole-stack launch (no old tip given), take as the lowest child's old parent tip
-the commit below its PR's own commits (`gh pr view <n> --json commits`) instead.
+the commit below its PR's own commits instead, the first commit's parent:
+`gh api --hostname <host> 'repos/<repo>/pulls/<n>/commits' --jq '.[0].parents[0].sha'`.
 The new parent tip is `origin/<parent>` for the lowest child, the last printed tip for the first child
 after pushed ones, else the tip you just pushed.
 

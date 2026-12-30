@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-r"""Prepares the commit message of an Auto-merge `gh pr merge` call, and removes it afterwards.
+r"""Prepares the commit message of an Auto-merge, and removes it afterwards.
 Reads only: it never creates, readies, merges, or edits a PR.
 Usage: merge-message.py prepare <host/owner/repo> <pr> <project-dir> <squash|merge|rebase> [trailer]
        merge-message.py clean <project-dir> <pr>

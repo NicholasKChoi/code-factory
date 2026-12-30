@@ -41,7 +41,8 @@ An exemplar is the shape to follow for a file of its kind: its structure, and th
 it imports, which a new file reuses instead of writing its own.
 Read anything else only when your instructions name it or the task leads you to it.
 
-Use `gh --repo <host>/<repo>` with the values from `REPO.md` for every gh call.
+Reach GitHub with `gh api --hostname <host> 'repos/<repo>/...'` and `gh run ... --repo <host>/<repo>`, with
+the values from `REPO.md`. `gh pr`, `gh issue`, and `gh repo` fail in a Claude Code cloud session.
 
 ## Non-interactive
 
