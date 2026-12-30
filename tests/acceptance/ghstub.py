@@ -74,6 +74,31 @@ def rest_pr(title="t", body="", sha="f" * 40, number=12, state="OPEN"):
             "labels": [], "mergeable_state": "clean"}
 
 
+def write_prs(path, rows):
+    """Writes what pr_arms serves: rows of (number, head, base, merge state, author), the last two optional.
+    Each PR has GitHub's REST fields and the `gh pr list --json` ones, so either reader can use it."""
+    listed = []
+    for number, head, base, *rest in rows:
+        state, author = [*rest, *["CLEAN", "me"][len(rest):]]
+        pr = dict(rest_pr(number=number), head={"ref": head, "sha": "f" * 40}, base={"ref": base},
+                  mergeable_state=state.lower(), user={"login": author},
+                  headRefName=head, baseRefName=base, mergeStateStatus=state)
+        with open("%s-%d" % (path, number), "w") as f:
+            json.dump(pr, f)
+        listed.append(pr)
+    with open(path, "w") as f:
+        json.dump(listed, f)
+
+
+def pr_arms(path, hook):
+    """The arms of a bash `case "$*" in`: the signed-in user `me`, one PR, and the PR list. The file `hook`,
+    when it exists, runs before the list is printed."""
+    path, hook = shlex.quote(path), shlex.quote(hook)
+    return ("  api*' user') echo '{\"login\": \"me\"}' ;;\n"
+            f"  */pulls/[0-9]*) all=\"$*\"; cat {path}-\"${{all##*/}}\" ;;\n"
+            f"  *) [ ! -f {hook} ] || bash {hook} >&2; cat {path} ;;\n")
+
+
 def rest_checks(entries):
     """{part of the REST path: answer} for checks written as `gh pr checks --json name,workflow,bucket` gives
     them. Each is its own workflow run with its own event, so two of one name both count."""

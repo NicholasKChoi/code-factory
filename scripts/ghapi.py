@@ -7,6 +7,7 @@ calls work there and on the owner's machine. Callers keep the field names and va
 Contract:
   repo is `<host>/<owner>/<name>`, or `<owner>/<name>` for gh's default host.
   get(repo, path, deadline=None) -> the decoded JSON of GET repos/<owner>/<name>/<path>.
+  login(repo) -> str   the user gh is signed in as on repo's host, what `@me` means to `gh pr list`.
   view_pr(repo, number, deadline=None) -> dict      one PR, with mergeStateStatus.
   list_prs(repo, state, limit, base=None) -> [dict]   newest first, at most `limit` (at least 1), only
       PRs into branch `base` when it is given; state is `open`, `closed`, or `all`. No mergeStateStatus:
@@ -21,8 +22,9 @@ Contract:
   gh, only the newest run counts among those with the same name, workflow, and event.
   A PR dict: number (int), state (OPEN, CLOSED, MERGED), isDraft, mergedAt (None unless merged),
   headRefName, headRefOid, baseRefName, title, body (`` when empty), labels (list of objects with
-  `name`), and from view_pr mergeStateStatus: REST mergeable_state in capitals (DIRTY, BEHIND, CLEAN,
-  BLOCKED, UNSTABLE, ...), UNKNOWN when GitHub has not computed it. A closed PR is MERGED when its
+  `name`), author (object with `login`, `<name>[bot]` for a GitHub App), and from view_pr
+  mergeStateStatus: REST mergeable_state in capitals (DIRTY, BEHIND, CLEAN, BLOCKED, UNSTABLE, ...),
+  UNKNOWN when GitHub has not computed it. A closed PR is MERGED when its
   `merged` is true, or, where the answer has no `merged` (a list), when `merged_at` is set.
   REST has no reviewDecision; a caller that needs it still asks `gh pr view`.
   GhError: gh is missing, timed out (TIMEOUT seconds a call), or exited non-zero, its output is not
@@ -57,8 +59,18 @@ def _split(repo):
 
 def get(repo, path, deadline=None):
     host, slug = _split(repo)
-    cmd = ["gh", "api", *(["--hostname", host] if host else []), "repos/%s/%s" % (slug, path)]
-    what = "gh api %s" % path
+    return _read(host, "repos/%s/%s" % (slug, path), "gh api %s" % path, deadline)
+
+
+def login(repo):
+    user = _read(_split(repo)[0], "user", "gh api user", None)
+    if not isinstance(user, dict) or not isinstance(user.get("login"), str) or not user["login"]:
+        raise GhError("gh api user output has no login")
+    return user["login"]
+
+
+def _read(host, endpoint, what, deadline):
+    cmd = ["gh", "api", *(["--hostname", host] if host else []), endpoint]
     timeout = TIMEOUT if deadline is None else min(TIMEOUT, deadline - time.monotonic())
     if timeout <= 0:
         raise GhError("%s: the deadline passed" % what)
@@ -88,6 +100,7 @@ def _pr(raw, what):
             "title": raw["title"],
             "body": raw["body"] or "",
             "labels": raw["labels"],
+            "author": {"login": (raw.get("user") or {}).get("login") or ""},
         }
     except (KeyError, TypeError, AttributeError):
         raise GhError("%s output is not a PR" % what)

@@ -27,8 +27,9 @@ Steps, in order:
   1. `checkout.py scratch <project-dir> rebase-<parent> origin/<parent>` (characters of <parent>
      outside [A-Za-z0-9._-] become `-`), which fetches origin; a fetch that falls back to old refs
      is a failure.
-  2. `gh pr list --repo <host>/<repo> --search "is:open is:pr author:<prAuthor>"
-     --json number,headRefName,baseRefName --limit 100` (the fork form adds mergeStateStatus).
+  2. The open PRs whose author is <prAuthor> (`@me` is the user gh is signed in as, `app/<name>` a
+     GitHub App), read over REST (ghapi.py). The fork form also reads the child's PR alone, for its
+     mergeStateStatus. A failed read is a failure.
   3. Stack check, before any push; each rule failing is a base mismatch:
      - every child is the head of exactly one open PR;
      - each child's PR base is the child below it; the lowest child's is <parent>, or with --merged
@@ -101,17 +102,16 @@ Exit codes:
      not pushed, those below it were
   4  base mismatch: the stack check (with the fork form's checks) failed; nothing was pushed
 """
-import json
 import os
 import re
 import signal
 import subprocess
 import sys
-import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import ghapi  # noqa: E402
 import plugin  # noqa: E402
 
 CALLERS = ("update-push", "fixed", "automerge", "reconcile", "behind", "direct")
@@ -169,13 +169,12 @@ class Rebase:
         self.children = []
         self.at = 0
         self.dir = ""
-        self.gh_err = ""
         self.child = None
         self.signalled = False
         self.exiting = False
 
     # Processes. A SIGINT or SIGTERM while a child runs ends the run once that child exits, as a
-    # shell's trap does; at any other time it ends the run at once.
+    # shell's trap does; at any other time, a GitHub read (ghapi.py) included, it ends the run at once.
 
     def on_signal(self, signum, frame):
         if self.exiting:
@@ -247,11 +246,6 @@ class Rebase:
         return False
 
     def cleanup(self):
-        if self.gh_err:
-            try:
-                os.remove(self.gh_err)
-            except OSError:
-                pass
         if not self.dir:
             return
         if self.in_rebase():
@@ -347,33 +341,27 @@ class Rebase:
             self.stop("failed", 1, 0, "fetch from origin failed")
 
     def list_prs(self):
+        """The open PRs of prAuthor; in the fork form the child's own has mergeStateStatus."""
+        repo, author = "%s/%s" % (self.host, self.repo), self.author
         try:
-            fd, self.gh_err = tempfile.mkstemp(prefix="rebase-gh.", dir=os.environ.get("TMPDIR") or "/tmp")
-        except OSError:
-            self.stop("failed", 1, 0, "mktemp failed")
-        fields = "number,headRefName,baseRefName" + (",mergeStateStatus" if self.expect else "")
-        with os.fdopen(fd, "wb") as errf:
-            rc, out, err = self.run(["gh", "pr", "list", "--repo", "%s/%s" % (self.host, self.repo), "--search",
-                                     "is:open is:pr author:" + self.author, "--json", fields, "--limit", "100"],
-                                    stderr=errf)
-            errf.write(err)
-        prs = trimmed(out)
-        if rc != 0:
-            with open(self.gh_err, "rb") as f:
-                said = trimmed(f.read())
-            self.stop("failed", 1, 0, "gh pr list: " + first_line(said + (prs or "exited non-zero")))
+            prs = ghapi.list_prs(repo, "open", 1000)
+            if author == "@me":
+                author = ghapi.login(repo)
+            elif author.startswith("app/"):
+                author = author[len("app/"):] + "[bot]"
+            prs = [p for p in prs if p["author"]["login"].lower() == author.lower()]
+            if self.expect:
+                prs = [ghapi.view_pr(repo, p["number"]) if p["headRefName"] == self.children[0] else p for p in prs]
+        except (ghapi.GhError, ValueError) as e:
+            self.stop("failed", 1, 0, str(e))
         return prs
 
-    def check_prs(self, raw):
+    def check_prs(self, prs):
         """The PR rules of step 3: None, or (child index, cause) of the first rule that fails. A fork-form
         merge state that fails also marks the mismatch a refusal."""
         parent, merged, children = self.parent, self.merged, self.children
-        try:
-            prs = json.loads(raw)
-            rows = [(str(p["number"]), p["headRefName"], p["baseRefName"]) for p in prs]
-            states = {p["headRefName"]: p["mergeStateStatus"] for p in prs} if self.expect else {}
-        except (ValueError, TypeError, KeyError) as e:
-            self.stop("failed", 1, 0, "gh pr list output is not a PR list: %s" % e)
+        rows = [(str(p["number"]), p["headRefName"], p["baseRefName"]) for p in prs]
+        states = {p["headRefName"]: p.get("mergeStateStatus") for p in prs}
         try:
             lowest = {parent, merged} - {""}
             for i, child in enumerate(children):

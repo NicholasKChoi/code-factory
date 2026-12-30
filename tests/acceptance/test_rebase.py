@@ -8,6 +8,7 @@ import stat
 import subprocess
 import unittest
 
+import ghstub
 from fixture import PLUGIN_ROOT, WORKTREE_ROOT, Scratch, ScratchCase
 from modelcheck import require_history
 
@@ -27,8 +28,7 @@ class RebaseCase(ScratchCase):
         self.on_list = os.path.join(self.s.root, "gh-on-list.sh")
         self.write_exec(os.path.join(self.s.root, "bin", "gh"),
                         f"echo \"$*\" >> {shlex.quote(self.calls)}\n"
-                        f"[ ! -f {shlex.quote(self.on_list)} ] || bash {shlex.quote(self.on_list)} >&2\n"
-                        f"cat {shlex.quote(self.prs_file)}\n")
+                        'case "$*" in\n' + ghstub.pr_arms(self.prs_file, self.on_list) + "esac\n")
         self.set_prs()
 
     @staticmethod
@@ -39,9 +39,7 @@ class RebaseCase(ScratchCase):
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
 
     def set_prs(self, *pairs):
-        rows = [{"number": n, "headRefName": h, "baseRefName": b} for n, (h, b) in enumerate(pairs, 10)]
-        with open(self.prs_file, "w") as f:
-            json.dump(rows, f)
+        ghstub.write_prs(self.prs_file, [(n, *pair) for n, pair in enumerate(pairs, 10)])
 
     def on(self, branch, start=None):
         self.s.git("checkout", "-q", *(["-B", branch, start] if start else [branch]), cwd=self.w)
@@ -109,6 +107,23 @@ class RebaseCase(ScratchCase):
 
 
 class RebaseTest(RebaseCase):
+    def test_only_the_prs_of_pr_author_count(self):
+        repo_md = os.path.join(self.s.factory, "REPO.md")
+        with open(repo_md) as f:
+            text = f.read()
+        for author, login in (("@me", "Me"), ("octocat", "OctoCat"), ("app/helper", "helper[bot]")):
+            with self.subTest(author):
+                self.setUp()
+                with open(os.path.join(self.s.factory, "REPO.md"), "w") as f:
+                    f.write(re.sub(r"(?m)^prAuthor:.*$", f'prAuthor: "{author}"', text))
+                a1, _ = self.stack(("B",))
+                self.set_prs(("B", "A", "CLEAN", login), ("Y", "B", "CLEAN", "someone"))
+                done = self.rebase("A", a1, "B")
+                self.assertEqual(done.returncode, OK, done.stdout + done.stderr)
+                self.set_prs(("B", "A", "CLEAN", login), ("Y", "B", "CLEAN", login))
+                done = self.rebase("A", a1, "B")
+                self.assertRegex(done.stdout, r"unlisted PR #11 \(Y\) is based on B")
+
     def test_a_failed_scratch_call_names_checkout_py(self):
         a1, _ = self.stack(("B",))
         os.makedirs(os.path.dirname(self.scratch()), exist_ok=True)
@@ -454,8 +469,7 @@ class ForkCase(RebaseCase):
         return self.tip("B")
 
     def set_fork_pr(self, state):
-        with open(self.prs_file, "w") as f:
-            json.dump([{"number": 7, "headRefName": "B", "baseRefName": "main", "mergeStateStatus": state}], f)
+        ghstub.write_prs(self.prs_file, [(7, "B", "main", state)])
 
     def fork(self, *tail, env=None):
         return self.s.run("scripts/rebase.py", self.s.project, "main", "fork", *tail, env=env)
@@ -592,11 +606,7 @@ class ForkTest(ForkCase):
                 self.on("C", "B")
                 self.put("c.txt", "1\n", "c1")
                 self.push("C")
-                with open(self.prs_file, "w") as f:
-                    json.dump([{"number": 7, "headRefName": "B", "baseRefName": "main",
-                                "mergeStateStatus": "DIRTY"},
-                               {"number": 8, "headRefName": "C", "baseRefName": "B",
-                                "mergeStateStatus": "CLEAN"}], f)
+                ghstub.write_prs(self.prs_file, [(7, "B", "main", "DIRTY"), (8, "C", "B")])
                 before = self.refs()
                 done = self.fork("--expect", old, "B")
                 self.assertEqual(done.returncode, MISMATCH, done.stdout + done.stderr)
@@ -748,9 +758,7 @@ class CallerTest(ForkCase):
         self.on("C", "B")
         self.put("c.txt", "1\n", "c1")
         self.push("C")
-        with open(self.prs_file, "w") as f:
-            json.dump([{"number": 7, "headRefName": "B", "baseRefName": "main", "mergeStateStatus": "DIRTY"},
-                       {"number": 8, "headRefName": "C", "baseRefName": "B", "mergeStateStatus": "CLEAN"}], f)
+        ghstub.write_prs(self.prs_file, [(7, "B", "main", "DIRTY"), (8, "C", "B")])
         before = self.refs()
         done = self.call("behind", "main", "fork", "--expect", old, "B")
         self.assertEqual(done.returncode, MISMATCH, done.stdout + done.stderr)
@@ -889,12 +897,23 @@ class CallerTest(ForkCase):
 class PortTest(ForkCase):
     """What only the Python port can show: its header, the `.py` names in its lines, and an exception's exit."""
 
+    # Step 2 of the header: what rebase.sh did, and what rebase.py does instead.
+    SHELL_PR_LIST = (
+        '#   2. `gh pr list --repo <host>/<repo> --search "is:open is:pr author:<prAuthor>"\n'
+        "#      --json number,headRefName,baseRefName --limit 100` (the fork form adds mergeStateStatus).\n")
+    REST_PR_LIST = (
+        "#   2. The open PRs whose author is <prAuthor> (`@me` is the user gh is signed in as, `app/<name>` a\n"
+        "#      GitHub App), read over REST (ghapi.py). The fork form also reads the child's PR alone, for its\n"
+        "#      mergeStateStatus. A failed read is a failure.\n")
+
     def test_the_header_is_the_shell_header_with_the_name_changed(self):
         with open(os.path.join(PLUGIN_ROOT, "tests", "acceptance", "models", "rebase.json")) as f:
             commit = json.load(f)["origin"]["commit"]
         require_history(self, PLUGIN_ROOT, commit)
         with open(os.path.join(Scratch.old_scripts(commit), "scripts", "rebase.sh")) as f:
-            lines = f.read().splitlines()[1:]
+            shell = f.read()
+        self.assertEqual(shell.count(self.SHELL_PR_LIST), 1)
+        lines = shell.replace(self.SHELL_PR_LIST, self.REST_PR_LIST).splitlines()[1:]
         header = []
         for line in lines:
             if not line.startswith("#"):
