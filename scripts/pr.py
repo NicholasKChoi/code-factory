@@ -14,7 +14,8 @@ title: prints `<badge> <text>`. The badge comes from each ticket's `Type`: Featu
   feat > fix > chore > docs. The text is the title of the highest-type ticket (the first in graph
   order on a tie): its `# <id>: <title>` heading with the id and colon removed. The title carries
   no ticket id, milestone id, or `#<n>` beyond what the ticket title itself says.
-create: `gh pr create --draft --base <base> --head <branch> --title <title> --body ""` and prints
+create: opens a draft PR with an empty body: `gh api -X POST repos/<owner>/<repo>/pulls -F draft=true`
+  with title, head, base, and body as raw string fields (REST: ghapi.py says why). Prints
   `created #<n> <url>`. A standalone PR (any given id has milestone `none`) bases on the base branch:
   when <base> equals the `branch` cell of any graph row, it prints a stderr message naming <base>
   and exits 2 with no gh call. A milestone id with any base is not checked.
@@ -26,17 +27,16 @@ body: `gh api -X PATCH repos/<owner>/<repo>/pulls/<pr> -F body=@<body-file>`, pl
   `body #<pr> failed: <first stderr line>; saved <path>`; when next.py exits non-zero or prints no
   path, saves nothing and prints `body #<pr> failed: <first stderr line>; unsaved (next.py exit <c>)`.
   The title is never saved; a later rewrite sets it.
-footer: reads the PR body with `gh pr view <pr> --json body --jq .body` (dropping the one newline jq
-  adds), keeps every character before the first `<!-- <marker> -->` (the marker is matched as plain
-  text), replaces from that comment to the end with the contents of <footer-file> (appended when the
-  body has no marker; an empty body gives the footer alone), checks the file it will send still
-  begins with the old text above the marker, and PATCHes it as `-F body=@<file>`. Prints
+footer: reads the PR body over REST (ghapi.py), keeps every character before the first
+  `<!-- <marker> -->` (the marker is matched as plain text), replaces from that comment to the end
+  with the contents of <footer-file> (appended when the body has no marker; an empty body gives the
+  footer alone), checks the file it will send still begins with the old text above the marker, and PATCHes it as `-F body=@<file>`. Prints
   `footer #<pr> rewritten`. A failed read, a failed check, or a failed PATCH prints one line
   `failed: <why>`, and the first two send no PATCH, so a failed read never sends the footer as the
   whole body.
   <footer-file> must contain `<!-- <marker> -->`, which an empty file does not.
-base: reads the PR's current base with `gh pr view <pr> --json baseRefName --jq .baseRefName`. When
-  it already equals <base>, sends no PATCH and prints `base #<pr> unchanged`. Otherwise PATCHes
+base: reads the PR's current base over REST (ghapi.py). When it already equals <base>, sends no
+  PATCH and prints `base #<pr> unchanged`. Otherwise PATCHes
   `-f base=<base>` (a raw string field) and prints `base #<pr> set to <base>`. A failed read or
   PATCH prints one line `failed: <why>` and exits 1; a failed read sends no PATCH.
   <base> must be a branch name `git check-ref-format --branch` accepts and not start with `-`.
@@ -47,6 +47,7 @@ Exit 0: done. 1: the gh call failed (create, or footer's or base's read or PATCH
   marker, a missing, empty, or marker-less footer file, an invalid base branch name) or create's
   refusal of a standalone PR stacked on a graph row's branch, with a stderr message and no gh call.
 """
+import json
 import os
 import re
 import subprocess
@@ -55,6 +56,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import ghapi  # noqa: E402
 import mdtable  # noqa: E402
 import plugin  # noqa: E402
 
@@ -64,7 +66,6 @@ BADGE = {"Feature": "feat:", "Bug": "fix:", "Chore": "chore:", "Docs": "docs:"}
 RANK = ["feat:", "fix:", "chore:", "docs:"]
 NUMBER = re.compile(r"[1-9][0-9]*")
 FULL_SHA = re.compile(r"[0-9a-f]{40}")
-PULL_URL = re.compile(r"https://[^ \n]*/pull/[0-9]*")
 
 
 class Failed(Exception):
@@ -82,16 +83,20 @@ def first_line(text):
     return next((line for line in text.split("\n") if line), "")
 
 
-def run_gh(args, stderr_only=False):
-    """(exit code, output). Output is stdout and stderr merged, or only stderr when `stderr_only`
-    (the caller then discards stdout)."""
+def run_gh(args):
+    """(exit code, stdout, stderr)."""
     try:
-        done = subprocess.run(["gh", *args], stdout=subprocess.DEVNULL if stderr_only else subprocess.PIPE,
-                              stderr=subprocess.PIPE if stderr_only else subprocess.STDOUT)
+        done = subprocess.run(["gh", *args], capture_output=True)
     except OSError as e:
-        return 127, "gh: %s" % e.strerror
-    out = done.stderr if stderr_only else done.stdout
-    return done.returncode, out.decode(errors="replace").rstrip("\n")
+        return 127, "", "gh: %s" % e.strerror
+    return done.returncode, done.stdout.decode(errors="replace"), done.stderr.decode(errors="replace").rstrip("\n")
+
+
+def view(repo, pr):
+    try:
+        return ghapi.view_pr(repo, pr)
+    except (ghapi.GhError, ValueError) as e:
+        raise Failed("failed: %s" % e)
 
 
 def read_graph(project, need):
@@ -144,6 +149,15 @@ def stacked_standalone(project, base, ids):
     return bool(standalone and base and any(r["branch"] == base for r in rows))
 
 
+def reasons(answer):
+    """The messages in GitHub's error answer: gh's stderr says only `Validation Failed`, not that, say, a PR
+    already exists."""
+    try:
+        return [e["message"] for e in json.loads(answer)["errors"] if isinstance(e.get("message"), str)]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return []
+
+
 def create(repo, project, base, branch, ids):
     try:
         refused = stacked_standalone(project, base, ids)
@@ -154,43 +168,38 @@ def create(repo, project, base, branch, ids):
               % base, file=sys.stderr)
         sys.exit(2)
     title = title_or_failed(project, ids)
-    code, out = run_gh(["pr", "create", "--repo", repo, "--draft", "--base", base, "--head", branch,
-                        "--title", title, "--body", ""])
+    code, out, err = run_gh(api_args(repo, "POST", "pulls") + [
+        "-F", "draft=true", "-f", "title=" + title, "-f", "head=" + branch, "-f", "base=" + base, "-f", "body="])
     if code:
-        raise Failed("failed: gh pr create: %s" % first_line(out))
-    urls = [m for line in out.split("\n") for m in PULL_URL.findall(line)]
-    url = urls[-1] if urls else ""
-    print("created #%s %s" % (url.rsplit("/", 1)[-1], url))
+        raise Failed("failed: gh api: %s" % "; ".join([first_line(err or "gh api exited non-zero"), *reasons(out)]))
+    try:
+        made = json.loads(out)
+        print("created #%d %s" % (made["number"], made["html_url"]))
+    except (ValueError, KeyError, TypeError):
+        raise Failed("failed: gh api: the PR may be open, but the answer names no PR")
+
+
+def api_args(repo, method, path):
+    host, slug = repo.split("/", 1)[0], repo.split("/", 1)[-1]
+    return ["api", "--hostname", host, "-X", method, "repos/%s/%s" % (slug, path)]
 
 
 def patch_args(repo, pr):
-    host, slug = repo.split("/", 1)[0], repo.split("/", 1)[-1]
-    return ["api", "--hostname", host, "-X", "PATCH", "repos/%s/pulls/%s" % (slug, pr)]
+    return api_args(repo, "PATCH", "pulls/" + pr)
 
 
 def base(repo, pr, target):
-    code, cur = run_gh(["pr", "view", pr, "--repo", repo, "--json", "baseRefName", "--jq", ".baseRefName"])
-    if code:
-        raise Failed("failed: gh pr view: %s" % first_line(cur or "gh pr view exited non-zero"))
-    if cur == target:
+    if view(repo, pr)["baseRefName"] == target:
         print("base #%s unchanged" % pr)
         return
-    code, err = run_gh(patch_args(repo, pr) + ["-f", "base=" + target], stderr_only=True)
+    code, _, err = run_gh(patch_args(repo, pr) + ["-f", "base=" + target])
     if code:
         raise Failed("failed: gh api: %s" % first_line(err or "gh api exited non-zero"))
     print("base #%s set to %s" % (pr, target))
 
 
 def footer(repo, pr, marker, file):
-    try:
-        done = subprocess.run(["gh", "pr", "view", pr, "--repo", repo, "--json", "body", "--jq", ".body"],
-                              capture_output=True)
-    except OSError as e:
-        raise Failed("failed: gh pr view: gh: %s" % e.strerror)
-    if done.returncode:
-        raise Failed("failed: gh pr view: %s" % first_line(done.stderr.decode(errors="replace").rstrip("\n")))
-    old_raw = done.stdout
-    old = old_raw[:-1] if old_raw.endswith(b"\n") else old_raw
+    old = view(repo, pr)["body"].encode()
     try:
         with open(file, "rb") as f:
             text = f.read()
@@ -200,13 +209,13 @@ def footer(repo, pr, marker, file):
     if at < 0:
         at = len(old)
     new = old[:at] + text
-    if at > 0 and new[:at] != old_raw[:at]:
+    if at > 0 and new[:at] != old[:at]:
         raise Failed("failed: new body does not begin with the old text above the marker")
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "new")
         with open(path, "wb") as f:
             f.write(new)
-        code, err = run_gh(patch_args(repo, pr) + ["-F", "body=@" + path], stderr_only=True)
+        code, _, err = run_gh(patch_args(repo, pr) + ["-F", "body=@" + path])
     if code:
         raise Failed("failed: gh api: %s" % first_line(err or "gh api exited non-zero"))
     print("footer #%s rewritten" % pr)
@@ -216,7 +225,7 @@ def body(repo, project, pr, file, sha, ids):
     args = patch_args(repo, pr) + ["-F", "body=@" + file]
     if ids:
         args += ["-f", "title=" + title_or_failed(project, ids)]
-    code, err = run_gh(args, stderr_only=True)
+    code, _, err = run_gh(args)
     if not code:
         print("body #%s rewritten" % pr)
         return 0

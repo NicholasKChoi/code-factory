@@ -96,7 +96,8 @@ its old head. "no PRs opened" covers that.
    Skip a base-only branch's own diff, but its tip must be an ancestor of the member above it
    (`git merge-base --is-ancestor <base-only> <member>`). If either fails (for example a diamond),
    stop and report that the stack needs linearizing, with `verdict: NOT_LINEAR`.
-2. Never operate on the base branch. For each batch member, `gh pr view <branch> --json number,url,isDraft`;
+2. Never operate on the base branch. For each batch member, find its open PR (no output: it has none):
+   `gh api 'repos/<repo>/pulls?state=open&head=<repo owner>:<branch>' --jq '.[] | {number, html_url, draft}'`;
    update an existing PR instead of duplicating it. A branch with an open PR is an update even when
    the manager marked it new; this does not apply to a base-only branch, which is never an update.
 3. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/push.py" <scratch path> <branch>` for each task, new and update alike, bottom up across

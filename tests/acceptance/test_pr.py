@@ -6,6 +6,7 @@ import stat
 import subprocess
 import unittest
 
+import ghstub
 from fixture import PLUGIN_ROOT, TIMEOUT
 from modelcheck import require_history
 from test_merge_message import GRAPH_HEADER, REPO, MergeMessageCase
@@ -17,7 +18,11 @@ def gh_call_problem(argv):
     """Why `argv` (one recorded gh call) is not one the script may make, or None."""
     if argv[:2] == ["pr", "create"]:
         return None if "--draft" in argv else "pr create without --draft"
-    if argv[:2] == ["pr", "view"] or argv[:1] == ["api"]:
+    if argv[:1] == ["api"]:
+        if any(a.endswith("/merge") for a in argv):
+            return "gh api merge"
+        return "POST without draft=true" if "POST" in argv and "draft=true" not in argv else None
+    if argv[:2] == ["pr", "view"]:
         return None
     return "gh " + " ".join(argv[:2])
 
@@ -42,12 +47,13 @@ class PrCase(MergeMessageCase):
             rows.append((tid, "none", "", rel))
         self.graph(rows)
 
-    def gh(self, code=0, out="https://github.com/owner/repo/pull/57", err="boom"):
+    def gh(self, code=0, out='{"number": 57, "html_url": "https://github.com/owner/repo/pull/57"}', err="boom"):
         path = os.path.join(self.s.root, "bin", "gh")
         with open(path, "w") as f:
             f.write("#!/usr/bin/env bash\n"
                     f"printf '%s\\x1f' \"$@\" >> {shlex.quote(self.calls)}; echo >> {shlex.quote(self.calls)}\n"
-                    f"[ {code} = 0 ] && echo {shlex.quote(out)} || echo {shlex.quote(err)} >&2\n"
+                    f"echo {shlex.quote(out)}\n"
+                    f"[ {code} = 0 ] || echo {shlex.quote(err)} >&2\n"
                     f"exit {code}\n")
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
 
@@ -87,15 +93,25 @@ class CreateTest(PrCase):
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertEqual(done.stdout.strip(), "created #57 https://github.com/owner/repo/pull/57")
         call = self.args()[0]
-        self.assertEqual(call[call.index("--title") + 1], "fix: Quote `x` $HOME \"y\" it's")
-        self.assertEqual(call[call.index("--body") + 1], "")
-        self.assertIn("--draft", call)
+        self.assertEqual(call, ["api", "--hostname", "github.com", "-X", "POST", "repos/owner/repo/pulls",
+                                "-F", "draft=true", "-f", "title=fix: Quote `x` $HOME \"y\" it's",
+                                "-f", "head=eng-1", "-f", "base=main", "-f", "body="])
 
     def test_create_failure(self):
         self.tickets(("ENG-1", "Bug", "x"))
-        self.gh(code=1)
-        done = self.s.run(self.script, "create", REPO, self.s.project, "main", "eng-1", "ENG-1")
-        self.assertEqual((done.returncode, done.stdout.strip()), (1, "failed: gh pr create: boom"))
+        exists = "A pull request already exists for owner:eng-1."
+        no_pr = "the PR may be open, but the answer names no PR"
+        for case, stub, why in (
+                ("a refusal with GitHub's reason",
+                 {"code": 1, "err": "gh: Validation Failed (HTTP 422)", "out": json.dumps(
+                     {"message": "Validation Failed", "errors": [{"code": "custom", "message": exists}, {"code": "x"}]})},
+                 "gh: Validation Failed (HTTP 422); " + exists),
+                ("a refusal with none", {"code": 1, "out": ""}, "boom"),
+                ("not JSON", {"out": "<html>"}, no_pr), ("no number", {"out": "{}"}, no_pr)):
+            with self.subTest(case=case):
+                self.gh(**stub)
+                done = self.s.run(self.script, "create", REPO, self.s.project, "main", "eng-1", "ENG-1")
+                self.assertEqual((done.returncode, done.stdout.strip()), (1, "failed: gh api: " + why))
 
     def rows(self, *specs):
         """specs: (id, milestone, branch); a ticket file per id, rows written in order."""
@@ -135,7 +151,7 @@ class CreateTest(PrCase):
             with self.subTest(case=case):
                 done = self.create(base, *ids)
                 self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-                self.assertEqual(self.args()[-1][self.args()[-1].index("--base") + 1], base)
+                self.assertIn("base=" + base, self.args()[-1])
         self.assertEqual(len(self.args()), 2)
 
 
@@ -181,7 +197,7 @@ class BodyTest(PrCase):
         scripts = os.path.join(self.s.root, "scripts-copy")
         os.makedirs(scripts, exist_ok=True)
         self.script = shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", "pr.py"), scripts)
-        for name in ("mdtable.py", "plugin.py"):
+        for name in ("mdtable.py", "plugin.py", "ghapi.py"):
             shutil.copy(os.path.join(PLUGIN_ROOT, "scripts", name), scripts)
         record = os.path.join(self.s.root, "counter-calls")
         with open(os.path.join(scripts, "next.py"), "w") as f:
@@ -240,17 +256,17 @@ class FooterTest(PrCase):
             f.write(text)
 
     def gh_pr(self, body, view_code=0, patch_code=0):
-        """Fake gh: `pr view` prints body plus jq's newline; `api` copies the -F body=@file it got."""
+        """Fake gh: a read prints the PR with this body; a PATCH copies the -F body=@file it got."""
         bin_gh = os.path.join(self.s.root, "bin", "gh")
         stored = os.path.join(self.s.root, "stored.md")
         with open(stored, "w") as f:
-            f.write(body)
+            json.dump(ghstub.rest_pr(body=body, number=57), f)
         with open(bin_gh, "w") as f:
             f.write("#!/usr/bin/env bash\n"
                     f"printf '%s\\x1f' \"$@\" >> {shlex.quote(self.calls)}; echo >> {shlex.quote(self.calls)}\n"
-                    "if [ \"$1\" = pr ]; then\n"
+                    "if [[ \"$*\" != *PATCH* ]]; then\n"
                     f"  [ {view_code} = 0 ] || {{ echo 'view boom' >&2; exit {view_code}; }}\n"
-                    f"  cat {shlex.quote(stored)}; echo; exit 0\n"
+                    f"  cat {shlex.quote(stored)}; exit 0\n"
                     "fi\n"
                     "for a in \"$@\"; do case $a in body=@*) "
                     f"cp \"${{a#body=@}}\" {shlex.quote(self.sent)};; esac; done\n"
@@ -275,7 +291,7 @@ class FooterTest(PrCase):
         call = self.patches()[0]
         self.assertEqual(call[:6], ["api", "--hostname", "github.com", "-X", "PATCH",
                                     "repos/owner/repo/pulls/57"])
-        self.assertEqual(self.args()[0][:5], ["pr", "view", "57", "--repo", REPO])
+        self.assertEqual(self.args()[0], ["api", "--hostname", "github.com", "repos/owner/repo/pulls/57"])
 
     def test_splice_cases(self):
         plain = "cf.*[stack]"
@@ -298,7 +314,7 @@ class FooterTest(PrCase):
         self.gh_pr(TEXT, view_code=1)
         done = self.footer_run()
         self.assertEqual(self.patches(), [])
-        self.assertEqual((done.returncode, done.stdout.strip()), (1, "failed: gh pr view: view boom"))
+        self.assertEqual((done.returncode, done.stdout.strip()), (1, "failed: gh api pulls/57: view boom"))
 
     def test_empty_body_read_sends_the_footer_alone(self):
         self.gh_pr("")
@@ -346,13 +362,14 @@ class FooterTest(PrCase):
 
 class BaseTest(PrCase):
     def gh_base(self, current="eng-1-parent", view_code=0, patch_code=0):
+        shown = json.dumps(dict(ghstub.rest_pr(number=57), base={"ref": current}))
         bin_gh = os.path.join(self.s.root, "bin", "gh")
         with open(bin_gh, "w") as f:
             f.write("#!/usr/bin/env bash\n"
                     f"printf '%s\\x1f' \"$@\" >> {shlex.quote(self.calls)}; echo >> {shlex.quote(self.calls)}\n"
-                    "if [ \"$1\" = pr ]; then\n"
+                    "if [[ \"$*\" != *PATCH* ]]; then\n"
                     f"  [ {view_code} = 0 ] || {{ echo 'view boom' >&2; exit {view_code}; }}\n"
-                    f"  echo {shlex.quote(current)}; exit 0\n"
+                    f"  printf '%s' {shlex.quote(shown)}; exit 0\n"
                     "fi\n"
                     f"[ {patch_code} = 0 ] || {{ echo 'patch boom' >&2; exit {patch_code}; }}\n")
         os.chmod(bin_gh, os.stat(bin_gh).st_mode | stat.S_IXUSR)
@@ -367,8 +384,7 @@ class BaseTest(PrCase):
     def test_retargets_a_pr_whose_base_is_the_merged_branch(self):
         self.gh_base()
         self.assertEqual(self.base_run(REPO, "57", "main"), (0, "base #57 set to main"))
-        self.assertEqual(self.args()[0], ["pr", "view", "57", "--repo", REPO, "--json",
-                                          "baseRefName", "--jq", ".baseRefName"])
+        self.assertEqual(self.args()[0], ["api", "--hostname", "github.com", "repos/owner/repo/pulls/57"])
         self.assertEqual(self.patches(), [["api", "--hostname", "github.com", "-X", "PATCH",
                                            "repos/owner/repo/pulls/57", "-f", "base=main"]])
 
@@ -379,7 +395,7 @@ class BaseTest(PrCase):
 
     def test_failed_read_sends_no_patch(self):
         self.gh_base(view_code=1)
-        self.assertEqual(self.base_run(REPO, "57", "main"), (1, "failed: gh pr view: view boom"))
+        self.assertEqual(self.base_run(REPO, "57", "main"), (1, "failed: gh api pulls/57: view boom"))
         self.assertEqual(self.patches(), [])
 
     def test_failed_patch_is_reported(self):
@@ -416,6 +432,9 @@ class GhCallRuleTest(unittest.TestCase):
             (["pr", "create", "--repo", REPO], "pr create without --draft"),
             (["pr", "view", "57"], None),
             (["api", "--hostname", "github.com"], None),
+            (["api", "-X", "POST", "repos/owner/repo/pulls", "-F", "draft=true"], None),
+            (["api", "-X", "POST", "repos/owner/repo/pulls"], "POST without draft=true"),
+            (["api", "-X", "PUT", "repos/owner/repo/pulls/57/merge"], "gh api merge"),
             (["pr", "ready", "57"], "gh pr ready"),
             (["pr", "merge", "57"], "gh pr merge"),
             (["issue", "list"], "gh issue list"),
