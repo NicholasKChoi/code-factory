@@ -230,20 +230,61 @@ class StackTest(RebasesCase):
         self.assertTrue(out[0].startswith("needs-you: "))
         self.assertEqual(self.rebase_calls(), [])
 
-    def test_automerge_retargets_runs_bookkeeping_and_walks_from_the_lowest_child(self):
+    def merged_below(self):
+        """eng-1 is merged; #12 still sits on it, and rebase.py rebases #12 and #13 cleanly."""
         self.s.run("scripts/graph.py", os.path.join(self.s.project, "TASK-GRAPH.md"), "set", "T-2",
                    "dependsOn=T-1", check=True)
         self.s.run("scripts/graph.py", os.path.join(self.s.project, "TASK-GRAPH.md"), "set", "T-3",
                    "dependsOn=T-2", check=True)
         self.prs([(12, "eng-2", "eng-1"), (13, "eng-3", "eng-2")])
         self.rebase_out(0, self.pushed(("eng-2", NEW2), ("eng-3", NEW3)) + "action: bookkeeping\n")
+        with open(os.path.join(self.s.project, "PROJECT.md"), "w") as f:
+            f.write("---\nstackMarker: cf-stack\n---\n")
+
+    def bodies_patched(self):
+        return [c[c.index("PATCH") + 1] for c in self.gh_calls() if any(a.startswith("body=@") for a in c)]
+
+    def test_automerge_retargets_runs_bookkeeping_and_walks_from_the_lowest_child(self):
+        self.merged_below()
         out = self.start("automerge", "eng-1", NEW1, "--walk")
         self.assertEqual(self.rebase_calls()[0][1:], ["--caller", "automerge", "main", NEW1, "--merged", "eng-1",
                                                       "eng-2", "eng-3"])
-        self.assertEqual(self.brief(out)["case"], "bookkeeping")
         self.assertIn("base=main", [c[-1] for c in self.gh_calls() if "repos/o/r/pulls/12" in c])
-        done = self.then(out, self.report("verdict: DONE\n"))
-        self.assertEqual(done, ["action: babysit 12"])
+        self.assertEqual(self.bodies_patched(), ["repos/o/r/pulls/12", "repos/o/r/pulls/13"])
+        self.assertEqual(out, ["action: babysit 12"])
+        self.assertNotIn("issue:", self.logged())
+
+    def test_a_reconciled_merge_runs_bookkeeping_and_babysits_the_children(self):
+        self.merged_below()
+        self.record({12: {"headSha": NEW2}, 13: {"headSha": NEW3}})
+        out = self.start("reconcile", "11", "eng-1", NEW1, "eng-2", "eng-3")
+        self.assertEqual(self.bodies_patched(), ["repos/o/r/pulls/12", "repos/o/r/pulls/13"])
+        self.assertEqual(out, ["action: babysit 12"])
+
+    def test_bookkeeping_after_the_agent_covers_the_prs_below_the_children_too(self):
+        self.merged_below()
+        self.prs([(11, "eng-1", "main"), (12, "eng-2", "eng-1"), (13, "eng-3", "eng-2")])
+        out = self.start("direct", "eng-2", "none", "eng-3")
+        for word, patched in (("DONE", 3), ("ABORTED\nat: eng-3\nreason: x", 6), ("FAILED\nat: eng-3\nreason: x", 6)):
+            with self.subTest(word):
+                self.then(out, self.report("verdict: %s\n" % word))
+                self.assertEqual(self.bodies_patched(), ["repos/o/r/pulls/%d" % n for n in (11, 12, 13)] * (patched // 3))
+        self.assertNotIn("issue:", self.logged())
+
+    def test_two_prs_on_one_branch_leave_the_footers_alone(self):
+        self.merged_below()
+        self.prs([(11, "eng-1", "main"), (12, "eng-2", "eng-1"), (13, "eng-3", "eng-1")])
+        out = self.start("direct", "eng-1", "none", "eng-2")
+        self.then(out, self.report("verdict: DONE\n"))
+        self.assertEqual(self.bodies_patched(), [])
+        self.assertIn("issue: rebase bookkeeping: the open PRs around eng-1 are not one line", self.logged())
+
+    def test_failed_bookkeeping_is_an_issue_and_the_walk_goes_on(self):
+        self.merged_below()
+        os.remove(os.path.join(self.s.project, "PROJECT.md"))
+        out = self.start("automerge", "eng-1", NEW1, "--walk")
+        self.assertEqual(out, ["action: babysit 12"])
+        self.assertIn("issue: rebase bookkeeping: failed: cannot read PROJECT.md", self.logged())
 
     def test_a_failed_pr_list_is_exit_2_and_never_no_children(self):
         with open(os.path.join(self.s.root, "bin", "gh-prs.json"), "w") as f:

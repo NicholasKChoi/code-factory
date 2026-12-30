@@ -38,7 +38,7 @@ for automerge, none found) ends with done. Every other start runs `rebase.py --c
 records each pushed tip, writes openPRs.<pr>.headSha for each `head of <child> not recorded` stderr
 line, and routes its `action:` line:
   babysit-start          the babysitting step
-  bookkeeping            the rebase agent, case bookkeeping
+  bookkeeping            the bookkeeping, then the babysitting step
   resync <branch>        checkout.py task with the pre-call record and own-commit check again; a
                          failure is an `issue:` and a needs-you line for that task only
   rebase-agent from <c>  the rebase agent, case conflict, from <c>
@@ -53,7 +53,14 @@ unparsed report gets one `continue rebase`, then a needs-you line. behind: DONE 
 the branch is the resync; ABORTED writes a `(rebase)` Rework section (Required fixes: merge
 origin/<baseBranch> into the branch) and sets the row to rework, reworkCount unchanged, unless the
 ticket already has two `(rebase)` Reworks, which is a needs-you human-stop; anything else is a
-needs-you line. Other callers: a word other than DONE is a needs-you line; then the babysitting step.
+needs-you line. Other callers: a word other than DONE is a needs-you line; after DONE and ABORTED the
+bookkeeping; then the babysitting step.
+
+Bookkeeping: `stack.py <repo> <PROJECT_DIR> <base> <pr>...` repairs the PR bases and stack footers of the
+whole stack, read from the open PRs' bases: from the lowest child down to the PR not based on another
+open PR's branch, and up from there. <base> is that lowest PR's base, or baseBranch when it is still the
+merged branch. A failed read, two PRs on one branch, and each `failed:` line are an `issue:`, and the run
+goes on.
 
 behind: every run that made a rebase.py call or used the merge form logs the line
 `reconcile.py behind <PROJECT_DIR> <pr> exit <code>|merge <result> <base tip>` prints, once its
@@ -451,7 +458,8 @@ def rebase_sh(r, args):
     if word == "babysit-start":
         return babysit_step(r)
     if word == "bookkeeping":
-        return launch(r, "bookkeeping", r.d["script"])
+        bookkeeping(r)
+        return babysit_step(r)
     if word == "resync":
         return resync(r)
     if act.startswith("rebase-agent from "):
@@ -465,6 +473,36 @@ def rebase_sh(r, args):
     if r.d["caller"] == "behind":
         behind_line(r, "failed")
     return r.done()
+
+
+def whole_stack(r):
+    """(base, PR numbers bottom-up) of the stack the children are in, as GitHub's open PRs have it."""
+    by_head = {p["headRefName"]: p for p in r.open_prs().values()}
+    bottom, seen = r.d["children"][0], set()
+    if bottom not in by_head:
+        raise Fail("no open PR for %s" % bottom)
+    while by_head[bottom]["baseRefName"] in by_head and bottom not in seen:
+        seen.add(bottom)
+        bottom = by_head[bottom]["baseRefName"]
+    above = chain_above(r, by_head, bottom)
+    if above is None or bottom in seen:
+        raise Fail("the open PRs around %s are not one line" % bottom)
+    base = by_head[bottom]["baseRefName"]
+    return r.base if base == r.d.get("merged") else base, [str(by_head[b]["number"]) for b in [bottom] + above]
+
+
+def bookkeeping(r):
+    try:
+        base, prs = whole_stack(r)
+    except Fail as e:
+        r.issue("rebase bookkeeping: %s" % e)
+        return
+    code, out, err = run_script("stack", r.d["repo"], r.project, base, *prs)
+    failed = [line for line in lines_of(out) if line.startswith("failed: ")]
+    if code and not failed:
+        failed = [(lines_of(err + out) or ["exit %d" % code])[0]]
+    for line in failed:
+        r.issue("rebase bookkeeping: " + line)
 
 
 def launch(r, case, script_lines, start_at=None):
@@ -544,6 +582,8 @@ def agent(r, report, retry):
     if v.word != "DONE":
         r.needs_you("rebase %s %s at %s: %s; report %s" % (
             r.d["caller"], v.word.lower(), v.keys.get("at", "?"), v.keys.get("reason", ""), report))
+    if v.word != "FAILED":
+        bookkeeping(r)
     return babysit_step(r)
 
 
