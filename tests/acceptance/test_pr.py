@@ -52,7 +52,8 @@ class PrCase(MergeMessageCase):
         with open(path, "w") as f:
             f.write("#!/usr/bin/env bash\n"
                     f"printf '%s\\x1f' \"$@\" >> {shlex.quote(self.calls)}; echo >> {shlex.quote(self.calls)}\n"
-                    f"[ {code} = 0 ] && echo {shlex.quote(out)} || echo {shlex.quote(err)} >&2\n"
+                    f"echo {shlex.quote(out)}\n"
+                    f"[ {code} = 0 ] || echo {shlex.quote(err)} >&2\n"
                     f"exit {code}\n")
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
 
@@ -101,8 +102,11 @@ class CreateTest(PrCase):
         exists = "A pull request already exists for owner:eng-1."
         no_pr = "the PR may be open, but the answer names no PR"
         for case, stub, why in (
-                ("every line of the reason", {"code": 1, "err": "gh: Validation Failed (HTTP 422)\n" + exists},
+                ("a refusal with GitHub's reason",
+                 {"code": 1, "err": "gh: Validation Failed (HTTP 422)", "out": json.dumps(
+                     {"message": "Validation Failed", "errors": [{"code": "custom", "message": exists}, {"code": "x"}]})},
                  "gh: Validation Failed (HTTP 422); " + exists),
+                ("a refusal with none", {"code": 1, "out": ""}, "boom"),
                 ("not JSON", {"out": "<html>"}, no_pr), ("no number", {"out": "{}"}, no_pr)):
             with self.subTest(case=case):
                 self.gh(**stub)

@@ -149,6 +149,15 @@ def stacked_standalone(project, base, ids):
     return bool(standalone and base and any(r["branch"] == base for r in rows))
 
 
+def reasons(answer):
+    """The messages in GitHub's error answer: gh's stderr says only `Validation Failed`, not that, say, a PR
+    already exists."""
+    try:
+        return [e["message"] for e in json.loads(answer)["errors"] if isinstance(e.get("message"), str)]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return []
+
+
 def create(repo, project, base, branch, ids):
     try:
         refused = stacked_standalone(project, base, ids)
@@ -162,9 +171,7 @@ def create(repo, project, base, branch, ids):
     code, out, err = run_gh(api_args(repo, "POST", "pulls") + [
         "-F", "draft=true", "-f", "title=" + title, "-f", "head=" + branch, "-f", "base=" + base, "-f", "body="])
     if code:
-        # GitHub's reason (such as a PR that already exists) is on the lines after the first.
-        why = "; ".join(line for line in err.split("\n") if line)
-        raise Failed("failed: gh api: %s" % (why or "gh api exited non-zero"))
+        raise Failed("failed: gh api: %s" % "; ".join([first_line(err or "gh api exited non-zero"), *reasons(out)]))
     try:
         made = json.loads(out)
         print("created #%d %s" % (made["number"], made["html_url"]))
