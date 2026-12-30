@@ -521,10 +521,8 @@ class CallChainTest(AutomergeCase):
             f.write("#!/usr/bin/env bash\n"
                     f"printf '%s\\x1f' \"$@\" >> {shlex.quote(self.calls)}; echo >> {shlex.quote(self.calls)}\n"
                     'case "$1 $2 $*" in\n' + checks +
-                    f"  'api '*) printf '%s\\n' {meta} ;;\n"
-                    "  'pr ready'*|'pr merge'*) exit 0 ;;\n"
-                    f"  *headRefOid*) echo {NEW} ;;\n"
-                    "  *baseRefName*) echo main ;;\n"
+                    f"  'api '*) [[ $* != *PUT* ]] || exit 0; printf '%s\\n' {meta} ;;\n"
+                    "  'pr ready'*) exit 0 ;;\n"
                     "  *) exit 0 ;;\n"
                     "esac\n")
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
@@ -553,8 +551,9 @@ class CallChainTest(AutomergeCase):
         done = self.s.run("scripts/merge.py", "run", REPO, "12", self.s.project, "squash", pin, "false", "")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertEqual(done.stdout.splitlines()[0], "merged #12 at %s" % NEW)
-        merge = [c for c in self.gh_calls() if c[:2] == ["pr", "merge"]]
-        self.assertEqual(merge[0][merge[0].index("--match-head-commit") + 1], NEW)
+        merge = [c for c in self.gh_calls() if "repos/owner/repo/pulls/12/merge" in c]
+        self.assertEqual(len(merge), 1)
+        self.assertIn("sha=" + NEW, merge[0])
 
     def test_checks_pending_at_the_bound_declines_with_no_merge_call(self):
         self.chain_stub("pending")
@@ -562,7 +561,7 @@ class CallChainTest(AutomergeCase):
         self.assertTrue(checks.startswith("124:"), checks)
         done = self.qualify(caller="open-pr", checks=checks)
         self.assertEqual(self.declined(done), "checks-pending")
-        self.assertFalse([c for c in self.gh_calls() if c[:2] in (["pr", "merge"], ["pr", "ready"])])
+        self.assertFalse([c for c in self.gh_calls() if c[:2] == ["pr", "ready"] or "PUT" in c or "POST" in c])
 
 
 if __name__ == "__main__":

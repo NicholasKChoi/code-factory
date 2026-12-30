@@ -36,12 +36,19 @@ open: prints `open #<pr> needs-you: #<pr> not auto-merged: ...` per PR whose lat
   no rows), in ascending PR order; automerge.py's docstring states the rule. Reads no gh. Exit 0,
   also when none is open.
 
-run: prepares the commit message (merge-message.py prepare), reads the PR's base branch
-  (`gh pr view --json baseRefName`) and REPO.md `baseBranch` (<project-dir>/../../REPO.md, its
-  column-0 frontmatter line, quotes and a ` #` comment dropped), and goes on only when both are
-  non-empty and equal; then runs `gh pr ready`, then
-  `gh pr merge --<method> --match-head-commit <pin>` (with `--admin` when <admin> is true, and
-  `--subject`/`--body-file` exactly when prepare printed them), then always merge-message.py clean.
+run: prepares the commit message (merge-message.py prepare), reads the PR over REST (ghapi.py) and
+  REPO.md `baseBranch` (<project-dir>/../../REPO.md, its column-0 frontmatter line, quotes and a ` #`
+  comment dropped), and goes on only when both base branches are non-empty and equal. Then, in order:
+  - marks a draft ready; a PR that is not a draft gets no such call. REST cannot do it, so the
+    environment picks the one command to run: with CLAUDE_CODE_REMOTE `true`, which Claude Code sets
+    in its cloud sessions, `gh api -X POST .../pulls/<pr>/ccr/ready_for_review`, an endpoint only
+    those sessions have; otherwise `gh pr ready`, which they refuse. The other is never tried;
+  - when <admin> is false, reads the merge state and stops on one that breaks the base branch's rules,
+    as `gh pr merge` does without `--admin`: GitHub would let an admin's merge call through. A state
+    GitHub has not computed yet is read up to STATE_READS times, STATE_WAIT seconds apart;
+  - `gh api -X PUT .../pulls/<pr>/merge` with merge_method <method> and sha <pin>, which GitHub
+    refuses at any other head, and commit_title/commit_message exactly when prepare printed them;
+  - always merge-message.py clean.
   Every value reaches gh as one argument, never through a shell string.
   <pin>    the head the qualifying evidence judged: 7 to 40 hex digits
   <admin>  true or false (REPO.md autoMerge.admin)
@@ -51,9 +58,10 @@ run: prepares the commit message (merge-message.py prepare), reads the PR's base
     declined #<pr> merge-failed: <detail>                   exit 3
   <detail> is prepare's output line; or, with no ready or merge run, `PR base read failed`,
   `no baseBranch in REPO.md`, or `PR base <base> is not baseBranch <baseBranch>`; or
-  `gh pr ready: <first stderr line>` (no merge ran, the PR
-  keeps its state); or `gh pr merge: <first stderr line>`, then `; head moved from <pin> to <head>`
-  when one diagnostic `gh pr view` read finds another head (that head is never a pin). A clean that
+  `mark ready: <first stderr line>` (no merge ran, the PR
+  keeps its state); or `merge state <state>: <why>` or `merge state read failed: <why>` (no merge ran,
+  the PR is ready); or `merge: <first stderr line>`, then `; head moved from <pin> to <head>`
+  when one diagnostic read finds another head (that head is never a pin). A clean that
   fails adds a line `issue: <clean's output>` and changes no exit. Nothing is retried.
 
 decline: applies the repeat rule of declines.py to the PR's latest decline line in
@@ -116,11 +124,13 @@ import os
 import re
 import subprocess
 import sys
+import time
 import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import declines  # noqa: E402
+import ghapi  # noqa: E402
 import next as nx  # noqa: E402
 import plugin  # noqa: E402
 
@@ -136,6 +146,13 @@ USAGE = (
 REPO = re.compile(r"[^/ \t\n\r\f\v]+/[^/ \t\n\r\f\v]+/[^/ \t\n\r\f\v]+")
 HEX = re.compile(r"[0-9a-f]{7,40}")
 PR = re.compile(r"[1-9][0-9]*")
+STATE_READS = 6
+STATE_WAIT = 2
+# What `gh pr merge` refuses without `--admin`.
+STOPS = {"BLOCKED": "the base branch's rules prohibit the merge",
+         "BEHIND": "the head branch is not up to date with the base branch",
+         "DIRTY": "the branch has merge conflicts",
+         "UNKNOWN": "GitHub has not computed it"}
 
 
 class Usage(Exception):
@@ -218,12 +235,6 @@ def output(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE):
     return done.returncode, (raw or b"").decode(errors="replace").rstrip("\n")
 
 
-def gh_read(*args):
-    """stdout of a gh read, or "" when it fails."""
-    code, text = output(["gh", *args], stderr=subprocess.DEVNULL)
-    return text if code == 0 else ""
-
-
 def gh_error(*args):
     """(exit code, stderr) of a gh call whose stdout is discarded."""
     return output(["gh", *args], stdout=subprocess.DEVNULL)
@@ -257,6 +268,36 @@ class Run:
         self.clean()
         return 3
 
+    def view(self):
+        """The PR, or a GhError."""
+        try:
+            return ghapi.view_pr(self.repo, self.pr)
+        except ValueError as e:
+            raise ghapi.GhError(str(e))
+
+    def api(self, method, path, *fields):
+        """(exit code, stderr) of one write to the PR over REST."""
+        host, slug = self.repo.split("/", 1)
+        return gh_error("api", "--hostname", host, "-X", method, "repos/%s/pulls/%s/%s" % (slug, self.pr, path),
+                        *fields)
+
+    def mark_ready(self):
+        if os.environ.get("CLAUDE_CODE_REMOTE") == "true":
+            return self.api("POST", "ccr/ready_for_review")
+        return gh_error("pr", "ready", self.pr, "--repo", self.repo)
+
+    def stop(self):
+        """Why the base branch's rules forbid the merge, or ""."""
+        for left in reversed(range(STATE_READS)):
+            try:
+                state = self.view()["mergeStateStatus"]
+            except ghapi.GhError as e:
+                return "merge state read failed: %s" % e
+            if state != "UNKNOWN" or not left:
+                break
+            time.sleep(STATE_WAIT)
+        return "merge state %s: %s" % (state, STOPS[state]) if state in STOPS else ""
+
     def main(self):
         code, prep = output(plugin.script_cmd("merge-message", "prepare", self.repo, self.pr, self.project,
                                               self.method, self.trailer), stderr=subprocess.STDOUT)
@@ -268,28 +309,35 @@ class Run:
 
         # A stacked child still based on its parent's branch would merge into that branch, which a revert
         # on the base branch does not undo.
-        base = gh_read("pr", "view", self.pr, "--repo", self.repo, "--json", "baseRefName", "-q", ".baseRefName")
-        if not base:
-            return self.declined("PR base read failed")
+        try:
+            pr = self.view()
+        except ghapi.GhError as e:
+            return self.declined("PR base read failed: %s" % e)
+        base = pr["baseRefName"]
         want = base_branch(self.project)
         if not want:
             return self.declined("no baseBranch in REPO.md")
         if base != want:
             return self.declined("PR base %s is not baseBranch %s" % (base, want))
 
-        code, err = gh_error("pr", "ready", self.pr, "--repo", self.repo)
-        if code != 0:
-            return self.declined("gh pr ready: %s" % first_line(err or "exited non-zero"))
+        if pr["isDraft"]:
+            code, err = self.mark_ready()
+            if code != 0:
+                return self.declined("mark ready: %s" % first_line(err or "exited non-zero"))
+        why = "" if self.admin == "true" else self.stop()
+        if why:
+            return self.declined(why)
 
-        args = ["pr", "merge", self.pr, "--repo", self.repo, "--" + self.method, "--match-head-commit", self.pin]
-        if self.admin == "true":
-            args.append("--admin")
+        fields = ["-f", "merge_method=" + self.method, "-f", "sha=" + self.pin]
         if subject and body:
-            args += ["--subject", subject, "--body-file", body]
-        code, err = gh_error(*args)
+            fields += ["-f", "commit_title=" + subject, "-F", "commit_message=@" + body]
+        code, err = self.api("PUT", "merge", *fields)
         if code != 0:
-            why = "gh pr merge: %s" % first_line(err or "exited non-zero")
-            head = gh_read("pr", "view", self.pr, "--repo", self.repo, "--json", "headRefOid", "-q", ".headRefOid")
+            why = "merge: %s" % first_line(err or "exited non-zero")
+            try:
+                head = self.view()["headRefOid"]
+            except ghapi.GhError:
+                head = ""
             if head and not head.startswith(self.pin):
                 why += "; head moved from %s to %s" % (self.pin, head)
             return self.declined(why)

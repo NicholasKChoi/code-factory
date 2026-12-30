@@ -105,8 +105,8 @@ a newer head; GitHub then refuses the merge (a failed merge).
 
 Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge.py" run <host>/<repo> <n> "$PROJECT_DIR" <method> <pin> <admin> '<trailer>'`
 (`autoMerge.method` and `autoMerge.admin`; `<trailer>` the co-author trailer your commit attribution
-gives, single-quoted with each `'` as `'\''`, `''` for none). Its header defines every step (`gh pr
-ready`, then `gh pr merge` pinned to `<pin>`; no retry); never run them yourself. By its exit:
+gives, single-quoted with each `'` as `'\''`, `''` for none). Its header defines every step (mark
+the draft ready, then merge at `<pin>`; no retry); never run them yourself. By its exit:
 
 - 0 (`merged #<n> at <pin>`): log the merge, reconcile with the `run` step 0 call plus
   `--skip-rebase-above <n>` (act on its lines as step 0 does; exit 1 logs an `issue:` and the pass
@@ -121,8 +121,8 @@ Log an `issue:` line either script prints as is. A title without the `feat:`/`fi
 badge still merges: the badge is a style rule, not a condition.
 
 A PR that does not qualify keeps its state (a draft stays a draft, a ready PR stays ready); list it
-under Needs you with the reason. A failed `gh pr merge` leaves the PR ready and open; do not re-draft
-it. A failed preparation or `gh pr ready` ran no merge.
+under Needs you with the reason. A failed merge, or a `merge state` detail, leaves the PR ready and
+open; do not re-draft it. A failed preparation or `mark ready` ran no merge.
 
 **Failed merge**: `merge.py run` exit 3: do not run it again for the PR this call, with or without
 `--admin`; move on as for a PR that does not qualify. A head after `head moved from` in the detail is
