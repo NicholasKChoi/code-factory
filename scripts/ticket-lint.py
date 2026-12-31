@@ -271,7 +271,8 @@ BLOCK_ENTRY = r"""-\s+(?:path:\s*)?(%s|(?![\[{])[^\s'"]*[^\s'":])""" % QUOTED
 def read_critical_paths(path, field="criticalPaths"):
     """[(path, [symbols])] from the REPO.md list `field`. Reads `[]`, an empty quoted string, a one-line
     list of paths, and the block form (`- path:` entries with optional one-line `symbols:`, or bare
-    strings). Raises ValueError, naming the file, field, and text, for a second key line of the field or
+    strings). Skips blank and comment lines, and an entry's other keys (`why:`) with their continuation
+    lines. Raises ValueError, naming the file, field, and text, for a second key line of the field or
     any other value or line in it."""
     def reject(text):
         raise ValueError(f"{path}: {field}: unreadable value: {text.strip()}")
@@ -318,6 +319,8 @@ def read_critical_paths(path, field="criticalPaths"):
                 reject(line)
             entries[-1][1][:] = [x.strip().strip("\"'") for x in m.group(1).split(",") if x.strip()]
             other_key = None
+        elif text.startswith("path:"):
+            reject(line)
         elif re.match(r"[\w-]+:(\s|$)", text):
             other_key = indent
         else:

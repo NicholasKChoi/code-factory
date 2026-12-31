@@ -184,6 +184,7 @@ class TicketDepsTest(ScratchCase):
                 (entry + "  src/a.py\n", "src/a.py"),
                 (entry + "    src/a.py\n", "src/a.py"),
                 (entry + "  why: at the dash\n", "why: at the dash"),
+                (entry + "    path: src/a.py\n", "path: src/a.py"),
                 (entry + "    symbols: tick\n", "symbols: tick"),
                 (entry + "    symbols: [tick,\n      tock]\n", "symbols: [tick,"),
                 ("hubFiles: []\nhubFiles: [src/a.py]\n", "hubFiles: [src/a.py]"),
