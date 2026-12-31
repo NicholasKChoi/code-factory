@@ -150,6 +150,7 @@ go through PRs.
 `hypothesis` (tests/acceptance/requirements.txt) is not installed in a fresh sandbox; the `next` property tests skip without it locally and run only in CI, which installs it.
 `shellcheck` may be absent locally; `commands.lint` skips it with a note (install: `pip install shellcheck-py`
 in a venv; the sandbox lacks `python3-venv`).
+Cloud sessions run as root; tests that skip because root ignores file permissions (skip reasons starting with `root `) skip there and run in CI, which does not run as root.
 
 ## Review checklist
 
