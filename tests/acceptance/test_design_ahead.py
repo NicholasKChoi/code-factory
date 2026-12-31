@@ -73,16 +73,27 @@ class StartTest(DesignAheadCase):
         self.write("checkpoint.json", json.dumps({"milestone": {"id": "M1", "step": "1 design"}}))
         self.assertIn("M1 is at step 1 design", self.refused("start"))
 
-    def test_refusals(self):
+    def test_with_nothing_in_delivery_the_target_is_the_milestone_that_waits(self):
         self.write("TASK-GRAPH.md", GRAPH)
-        self.assertIn("M1 has no tickets yet", self.refused("start"))
+        self.assertEqual(self.ok("start"), "milestone: M1\nstep: 0 criteria\n")
+        self.write("MILESTONES.md", section("M1", "done"))
+        self.assertEqual(self.ok("start"), "milestone: M2\nstep: 0 criteria\n")
+
+    def test_an_old_milestone_with_an_open_criterion_does_not_hold_back_the_next(self):
+        self.write("MILESTONES.md", section("M1", "done", "open") + section("M2", "done") + section("M3", "open"))
+        self.write("TASK-GRAPH.md", GRAPH)
+        self.write("ARCHIVE.md", GRAPH + "| T-001 | a | M1 | integrated | | |\n| T-002 | a | M3 | integrated | | |\n")
+        self.assertEqual(self.ok("start"), "milestone: M4\nstep: 0 criteria\n")
+
+    def test_refusals(self):
+        self.write("checkpoint.json", json.dumps({"milestone": {"id": "M1", "step": "3 tickets"}}))
         self.write("TASK-GRAPH.md", GRAPH + "| T-001 | a | M1 | ready | | |\n| T-002 | b | M2 | draft | | |\n")
         self.assertIn("M2 already has tickets", self.refused("start"))
         self.write("TASK-GRAPH.md", GRAPH + "| T-001 | a | M1 | ready | | |\n")
         self.write("design-ahead.json", json.dumps({"id": "M7", "step": "1 design"}))
         self.assertIn("records design ahead of M7", self.refused("start"))
-        self.write("MILESTONES.md", section("M1", "done"))
-        self.assertIn("no milestone is in delivery", self.refused("start"))
+        self.write("MILESTONES.md", "# T: Milestones\n")
+        self.assertIn("no milestone yet", self.refused("start"))
 
     def test_bad_state_and_usage(self):
         self.write("checkpoint.json", "[]")
@@ -100,6 +111,15 @@ class RecordTest(DesignAheadCase):
         self.assertEqual(self.load("design-ahead.json"), {"id": "M2", "step": "1 design"})
         self.assertIn("records design ahead of M2", self.refused("record", "M3", "1 design"))
         self.assertEqual(self.load("design-ahead.json"), {"id": "M2", "step": "1 design"})
+
+
+    def test_leaving_0_criteria_needs_a_decision_on_every_backlog_item(self):
+        self.write("../../BACKLOG.md", "# Backlog\n- (milestone) A thing\n")
+        self.ok("record", "M2", "0 criteria")
+        out = self.da("record", "M2", "1 design")
+        self.assertEqual(out.returncode, 3)
+        self.assertRegex(out.stdout, r"\Aundecided: B-[0-9a-f]{6} no decision .*A thing\nrefused: 1 backlog items ")
+        self.assertEqual(self.load("design-ahead.json")["step"], "0 criteria")
 
 
 class AdoptTest(DesignAheadCase):
@@ -146,6 +166,7 @@ class CommitTest(DesignAheadCase):
     def test_commits_only_the_lane_files(self):
         self.ok("record", "M2", "1 design")
         self.write("design/M2.md", "# M2 design\n")
+        self.write("design/M2-backlog.md", "# decisions\n")
         with open(self.path("MILESTONES.md"), "a") as f:
             f.write(section("M2", "open"))
         self.write("TASK-GRAPH.md", GRAPH + "| T-001 | a | M1 | needs_review | | |\n")
@@ -154,7 +175,7 @@ class CommitTest(DesignAheadCase):
         out = self.ok("commit", "code-factory: design ahead M2: 1 design")
         self.assertTrue(out.startswith("committed "), out)
         self.assertEqual(self.committed(), ["projects/test/MILESTONES.md", "projects/test/design-ahead.json",
-                                            "projects/test/design/M2.md"])
+                                            "projects/test/design/M2-backlog.md", "projects/test/design/M2.md"])
         self.assertEqual(self.git("diff", "--cached", "--name-only").split(), ["projects/test/checkpoint.json"])
         self.assertEqual(self.git("diff", "--name-only").split(), ["projects/test/TASK-GRAPH.md"])
         self.assertEqual(self.ok("commit", "again"), "nothing to commit\n")

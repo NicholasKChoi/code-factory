@@ -49,6 +49,7 @@ restart Claude Code.
 /code-factory:manage payments drive
 /code-factory:plan payments #42    # a checked ticket from an issue or a description, with no manager
 /code-factory:pass payments        # one low-cost pass with no manager: records merges, builds ready tasks
+/code-factory:design payments      # set the next milestone's goals and design with you, with no manager
 /code-factory:managers             # which managers run now, on any repo
 /code-factory:file payments bug login 500s   # file a tagged backlog item from this session
 /code-factory:drive payments       # ask for a drive; the question bot starts it
@@ -191,7 +192,7 @@ you in a session.
 
 | Pipeline | For | Starts from |
 | --- | --- | --- |
-| milestone | new behavior: project interview, criteria, design, plan, tickets | `manage <new slug>`, `manage milestone <id>`, `manage design-ahead` (the next milestone's criteria and design, while the current one is delivered), `(milestone)` backlog items |
+| milestone | new behavior: project interview, criteria, design, plan, tickets | `manage <new slug>`, `manage milestone <id>`, `/code-factory:design` (the next milestone's criteria and design, while the current one is delivered), `(milestone)` backlog items |
 | standalone | bugs and chores outside milestones | `(standalone bug)` / `(standalone chore)` backlog items, a confirmed debug cause |
 | debug | bugs with an unknown cause | `manage debug <bug>`, `(debug)` backlog items |
 | docs | docs missing or out of date with the code | `(docs)` backlog items |
@@ -244,7 +245,7 @@ Each project has two locks, and they never refuse each other.
 | Lock | Taken by | What it's for | Limits |
 | --- | --- | --- | --- |
 | Manager lock | a drive, or any `/code-factory:manage` run except `status` | running the project | one per project |
-| Design lane | a `/code-factory:manage design-ahead` session | designing the next milestone while the current one is delivered | one per project; drives cannot take it |
+| Design lane | a `/code-factory:design` session | designing the next milestone while the current one is delivered | one per project; drives cannot take it |
 
 - **See what is running:** `/code-factory:managers` prints one row per live lock, with its project,
   repo, kind, mode, phase, start time, and last update.
@@ -476,7 +477,11 @@ below get the saved state from GitHub when `pushState` is on.
 - **For routine work, `/code-factory:pass <slug>`.** A script records the PRs you merged and takes ready
   tasks to draft PRs. You pay for its agents and this short session, not for a manager. The agents run
   in auto mode, so they ask you for no approvals. Merge a PR on GitHub, then run it again.
-- **For the rest, `/code-factory:manage <slug> run`.** The manager plans milestones and handles your
+- **To start a milestone, `/code-factory:design <slug>`.** You set its goals and design together. It starts from a
+  short brief instead of the state files: the whole backlog, open issues, unfinished tickets, and past decisions. Every
+  backlog item gets take, later, or drop, and the step cannot be finished while one has none. Each step is saved to
+  GitHub, so you can stop and go on in a new session.
+- **For the rest, `/code-factory:manage <slug> run`.** The manager turns an approved design into tickets and handles your
   answers, stacked PRs, and anything the script stopped on. `/code-factory:pass` tells you when it is needed.
 
 What to expect there:

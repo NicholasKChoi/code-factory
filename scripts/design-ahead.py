@@ -1,29 +1,32 @@
 #!/usr/bin/env python3
-"""Bookkeeping for a design-ahead session (pipelines/milestone.md, Design ahead): designing the
-milestone after the one in delivery, beside the manager, under the design-lane lock (lock.py --lane
+"""Bookkeeping for a design session (/code-factory:design; pipelines/milestone.md, Design ahead): designing
+the next milestone, beside the manager when one is in delivery, under the design-lane lock (lock.py --lane
 design). Its record is <PROJECT_DIR>/design-ahead.json, {"id": "<milestone>", "step": "<stage>"}, the
 design lane's counterpart of checkpoint.json `milestone`; only this script writes or deletes it.
 Stdlib only. Callers run it as `python3 scripts/design-ahead.py`.
 
 Milestone sections are the `## M<n>: <title>` headings of MILESTONES.md; a section's criteria are the
 rows with a non-empty `id` cell of its first table whose header holds `id` and `status` (cells split
-on unescaped `|`, scripts/mdtable.py). Graph rows are TASK-GRAPH.md rows with a `milestone` cell.
+on unescaped `|`, scripts/mdtable.py). A milestone has tickets when a row of TASK-GRAPH.md or ARCHIVE.md
+names it in its `milestone` cell.
 
   design-ahead.py start <PROJECT_DIR> [<id>]
-    Whether a design-ahead session may run, for which milestone, and from which step.
-    The delivery milestone is checkpoint.json `milestone.id` when that record's step is `3 tickets`
+    Which milestone to design, and from which step.
+    The last planned milestone is checkpoint.json `milestone.id` when that record's step is `3 tickets`
     or `4 questions`; any other record with an id refuses (`<id> is at step <step>`: the manager runs
-    it). With no record, it is the first section with a criterion not done (a section with no
-    criterion row counts as not done); none refuses. It refuses when it has no graph row (not
-    planned yet). The target is the section right after it, else M<n+1> for a delivery milestone
-    M<n>. Refuses when <id> is given and is not the target, when design-ahead.json names another
-    milestone, or when the target has a graph row.
+    it). With no record, it is the last section that has tickets or whose criteria are all done; an
+    earlier one with a criterion still open (often one a human closes) does not count. The target is
+    the section right after it, else M<n+1> for M<n>; with none planned, the first section.
+    Refuses when MILESTONES.md has no section, when <id> is given and is not the target, when
+    design-ahead.json names another milestone, or when the target has tickets.
     Prints `milestone: <target>` then `step: <step>`, exit 0: the step design-ahead.json records for
     the target, else `0 criteria`. A refusal prints `refused: <reason>`, exit 3.
   design-ahead.py record <PROJECT_DIR> <id> <step>
     Writes design-ahead.json for <id> at <step>: `0 criteria`, `1 design`, `1b design approval`, or
     `2 plan` (the design is approved; planning waits for the manager). Prints nothing, exit 0.
-    Refuses (exit 3, `refused: ...`) when the file names another milestone.
+    Refuses (exit 3, `refused: ...`) when the file names another milestone, or, for a step after
+    `0 criteria`, when a backlog item has no decision for <id>: brief.py check's `undecided:` lines
+    come first.
   design-ahead.py adopt <PROJECT_DIR> <id>
     Run by the manager when it starts milestone <id> with no checkpoint.json `milestone` record.
     With no design-ahead.json, or one naming another milestone: prints `step: 0 criteria` and changes
@@ -33,8 +36,8 @@ on unescaped `|`, scripts/mdtable.py). Graph rows are TASK-GRAPH.md rows with a 
     deletes design-ahead.json, and prints `step: <recorded step>`.
   design-ahead.py commit <PROJECT_DIR> <message>
     Commits in the state repo only the design lane's files, so a commit never takes the manager's
-    other files: design-ahead.json (its removal too), design/<id>.md, and MILESTONES.md, <id> from
-    design-ahead.json. Another session's git call holding the index lock is waited out: each git step
+    other files: design-ahead.json (its removal too), design/<id>.md, design/<id>-backlog.md, and
+    MILESTONES.md, <id> from design-ahead.json. Another session's git call holding the index lock is waited out: each git step
     is retried while it fails naming `index.lock`, up to 20 tries 0.5 s apart. Prints
     `committed <sha>`, or `nothing to commit` when those files have no change. Pushes nothing.
 Exit 1: a state file that cannot be read (checkpoint.json or design-ahead.json that is not a JSON
@@ -44,7 +47,6 @@ commit, also no design-ahead.json. Exit 2: usage (an unknown subcommand, a wrong
 """
 import json
 import os
-import re
 import subprocess
 import sys
 import time
@@ -52,11 +54,11 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import brief  # noqa: E402
 import mdtable  # noqa: E402
 import plugin  # noqa: E402
 USAGE = ("usage: design-ahead.py start <PROJECT_DIR> [<id>] | record <PROJECT_DIR> <id> <step> | "
          "adopt <PROJECT_DIR> <id> | commit <PROJECT_DIR> <message>")
-SECTION_HEAD = re.compile(r"^## (M\d+): .+$")
 LANE_STEPS = ("0 criteria", "1 design", "1b design approval", "2 plan")
 DELIVERY_STEPS = ("3 tickets", "4 questions")
 RECORD = "design-ahead.json"
@@ -104,33 +106,19 @@ def write_json(project, name, data):
 
 def sections(project):
     """[(id, every criterion done)] of MILESTONES.md, in file order."""
-    found, lines = [], None
-    for n, line in enumerate(read(project, "MILESTONES.md").splitlines()):
-        m = SECTION_HEAD.match(line)
-        if m:
-            lines = [""] * (n + 1)  # keeps file line numbers in a malformed-row reason
-            found.append((m.group(1), lines))
-        elif line.startswith("## "):
-            lines = None
-        elif lines is not None:
-            lines.append(line)
-    out = []
-    for sid, body in found:
-        try:
-            rows = mdtable.rows("\n".join(body), {"id", "status"}, first=True, where="MILESTONES.md")
-        except mdtable.TableError as e:
-            raise Failure(str(e))
-        filled = [r for r in rows if r.get("id")]
-        out.append((sid, bool(filled) and all(r.get("status") == "done" for r in filled)))
-    return out
-
-
-def graph_milestones(project):
     try:
-        rows = mdtable.rows(read(project, "TASK-GRAPH.md"), {"milestone"}, where="TASK-GRAPH.md")
+        return [(m.id, bool(m.rows) and all(r.get("status") == "done" for r in m.rows))
+                for m in brief.milestones(project)]
+    except (ValueError, OSError) as e:
+        raise Failure(str(e))
+
+
+def with_tickets(project):
+    try:
+        return {r["milestone"] for name in ("TASK-GRAPH.md", "ARCHIVE.md")
+                for r in mdtable.rows(read(project, name), {"milestone"}, where=name)}
     except mdtable.TableError as e:
         raise Failure(str(e))
-    return {r["milestone"] for r in rows}
 
 
 def lane_record(project):
@@ -141,29 +129,25 @@ def lane_record(project):
 def start(project, wanted):
     record = load_json(project, "checkpoint.json").get("milestone")
     ids = sections(project)
+    if not ids:
+        raise Refused("the project has no milestone yet: the manager sets up the first one (manage next)")
+    planned = with_tickets(project)
     if isinstance(record, dict) and record.get("id"):
         if record.get("step") not in DELIVERY_STEPS:
             raise Refused("%s is at step %s: the manager runs it (manage milestone %s)"
                           % (record["id"], record.get("step"), record["id"]))
-        current = record["id"]
+        last = record["id"]
     else:
-        current = next((sid for sid, done in ids if not done), None)
-        if current is None:
-            raise Refused("no milestone is in delivery: every milestone's criteria are done (manage next)")
-    planned = graph_milestones(project)
-    if current not in planned:
-        raise Refused("%s has no tickets yet: the manager plans it first (manage next)" % current)
-    order = [sid for sid, _ in ids]
-    if current in order and order.index(current) + 1 < len(order):
-        target = order[order.index(current) + 1]
+        last = next((sid for sid, done in reversed(ids) if done or sid in planned), None)
+    order = [None] + [sid for sid, _ in ids]
+    if last in order[:-1]:
+        target = order[order.index(last) + 1]
+    elif last[1:].isdigit():
+        target = "M%d" % (int(last[1:]) + 1)
     else:
-        m = re.fullmatch(r"M(\d+)", current)
-        if not m:
-            raise Refused("cannot name the milestone after %s" % current)
-        target = "M%d" % (int(m.group(1)) + 1)
+        raise Refused("cannot name the milestone after %s" % last)
     if wanted and wanted != target:
-        raise Refused("%s is in delivery, so the milestone to design ahead is %s, not %s"
-                      % (current, target, wanted))
+        raise Refused("the next milestone to design is %s, not %s" % (target, wanted))
     rid, rstep = lane_record(project)
     if rid and rid != target:
         raise Refused("%s records design ahead of %s, not %s" % (RECORD, rid, target))
@@ -181,6 +165,14 @@ def record(project, mid, step):
     rid, _ = lane_record(project)
     if rid and rid != mid:
         raise Refused("%s records design ahead of %s, not %s" % (RECORD, rid, mid))
+    if step != LANE_STEPS[0]:
+        try:
+            undecided = brief.problems(project, mid)
+        except (ValueError, OSError) as e:
+            raise Failure(str(e))
+        if undecided:
+            print("\n".join("undecided: " + line for line in undecided))
+            raise Refused("%d backlog items need a decision in design/%s-backlog.md" % (len(undecided), mid))
     write_json(project, RECORD, {"id": mid, "step": step})
 
 
@@ -230,7 +222,8 @@ def commit(project, message):
     rid, _ = lane_record(project)
     if not rid:
         raise Failure("no %s: nothing of the design lane to commit" % RECORD)
-    names = [RECORD, os.path.join("design", "%s.md" % rid), "MILESTONES.md"]
+    names = [RECORD, os.path.join("design", "%s.md" % rid),
+             os.path.join("design", "%s-backlog.md" % rid), "MILESTONES.md"]
     tracked = set(git(project, "ls-files", "--", *names).splitlines())
     present = [n for n in names if os.path.exists(os.path.join(project, n))]
     gone = [n for n in names if n in tracked and n not in present]

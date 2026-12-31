@@ -24,6 +24,10 @@ TOTAL_LIMIT = 125000
 # The heaviest single pass: a drive pass that opens PRs reads the core, drive.md, prs.md, and intake.md.
 DRIVE_PASS = ("drive.md", "prs.md", "intake.md")
 DRIVE_PASS_LIMIT = 100000
+# What /code-factory:design reads of the plugin across its steps, on top of its brief (scripts/brief.py LIMIT).
+DESIGN_SESSION = (("commands", "design.md"), ("agents", "designer.md"), ("templates", "DESIGN.md"),
+                  ("templates", "MILESTONES.md"))
+DESIGN_SESSION_LIMIT = 18000
 
 MANAGE = os.path.join(PLUGIN_ROOT, "commands", "manage.md")
 REFERENCES = os.path.join(PLUGIN_ROOT, "references", "manage")
@@ -93,6 +97,11 @@ class LoadBudgetTest(unittest.TestCase):
         total = size(MANAGE) + sum(size(os.path.join(REFERENCES, n)) for n in DRIVE_PASS)
         self.assertLessEqual(total, DRIVE_PASS_LIMIT,
                              f"a drive pass reads {total} bytes of manager prompt, over {DRIVE_PASS_LIMIT}")
+
+    def test_a_design_session_load_is_within_its_limit(self):
+        total = sum(size(os.path.join(PLUGIN_ROOT, *parts)) for parts in DESIGN_SESSION)
+        self.assertLessEqual(total, DESIGN_SESSION_LIMIT,
+                             f"a design session reads {total} bytes of plugin files, over {DESIGN_SESSION_LIMIT}")
 
 
 if __name__ == "__main__":

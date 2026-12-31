@@ -636,8 +636,8 @@ Stage `project` runs only for a new slug (New project).
 
 ## Mode: `design-ahead [<id>]`
 
-Design the milestone after the one in delivery while the manager delivers it: milestone.md, Design
-ahead. Interactive only.
+The same session as `/code-factory:design`: read `${CLAUDE_PLUGIN_ROOT}/commands/design.md` and follow it.
+Interactive only.
 
 ## Mode: `run`
 

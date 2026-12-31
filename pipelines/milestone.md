@@ -144,7 +144,8 @@ intake (manage.md Backlog intake) files, tags, or asks them.
 ## 2 plan, 2b design questions
 
 Launch `code-factory:planner` with the `(milestone)` backlog items the criteria cover as required
-outlines and `questionSlots` (Question budget, above), and remove them from BACKLOG.md. The moment it returns, before anything else and even if
+outlines and `questionSlots` (Question budget, above), and remove them from BACKLOG.md. When
+`design/<id>-backlog.md` exists, those are the items it marks `take`; remove the ones it marks `drop` too. The moment it returns, before anything else and even if
 the session is about to end, file each spec gap, each owner-only design question, and each outline's
 `blocked-on:` question on the board (manage.md Question board; in chat instead under `designQuestions: chat`) and record their ids in
 `milestone.waiting`. Then present outlines, coverage, design questions, spec gaps, and human
@@ -183,34 +184,16 @@ section.
 
 ## Design ahead
 
-`manage design-ahead [<id>]` runs stages `0 criteria` through `1b design approval` for the milestone
-after the one in delivery, while the manager (an interactive session or a drive) keeps delivering it.
-It needs the owner at the terminal: under `claude -p` or `CODE_FACTORY_DRIVE_PASS=1`, end with
+`/code-factory:design` runs stages `0 criteria` through `1b design approval` with the owner in the session, for the milestone
+after the last one that has tickets, while a manager or a drive goes on delivering that one. `manage design-ahead [<id>]` is the same
+session: read `${CLAUDE_PLUGIN_ROOT}/commands/design.md` and follow it, with no manager lock, no backlog
+intake, and nothing on the board. Under `claude -p` or `CODE_FACTORY_DRIVE_PASS=1`, end with
 `blocked: design-ahead needs an interactive session`. `next` never picks it.
 
-1. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/design-ahead.py" start $PROJECT_DIR [<id>]` names the
-   milestone and its step (its header is the contract). `refused:` (exit 3): tell the owner the
-   reason and stop; any other non-zero exit: report its error and stop.
-2. Take the design-lane lock: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lock.py" acquire --lane design
-   $PROJECT_DIR "design-ahead <id>"`, with no `--wait`. It never waits on the manager lock and the
-   manager never waits on it. `HELD`: another design-ahead session runs; stop as Manager lock says.
-   Record phases and release the same way, each with `--lane design` after the subcommand; release
-   is the mode's last command.
-3. Run the stages above for `<id>` from the printed step, with these differences, since the manager
-   still owns the rest of the project's state:
-   - Every owner question goes in chat, as in Design stages in chat, whatever `designQuestions`
-     says: file nothing on the board, and write the design in the session.
-   - Write only `MILESTONES.md` (the `<id>` section) and `design/<id>.md`. Run no backlog intake and
-     ask no triage question; read the `(milestone)` items for the criteria, and leave them in
-     `BACKLOG.md`. Never write `checkpoint.json`, `TASK-GRAPH.md`, `PROJECT.md`, or `QUESTIONS.md`.
-   - Record each stage change with `design-ahead.py record $PROJECT_DIR <id> "<step>"`, in place of
-     the step record, then commit with `design-ahead.py commit $PROJECT_DIR "code-factory: design
-     ahead <id>: <step>"` (never a plain state commit, which would take the manager's work), and
-     push the state branch when `pushState` is true.
-   - On design approval, record step `2 plan` and stop: planning waits for the delivery milestone to
-     close, since its tickets would join the manager's graph.
-4. Final summary: the milestone, the step reached, and that the manager resumes it there once the
-   delivery milestone closes.
+It holds the design-lane lock (`lock.py --lane design`), which never waits on the manager lock, and writes only
+`MILESTONES.md` (the `<id>` section), `design/<id>.md`, `design/<id>-backlog.md`, and its record. It ends at
+step `2 plan`: planning waits for the delivery milestone to close, since its tickets would join the manager's
+graph.
 
 **Adopting it**: when the manager starts a milestone with no `checkpoint.json` `milestone` record
 (Mode: `milestone <id>`), it first runs `design-ahead.py adopt $PROJECT_DIR <id>` under its own

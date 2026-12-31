@@ -68,6 +68,7 @@ Requires Claude Code, git 2.42+, and `gh` authenticated to a GitHub repo.
 /code-factory:manage payments drive
 /code-factory:plan payments #42    # a checked ticket from an issue or a description, with no manager
 /code-factory:pass payments        # one low-cost pass with no manager: records merges, builds ready tasks
+/code-factory:design payments      # set the next milestone's goals and design with you, with no manager
 /code-factory:managers             # which managers run now, on any repo
 /code-factory:file payments bug login 500s   # file a tagged backlog item from this session
 /code-factory:drive payments       # ask for a drive; the question bot starts it
