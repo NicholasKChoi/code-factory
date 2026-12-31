@@ -5,7 +5,8 @@ Usage: ticket-lint.py [--graph <TASK-GRAPH.md>] [--invariants <INVARIANTS.md>]
                       [--spec <code repo> <ref> [--repo-md <REPO.md>]] <ticket.md | tickets-dir>...
 
 Prints `file:line: rule: message` per problem and exits 1 when any error is found (warnings alone
-exit 0). Exit 2 is usage. With no path it prints this help to stderr. A flag without its value, or a
+exit 0). Exit 2 is usage, or, with --spec, a REPO.md `criticalPaths` that read_critical_paths rejects
+(one stderr line, no lint output). With no path it prints this help to stderr. A flag without its value, or a
 ticket path or --graph, --invariants, or --repo-md value that is not a readable UTF-8 file (a ticket
 path may also be a directory), prints one stderr line and no lint output.
 With --graph, Risk must match the ticket's graph row, and when a directory is given,
@@ -60,8 +61,8 @@ Also with --graph only (no --spec needed):
                  directories do not match. Each pair is reported once per shared file per run.
 Whether or not --spec is given, a Bug's Context needs a line starting `Docs:` (rule `docs`, warning when missing), and
 `Docs: none` needs text after `none` naming the docs item to file (a warning when it has none).
-REPO.md (--repo-md, else the one in the state dir above the ticket's projects/<slug>/tickets/) gives
-criticalPaths; without one, critical-path is skipped.
+With --spec, REPO.md (--repo-md, else the one in the state dir above the ticket's
+projects/<slug>/tickets/) gives criticalPaths; without one, critical-path is skipped.
 """
 import os
 import re
@@ -260,28 +261,70 @@ def find_state_file(path, name, explicit):
     return found if os.path.isfile(found) else None
 
 
+QUOTED = r""""[^\s"]+"|'[^\s']+'"""
+# A bare item of a one-line list may hold a `[..]` glob class, but not start with a bracket or brace.
+LIST_ITEM = QUOTED + r"""|(?![\[{])(?:[^\s,'"\[\]{}]|\[[^\s,'"\[\]{}]+\])+"""
+ONE_LINE_LIST = r"\[\s*(?:(?:%s)(?:\s*,\s*(?:%s))*)?\s*\]" % (LIST_ITEM, LIST_ITEM)
+BLOCK_ENTRY = r"""-\s+(?:path:\s*)?(%s|(?![\[{])[^\s'"]*[^\s'":])""" % QUOTED
+
+
 def read_critical_paths(path, field="criticalPaths"):
-    """[(path, [symbols])] from the REPO.md list `field` (`- path:` entries or bare strings)."""
-    entries, inside = [], False
-    for line in open(path):
-        if re.match(r"^%s:" % re.escape(field), line):
-            inside = True
-            if re.search(r"\[\s*\]", line):
-                return []
-            continue
-        if inside and re.match(r"^\S", line):
+    """[(path, [symbols])] from the REPO.md list `field`. Reads `[]`, an empty quoted string, a one-line
+    list of paths, and the block form (`- path:` entries with optional one-line `symbols:`, or bare
+    strings). Raises ValueError, naming the file, field, and text, for a second key line of the field or
+    any other value or line in it."""
+    def reject(text):
+        raise ValueError(f"{path}: {field}: unreadable value: {text.strip()}")
+
+    def before_comment(text):
+        return re.split(r"\s#", text)[0].strip()
+
+    with open(path, encoding="utf-8") as f:
+        lines = f.read().split("\n")
+    if lines[0].rstrip() == "---":
+        lines = lines[1:next((i for i in range(1, len(lines)) if lines[i].rstrip() == "---"), len(lines))]
+    keys = [i for i, line in enumerate(lines) if line.startswith(field + ":")]
+    if not keys:
+        return []
+    if len(keys) > 1:
+        reject(lines[keys[1]])
+    value = before_comment(lines[keys[0]][len(field) + 1:])
+    if value and value not in ('""', "''") and not re.fullmatch(ONE_LINE_LIST, value):
+        reject(lines[keys[0]])
+    entries, dash, other_key = [], None, None  # indents of the current entry and of its ignored key
+    for line in lines[keys[0] + 1:]:
+        if re.match(r"\w+:", line):
             break
-        if not inside:
+        if not line.strip() or line.lstrip().startswith("#"):
             continue
-        code = line.split("#", 1)[0].rstrip()
-        m = re.match(r"^\s*-\s+(?:path:\s*)?[\"']?([^\"'\s]+)[\"']?\s*$", code)
-        if m:
-            entries.append([m.group(1), []])
+        if value:
+            reject(line)
+        text, indent = before_comment(line), len(line) - len(line.lstrip())
+        if re.match(r"-(\s|$)", text):
+            m = re.fullmatch(BLOCK_ENTRY, text)
+            if not m or not indent:
+                reject(line)
+            entries.append((m.group(1).strip("\"'"), []))
+            dash, other_key = indent, None
+        elif dash is None:
+            reject(line)
+        elif other_key is not None and indent > other_key:
             continue
-        m = re.match(r"^\s+symbols:\s*\[(.*)\]", code)
-        if m and entries:
-            entries[-1][1] = [x.strip().strip("\"'") for x in m.group(1).split(",") if x.strip()]
-    return [tuple(e) for e in entries]
+        elif indent <= dash:
+            reject(line)
+        elif text.startswith("symbols:"):
+            m = re.fullmatch(r"symbols:\s*\[([^\[\]]*)\]", text)
+            if not m:
+                reject(line)
+            entries[-1][1][:] = [x.strip().strip("\"'") for x in m.group(1).split(",") if x.strip()]
+            other_key = None
+        elif re.match(r"[\w-]+:(\s|$)", text):
+            other_key = indent
+        else:
+            reject(line)
+    if value.startswith("["):
+        return [(item.strip("\"'"), []) for item in re.findall(LIST_ITEM, value[1:-1])]
+    return entries
 
 
 STATE_FILES = {"REPO.md", "CONTEXT.md", "INVARIANTS.md", "LESSONS.md", "BACKLOG.md", "spec-checklist.md",
@@ -632,7 +675,7 @@ def main(argv):
         print(__doc__.strip(), file=sys.stderr)
         return 2
     spec = spec + (repo_md,) if spec else None
-    rep = Report()
+    tickets = []
     for p in paths:
         if os.path.isdir(p):
             for f in sorted(os.listdir(p)):
@@ -642,9 +685,20 @@ def main(argv):
                     row = graph.get(ticket_id(f))
                     if row is None or row.get("status") in DONE:
                         continue
-                lint(os.path.join(p, f), rep, graph, invariants, spec)
+                tickets.append(os.path.join(p, f))
         else:
-            lint(p, rep, graph, invariants, spec)
+            tickets.append(p)
+    if spec:
+        # Before any ticket is linted, so a rejected list leaves stdout empty.
+        try:
+            for found in sorted({find_state_file(t, "REPO.md", repo_md) for t in tickets} - {None}):
+                read_critical_paths(found)
+        except (OSError, ValueError) as e:
+            print(f"ticket-lint: {e}", file=sys.stderr)
+            return 2
+    rep = Report()
+    for t in tickets:
+        lint(t, rep, graph, invariants, spec)
     return 1 if rep.errors else 0
 
 

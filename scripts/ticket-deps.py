@@ -7,14 +7,15 @@ Takes the ticket's Scope paths (before `**Out of scope:**`). For every other gra
 not integrated, superseded, or discarded, it takes that row's ticket-file Scope paths plus, when the row
 has a `pr`, every file of that PR, read over REST (ghapi.py; host and repo from REPO.md). A failed read
 prints `unavailable: PR <n> ...` and the row's Scope paths alone are used.
-Paths listed in REPO.md `hubFiles` (empty when absent) are skipped on both sides: their conflicts are
-mechanical and left to the rebase agent.
+Paths listed in REPO.md `hubFiles` (empty when absent; forms as ticket-lint.py read_critical_paths) are
+skipped on both sides: their conflicts are mechanical and left to the rebase agent.
 When a path remains shared and the ticket's Depends on does not already reach the row (directly or
 through other tickets), and the row does not already reach the ticket, the row's id is added to the
 ticket file's `Depends on` field (replacing `none`, else appended after `, `) and one line
 `<ticket> depends on <row>: <path> (from the row's ticket|PR <n>)` is printed.
 REPO.md is --repo-md, else the one in the state dir above the ticket's projects/<slug>/tickets/.
-Exit 0 whether or not anything was added; exit 1 with a message for an unreadable graph or ticket.
+Exit 0 whether or not anything was added; exit 1 with a message for an unreadable graph or ticket, or a
+`hubFiles` in a rejected form (the ticket file is left unchanged).
 """
 import importlib.util
 import os
@@ -91,7 +92,7 @@ def main(argv):
         repo_md = lint.find_state_file(ticket, "REPO.md", repo_md)
         hubs = {p for p, _ in lint.read_critical_paths(repo_md, "hubFiles")} if repo_md else set()
         slug = repo_slug(repo_md) if repo_md else None
-    except (OSError, UnicodeDecodeError) as e:
+    except (OSError, ValueError) as e:
         print("ticket-deps.py: %s" % e, file=sys.stderr)
         return 1
     project = os.path.dirname(os.path.abspath(graph_path))
