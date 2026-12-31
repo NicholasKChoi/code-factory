@@ -299,6 +299,15 @@ class RunPassCase(ScratchCase):
         recs = [json.loads(line) for line in self.read(path).splitlines()]
         return [r for r in recs if (agent is None or r["agent"] == agent) and (rid is None or r["id"] == rid)]
 
+    def answered(self, blocks):
+        self.write(os.path.join(self.s.project, "QUESTIONS.md"),
+                   "\n\nnext: Q2\n\n## Q1: q\nkind: decision\n" + (f"blocks: {blocks}\n" if blocks else "") +
+                   "answered: 2026-11-18T00:00Z test\n\n### Answer\nyes\n")
+
+    def move_base(self):
+        self.s.commit(self.s.code, "new.txt", "x\n", "moved")
+        self.s.git("push", "-q", "origin", "main")
+
     def get(self, rid="ENG-7"):
         out = self.s.run("scripts/graph.py", os.path.join(self.s.project, "TASK-GRAPH.md"), "get", rid,
                          check=True).stdout
@@ -326,6 +335,10 @@ class RunPassCase(ScratchCase):
         return self.read(os.path.join(self.s.project, self.get(rid)["ticket"]))
 
 
+BASE_MOVED = "origin/main moved since lastBaseSha"
+UNTRIAGED = "backlog item not (milestone)"
+
+
 class PrescanTest(RunPassCase):
     def assert_refused(self, reason):
         self.commit_state()
@@ -349,18 +362,11 @@ class PrescanTest(RunPassCase):
         self.write(os.path.join(self.s.project, "reports", "driver-handoff.md"), "h1 ENG-1 state - - - x\n")
         self.assert_refused("handoff file")
 
-    def test_answered_board_item(self):
-        self.write(os.path.join(self.s.project, "QUESTIONS.md"),
-                   "\n\nnext: Q2\n\n## Q1: q\nkind: decision\nanswered: 2026-11-18T00:00Z test\n\n### Answer\nyes\n")
-        self.assert_refused("answered board item Q1")
-
-    def test_backlog_item_not_milestone(self):
-        self.write(os.path.join(self.s.factory, "BACKLOG.md"), "# Backlog\n\n- (milestone) fine\n- an idea\n")
-        self.assert_refused("backlog")
-
-    def test_backlog_tagged_standalone(self):
-        self.write(os.path.join(self.s.factory, "BACKLOG.md"), "- (standalone bug) broken (milestone)\n")
-        self.assert_refused("backlog")
+    def test_answered_board_item_naming_no_task(self):
+        for blocks in ("", "the release"):
+            with self.subTest(blocks):
+                self.answered(blocks)
+                self.assert_refused("answered board item Q1 names no task")
 
     def test_backlog_milestone_tag_later_in_the_first_line_passes(self):
         self.write(os.path.join(self.s.factory, "BACKLOG.md"), "- later idea (milestone)\n- (milestone) tidy (docs)\n")
@@ -368,25 +374,9 @@ class PrescanTest(RunPassCase):
         self.run_driver()
         self.assertIn("pick: run (driver)", self.err)
 
-    def test_backlog_milestone_tag_off_the_first_line_or_right_of_another_tag_refuses(self):
-        for name, text in (
-            ("continuation line only", "- idea\n  (milestone) continued\n"),
-            ("another tag left of milestone", "- (docs) tidy (milestone)\n"),
-        ):
-            with self.subTest(name):
-                self.write(os.path.join(self.s.factory, "BACKLOG.md"), text)
-                self.assert_refused("backlog")
-
-    def test_base_moved(self):
-        self.s.commit(self.s.code, "new.txt", "x\n", "moved")
-        self.s.git("push", "-q", "origin", "main")
-        self.assert_refused("moved since lastBaseSha")
-
-    def test_pr_reads(self):
+    def test_pr_read_fails(self):
         self.checkpoint({"openPRs": {"12": {"headSha": "abc"}}})
-        for gh, reason in [({"stdout": json.dumps(dict(ghstub.rest_pr(), draft=False))}, "PR #12"),
-                           ({"stdout": json.dumps(ghstub.rest_pr(state="CLOSED"))}, "PR #12"),
-                           ({"stdout": "not JSON"}, "read failed: gh api pulls/12 output is not JSON"),
+        for gh, reason in [({"stdout": "not JSON"}, "read failed: gh api pulls/12 output is not JSON"),
                            ({"code": 1}, "read failed")]:
             with self.subTest(gh=gh):
                 self.s.stub_gh(**gh)
@@ -438,6 +428,96 @@ class PrescanTest(RunPassCase):
                    "mode: run\n10:00 needs-you: PR #5 body rewrite unsaved (next.sh exit 1): fix it\n"
                    "10:01 ended 10:01 ok\n")
         self.assert_refused("stale-body")
+
+
+class WaitingTest(RunPassCase):
+    """Work that is the manager's but stops no other task: the pass runs, then exits 10 naming it."""
+
+    def setUp(self):
+        super().setUp()
+        self.row("ENG-7", status="draft")
+        self.reply("spec-gate", READY)
+
+    def assert_plans(self, reason):
+        p = self.run_driver("--dry-run")
+        self.assertEqual(p.returncode, 10, self.out + self.err)
+        self.assertIn("plan: spec spec-gate ENG-7 (sonnet)", self.out)
+        self.assertEqual(self.field("reason"), reason)
+
+    def test_untriaged_backlog(self):
+        for name, text in (
+            ("no tag", "# Backlog\n\n- (milestone) fine\n- an idea\n"),
+            ("another tag left of milestone", "- (standalone bug) broken (milestone)\n"),
+            ("milestone on a continuation line only", "- idea\n  (milestone) continued\n"),
+        ):
+            with self.subTest(name):
+                self.write(os.path.join(self.s.factory, "BACKLOG.md"), text)
+                self.assert_plans(UNTRIAGED)
+
+    def test_backlog_and_moved_base_are_both_named(self):
+        self.write(os.path.join(self.s.factory, "BACKLOG.md"), "- an idea\n")
+        self.move_base()
+        before = json.loads(self.read(os.path.join(self.s.project, "checkpoint.json")))
+        p = self.run_driver()
+        self.assertEqual(p.returncode, 10, self.out + self.err)
+        self.assertEqual(self.field("result"), "needs-manager")
+        self.assertEqual(self.field("changed"), "yes")
+        self.assertEqual(len(self.calls("implementer", "ENG-7")), 1)
+        self.assertEqual(self.field("reason"), f"handoff: 1 items; {UNTRIAGED}; {BASE_MOVED}")
+        self.assertEqual(len(self.handoff()), 1, "only the implementer's return is handed off")
+        log = self.read(os.path.join(self.s.project, "reports", self.run_logs()[-1]))
+        for text in (UNTRIAGED, BASE_MOVED):
+            self.assertIn(f" waits for a manager: {text}\n", log)
+        self.assertTrue(self.state_clean())
+        self.assertEqual(json.loads(self.read(os.path.join(self.s.project, "checkpoint.json"))), before)
+
+    def test_pr_not_an_open_draft(self):
+        self.checkpoint({"openPRs": {"12": {"headSha": "abc"}}})
+        self.row("ENG-6", status="in_review", pr="12")
+        self.row("ENG-8", status="spec_ready", dependsOn="ENG-6")
+        for name, pr in (("un-drafted", dict(ghstub.rest_pr(), draft=False)), ("closed", ghstub.rest_pr(state="CLOSED"))):
+            with self.subTest(name):
+                self.s.stub_gh(stdout=json.dumps(pr))
+                self.assert_plans("PR #12 not an open draft")
+        self.run_driver()
+        self.assertEqual({c["id"] for c in self.calls()}, {"ENG-7"})
+        self.assertEqual(self.get("ENG-6")["status"], "in_review")
+        self.assertEqual(self.get("ENG-8")["status"], "spec_ready", "its dependency is not integrated")
+
+    def test_answered_item_holds_the_tasks_it_names(self):
+        self.row("ENG-8", status="draft")
+        self.row("ENG-9", status="draft", milestone="M3")
+        self.s.add_row(id="ENG-10", title="t", milestone="M1", status="blocked")
+        self.answered("ENG-7 (add-widget), ENG-10, M3.1 (a criterion)")
+        self.run_driver()
+        self.assertEqual({c["id"] for c in self.calls()}, {"ENG-8"})
+        self.assertIn("answered board item Q1", self.field("reason"))
+        self.assertEqual([self.get(i)["status"] for i in ("ENG-7", "ENG-9", "ENG-10")], ["draft", "draft", "blocked"])
+
+    def test_answered_item_that_holds_nothing(self):
+        for blocks in ("none", "BACKLOG", "retro"):
+            with self.subTest(blocks):
+                self.answered(blocks)
+                self.assert_plans("answered board item Q1")
+
+    def test_nothing_else_to_do_writes_nothing(self):
+        self.answered("ENG-7")
+        self.commit_state()
+        head = self.s.git("rev-parse", "HEAD", cwd=self.s.factory)
+        p = self.run_driver()
+        self.assertEqual(p.returncode, 10, self.out + self.err)
+        self.assertEqual(self.field("reason"), "answered board item Q1")
+        self.assertEqual(self.calls(), [])
+        self.assertEqual(self.field("changed"), "no")
+        self.assertEqual(self.run_logs(), [])
+        self.assertEqual(self.s.git("rev-parse", "HEAD", cwd=self.s.factory), head)
+
+    def test_a_blocked_row_still_refuses_first(self):
+        self.write(os.path.join(self.s.factory, "BACKLOG.md"), "- an idea\n")
+        self.s.add_row(id="ENG-8", title="t", milestone="M1", status="blocked")
+        self.run_driver()
+        self.assertEqual(self.field("reason"), "row ENG-8 blocked")
+        self.assertEqual(self.calls(), [])
 
 
 class EmptyTest(RunPassCase):

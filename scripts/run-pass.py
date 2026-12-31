@@ -36,15 +36,27 @@ branchPrefix only to name a branch, and a missing one is an `error` handoff item
 of <host>/<repo> are read over REST (ghapi.py).
 
 Prescan (after `checkout.py clean`, before any change; the first that holds is exit 10, `reason:
-<condition>`, nothing written): reports/driver-handoff.md exists; QUESTIONS.md has an `answered` item
-(`board.py list`); FACTORY_DIR/BACKLOG.md has a `- ` line whose first known tag is not `(milestone)`
-or that has none; origin/<baseBranch> (after `git fetch --no-auto-maintenance origin` in the code repo
-from code-repo.py) differs from checkpoint.json lastBaseSha; an openPRs entry gh reports not a draft or
-not OPEN; a live row `blocked`, `bounced`, `in_progress`, or `needs_spec` while `next.py gaps <id>`
+<condition>`, nothing written): reports/driver-handoff.md exists; an `answered` QUESTIONS.md item
+(`board.py list`) whose `blocks` names no task or milestone id and is not `none`, `backlog`, or `retro`
+(any case); a live row `blocked`, `bounced`, `in_progress`, or `needs_spec` while `next.py gaps <id>`
 prints a path; a live row in a status outside draft needs_spec spec_ready ready rework needs_review
 reviewed tested in_review awaiting_merge (`unknown status <id> <status>`); a `rework` row whose
 reworkCount is above reworkCap; checkpoint.json `milestone` set; `stale-body.py open` prints a line.
 A failing read is exit 10 naming it. Live = not integrated, superseded, or discarded.
+
+Waiting: work that is the manager's but does not stop the other tasks. The pass runs its stages, then
+exits 10 with these joined by `; ` as the reason (after `handoff: <n> items` when it has both), and
+logs each as `waits for a manager: <text>`; none is written to the handoff file, since the state files
+still show it. In order:
+  answered board item <Q>          its `blocks` ids hold those tasks, and every task of a milestone it
+                                   names (M3.1 is M3), out of every stage and every row check above,
+                                   except an in_review or awaiting_merge row
+  backlog item not (milestone)     a BACKLOG.md `- ` line whose first known tag is another, or none
+  origin/<baseBranch> moved since lastBaseSha   after `git fetch --no-auto-maintenance origin` in the
+                                   code repo from code-repo.py; lastBaseSha is left for the manager
+  PR #<n> not an open draft        an openPRs entry; a task that depends on a merged one still waits,
+                                   since only the manager's reconcile sets `integrated`
+A held task counts as not integrated. An error or a usage-limit stop keeps its own result and reason.
 
 Launches: report path from `next.py report <id> <agent>` right before each launch (a rerun takes the
 next path). Prompt from LAUNCH_INPUTS only. Command: ${CLAUDE_BIN:-claude} -p <prompt> --agent
@@ -169,6 +181,8 @@ CI_WAIT_CONFIG = 5  # ci-wait.py: autoMerge.requiredChecks unreadable
 # Callees whose failure text names the .py. Not derived from the file script_cmd resolves: an unported
 # callee keeps its .sh name even while a stub .py runs.
 PORTED = ("graph", "code-repo", "lock")
+HELD = "held"  # rows() gives it to a task an answered board item names; never written to the graph
+NO_TASK = ("none", "backlog", "retro")
 LIMIT = re.compile(r"hit your [^\"]*limit", re.I)
 LIMIT_RESET = re.compile(r"resets [^\"(\\]*", re.I)
 PRE_APPROVED = "Pre-approved. Do not plan or ask; do the work and report."
@@ -223,6 +237,8 @@ class Pass:
         self.moves = {}
         self.move_order = []
         self.in_flight = set()
+        self.waiting = []           # what a manager must still do; it stops no other task
+        self.held = set()           # task and milestone ids an answered board item names
         self.touched = set()
         self.limit_hit = None
         self.lock_taken = False
@@ -307,6 +323,8 @@ class Pass:
             parts += [""] * (len(cols) + 1 - len(parts))
             r = dict(zip(("id",) + cols, [p.strip() for p in parts]))
             r["deps"] = [d.strip() for d in r["dependsOn"].split(",") if d.strip()]
+            if self.held & {r["id"], r["milestone"]} and r["status"] not in RETIRED + ("in_review", "awaiting_merge"):
+                r["status"] = HELD
             rows[r["id"]] = r
         return rows
 
@@ -401,6 +419,13 @@ class Pass:
 
     # -- prescan --
 
+    def hold(self, qid, blocks):
+        ids = re.findall(r"\b(?:[A-Za-z]+-\d+|M\d+)\b", blocks)
+        if not ids and blocks.lower() not in NO_TASK:
+            raise NeedsManager(f"answered board item {qid} names no task")
+        self.held.update(ids)
+        self.waiting.append(f"answered board item {qid}")
+
     def prescan(self):
         def need(cond, reason):
             if cond:
@@ -420,14 +445,13 @@ class Pass:
                                        what="board.py list").stdout, "board")
             for line in out.split("\n"):
                 parts = line.split("\t")
-                need(len(parts) > 2 and parts[2].strip() == "answered",
-                     f"answered board item {parts[0].strip()}")
+                if len(parts) > 2 and parts[2].strip() == "answered":
+                    self.hold(parts[0].strip(), parts[3].strip() if len(parts) > 3 else "")
         bpath = os.path.join(self.factory, "BACKLOG.md")
         if os.path.exists(bpath):
             with open(bpath, encoding="utf-8") as f:
-                for line in f:
-                    if line.startswith("- "):
-                        need(backlog.tag(line) != "milestone", "backlog item not (milestone)")
+                if any(line.startswith("- ") and backlog.tag(line) != "milestone" for line in f):
+                    self.waiting.append("backlog item not (milestone)")
         try:
             with open(os.path.join(self.project, "checkpoint.json"), encoding="utf-8") as f:
                 cp = json.load(f)
@@ -439,17 +463,19 @@ class Pass:
                              what="git fetch"), "fetch")
         base = read(lambda: self.sh(["git", "-C", code, "rev-parse", f"origin/{self.cfg['baseBranch']}"],
                                     what="git rev-parse").stdout.strip(), "rev-parse")
-        need(base != cp.get("lastBaseSha"), f"origin/{self.cfg['baseBranch']} moved since lastBaseSha")
+        if base != cp.get("lastBaseSha"):
+            self.waiting.append(f"origin/{self.cfg['baseBranch']} moved since lastBaseSha")
         for n in sorted((cp.get("openPRs") or {}), key=str):
             try:
                 st = ghapi.view_pr(self.gh_repo(), n)
             except (ghapi.GhError, ValueError) as e:
                 raise NeedsManager(f"read failed: {e}")
-            need(st["isDraft"] is not True or st["state"] != "OPEN", f"PR #{n} not an open draft")
+            if st["isDraft"] is not True or st["state"] != "OPEN":
+                self.waiting.append(f"PR #{n} not an open draft")
         rows = read(self.rows, "graph")
         for rid, r in rows.items():
             st = r["status"]
-            if st in RETIRED:
+            if st in RETIRED or st == HELD:
                 continue
             need(st in ("blocked", "bounced", "in_progress"), f"row {rid} {st}")
             if st == "needs_spec":
@@ -1249,9 +1275,13 @@ class Pass:
             if self.dry_run:
                 for line in self.plan(rows):
                     print(line)
+                if self.waiting:
+                    out.update(result="needs-manager", reason="; ".join(self.waiting))
                 return out
             self.porcelain_start = self.porcelain()
             self.log("pick: run (driver)")
+            for text in self.waiting:
+                self.log(f"waits for a manager: {text}")
             for stage in (self.stage1, self.stage2, self.stage3, self.stage4):
                 if self.limit_hit is not None:
                     break
@@ -1261,8 +1291,9 @@ class Pass:
                 for rid in sorted(self.in_flight):
                     self.add_handoff(rid, "state", why="usage-limit")
             self.write_handoff()
-            if out["result"] == "ok" and self.handoff:
-                out.update(result="needs-manager", reason=f"handoff: {len(self.handoff)} items")
+            left = ([f"handoff: {len(self.handoff)} items"] if self.handoff else []) + self.waiting
+            if out["result"] == "ok" and left:
+                out.update(result="needs-manager", reason="; ".join(left))
             self.commit("error" if out["result"] == "error" else "handoff" if self.handoff else "ok")
         except NeedsManager as e:
             out.update(result="needs-manager", reason=str(e))
