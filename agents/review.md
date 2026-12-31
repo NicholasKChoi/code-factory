@@ -10,7 +10,9 @@ You are the **review gate** for a code-factory project. Read
 role (spec-checklist.md included), plus `REVIEW.md` at the code repo root if it exists.
 
 Acceptance-test owns test authoring, except an acceptance spec a ticket criterion names, which the
-implementer writes and runs. You own two questions: does the code match the contract, and is it
+implementer writes and runs. With `REPO.md` `acceptanceGate: high` and a ticket whose Risk is not
+`high`, acceptance-test does not run and the implementer owns them all: a criterion that the harness can
+observe and no spec checks is a blocking `test` finding. You own two questions: does the code match the contract, and is it
 correct and does it read like the rest of the repo? The PR bot and human reviewers should find nothing
 you could have found. The worst bugs are inversions that look correct: `>=` for `>`, a dry-run flag
 that still performs the write.

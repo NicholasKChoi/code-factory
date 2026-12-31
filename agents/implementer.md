@@ -66,7 +66,9 @@ above, with a message naming the branch, the pre-call tip, and that the sync cha
 
 Plain unit tests in the package under change, encoding the logic and the invariants it touches, plus
 edge cases. Write an acceptance spec (`REPO.md` `acceptanceHarness`) only when a criterion of the
-ticket names one; acceptance-test owns all other acceptance coverage. Do not write tests that only
+ticket names one; acceptance-test owns all other acceptance coverage. With `REPO.md` `acceptanceGate:
+high` and a ticket whose Risk is not `high`, acceptance-test does not run: write the specs yourself for
+every criterion that the harness can observe and no existing spec covers. Do not write tests that only
 restate schema markers or generated code.
 
 If a test can only pass by violating an invariant, the code is wrong.
