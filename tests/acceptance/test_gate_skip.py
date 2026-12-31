@@ -173,6 +173,48 @@ class NeverSkipTest(GateSkipCase):
         self.assert_decides("skip low", tip=self.branch(("src/a.py", "x\n")), risk="low")
 
 
+class HighOnlyTest(GateSkipCase):
+    def gate_field(self, value):
+        path = os.path.join(self.s.factory, "REPO.md")
+        with open(path) as f:
+            lines = [line for line in f if not line.startswith("acceptanceGate:")]
+        if value is not None:
+            lines.insert(1, f"acceptanceGate: {value}   # who runs it\n")
+        with open(path, "w") as f:
+            f.writelines(lines)
+
+    def test_high_skips_every_other_risk_unless_the_criteria_ask(self):
+        self.gate_field("high")
+        spec = self.branch(("tests/acceptance/test_widget.py", "x\n"), ("src/a.py", "x\n"))
+        asks = ["- [ ] An acceptance test covers the widget."]
+        cases = [("standard", PLAIN, "skip not-high"), ("low", PLAIN, "skip not-high"), ("high", PLAIN, "run spec-added"),
+                 ("standard", asks, "run criteria"), ("low", asks, "run criteria"), ("", PLAIN, "run spec-added")]
+        for risk, crit, line in cases:
+            with self.subTest(risk=risk, crit=crit):
+                self.assert_decides(line, tip=spec, risk=risk, criteria=crit)
+
+    def test_high_needs_no_path_in_the_harness_line(self):
+        self.gate_field("high")
+        self.config("Playwright specs", "npx playwright test")
+        code = self.branch(("src/a.py", "x\n"))
+        for risk, crit, line in (("standard", PLAIN, "skip not-high"), ("high", PLAIN, "run default"),
+                                 ("standard", ["- [ ] An acceptance spec covers it."], "run criteria")):
+            with self.subTest(risk=risk, crit=crit):
+                self.assert_decides(line, tip=code, risk=risk, criteria=crit)
+
+    def test_all_empty_and_absent_run_a_standard_task(self):
+        code = self.branch(("src/a.py", "x\n"))
+        for value in ("all", '""', None):
+            with self.subTest(value):
+                self.gate_field(value)
+                self.assert_decides("run default", tip=code)
+
+    def test_an_unknown_value_exits_2(self):
+        self.gate_field("hgih")
+        self.task(tip=self.branch(("src/a.py", "x\n")))
+        self.assert_refused()
+
+
 class FailTowardRunTest(GateSkipCase):
     def test_mixed_and_empty_diffs_run(self):
         cases = [

@@ -63,6 +63,8 @@ each came from:
   task checkout (clone).
 - `acceptanceHarness`: where integration-style tests live and what they boot (API server, database,
   HTTP server). See "Review versus acceptance" below.
+- `acceptanceGate`: keep `all`. When CI runs `commands.acceptance` on every PR, tell the owner that `high`
+  makes standard-risk tasks cheaper: the implementer writes their specs and CI runs them.
 - `commands.preview`: for a repo with a browser UI, the command that serves it, with the port as
   `{port}`: the Playwright `webServer` command, or the dev or preview script in package.json. Empty
   when the repo has no browser UI.

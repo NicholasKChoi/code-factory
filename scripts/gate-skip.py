@@ -12,7 +12,8 @@ the reason on stderr: a usage error, no row for <id>, no ticket file, an unreada
 REPO.md, <checkout> not a git work tree, <base> not a commit there, the row's branchTip empty or not
 a commit in <checkout>, or a failed diff.
 
-Inputs: the row's risk and branchTip; the ticket's `- **Type**:` line and its `## Acceptance criteria`
+Inputs: REPO.md `acceptanceGate`, `all` (also when absent or empty) or `high`; any other value is an
+exit 2. The row's risk and branchTip; the ticket's `- **Type**:` line and its `## Acceptance criteria`
 items (each `- ` line with the lines up to the next one); REPO.md `acceptanceHarness` and
 `commands.acceptance` (the two-space `  acceptance:` line under `commands:`); and the changed paths of
 `git -C <checkout> diff --no-renames --name-only <base>...<branchTip>`. The diff is taken to
@@ -26,6 +27,8 @@ backticks, quotes, brackets, and trailing punctuation stripped.
 
 The first rule that holds decides; rules 6 to 8 need a non-empty diff in which every path qualifies:
   1. skip no-harness       acceptanceHarness and commands.acceptance are both empty
+  -  acceptanceGate `high`, the row's risk `low` or `standard`: `run criteria` when rule 3 holds, else
+     `skip not-high`; the rules below are not read. CI runs the specs then, and the implementer writes them.
   -  run default           there is no spec pattern (the script cannot tell a spec from another file)
   2. run spec-added        a changed path, as a whole path, matches the spec pattern
   3. run criteria          a criteria item holds a string the spec pattern matches, or the phrase
@@ -81,7 +84,10 @@ def harness_config(factory):
             if m:
                 command = model.unquote(model.strip_comment(m.group(1) or ""))
                 break
-    return harness, command
+    gate = fields.get("acceptanceGate", ("", 0))[0] or "all"
+    if gate not in ("all", "high"):
+        raise GateError(f"REPO.md acceptanceGate must be all or high, not {gate!r}")
+    return harness, command, gate
 
 
 def spec_pattern(harness):
@@ -154,18 +160,24 @@ def read_row(project, rid):
         raise GateError(f"cannot read the ticket of {rid}: {e}")
 
 
+def asks_for_spec(ticket, pattern):
+    return any((pattern and pattern.search(item)) or PHRASE.search(item) for item in criteria(ticket))
+
+
 def decide(project, rid, checkout, base):
     row, ticket = read_row(project, rid)
-    harness, command = harness_config(os.path.dirname(os.path.dirname(project)))
+    harness, command, gate = harness_config(os.path.dirname(os.path.dirname(project)))
     paths = changed_paths(checkout, base, row.get("branchTip", ""))
     if not harness and not command:
         return "skip", "no-harness"
     pattern, harness_files = spec_pattern(harness)
+    if gate == "high" and row.get("risk") in ("low", "standard"):
+        return ("run", "criteria") if asks_for_spec(ticket, pattern) else ("skip", "not-high")
     if pattern is None:
         return "run", "default"
     if any(pattern.fullmatch(p) for p in paths):
         return "run", "spec-added"
-    if any(pattern.search(item) or PHRASE.search(item) for item in criteria(ticket)):
+    if asks_for_spec(ticket, pattern):
         return "run", "criteria"
     if row.get("risk") == "low":
         return "skip", "low"

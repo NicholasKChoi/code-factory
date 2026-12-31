@@ -176,7 +176,8 @@ goes.
 - **One review pass, before the PR.** review checks invariants, contract, linter, review bot, style
   rules, and the repo's checklist, and compares each changed file with its siblings.
 - **Spend where the risk is.** High-risk tickets get the strongest model and every gate. Low-risk
-  ones get cheaper models and usually skip acceptance tests. After rework, only the gate that
+  ones get cheaper models and usually skip acceptance tests, and `acceptanceGate: high` skips them for
+  standard risk too. After rework, only the gate that
   bounced it re-runs in full.
 - **Fix the layer that let it through.** The retro finds the gate each failure slipped past and
   proposes a fix there, or an issue on this repo.
@@ -381,6 +382,7 @@ A drive runs passes until nothing can move without you.
 | `questionBot` | `PROJECT.md` | `auto` | `manual` means you start the bot yourself |
 | `designQuestions` | `PROJECT.md` | `board` | `chat` keeps a milestone's criteria, design, and plan questions in an interactive session; drives stop before them and do other work first |
 | `globalLock` | `REPO.md` | `false` | `true` stops managers on two machines from running one project at once; none starts while GitHub is out of reach. With `pushState`, a manager also starts from the newest pushed state |
+| `acceptanceGate` | `REPO.md` | `all` | `high` runs the acceptance-test agent only on high-risk tasks and tickets that ask for an acceptance test. For the rest the implementer writes the tests, review checks that none is missing, and CI runs them, so use it only where CI runs your acceptance tests on every PR |
 | `passDriver` | `REPO.md` | `session` | `script` runs passes without a model session |
 | `CODE_FACTORY_DRIVE_CONTEXT_CAP` | environment | `400000` | token count at which a pass ends cleanly and the next one resumes; `0` turns it off |
 
