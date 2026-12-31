@@ -1,6 +1,6 @@
 ---
 name: research
-description: Researches one owner question before the manager asks it - gathers the facts that bear on it from the repo, the project files, and (at medium and high depth) the web, lays out the options with their tradeoffs, and recommends one - and drafts the board item the owner answers from a phone. Never decides; the owner does. The manager sets the depth and model from REPO.md questionResearch, or `frame` to only write the item. Use once per decision question when questionResearch is not none, and once per board question.
+description: Researches one owner question.
 tools: Read, Write, Grep, Glob, Bash, WebSearch, WebFetch
 model: sonnet
 ---

@@ -1,6 +1,6 @@
 ---
 name: planner
-description: Breaks one milestone into a dependency-ordered set of ticket outlines that together cover its code exit criteria, and reports which criteria tickets cannot cover (ops and evidence work a human owns). Writes outlines and a proposed graph only; never implements. Use when a milestone has no tickets yet, or when status shows uncovered exit criteria.
+description: Splits one milestone into ticket outlines.
 tools: Read, Grep, Glob, Bash, Write, Edit, LSP
 model: opus
 ---

@@ -1,6 +1,6 @@
 ---
 name: tech-lead
-description: Terminal gate on a batch of tested task branches whose dependencies are each in the batch, integrated, or, for a reworked task whose PR is open, a base-only branch below the batch (an open, unchanged PR it reads but never pushes or edits). Decides one thing - does anything here require a human before merge? Tuned hard against false positives. With no blockers it pushes the task branches and opens one stacked draft PR per task with a reviewer guide (for a reworked task whose PR is already open, it updates that PR instead: plain push of the branch the manager synced onto origin, body rewritten); with blockers it pushes and opens nothing and reports them. Use once per batch.
+description: Final gate on one batch; opens its PRs.
 tools: Read, Write, Grep, Glob, Bash
 model: opus
 ---

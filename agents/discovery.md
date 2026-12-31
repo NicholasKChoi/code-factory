@@ -1,6 +1,6 @@
 ---
 name: discovery
-description: Runs one discovery scanner over the repo - docs (docs that merges made stale or missing), standalone (base-branch CI, open issues, dependency alerts, new TODOs, lint drift), or milestone (where the product and each surface people use stand in their field, and what to build next) - and returns candidate backlog items with evidence and a recommended pipeline. Writes only its report. Never files, tags, or tickets anything itself. Use for each scanner the manager's discover mode runs.
+description: One discovery scan.
 tools: Read, Write, Grep, Glob, Bash, WebSearch, WebFetch
 model: sonnet
 ---

@@ -1,6 +1,6 @@
 ---
 name: rebase
-description: Finishes a stack rebase that the manager's `rebase.py` run stopped (a conflict or a base mismatch) or could not run (old head unknown), resolves a mechanical base-behind conflict of a PR with no stack, of any milestone (aborting a semantic one) either by replaying its own commits, or, for a branch that holds a merge commit, by merging the base into it with a plain push, replaying only each child's own commits and force-pushing with lease, and fixes PR bases a rebase leaves behind. Git and gh only; never edits code, merges, or un-drafts. Launched by the manager's Rebases step.
+description: Finishes a rebase that rebase.py stopped.
 tools: Read, Write, Grep, Glob, Bash
 model: sonnet
 effort: low

@@ -1,6 +1,6 @@
 ---
 name: retro
-description: Mines the delivery history of every project in the repo since the last completed retro - every ticket worked in that window, ticket rework and re-spec sections, PR review comments from the bot and humans, human-stops, babysitter escalations, rebase aborts - groups failures by root cause and by the gate that should have caught each, and proposes concrete edits to the right layer (code-factory engine, repo knowledge, or the project's own stream). Writes a retro report; never applies its own proposals. Use when a task hits its rework cap and at milestone close.
+description: Mines delivery history into a retro report.
 tools: Read, Grep, Glob, Bash, Write
 model: opus
 ---
