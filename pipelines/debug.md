@@ -31,7 +31,8 @@ answered, and otherwise `debug <item>` for the first `(debug)` item.
      Before the spec-gate launch, delete the diagnostic branch (`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/push.py" --project "$PROJECT_DIR" <debug/<id> task checkout path> --delete debug/<id>`, then
      `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py remove "$PROJECT_DIR" debug/<id>`, which removes
      its task checkout and with it the local branch; its preview goes with it) and write the ticket
-     path into the RCA's `Ticket` line. A failed remove is deferred cleanup (manage.md Checkouts).
+     path into the RCA's `Ticket` line. A failed remove is deferred cleanup (manage.md Checkouts), and so
+     is a refused remote delete (a cloud session may not delete branches): note the branch and go on.
      Log `debug: <id> confirmed -> <ticket>`, then spec-gate as usual.
    - **NEXT**: run another pass.
    - **WAITING**: file the drafted question (`$B add ... kind=repro blocks=<id>`, passing its drafted `links=`; the Filing retry without `links=` applies), write its `Q<n>`

@@ -396,6 +396,44 @@ The session runs on your machine, so it ends when the machine or the session doe
 hands the project over first, and starts again once your session is done. Claude Code sets Remote
 Control's plan and login requirements.
 
+### Running in a Claude Code cloud session
+
+A session at claude.ai/code or in the Claude app can run the manager with your own machine off. Set up
+its cloud environment once:
+
+1. **Setup script**, which installs the plugin:
+
+   ```bash
+   claude plugin marketplace add NicholasKChoi/code-factory
+   claude plugin install code-factory@code-factory
+   ```
+
+   To work on code-factory itself, load it from the session's own checkout instead:
+
+   ```bash
+   if [ -f code-factory/.claude-plugin/marketplace.json ]; then
+     claude plugin marketplace add "$PWD/code-factory"
+     claude plugin install code-factory@code-factory
+   fi
+   ```
+
+2. **Environment variable** `CODE_FACTORY_QUESTIONS=chat`, so questions come to you in the session.
+3. **Network**: GitHub and the package registries are allowed by default. Add any other host your build
+   or tests need.
+4. **Keys** your tests need: save each as a network secret for its host. Environment variables and the
+   setup script are stored as plain text, so keep keys out of them.
+
+Then start a session on the repo with that environment, pick the Auto permission mode, and run
+`/code-factory:manage <slug> run`. The manager gets the saved state from GitHub when `pushState` is on.
+
+- **Let tasks reach a PR before you stop.** A cloud machine is discarded after it sits idle. State is
+  pushed after each wave, but a task's commits reach GitHub only with its PR. Commits lost before that
+  are built again.
+- **Set `globalLock: true`** in `REPO.md` if another machine might run the same project.
+- **Use `run`, not a drive.** Drives and the Discord bot need a machine that stays on.
+- **Branches stay.** A cloud session may not delete a branch on GitHub, so a finished `debug/<id>`
+  branch is yours to delete.
+
 ## Developing
 
 ```bash
