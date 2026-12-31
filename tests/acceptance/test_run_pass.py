@@ -337,7 +337,7 @@ class RunPassCase(ScratchCase):
 
 
 BASE_MOVED = "origin/main moved since lastBaseSha"
-UNTRIAGED = "backlog item not (milestone)"
+UNTRIAGED = "backlog item to triage or debug"
 
 
 class PrescanTest(RunPassCase):
@@ -448,7 +448,7 @@ class WaitingTest(RunPassCase):
     def test_untriaged_backlog(self):
         for name, text in (
             ("no tag", "# Backlog\n\n- (milestone) fine\n- an idea\n"),
-            ("another tag left of milestone", "- (standalone bug) broken (milestone)\n"),
+            ("another tag left of milestone", "- (debug) broken (milestone)\n"),
             ("milestone on a continuation line only", "- idea\n  (milestone) continued\n"),
         ):
             with self.subTest(name):
@@ -519,6 +519,122 @@ class WaitingTest(RunPassCase):
         self.s.add_row(id="ENG-8", title="t", milestone="M1", status="blocked")
         self.run_driver()
         self.assertEqual(self.field("reason"), "row ENG-8 blocked")
+        self.assertEqual(self.calls(), [])
+
+
+class TicketsTest(RunPassCase):
+    """Tagged BACKLOG.md items become tickets."""
+    BUG = "- (standalone bug) scripts/a.py `go` fails on x (owner via session, 2026-12-31)"
+
+    def setUp(self):
+        super().setUp()
+        self.reply("spec-gate", READY)
+
+    def backlog(self, *lines):
+        self.write(os.path.join(self.s.factory, "BACKLOG.md"), "# Backlog\n\n" + "".join(f"{x}\n" for x in lines))
+
+    def backlog_now(self):
+        return self.read(os.path.join(self.s.factory, "BACKLOG.md")).splitlines()[2:]
+
+    def writes(self, rid, ttype="Bug", risk="standard", questions=0, name="fix-it", report="", edit=("", "")):
+        """The ticket agent's answer for rid: it writes the file, then reports."""
+        src = os.path.join(self.stub_dir, rid + ".md")
+        text = ticket_text(rid, ttype=ttype, risk=risk, milestone="none")
+        text = text.replace("A widget is needed.\n", "A widget is needed.\n\nDocs: `README.md`\n" * (ttype == "Bug") or
+                            "A widget is needed.\n").replace(*edit)
+        self.write(src, text)
+        dst = os.path.join(self.s.project, "tickets", f"{rid}-{name}.md")
+        self.reply(f"ticket {rid}", {"run": f"cp {shlex.quote(src)} {shlex.quote(dst)}",
+                                     "report": report + "\n## Verdict\nverdict: WRITTEN\nticket: t\n"
+                                                        f"risk: {risk}\nquestions: {questions}\n"})
+
+    def test_an_item_becomes_a_checked_ticket_and_nothing_is_built(self):
+        keep = "- (milestone) later"
+        self.backlog(keep, self.BUG, "  more about it")
+        self.writes("ENG-001")
+        p = self.run_driver("--tickets")
+        self.assertEqual((p.returncode, self.field("headline")), (0, "ENG-001 ready"), self.out + self.err)
+        row = self.get("ENG-001")
+        self.assertEqual([row[k] for k in ("title", "milestone", "criteria", "risk", "status", "ticket", "component")],
+                         ["Add widget", "none", "none", "standard", "ready", "tickets/ENG-001-fix-it.md", "scripts"])
+        self.assertEqual(self.backlog_now(), [keep])
+        self.assertEqual([c["agent"] for c in self.calls()], ["ticket", "spec-gate"])
+        prompt = self.calls("ticket")[0]["prompt"]
+        self.assertIn(self.BUG + "\n  more about it", prompt)
+        self.assertIn("Type: Bug. Milestone: none.", prompt)
+        self.assertTrue(self.state_clean())
+
+    def test_without_the_flag_the_same_pass_builds_it(self):
+        self.backlog(self.BUG)
+        self.writes("ENG-001")
+        self.run_driver()
+        self.assertEqual([c["agent"] for c in self.calls()], ["ticket", "spec-gate", "implementer"])
+
+    def test_the_flag_leaves_a_ready_task_alone(self):
+        self.row(status="ready")
+        p = self.run_driver("--tickets")
+        self.assertEqual((p.returncode, self.calls(), self.field("changed")), (0, [], "no"))
+
+    def test_items_run_in_order_with_new_ids_and_dependencies(self):
+        self.row("ENG-7", status="integrated")
+        self.write(os.path.join(self.s.project, "reports", "ENG-9-ticket-1.md"), "an old report\n")
+        self.backlog("- (docs) README.md is wrong", self.BUG, "- (standalone chore) tidy")
+        shared = ("the widget module (new)", "`src/w.py` (new)")
+        self.writes("ENG-010", edit=shared)
+        self.writes("ENG-011", ttype="Chore", edit=shared)
+        self.writes("ENG-012", ttype="Docs", risk="low")
+        self.run_driver("--tickets")
+        calls = self.calls("ticket")
+        self.assertEqual([c["id"] for c in calls], ["ENG-010", "ENG-011", "ENG-012"], self.err)
+        self.assertIn("Type: Docs", calls[2]["prompt"])
+        self.assertIn("tickets/ENG-010-fix-it.md", calls[1]["prompt"])
+        self.assertEqual(self.get("ENG-011")["dependsOn"], "ENG-010")
+        self.assertEqual(self.get("ENG-011")["status"], "spec_ready", "it waits for ENG-010")
+        self.assertEqual(self.backlog_now(), [])
+
+    def test_open_questions_go_to_the_manager_unchecked(self):
+        self.backlog(self.BUG)
+        self.writes("ENG-001", questions=2, edit=("## Open questions\n\nnone", "## Open questions\n\n- owner: A or B?"))
+        p = self.run_driver("--tickets")
+        self.assertEqual(p.returncode, 10, self.out + self.err)
+        self.assertRegex(self.handoff()[0], r"^h1 ENG-001 return ticket \S+ WRITTEN 2 open questions$")
+        self.assertEqual((self.get("ENG-001")["status"], self.calls("spec-gate")), ("draft", []))
+
+    def test_needs_design_untags_the_item(self):
+        self.backlog(self.BUG)
+        self.reply("ticket", {"run": f"touch {shlex.quote(self.s.project)}/tickets/ENG-001-half.md",
+                              "report": "# T\n\n## Verdict\nverdict: NEEDS_DESIGN\n"})
+        p = self.run_driver("--tickets")
+        self.assertEqual(p.returncode, 10, self.out + self.err)
+        self.assertEqual(self.field("reason"), "Bug item needs a design: reports/ENG-001-ticket-1.md")
+        self.assertEqual(self.backlog_now(), [self.BUG.replace(" (standalone bug)", "")])
+        self.assertEqual((os.listdir(os.path.join(self.s.project, "tickets")), self.handoff()), ([], []))
+        self.assertTrue(self.state_clean())
+
+    def test_a_failed_or_limited_agent_leaves_the_item(self):
+        self.backlog(self.BUG)
+        for name, answer, handed in (("limit", {"result": LIMIT_TEXT, "is_error": True}, 0), ("no report", {"report": None}, 1)):
+            with self.subTest(name):
+                self.reply("ticket", answer)
+                self.run_driver("--tickets")
+                self.assertEqual(self.backlog_now(), [self.BUG])
+                self.assertEqual(len(self.handoff()), handed)
+                self.assertNotIn("ENG-001", self.read(os.path.join(self.s.project, "TASK-GRAPH.md")))
+
+    def test_a_bug_reports_docs_proposal_becomes_an_item_unless_filed(self):
+        self.backlog(self.BUG, "- (milestone) docs/known.md `old` is thin")
+        self.writes("ENG-001", report="## Proposed docs item\n\nDescribe\n`fresh` of scripts/a.py\n\n"
+                                      "## Proposed docs item\n\nExtend docs/known.md `old`\n")
+        self.run_driver("--tickets")
+        self.assertEqual(self.backlog_now(), ["- (docs) Describe `fresh` of scripts/a.py Source: ENG-001.",
+                                              "- (milestone) docs/known.md `old` is thin"])
+
+    def test_dry_run_names_the_ids_and_writes_nothing(self):
+        self.backlog(self.BUG, "- (docs) y")
+        p = self.run_driver("--tickets", "--dry-run")
+        self.assertEqual(p.returncode, 0, self.out + self.err)
+        self.assertEqual(re.findall(r"(?m)^plan: .*$", self.out),
+                         ["plan: ticket ticket ENG-001 (sonnet)", "plan: ticket ticket ENG-002 (sonnet)"])
         self.assertEqual(self.calls(), [])
 
 

@@ -47,6 +47,7 @@ restart Claude Code.
 /code-factory:init                 # once per repo: state dir + REPO.md from your build/CI/style files
 /code-factory:manage payments     # new slug: interview, scaffold, then start milestone 1
 /code-factory:manage payments drive
+/code-factory:plan payments #42    # a checked ticket from an issue or a description, with no manager
 /code-factory:pass payments        # one low-cost pass with no manager: records merges, builds ready tasks
 /code-factory:managers             # which managers run now, on any repo
 /code-factory:file payments bug login 500s   # file a tagged backlog item from this session
@@ -431,10 +432,12 @@ its cloud environment once:
 Then start a session on the repo with that environment and pick the Auto permission mode. Both commands
 below get the saved state from GitHub when `pushState` is on.
 
+- **To add a bug, chore, or doc fix, `/code-factory:plan <slug> #<issue>`**, or a description in place of the
+  issue. It writes a ticket and checks it, and builds nothing.
 - **For routine work, `/code-factory:pass <slug>`.** A script records the PRs you merged and takes ready
   tasks to draft PRs. You pay for its agents and this short session, not for a manager. The agents run
   in auto mode, so they ask you for no approvals. Merge a PR on GitHub, then run it again.
-- **For the rest, `/code-factory:manage <slug> run`.** The manager writes up new tasks and handles your
+- **For the rest, `/code-factory:manage <slug> run`.** The manager plans milestones and handles your
   answers, stacked PRs, and anything the script stopped on. `/code-factory:pass` tells you when it is needed.
 
 What to expect there:
