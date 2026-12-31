@@ -12,3 +12,4 @@ Statuses: `draft` → `spec_ready` → `ready` → `in_progress` → `needs_revi
 | ENG-323 | rebase.py gh failure cause line drops the joined fallback text | none | none | | standard | ENG-284,ENG-320 | | | | discarded | | | tickets/ENG-323-rebase-py-gh-cause-line.md |
 | ENG-324 | Document rebase.py gh pr list failure cause | none | none | | low | ENG-323 | | | | discarded | | | tickets/ENG-324-document-rebase-py-gh-failure-cause.md |
 | ENG-327 | Read a one-line `[a, b]` list in REPO.md `hubFiles` and `criticalPaths` | none | none | scripts | standard | | | | | needs_spec | | | tickets/ENG-327-inline-hubfiles-list.md |
+| ENG-328 | Document hubFiles and criticalPaths in the guide | none | none | scripts | standard | ENG-327 | | | | spec_ready | | | tickets/ENG-328-document-hubfiles-criticalpaths.md |
