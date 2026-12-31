@@ -6,8 +6,7 @@
     {
       "name": "code-factory",
       "source": "./",
-      "description": "Autonomous milestone-to-PR pipeline with spec, review, and test gates and a retro loop.",
-      "version": "0.1.0"
+      "description": "Autonomous milestone-to-PR pipeline with spec, review, and test gates and a retro loop."
     }
   ]
 }
