@@ -387,6 +387,45 @@ A drive runs passes until nothing can move without you.
 | `passDriver` | `REPO.md` | `session` | `script` runs passes without a model session |
 | `CODE_FACTORY_DRIVE_CONTEXT_CAP` | environment | `400000` | token count at which a pass ends cleanly and the next one resumes; `0` turns it off |
 
+### Hub files and critical paths
+
+Two `REPO.md` lists name files that need their own handling.
+
+- **`hubFiles`** names files that many tickets edit, such as a doc index or a registry. When the
+  standalone or docs ticket stage adds `Depends on` entries for shared files, a listed file adds none,
+  whether the other ticket's Scope names it or its PR changes it. Conflicts in it are left to the
+  rebase agent. Only that step reads the list: it removes no `Depends on` that the ticket agent set
+  itself, and the ticket lint's `sibling-overlap` warning ignores the list.
+- **`criticalPaths`** names code whose change makes a ticket high risk (see *Spend where the risk is*
+  under [Delivery rules](#delivery-rules)) and its PR at least medium merge risk. An entry with
+  `symbols` applies when the change alters what a listed symbol decides, or its signature. An entry
+  without `symbols` applies to any non-test change in the file. For a ticket below `high` whose Scope
+  names a listed file, `ticket-lint.py --spec` reports an error when the entry has no `symbols`, and
+  a warning when it has them.
+
+```yaml
+hubFiles: [docs/index.md, "src/registry.ts"]
+criticalPaths:
+  - path: src/engine/loop.ts
+    symbols: [tick, schedule]
+    why: ordering decides every result
+  - src/billing/refund.ts
+```
+
+Both fields accept these forms, for paths without spaces:
+
+- a one-line flat list of paths, bare or quoted, which carries no symbols;
+- a block list of indented entries, each a bare path or `- path:`. An entry can take a one-line
+  `symbols:` list, and other keys such as `why:` are ignored;
+- an empty list: `[]`, an empty quoted string, or nothing after the key.
+
+The scripts reject any other form with an error that names the field, instead of reading it as empty.
+For `hubFiles`, the dependency step (`ticket-deps.py`) fails and leaves the ticket unchanged. For
+`criticalPaths`, the ticket lint's `--spec` run exits without linting.
+
+Neither script expands a glob. Each compares a listed path with the path a ticket or PR names as an
+exact string, so list each file on its own, by its path from the repo root.
+
 ### Running the design conversation from your phone
 
 With `designQuestions: chat`, the design conversation needs an interactive session. Claude Code's
