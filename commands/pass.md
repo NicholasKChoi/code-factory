@@ -28,3 +28,6 @@ Then tell the user, in a few plain lines: what moved (`headline:`), a link to ea
 - 3: the `stopped:` line says why no pass ran.
 - 1: `reason:`, and `limit:` when a usage limit stopped it.
 - 2, or a denied call: show the message and stop.
+
+A `finding:` line is a problem the spec check left out of a small ticket. List them, and say that
+`/code-factory:file` files one.

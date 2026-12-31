@@ -38,6 +38,20 @@ Never read the main checkout's working tree, which may be stale or hold owner ed
 First run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/code-repo.py" "$PROJECT_DIR"`, then, with the path it printed as `<code repo path>`, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ticket-lint.py" --graph "$PROJECT_DIR/TASK-GRAPH.md" --spec <code repo path> origin/<baseBranch> <ticket file>`, each as its own call (`<baseBranch>` from REPO.md). Each error is a gap; each warning is one to
 judge under the item it names.
 
+**A standalone ticket (Milestone `none`) below `high` risk** repairs one reported thing, so the bar is
+lower. What an item below finds is a gap only when building the ticket as written would:
+
+- not fix what its Source reports, or leave that without a criterion that proves it;
+- break something that works at the base, which includes an existing test and a doc the change makes untrue;
+- break an INVARIANTS.md entry.
+
+A lint error, an understated Risk (item 10), and a gap only the owner can close stay gaps too. Everything
+else goes under `## Out-of-scope findings`, and with nothing but those the verdict is READY. So another
+input, form, caller, or edge case that the base already handles wrongly, and the ticket leaves no worse,
+is never a gap: not when a PROJECT.md Decision or a rule covers it, not when it sits in the function the
+ticket changes, and not when the ticket names it as out of scope. A case the ticket's own Scope promises
+but its criteria do not test is a finding, not a gap, unless it is the reported one.
+
 1. **Grounded scope.** Every file or function the scope names exists, or the ticket says it is new.
    Spot-check by reading them.
 2. **Testable criteria.** Each acceptance criterion has an observable outcome a test or reviewer can
@@ -135,6 +149,8 @@ judge under the item it names.
 ## Report back
 
 - **Notes**: non-blocking improvements.
+- **`## Out-of-scope findings`** (a standalone ticket's, by the bar in Check): one `- ` line per finding, with
+  its file and evidence, only what is worth a ticket of its own. Omit the section when there is none.
 - **`## Spec gaps`** (NEEDS_SPEC only, common.md Reports): one `- ` line per gap, as `section - what
   is missing - why an implementer would guess - proposed fix`. Tag a gap only the owner can close
   `[owner]`. Tag a gap `[mechanical]` when its fix is only (a) adding a site to a list in Scope, (b)

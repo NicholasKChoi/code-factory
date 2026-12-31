@@ -825,6 +825,13 @@ class SpecStageTest(RunPassCase):
         self.run_driver()
         self.assertEqual(self.get()["status"], "spec_ready")
 
+    def test_findings_are_logged_and_do_not_hold_the_ticket(self):
+        self.row(status="draft")
+        self.reply("spec-gate", "# r\n\n## Out-of-scope findings\n\n- `a.py` drops x\n  when y\n- z\n\n" + READY.split("\n\n", 1)[1])
+        self.run_driver("--tickets")
+        self.assertEqual(self.get()["status"], "ready", self.out + self.err)
+        self.assertEqual(re.findall(r"finding: .*", self.err), ["finding: ENG-7 `a.py` drops x when y", "finding: ENG-7 z"])
+
     def test_mechanical_gaps_respec_on_sonnet(self):
         self.row(status="draft")
         self.reply("spec-gate", needs_spec("name the flag [mechanical]"))
