@@ -6,8 +6,11 @@ host: github.com                  # gh host: github.com or a GitHub Enterprise S
 repo: NicholasKChoi/code-factory   # gh repo slug
 baseBranch: main
 stateBranch: code-factory-state   # orphan branch holding factory state (this file's branch)
-stateVersion: 21                  # last migration applied; set by init and /code-factory:upgrade
+stateVersion: 22                  # last migration applied; set by init and /code-factory:upgrade
 pushState: true                   # push the state branch after each commit so teammates share it
+globalLock: false                 # true: a manager also takes a lock on the code repo's origin (branch
+                                  #   code-factory-lock), so managers on two machines never run one
+                                  #   project at once, and none starts while origin is out of reach
 worktreeRoot: worktrees           # task worktrees, relative to the state dir (gitignored there)
 upgrade:
   auto: true                      # true: a manager pass applies pending migrations that can run unattended
