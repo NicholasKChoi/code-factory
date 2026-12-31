@@ -52,7 +52,7 @@ a number, free text) goes in chat instead. Route answers per Owner answers.
 
 ### Question board
 
-When `PROJECT.md` `questionBoard` is true, every owner question, decision or confirmation, in every
+When `questionBoard` is true, every owner question, decision or confirmation, in every
 mode but `retro` and the milestone design stages under `designQuestions: chat`, goes through
 `$PROJECT_DIR/QUESTIONS.md`, never through an `AskUserQuestion` poll, even when the owner is in this session. Edit it only through the board script;
 if it is missing, copy `${CLAUDE_PLUGIN_ROOT}/templates/QUESTIONS.md` there and put the project title
@@ -66,6 +66,10 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
     recommendation="<letter>: <why>" research=reports/<file>.md
 ```
 
+- **This session in chat**: `questionBoard: false (CODE_FACTORY_QUESTIONS=chat)` (manage.md, Talking to the
+  user) is false for this session only. Start no bot, file nothing, and leave `PROJECT.md` as it is.
+  When `QUESTIONS.md` exists, other sessions still file there: do the start-of-mode check, Chat answers,
+  and the Closing board check below, and name each open `Q<n>` to the owner once, to answer here or there.
 - **Bot**: at the start of every mode but `status`, run
   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/question-bot.py" start --respect-manual $PROJECT_DIR/QUESTIONS.md`
   (its header is the contract). Exit 0,

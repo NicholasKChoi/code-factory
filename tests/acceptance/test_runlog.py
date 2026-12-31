@@ -73,6 +73,40 @@ class CreateTest(RunlogCase):
         path, _ = self.opened()
         self.assertEqual(self.read(path).splitlines()[1], "questionBoard: true")
 
+    def test_questions_says_where_this_session_asks_and_the_log_records_it(self):
+        path = os.path.join(self.s.project, "PROJECT.md")
+        chat = "false (CODE_FACTORY_QUESTIONS=chat)"
+        for value, env, want in (
+                (None, {}, "false"), ("true", {}, "true"), ("true", {"CODE_FACTORY_QUESTIONS": ""}, "true"),
+                ("true", {"CODE_FACTORY_QUESTIONS": "board"}, "true"), ("false", {"CODE_FACTORY_QUESTIONS": "board"}, "false"),
+                ("true", {"CODE_FACTORY_QUESTIONS": "chat"}, chat),
+                ("true", {"CODE_FACTORY_QUESTIONS": "chat", "CODE_FACTORY_DRIVE_PASS": "1"}, "true")):
+            with self.subTest(value=value, env=env):
+                text = f"---\nslug: test\nquestionBoard: {value}\n---\n" if value else "---\nslug: test\n---\n"
+                with open(path, "w") as f:
+                    f.write(text)
+                done = self.s.run("scripts/runlog.py", "questions", self.s.project, env=env)
+                self.assertEqual((done.returncode, done.stdout, done.stderr), (0, f"questionBoard: {want}\n", ""))
+                self.assertEqual(os.listdir(self.reports), [])
+                done = self.s.run("scripts/runlog.py", "open", self.s.project, "run", env=env)
+                log = done.stdout.split(" ")[1]
+                self.assertEqual(self.read(log).splitlines()[1], f"questionBoard: {want}")
+                os.remove(log)
+                self.assertEqual(self.read(path), text)
+
+    def test_questions_before_the_project_exists_is_false(self):
+        done = self.s.run("scripts/runlog.py", "questions", self.s.project + "-new")
+        self.assertEqual((done.returncode, done.stdout), (0, "questionBoard: false\n"), done.stderr)
+        self.assertEqual(self.s.run("scripts/runlog.py", "open", self.s.project + "-new", "run").returncode, 2)
+
+    def test_an_unknown_questions_setting_is_exit_2_and_writes_nothing(self):
+        for args in (("questions", self.s.project), ("open", self.s.project, "run")):
+            with self.subTest(args):
+                done = self.s.run("scripts/runlog.py", *args, env={"CODE_FACTORY_QUESTIONS": "discord"})
+                self.assertEqual((done.returncode, done.stdout, done.stderr),
+                                 (2, "", "runlog.py: CODE_FACTORY_QUESTIONS must be chat or board, got 'discord'\n"))
+        self.assertEqual(os.listdir(self.reports), [])
+
     def test_name_comes_from_the_local_clock(self):
         self.assertEqual(self.open_fixed(), (0, f"log: {self.reports}/run-{STAMP}.md created\n"))
 

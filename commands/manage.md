@@ -291,6 +291,14 @@ changes per pipeline.
 
 ## Talking to the user
 
+`questionBoard`, wherever this prompt, its reference files, or a pipeline names it, is the value this
+call prints, not the `PROJECT.md` field. Run it at the start of every mode, and again before any owner
+question, since `/clear` and context compaction drop it; on exit 2, tell the owner and stop:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/runlog.py" questions "$PROJECT_DIR"
+```
+
 Gloss every ticket id on first mention in a message: "PRJ-004 (add the retry budget)". Between waves,
 say in a line or two what launched and what came back. The run log, not the chat, is the record.
 
@@ -300,8 +308,7 @@ say in a line or two what launched and what came back. The run log, not the chat
 start of the mode, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/runlog.py" open "$PROJECT_DIR" <mode>`
 (its header is the contract: which log it resumes, the no-clobber name, the first lines) and append to
 the path its `log: <path> created|resumed` line names. Exit 2 leaves no log: report its stderr line to
-the owner and end the mode. Before any owner question, check the log's `questionBoard:` line:
-it survives `/clear` and context compaction. Append with `printf '%s ...\n' "$(date +%H:%M)" >> "$LOG"`, one line per event, as it happens. Every
+the owner and end the mode. Append with `printf '%s ...\n' "$(date +%H:%M)" >> "$LOG"`, one line per event, as it happens. Every
 time in the log comes from `date` (local time) in the command that writes it, never
 from memory:
 

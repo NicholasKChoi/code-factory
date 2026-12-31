@@ -372,6 +372,7 @@ A drive runs passes until nothing can move without you.
 | Setting | File | Default | What it does |
 | --- | --- | --- | --- |
 | `questionBoard` | `PROJECT.md` | `false` | sends questions to the board and Discord instead of asking in the terminal |
+| `CODE_FACTORY_QUESTIONS` | environment | unset | `chat` asks this session's questions in chat, with no bot, even when `questionBoard` is on; for a cloud session. Drive loops ignore it |
 | `driveOnAnswer` | `PROJECT.md` | `false` | starts a drive when you answer; needs `questionBoard` |
 | `maxOpenQuestions` | `PROJECT.md` | `5` | caps how many questions are open at once |
 | `questionBot` | `PROJECT.md` | `auto` | `manual` means you start the bot yourself |
