@@ -624,8 +624,10 @@ class TicketsTest(RunPassCase):
     def test_a_bug_reports_docs_proposal_becomes_an_item_unless_filed(self):
         self.backlog(self.BUG, "- (milestone) docs/known.md `old` is thin")
         self.writes("ENG-001", report="## Proposed docs item\n\nDescribe\n`fresh` of scripts/a.py\n\n"
-                                      "## Proposed docs item\n\nExtend docs/known.md `old`\n")
+                                      "## Proposed docs item\n\nExtend docs/known.md `old`\n\n"
+                                      "## Out-of-scope findings\n\n- `a.py` drops x\n")
         self.run_driver("--tickets")
+        self.assertIn("finding: ENG-001 `a.py` drops x\n", self.err)
         self.assertEqual(self.backlog_now(), ["- (docs) Describe `fresh` of scripts/a.py Source: ENG-001.",
                                               "- (milestone) docs/known.md `old` is thin"])
 
@@ -942,9 +944,31 @@ class ImplementerStageTest(RunPassCase):
                  reworkCount="1",
                  tail="\n## Rework 1 - 2026-11-20 (review)\n\n### Required fixes\n- [ ] a.py:1 - fix\n")
         self.reply("implementer", "# x\n\n## Verdict\nverdict: blocked\nreason: no\n")
+        self.run_driver("--dry-run")
+        self.assertRegex(self.out, r"(?m)^plan: implementer .*ENG-3 \(sonnet\)")
         self.run_driver()
         got = {c["id"]: c["model"] for c in self.calls("implementer")}
-        self.assertEqual(got, {"ENG-1": "opus", "ENG-2": "sonnet", "ENG-3": "opus"})
+        self.assertEqual(got, {"ENG-1": "opus", "ENG-2": "sonnet", "ENG-3": "sonnet"})
+
+    def test_rework_model_after_the_first_review_fixes(self):
+        def section(n, tag):
+            return f"\n## Rework {n} - 2026-11-20 ({tag})\n\n### Required fixes\n- [ ] a.py:1 - fix\n"
+        first = section(1, "review")
+        cases = [("standard", first, "sonnet"), ("high", first, "opus"),
+                 ("standard", section(1, "suite"), "opus"),
+                 ("standard", first + section(2, "review"), "opus"),
+                 ("standard", section(1, "suite") + section(2, "review"), "opus"),
+                 ("standard", section(1, "review, text") + section(2, "review"), "sonnet"),
+                 ("standard", section(1, "rebase") + section(2, "review"), "sonnet"),
+                 ("standard", first + "\n## Re-spec 1 - 2026-11-21\n\n- x\n", "opus")]
+        for i, (risk, tail, _) in enumerate(cases, 1):
+            tip = self.branch(f"eng-{i}-add-widget")
+            self.row(f"ENG-{i}", status="rework", risk=risk, branch=f"eng-{i}-add-widget", branchTip=tip,
+                     reworkCount="1", tail=tail)
+        self.reply("implementer", "# x\n\n## Verdict\nverdict: blocked\nreason: no\n")
+        self.run_driver()
+        got = {c["id"]: c["model"] for c in self.calls("implementer")}
+        self.assertEqual(got, {f"ENG-{i}": want for i, (_, _, want) in enumerate(cases, 1)}, self.err)
 
     def test_models_override(self):
         self.repo_md(models="models: {implementer: haiku}")

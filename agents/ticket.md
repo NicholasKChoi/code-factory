@@ -48,7 +48,8 @@ Never read the main checkout's working tree, which may be stale or hold owner ed
   resource and whether the change lands in a core control loop or state machine.
 - For a bug, root-cause it before scoping a fix: trace the symptom to the code that produces it (or
   reproduce it with a unit test or command, read only), say why the existing tests and gates did not
-  catch it, and find other places with the same defect (`grep` the pattern, the callers). Scope the
+  catch it, and find other places with the same defect (`grep` the pattern, the callers; which of them
+  this ticket fixes: One repair, under Write). Scope the
   fix at the cause, not where the symptom shows. Put the cause, with `file` and symbol, in Context; when
   you cannot find it, say what you ruled out and make finding it the first scope item. A criterion
   names the case a regression test must cover, one that fails at the base. When the fix is prompt
@@ -71,7 +72,10 @@ Never read the main checkout's working tree, which may be stale or hold owner ed
   bullet above and write the `Docs:` line after the copied subsections, as the last line of Context.
 - Docs line (a Bug only; Feature, Chore, and Docs tickets omit it): `Docs:` followed by each doc path
   that covers the broken feature, each its own backticked token, optionally followed by the section
-  heading. When no doc covers the feature, write `Docs: none` followed by the title of the proposed
+  heading. When no doc covers the feature but a section of an existing doc is where a reader would look
+  for it, and about a paragraph would cover it, add that to Scope (the section and the claim to add) and
+  name that doc: this ticket writes it, with a criterion review reads against the code. Only when it takes a new doc or a longer
+  section, write `Docs: none` followed by the title of the proposed
   `(docs)` BACKLOG.md item (or an existing Docs ticket id), and put the proposal in your report under
   the heading `## Proposed docs item` (exact heading; the standalone pipeline reads it): the title,
   the code it would describe by `file:symbol`, and the claim the doc must add. You write only the
@@ -94,6 +98,20 @@ Never read the main checkout's working tree, which may be stale or hold owner ed
 
 Use `${CLAUDE_PLUGIN_ROOT}/templates/ticket.md`. File: `$PROJECT_DIR/tickets/<id>-<slug>.md`.
 
+- **One repair.** A standalone ticket (Milestone `none`) below `high` risk repairs the one thing its Source
+  reports; spec-gate holds it to the same bar. This rule wins over every rule here that asks for more cases.
+  Scope and criteria hold only:
+  - the fix at its cause, and what proves the reported case fixed;
+  - what keeps the fix from breaking something that works at the base, tests and docs included, with a
+    criterion only for a case the fix puts at risk;
+  - what an INVARIANTS.md entry it touches requires;
+  - the doc text a Bug's `Docs:` line calls for (Explore).
+
+  Another input, form, caller, or edge case that the base already handles wrongly, and the fix leaves no
+  worse, gets no scope line and no criterion, also when it sits in the function the ticket changes. Name it
+  after `**Out of scope:**`, and list it in your report under `## Out-of-scope findings`, one `- ` line each
+  with its file and symbol. Scope makes no promise wider than that ("anything else is rejected", "every
+  form is read"): review holds the diff to each such sentence.
 - Every scope line is grounded in something you saw: a file, a failing test, a design-doc statement.
 - `Type` and `Milestone` come from the manager (the template defines them). A split keeps the
   parent's type. A Chore changes no behavior the owner sees: Scope states that, and a criterion says
@@ -310,7 +328,8 @@ search code, and a Bug's `Docs:` line (missing, or naming a doc not at the base)
 
 The file path, a one-paragraph summary (title, component, size, dependencies, criteria covered), which
 diagrams you included, open questions (marked `owner` or `designer`), and any overlap with existing
-tickets. For a Bug with `Docs: none`, include the `## Proposed docs item` section, above the verdict
+tickets. A standalone ticket's `## Out-of-scope findings` (One repair, under Write) goes above the verdict
+block. For a Bug with `Docs: none`, include the `## Proposed docs item` section, above the verdict
 block.
 
 End with the verdict block (common.md Reports):

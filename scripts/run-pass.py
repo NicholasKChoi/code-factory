@@ -88,14 +88,16 @@ failure is an `error` handoff item. A `result` text matching drive-loop's usage-
 rows planned and not started get `state` items (why `usage-limit`); exit 1, `reason: usage-limit`.
 
 Models (row risk): model.py's choose (its header is the contract). A rework whose latest Rework
-heading is not `(..., text)` is a correctness bounce; review after a text-only rework is the delta
+heading is not `(..., text)` is a correctness bounce, unless rework.py's first_review holds (the
+review's first fixes, which take the row's usual model); review after a text-only rework is the delta
 review; the ticket agent runs only for a re-spec, mechanical when it comes from spec-gate NEEDS_SPEC
 and every gap is mechanical, gaps when it is that ticket's first re-spec and comes from there;
 tech-lead takes batch-risk.py's `tech-lead:` line as its table model.
 
 Stages: 0 tickets, one at a time (so a later ticket sees the earlier ones): each BACKLOG.md item that
 newticket.py lists goes to the ticket agent as a new ticket with the next id. WRITTEN: ticket-deps.py,
-then a `draft` row, and the item leaves BACKLOG.md; a Bug report's proposed docs items that backlog.py
+then a `draft` row, and the item leaves BACKLOG.md; the report's `## Out-of-scope findings` items are
+logged as in stage 1; a Bug report's proposed docs items that backlog.py
 matches to nothing become `(docs)` items for a later pass. Open questions are a `return` item and the
 row stays draft. NEEDS_DESIGN: the ticket file goes and the item loses its tag (Waiting). After an error
 or a usage limit the item stays as it was.
@@ -239,6 +241,13 @@ def choose_model(agent, risk, models=None, rework_text=None, delta_text=False, r
 
 
 # ---- ticket helpers ----
+
+
+def rework_text(text):
+    """choose_model's rework_text for a row in rework, from its ticket's latest Rework section."""
+    if rework.first_review(text):
+        return None
+    return bool((rework.latest_rework(text) or {}).get("text"))
 
 
 def findings(report):
@@ -788,10 +797,13 @@ class Pass:
         field = {k: m.group(1) if m else "" for k in ("Component", "Depends on")
                  for m in [re.search(rf"(?m)^- \*\*{k}\*\*: *(.*?) *$", text)]}
         deps = re.findall(rf"\b{re.escape(self.cfg['idPrefix'])}-\d+\b", field["Depends on"])
+        with open(ln["report"], encoding="utf-8") as f:
+            report = f.read()
+        for found in findings(report):
+            self.log(f"finding: {rid} {found}")
         docs = []
         if ticket_type(text) == "Bug":
-            with open(ln["report"], encoding="utf-8") as f:
-                docs = [d for d in newticket.docs_items(f.read()) if self.unfiled(d, item)]
+            docs = [d for d in newticket.docs_items(report) if self.unfiled(d, item)]
         self.script("graph", self.graph_path, "add", f"id={rid}", f"title={newticket.title(text) or rid}",
                     "milestone=none", "criteria=none", f"component={field['Component'].replace('|', '/')}",
                     f"risk={v.keys['risk']}", f"dependsOn={','.join(deps)}", "status=draft",
@@ -943,13 +955,12 @@ class Pass:
                 self.log(f"chore-budget: {rid} waits ({waiting_on_owner} PRs on the owner)")
                 continue
             agent = "docs" if ttype == "Docs" else "implementer"
-            rework_text = None
             extra = {}
             if r["status"] == "rework":
                 info = rework.latest_rework(text)
-                rework_text = bool(info and info["text"])
                 extra["rework"] = info["heading"] if info else "none (a re-spec of started work)"
-            model, over = choose_model(agent, r["risk"], self.cfg["models"], rework_text=rework_text)
+            model, over = choose_model(agent, r["risk"], self.cfg["models"],
+                                       rework_text=rework_text(text) if r["status"] == "rework" else None)
             launches.append({"agent": agent, "id": rid, "row": r, "model": model, "over": over, "extra": extra,
                              "prepare": self.prepare_impl, "on_result": self.on_impl})
         self.follow = []
@@ -1461,8 +1472,7 @@ class Pass:
             ("implementer", [((("docs" if ticket_type(self.read_ticket(r)) == "Docs" else "implementer"),
                                choose_model("implementer", r["risk"], self.cfg["models"],
                                             rework_text=(None if r["status"] == "ready" else
-                                                         bool((rework.latest_rework(self.read_ticket(r)) or {})
-                                                              .get("text"))))[0]), rid)
+                                                         rework_text(self.read_ticket(r))))[0]), rid)
                              for rid, r in rows.items() if r["status"] in ("ready", "rework")
                              and self.deps_integrated(r, rows)]),
             ("review", [(("review", choose_model("review", r["risk"], self.cfg["models"])[0])

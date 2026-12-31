@@ -36,7 +36,7 @@ and its work waits, unchanged, for a pass without `lean`.
 - **Gates on a low row**: the lint spec check, implementer, review, suite, babysitter, and rebase run on
   their usual models; acceptance-test runs or skips as `gate-skip.py` prints, and simplify runs only on `high`; tech-lead runs on
   `sonnet`, since a lean batch holds only `low` rows (Batch gate). A rework that would
-  relaunch on `opus` (a correctness or invariant bounce) is deferred and the row stays `rework`. A
+  relaunch on `opus` (`--bounce correctness`, manage.md Risk and model choice) is deferred and the row stays `rework`. A
   `tested` low row whose batch would need a row lean does not take waits.
 - **Owner questions**: research runs only when its model is `sonnet` or `haiku`; otherwise the
   question goes out at depth `frame`.
