@@ -62,6 +62,9 @@ manager lock also holds global-lock.py's lease, which every machine sees. The de
     free). Either way the local lock is dropped again, unless a drive pass is under its loop's. An
     acquire of a lock you hold keeps a lease with over half its time left. A lapsed local lock that is
     taken over passes its lease on: its manager was on this machine. --force also takes the lease.
+    With the lease taken, statesync.py's pull brings the state another machine pushed, before
+    `ACQUIRED`. When that fails, exit 1 with its reason: the lock and the lease are dropped again (a drive
+    pass keeps both), since a manager must not work from old state.
   renew: starts `lock.py renew-global <PROJECT_DIR> <lease owner>` in the background when the last renewal
     is RENEW_AFTER seconds old, at most once every RETRY_AFTER seconds, so a renew stays quick.
   phase: also `NOT HELD: <why>` (exit 3) once the lease is lost to another machine or ran out.
@@ -489,14 +492,32 @@ class Locks:
         finally:
             os.close(fd)
 
+    @staticmethod
+    def pull_state(lock):
+        """Why the state could not be brought up to date with origin, or ""."""
+        import statesync  # here, so a copy of this script without it still works with globalLock off
+        try:
+            statesync.pull(os.path.join(lock["project"], "..", ".."))
+        except statesync.Stop as e:
+            return "lock.py: the state could not be updated from origin: %s" % e
+        return ""
+
     def acquire_global(self, lock):
         lease = lock["global"]["owner"]
         code, line = global_lock("acquire", lock, self.args[1], *(["--force"] if "--force" in self.args[2:] else []))
         if code == 0:
+            why = self.pull_state(lock)
+            if why and not self.drive_pass:
+                global_lock("release", lock)
+                self.settle(lease, lambda path, now: os.remove(path))
+                fail(why, 1)
+
             def held(path, now):
                 now["global"] = {"owner": lease, "until": until(line), "renewed": self.epoch}
                 self.save(path, now)
             if self.settle(lease, held):
+                if why:
+                    fail(why, 1)
                 print("ACQUIRED")
                 return 0
             global_lock("release", lock)
