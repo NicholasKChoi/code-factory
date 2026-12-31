@@ -835,12 +835,15 @@ class SpecStageTest(RunPassCase):
         self.assertEqual(self.get()["status"], "needs_spec")
         self.assertIn(self.calls("spec-gate")[0]["report"], self.calls("ticket")[0]["prompt"])
 
-    def test_unmarked_gap_respec_on_opus(self):
-        self.row(status="draft")
+    def test_unmarked_gap_respec_model(self):
+        respecced = "\n## Re-spec 1 - 2026-11-20\n\n- gaps fixed\n"
+        cases = [("ENG-7", "standard", "", "sonnet"), ("ENG-8", "high", "", "opus"), ("ENG-9", "standard", respecced, "opus")]
+        for rid, risk, tail, _ in cases:
+            self.row(rid, status="draft", risk=risk, tail=tail)
+            self.reply(f"ticket {rid}", WRITTEN.format(risk=risk))
         self.reply("spec-gate", needs_spec("name the flag [mechanical]", "which order?"))
-        self.reply("ticket", WRITTEN.format(risk="standard"))
         self.run_driver()
-        self.assertEqual(self.calls("ticket")[0]["model"], "opus")
+        self.assertEqual({c["id"]: c["model"] for c in self.calls("ticket")}, {c[0]: c[3] for c in cases})
 
     def test_owner_gap_hands_off(self):
         self.row(status="draft")
@@ -2251,7 +2254,7 @@ class ModelTableTest(unittest.TestCase):
         (("review", "high"), {"delta_text": True}, ("sonnet", False)),
         (("spec-gate", "high"), {}, ("sonnet", False)),
         (("acceptance-test", "high"), {}, ("sonnet", False)),
-        (("ticket", "standard"), {"mechanical_only": True}, ("sonnet", False)),
+        (("ticket", "standard"), {"respec": "mechanical"}, ("sonnet", False)),
         (("ticket", "standard"), {}, ("opus", False)),
         (("implementer", "high", {"implementer": "haiku"}), {}, ("haiku", True)),
         (("review", "high", {"review": {"high": "sonnet"}}), {}, ("sonnet", True)),
