@@ -36,7 +36,8 @@ branchPrefix only to name a branch, and a missing one is an `error` handoff item
 of <host>/<repo> are read over REST (ghapi.py).
 
 Prescan (after `checkout.py clean`, before any change; the first that holds is exit 10, `reason:
-<condition>`, nothing written): reports/driver-handoff.md exists; an `answered` QUESTIONS.md item
+<condition>`, nothing written): reports/driver-handoff.md holds a line that is malformed or of a kind
+other than auto-merge and merged (`handoff file exists`); an `answered` QUESTIONS.md item
 (`board.py list`) whose `blocks` names no task or milestone id and is not `none`, `backlog`, or `retro`
 (any case); a live row `blocked`, `bounced`, `in_progress`, or `needs_spec` while `next.py gaps <id>`
 prints a path; a live row in a status outside draft needs_spec spec_ready ready rework needs_review
@@ -53,10 +54,21 @@ still show it. In order:
                                    except an in_review or awaiting_merge row
   backlog item not (milestone)     a BACKLOG.md `- ` line whose first known tag is another, or none
   origin/<baseBranch> moved since lastBaseSha   after `git fetch --no-auto-maintenance origin` in the
-                                   code repo from code-repo.py; lastBaseSha is left for the manager
-  PR #<n> not an open draft        an openPRs entry; a task that depends on a merged one still waits,
-                                   since only the manager's reconcile sets `integrated`
+                                   code repo from code-repo.py; not when Merges records it
+  PR #<n> not an open draft        an openPRs entry; not when Merges records it
 A held task counts as not integrated. An error or a usage-limit stop keeps its own result and reason.
+
+Merges, before stage 1: `reconcile.py run`, with --always-read for a merged entry (its header is the
+contract) when an openPRs entry is merged, or the base moved and no openPRs entry is left. Only when
+each merged entry is routine: a row has it as its pr, it merged into baseBranch, its ticket's `On
+merge` is exactly `none`, and no live row with a pr depends on it. One that is not routine, or a live
+row whose pr has no openPRs entry, leaves every merge to the manager (Waiting). Each stdout line is
+logged as `reconcile: <line>`; each `integrated` line adds a `merged` handoff line, for the manager's
+judgment after a merge (lessons, criteria, Decisions). When another openPRs entry is left, lastBaseSha
+gets its old value back and the moved base stays under Waiting, so the manager's own reconcile still
+prints that PR's `behind` and `refresh` lines. A non-zero exit is an `issue:` and what it did not
+record is under Waiting. --dry-run prints `plan: record merge #<n> <id>` or `plan: record moved base`
+instead.
 
 Launches: report path from `next.py report <id> <agent>` right before each launch (a rerun takes the
 next path). Prompt from LAUNCH_INPUTS only. Command: ${CLAUDE_BIN:-claude} -p <prompt> --agent
@@ -118,7 +130,10 @@ gives the names; every name taken is a driver error, nothing overwritten), never
 `mode: run (driver)`, `questionBoard: <v>`, the `graph.py list status` lines taken at pass start, then
 the events buffered before the change and `HH:MM <line>` events, last `ended HH:MM
 <ok|handoff|error>`. Handoff reports/driver-handoff.md, written once at the end: `h<k> <id> <kind>
-<agent|-> <report|-> <word|-> <why>`, kind return|error|state|ci|auto-merge. End: commit the changed
+<agent|-> <report|-> <word|-> <why>`, kind return|error|state|ci|auto-merge|merged. Lines already there
+stay first and new keys follow the highest; an auto-merge line whose PR left openPRs is dropped, and a
+file with no line left is deleted. A `merged` line needs no manager yet: it is not in `handoff: <n>
+items` and causes no exit 10. End: commit the changed
 paths `code-factory: driver pass: <headline>`, push when pushState is true (a failure is an `issue:`).
 Headline: `<id> <status>[ (<gate>)]` per moved row (`<id> in_review #<n>` for an opened PR), `; `-joined,
 or `drained`. An exception after the
@@ -232,6 +247,9 @@ class Pass:
         self.dirty = False          # anything written: the run log and commit exist
         self.changed = False        # a row status or a ticket file changed
         self.handoff = []
+        self.kept = []              # driver-handoff.md lines an earlier pass left
+        self.merged = []            # (pr, row id) this pass records as integrated
+        self.record_base = False    # this pass records the moved base
         self.agent_lines = []
         self.cost = 0.0
         self.moves = {}
@@ -437,8 +455,11 @@ class Pass:
             except DriverError as e:
                 raise NeedsManager(f"read failed: {e}")
 
-        need(os.path.exists(os.path.join(self.project, "reports", "driver-handoff.md")),
-             "handoff file exists")
+        if os.path.exists(self.handoff_path()):
+            p = self.script("driver-handoff", "list", self.project, check=False)
+            self.kept = [line[len("line: "):] for line in p.stdout.splitlines()]
+            need(p.returncode != 0 or any(self.kind(line) not in ("auto-merge", "merged") for line in self.kept),
+                 "handoff file exists")
         qpath = os.path.join(self.project, "QUESTIONS.md")
         if os.path.exists(qpath):
             out = read(lambda: self.sh(["python3", os.path.join(PLUGIN_ROOT, "bot", "board.py"), qpath, "list"],
@@ -463,16 +484,15 @@ class Pass:
                              what="git fetch"), "fetch")
         base = read(lambda: self.sh(["git", "-C", code, "rev-parse", f"origin/{self.cfg['baseBranch']}"],
                                     what="git rev-parse").stdout.strip(), "rev-parse")
-        if base != cp.get("lastBaseSha"):
-            self.waiting.append(f"origin/{self.cfg['baseBranch']} moved since lastBaseSha")
+        prs = {}
         for n in sorted((cp.get("openPRs") or {}), key=str):
             try:
                 st = ghapi.view_pr(self.gh_repo(), n)
             except (ghapi.GhError, ValueError) as e:
                 raise NeedsManager(f"read failed: {e}")
-            if st["isDraft"] is not True or st["state"] != "OPEN":
-                self.waiting.append(f"PR #{n} not an open draft")
+            prs[n] = st
         rows = read(self.rows, "graph")
+        self.plan_merges(prs, rows, base != cp.get("lastBaseSha"))
         for rid, r in rows.items():
             st = r["status"]
             if st in RETIRED or st == HELD:
@@ -488,6 +508,61 @@ class Pass:
         need(bool(cp.get("milestone")), "checkpoint milestone set")
         out = read(lambda: self.script("stale-body", "open", self.project).stdout, "stale-body")
         need(bool(out.strip()), "stale-body item open")
+
+    # -- merges --
+
+    def plan_merges(self, prs, rows, moved):
+        merged = [n for n, st in prs.items() if st["state"] == "MERGED"]
+        ids = {n: [rid for rid, r in rows.items() if r["pr"] == n] for n in merged}
+        stray = any(r["pr"] and r["pr"] not in prs and r["status"] not in RETIRED for r in rows.values())
+        if not stray and all(len(ids[n]) == 1 and self.routine(prs[n], ids[n][0], rows) for n in merged):
+            self.merged = [(n, ids[n][0]) for n in merged]
+        done = {n for n, _ in self.merged}
+        self.record_base = moved and not stray and set(prs) == done
+        if moved and not self.record_base:
+            self.waiting.append(self.base_moved())
+        self.waiting += [self.not_draft(n) for n, st in prs.items()
+                         if n not in done and (st["isDraft"] is not True or st["state"] != "OPEN")]
+
+    def base_moved(self):
+        return f"origin/{self.cfg['baseBranch']} moved since lastBaseSha"
+
+    def not_draft(self, n):
+        return f"PR #{n} not an open draft"
+
+    def routine(self, pr, rid, rows):
+        try:
+            on_merge = re.search(r"(?m)^- \*\*On merge\*\*: *(.*?) *$", self.read_ticket(rows[rid]))
+        except (OSError, UnicodeDecodeError):
+            return False
+        return (pr["baseRefName"] == self.cfg["baseBranch"] and on_merge is not None and on_merge.group(1) == "none"
+                and not any(rid in r["deps"] and r["pr"] and r["status"] not in RETIRED for r in rows.values()))
+
+    def record_merges(self):
+        if not self.merged and not self.record_base:
+            return
+        self.phase("record merges")
+        self.mark_dirty()
+        old = self.read_checkpoint()[0].get("lastBaseSha")
+        p = self.script("reconcile", "run", self.project, self.gh_repo(), self.cfg["baseBranch"],
+                        *(["--always-read"] if self.merged else []), check=False)
+        for line in p.stdout.splitlines():
+            self.log(f"reconcile: {line}")
+            f = line.split()
+            if f[0] == "integrated":
+                self.changed = True
+                self.move_order.append(f[1])
+                self.moves[f[1]] = ("integrated", None)
+                self.add_handoff(f[1], "merged", why=f[2])
+        if p.returncode != 0:
+            self.log(f"issue: reconcile.py exit {p.returncode}: {(p.stderr.strip() or '-').splitlines()[0]}")
+        cp = self.read_checkpoint()[0]
+        left = cp.get("openPRs") or {}
+        if left and cp.get("lastBaseSha") != old:
+            self.edit_checkpoint(lambda c: c.pop("lastBaseSha") if old is None else c.update(lastBaseSha=old))
+        if self.record_base and self.read_checkpoint()[0].get("lastBaseSha") == old:
+            self.waiting.append(self.base_moved())
+        self.waiting += [self.not_draft(n) for n, _ in self.merged if n in left]
 
     # -- launches --
 
@@ -1083,16 +1158,25 @@ class Pass:
         return True
 
     def add_open_pr(self, n, sha):
-        path = os.path.join(self.project, "checkpoint.json")
-        with open(path, encoding="utf-8") as f:
+        def put(cp):
+            if cp.get("openPRs") is None:
+                cp["openPRs"] = {}
+            cp["openPRs"][str(n)] = {"headSha": sha}
+        self.edit_checkpoint(put)
+        self.log(f"recorded openPRs.{n}.headSha {sha}")
+
+    def read_checkpoint(self):
+        with open(os.path.join(self.project, "checkpoint.json"), encoding="utf-8") as f:
             text = f.read()
         cp = json.loads(text)
         if not isinstance(cp, dict):
             raise ValueError("checkpoint.json is not an object")
-        prs = cp.get("openPRs")
-        if prs is None:
-            prs = cp["openPRs"] = {}
-        prs[str(n)] = {"headSha": sha}
+        return cp, text
+
+    def edit_checkpoint(self, change):
+        path = os.path.join(self.project, "checkpoint.json")
+        cp, text = self.read_checkpoint()
+        change(cp)
         out = json.dumps(cp, indent=2, ensure_ascii=False) + ("\n" if text.endswith("\n") else "")
         self.mark_dirty()
         tmp = f"{path}.tmp-{os.getpid()}"
@@ -1104,7 +1188,6 @@ class Pass:
             if os.path.exists(tmp):
                 os.remove(tmp)
         self.touched.add(path)
-        self.log(f"recorded openPRs.{n}.headSha {sha}")
 
     def ci_wait(self, rid, n):
         if not self.cfg["babysit"]:
@@ -1142,20 +1225,47 @@ class Pass:
             parts.append(f"{rid} {st}" + (f" ({gate})" if gate else ""))
         return "; ".join(parts)
 
+    def handoff_path(self):
+        return os.path.join(self.project, "reports", "driver-handoff.md")
+
+    @staticmethod
+    def kind(line):
+        return line.split(" ", 6)[2]
+
+    def drop_closed(self):
+        """Drops each kept auto-merge line whose PR is no longer in openPRs; True when one went."""
+        open_prs = self.read_checkpoint()[0].get("openPRs") or {}
+        gone = [line for line in self.kept
+                if self.kind(line) == "auto-merge" and line.split(" ", 6)[6].strip("# ") not in open_prs]
+        for line in gone:
+            self.mark_dirty()
+            self.log(f"handoff dropped, its PR is closed: {line}")
+        self.kept = [line for line in self.kept if line not in gone]
+        return bool(gone)
+
     def write_handoff(self):
-        if not self.handoff:
+        dropped = self.drop_closed()
+        if not self.handoff and not dropped:
             return
         self.mark_dirty()
-        path = os.path.join(self.project, "reports", "driver-handoff.md")
-        lines = []
-        for k, item in enumerate(self.handoff, 1):
+        path = self.handoff_path()
+        lines = list(self.kept)
+        first = 1 + max((int(line.split(" ", 1)[0][1:]) for line in lines), default=0)
+        for k, item in enumerate(self.handoff, first):
             why = re.sub(r"\s+", " ", item[5]).strip() or "-"
             line = f"h{k} " + " ".join(re.sub(r"\s+", "_", x) for x in item[:5]) + " " + why
             lines.append(line)
             self.log(f"handoff: {line}")
+        if not lines:
+            os.remove(path)
+            return
         with open(path, "w", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
         self.touched.add(path)
+
+    def manager_items(self):
+        return sum(1 for k in [item[1] for item in self.handoff] + [self.kind(line) for line in self.kept]
+                   if k != "merged")
 
     def porcelain(self):
         p = subprocess.run(["git", "-C", self.factory, "status", "--porcelain", "-uall", "--", self.project],
@@ -1273,13 +1383,20 @@ class Pass:
             rows = self.rows()
             self.start_status = self.script("graph", self.graph_path, "list", "status").stdout
             if self.dry_run:
+                for n, rid in self.merged:
+                    print(f"plan: record merge #{n} {rid}")
+                if self.record_base and not self.merged:
+                    print("plan: record moved base")
                 for line in self.plan(rows):
                     print(line)
-                if self.waiting:
-                    out.update(result="needs-manager", reason="; ".join(self.waiting))
+                items = self.manager_items()
+                left = ([f"handoff: {items} items"] if items else []) + self.waiting
+                if left:
+                    out.update(result="needs-manager", reason="; ".join(left))
                 return out
             self.porcelain_start = self.porcelain()
             self.log("pick: run (driver)")
+            self.record_merges()
             for text in self.waiting:
                 self.log(f"waits for a manager: {text}")
             for stage in (self.stage1, self.stage2, self.stage3, self.stage4):
@@ -1291,10 +1408,11 @@ class Pass:
                 for rid in sorted(self.in_flight):
                     self.add_handoff(rid, "state", why="usage-limit")
             self.write_handoff()
-            left = ([f"handoff: {len(self.handoff)} items"] if self.handoff else []) + self.waiting
+            items = self.manager_items()
+            left = ([f"handoff: {items} items"] if items else []) + self.waiting
             if out["result"] == "ok" and left:
                 out.update(result="needs-manager", reason="; ".join(left))
-            self.commit("error" if out["result"] == "error" else "handoff" if self.handoff else "ok")
+            self.commit("error" if out["result"] == "error" else "handoff" if items else "ok")
         except NeedsManager as e:
             out.update(result="needs-manager", reason=str(e))
         except LockHeld as e:

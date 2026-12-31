@@ -10,14 +10,14 @@ Usage:
 Line grammar, single-space separated: `h<k> <id> <kind> <agent|-> <report|-> <word|-> <why>`.
   key     h<digits>, not the first field of an earlier non-blank line
   id      a task id, or `<first id>-<last id>` for a batch-level item (any non-empty field)
-  kind    return | error | state | ci | auto-merge
+  kind    return | error | state | ci | auto-merge | merged
   agent   `-`, `babysitter`, or one of spec-gate ticket implementer docs review acceptance-test suite
           tech-lead
   report  `-` or a path relative to PROJECT_DIR; the file need not exist
   word    `-` or the agent's verdict word or exit
   why     the rest of the line, non-empty
   Per kind: `return` has agent, report, and word all other than `-`; `ci` has agent `babysitter` and
-  why `#<digits>`; `auto-merge` has why `#<digits>`. An empty field among the first six (two spaces
+  why `#<digits>`; `auto-merge` and `merged` have why `#<digits>`. An empty field among the first six (two spaces
   in a row before the why) is malformed. The why is everything after the sixth space, so spaces in it,
   leading or two in a row, are kept as written; a why of only spaces is malformed.
 
@@ -41,6 +41,7 @@ log; each line this script appends to it is `HH:MM ` prefixed. Per line it does 
                         action: relaunch <key> <id>                   state line, row in_progress
                         action: babysit <key> <id> <n>                ci line, PR #<n> live
                         action: auto-merge <key> <id> <n>             auto-merge line, PR #<n> live
+                        action: merged <key> <id> <n>                 merged line: the driver recorded the merge
                       the manager removes these lines with `done` when their routing is far enough
   kept                a line whose decision fails (no graph row, an unreadable TASK-GRAPH.md or
                       checkpoint.json, or a failed read of PR <n>, over REST with ghapi.py) logs an
@@ -77,7 +78,7 @@ if HERE not in sys.path:
 import ghapi  # noqa: E402
 import plugin  # noqa: E402
 
-KINDS = ("return", "error", "state", "ci", "auto-merge")
+KINDS = ("return", "error", "state", "ci", "auto-merge", "merged")
 AGENTS = ("-", "babysitter", "spec-gate", "ticket", "implementer", "docs", "review", "acceptance-test",
           "suite", "tech-lead")
 KEY = re.compile(r"h[0-9]+")
@@ -109,7 +110,7 @@ def problem(line, seen):
         return "return needs agent, report, and word"
     if kind == "ci" and agent != "babysitter":
         return "ci needs agent babysitter"
-    if kind in ("ci", "auto-merge") and not PR.fullmatch(why):
+    if kind in ("ci", "auto-merge", "merged") and not PR.fullmatch(why):
         return "why must be #<n>"
     return None
 
@@ -195,6 +196,8 @@ def decide(project, repo, rid, kind, why):
         status = row_status(project, rid)
         return ("relaunch", "") if status == "in_progress" else ("retired", f"row {rid} is {status}")
     n = why[1:]
+    if kind == "merged":
+        return "merged", n
     status = row_status(project, rid)
     if status != "in_review":
         return "retired", f"row {rid} is {status}, not in_review"
