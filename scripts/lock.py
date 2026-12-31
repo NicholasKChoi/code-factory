@@ -62,7 +62,7 @@ manager lock also holds global-lock.py's lease, which every machine sees. The de
     free). Either way the local lock is dropped again, unless a drive pass is under its loop's. An
     acquire of a lock you hold keeps a lease with over half its time left. A lapsed local lock that is
     taken over passes its lease on: its manager was on this machine. --force also takes the lease.
-    With the lease taken, `state-sync.py pull` brings the state another machine pushed, before
+    With the lease taken, statesync.py's pull brings the state another machine pushed, before
     `ACQUIRED`. When that fails, exit 1 with its reason: the lock and the lease are dropped again (a drive
     pass keeps both), since a manager must not work from old state.
   renew: starts `lock.py renew-global <PROJECT_DIR> <lease owner>` in the background when the last renewal
@@ -492,16 +492,15 @@ class Locks:
         finally:
             os.close(fd)
 
-    def pull_state(self, lock):
+    @staticmethod
+    def pull_state(lock):
         """Why the state could not be brought up to date with origin, or ""."""
+        import statesync  # here, so a copy of this script without it still works with globalLock off
         try:
-            done = subprocess.run(plugin.script_cmd("state-sync", "pull", os.path.join(lock["project"], "..", "..")),
-                                  capture_output=True, text=True, stdin=subprocess.DEVNULL)
-        except OSError as e:
-            return "lock.py: cannot run state-sync.py: %s" % e
-        if done.returncode == 0:
-            return ""
-        return "lock.py: the state could not be updated from origin: " + (done.stderr.strip() or "exit %d" % done.returncode)
+            statesync.pull(os.path.join(lock["project"], "..", ".."))
+        except statesync.Stop as e:
+            return "lock.py: the state could not be updated from origin: %s" % e
+        return ""
 
     def acquire_global(self, lock):
         lease = lock["global"]["owner"]

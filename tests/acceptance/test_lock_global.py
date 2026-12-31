@@ -217,7 +217,7 @@ class LockGlobalTest(ScratchCase):
         self.push_from(other)
         code, out, err = self.acquire()
         self.assertEqual((code, out), (1, ""))
-        self.assertIn("the state could not be updated from origin: state-sync.py: the state here and on origin", err)
+        self.assertIn("the state could not be updated from origin: the state here and on origin", err)
         self.assertEqual(self.files(), [])
         self.assertEqual(self.record()["owner"], "")
         loop = {"CODE_FACTORY_LOCK_OWNER": "loop-1"}

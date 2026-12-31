@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Brings the factory state another machine pushed to this one. Stdlib only.
 
-Usage: state-sync.py clone <FACTORY_DIR>
-       state-sync.py pull <FACTORY_DIR>
+Usage: statesync.py clone <FACTORY_DIR>
+       statesync.py pull <FACTORY_DIR>
 
 clone: for a machine that has the code repo but no state dir, such as a new cloud session. Run it in the
   code repo. When FACTORY_DIR does not exist and origin has the state branch `code-factory-state`, runs
   init-state.py, which clones it there, and prints its `cloned: ...` line (exit 0). Exit 3, one stdout line
   and nothing written: FACTORY_DIR exists, or origin has no such branch (the repo has no factory yet, or
   its state was never pushed).
-pull: fast-forwards FACTORY_DIR's checked-out branch to origin's. lock.py runs it when a manager takes the
+pull: fast-forwards FACTORY_DIR's checked-out branch to origin's. lock.py calls pull() when a manager takes the
   lock across machines (REPO.md globalLock), so the manager starts from what the last one pushed. Prints
   one line, exit 0:
     off                     REPO.md pushState is not true, so state is not shared; origin is not asked
@@ -20,6 +20,9 @@ pull: fast-forwards FACTORY_DIR's checked-out branch to origin's. lock.py runs i
   file here is in the way. It never merges, rebases, or discards: someone has to look.
 Exit 1, with one stderr line and nothing changed: origin could not be read, or git failed. Each network
 call stops after CODE_FACTORY_FETCH_TIMEOUT seconds (default 30). Exit 2: usage.
+
+Importable: pull(factory) -> the line the command prints; raises Stop, whose text is the reason and whose
+code is the exit.
 """
 import os
 import re
@@ -30,7 +33,7 @@ import link
 import plugin
 
 BRANCH = "code-factory-state"
-USAGE = "usage: state-sync.py clone|pull <FACTORY_DIR>"
+USAGE = "usage: statesync.py clone|pull <FACTORY_DIR>"
 
 
 class Stop(Exception):
@@ -71,30 +74,26 @@ def clone(factory):
     return 1 if subprocess.run(plugin.script_cmd("init-state", factory)).returncode else 0
 
 
-def pull(factory):
+def pull(factory: str) -> str:
     try:
         shared = link.read_repo_md(factory, ("pushState",)).get("pushState") == "true"
     except link.Exit as e:
         raise Stop(1, str(e))
     if not shared:
-        print("off")
-        return 0
+        return "off"
     branch = git(factory, "symbolic-ref", "--short", "HEAD")[1]
     if not on_origin(factory, branch):
-        print("none")
-        return 0
+        return "none"
     git(factory, "fetch", "-q", "origin", "refs/heads/" + branch, network=True)
     old, new = git(factory, "rev-parse", "HEAD", "FETCH_HEAD")[1].split()
     if git(factory, "merge-base", "--is-ancestor", new, old, ok=(0, 1))[0] == 0:
-        print("current")
-        return 0
+        return "current"
     if git(factory, "merge-base", "--is-ancestor", old, new, ok=(0, 1))[0] == 1:
         raise Stop(3, "the state here and on origin/%s each have commits the other lacks (%s, %s)"
                    % (branch, old[:12], new[:12]))
     if git(factory, "merge", "-q", "--ff-only", new, ok=(0, 1, 128))[0]:
         raise Stop(3, "changed files in %s are in the way of %s from origin/%s" % (factory, new[:12], branch))
-    print("updated %s %s" % (old, new))
-    return 0
+    return "updated %s %s" % (old, new)
 
 
 def main(argv):
@@ -102,9 +101,12 @@ def main(argv):
         print(USAGE, file=sys.stderr)
         return 2
     try:
-        return (clone if argv[0] == "clone" else pull)(argv[1])
+        if argv[0] == "clone":
+            return clone(argv[1])
+        print(pull(argv[1]))
+        return 0
     except Stop as e:
-        print("state-sync.py: %s" % e, file=sys.stderr)
+        print("statesync.py: %s" % e, file=sys.stderr)
         return e.code
 
 

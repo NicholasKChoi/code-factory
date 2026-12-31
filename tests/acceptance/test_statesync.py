@@ -1,4 +1,4 @@
-"""scripts/state-sync.py: a second machine gets the state the first one pushed."""
+"""scripts/statesync.py: a second machine gets the state the first one pushed."""
 import os
 import shutil
 
@@ -40,7 +40,7 @@ class StateSyncCase(ScratchCase):
         return self.s.git("rev-parse", "HEAD", cwd=self.s.factory)
 
     def call(self, cmd, factory=None, **env):
-        done = self.s.run("scripts/state-sync.py", cmd, factory or self.s.factory, env=env)
+        done = self.s.run("scripts/statesync.py", cmd, factory or self.s.factory, env=env)
         return done.returncode, done.stdout, done.stderr
 
 
@@ -66,7 +66,7 @@ class PullTest(StateSyncCase):
         self.other_machine_pushes()
         code, out, err = self.call("pull")
         self.assertEqual((code, out), (3, ""))
-        self.assertRegex(err, r"^state-sync\.py: the state here and on origin/code-factory-state each have commits .*\n$")
+        self.assertRegex(err, r"^statesync\.py: the state here and on origin/code-factory-state each have commits .*\n$")
         self.assertEqual(self.head(), mine)
 
     def test_a_changed_file_in_the_way_stops_and_is_kept(self):
@@ -95,12 +95,12 @@ class PullTest(StateSyncCase):
         os.rename(self.s.origin, self.s.origin + ".gone")
         code, out, err = self.call("pull")
         self.assertEqual((code, out), (1, ""))
-        self.assertRegex(err, r"^state-sync\.py: git ls-remote: .+\n$")
+        self.assertRegex(err, r"^statesync\.py: git ls-remote: .+\n$")
 
     def test_usage(self):
         for args in ([], ["pull"], ["push", "x"], ["pull", ""]):
             with self.subTest(args):
-                self.assertEqual(self.s.run("scripts/state-sync.py", *args).returncode, 2)
+                self.assertEqual(self.s.run("scripts/statesync.py", *args).returncode, 2)
         self.assertEqual(self.call("pull", CODE_FACTORY_FETCH_TIMEOUT="soon")[0], 1)
 
 
