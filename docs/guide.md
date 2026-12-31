@@ -434,6 +434,15 @@ Then start a session on the repo with that environment, pick the Auto permission
 - **Use `run`, not a drive.** Drives and the Discord bot need a machine that stays on.
 - **Branches stay.** A cloud session may not delete a branch on GitHub, so a finished `debug/<id>`
   branch is yours to delete.
+- **Type approvals in the manager's session.** Approve a change to `REPO.md` or other settings there,
+  because auto mode can deny an approval relayed from another session.
+- **A denied merge is yours to make.** Auto mode can deny the manager's merge. Merge the PR on
+  GitHub, marking it ready for review first if it is still a draft, then run
+  `/code-factory:manage <slug> run` again, which records the merge. Merge a stack from the bottom up,
+  one PR per run: merge the next one once the run has moved it onto the base branch.
+- **Tests that skip as root skip here.** Cloud sessions run as root. For such a skip to pass, add a
+  line under `REPO.md` `## Tooling gaps` that names the missing prerequisite (a non-root user) and
+  states that those tests skip as root.
 
 ## Developing
 
