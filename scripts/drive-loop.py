@@ -245,7 +245,7 @@ def child(cmd, capture=False, stdout=None, stderr=None, env=None):
 
 def pause(seconds):
     with _Wait():
-        time.sleep(seconds)
+        time.sleep(max(seconds, 0))   # a reset still past after limit_reset's one-day roll
     _after_child(0)
 
 
@@ -469,25 +469,49 @@ def add_cost(total, cost):
     return str(total), shown or "0"
 
 
-# The reset time of a usage-limit message, in a subset of the forms GNU `date -d` reads: a month-day
-# (a month name or its 3-letter form, an optional year after a space, or after a comma with whitespace
-# before or after it), a clock time (12-hour with am/pm, or 24-hour), or both in either order. Other
-# forms date -d reads (weekdays, relative words, zone names, numeric dates) fall back to an hour from
-# now here.
+# The reset time of a usage-limit message, in a subset of the forms GNU `date -d` reads: a date (a month
+# name or its 3-letter form and a day, an optional year after a space, or after a comma with whitespace
+# before or after it; a numeric month/day; a year-month-day), a clock time (12-hour with am/pm, or
+# 24-hour), or both in either order; a weekday (full or 3-letter) or today, tomorrow or yesterday with a
+# clock time; and a four-digit HHMM alone, after a weekday, beside today, tomorrow or yesterday, beside a
+# year-month-day, or before a month/day. A form with a clock time may end in a ZONE_HOURS name. Any other
+# zone word, even one date -d reads, falls back to an hour from now.
 MONTHS = {name: n for n, names in enumerate(
     [("january", "jan"), ("february", "feb"), ("march", "mar"), ("april", "apr"), ("may",), ("june", "jun"),
      ("july", "jul"), ("august", "aug"), ("september", "sep", "sept"), ("october", "oct"),
      ("november", "nov"), ("december", "dec")], 1) for name in names}
+WEEKDAYS = {name: n for n, day in enumerate(
+    ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]) for name in (day, day[:3])}
+RELATIVE_DAYS = {"yesterday": -1, "today": 0, "tomorrow": 1}
+# Hours east of UTC, the same on every date.
+ZONE_HOURS = {"utc": 0, "gmt": 0, "est": -5, "edt": -4, "cst": -6, "cdt": -5, "mst": -7, "mdt": -6,
+              "pst": -8, "pdt": -7}
 _DATE = r"(?P<month>[a-z]+)\.?\s*(?P<day>\d{1,2})(?:(?:\s*,\s+|\s+,?\s*)(?P<year>\d{4}))?"
+_MD = r"(?P<month>\d{1,2})/(?P<day>\d{1,2})"
+_YMD = r"(?P<year>\d{4})-(?P<month>\d{1,2})-(?P<day>\d{1,2})"
 _TIME = (r"(?P<hour>\d{1,2})(?:\s*:\s*(?P<minute>\d{1,2})(?:\s*:\s*(?P<second>\d{1,2}))?)?"
          r"\s*(?P<meridian>a\.?m\.?|p\.?m\.?)?")
-_RESET_FORMS = [re.compile(r"%s\s+%s" % (_DATE, _TIME)), re.compile(r"%s\s+%s" % (_TIME, _DATE)),
-                re.compile(_TIME), re.compile(_DATE)]
+_HHMM = r"(?P<hour>\d\d)(?P<minute>\d\d)"
+_WEEKDAY = r"(?P<weekday>%s)\.?" % "|".join(WEEKDAYS)
+_RELATIVE = r"(?P<relative>%s)" % "|".join(RELATIVE_DAYS)
+_RESET_FORMS = [re.compile(form) for form in [
+    *(r"%s(?:\s*,)?\s+%s" % (_WEEKDAY, clock) for clock in (_TIME, _HHMM)),
+    # date -d reads bare digits before a weekday as "the Nth such weekday", not as a time.
+    r"(?=\d{1,2}\s*[:ap])%s\s+%s" % (_TIME, _WEEKDAY),
+    *(r"%s\s+%s" % pair for clock in (_TIME, _HHMM) for pair in ((_RELATIVE, clock), (clock, _RELATIVE))),
+    *(r"%s\s+%s" % pair for date in (_DATE, _MD, _YMD) for pair in ((date, _TIME), (_TIME, date))),
+    # After a month-day or month/day, date -d reads four digits as the year.
+    r"%s\s+%s" % (_YMD, _HHMM), *(r"%s\s+%s" % (_HHMM, date) for date in (_YMD, _MD)),
+    _TIME, _HHMM, _DATE, _MD, _YMD]]
 
 
 def parse_reset(when):
-    """Epoch seconds of `when` in local time, or None when it is not a form above."""
+    """Epoch seconds of `when`, in local time unless it names a zone, or None when it is not a form above."""
     text = when.strip().lower()
+    offset = None
+    words = text.rsplit(None, 1)
+    if len(words) == 2 and words[1] in ZONE_HOURS:
+        text, offset = words[0], ZONE_HOURS[words[1]]
     for form in _RESET_FORMS:
         m = form.fullmatch(text)
         if m:
@@ -495,25 +519,32 @@ def parse_reset(when):
     else:
         return None
     g = m.groupdict()
+    if offset is not None and g.get("hour") is None:
+        return None
     today = time.localtime(time.time())
     year, month, day = today.tm_year, today.tm_mon, today.tm_mday
     if g.get("month") is not None:
-        if g["month"] not in MONTHS:
-            return None
-        month, day = MONTHS[g["month"]], int(g["day"])
-        if g["year"]:
+        month = int(g["month"]) if g["month"].isdigit() else MONTHS.get(g["month"], 0)
+        day = int(g["day"])
+        if g.get("year"):
             year = int(g["year"])
-        if not 1 <= day <= calendar.monthrange(year, month)[1]:
+        if not (year >= 1 and 1 <= month <= 12 and 1 <= day <= calendar.monthrange(year, month)[1]):
             return None
+    elif g.get("weekday") is not None:
+        day += (WEEKDAYS[g["weekday"]] - today.tm_wday) % 7
+    elif g.get("relative") is not None:
+        day += RELATIVE_DAYS[g["relative"]]
     hour = minute = second = 0
     if g.get("hour") is not None:
-        hour, minute, second = int(g["hour"]), int(g["minute"] or 0), int(g["second"] or 0)
-        if g["meridian"]:
+        hour, minute, second = int(g["hour"]), int(g.get("minute") or 0), int(g.get("second") or 0)
+        if g.get("meridian"):
             if not 1 <= hour <= 12:
                 return None
             hour = hour % 12 + (12 if g["meridian"].startswith("p") else 0)
         if hour > 23 or minute > 59 or second > 59:
             return None
+    if offset is not None:
+        return calendar.timegm((year, month, day, hour, minute, second)) - offset * 3600
     return int(time.mktime((year, month, day, hour, minute, second, 0, 0, -1)))
 
 

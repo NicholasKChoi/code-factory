@@ -3,6 +3,7 @@ project flock and agree on reset-time waits, signals, and session settings; and 
 (renewer, restart, the commands it no longer runs)."""
 import fcntl
 import glob
+import importlib.util
 import json
 import os
 import signal
@@ -170,12 +171,26 @@ def twelve(t, minutes=False):
     return "%d%s%s" % (hour, ":30" if minutes else "", "am" if t.tm_hour < 12 else "pm")
 
 
+WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+
 def reset_rows(now):
-    """name, the text after `resets `, whether the loop parses it (else it waits the hour fallback)."""
+    """name, the text after `resets `, whether the loop parses it (else it waits the hour fallback), and for
+    a text the loop deliberately reads differently from the shell loop, True."""
     ahead, later, today = utc(now + 3 * 3600), utc(now + 5 * 3600), utc(now)
     day = "%s %d" % (MONTHS[today.tm_mon - 1], today.tm_mday)
     earlier = utc(now - 2 * 3600)
     past = twelve(earlier) if earlier.tm_mday == today.tm_mday else "12am"
+    at, hhmm = twelve(ahead), "%02d00" % ahead.tm_hour
+    weekday = WEEKDAYS[today.tm_wday][:3]
+    # A date with no time means midnight, so it is two days out to stay clear of the hour fallback.
+    soon = utc(now + 2 * 86400)
+    month_day = "%d/%d" % (today.tm_mon, today.tm_mday)
+    iso = time.strftime("%Y-%m-%d", today)
+
+    def zoned(offset):
+        return twelve(utc(now + (3 + offset) * 3600))
+
     return [
         ("12-hour time", twelve(ahead), True),
         ("time with minutes", twelve(later, minutes=True), True),
@@ -185,6 +200,54 @@ def reset_rows(now):
         ("time with a parenthesized zone", "%s (America/Los_Angeles)" % twelve(ahead), True),
         ("unparseable text", "soon", False),
         ("time already past today", past, True),
+        ("weekday", "%s %s" % (weekday, at), True),
+        ("full weekday after the time", "%s %s" % (at, WEEKDAYS[(today.tm_wday + 3) % 7]), True),
+        ("weekday with a comma", "%s, %s" % (weekday, at), True),
+        ("weekday already past today", "%s %s" % (weekday, past), True),
+        ("weekday with HHMM", "%s %s" % (weekday, hhmm), True),
+        ("today", "today %s" % at, True),
+        ("today already past", "today %s" % past, True),
+        ("tomorrow", "tomorrow %s" % at, True),
+        ("relative word after the time", "%s tomorrow" % at, True),
+        ("yesterday", "yesterday %s" % at, True),
+        ("HHMM", hhmm, True),
+        ("HHMM before a relative word", "%s tomorrow" % hhmm, True),
+        ("month/day before the time", "%s %s" % (month_day, at), True),
+        ("month/day after the time", "%s %s" % (at, month_day), True),
+        ("month/day alone", "%d/%d" % (soon.tm_mon, soon.tm_mday), True),
+        ("year-month-day before the time", "%s %s" % (iso, at), True),
+        ("year-month-day after the time", "%s %s" % (at, iso), True),
+        ("year-month-day alone", time.strftime("%Y-%m-%d", soon), True),
+        ("year-month-day before HHMM", "%s %s" % (iso, hhmm), True),
+        ("year-month-day after HHMM", "%s %s" % (hhmm, iso), True),
+        ("month/day after HHMM", "%s %s" % (hhmm, month_day), True),
+        ("UTC", "%s UTC" % at, True),
+        ("EST", "%s EST" % zoned(-5), True),
+        ("lowercase zone", "%s pst" % zoned(-8), True),
+        ("month-day time with a zone", "%s %s PDT" % (day, zoned(-7)), True),
+        ("weekday with a zone", "%s %s CDT" % (weekday, zoned(-5)), True),
+        ("relative word with a zone", "tomorrow %s MST" % zoned(-7), True),
+        ("HHMM with a zone", "%s GMT" % hhmm, True),
+        ("24-hour time", "%02d:30" % later.tm_hour, True),
+        ("month-day after the time", "%s %s" % (at, day), True),
+        ("month-day alone", "%s %d" % (MONTHS[soon.tm_mon - 1], soon.tm_mday), True),
+        ("full month name", "%s %d %s" % (time.strftime("%B", today), today.tm_mday, at), True),
+        ("dotted meridian", "%s.%s." % (at[:-1], at[-1]), True),
+        # Next year, so a dropped year gives another instant.
+        ("month-day with a year", "Jan 5 %d %s" % (today.tm_year + 1, at), True),
+        ("month-day with a year after a comma", "Jan 5, %d %s" % (today.tm_year + 1, at), True),
+        ("hour 25", "25:00", False),
+        ("month 13", "13/1 3pm", False),
+        ("month 0", "0/1 3pm", False),
+        ("day 32", "12/32 3pm", False),
+        ("HHMM of 2575", "2575", False),
+        ("HHMM with minutes past 59", "2275", False),
+        ("a word that names no month", "foo 3 3pm", False),
+        ("a word date -d does not read as a zone", "%s XYZ" % at, False),
+        ("a zone outside the set", "%s CET" % twelve(utc(now + 5 * 3600)), False, True),
+        ("a zone with no time", "%s %d UTC" % (MONTHS[soon.tm_mon - 1], soon.tm_mday), False, True),
+        ("bare digits before a weekday", "15 Mon", False, True),
+        ("year zero", "0000-01-01 3pm UTC", False, True),
     ]
 
 
@@ -193,7 +256,7 @@ class LimitResetTest(unittest.TestCase):
 
     FALLBACK = 3600 + 120
 
-    def wait(self, impl, text):
+    def wait(self, impl, text, tz="UTC"):
         s = scratch(self)
         sleeps = os.path.join(s.root, "sleeps")
         if impl == "sh":
@@ -202,7 +265,7 @@ class LimitResetTest(unittest.TestCase):
         else:
             loop = launcher(LIVE_LOOP, s.root)
         step = {**FAILED, "result_text": "You've hit your limit · resets " + text}
-        done = run_to_end(s, loop, [step, UNCHANGED], TZ="UTC", SLEEPS=sleeps, CODE_FACTORY_DRIVE_MAX="1",
+        done = run_to_end(s, loop, [step, UNCHANGED], TZ=tz, SLEEPS=sleeps, CODE_FACTORY_DRIVE_MAX="1",
                           CODE_FACTORY_DRIVE_LIMIT_WAIT="1000000")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(len(calls(s)), 2, "the limit pass was redone once")
@@ -214,7 +277,7 @@ class LimitResetTest(unittest.TestCase):
         return wait
 
     def test_reset_text_waits(self):
-        for name, text, parsed in reset_rows(time.time()):
+        for name, text, parsed, *diverges in reset_rows(time.time()):
             with self.subTest(name, text=text):
                 began = time.time()
                 shell = self.wait("sh", text)
@@ -224,9 +287,45 @@ class LimitResetTest(unittest.TestCase):
                     self.assertGreater(abs(port - self.FALLBACK), 60, "a parsed reset is not the hour fallback")
                 else:
                     self.assertLessEqual(abs(port - self.FALLBACK), between + 2, "the hour fallback")
-                if name == "time already past today":
+                if name in ("time already past today", "weekday already past today", "today already past"):
                     self.assertGreater(port, 12 * 3600, "a past time rolls over a day")
+                    self.assertLessEqual(port, 1000000, "the configured cap")
+                if diverges:
+                    self.assertGreater(abs(shell - self.FALLBACK), between + 2, "date -d reads this text")
+                else:
+                    # The shell loop hands sleep a negative wait for a reset long past; the loop sleeps 0.
+                    self.assertLessEqual(abs(port - max(shell, 0)), between + 2)
+
+    def test_the_zone_table_is_the_ten_names_at_fixed_offsets(self):
+        spec = importlib.util.spec_from_file_location("drive_loop_zones", LIVE_LOOP)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        self.assertEqual(module.ZONE_HOURS, {"utc": 0, "gmt": 0, "est": -5, "edt": -4, "cst": -6, "cdt": -5,
+                                             "mst": -7, "mdt": -6, "pst": -8, "pdt": -7})
+
+    def test_a_zone_word_moves_the_wait_by_its_offset_in_either_case(self):
+        began = time.time()
+        at = twelve(utc(began + 3 * 3600))
+        base, upper, lower = [self.wait("py", "%s %s" % (at, zone)) for zone in ("UTC", "PST", "pst")]
+        between = time.time() - began
+        self.assertLessEqual(abs((upper - base) % 86400 - 8 * 3600), between + 2, "PST is 8 hours behind UTC")
+        self.assertLessEqual(abs(lower - upper), between + 2, "the zone word's case is ignored")
+
+    def test_a_reset_without_a_zone_is_local_time_and_a_named_zone_is_not(self):
+        began = time.time()
+        local = utc(began - 12 * 3600 + 3 * 3600)
+        for name, text in [("local time", twelve(local)),
+                           ("local weekday", "%s %s" % (WEEKDAYS[local.tm_wday], twelve(local))),
+                           ("named zone", "%s UTC" % twelve(utc(began + 3 * 3600)))]:
+            with self.subTest(name, text=text):
+                start = time.time()
+                shell, port = [self.wait(impl, text, tz="Etc/GMT+12") for impl in ("sh", "py")]
+                between = time.time() - start
+                self.assertGreater(abs(port - self.FALLBACK), 60, "a parsed reset is not the hour fallback")
                 self.assertLessEqual(abs(port - shell), between + 2)
+
+    def test_a_reset_more_than_a_day_past_sleeps_zero(self):
+        self.assertEqual(self.wait("py", "2020-01-01 3pm"), 0)
 
 
 class SettingsParityTest(unittest.TestCase):
