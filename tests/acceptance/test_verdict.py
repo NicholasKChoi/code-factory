@@ -205,6 +205,49 @@ class HeadlessTest(VerdictCase):
                 self.assertEqual(self.bad(agent, body), "verdict.py: unparsed: no ## Verdict heading\n")
 
 
+class HeadlessContractTest(VerdictCase):
+    def test_headless_gap_sections_and_repeated_keys_read_as_headed(self):
+        cases = [
+            ("spec-gate gaps", "spec-gate", VALID["spec-gate"]["NEEDS_SPEC"]),
+            ("review gaps", "review", VALID["review"]["NEEDS_SPEC"]),
+            ("suite fail lines", "suite",
+             "## Required fixes\n\n### ENG-1\n\n- [ ] a.py:1 - fix\n\n### ENG-2\n\n- [ ] b.py:2 - fix\n\n"
+             "## Verdict\nverdict: FAIL\nsha: abc1234\nenvironment: ok\n"
+             "fail: ENG-1 impl-defect\nfail: ENG-2 stale-test\n"),
+            ("tech-lead pr lines", "tech-lead",
+             "## Verdict\nverdict: OPENED\npr: ENG-1 12 abc1234 new\npr: ENG-2 13 def5678 update\n"
+             "body: 13 rewritten\n"),
+            ("rebase pushed lines", "rebase", VALID["rebase"]["DONE"]),
+        ]
+        for name, agent, body in cases:
+            with self.subTest(name):
+                headed = self.cli(agent, self.write(PREFIX + body))
+                self.assertEqual(headed.returncode, 0, headed.stderr)
+                r = self.cli(agent, self.write(PREFIX + body.replace("## Verdict\n", "")))
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(r.stdout, headed.stdout)
+                self.assertEqual(r.stderr, HeadlessTest.WARNING)
+
+    def test_library_calls_print_nothing_for_a_headless_block(self):
+        path = self.write(PREFIX + HeadlessTest.BLOCK)
+        calls = {
+            "parse": "verdict.parse(path, 'review')",
+            "parse_text": "verdict.parse_text(open(path).read(), 'review')",
+        }
+        for name, call in calls.items():
+            with self.subTest(name):
+                code = ("import sys; sys.path.insert(0, sys.argv[1]); import verdict; path = sys.argv[2]; "
+                        f"sys.exit({call}.word != 'APPROVE')")
+                r = subprocess.run([sys.executable, "-B", "-c", code, os.path.dirname(SCRIPT), path],
+                                   capture_output=True, text=True, timeout=TIMEOUT)
+                self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
+
+    def test_a_report_with_no_text_reports_the_missing_heading(self):
+        for name, body in (("empty file", ""), ("only blank lines", "\n  \n\n")):
+            with self.subTest(name):
+                self.assertEqual(self.bad("review", body), "verdict.py: unparsed: no ## Verdict heading\n")
+
+
 class ValuesTest(VerdictCase):
     def test_repeatable_keys_keep_order_and_unknown_key_kept(self):
         body = ("## Required fixes\n\n### ENG-2\n\n- [ ] b.py:2 - fix\n\n### ENG-1\n\n- [ ] a.py:1 - fix\n\n"
