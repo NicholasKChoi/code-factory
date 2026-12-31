@@ -67,6 +67,7 @@ Single-component change outside the core control loop; no diagram required.
 - [ ] With `hubFiles` in a form Scope rejects, `ticket-deps.py` exits 1, prints nothing to stdout, leaves the ticket file's bytes unchanged although another open row shares a file with it, and its stderr names REPO.md, `hubFiles`, and the text found. A table test covers each rejected form that Scope lists (on the key line, under a key line holding each of the three value forms, in the block, and the repeated key), and fails at the base. (respec 2)
 - [ ] With `criticalPaths` in a rejected form, `ticket-lint.py --spec` exits 2 with nothing on stdout, and its stderr names REPO.md, `criticalPaths`, and the text found, for a `standard` and for a `high` ticket, also when the ticket has a lint error of its own. A test covers a scalar, a mapping, and a multi-line list, and fails at the base. (respec 1)
 - [ ] A rejected form in one field does not stop the script that reads only the other: with both fields rejected, each script's stderr names its own field and not the other. A test covers this and fails at the base. (respec 1)
+- [ ] With `hubFiles` holding an entry that has a further `path:` line without its own dash, `ticket-deps.py` exits 1, prints nothing to stdout, leaves the ticket file unchanged, and its stderr names REPO.md, `hubFiles`, and that line. A row in the rejected-forms table covers this and fails at the base. (rework 1)
 - [ ] No INVARIANTS.md regressions
 
 ## Open questions
@@ -84,3 +85,22 @@ none
 - Underspecified: rejected forms covered only the key line and the block under a bare key, so entries under a key line that already held a value, a flush-left line, or a repeated key would still be dropped silently.
 - Changed: Scope states where a field ends and rejects those three cases, and says a `- ` line is always an entry; criterion 4's table covers them.
 - No branch exists, so no earlier work is affected.
+
+## Rework 1 - 2026-12-31 (review)
+Source: reports/ENG-327-review-8.md; passed tips: none; bounced tip: c878257c4689c0da9791507668193f1b3612b4d1
+
+### Required fixes
+- [ ] scripts/ticket-lint.py:321 - Reject a `path:` line inside an entry instead of ignoring it: add
+  `elif text.startswith("path:"): reject(line)` just before the `[\w-]+:` other-key branch (a deeper
+  `path:` in a `why:` continuation stays ignored, by the branch at line 311). Add the row
+  `(entry + "    path: src/a.py\n", "path: src/a.py")` to the table in
+  `test_a_rejected_hub_list_exits_1_and_leaves_the_ticket` (tests/acceptance/test_ticket_deps.py:187).
+  It fails when the new branch is removed: the script then exits 0 and prints that ENG-9 depends on ENG-1,
+  where with the branch it exits 1 with empty stdout. Record its mutation break.
+  criterion: new: With `hubFiles` holding an entry that has a further `path:` line without its own dash, `ticket-deps.py` exits 1, prints nothing to stdout, leaves the ticket file unchanged, and its stderr names REPO.md, `hubFiles`, and that line. A row in the rejected-forms table covers this and fails at the base.
+- [ ] scripts/ticket-lint.py:274 - (text) Replace the whole `read_critical_paths` docstring with:
+  """[(path, [symbols])] from the REPO.md list `field`. Reads `[]`, an empty quoted string, a one-line
+  list of paths, and the block form (`- path:` entries with optional one-line `symbols:`, or bare
+  strings). Skips blank and comment lines, and an entry's other keys (`why:`) with their continuation
+  lines. Raises ValueError, naming the file, field, and text, for a second key line of the field or
+  any other value or line in it."""
