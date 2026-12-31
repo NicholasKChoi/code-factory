@@ -186,6 +186,47 @@ class LockGlobalTest(ScratchCase):
         self.assertIn("drive-loop.py: cannot take the manager lock for test", done.stderr)
         self.assertNotIn("already running", done.stderr)
 
+    def share_state(self):
+        """Turns pushState on, pushes the state, and returns a second clone of it."""
+        path = os.path.join(self.s.factory, "REPO.md")
+        with open(path) as f:
+            lines = [line for line in f if not line.startswith("pushState:")]
+        lines.insert(1, "pushState: true\n")
+        with open(path, "w") as f:
+            f.writelines(lines)
+        self.s.git("add", "REPO.md", "projects", cwd=self.s.factory)
+        self.s.git("commit", "-q", "-m", "share", cwd=self.s.factory)
+        self.s.git("push", "-q", "origin", "code-factory-state", cwd=self.s.factory)
+        other = os.path.join(self.s.root, "other")
+        self.s.git("clone", "-q", "-b", "code-factory-state", self.s.origin, other, cwd=self.s.root)
+        return other
+
+    def push_from(self, other):
+        sha = self.s.commit(other, "projects/test/new.md", "x\n", "from the other machine")
+        self.s.git("push", "-q", "origin", "code-factory-state", cwd=other)
+        return sha
+
+    def test_acquire_brings_the_state_another_machine_pushed(self):
+        new = self.push_from(self.share_state())
+        self.assertEqual(self.acquire(), (0, "ACQUIRED", ""))
+        self.assertEqual(self.s.git("rev-parse", "HEAD", cwd=self.s.factory), new)
+
+    def test_acquire_with_state_that_cannot_be_updated_takes_nothing(self):
+        other = self.share_state()
+        self.s.commit(self.s.factory, "note.md", "x\n", "mine")
+        self.push_from(other)
+        code, out, err = self.acquire()
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("the state could not be updated from origin: state-sync.py: the state here and on origin", err)
+        self.assertEqual(self.files(), [])
+        self.assertEqual(self.record()["owner"], "")
+        loop = {"CODE_FACTORY_LOCK_OWNER": "loop-1"}
+        self.setting("false")
+        self.assertEqual(self.acquire(**loop)[0], 0)
+        self.setting("true")
+        self.assertEqual(self.acquire(CODE_FACTORY_DRIVE_PASS="1", **loop)[0], 1)
+        self.assertEqual(self.record()["owner"], self.lock()["global"]["owner"])
+
     def recheck(self, **kw):
         return self.call("recheck", self.s.project, **kw)
 

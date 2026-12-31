@@ -142,7 +142,9 @@ state's first one included, follows Plugin script calls, Denied call.
 
 ### New project
 
-With `$FACTORY_DIR/REPO.md` missing (Load state's `state-version.py` exit 2), every mode but `status`
+With `$FACTORY_DIR/REPO.md` missing (Load state's `state-version.py` exit 2) in an interactive session, first
+run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/state-sync.py" clone "$FACTORY_DIR"`: a new machine or cloud session gets the
+state other machines pushed. On exit 0, run `state-version.py` again and go on. Otherwise every mode but `status`
 tells the user to run `/code-factory:init` and stops.
 Under `claude -p`, end with `blocked: new project needs an interactive session`. Otherwise, when
 `$PROJECT_DIR` does not exist, ignore any mode word, and run the milestone pipeline's stage
