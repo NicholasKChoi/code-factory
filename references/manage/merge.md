@@ -40,7 +40,7 @@ Steps, under phases `reconcile` and `open-pr #<n>`:
    `next` (in a drive, the Drained end).
 
 **Accepted cost**: a retryable decline that never clears (a check that never finishes, an unmerged
-PR below, an `awaiting_merge` PR that stays `DIRTY`) logs no new line (repeat rule), so `merge` is
+PR below, a `merge-failed` PR whose base-behind rebase keeps failing) logs no new line (repeat rule), so `merge` is
 picked again at every pass start while it stands. When `then:` is `wait` or `drained`, that is one
 unchanged session per loop start, and the loop ends after it (`forced: no`, Fresh-session loop);
 when `then:` names other work, the pass goes on to it, and the retry adds one Auto-merge
