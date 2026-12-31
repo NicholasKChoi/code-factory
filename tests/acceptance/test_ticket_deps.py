@@ -62,11 +62,14 @@ class TicketDepsTest(ScratchCase):
             cells["dependsOn"] = deps.replace(" ", "")
         self.s.add_row(**cells)
 
-    def run_deps(self, tid="ENG-9", scope="- `src/a.py`: edit", deps="none"):
-        rel = self.ticket(tid, scope, deps)
-        done = subprocess.run([sys.executable, SCRIPT, os.path.join(self.s.project, "TASK-GRAPH.md"),
+    def deps_process(self, rel):
+        return subprocess.run([sys.executable, SCRIPT, os.path.join(self.s.project, "TASK-GRAPH.md"),
                                os.path.join(self.s.project, rel)], env=self.s.env, capture_output=True,
                               text=True, timeout=TIMEOUT)
+
+    def run_deps(self, tid="ENG-9", scope="- `src/a.py`: edit", deps="none"):
+        rel = self.ticket(tid, scope, deps)
+        done = self.deps_process(rel)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         with open(os.path.join(self.s.project, rel)) as f:
             field = re.search(r"(?m)^- \*\*Depends on\*\*: (.*)$", f.read()).group(1)
@@ -97,6 +100,117 @@ class TicketDepsTest(ScratchCase):
         self.assertEqual(self.run_deps(scope=scope)[0], "ENG-1, ENG-2")
         self.set_repo_md(BLOCK_HUBS)
         self.assertEqual(self.run_deps(scope=scope), ("none", ""))
+
+    def test_a_one_line_hub_list_skips_listed_files_from_scope_and_pr_only(self):
+        self.stub_gh({7: ["docs/hub.md"]})
+        self.row("ENG-1", "- `src/first.py`: edit")
+        self.row("ENG-2", "- `src/other.py`: edit", pr="7")
+        self.row("ENG-3", "- `src/last.py`: edit")
+        self.row("ENG-4", "- `src/free.py`: edit")
+        scope = "".join(f"- `{p}`: edit\n" for p in ("src/first.py", "docs/hub.md", "src/last.py", "src/free.py"))
+        self.set_repo_md("hubFiles: [src/first.py, \"docs/hub.md\", 'src/last.py']  # [] when none\n")
+        self.assertEqual(self.run_deps(scope=scope)[0], "ENG-4")
+
+    def test_a_block_hub_list_is_read_past_comments(self):
+        self.row("ENG-1", "- `src/first.py`: edit")
+        for hub in ("hubFiles:   # [] when none\n  - src/first.py\n",
+                    "hubFiles:\n# added by hand\n  - src/first.py\n"):
+            with self.subTest(hub=hub):
+                self.set_repo_md(hub)
+                self.assertEqual(self.run_deps(scope="- `src/first.py`: edit")[0], "none")
+
+    def test_accepted_hub_forms_skip_the_listed_files(self):
+        self.row("ENG-1", "- `src/a.py`: edit")
+        below = "\n  # - src/a.py\n# - src/a.py\n\n"
+        for hub, field in (
+                ('hubFiles: ""\n', "ENG-1"),
+                ("hubFiles: ''\n", "ENG-1"),
+                ("hubFiles: [ ]\n", "ENG-1"),
+                ("hubFiles:\n", "ENG-1"),
+                ("other: x\n", "ENG-1"),
+                ("hubFiles: []" + below, "ENG-1"),
+                ('hubFiles: ""' + below, "ENG-1"),
+                ("hubFiles: [src/a.py]" + below, "none"),
+                ("hubFiles: [src/[ab].py, src/a.py]\n", "none"),
+                ("hubFiles: ['src/a.py', \"x,y\"]\n", "none"),
+                ('hubFiles:\n  - "src/a.py"\n', "none"),
+                ("hubFiles:\n  - path:src/a.py\n", "none"),
+                ("hubFiles:\n  - path: x.py\n    why: |\n      prose: more\n      text\n  - src/a.py\n", "none"),
+                ("hubFiles:\n  - path: x.py\n    why: long\n      - src/a.py\n", "none"),
+                ("hubFiles:\n  - path: x.py\n      symbols: ['f']  # c\n    why: y\n  - src/a.py\n", "none"),
+                ("hubFiles:\n  - src/a.py#1\n", "ENG-1"),
+        ):
+            with self.subTest(hub=hub):
+                self.set_repo_md(hub)
+                self.assertEqual(self.run_deps(scope="- `src/a.py`: edit")[0], field)
+
+    def test_a_field_ends_at_the_front_matters_closing_line(self):
+        self.row("ENG-1", "- `src/a.py`: edit")
+        with open(os.path.join(self.s.factory, "REPO.md"), "w") as f:
+            f.write("---\nhubFiles:\n  - src/a.py\n---\n\n# Notes\n\nhubFiles: in prose\n")
+        self.assertEqual(self.run_deps(scope="- `src/a.py`: edit")[0], "none")
+
+    def test_a_rejected_hub_list_exits_1_and_leaves_the_ticket(self):
+        self.row("ENG-1", "- `src/a.py`: edit")
+        rel = self.ticket("ENG-9", "- `src/a.py`: edit")
+        entry = "hubFiles:\n  - x.py\n"
+        for hub, found in (
+                ("hubFiles: src/a.py\n", "hubFiles: src/a.py"),
+                ("hubFiles:[src/a.py]# c\n", "hubFiles:[src/a.py]# c"),
+                ("hubFiles: [src/a.py\n", "hubFiles: [src/a.py"),
+                ("hubFiles: [src/a.py,\n  x.py]\n", "hubFiles: [src/a.py,"),
+                ("hubFiles: [x.py, , src/a.py]\n", "hubFiles: [x.py, , src/a.py]"),
+                ("hubFiles: [src/a.py,]\n", "hubFiles: [src/a.py,]"),
+                ('hubFiles: [""]\n', 'hubFiles: [""]'),
+                ('hubFiles: ["a b"]\n', 'hubFiles: ["a b"]'),
+                ("hubFiles: [a b]\n", "hubFiles: [a b]"),
+                ("hubFiles: [[src/a.py]]\n", "hubFiles: [[src/a.py]]"),
+                ("hubFiles: {path: a}\n", "hubFiles: {path: a}"),
+                ("hubFiles: [{a}]\n", "hubFiles: [{a}]"),
+                ("hubFiles: [src/a.py]]\n", "hubFiles: [src/a.py]]"),
+                ("hubFiles: [src/a.py] x.py\n", "hubFiles: [src/a.py] x.py"),
+                ("hubFiles: []\n  - src/a.py\n", "- src/a.py"),
+                ('hubFiles: ""\n  src/a.py\n', "src/a.py"),
+                ("hubFiles: [x.py]\nsrc/a.py\n", "src/a.py"),
+                ("hubFiles:\n  - {path: a}\n", "- {path: a}"),
+                ("hubFiles:\n  -\n", "-"),
+                ("hubFiles:\n  - path:\n", "- path:"),
+                ("hubFiles:\n  - why: x\n", "- why: x"),
+                ("hubFiles:\n  - [src/a.py]\n", "- [src/a.py]"),
+                ('hubFiles:\n  - "src/a.py\n', '- "src/a.py'),
+                ("hubFiles:\n- src/a.py\n", "- src/a.py"),
+                (entry + "src/a.py\n", "src/a.py"),
+                ("hubFiles:\n  src/a.py\n", "src/a.py"),
+                (entry + "  src/a.py\n", "src/a.py"),
+                (entry + "    src/a.py\n", "src/a.py"),
+                (entry + "  why: at the dash\n", "why: at the dash"),
+                (entry + "    path: src/a.py\n", "path: src/a.py"),
+                (entry + "    symbols: tick\n", "symbols: tick"),
+                (entry + "    symbols: [tick,\n      tock]\n", "symbols: [tick,"),
+                ("hubFiles: []\nhubFiles: [src/a.py]\n", "hubFiles: [src/a.py]"),
+        ):
+            with self.subTest(hub=hub):
+                self.set_repo_md(hub)
+                with open(os.path.join(self.s.project, rel), "rb") as f:
+                    before = f.read()
+                done = self.deps_process(rel)
+                self.assertEqual((done.returncode, done.stdout), (1, ""), done.stderr)
+                self.assertIn(f"REPO.md: hubFiles: unreadable value: {found}\n", done.stderr)
+                with open(os.path.join(self.s.project, rel), "rb") as f:
+                    self.assertEqual(f.read(), before)
+
+    def test_each_script_rejects_only_the_field_it_reads(self):
+        with open(os.path.join(self.s.factory, "REPO.md"), "w") as f:
+            f.write("---\ncriticalPaths: src/core.py\nhubFiles: src/hub.py\n---\n")
+        rel = self.ticket("ENG-9", "- `src/a.py`: edit")
+        deps = self.deps_process(rel)
+        lint = subprocess.run([sys.executable, os.path.join(PLUGIN_ROOT, "scripts", "ticket-lint.py"),
+                               "--spec", self.s.code, "origin/main", os.path.join(self.s.project, rel)],
+                              env=self.s.env, capture_output=True, text=True, timeout=TIMEOUT)
+        self.assertIn("hubFiles", deps.stderr)
+        self.assertNotIn("criticalPaths", deps.stderr)
+        self.assertIn("criticalPaths", lint.stderr)
+        self.assertNotIn("hubFiles", lint.stderr)
 
     def test_hub_files_reads_every_block_entry_and_not_critical_paths(self):
         self.row("ENG-1", "- `src/first.py`: edit\n- `src/last.py`: edit\n- `docs/hub.md`: edit")

@@ -49,7 +49,43 @@ class SpecLintTest(ScratchCase):
             args += ["--spec", self.s.code, "origin/main"]
         done = subprocess.run([sys.executable, SCRIPT, *args, path],
                               capture_output=True, text=True, timeout=60)
+        self.err = done.stderr
         return done.returncode, done.stdout
+
+    def set_critical(self, field):
+        with open(os.path.join(self.s.factory, "REPO.md"), "w") as f:
+            f.write(f"---\n{field}exemplars: []\n---\n")
+
+    def test_one_line_critical_paths_require_high(self):
+        self.set_critical("criticalPaths: [src/util.py, \"src/core.py\"]  # [] when none\n")
+        code, out = self.lint("- `src/core.py`: edit")
+        self.assertEqual(code, 1)
+        self.assertIn(" critical-path: Scope touches criticalPaths file `src/core.py`", out)
+        self.assertEqual(self.lint("- `src/core.py`: edit", risk="high"), (0, ""))
+
+    def test_rejected_critical_paths_exit_2_before_any_lint_output(self):
+        for field, found in (
+                ("criticalPaths: src/core.py\n", "criticalPaths: src/core.py"),
+                ("criticalPaths: {path: src/core.py}\n", "criticalPaths: {path: src/core.py}"),
+                ("criticalPaths: [src/core.py,\n  src/loop.py]\n", "criticalPaths: [src/core.py,"),
+        ):
+            self.set_critical(field)
+            for ticket in ({"risk": "standard"}, {"risk": "high"}, {"risk": "urgent"}):
+                with self.subTest(field=field, **ticket):
+                    self.assertEqual(self.lint(**ticket), (2, ""), self.err)
+                    self.assertIn(f"REPO.md: criticalPaths: unreadable value: {found}\n", self.err)
+                    self.assertEqual(len(self.err.splitlines()), 1, self.err)
+
+    def test_rejected_critical_paths_are_not_read_without_spec(self):
+        self.set_critical("criticalPaths: src/core.py\n")
+        self.assertEqual(self.lint(spec=False), (0, ""), self.err)
+
+    def test_a_directory_argument_checks_critical_paths_before_linting(self):
+        self.lint(risk="urgent")
+        self.set_critical("criticalPaths: src/core.py\n")
+        done = subprocess.run([sys.executable, SCRIPT, "--spec", self.s.code, "origin/main", self.tickets],
+                              capture_output=True, text=True, timeout=60)
+        self.assertEqual((done.returncode, done.stdout), (2, ""), done.stderr)
 
     def criterion_line(self, text):
         with open(os.path.join(self.tickets, "T-001-title.md")) as f:
