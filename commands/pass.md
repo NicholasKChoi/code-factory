@@ -1,0 +1,30 @@
+---
+description: Run one low-cost pass of a project with no manager session - records merged PRs, then takes ready tasks to draft PRs.
+argument-hint: "[<slug>]"
+---
+
+# code-factory: pass
+
+Arguments: `$ARGUMENTS`: the project slug, optional when exactly one project is under `projects/`.
+
+`start-pass.py` does all the work and its agents run as their own sessions. Do not load
+`/code-factory:manage`, read state files, or do any of the pass yourself: this session's few steps are
+what keeps a pass cheap.
+
+Run this in the background, since a pass can take over an hour, and wait for it to finish without
+polling. While it runs, change, commit, and push nothing in the state dir; the script commits its own.
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/start-pass.py" <slug>
+```
+
+Then tell the user, in a few plain lines: what moved (`headline:`), a link to each PR opened, the cost
+(`cost:`, in dollars), and by exit code:
+
+- 0: done. With `changed: no`, nothing was ready.
+- 10: `reason:` names what waits for a manager. Say it in plain words, and that
+  `/code-factory:manage <slug> run` handles it. Do not start that yourself. For an `auto-merge` line in
+  the output, say that the user can merge that PR on GitHub instead and run this command again.
+- 3: the `stopped:` line says why no pass ran.
+- 1: `reason:`, and `limit:` when a usage limit stopped it.
+- 2, or a denied call: show the message and stop.

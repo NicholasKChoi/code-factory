@@ -47,6 +47,7 @@ restart Claude Code.
 /code-factory:init                 # once per repo: state dir + REPO.md from your build/CI/style files
 /code-factory:manage payments     # new slug: interview, scaffold, then start milestone 1
 /code-factory:manage payments drive
+/code-factory:pass payments        # one low-cost pass with no manager: records merges, builds ready tasks
 /code-factory:managers             # which managers run now, on any repo
 /code-factory:file payments bug login 500s   # file a tagged backlog item from this session
 /code-factory:drive payments       # ask for a drive; the question bot starts it
@@ -425,8 +426,16 @@ its cloud environment once:
 4. **Keys** your tests need: save each as a network secret for its host. Environment variables and the
    setup script are stored as plain text, so keep keys out of them.
 
-Then start a session on the repo with that environment, pick the Auto permission mode, and run
-`/code-factory:manage <slug> run`. The manager gets the saved state from GitHub when `pushState` is on.
+Then start a session on the repo with that environment and pick the Auto permission mode. Both commands
+below get the saved state from GitHub when `pushState` is on.
+
+- **For routine work, `/code-factory:pass <slug>`.** A script records the PRs you merged and takes ready
+  tasks to draft PRs. You pay for its agents and this short session, not for a manager. The agents run
+  in auto mode, so they ask you for no approvals. Merge a PR on GitHub, then run it again.
+- **For the rest, `/code-factory:manage <slug> run`.** The manager writes up new tasks and handles your
+  answers, stacked PRs, and anything the script stopped on. `/code-factory:pass` tells you when it is needed.
+
+What to expect there:
 
 - **Let tasks reach a PR before you stop.** A cloud machine is discarded after it sits idle. State is
   pushed after each wave, but a task's commits reach GitHub only with its PR. Commits lost before that
