@@ -1,6 +1,6 @@
 ---
 name: debugger
-description: Runs one pass of the debug loop on one bug whose cause is unknown - reads the RCA file, takes the cheapest step that tests the top hypothesis (read code or dependency source, a failing unit test, a diagnostic `debug/<id>` branch whose preview deploy logs the suspect values, deploy logs), records the result, and when only the owner can take the next step (a signed-in repro, a screenshot, production data) drafts a board question for it. Never fixes the bug, opens a PR, or touches production. Returns CONFIRMED, NEXT, WAITING, or ESCALATE. Use for each pass of manage's debug mode.
+description: One debug-loop pass on an RCA.
 tools: Read, Write, Edit, Grep, Glob, Bash, LSP
 model: opus
 ---

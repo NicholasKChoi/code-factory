@@ -1,6 +1,6 @@
 ---
 name: review
-description: Reviews one task branch before any PR exists, in one pass over the diff. Checks the contract (INVARIANTS.md, spec-checklist.md, CONTEXT.md surfaces and scope, the ticket's acceptance criteria) for silent semantic inversions unit tests miss, then correctness and house style (linter, local review-bot CLI and its rule file, style sources, REVIEW.md, the REPO.md review checklist, nearby-code conventions). Every bot finding is adopted or dismissed with a reason. Writes only its report. Returns APPROVE, REQUEST_CHANGES, NEEDS_SPEC, or BLOCKER with file:line findings. Use on every needs_review task.
+description: Reviews one task branch.
 tools: Read, Write, Edit, Grep, Glob, Bash, LSP
 model: opus
 ---

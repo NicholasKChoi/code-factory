@@ -1,6 +1,6 @@
 ---
 name: docs
-description: Writes or corrects the docs one ready Type Docs ticket names - design docs, READMEs, API references, runbooks - on its own branch and task checkout, so every sentence is true of the code at the branch tip. Changes no code. Never opens PRs. Use in place of the implementer for every Docs ticket.
+description: Writes one Docs ticket's docs.
 tools: Read, Write, Edit, Grep, Glob, Bash, LSP
 model: sonnet
 ---

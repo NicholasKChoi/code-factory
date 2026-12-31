@@ -1,6 +1,6 @@
 ---
 name: babysitter
-description: Handles the failed CI checks of one open draft PR - pulls each log, classifies the cause, and takes at most one bounded action (rerun a known flake, push a strictly mechanical fix, or escalate). Returns RERAN, FIXED, or ESCALATE (scoped or unscoped). Never merges, never un-drafts, never changes logic. Launched only when babysit.py found a failed check on the PR's current head.
+description: Handles failed CI checks on one open PR.
 tools: Read, Write, Grep, Glob, Bash
 model: haiku
 effort: low

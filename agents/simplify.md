@@ -1,6 +1,6 @@
 ---
 name: simplify
-description: Trims one Batch gate batch for quality before the suite runs - invokes the /simplify skill in each task checkout the manager names, bottom-up, commits each trim to its task branch, and rebases each branch that names it as its base onto the new tip. Quality only; never changes behavior, never pushes. Writes one proof line per trimmed member. Launched by the manager's Batch gate (`gate.py`).
+description: Trims one batch before its suite.
 tools: Read, Write, Edit, Grep, Glob, Bash, Skill
 model: sonnet
 ---

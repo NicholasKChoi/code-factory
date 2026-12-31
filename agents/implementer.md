@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: Implements one ready ticket on its own branch and task checkout, validates it with unit tests, and hands off only when build, lint, and codegen are clean. On a rework pass it fixes exactly the Required-fixes checklist. Never opens PRs. The manager picks the model from the ticket's risk.
+description: Implements one ready ticket.
 tools: Read, Write, Edit, Grep, Glob, Bash, LSP
 model: sonnet
 ---

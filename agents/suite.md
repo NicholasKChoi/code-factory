@@ -1,6 +1,6 @@
 ---
 name: suite
-description: Runs the repo's full CI-parity unit suite (REPO.md commands.unit) on a task branch or the top of a stack and returns a classified pass/fail report. Catches a change that breaks a pre-existing test in a package the author never ran. Runs tests only; never authors tests or edits code. Use right before the tech-lead gate opens PRs.
+description: Runs the unit suite on one batch.
 tools: Read, Write, Grep, Glob, Bash
 model: haiku
 effort: low
