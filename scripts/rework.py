@@ -162,6 +162,19 @@ def latest_rework(text):
     return info
 
 
+def first_review(text):
+    """True when the latest Rework is a review's, not `(..., text)`, no earlier one came from a gate with a
+    fix that was not text (a `rebase` does not count), and no `## Re-spec` follows it."""
+    lines = text.split("\n")
+    fl = verdict.fence_map(lines)
+    secs = rework_sections(text)
+    if not secs or secs[-1][2] != "review" or secs[-1][3]:
+        return False
+    if any(not s[3] and s[2] != "rebase" for s in secs[:-1]):
+        return False
+    return not any(not fl[j] and lines[j].startswith("## Re-spec ") for j in range(secs[-1][0] + 1, len(lines)))
+
+
 def criteria_items(lines):
     """(start, end) of the Acceptance criteria section and [(first, last+1)] of its items."""
     fl = verdict.fence_map(lines)

@@ -41,8 +41,8 @@
 <!-- A Bug ends Context with a `Docs:` line, the last line of Context (after any `### Cause (from the
      RCA)`, `### Evidence`, or `### Ruled out` subsection; it does not count toward the 1-3
      sentences). Its value is either each doc path that covers the broken feature as its own
-     backticked token, optionally followed by the section heading, or `none` followed by the docs item
-     for the missing doc (the title of the proposed `(docs)` BACKLOG.md item, or an existing Docs
+     backticked token, optionally followed by the section heading (a doc this ticket adds a paragraph on
+     it to counts), or `none` followed by the docs item for a missing doc too big for this ticket (the title of the proposed `(docs)` BACKLOG.md item, or an existing Docs
      ticket id). Feature, Chore, and Docs tickets omit it.
      Docs: `docs/guide.md` Flow
      Docs: none, `Document how the lock lease renews` -->

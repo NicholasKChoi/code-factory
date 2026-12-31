@@ -7,7 +7,9 @@ Usage: model.py <PROJECT_DIR> <agent> <risk> [--text-delta] [--bounce correctnes
   agent        the agent name without the `code-factory:` prefix (`simplify` for the simplify pass).
   risk         the confirmed risk; a value outside low|standard|high is read as high.
   --text-delta          the delta review after a text-only rework (review only).
-  --bounce correctness  a rework after a correctness or invariant bounce (implementer and docs only).
+  --bounce correctness  a rework after a correctness or invariant bounce (implementer and docs only),
+                        except the first fixes a review asks for on the ticket: they come with their
+                        direction, and the review reads the result (rework.py, first_review);
   --respec mechanical   a ticket re-spec whose every finding is a decided owner answer, a design
                         change, a tech-lead test case, or a spec-gate gap tagged [mechanical];
   --respec gaps         the first re-spec of a ticket (it has no `## Re-spec` section) when its findings

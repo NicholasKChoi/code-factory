@@ -545,7 +545,8 @@ Pass the model in each launch: the one
 prints (its header is the contract: the agent and tier table, the frontmatter fallback, the flags, and
 the `REPO.md` `models` override). Exit 2 is a bad call, a missing `REPO.md`, or an unreadable `models`: log an `issue:` with
 its stderr line and make no launch for that step. A rework re-evaluates risk against the bounce
-reason: a correctness or invariant bounce takes `--bounce correctness`. The delta review after a
+reason: a correctness or invariant bounce takes `--bounce correctness`, except when it is the ticket's first `## Rework`
+that is not `(..., text)` or `(rebase)`, comes from review, and has no `## Re-spec` after it. The delta review after a
 text-only rework takes `--text-delta`. A ticket re-spec takes `--respec mechanical` when every finding
 in the launch is a decided owner answer, a design change, a tech-lead test case, or a spec-gate gap
 tagged `[mechanical]`, `--respec gaps` when they are spec-gate gaps, none `[owner]`, and the ticket has no
