@@ -364,6 +364,7 @@ A drive runs passes until nothing can move without you.
 - **Lean mode:** add `--lean` to `drive-loop.py` for a cheaper drive. It leaves milestone, debug,
   and standard- or high-risk work for later, and lists what it left under Needs you.
 - **Pass driver:** with `passDriver: script`, a script runs each pass in place of a model session.
+  It runs every ready task first, then leaves triage, answered questions, and merged PRs to a model session.
   Agents still run as their own sessions, and a pass the script cannot handle falls back to a model
   session.
 
