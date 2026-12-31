@@ -6,7 +6,7 @@ host: github.com                  # gh host: github.com or a GitHub Enterprise S
 repo: NicholasKChoi/code-factory   # gh repo slug
 baseBranch: main
 stateBranch: code-factory-state   # orphan branch holding factory state (this file's branch)
-stateVersion: 22                  # last migration applied; set by init and /code-factory:upgrade
+stateVersion: 23                  # last migration applied; set by init and /code-factory:upgrade
 pushState: true                   # push the state branch after each commit so teammates share it
 globalLock: false                 # true: a manager also takes a lock on the code repo's origin (branch
                                   #   code-factory-lock), so managers on two machines never run one
@@ -31,6 +31,9 @@ commands:
                                   #   e.g. npm run dev -- --port {port}. Empty: no browser UI
 
 acceptanceHarness: "tests/acceptance/test_<script>.py: unittest cases on tests/acceptance/fixture.py (scratch code repo, bare origin, state clone in a temp dir) that run scripts and migrations as subprocesses"
+acceptanceGate: high              # all: acceptance-test runs on every task gate-skip.py does not skip;
+                                  #   high: only on high-risk tasks and tickets whose criteria ask for an
+                                  #   acceptance test. Set high only where CI runs commands.acceptance on every PR
 
 styleSources:                     # house rules every implementer and reviewer reads
   - CLAUDE.md
