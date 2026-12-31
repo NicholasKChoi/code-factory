@@ -13,7 +13,9 @@ Contract:
       PRs into branch `base` when it is given; state is `open`, `closed`, or `all`. No mergeStateStatus:
       REST computes it only for a single PR. One call per 100, each page asked for by number, ending at
       the first page that is not full.
-  list_open_issues(repo, deadline=None) -> [int]   the number of every open issue, pull requests left out.
+  open_issues(repo, deadline=None) -> [dict]   GitHub's own object for every open issue, newest first, pull
+      requests left out; only its number (int) is checked.
+  list_open_issues(repo, deadline=None) -> [int]   the numbers of those.
   list_files(repo, number) -> [str]   the path of every file the PR changes, a renamed one by its new path.
   list_checks(repo, sha, deadline=None) -> [dict]   the check runs and commit statuses of the commit;
       sha is all 40 characters (GitHub finds no workflows for a shorter one).
@@ -150,13 +152,17 @@ def _pages(repo, path, key, deadline):
         page += 1
 
 
-def list_open_issues(repo, deadline=None):
+def open_issues(repo, deadline=None):
     path = "issues?state=open"
-    try:
-        # GitHub lists pull requests as issues too, marked by this key.
-        return [i["number"] for i in _pages(repo, path, None, deadline) if "pull_request" not in i]
-    except KeyError:
+    # GitHub lists pull requests as issues too, marked by this key.
+    found = [i for i in _pages(repo, path, None, deadline) if "pull_request" not in i]
+    if not all(isinstance(i.get("number"), int) for i in found):
         raise GhError("gh api %s output is not an issue list" % path)
+    return found
+
+
+def list_open_issues(repo, deadline=None):
+    return [i["number"] for i in open_issues(repo, deadline)]
 
 
 def list_files(repo, number):

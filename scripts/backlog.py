@@ -139,7 +139,8 @@ def read_text(path):
         return f.read()
 
 
-def bullets(factory):
+def blocks(factory):
+    """(line number, text) of each top-level bullet of BACKLOG.md with its indented lines."""
     try:
         lines = read_text(os.path.join(factory, "BACKLOG.md")).splitlines()
     except FileNotFoundError:
@@ -152,8 +153,13 @@ def bullets(factory):
         end = n + 1
         while end < len(lines) and lines[end][:1] in (" ", "\t"):
             end += 1
-        yield n + 1, Facts("\n".join(lines[n:end]))
+        yield n + 1, "\n".join(lines[n:end])
         n = end
+
+
+def bullets(factory):
+    for line, text in blocks(factory):
+        yield line, Facts(text)
 
 
 def tickets(factory):
