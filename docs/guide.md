@@ -27,6 +27,10 @@ The repo is its own marketplace. In Claude Code:
 /plugin install code-factory@code-factory
 ```
 
+The plugin has no version number, so each commit on `main` is a new version. To update, run
+`claude plugin marketplace update code-factory`, then `claude plugin update code-factory@code-factory`, and
+restart Claude Code.
+
 ### Local clone
 
 Use this where managed settings block third-party marketplaces (`strictKnownMarketplaces`).
