@@ -650,7 +650,8 @@ class MergesTest(RunPassCase):
 
     def test_dry_run_records_nothing(self):
         self.leave("h4 ENG-6 auto-merge - - - #12")
-        self.run_driver("--dry-run")
+        p = self.run_driver("--dry-run")
+        self.assertEqual((p.returncode, self.field("reason")), (0, None), "the closed PR's line needs no manager")
         self.assertIn("plan: record merge #12 ENG-6\n", self.out)
         self.assertEqual(self.get("ENG-6")["status"], "in_review")
         self.assertTrue(self.state_clean())
@@ -677,7 +678,8 @@ class EmptyTest(RunPassCase):
         self.assertEqual(self.run_logs(), [])
 
     def test_usage(self):
-        for args in ([], ["--max-parallel", "0"], ["--bogus"]):
+        for args in ([], ["--max-parallel", "0"], ["--bogus"], ["--permission-mode"],
+                     ["--permission-mode", "bypassPermissions"]):
             with self.subTest(args=args):
                 p = subprocess.run([sys.executable, SCRIPT, *args] + ([self.s.project] if args else []),
                                    capture_output=True, text=True, env=self.s.env)
@@ -1368,6 +1370,7 @@ class LaunchTest(RunPassCase):
         c = self.calls("spec-gate", "ENG-8")[0]
         self.assertEqual(c["argv"][-2:], ["--foo", "bar"])
         self.assertNotIn("--plugin-dir", c["argv"])
+        self.assertNotIn("--permission-mode", c["argv"])
 
     def test_timeout_reruns(self):
         self.row(status="draft")

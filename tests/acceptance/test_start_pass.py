@@ -1,0 +1,114 @@
+"""scripts/start-pass.py: state is fetched and checked, then one run-pass.py pass runs."""
+import json
+import os
+import shutil
+
+import test_run_pass
+from fixture import PLUGIN_ROOT
+
+SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "start-pass.py")
+BRANCH = "code-factory-state"
+
+
+class StartPassTest(test_run_pass.RunPassCase):
+    def setUp(self):
+        super().setUp()
+        self.repo_md(push="true")
+        self.set_version(max(int(n[:3]) for n in os.listdir(os.path.join(PLUGIN_ROOT, "migrations")) if n[:3].isdigit()))
+        self.commit_state()
+        self.s.git("push", "-q", "origin", BRANCH, cwd=self.s.factory)
+
+    def set_version(self, n):
+        path = os.path.join(self.s.factory, "REPO.md")
+        lines = [line for line in self.read(path).splitlines() if not line.startswith("stateVersion:")]
+        self.write(path, "\n".join([lines[0], f"stateVersion: {n}", *lines[1:]]) + "\n")
+
+    def start(self, *args, remote="", code=0):
+        with open(os.path.join(self.stub_dir, "table.json"), "w") as f:
+            json.dump(self.table, f)
+        p = self.s.run("scripts/start-pass.py", *args, cwd=self.s.code,
+                       env={"STUB_DIR": self.stub_dir, "CLAUDE_CODE_REMOTE": remote})
+        self.out, self.err = p.stdout, p.stderr
+        self.assertEqual(p.returncode, code, p.stdout + p.stderr)
+
+    def assert_stopped(self, why, *args):
+        self.start(*args, code=3)
+        self.assertRegex(self.out, rf"(?m)^stopped: .*{why}")
+        self.assertNotIn("result:", self.out)
+
+    def ready_row(self):
+        self.row(status="draft")
+        self.reply("spec-gate", test_run_pass.READY)
+        self.reply("implementer", test_run_pass.BLOCKED)
+        self.commit_state()
+
+    def test_a_new_machine_fetches_the_state_and_runs(self):
+        shutil.rmtree(self.s.factory)
+        self.s.git("worktree", "prune")
+        self.start()
+        self.assertIn("cloned: ", self.out)
+        self.assertEqual(self.field("result"), "ok")
+        self.assertTrue(os.path.isfile(os.path.join(self.s.factory, "REPO.md")))
+
+    def test_state_another_machine_pushed_is_pulled_first(self):
+        other = os.path.join(self.s.root, "other")
+        self.s.git("clone", "-q", "-b", BRANCH, self.s.origin, other, cwd=self.s.root)
+        new = self.s.commit(other, "note.md", "x\n", "from the other machine")
+        self.s.git("push", "-q", "origin", BRANCH, cwd=other)
+        self.start("test")
+        self.assertRegex(self.out, rf"(?m)^state: updated \w+ {new}$")
+
+    def test_diverged_state_stops(self):
+        self.test_state_another_machine_pushed_is_pulled_first()
+        self.s.git("reset", "-q", "--hard", "HEAD~1", cwd=self.s.factory)
+        self.s.commit(self.s.factory, "mine.md", "x\n", "mine")
+        self.assert_stopped("each have commits the other lacks")
+
+    def test_agents_get_auto_mode_in_a_cloud_session_only(self):
+        for remote, want in (("true", ["auto"]), ("", [])):
+            with self.subTest(remote):
+                self.ready_row()
+                self.start(remote=remote, code=10)
+                for c in self.calls():
+                    argv = c["argv"]
+                    got = [argv[i + 1] for i, a in enumerate(argv) if a == "--permission-mode"]
+                    self.assertEqual(got, want)
+                self.assertTrue(self.calls())
+                os.remove(os.path.join(self.stub_dir, "log.jsonl"))
+                self.clear_handoff()
+                self.s.run("scripts/graph.py", os.path.join(self.s.project, "TASK-GRAPH.md"), "set", "ENG-7",
+                           "status=superseded", check=True)
+                shutil.rmtree(os.path.join(self.s.project, "tickets"))
+                self.s.run("scripts/graph.py", os.path.join(self.s.project, "TASK-GRAPH.md"), "archive", "ENG-7",
+                           check=True)
+
+    def test_dry_run_plans_and_pulls_nothing(self):
+        self.ready_row()
+        self.start("--dry-run")
+        self.assertIn("plan: spec spec-gate ENG-7", self.out)
+        self.assertNotIn("state:", self.out)
+        self.assertEqual(self.calls(), [])
+
+    def test_a_required_migration_stops(self):
+        self.set_version(0)
+        self.commit_state()
+        self.assert_stopped("/code-factory:upgrade")
+
+    def test_which_project(self):
+        self.assert_stopped("no project nope; projects: test", "nope")
+        shutil.copytree(self.s.project, os.path.join(self.s.factory, "projects", "two"))
+        self.assert_stopped("name a project; projects: test, two")
+
+    def test_a_running_manager_stops(self):
+        env = {"CODE_FACTORY_LOCK_OWNER": "someone"}
+        self.s.run("scripts/lock.py", "acquire", self.s.project, "run", env=env, check=True)
+        try:
+            self.assert_stopped("a manager is running this project")
+        finally:
+            self.s.run("scripts/lock.py", "release", self.s.project, env=env)
+
+    def test_usage(self):
+        for args in (["a", "b"], ["--bogus"]):
+            with self.subTest(args):
+                self.start(*args, code=2)
+                self.assertEqual(self.out, "")

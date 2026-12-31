@@ -4,9 +4,10 @@ acceptance-test, with no model call of its own. Each agent runs as a headless `c
 session; its verdict comes from verdict.py; graph rows, Rework sections, the run log, and the handoff
 file are written mechanically. Stdlib only.
 
-Usage: run-pass.py <PROJECT_DIR> [--max-parallel N] [--dry-run]
+Usage: run-pass.py <PROJECT_DIR> [--max-parallel N] [--permission-mode auto] [--dry-run]
   PROJECT_DIR  the project state dir; FACTORY_DIR is its grandparent; the plugin root is this
                script's parent's parent. --max-parallel: a positive integer, default 4.
+               --permission-mode auto: every agent session gets it; no other mode is taken.
 
 Stdout, in order: one `agent: <agent> <id> session=<sid> cost=<usd> model=<m>` line per agent session
 (finish order; `session=None cost=-` when the session printed no parsable JSON), then `result:
@@ -74,7 +75,7 @@ Launches: report path from `next.py report <id> <agent>` right before each launc
 next path). Prompt from LAUNCH_INPUTS only. Command: ${CLAUDE_BIN:-claude} -p <prompt> --agent
 code-factory:<agent> --model <model> --output-format json, then the JSON array in
 CODE_FACTORY_DRIVE_CLAUDE_ARGS, else --plugin-dir <root> --strict-mcp-config --mcp-config
-'{"mcpServers":{}}'. Env: the caller's plus CODE_FACTORY_DRIVE_PASS=1, ENABLE_CLAUDEAI_MCP_SERVERS=false.
+'{"mcpServers":{}}', then --permission-mode when given. Env: the caller's plus CODE_FACTORY_DRIVE_PASS=1, ENABLE_CLAUDEAI_MCP_SERVERS=false.
 Cwd: the task checkout when it exists, else FACTORY_DIR. A group's launches run at most --max-parallel at
 once; worker threads only run sessions, the main thread does every other write. A session past
 CODE_FACTORY_DRIVER_SESSION_TIMEOUT seconds (default 7200) is killed with its process group (`error:
@@ -234,12 +235,13 @@ def ticket_type(text):
 # ---- the pass ----
 
 class Pass:
-    def __init__(self, project, max_parallel=4, dry_run=False):
+    def __init__(self, project, max_parallel=4, dry_run=False, permission_mode=None):
         self.project = os.path.realpath(project)
         self.factory = os.path.dirname(os.path.dirname(self.project))
         self.graph_path = os.path.join(self.project, "TASK-GRAPH.md")
         self.max_parallel = max_parallel
         self.dry_run = dry_run
+        self.mode_args = ["--permission-mode", permission_mode] if permission_mode else []
         self.env = dict(os.environ)
         self.step = "start"
         self.log_path = None
@@ -591,8 +593,9 @@ class Pass:
             extra = json.loads(raw)
             if not isinstance(extra, list) or not all(isinstance(a, str) for a in extra):
                 raise DriverError("CODE_FACTORY_DRIVE_CLAUDE_ARGS is not a JSON array of strings")
-            return cmd + extra
-        return cmd + ["--plugin-dir", PLUGIN_ROOT, "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}']
+            return cmd + extra + self.mode_args
+        return cmd + ["--plugin-dir", PLUGIN_ROOT, "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
+                      *self.mode_args]
 
     def session(self, cmd, cwd):
         """Worker thread: runs one claude session. Returns a dict; never writes state."""
@@ -1232,11 +1235,13 @@ class Pass:
     def kind(line):
         return line.split(" ", 6)[2]
 
+    def closed(self, line, open_prs):
+        return self.kind(line) == "auto-merge" and line.split(" ", 6)[6].strip("# ") not in open_prs
+
     def drop_closed(self):
         """Drops each kept auto-merge line whose PR is no longer in openPRs; True when one went."""
         open_prs = self.read_checkpoint()[0].get("openPRs") or {}
-        gone = [line for line in self.kept
-                if self.kind(line) == "auto-merge" and line.split(" ", 6)[6].strip("# ") not in open_prs]
+        gone = [line for line in self.kept if self.closed(line, open_prs)]
         for line in gone:
             self.mark_dirty()
             self.log(f"handoff dropped, its PR is closed: {line}")
@@ -1389,6 +1394,9 @@ class Pass:
                     print("plan: record moved base")
                 for line in self.plan(rows):
                     print(line)
+                done = {n for n, _ in self.merged}
+                open_prs = self.read_checkpoint()[0].get("openPRs") or {}
+                self.kept = [line for line in self.kept if not self.closed(line, set(open_prs) - done)]
                 items = self.manager_items()
                 left = ([f"handoff: {items} items"] if items else []) + self.waiting
                 if left:
@@ -1500,8 +1508,8 @@ LAUNCH_INPUTS = {
 
 
 def main(argv):
-    usage = "usage: run-pass.py <PROJECT_DIR> [--max-parallel N] [--dry-run]"
-    args, project, max_parallel, dry = list(argv), None, 4, False
+    usage = "usage: run-pass.py <PROJECT_DIR> [--max-parallel N] [--permission-mode auto] [--dry-run]"
+    args, project, max_parallel, dry, mode = list(argv), None, 4, False, None
     while args:
         a = args.pop(0)
         if a == "--dry-run":
@@ -1511,6 +1519,8 @@ def main(argv):
                 print(usage, file=sys.stderr)
                 return 2
             max_parallel = int(args.pop(0))
+        elif a == "--permission-mode" and args[:1] == ["auto"]:
+            mode = args.pop(0)
         elif a.startswith("-") or project is not None:
             print(usage, file=sys.stderr)
             return 2
@@ -1519,7 +1529,7 @@ def main(argv):
     if project is None or not os.path.isdir(project):
         print(usage, file=sys.stderr)
         return 2
-    p = Pass(project, max_parallel, dry)
+    p = Pass(project, max_parallel, dry, mode)
     out = p.run()
     for line in p.agent_lines:
         print(line)
