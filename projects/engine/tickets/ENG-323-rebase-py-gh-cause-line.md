@@ -44,3 +44,7 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Discarded - 2026-12-31
+
+Obsolete: scripts/rebase.py no longer calls `gh pr list`; it reads PRs through scripts/ghapi.py (`Rebase.list_prs`). Owner approved discarding it.
