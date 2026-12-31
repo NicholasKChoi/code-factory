@@ -65,6 +65,12 @@ manager lock also holds global-lock.py's lease, which every machine sees. The de
   renew: starts `lock.py renew-global <PROJECT_DIR> <lease owner>` in the background when the last renewal
     is RENEW_AFTER seconds old, at most once every RETRY_AFTER seconds, so a renew stays quick.
   phase: also `NOT HELD: <why>` (exit 3) once the lease is lost to another machine or ran out.
+  recheck <PROJECT_DIR>: whether this machine still has the lease, asked of origin right before a merge or
+    a push. `OK` (exit 0) when it has, or globalLock is off, which reads only REPO.md. With half its time
+    or less left it is renewed, so a machine back from sleep goes on unless another one took over. `NOT
+    HELD[: <who took it>]` (exit 3): no lock here, or lost, and phase then says so too. Exit 1: origin
+    cannot be read or written, so the caller must not merge or push. It never checks who asks: a
+    manager's subagents ask for it.
   release: frees the lease too; when that fails it says so on stderr, still exits 0, and the lease runs
     out by itself. end: the same, in the background.
 Its lock file then has `global`: {"owner": the random lease owner, "until", "renewed", "tried" (epoch
@@ -511,14 +517,34 @@ class Locks:
         return 0
 
     def renew_global(self):
-        found = []
-        self.settle(self.args[1], lambda path, now: found.append(now))
-        if not found:
-            return 0
-        code, line = global_lock("renew", found[0])
+        _, path = self.path_for(self.args[0])
+        lock = self.load(path)
+        if lock and lock.get("global", {}).get("owner") == self.args[1]:
+            self.ask_global("renew", lock)
+        return 0
 
-        def renewed(path, now):
-            if code == 0:
+    def recheck(self):
+        _, path = self.path_for(self.args[0])
+        lock = self.load(path)
+        lease = (lock or {}).get("global")
+        if not lease or lease.get("lost"):
+            print("NOT HELD" + (": " + lease["lost"] if lease else ""))
+            return 3
+        code, line = self.ask_global("check" if lease["until"] - self.epoch > HALF_LEASE else "renew", lock)
+        if code == 0:
+            print("OK")
+        elif code == 3:
+            print("NOT HELD: " + line[len("LOST "):])
+        else:
+            fail("lock.py: the lock across machines (REPO.md globalLock) could not be checked: " + line, 1)
+        return code
+
+    def ask_global(self, cmd, lock):
+        """global-lock.py's renew or check of this lock's lease, with the answer kept in the lock file."""
+        code, line = global_lock(cmd, lock)
+
+        def record(path, now):
+            if code == 0 and cmd == "renew":
                 now["global"].update(until=until(line), renewed=int(time.time()))
             elif code == 3:
                 now["global"]["lost"] = line[len("LOST "):]
@@ -526,8 +552,9 @@ class Locks:
                 json.dump(now, f)
             os.replace(path + ".tmp", path)
 
-        self.settle(self.args[1], renewed)
-        return 0
+        if code == 3 or cmd == "renew":
+            self.settle(lock["global"]["owner"], record)
+        return code, line
 
     def status(self):
         for path in [self.path_for(self.args[0])[1]] if self.args else self.all_paths():
@@ -560,6 +587,13 @@ def main(argv):
         return yield_requested(state, args)
     if cmd == "release-global" and len(args) == 3:
         return global_lock("release", {"repo": args[0], "slug": args[1], "global": {"owner": args[2]}})[0]
+    if cmd == "recheck":
+        if len(args) != 1:
+            fail("usage: lock.py recheck <PROJECT_DIR>", 2)
+        if not wants_global(args[0]):
+            print("OK")
+            return 0
+        return Locks(state, owner, kind, "", "", "", args).recheck()
     if cmd == "renew-global" and len(args) == 2:
         return Locks(state, owner, kind, "", "", "", args).renew_global()
     if cmd == "acquire" and "--wait" in args:

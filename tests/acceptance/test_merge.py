@@ -152,6 +152,19 @@ class MergeRunTest(MergeMessageCase):
         self.assertEqual(done.stdout.splitlines(),
                          ["declined #12 merge-failed: merge state UNKNOWN: GitHub has not computed it"])
 
+    def test_a_lost_manager_lock_stops_before_ready_and_before_the_merge(self):
+        with open(os.path.join(self.s.factory, "REPO.md")) as f:
+            text = f.read()
+        with open(os.path.join(self.s.factory, "REPO.md"), "w") as f:
+            f.write(text.replace("---\n", "---\nglobalLock: true\n", 1))
+        for draft in (True, False):
+            with self.subTest(draft=draft):
+                self.stub(draft=draft)
+                done = self.run_merge()
+                self.assertEqual((done.returncode, done.stdout),
+                                 (5, "stopped #12: the manager lock is lost: NOT HELD\n"), done.stderr)
+                self.assertEqual([c for c in self.all_calls_args() if "PUT" in c or "POST" in c or "ready" in c], [])
+
     def test_title_with_shell_metacharacters_reaches_gh_as_text(self):
         title = "fix: `rm -rf` $HOME \"quoted\" it's"
         self.stub(title=title)
@@ -493,6 +506,14 @@ class MergeRefreshTest(MergeMessageCase):
         self.assertEqual(done.returncode, 1, done.stderr)
         self.assertEqual(len(done.stdout.splitlines()), 1, done.stdout)
         self.assertRegex(done.stdout, r"^refresh: #12 failed at %s: .*%s" % (TIP, reason))
+
+    def test_a_lost_manager_lock_skips_the_push(self):
+        with open(os.path.join(self.s.factory, "REPO.md"), "w") as f:
+            f.write("---\nglobalLock: true\n---\n")
+        done = self.refresh()
+        self.assertEqual((done.returncode, done.stdout, done.stderr),
+                         (0, "", "merge.py refresh: #12 skipped: the manager lock is lost: NOT HELD\n"))
+        self.assertEqual(self.puts(), [])
 
     def test_a_behind_head_gets_one_update_branch_put_and_the_new_head_is_recorded(self):
         done = self.refresh()

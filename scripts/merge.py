@@ -36,7 +36,11 @@ open: prints `open #<pr> needs-you: #<pr> not auto-merged: ...` per PR whose lat
   no rows), in ascending PR order; automerge.py's docstring states the rule. Reads no gh. Exit 0,
   also when none is open.
 
-run: prepares the commit message (merge-message.py prepare), reads the PR over REST (ghapi.py) and
+run: with REPO.md `globalLock` on, asks `lock.py recheck` whether this machine still has the manager
+  lock, before marking a draft ready and again right before the merge call. When it has not, or that
+  cannot be read, it prints `stopped #<pr>: <why>`, cleans up, and exits 5: nothing after that ran, and it
+  is no decline of the PR.
+  It prepares the commit message (merge-message.py prepare), reads the PR over REST (ghapi.py) and
   REPO.md `baseBranch` (<project-dir>/../../REPO.md, its column-0 frontmatter line, quotes and a ` #`
   comment dropped), and goes on only when both base branches are non-empty and equal. Then, in order:
   - marks a draft ready; a PR that is not a draft gets no such call. REST cannot do it, so the
@@ -96,6 +100,7 @@ refresh: brings a PR declined checks-failed up to date with the base, so CI runs
     in file order) is `failed` at the same commit as <base-tip>;
   - `gh api repos/<owner>/<repo>/compare/<base-tip>...<head>`: a failed read or no integer
     `behind_by` is `failed`; skip at `behind_by` 0;
+  - skip when `lock.py recheck` says this machine lost the manager lock, or cannot tell;
   - one `gh api -X PUT repos/<owner>/<repo>/pulls/<pr>/update-branch -f expected_head_sha=<head>`,
     never repeated: non-zero is `failed` with gh's first stderr line. Then up to
     CODE_FACTORY_REFRESH_READS (default 12) reads of the PR's head, each after
@@ -268,6 +273,14 @@ class Run:
         self.clean()
         return 3
 
+    def stopped(self):
+        """Whether the manager lock is gone, after saying so."""
+        why = plugin.lock_lost(self.project)
+        if why:
+            print("stopped #%s: %s" % (self.pr, why))
+            self.clean()
+        return bool(why)
+
     def view(self):
         """The PR, or a GhError."""
         try:
@@ -321,6 +334,8 @@ class Run:
             return self.declined("PR base %s is not baseBranch %s" % (base, want))
 
         if pr["isDraft"]:
+            if self.stopped():
+                return 5
             code, err = self.mark_ready()
             if code != 0:
                 return self.declined("mark ready: %s" % first_line(err or "exited non-zero"))
@@ -331,6 +346,8 @@ class Run:
         fields = ["-f", "merge_method=" + self.method, "-f", "sha=" + self.pin]
         if subject and body:
             fields += ["-f", "commit_title=" + subject, "-F", "commit_message=@" + body]
+        if self.stopped():
+            return 5
         code, err = self.api("PUT", "merge", *fields)
         if code != 0:
             why = "merge: %s" % first_line(err or "exited non-zero")

@@ -115,6 +115,8 @@ the draft ready, then merge at `<pin>`; no retry); never run them yourself. By i
   waits on that PR's checks before merging it at the `openPRs.<PR>.headSha` Rebases recorded).
 - 3 (`declined #<n> merge-failed: <detail>`): a Failed merge (below); PRs above it fail the `stack`
   condition.
+- 5 (`stopped #<n>: <why>`): the manager lock is lost or could not be checked (manage.md, Manager lock);
+  no decline line.
 - any other exit: an `issue:` line with its output, then as exit 3 with its first line as the detail.
 
 Log an `issue:` line either script prints as is. A title without the `feat:`/`fix:`/`chore:`/`docs:`
