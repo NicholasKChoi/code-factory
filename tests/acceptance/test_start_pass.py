@@ -107,8 +107,62 @@ class StartPassTest(test_run_pass.RunPassCase):
         finally:
             self.s.run("scripts/lock.py", "release", self.s.project, env=env)
 
+    def gh_issue(self, **kw):
+        issue = {"number": 5, "title": "It breaks", "state": "open", "author_association": "OWNER", **kw}
+        self.s.stub_gh(stdout=json.dumps({k: v for k, v in issue.items() if v is not None}))
+
+    def backlog(self):
+        path = os.path.join(self.s.factory, "BACKLOG.md")
+        return [x for x in self.read(path).splitlines() if x.startswith("- ")] if os.path.exists(path) else []
+
+    def test_new_files_the_item_and_only_writes_its_ticket(self):
+        self.row(status="ready")
+        self.commit_state()
+        self.gh_issue()
+        self.reply("ticket", "# T\n\n## Verdict\nverdict: NEEDS_DESIGN\n")
+        self.start("test", "--new", "bug", "--issue", "5", code=10)
+        self.assertRegex(self.out, r"(?m)^item: - \(standalone bug\) GitHub issue #5: It breaks \(owner via session")
+        self.assertEqual([c["agent"] for c in self.calls()], ["ticket"])
+
+    def test_a_waiting_item_is_not_added_twice(self):
+        path = os.path.join(self.s.factory, "BACKLOG.md")
+        self.write(path, "# Backlog\n- (docs) GitHub issue #5: It breaks\n")
+        self.commit_state()
+        self.gh_issue()
+        self.reply("ticket", {"report": None})
+        self.start("--new", "bug", "--issue", "5", code=10)
+        self.assertIn("item: already in the backlog", self.out)
+        self.assertEqual(self.backlog(), ["- (docs) GitHub issue #5: It breaks"])
+
+    def test_issues_that_stop(self):
+        for why, kw in (("write access", {"author_association": "NONE"}), ("write access", {"author_association": None}),
+                        ("not an open issue", {"state": "closed"}), ("not an open issue", {"pull_request": {}})):
+            with self.subTest(kw):
+                self.gh_issue(**kw)
+                self.assert_stopped(why, "--new", "bug", "--issue", "5")
+        self.gh_issue()
+        self.write(os.path.join(self.s.factory, "BACKLOG.md"), "# Backlog\n- (milestone) GitHub issue #5: later\n")
+        self.commit_state()
+        self.assert_stopped("backlog already holds #5", "--new", "bug", "--issue", "5")
+        self.assertEqual((len(self.backlog()), self.calls()), (1, []))
+
+    def test_an_issue_an_open_ticket_covers_stops(self):
+        rel = self.row(status="ready")
+        path = os.path.join(self.s.project, rel)
+        self.write(path, self.read(path).replace("**Source**: test", "**Source**: GitHub issue #5"))
+        self.commit_state()
+        self.gh_issue()
+        self.assert_stopped("#5 is already covered by ticket ENG-7", "--new", "bug", "--issue", "5")
+
+    def test_an_item_in_the_users_words(self):
+        self.reply("ticket", {"report": None})
+        self.start("--new", "docs", "--item", "README's `x` is wrong; $(no)", code=10)
+        self.assertIn("- (docs) README's `x` is wrong; $(no) (owner via session", self.backlog()[0])
+
     def test_usage(self):
-        for args in (["a", "b"], ["--bogus"]):
+        for args in (["a", "b"], ["--bogus"], ["--new", "bug"], ["--new", "feature", "--item", "x"], ["--issue", "5"],
+                     ["--new", "bug", "--item", " "], ["--new", "bug", "--issue", "5", "--item", "x"],
+                     ["--new", "bug", "--item", "x", "--dry-run"]):
             with self.subTest(args):
                 self.start(*args, code=2)
                 self.assertEqual(self.out, "")

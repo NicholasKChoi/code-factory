@@ -18,7 +18,8 @@ next step.
 
 ## ticket
 
-`run` step 0 does this for every tagged item: launch `code-factory:ticket` with the
+`scripts/run-pass.py` does this section itself, one item at a time (its header, stage 0). In a manager session,
+`run` step 0 does it for every tagged item: launch `code-factory:ticket` with the
 item (Type Bug for `(standalone bug)`, Chore for `(standalone chore)`; Milestone `none`; the Priority
 the triage recommended, when it gave one), add the row with the graph script
 (`milestone=none criteria=none status=draft`, plus `dependsOn=<the ticket file's Depends on ids>` per Depends on below), and

@@ -1,5 +1,5 @@
 ---
-description: Run one low-cost pass of a project with no manager session - records merged PRs, then takes ready tasks to draft PRs.
+description: Run one low-cost pass of a project with no manager session - records merged PRs, writes tickets for filed items, then takes ready tasks to draft PRs.
 argument-hint: "[<slug>]"
 ---
 

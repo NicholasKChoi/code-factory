@@ -27,7 +27,7 @@ Rule = namedtuple("Rule", "interp sub wildcard")
 EXEMPT = {
     "init-state.py": "by design: creates the state dir; only the interactive init command runs it",
     "statesync.py": "by design: only an interactive session on a machine with no state dir runs its clone",
-    "start-pass.py": "by design: only an interactive session runs /code-factory:pass",
+    "start-pass.py": "by design: only an interactive session runs /code-factory:pass and plan",
     "allow.py": "by design: edits the owner's permissions, so the owner approves each run",
 }
 

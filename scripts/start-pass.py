@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Gets a project's state ready, then runs one run-pass.py pass on it: the whole of /code-factory:pass.
-Stdlib only.
+"""Gets a project's state ready, then runs one run-pass.py pass on it: the whole of /code-factory:pass,
+and with a new item the whole of /code-factory:plan. Stdlib only.
 
 Usage: start-pass.py [<slug>] [--dry-run]     run inside the code repo; <slug> optional with one project
+       start-pass.py [<slug>] --new <bug|chore|docs> (--issue <n> | --item <text>)
 
 In order, stopping at the first that fails:
   1. FACTORY_DIR is what locate.py prints. With no REPO.md there, `statesync.py clone` fetches it.
@@ -12,25 +13,38 @@ In order, stopping at the first that fails:
   4. A live lock of the project (lock.py status) stops: state is not pulled under a running manager.
   5. statesync.pull: the state another machine pushed. It does nothing when pushState is not true.
      --dry-run skips it.
-  6. run-pass.py <PROJECT_DIR>, with this script's stdout and stderr. In a Claude Code cloud session
+  6. --new: adds the tagged item to BACKLOG.md, from the text or as `GitHub issue #<n>: <title>`, and
+     runs only the ticket steps (run-pass.py --tickets), which write and check the tickets of every
+     tagged item and build nothing. An item already there under a bug, chore, or docs tag is not added
+     again. An issue stops when it is closed or a pull request, when an open ticket, a board question, or
+     any other backlog item covers it (backlog.py match), or when its author has no write access to the
+     repo: its text would reach an agent that runs commands.
+  7. run-pass.py <PROJECT_DIR>, with this script's stdout and stderr. In a Claude Code cloud session
      (CLAUDE_CODE_REMOTE=true) it gets `--permission-mode auto`: nobody can approve an agent's calls
      there, and no allow rules are set up. Anywhere else the owner's allow rules decide (allow.py).
 
-Exits: run-pass.py's own (0 ok, 10 needs-manager, 1 error); 2 usage; 3 stopped in steps 1 to 5, with
+Exits: run-pass.py's own (0 ok, 10 needs-manager, 1 error); 2 usage; 3 stopped in steps 1 to 6, with
 one `stopped: <why>` line on stdout and no pass run.
 """
+import argparse
 import json
 import os
 import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-if HERE not in sys.path:
-    sys.path.insert(0, HERE)
+for path in (HERE, os.path.join(os.path.dirname(HERE), "bot")):
+    if path not in sys.path:
+        sys.path.insert(0, path)
+import backlog  # noqa: E402
+import ghapi  # noqa: E402
+import intake  # noqa: E402
+import link  # noqa: E402
+import newticket  # noqa: E402
 import plugin  # noqa: E402
 import statesync  # noqa: E402
 
-USAGE = "usage: start-pass.py [<slug>] [--dry-run]"
+WRITERS = ("OWNER", "MEMBER", "COLLABORATOR")
 
 
 class Stopped(Exception):
@@ -78,28 +92,67 @@ def check_free(project):
             raise Stopped("a manager is running this project (mode %s, %s)" % (held.get("mode"), held.get("phase")))
 
 
+def issue_text(factory, project, n):
+    """The backlog text for issue n, or None when a tagged item for it is waiting already."""
+    found = backlog.match(project, "#%d" % n).split()
+    if found[:2] == ["match", "backlog"]:
+        with open(os.path.join(factory, "BACKLOG.md"), encoding="utf-8") as f:
+            line = f.read().splitlines()[int(found[2]) - 1]
+        if backlog.tag(line) in newticket.TYPES:
+            return None
+        raise Stopped("the backlog already holds #%d as: %s" % (n, line[:200]))
+    if found != ["file"]:
+        raise Stopped("#%d is already covered by %s" % (n, " ".join(found[1:])))
+    repo = link.read_repo_md(factory, ("host", "repo"))
+    issue = ghapi.get("%s/%s" % (repo.get("host"), repo.get("repo")), "issues/%d" % n)
+    if "pull_request" in issue or issue.get("state") != "open":
+        raise Stopped("#%d is not an open issue" % n)
+    if issue.get("author_association") not in WRITERS:
+        raise Stopped("#%d was opened by someone without write access; read it and describe the work yourself" % n)
+    return "GitHub issue #%d: %s" % (n, issue["title"])
+
+
+def add_item(factory, project, args):
+    text = args.item if args.issue is None else issue_text(factory, project, args.issue)
+    line = text and intake.add(project, args.new, text, source="session")
+    print("item: %s" % (line.rstrip("\n") if line else "already in the backlog"))
+
+
+def parse(argv):
+    p = argparse.ArgumentParser(prog="start-pass.py", allow_abbrev=False)
+    p.add_argument("slug", nargs="?")
+    p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--new", choices=("bug", "chore", "docs"))
+    source = p.add_mutually_exclusive_group()
+    source.add_argument("--issue", type=int)
+    source.add_argument("--item")
+    args = p.parse_args(argv)
+    if bool(args.new) != (args.issue is not None or bool((args.item or "").strip())):
+        p.error("--new goes with --issue or --item")
+    if args.new and args.dry_run:
+        p.error("--dry-run adds no item")
+    return args
+
+
 def main(argv):
-    dry = "--dry-run" in argv
-    names = [a for a in argv if a != "--dry-run"]
-    if len(names) > 1 or any(a.startswith("-") for a in names):
-        print(USAGE, file=sys.stderr)
-        return 2
+    args = parse(argv)
+    dry = args.dry_run
     try:
         factory = factory_dir()
         check_version(factory)
-        project = project_dir(factory, names[0] if names else None)
+        project = project_dir(factory, args.slug)
         check_free(project)
         if not dry:
             print("state: %s" % statesync.pull(factory))
-    except Stopped as e:
-        print("stopped: %s" % e)
-        return 3
-    except statesync.Stop as e:
+        if args.new:
+            add_item(factory, project, args)
+    except (Stopped, statesync.Stop, ghapi.GhError, link.Exit, ValueError, OSError) as e:
         print("stopped: %s" % e)
         return 3
     print("project: %s" % project, flush=True)
     auto = ["--permission-mode", "auto"] if os.environ.get("CLAUDE_CODE_REMOTE") == "true" else []
-    return subprocess.run(plugin.script_cmd("run-pass", project, *auto, *(["--dry-run"] if dry else []))).returncode
+    flags = (["--dry-run"] if dry else []) + (["--tickets"] if args.new else [])
+    return subprocess.run(plugin.script_cmd("run-pass", project, *auto, *flags)).returncode
 
 
 if __name__ == "__main__":
