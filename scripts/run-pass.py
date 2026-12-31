@@ -90,7 +90,8 @@ rows planned and not started get `state` items (why `usage-limit`); exit 1, `rea
 Models (row risk): model.py's choose (its header is the contract). A rework whose latest Rework
 heading is not `(..., text)` is a correctness bounce; review after a text-only rework is the delta
 review; the ticket agent runs only for a re-spec, mechanical when it comes from spec-gate NEEDS_SPEC
-and every gap is mechanical; tech-lead takes batch-risk.py's `tech-lead:` line as its table model.
+and every gap is mechanical, gaps when it is that ticket's first re-spec and comes from there;
+tech-lead takes batch-risk.py's `tech-lead:` line as its table model.
 
 Stages: 0 tickets, one at a time (so a later ticket sees the earlier ones): each BACKLOG.md item that
 newticket.py lists goes to the ticket agent as a new ticket with the next id. WRITTEN: ticket-deps.py,
@@ -228,11 +229,11 @@ class DriverError(Exception):
     pass
 
 
-def choose_model(agent, risk, models=None, rework_text=None, delta_text=False, mechanical_only=False,
+def choose_model(agent, risk, models=None, rework_text=None, delta_text=False, respec="other",
                  table=None):
     """model.choose with the ticket agent launched only for a re-spec; returns (model, overridden)."""
     m, source = model.choose(agent, risk, models, rework_text=rework_text, delta_text=delta_text,
-                             ticket="mechanical" if mechanical_only else "other", table=table)
+                             ticket=respec, table=table)
     return m, source == "REPO.md models"
 
 
@@ -867,8 +868,12 @@ class Pass:
         if r["status"] != "needs_spec":
             self.set_row(rid, gate=gate, status="needs_spec")
             r["status"] = "needs_spec"
-        mech = from_spec_gate and all(g.tag == "mechanical" for g in v.gaps)
-        model, over = choose_model("ticket", r["risk"], self.cfg["models"], mechanical_only=mech)
+        kind = "other"
+        if from_spec_gate:
+            with open(self.ticket_path(r), encoding="utf-8") as f:
+                first = not re.search(r"(?m)^## Re-spec \d", f.read())
+            kind = "mechanical" if all(g.tag == "mechanical" for g in v.gaps) else "gaps" if first else "other"
+        model, over = choose_model("ticket", r["risk"], self.cfg["models"], respec=kind)
         self.follow.append({"agent": "ticket", "id": rid, "row": r, "model": model, "over": over,
                             "extra": {"findings": ln["report"]}, "on_result": self.on_ticket})
 

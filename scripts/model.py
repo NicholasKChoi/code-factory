@@ -2,7 +2,7 @@
 """Chooses the model for one agent launch (manage.md Risk and model choice). Stdlib only. Run by the
 manager as a command and imported by run-pass.py.
 
-Usage: model.py <PROJECT_DIR> <agent> <risk> [--text-delta] [--bounce correctness] [--respec mechanical|other]
+Usage: model.py <PROJECT_DIR> <agent> <risk> [--text-delta] [--bounce correctness] [--respec mechanical|gaps|other]
   PROJECT_DIR  absolute path of the project state dir; FACTORY_DIR is its grandparent.
   agent        the agent name without the `code-factory:` prefix (`simplify` for the simplify pass).
   risk         the confirmed risk; a value outside low|standard|high is read as high.
@@ -10,6 +10,9 @@ Usage: model.py <PROJECT_DIR> <agent> <risk> [--text-delta] [--bounce correctnes
   --bounce correctness  a rework after a correctness or invariant bounce (implementer and docs only).
   --respec mechanical   a ticket re-spec whose every finding is a decided owner answer, a design
                         change, a tech-lead test case, or a spec-gate gap tagged [mechanical];
+  --respec gaps         the first re-spec of a ticket (it has no `## Re-spec` section) when its findings
+                        are spec-gate gaps, none tagged [owner]: each names its fix, and spec-gate reads
+                        the result before anything is built;
   --respec other        a ticket re-spec holding anything else (ticket only). No --respec: a new ticket.
 Stdout: `model: <model> (table|frontmatter|REPO.md models)`, exit 0. Exit 2, nothing on stdout, the
 reason on stderr: a usage error (an unknown or repeated flag, a flag for an agent it does not apply
@@ -19,7 +22,8 @@ Table (source `table`):
   implementer, docs  low sonnet, standard sonnet, high opus; --bounce correctness: opus at every risk
   review             low sonnet, standard opus, high opus; --text-delta: sonnet at every risk
   tech-lead          low sonnet, standard sonnet, high opus (the risk is the batch risk)
-  ticket             new sonnet, --respec mechanical sonnet, --respec other opus, at every risk
+  ticket             new sonnet, --respec mechanical sonnet, --respec other opus, at every risk;
+                     --respec gaps: low sonnet, standard sonnet, high opus
 Every other agent (source `frontmatter`): the `model:` line of agents/<agent>.md frontmatter; sonnet
 when the file or the line is absent.
 
@@ -34,7 +38,7 @@ when it has none); text from ` #` on is dropped; one pair of surrounding quotes 
 
 Importable: choose(agent, risk, models=None, rework_text=None, delta_text=False, ticket="new",
 table=None) -> (model, source). rework_text False is a correctness bounce; ticket is new, mechanical,
-or other; table is a model another script decided (batch-risk.py for tech-lead), taking the table's
+gaps, or other; table is a model another script decided (batch-risk.py for tech-lead), taking the table's
 place. parse_models raises ValueError or IndexError on a form it does not know.
 """
 import functools
@@ -45,11 +49,11 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN_ROOT = os.path.dirname(HERE)
 TIERS = ("low", "standard", "high")
-TICKET_KINDS = ("new", "mechanical", "other")
+TICKET_KINDS = ("new", "mechanical", "gaps", "other")
 MODEL_NAME = re.compile(r"^[A-Za-z0-9._-]+$")
 AGENT_NAME = re.compile(r"^[a-z][a-z-]*$")
 USAGE = ("usage: model.py <PROJECT_DIR> <agent> <risk> [--text-delta] [--bounce correctness] "
-         "[--respec mechanical|other]")
+         "[--respec mechanical|gaps|other]")
 FLAG_AGENTS = {"--text-delta": ("review",), "--bounce": ("implementer", "docs"), "--respec": ("ticket",)}
 
 
@@ -184,7 +188,7 @@ def choose(agent, risk, models=None, rework_text=None, delta_text=False, ticket=
     elif agent == "ticket":
         if ticket not in TICKET_KINDS:
             raise ValueError(ticket)
-        model = "opus" if ticket == "other" else "sonnet"
+        model = "opus" if ticket == "other" or (ticket == "gaps" and tier == "high") else "sonnet"
     else:
         model, source = frontmatter_model(agent), "frontmatter"
     over = (models or {}).get(agent)
@@ -220,7 +224,7 @@ def parse_args(argv):
         value = rest[i + 1] if i + 1 < len(rest) else None
         if flag == "--bounce" and value == "correctness":
             opts["rework_text"] = False
-        elif flag == "--respec" and value in ("mechanical", "other"):
+        elif flag == "--respec" and value in TICKET_KINDS[1:]:
             opts["ticket"] = value
         else:
             raise UsageError(f"bad value for {flag}: {value}\n{USAGE}")
