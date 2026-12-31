@@ -165,6 +165,46 @@ class StructureTest(VerdictCase):
         self.bad("review", "# R\n\n~~~\ncode\n" + VALID["review"]["APPROVE"], "no ## Verdict")
 
 
+class HeadlessTest(VerdictCase):
+    BLOCK = f"verdict: APPROVE\n{TIP}\n"
+    WARNING = "verdict.py: warning: block has no ## Verdict heading\n"
+
+    def test_headless_block_parses_like_a_headed_one_and_warns(self):
+        headed = self.cli("review", self.write(PREFIX + "## Verdict\n" + self.BLOCK))
+        self.assertEqual((headed.returncode, headed.stderr), (0, ""))
+        for tail in ("", "\n\n", "  \n"):
+            with self.subTest(tail=tail):
+                r = self.cli("review", self.write(PREFIX + self.BLOCK + tail))
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(r.stdout, headed.stdout)
+                self.assertEqual(r.stderr, self.WARNING)
+
+    def test_sections_end_where_the_headless_block_starts(self):
+        path = self.write(FIXES + f"\nverdict: REQUEST_CHANGES\n{TIP}\ntext-only: no\n")
+        r = self.cli("review", path)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual([f.text for f in verdict.parse(path, "review").fixes], ["- [ ] a.py:1 - fix it"])
+
+    def test_a_headless_block_that_does_not_parse_reports_the_missing_heading(self):
+        cases = [
+            ("prose in the last paragraph", "review", PREFIX + self.BLOCK + "some prose\n"),
+            ("a further paragraph", "review", PREFIX + self.BLOCK + "\nThat is all.\n"),
+            ("unclosed fence", "review", PREFIX + "```\ncode\n\n" + self.BLOCK),
+            ("verdict not first", "review", PREFIX + f"{TIP}\nverdict: APPROVE\n"),
+            ("word outside the set", "review", PREFIX + f"verdict: PASS\n{TIP}\n"),
+            ("repeated key", "review", PREFIX + self.BLOCK + f"{TIP}\n"),
+            ("cross-field rule", "review", PREFIX + "verdict: APPROVE\n"),
+            ("fixes not the last section", "review",
+             FIXES + f"\n## Notes\n\nx\n\nverdict: REQUEST_CHANGES\n{TIP}\ntext-only: no\n"),
+            ("gaps under another word", "review", GAPS + "\n" + self.BLOCK),
+            ("empty mutation cell", "implementer",
+             PREFIX + MUTATION_HEAD + f"| a.py:1 | b.py:2 | none |\n\nverdict: needs_review\n{TIP}\n"),
+        ]
+        for name, agent, body in cases:
+            with self.subTest(name):
+                self.assertEqual(self.bad(agent, body), "verdict.py: unparsed: no ## Verdict heading\n")
+
+
 class ValuesTest(VerdictCase):
     def test_repeatable_keys_keep_order_and_unknown_key_kept(self):
         body = ("## Required fixes\n\n### ENG-2\n\n- [ ] b.py:2 - fix\n\n### ENG-1\n\n- [ ] a.py:1 - fix\n\n"
