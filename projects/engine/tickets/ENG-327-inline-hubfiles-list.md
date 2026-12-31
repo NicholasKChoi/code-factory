@@ -90,7 +90,7 @@ none
 Source: reports/ENG-327-review-8.md; passed tips: none; bounced tip: c878257c4689c0da9791507668193f1b3612b4d1
 
 ### Required fixes
-- [ ] scripts/ticket-lint.py:321 - Reject a `path:` line inside an entry instead of ignoring it: add
+- [x] scripts/ticket-lint.py:321 - Reject a `path:` line inside an entry instead of ignoring it: add
   `elif text.startswith("path:"): reject(line)` just before the `[\w-]+:` other-key branch (a deeper
   `path:` in a `why:` continuation stays ignored, by the branch at line 311). Add the row
   `(entry + "    path: src/a.py\n", "path: src/a.py")` to the table in
@@ -98,7 +98,7 @@ Source: reports/ENG-327-review-8.md; passed tips: none; bounced tip: c878257c468
   It fails when the new branch is removed: the script then exits 0 and prints that ENG-9 depends on ENG-1,
   where with the branch it exits 1 with empty stdout. Record its mutation break.
   criterion: new: With `hubFiles` holding an entry that has a further `path:` line without its own dash, `ticket-deps.py` exits 1, prints nothing to stdout, leaves the ticket file unchanged, and its stderr names REPO.md, `hubFiles`, and that line. A row in the rejected-forms table covers this and fails at the base.
-- [ ] scripts/ticket-lint.py:274 - (text) Replace the whole `read_critical_paths` docstring with:
+- [x] scripts/ticket-lint.py:274 - (text) Replace the whole `read_critical_paths` docstring with:
   """[(path, [symbols])] from the REPO.md list `field`. Reads `[]`, an empty quoted string, a one-line
   list of paths, and the block form (`- path:` entries with optional one-line `symbols:`, or bare
   strings). Skips blank and comment lines, and an entry's other keys (`why:`) with their continuation
