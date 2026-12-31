@@ -382,7 +382,7 @@ agent did its work, workarounds, and cleanup belong in Factory issues or the log
 
 After each wave, and at the end of a `run`, `drive`, `babysit`, or `merge` outside a drive pass (Final summary), commit the state dir
 with a message naming what changed, and push the state branch when `pushState` is true, only after
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lock.py" recheck $PROJECT_DIR` exits 0 (else as Manager lock says for exit 5). Never put a PR number in a commit message.
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lock.py" recheck $PROJECT_DIR` exits 0 (else as Manager lock says for exit 5). Before that commit, when `pushState` is true, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py" save $PROJECT_DIR`, which keeps task commits that have no PR yet on origin; a non-zero exit is an `issue:` line. Never put a PR number in a commit message.
 A `squash` or `merge` auto-merge's commit message is the one `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge-message.py" prepare` writes (Auto-merge).
 
 If the state commit fails with `Read-only file system` and `$FACTORY_DIR/.git` is a file, the state

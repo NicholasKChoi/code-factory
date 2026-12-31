@@ -24,159 +24,53 @@ Lease: $CODE_FACTORY_GLOBAL_LEASE seconds (default 900) from each acquire or ren
 writer's clock, so another owner takes the lock only GRACE seconds after it ran out, which allows for
 clocks that far apart.
 
-Storage: the branch BRANCH holds one file per lock, <name>.json. Each change is a commit on top of the
-branch tip that was read, pushed without force, so when two managers write at once origin rejects one,
-and that one reads again (TRIES times in all). A release writes a free record: the branch is never
-deleted, which a cloud session may not do. The repo may be public, so a record holds only the random
-owner, `cloud` or `local` (CLAUDE_CODE_REMOTE is `true` in a cloud session), the mode, and the expiry;
-the commits have a fixed author and `[skip ci]`.
+Storage: recordbranch.py, on the branch BRANCH, one file per lock. A release writes a free record. The repo
+may be public, so a record holds only the random owner, `cloud` or `local` (CLAUDE_CODE_REMOTE is `true` in a
+cloud session), the mode, and the expiry.
 
 Exit 1: origin could not be read or written, or the record is unreadable: one stderr line. A caller must
-take that as not having the lock. Exit 2: usage. Each git call is ended after CODE_FACTORY_PUSH_TIMEOUT
-seconds (default 30), and one that fails over SSH is tried once over HTTPS, as push.py does.
+take that as not having the lock. Exit 2: usage.
 """
 import json
 import os
 import re
-import subprocess
 import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-import plugin  # noqa: E402
-import push  # noqa: E402
+from recordbranch import Branch, Unknown  # noqa: E402
 
 BRANCH = "code-factory-lock"
-REF = "refs/heads/" + BRANCH
 GRACE = 180
 MARGIN = 60
-TRIES = 5
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 OWNER = re.compile(r"[0-9a-f]{16,64}")
 MODE = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}")
-WHO = {"%s_%s" % (role, key): value for role in ("GIT_AUTHOR", "GIT_COMMITTER")
-       for key, value in (("NAME", "code-factory"), ("EMAIL", "code-factory@users.noreply.github.com"))}
 USAGE = """usage: global-lock.py acquire <repo-dir> <name> <owner> <mode> [--force]
        global-lock.py renew|check|release <repo-dir> <name> <owner>
        global-lock.py status <repo-dir> [<name>]"""
-
-
-class Unknown(Exception):
-    """Whether the lock is held cannot be told or changed."""
-
-
-def last_line(text):
-    return next((line.strip() for line in reversed(text.splitlines()) if line.strip()), "no message")
 
 
 def when(epoch):
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(epoch))
 
 
-class Branch:
-    """The lock branch on origin, read and written through a checkout's object store."""
-
-    def __init__(self, repo):
-        self.repo = repo
-        self.limit = os.environ.get("CODE_FACTORY_PUSH_TIMEOUT") or "30"
-
-    def git(self, *args, text=None):
-        done = subprocess.run(["git", "-C", self.repo, *args], input=text, capture_output=True, text=True,
-                              env={**os.environ, **WHO})
-        if done.returncode:
-            raise Unknown("git %s: %s" % (args[0], last_line(done.stderr)))
-        return done.stdout.strip()
-
-    def remote(self, *args):
-        """A git call that reads origin."""
-        url = push.origin_url(self.repo)
-        https = push.https_form(url)
-        forms = [[]] + ([["-c", "url.%s.insteadOf=%s" % (https, url), "-c", "credential.helper=!gh auth git-credential"]]
-                        if https else [])
-        why = ""
-        for form in forms:
-            done = subprocess.run(["timeout", "--kill-after=5", self.limit, "git", "-C", self.repo, *form, *args],
-                                  capture_output=True, text=True, stdin=subprocess.DEVNULL)
-            if done.returncode == 0:
-                return done.stdout
-            why = why or ("no answer in %s seconds" % self.limit if done.returncode in (124, 137, -9)
-                          else last_line(done.stderr))
-        raise Unknown("cannot read origin: " + why)
-
-    def tip(self):
-        """The branch's commit on origin, its objects fetched; "" when there is no branch."""
-        out = self.remote("ls-remote", "origin", REF).split()
-        if not out:
-            return ""
-        have = subprocess.run(["git", "-C", self.repo, "cat-file", "-e", out[0] + "^{commit}"], capture_output=True)
-        if have.returncode:
-            # Into no local ref: two managers in one checkout would fail on each other's update of it.
-            self.remote("fetch", "-q", "--no-tags", "--no-write-fetch-head", "--refmap=", "origin", REF)
-        return out[0]
-
-    def records(self, tip):
-        """{name: record} at commit `tip`."""
-        out = {}
-        for line in self.git("ls-tree", tip).splitlines() if tip else []:
-            meta, path = line.split("\t", 1)
-            if path.endswith(".json"):
-                try:
-                    record = json.loads(self.git("cat-file", "blob", meta.split()[2]))
-                    record["expires"], record["owner"] = int(record["expires"]), str(record["owner"])
-                except (ValueError, KeyError, TypeError):
-                    raise Unknown("the record %s on %s is unreadable" % (path, BRANCH))
-                out[path[:-len(".json")]] = record
-        return out
-
-    def write(self, tip, name, record):
-        """Pushes one changed record on top of `tip`; origin's answer when it refuses, else None."""
-        blob = self.git("hash-object", "-w", "--stdin", text=json.dumps(record, sort_keys=True) + "\n")
-        path = name + ".json"
-        kept = [line for line in (self.git("ls-tree", tip).splitlines() if tip else [])
-                if line.split("\t", 1)[1] != path]
-        tree = self.git("mktree", text="\n".join(kept + ["100644 blob %s\t%s" % (blob, path)]) + "\n")
-        commit = self.git("commit-tree", tree, *(["-p", tip] if tip else []), "-m",
-                          "%s: %s [skip ci]" % (name, "held" if record["owner"] else "free"))
-        done = subprocess.run(plugin.script_cmd("push", self.repo, "-q", "--no-verify", "%s:%s" % (commit, REF)),
-                              capture_output=True, text=True, stdin=subprocess.DEVNULL)
-        if done.returncode == 0:
-            return None
-        if done.returncode != 1:
-            raise Unknown("cannot push to origin: " + last_line(done.stderr))
-        refused = [line for line in done.stderr.splitlines() if "rejected" in line]
-        return refused[-1].strip() if refused else last_line(done.stderr)
+def parse(record):
+    return {**record, "expires": int(record["expires"]), "owner": str(record["owner"])}
 
 
 class Lock:
     def __init__(self, repo, name, owner):
-        self.branch, self.name, self.owner = Branch(repo), name, owner
+        self.branch, self.name, self.owner = Branch(repo, BRANCH, parse), name, owner
         self.lease = int(os.environ.get("CODE_FACTORY_GLOBAL_LEASE") or 900)
-
-    def read(self):
-        """(tip, this lock's record or None)."""
-        tip = self.branch.tip()
-        return tip, self.branch.records(tip).get(self.name)
 
     def mine(self, record):
         return record is not None and record["owner"] == self.owner
 
     def change(self, decide):
-        """Pushes the record decide(current record) returns; None: nothing to push. Reads again when
-        origin refuses it. Returns the record pushed."""
-        refused = ""
-        for left in reversed(range(TRIES)):
-            tip, record = self.read()
-            new = decide(record)
-            if new is None:
-                return None
-            refused = self.branch.write(tip, self.name, new)
-            if refused is None:
-                return new
-            if left:
-                time.sleep(0.5)
-        raise Unknown("origin refused the update %d times: %s" % (TRIES, refused))
+        return self.branch.change(self.name, decide, lambda record: "held" if record["owner"] else "free")
 
     def held(self, mode):
         return {"owner": self.owner, "label": "cloud" if os.environ.get("CLAUDE_CODE_REMOTE") == "true" else "local",
@@ -216,7 +110,7 @@ class Lock:
         return 0
 
     def check(self):
-        record = self.read()[1]
+        record = self.branch.records(self.branch.tip()).get(self.name)
         if not self.mine(record) or record["expires"] - time.time() < MARGIN:
             return self.lost(record)
         print("HELD until " + when(record["expires"]))
@@ -240,7 +134,7 @@ def describe(record):
 
 
 def status(repo, name):
-    branch = Branch(repo)
+    branch = Branch(repo, BRANCH, parse)
     for key, record in sorted(branch.records(branch.tip()).items()):
         if live(record) and name in ("", key):
             print(json.dumps({"name": key, **record}))

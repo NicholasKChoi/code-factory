@@ -1231,6 +1231,26 @@ class LockTest(RunPassCase):
         remote = self.s.git("ls-remote", self.s.origin, "refs/heads/code-factory-state")
         self.assertEqual(remote.split()[:1], [self.s.git("rev-parse", "HEAD", cwd=self.s.factory)])
 
+    def unpushed_work(self):
+        self.repo_md(push="true")
+        sha = self.built_row("ENG-8", status="reviewed", dependsOn="ENG-7")
+        self.commit_state()
+        return os.path.join(self.s.factory, "worktrees", "eng-8-add-widget"), sha
+
+    def test_unpushed_work_is_saved_before_the_state_is_pushed(self):
+        _, sha = self.unpushed_work()
+        self.run_driver()
+        record = json.loads(self.s.git("show", "code-factory-work:test.json", cwd=self.s.origin))
+        self.assertEqual(record, {"branches": {"eng-8-add-widget": sha}})
+
+    def test_work_that_cannot_be_saved_is_an_issue_and_the_state_is_still_pushed(self):
+        path, _ = self.unpushed_work()
+        self.s.git("remote", "set-url", "origin", os.path.join(self.s.root, "missing.git"), cwd=path)
+        self.run_driver()
+        log = self.read(os.path.join(self.s.project, "reports", self.run_logs()[0]))
+        self.assertIn("issue: work not saved to origin: checkout.py: not saved: eng-8-add-widget: cannot read origin", log)
+        self.assertNotEqual(self.s.git("ls-remote", self.s.origin, "refs/heads/code-factory-state"), "")
+
     def test_no_push(self):
         self.run_driver()
         self.assertEqual(self.s.git("ls-remote", self.s.origin, "refs/heads/code-factory-state"), "")

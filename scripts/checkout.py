@@ -4,7 +4,8 @@ standalone clone of the code repo under $FACTORY_DIR/<worktreeRoot>/, so nothing
 repo's .git (no worktrees, refs, or config).
 Usage: checkout.py task   <PROJECT_DIR> <branch> [<base>]
          Task checkout at <root>/<branch>. Source order: the checkout already there, the code repo's
-         refs/heads/<branch>, origin/<branch>, a new branch from <base> (no upstream). <base> that
+         refs/heads/<branch>, the commit another machine saved (`save`, below), origin/<branch>, a new
+         branch from <base> (no upstream). <base> that
          begins origin/ is read as origin/<x>; any other <base> is a task branch, fetched (forced)
          into refs/heads/<base> on every call from a task checkout at <root>/<base>, else from
          origin/<base>. A reused checkout is checked out on <branch>, then reconciled with
@@ -16,6 +17,9 @@ Usage: checkout.py task   <PROJECT_DIR> <branch> [<base>]
          origin/<branch> before this call's fetch (the previous origin tip), the branch descends
          from it, and every local-only commit is above it. A rebase that fails is aborted, leaving
          the branch, HEAD, and tree as they were, exit 4.
+         Then a branch whose tip is in the saved history, but is not the newest saved commit or above
+         it, moves to that commit: another machine went on from here. A tip with commits that were
+         never saved stays. A saved commit that lacks a commit of origin/<branch> is never used.
          A guard stop with the previous origin tip equal to the fetched one also says this call's
          fetch moved nothing.
        checkout.py scratch <PROJECT_DIR> <name> <ref> [<task branch> ...]
@@ -27,7 +31,16 @@ Usage: checkout.py task   <PROJECT_DIR> <branch> [<base>]
          dir holding no checkout; anything else there is refused.
        checkout.py fetch  <PROJECT_DIR> <checkout dir> <task branch> ...
          Forced update of refs/heads/<task branch> in the checkout for each branch, in order, from
-         the task checkout at <root>/<task branch>, else origin/<task branch>. HEAD and tree stay.
+         the task checkout at <root>/<task branch>, else its saved commit, else origin/<task branch>.
+         HEAD and tree stay.
+       checkout.py save   <PROJECT_DIR>
+         For another machine to go on from: keeps on origin the commits of this project's task branches
+         that no branch there has yet (work with no PR). They go on the one branch code-factory-work
+         (recordbranch.py), whose <slug>.json names each branch's newest commit, so no task branch and
+         no PR changes. Takes the live rows of this project's TASK-GRAPH.md that have a task checkout,
+         except debug/ branches, which are deleted on purpose; uncommitted files are not saved. Does nothing (`off`) unless REPO.md pushState is true, and
+         does not contact origin when every commit is there already. Exit 1 when origin cannot be read
+         or written, or this machine lost the manager lock (REPO.md globalLock).
        checkout.py remove <PROJECT_DIR> <name or branch>
          Deletes <root>/<name or branch> when it is a task or scratch checkout (no dirty or
          unpushed guard) or a plain dir holding no checkout, then removes parents left empty.
@@ -63,7 +76,8 @@ GIT_TERMINAL_PROMPT=0. When that attempt times out (124, or 137 after the hard k
 configured URL is not changed. Any other status, and any URL with no HTTPS form, is not retried.
 When no attempt succeeds, checkout.py warns and uses the code repo's last-fetched origin refs.
 Stdout, one line per action: task prints `created|reused|updated <path> <sha>`; scratch prints
-`created <path> <sha>`; fetch prints `fetched <branch> <sha>` per branch; remove prints
+`created <path> <sha>`; fetch prints `fetched <branch> <sha>` per branch; save prints
+`saved <branch> <sha>` per branch it wrote, else `current` or `off`; remove prints
 `removed <path>` or `absent <path>`; clean prints `removed <path>` or `kept <path> (<reason>)`,
 reason one of `live row`, `debug branch`, `no graph row`, `legacy worktree`, `no checkout tag`,
 `remove failed`, and at most one `cleanup: <text>` line for stale admin dirs (not a kept
@@ -105,6 +119,7 @@ Exit codes:
 import ctypes
 import errno
 import glob
+import json
 import os
 import random
 import re
@@ -120,7 +135,7 @@ import plugin  # noqa: E402
 SELF = os.path.realpath(__file__)
 PREFIX = "checkout.py: "
 USAGE = ("usage: checkout.py task <PROJECT_DIR> <branch> [<base>] | scratch <PROJECT_DIR> <name> <ref> "
-         "[<task branch> ...] | fetch <PROJECT_DIR> <checkout dir> <task branch> ... | remove "
+         "[<task branch> ...] | fetch <PROJECT_DIR> <checkout dir> <task branch> ... | save <PROJECT_DIR> | remove "
          "<PROJECT_DIR> <name or branch> | clean <PROJECT_DIR> | convert <FACTORY_DIR>")
 SCP_URL = re.compile(r"git@([^:/]+):([^/][^:]*)", re.DOTALL)
 SSH_URL = re.compile(r"ssh://git@([^:/]+)(?::[0-9]+)?/(.+)", re.DOTALL)
@@ -132,6 +147,8 @@ REPLAY_CONFIG = ("-c", "rerere.enabled=false", "-c", "rebase.autoStash=false", "
                  "-c", "rebase.autoSquash=false", "-c", "commit.gpgSign=false", "-c", "core.hooksPath=/dev/null",
                  "-c", "core.editor=true")
 ORIGIN_REFSPEC = "+refs/heads/*:refs/remotes/origin/*"
+WORK_BRANCH = "code-factory-work"
+WORK_REF = f"refs/remotes/origin/{WORK_BRANCH}"
 RENAME_NOREPLACE = 1
 AT_FDCWD = -100
 
@@ -302,11 +319,11 @@ def load_context(project_dir):
     load_origin()
 
 
-def worktree_root(repo_md):
+def repo_md_value(repo_md, key):
     with open(repo_md, encoding="utf-8", errors="surrogateescape") as f:
         lines = f.read().split("\n")
     for line in lines:
-        m = re.match(r"worktreeRoot:\s*([^#]*)", line)
+        m = re.match(key + r":\s*([^#]*)", line)
         if m:
             return m.group(1).replace('"', "").replace("'", "").rstrip()
     return ""
@@ -317,7 +334,7 @@ def load_factory(path):
     repo_md = os.path.join(C.factory, "REPO.md")
     if not os.path.isfile(repo_md):
         die(2, f"no REPO.md in {C.factory}")
-    wr = worktree_root(repo_md) or "worktrees"
+    wr = repo_md_value(repo_md, "worktreeRoot") or "worktrees"
     if wr.startswith("/") or "/../" in f"/{wr}/" or "/./" in f"/{wr}/":
         die(2, f"bad worktreeRoot {wr}")
     C.root = f"{C.factory}/{wr}"
@@ -601,12 +618,33 @@ def set_clone_config(ck):
             git_do("-C", ck, "config", key, value)
 
 
+def saved_ref(ck, b):
+    """A ref in the checkout at the commit `save` kept for a branch, or None. None too when that commit
+    lacks a commit of origin/<branch>: the branch was pushed or rebased since."""
+    text = quiet("-C", ck, "show", f"{WORK_REF}:{C.slug}.json")
+    try:
+        sha = json.loads(text or "{}")["branches"][b]
+    except (ValueError, KeyError, TypeError):
+        return None
+    if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{40,64}", sha) or sha_of(ck, sha) is None:
+        return None
+    origin = sha_of(ck, f"refs/remotes/origin/{b}")
+    if origin is not None and not is_ancestor(ck, origin, sha):
+        return None
+    ref = f"refs/code-factory/saved/{b}"
+    git_do("-C", ck, "update-ref", ref, sha)
+    return ref
+
+
 def branch_source(ck, b):
-    """(repo, ref) to fetch a task branch from: the task checkout at <root>/<branch>, else
-    origin/<branch> in the target; None when the branch resolves nowhere."""
+    """(repo, ref) to fetch a task branch from: the task checkout at <root>/<branch>, else its saved
+    commit, else origin/<branch> in the target; None when the branch resolves nowhere."""
     p = f"{C.root}/{b}"
     if blocked_ancestor(b) is None and kind_of(p) == "task" and sha_of(p, f"refs/heads/{b}") is not None:
         return p, f"refs/heads/{b}"
+    saved = saved_ref(ck, b)
+    if saved is not None:
+        return os.path.realpath(ck), saved
     if sha_of(ck, f"refs/remotes/origin/{b}") is not None:
         return os.path.realpath(ck), f"refs/remotes/origin/{b}"
     return None
@@ -779,6 +817,20 @@ def reconcile(ck, b, prev):
                f"aborted, {b} left at {local_sha}")
 
 
+def take_saved(ck, b):
+    """Moves the checked-out branch to the commit another machine saved, when nothing here is lost by it."""
+    saved = saved_ref(ck, b)
+    if saved is None:
+        return
+    local_sha = sha_must(ck, f"refs/heads/{b}")
+    if is_ancestor(ck, saved, local_sha) or not is_ancestor(ck, local_sha, WORK_REF):
+        return
+    if is_dirty(ck):
+        die(4, f"uncommitted changes in {ck}; {b} needs a move to the commit another machine saved")
+    guard_untracked(ck, local_sha, saved)
+    git_do("-C", ck, "reset", "-q", "--hard", saved)
+
+
 def resolve_base(ck, base):
     """The base's sha in a checkout whose origin refs are fresh; exit 3 when it resolves nowhere."""
     if base.startswith("origin/"):
@@ -850,6 +902,8 @@ def cmd_task(args):
     clone_into_tmp()
     if sha_of(C.code, f"refs/heads/{branch}") is not None:
         src = "code"
+    elif saved_ref(C.tmp, branch) is not None:
+        src = "saved"
     elif sha_of(C.tmp, f"refs/remotes/origin/{branch}") is not None:
         src = "origin"
     elif base:
@@ -860,6 +914,8 @@ def cmd_task(args):
     fetch_base(C.tmp, base)
     if src == "code":
         git_do("-C", C.tmp, "fetch", "-q", C.code, f"+refs/heads/{branch}:refs/heads/{branch}")
+    elif src == "saved":
+        git_do("-C", C.tmp, "update-ref", f"refs/heads/{branch}", f"refs/code-factory/saved/{branch}")
     elif src == "origin":
         git_do("-C", C.tmp, "update-ref", f"refs/heads/{branch}", f"refs/remotes/origin/{branch}")
     else:
@@ -881,6 +937,7 @@ def reconcile_existing(path, branch, base, prev):
     else:
         fetch_base(path, base)
         reconcile(path, branch, prev)
+    take_saved(path, branch)
     after = sha_must(path, f"refs/heads/{branch}")
     if before != after:
         out(f"updated {path} {after}")
@@ -915,6 +972,58 @@ def cmd_fetch(args):
         if src is None:
             die(3, f"no branch {b}")
         out(f"fetched {b} {fetch_branch(target, b, src)}")
+
+
+def unsaved_branches(live):
+    """(branch, checkout, tip) of this project's live branches whose tip no branch on origin holds."""
+    found = []
+    for b in sorted(live):
+        ck = f"{C.root}/{b}"
+        if b.startswith("debug/") or not valid_branch(b) or blocked_ancestor(b) is not None or kind_of(ck) != "task":
+            continue
+        tip = sha_of(ck, f"refs/heads/{b}")
+        if tip is None:
+            continue
+        holders = git_p_do("-C", ck, "for-each-ref", "--format=%(refname)", "--contains", tip,
+                           "refs/remotes/origin/")
+        if not [ref for ref in holders.split() if ref != WORK_REF]:
+            found.append((b, ck, tip))
+    return found
+
+
+def cmd_save(args):
+    if len(args) != 1:
+        usage()
+    load_context(args[0])
+    if repo_md_value(f"{C.factory}/REPO.md", "pushState") != "true":
+        out("off")
+        return
+    live = read_rows(C.slug)[0]
+    unsaved = unsaved_branches(live)
+    if not unsaved:
+        out("current")
+        return
+    why = plugin.lock_lost(args[0])
+    if why:
+        die(1, f"not saved: {why}")
+    import recordbranch  # here, so a copy of this script without it still does the rest
+    wrote = False
+    for b, ck, tip in unsaved:
+        def decide(record, b=b, tip=tip):
+            old = record["branches"] if record else {}
+            if old.get(b) == tip:
+                return None
+            return {"branches": {**{k: v for k, v in old.items() if k in live}, b: tip}}
+        try:
+            branch = recordbranch.Branch(ck, WORK_BRANCH, lambda r: {"branches": dict(r["branches"])})
+            new = branch.change(C.slug, decide, lambda record, b=b: f"save {b}", tip)
+        except recordbranch.Unknown as e:
+            die(1, f"not saved: {b}: {e}")
+        if new is not None:
+            wrote = True
+            out(f"saved {b} {tip}")
+    if not wrote:
+        out("current")
 
 
 def cmd_remove(args):
@@ -1014,11 +1123,11 @@ def cmd_scratch(args):
     out(f"created {path} {sha}")
 
 
-def read_rows():
-    """(live, retired) branches of every project's graph rows; exit 1 when any graph or archive cannot
+def read_rows(slug=None):
+    """(live, retired) branches of the graph rows of one project, or of every project; exit 1 when any graph or archive cannot
     be read, so a missed live row never lets a checkout be removed."""
     live, retired = set(), set()
-    projects = glob.escape(C.factory) + "/projects/*/"
+    projects = glob.escape(C.factory) + f"/projects/{glob.escape(slug) if slug else '*'}/"
     files = sorted(glob.glob(projects + "TASK-GRAPH.md")) + sorted(glob.glob(projects + "ARCHIVE.md"))
     for f in files:
         rc, rows, _ = script("graph", f, "list", "branch", "status")
@@ -1264,7 +1373,7 @@ def cmd_convert(args):
         convert_one(p, rerun)
 
 
-COMMANDS = {"task": cmd_task, "scratch": cmd_scratch, "fetch": cmd_fetch, "remove": cmd_remove,
+COMMANDS = {"task": cmd_task, "scratch": cmd_scratch, "fetch": cmd_fetch, "save": cmd_save, "remove": cmd_remove,
             "clean": cmd_clean, "convert": cmd_convert}
 
 

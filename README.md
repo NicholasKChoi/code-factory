@@ -48,7 +48,9 @@ need to review the batch before its draft PRs open.
 
 All factory state (the backlog, tickets, task graph, questions, and run logs) lives on an orphan
 `code-factory-state` branch of your repo, cloned on its own at `.claude/code-factory`. State commits
-never touch code branches or PR diffs, and the state travels with the repo. The [detailed
+never touch code branches or PR diffs, and the state travels with the repo. When `pushState` is on,
+commits that have no PR yet are kept on a `code-factory-work` branch, so another machine can go on
+from them; never merge or delete it while tasks are open. The [detailed
 flow](docs/guide.md#flow) shows every step and who runs it: headless, on Discord, or at a terminal.
 
 ## Install

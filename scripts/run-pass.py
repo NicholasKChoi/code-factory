@@ -108,6 +108,8 @@ the events buffered before the change and `HH:MM <line>` events, last `ended HH:
 <ok|handoff|error>`. Handoff reports/driver-handoff.md, written once at the end: `h<k> <id> <kind>
 <agent|-> <report|-> <word|-> <why>`, kind return|error|state|ci|auto-merge. End: commit the changed
 paths `code-factory: driver pass: <headline>`, push when pushState is true (a failure is an `issue:`).
+Before that commit, with pushState true, `checkout.py save` keeps unpushed task commits on origin, so
+pushed state never names a commit only this machine has (a failure is an `issue:`).
 Headline: `<id> <status>[ (<gate>)]` per moved row (`<id> in_review #<n>` for an opened PR), `; `-joined,
 or `drained`. An exception after the
 first change logs `issue: driver error at <step>: <text>`, hands off rows in flight, commits, exit 1;
@@ -1144,6 +1146,10 @@ class Pass:
         return out
 
     def commit(self, ended):
+        if self.dirty and self.cfg.get("pushState"):
+            p = self.script("checkout", "save", self.project, check=False)
+            if p.returncode != 0:
+                self.log(f"issue: work not saved to origin: {(p.stderr.strip() or 'no message').splitlines()[-1]}")
         self.log(f"ended {self.now()} {ended}")
         if not self.dirty:
             return
