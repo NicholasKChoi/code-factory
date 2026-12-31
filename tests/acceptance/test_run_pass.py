@@ -5,6 +5,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -17,7 +18,7 @@ from fixture import PLUGIN_ROOT, ScratchCase
 
 SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "run-pass.py")
 GRAPH_EXEC = "os.execv(sys.executable, [sys.executable, 'REAL', *sys.argv[1:]])\n"
-HANDOFF_LINE = re.compile(r"^h\d+ \S+ (return|error|state|ci|auto-merge) \S+ \S+ \S+ \S.*$")
+HANDOFF_LINE = re.compile(r"^h\d+ \S+ (return|error|state|ci|auto-merge|merged) \S+ \S+ \S+ \S.*$")
 
 STUB = r'''#!/usr/bin/env python3
 import json, os, re, subprocess, sys, time
@@ -456,7 +457,8 @@ class WaitingTest(RunPassCase):
 
     def test_backlog_and_moved_base_are_both_named(self):
         self.write(os.path.join(self.s.factory, "BACKLOG.md"), "- an idea\n")
-        self.move_base()
+        self.checkpoint({"openPRs": {"12": {"headSha": "abc"}}, "lastBaseSha": "0" * 40})
+        self.s.stub_gh(stdout=json.dumps(ghstub.rest_pr()))
         before = json.loads(self.read(os.path.join(self.s.project, "checkpoint.json")))
         p = self.run_driver()
         self.assertEqual(p.returncode, 10, self.out + self.err)
@@ -518,6 +520,148 @@ class WaitingTest(RunPassCase):
         self.run_driver()
         self.assertEqual(self.field("reason"), "row ENG-8 blocked")
         self.assertEqual(self.calls(), [])
+
+
+class MergesTest(RunPassCase):
+    """ENG-6 is in review as PR #12, which the owner merged."""
+
+    def setUp(self):
+        super().setUp()
+        self.old = self.s.git("rev-parse", "origin/main")
+        self.prs = {}
+        self.pr(12, state="MERGED")
+        self.row("ENG-6", status="in_review", pr="12")
+        self.checkpoint({"openPRs": {"12": {"headSha": "f" * 40}}})
+        self.move_base()
+
+    def pr(self, n, base="main", **kw):
+        self.prs[n] = dict(ghstub.rest_pr(number=n, **kw), base={"ref": base}, head={"ref": f"b{n}", "sha": "f" * 40})
+        self.serve()
+
+    def serve(self, listing=True):
+        arms = "".join(f"  */pulls/{n}) echo {shlex.quote(json.dumps(p))} ;;\n" for n, p in self.prs.items())
+        arms += f"  *'pulls?'*) echo {shlex.quote(json.dumps(list(self.prs.values())))} ;;\n" if listing else ""
+        stub = os.path.join(self.s.root, "bin", "gh")
+        self.write(stub, f'#!/usr/bin/env bash\ncase "$*" in\n{arms}  *) exit 1 ;;\nesac\n')
+        os.chmod(stub, 0o755)
+
+    def leave(self, *lines):
+        self.write(os.path.join(self.s.project, "reports", "driver-handoff.md"), "\n".join(lines) + "\n")
+
+    def saved(self):
+        return json.loads(self.read(os.path.join(self.s.project, "checkpoint.json")))
+
+    def log(self):
+        return self.read(os.path.join(self.s.project, "reports", self.run_logs()[-1]))
+
+    def assert_left_to_the_manager(self, *also):
+        self.assertEqual(self.run_driver().returncode, 10, self.out + self.err)
+        for text in ("PR #12 not an open draft", BASE_MOVED, *also):
+            self.assertIn(text, self.field("reason"))
+        self.assertEqual(self.get("ENG-6")["status"], "in_review")
+        self.assertEqual(self.saved()["lastBaseSha"], self.old)
+        self.assertIn("12", self.saved()["openPRs"])
+
+    def test_a_merge_is_recorded_and_needs_no_manager(self):
+        self.leave("h4 ENG-6 auto-merge - - - #12")
+        p = self.run_driver()
+        self.assertEqual(p.returncode, 0, self.out + self.err)
+        self.assertEqual(self.field("headline"), "ENG-6 integrated")
+        self.assertEqual(self.field("changed"), "yes")
+        self.assertEqual(self.saved()["openPRs"], {})
+        self.assertEqual(self.saved()["lastBaseSha"], self.s.git("rev-parse", "origin/main"))
+        self.assertNotIn("ENG-6", self.read(os.path.join(self.s.project, "TASK-GRAPH.md")))
+        self.assertIn("ENG-6", self.read(os.path.join(self.s.project, "ARCHIVE.md")))
+        self.assertEqual(self.handoff(), ["h1 ENG-6 merged - - - #12"], "the auto-merge line is dropped")
+        self.assertIn(" reconcile: integrated ENG-6 #12 ", self.log())
+        self.assertTrue(self.state_clean())
+        logs = self.run_logs()
+        p = self.run_driver()
+        self.assertEqual((p.returncode, self.field("changed")), (0, "no"), self.out + self.err)
+        self.assertEqual(self.run_logs(), logs, "a merged line alone does not block or repeat")
+
+    def test_a_task_that_waited_on_the_merge_runs_in_the_same_pass(self):
+        self.row("ENG-8", status="spec_ready", dependsOn="ENG-6")
+        self.reply("implementer", BLOCKED)
+        self.run_driver()
+        self.assertEqual(len(self.calls("implementer", "ENG-8")), 1)
+        self.assertEqual(self.get("ENG-6")["status"], "integrated", "a live row still needs it")
+        self.assertEqual(self.field("reason"), "handoff: 1 items")
+        self.assertEqual([line.split()[2] for line in self.handoff()], ["merged", "return"])
+
+    def test_a_merge_that_is_not_routine_is_left_to_the_manager(self):
+        path = os.path.join(self.s.project, self.get("ENG-6")["ticket"])
+        text = self.read(path)
+        self.write(path, text.replace("- **On merge**: none", "- **On merge**: REPO.md commands.unit: npm test"))
+        with self.subTest("On merge names an edit"):
+            self.assert_left_to_the_manager()
+        self.write(path, text)
+        self.pr(12, state="MERGED", base="b11")
+        with self.subTest("merged into another branch"):
+            self.assert_left_to_the_manager()
+        self.pr(12, state="MERGED")
+        self.pr(13)
+        self.row("ENG-8", status="in_review", pr="13", dependsOn="ENG-6")
+        with self.subTest("a PR is stacked on it"):
+            self.assert_left_to_the_manager()
+
+    def test_a_merged_pr_with_no_row_leaves_every_merge(self):
+        self.pr(14, state="MERGED")
+        self.checkpoint({"openPRs": {"12": {}, "14": {}}, "lastBaseSha": self.old})
+        self.assert_left_to_the_manager("PR #14 not an open draft")
+
+    def test_a_live_row_whose_pr_is_not_in_open_prs(self):
+        self.checkpoint({"lastBaseSha": self.old})
+        self.assertEqual(self.run_driver().returncode, 10, self.out + self.err)
+        self.assertEqual(self.field("reason"), BASE_MOVED)
+        self.assertEqual(self.get("ENG-6")["status"], "in_review")
+
+    def test_another_open_pr_keeps_the_old_base(self):
+        self.pr(13)
+        self.row("ENG-8", status="in_review", pr="13")
+        self.checkpoint({"openPRs": {"12": {}, "13": {}}, "lastBaseSha": self.old})
+        self.leave("h2 ENG-6 auto-merge - - - #12", "h5 ENG-8 auto-merge - - - #13")
+        self.assertEqual(self.run_driver().returncode, 10, self.out + self.err)
+        self.assertEqual(self.field("reason"), f"handoff: 1 items; {BASE_MOVED}")
+        self.assertEqual(self.field("headline"), "ENG-6 integrated")
+        self.assertEqual(self.saved()["lastBaseSha"], self.old)
+        self.assertEqual(list(self.saved()["openPRs"]), ["13"])
+        self.assertEqual(self.handoff(), ["h5 ENG-8 auto-merge - - - #13", "h6 ENG-6 merged - - - #12"])
+        self.assertTrue(self.state_clean())
+
+    def test_a_merge_with_the_base_already_recorded(self):
+        self.checkpoint({"openPRs": {"12": {}}})
+        self.assertEqual(self.run_driver().returncode, 0, self.out + self.err)
+        self.assertEqual(self.saved()["openPRs"], {})
+
+    def test_moved_base_with_no_open_pr(self):
+        self.s.run("scripts/graph.py", os.path.join(self.s.project, "TASK-GRAPH.md"), "set", "ENG-6",
+                   "status=superseded", check=True)
+        self.pr(12, state="CLOSED")
+        self.checkpoint({"lastBaseSha": self.old})
+        self.assertEqual(self.run_driver().returncode, 0, self.out + self.err)
+        self.assertEqual(self.saved()["lastBaseSha"], self.s.git("rev-parse", "origin/main"))
+        self.assertEqual(self.handoff(), [])
+
+    def test_failed_reconcile_is_an_issue_and_waits(self):
+        self.serve(listing=False)
+        self.assert_left_to_the_manager()
+        self.assertIn("issue: reconcile.py exit 1: ", self.log())
+
+    def test_dry_run_records_nothing(self):
+        self.leave("h4 ENG-6 auto-merge - - - #12")
+        self.run_driver("--dry-run")
+        self.assertIn("plan: record merge #12 ENG-6\n", self.out)
+        self.assertEqual(self.get("ENG-6")["status"], "in_review")
+        self.assertTrue(self.state_clean())
+
+    def test_other_handoff_lines_still_refuse(self):
+        for line in ("h1 ENG-6 ci babysitter - 1 #12", "h1 ENG-6 merged - - - 12"):
+            with self.subTest(line):
+                self.leave("h7 ENG-6 merged - - - #12", line)
+                self.assertEqual(self.run_driver().returncode, 10, self.out + self.err)
+                self.assertEqual(self.field("reason"), "handoff file exists")
+                self.assertEqual(self.get("ENG-6")["status"], "in_review")
 
 
 class EmptyTest(RunPassCase):

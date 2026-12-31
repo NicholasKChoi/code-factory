@@ -21,7 +21,8 @@ H10 = "h10 ENG-8 state - - - usage-limit"
 BATCH = "h4 batch-ENG-4-ENG-5 return tech-lead reports/batch-ENG-4-ENG-5-tech-lead-1.md OPENED pr: lines miss ENG-5"
 CI = "h5 ENG-6 ci babysitter - 1 #12"
 AUTO_MERGE = "h6 ENG-7 auto-merge - - - #13"
-DRIVER_LINES = [RETURN, ERROR, STATE, BATCH, CI, AUTO_MERGE]
+MERGED = "h7 ENG-9 merged - - - #14"
+DRIVER_LINES = [RETURN, ERROR, STATE, BATCH, CI, AUTO_MERGE, MERGED]
 
 
 class HandoffCase(ScratchCase):
@@ -87,6 +88,7 @@ class ListTest(HandoffCase):
             ("ci whose agent is not babysitter", "h9 ENG-9 ci review - 1 #12"),
             ("ci whose why is not #<n>", "h9 ENG-9 ci babysitter - 1 12"),
             ("auto-merge whose why is not #<n>", "h9 ENG-9 auto-merge - - - 13"),
+            ("merged whose why is not #<n>", "h9 ENG-9 merged - - - 13"),
         ]
         for name, bad in cases:
             with self.subTest(name):
@@ -245,6 +247,15 @@ class NextTest(HandoffCase):
             "action: return h4 batch-ENG-4-ENG-5 tech-lead reports/batch-ENG-4-ENG-5-tech-lead-1.md",
         ])
         self.assertEqual(self.remaining(), [RETURN, BATCH])
+
+    def test_merged_line_is_routed_without_a_row_or_gh(self):
+        self.write(MERGED)
+        self.state({})
+        self.gh(code=1)
+        done = self.next()
+        self.assertEqual((done.returncode, done.stdout), (0, "action: merged h7 ENG-9 14\n"), done.stderr)
+        self.assertEqual(self.remaining(), [MERGED])
+        self.assertEqual(self.gh_calls(), [])
 
     def test_error_line_goes_to_needs_you_and_is_retired(self):
         self.write(ERROR)

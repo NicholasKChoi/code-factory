@@ -6,7 +6,7 @@ Part of the manager prompt, `${CLAUDE_PLUGIN_ROOT}/commands/manage.md`, which th
 
 The pass driver (`${CLAUDE_PLUGIN_ROOT}/scripts/run-pass.py`, Fresh-session loop) writes
 `$PROJECT_DIR/reports/driver-handoff.md` for each item it met off its fast path after it began changing state, and exits 10 at its
-prescan while that file exists, so every later driver pass falls back to a session until the lines
+prescan while that file holds a line other than `auto-merge` and `merged`, so every later driver pass falls back to a session until the lines
 are routed. Route it in `run`, and in every `drive` pass before its `next` step 2 pick, under the lock,
 right after the mode opens its run log (Run log) and before any other mode work. No other mode
 routes it; `status` lists it. First, on its own:
@@ -34,6 +34,9 @@ script calls, Denied call): an `issue:` with the script's message, under Needs y
   since the head may have moved.
 - `auto-merge <key> <id> <n>`: Auto-merge for PR `#<n>`, caller `batch` (with `requireChecks` true,
   first the `checks-evidence.py` call `open-pr.py` would print, Open-PR pass).
+- `merged <key> <id> <n>` (the driver ran `reconcile.py`, so the row is already `integrated` or archived):
+  do what Mode `run` step 0 has you do for an `integrated` line whose base is `baseBranch`, and your part
+  of its Retire step.
 
 Retire each routed line with, on its own:
 
@@ -49,7 +52,7 @@ loses no line:
 - `relaunch`: after the relaunched implementer's return is routed (the row has left `in_progress`).
 - `babysit`: after babysit ends with any result (an ESCALATE with a scoped defect: before its
   implementer launch starts). `auto-merge`: once the merge outcome is recorded (a merge reconciled, a
-  decline logged, or the PR under Needs you as not qualifying).
+  decline logged, or the PR under Needs you as not qualifying). `merged`: once its edits are made.
 
 A repeat after a stop meets `next` again, and a second `done` of a key is a no-op; a repeated
 `babysit` may launch a second babysitter on a PR that is still red, which is accepted. `done` exit 1
