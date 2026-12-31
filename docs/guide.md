@@ -223,7 +223,7 @@ repro or a screenshot. Once the cause is confirmed, it writes the fix ticket.
 | designer | milestone technical design: modules, contracts, extension points |
 | planner | milestone into ticket outlines, criteria coverage, spec gaps |
 | ticket | writes or re-specs one ticket |
-| spec-gate | readiness check before code |
+| spec-gate | readiness check before code; for a single bug, chore, or doc fix below `high` risk it sends back only what would miss the reported problem or break something, and lists the rest |
 | implementer | one ticket, unit tests, clean build/lint/codegen |
 | docs | one Docs ticket: brings docs in line with the code, no code changes |
 | review | contract and invariants, linter, review bot, rules, conventions, correctness |

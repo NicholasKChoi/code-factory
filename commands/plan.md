@@ -33,6 +33,8 @@ once it is written), the cost (`cost:`, in dollars), and:
 - the ticket is `ready` in `headline:`: `/code-factory:pass <slug>` builds it.
 - it is `draft`, `spec_ready`, or `needs_spec`: what it waits for. After `needs_spec` with no handoff line, the ticket was
   corrected and the next pass checks it again.
+- a `finding:` line is a problem the spec check left out of a small ticket. List them, and say that
+  `/code-factory:file` files one.
 - exit 10: `reason:` names what waits for a manager, in plain words. For open questions, show each with the ticket's
   options; `/code-factory:manage <slug> run` takes the answers.
 - exit 3: the `stopped:` line says why nothing ran. Exit 1: `reason:`, and `limit:` when a usage limit stopped it.

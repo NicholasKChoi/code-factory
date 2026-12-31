@@ -102,7 +102,8 @@ or a usage limit the item stays as it was.
 1 spec check on draft and needs_spec rows with no handoff item from this pass (low: ticket-lint
 --spec; else spec-gate, NEEDS_SPEC
 re-specs via the ticket agent unless a gap is [owner]); pass -> rework (row has a branch) or
-spec_ready, then ready when every dependsOn is integrated; other spec_ready rows are promoted the
+spec_ready, then ready when every dependsOn is integrated; the report's `## Out-of-scope findings`
+items are logged as `finding: <id> <text>`; other spec_ready rows are promoted the
 same way. 2 implementer on ready and rework rows (chore budget, derived branch, checkout.py task,
 in_progress, needs_review with a tip cat-file finds). 3 review on needs_review and acceptance-test on
 reviewed rows; APPROVE -> reviewed -> acceptance-test -> tested. Before each acceptance-test launch,
@@ -238,6 +239,12 @@ def choose_model(agent, risk, models=None, rework_text=None, delta_text=False, r
 
 
 # ---- ticket helpers ----
+
+
+def findings(report):
+    """The items of a report's `## Out-of-scope findings`, each on one line."""
+    m = re.search(r"(?ms)^## Out-of-scope findings *\n(.*?)(?=^## |\Z)", report)
+    return [" ".join(i.split()) for i in re.split(r"(?m)^- ", m.group(1))[1:]] if m else []
 
 
 def ticket_type(text):
@@ -854,6 +861,9 @@ class Pass:
 
     def on_spec_gate(self, ln, v, rows):
         rid, r = ln["id"], ln["row"]
+        with open(ln["report"], encoding="utf-8") as f:
+            for item in findings(f.read()):
+                self.log(f"finding: {rid} {item}")
         if v.word == "READY":
             self.spec_pass(rid, r, rows)
             return
