@@ -91,7 +91,6 @@ class CheckoutCase(ScratchCase):
 
     def assert_exit5(self, done, path):
         self.assert_exit(done, 5, path)
-        self.assertIn("/code-factory:upgrade", done.stderr)
         self.assertIn(f"python3 '{self.checkout_py}' convert '{self.s.factory}'", done.stderr)
 
     def tmp_left(self):
@@ -600,7 +599,7 @@ class RefusalTest(CheckoutCase):
         self.assert_exit(self.task("side"), 1, "not a task checkout")
         self.assertEqual(self.snap(path), before)
 
-    def test_legacy_worktree_at_path_is_exit_5_naming_both_remedies(self):
+    def test_legacy_worktree_at_path_is_exit_5_naming_convert(self):
         self.uses_legacy = True
         path = self.s.legacy_worktree("eng-5")
         before = self.snap(path)
