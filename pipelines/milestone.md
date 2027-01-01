@@ -165,7 +165,7 @@ order. Outlines that share a contract with an outline they depend on wait for th
 read its final names; independent outlines run in parallel. When ticket agents still raise questions
 for the designer, wait for the rest of the wave, then run one designer pass for all of them before
 the next wave starts. Add `draft` rows with the graph script and fill the milestone's `covered by`
-column.
+column. A plan with a `## Tickets` table was started by `/code-factory:design`: an outline it lists has its ticket.
 
 ## 4 questions
 
@@ -184,16 +184,18 @@ section.
 
 ## Design ahead
 
-`/code-factory:design` runs stages `0 criteria` through `1b design approval` with the owner in the session, for the milestone
-after the last one that has tickets, while a manager or a drive goes on delivering that one. `manage design-ahead [<id>]` is the same
+`/code-factory:design` runs stages `0 criteria` through `3 tickets` with the owner in the session, for the milestone
+after the last one that has tickets. Up to the approved design, a manager or a drive can go on delivering that
+one. `manage design-ahead [<id>]` is the same
 session: read `${CLAUDE_PLUGIN_ROOT}/commands/design.md` and follow it, with no manager lock, no backlog
 intake, and nothing on the board. Under `claude -p` or `CODE_FACTORY_DRIVE_PASS=1`, end with
 `blocked: design-ahead needs an interactive session`. `next` never picks it.
 
 It holds the design-lane lock (`lock.py --lane design`), which never waits on the manager lock, and writes only
-`MILESTONES.md` (the `<id>` section), `design/<id>.md`, `design/<id>-backlog.md`, and its record. It ends at
-step `2 plan`: planning waits for the delivery milestone to close, since its tickets would join the manager's
-graph.
+`MILESTONES.md` (the `<id>` section), `design/<id>.md`, `design/<id>-backlog.md`, `design/<id>-answers.md`, the plan, and
+its record. From step `2 plan` on, `run-pass.py --milestone` plans and writes the tickets under the manager lock, and
+refuses while another milestone has unfinished tickets, since the new ones would join the same graph. The record goes
+when every ticket is written and answered.
 
 **Adopting it**: when the manager starts a milestone with no `checkpoint.json` `milestone` record
 (Mode: `milestone <id>`), it first runs `design-ahead.py adopt $PROJECT_DIR <id>` under its own

@@ -89,6 +89,28 @@ class StartDesignTest(ScratchCase):
         self.assertTrue(self.run_script("start").endswith("milestone: M2\nstep: 2 plan\n"))
         self.assertEqual(self.lane(), "")
 
+    def test_an_approved_plan_is_saved_and_an_open_one_is_not(self):
+        self.run_script("start")
+        self.decide()
+        self.save("1 design")
+        self.save("2 plan")
+        os.makedirs(self.path("plans"))
+        plan = ("## Outlines\n\n| key | title | criteria | dependsOn | risk |\n|---|---|---|---|---|\n| A | T | M2.1 | none | low |\n\n"
+                "## Spec gaps\n\n%s\n")
+        self.write(self.path("plans", "M2-20270101.md"), plan % "- which?")
+        self.assertTrue(self.run_script("start").endswith("step: 2 plan\nplan: " + self.path("plans", "M2-20270101.md") + "\n"))
+        self.assertEqual(self.save("3 tickets", code=3),
+                         "plan: spec gap: which?\nstopped: refused: the plan is not ready to become tickets\n")
+        self.assertEqual(self.lane(), "", "planning must not find the lock held")
+        self.write(self.path("plans", "M2-20270101.md"), plan % "None")
+        with open(os.path.join(self.s.factory, "BACKLOG.md"), "a") as f:
+            f.write("- filed after the design\n")
+        self.git("commit", "-qam", "filed")
+        self.assertEqual(self.save("3 tickets"), "saved: 3 tickets\npushed\n")
+        self.assertIn("plans/M2-20270101.md", self.git("ls-tree", "-r", "--name-only", BRANCH, cwd=self.s.origin))
+        self.s.add_row(id="ENG-1", title="t", milestone="M2", status="draft")
+        self.assertIn("milestone: M2\nstep: 3 tickets\n", self.run_script("start"))
+
     def test_a_save_goes_on_top_of_what_another_machine_pushed(self):
         self.run_script("start")
         self.other_machine("other", "note.md", "x\n")

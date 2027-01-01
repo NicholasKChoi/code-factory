@@ -13,15 +13,16 @@ start, stopping at the first that fails:
      or a pass on another machine can go on beside it.
   5. Adds a row to design/<milestone>-backlog.md for each backlog item that has none (brief.py).
   Prints `project: <PROJECT_DIR>`, `milestone: <id>`, `step: <step>`, `decisions: <file>`, then the brief for
-  that step (brief.py show). At `2 plan` the design is approved: no lock, no row, no brief.
+  that step (brief.py show). From `2 plan` on the design is approved: no lock, no row, no brief, but `plan: <file>`
+  once there is one.
 save: records the step (design-ahead.py record, which refuses to leave `0 criteria` while a backlog item has
   no decision), commits the session's own files (design-ahead.py commit), and pushes the state branch when
   REPO.md pushState is true. A push refused because origin moved is retried once after a rebase, unless a
-  manager runs here or other files are changed. At `2 plan` it also gives up the lock.
+  manager runs here or other files are changed. From `2 plan` on it also gives up the lock, `3 tickets` even when refused.
   Prints `saved: <step>`, then `pushed`, `not shared: pushState is off`, or `not pushed: <why>` (still exit 0: the commit is
   here, and the next save pushes it too).
 
-Exits: 0; 2 usage; 3 with one `stopped: <why>` line, after any `undecided:` lines.
+Exits: 0; 2 usage; 3 with one `stopped: <why>` line, after any `undecided:` or `plan:` lines.
 """
 import importlib
 import json
@@ -34,13 +35,14 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import brief  # noqa: E402
 import link  # noqa: E402
+import planfile  # noqa: E402
 import plugin  # noqa: E402
 import statesync  # noqa: E402
 
 start_pass = importlib.import_module("start-pass")
 Stopped, call = start_pass.Stopped, start_pass.call
 USAGE = "usage: start-design.py start [<slug>] [<milestone>] | save <PROJECT_DIR> <milestone> <step>"
-DONE = "2 plan"
+DONE = (planfile.PLAN, planfile.TICKETS)
 
 
 def locked_here(project):
@@ -77,11 +79,13 @@ def start(slug, wanted):
     print("state: %s" % ("in use here, not pulled" if locked_here(project) else statesync.pull(factory)))
     said = refusable("design-ahead", "start", project, *([wanted] if wanted else []))
     mid, step = (line.split(": ", 1)[1] for line in said.splitlines())
-    if step != DONE:
+    if step not in DONE:
         take_lane(project, mid)
         brief.sync(project, mid)
     print("project: %s\nmilestone: %s\nstep: %s" % (project, mid, step))
-    if step != DONE:
+    if step in DONE and planfile.find(project, mid):
+        print("plan: %s" % planfile.find(project, mid))
+    if step not in DONE:
         print("decisions: %s\n\n%s" % (brief.decisions_path(project, mid), brief.show(project, mid, step)))
 
 
@@ -108,14 +112,19 @@ def push(factory, project):
 
 def save(project, mid, step):
     take_lane(project, mid)
-    refusable("design-ahead", "record", project, mid, step)
+    try:
+        refusable("design-ahead", "record", project, mid, step)
+    except Stopped:
+        if step == planfile.TICKETS:
+            call("lock", "release", "--lane", "design", project)
+        raise
     refusable("design-ahead", "commit", project, "code-factory: design %s: %s" % (mid, step))
     print("saved: %s" % step)
     try:
         print(push(brief.factory_of(project), project))
     except (statesync.Stop, link.Exit) as e:
         print("not pushed: %s" % e)
-    if step == DONE:
+    if step in DONE:
         call("lock", "release", "--lane", "design", project)
 
 

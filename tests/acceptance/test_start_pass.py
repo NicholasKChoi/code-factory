@@ -107,6 +107,36 @@ class StartPassTest(test_run_pass.RunPassCase):
         finally:
             self.s.run("scripts/lock.py", "release", self.s.project, env=env)
 
+    def test_a_milestone_is_planned_and_then_its_tickets_are_listed(self):
+        def put(name, text):
+            self.write(os.path.join(self.s.project, name), text)
+
+        put("MILESTONES.md", "## M2: G\n\n| id | criterion | kind | covered by | status |\n|---|---|---|---|---|\n| M2.1 | a | code |  | open |\n")
+        put("design-ahead.json", '{"id": "M2", "step": "2 plan"}')
+        self.commit_state()
+        self.assert_stopped("design/M2.md is missing", "--milestone", "M2")
+        put("design/M2.md", "# D\n")
+        plan = ("## Outlines\n\n| key | title | criteria | dependsOn | risk |\n|---|---|---|---|---|\n| A | One | M2.1 | none | low |\n"
+                "| B | Two | M2.1 | A | low |\n\n## Spec gaps\n\n- which?\n")
+        source = os.path.join(self.stub_dir, "plan.md")
+        self.write(source, plan)
+        self.reply("planner", {"run": f"cp {source} {self.s.project}/plans/M2-$(date +%Y%m%d).md", "report": None})
+        self.commit_state()
+        self.start("--milestone", "M2")
+        self.assertRegex(self.out, r"(?m)^plan: .*/plans/M2-\d{8}\.md\nquestion: spec gap: which\?$")
+        self.assert_stopped("the plan waits for the owner's approval", "--milestone", "M2")
+        put("design-ahead.json", '{"id": "M2", "step": "3 tickets"}')
+        ticket = os.path.join(self.stub_dir, "ticket.md")
+        self.write(ticket, test_run_pass.ticket_text("ENG-001", risk="low", milestone="M2").replace(
+            "## Open questions\n\nnone", "## Open questions\n\n- owner: A or\n  B?"))
+        self.reply("ticket ENG-001", {"run": f"cp {ticket} {self.s.project}/tickets/ENG-001-x.md",
+                                      "report": "## Verdict\nverdict: WRITTEN\nticket: t\nrisk: low\nquestions: 1\n"})
+        self.commit_state()
+        self.start("--milestone", "M2", code=10)
+        self.assertTrue(self.out.endswith("ticket: A ENG-001 draft Add widget\nunwritten: B Two\n"
+                                          "question: ENG-001 owner: A or B?\n"), self.out)
+        self.start("--milestone", "M2", "--dry-run", code=2)
+
     def gh_issue(self, **kw):
         issue = {"number": 5, "title": "It breaks", "state": "open", "author_association": "OWNER", **kw}
         self.s.stub_gh(stdout=json.dumps({k: v for k, v in issue.items() if v is not None}))

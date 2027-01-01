@@ -12,6 +12,7 @@ An item is a BACKLOG.md bullet, a `- ` line and the indented lines after it, as 
                               bot takes on BACKLOG.md; False when the item is no longer there
   untagged(item)              the item without its leftmost tag
   title(ticket text)          the heading's title without its id; `|` becomes `/`, which graph.py takes
+  questions(ticket text)      the bullets under its `## Open questions` that start `owner:` or `designer:`
   docs_items(report text)     the texts under `## Proposed docs item` headings, each one line
 """
 import os
@@ -90,6 +91,11 @@ def untagged(item):
 def title(text):
     m = re.search(r"(?m)^# [A-Za-z][A-Za-z0-9]*-\d+: *(.+?) *$", text)
     return m.group(1).replace("|", "/") if m else ""
+
+
+def questions(text):
+    m = re.search(r"(?ms)^## Open questions[ \t]*\n(.*?)(?=^## |\Z)", re.sub(r"(?s)<!--.*?-->", "", text))
+    return [" ".join(q.split()) for q in re.findall(r"(?ms)^- ((?:owner|designer):.*?)(?=^- |\Z)", m.group(1))] if m else []
 
 
 def docs_items(text):

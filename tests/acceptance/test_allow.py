@@ -186,7 +186,8 @@ class DriverHandoffAllowTest(ScratchCase):
 
 
 class PythonScriptAllowTest(ScratchCase):
-    NEW = ("batch.py", "backlog.py", "reconcile.py", "rework.py", "model.py", "gate-skip.py", "runlog.py")
+    NEW = ("batch.py", "backlog.py", "reconcile.py", "rework.py", "model.py", "gate-skip.py", "runlog.py",
+           "planfile.py")
 
     def printed(self):
         home = os.path.join(self.s.root, "home")
@@ -221,6 +222,8 @@ SCRIPT_RULE = re.compile(r"^Bash\((bash|python3) (\S+)/scripts/([\w.-]+)\.(sh|py
 
 
 class AllowBothFormsTest(ScratchCase):
+    ADDED = ("planfile.py",)  # scripts written after the archived allow.sh
+
     def printed(self, path, *flags, impl=None):
         return self.s.run(path, "--print", *flags, self.s.code, impl=impl, check=True).stdout.splitlines()
 
@@ -250,7 +253,7 @@ class AllowBothFormsTest(ScratchCase):
                 wanted = [r for rule in archived for r in self.counterparts(rule)]
                 printed = self.printed("scripts/allow.py", *flags)
                 self.assertFalse([r for r in printed if "/run.py" in r])
-                self.assertEqual(sorted(printed), sorted(set(wanted)))
+                self.assertEqual(sorted(printed), sorted(set(wanted) | {f"Bash(python3 {SCRIPTS}/{n} *)" for n in self.ADDED}))
 
     def test_a_bash_rule_is_printed_only_while_its_sh_exists(self):
         scripts = temp_scripts(self)

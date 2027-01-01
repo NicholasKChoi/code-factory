@@ -83,6 +83,7 @@ BASE = (
     ("verdict", " *"), ("run-pass", " *"), ("driver-handoff", " *"), ("link", " *"), ("babysit", " *"),
     ("open-pr", " *"), ("batch", " *"), ("gate", " *"), ("backlog", " *"), ("reconcile", " *"),
     ("rework", " *"), ("model", " *"), ("gate-skip", " *"), ("runlog", " *"),
+    ("planfile", " *"),
 )
 WITH_RUN = (("run", " *"), ("serve", " start *"))
 WITH_PRS = (("pr", " *"), ("push", " *"), ("rebase", " *"), ("rebases", " *"))
