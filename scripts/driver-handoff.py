@@ -11,8 +11,8 @@ Line grammar, single-space separated: `h<k> <id> <kind> <agent|-> <report|-> <wo
   key     h<digits>, not the first field of an earlier non-blank line
   id      a task id, or `<first id>-<last id>` for a batch-level item (any non-empty field)
   kind    return | error | state | ci | auto-merge | merged
-  agent   `-`, `babysitter`, or one of spec-gate ticket implementer docs review acceptance-test suite
-          tech-lead
+  agent   `-`, `babysitter`, or one of spec-gate ticket implementer docs review acceptance-test
+          simplify suite tech-lead
   report  `-` or a path relative to PROJECT_DIR; the file need not exist
   word    `-` or the agent's verdict word or exit
   why     the rest of the line, non-empty
@@ -80,7 +80,7 @@ import plugin  # noqa: E402
 
 KINDS = ("return", "error", "state", "ci", "auto-merge", "merged")
 AGENTS = ("-", "babysitter", "spec-gate", "ticket", "implementer", "docs", "review", "acceptance-test",
-          "suite", "tech-lead")
+          "simplify", "suite", "tech-lead")
 KEY = re.compile(r"h[0-9]+")
 PR = re.compile(r"#[0-9]+")
 FILE = os.path.join("reports", "driver-handoff.md")
