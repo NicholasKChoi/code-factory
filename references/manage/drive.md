@@ -204,11 +204,11 @@ Steps, under phases `reconcile` and `open-pr #<n>`:
 ### Fresh-session loop
 
 `drive` keeps one session, so its context grows pass by pass. `scripts/drive-loop.py <PROJECT_DIR>`
-(`--lean` for `drive once lean` passes, Lean) instead runs each pass as a new headless `drive once`
+instead runs each pass as a new headless `drive once`
 session, except under the pass driver below. Its header is the contract for everything else it does. Use it with `questionBoard: true`, so a question waits on the board instead of
 ending the loop; with `driveOnAnswer: true` too, the question bot starts it when the owner answers.
 
-**Pass driver** (`REPO.md` `passDriver: script`): a pass of a loop without `--lean` whose `next.py` pick is `run` runs
+**Pass driver** (`REPO.md` `passDriver: script`): a pass whose `next.py` pick is `run` runs
 `${CLAUDE_PLUGIN_ROOT}/scripts/run-pass.py` with no manager session (its header is the contract). A driver exit 10 (needs-manager)
 starts a `drive once` session in the same pass, which routes the handoff at load (Driver handoff).
 

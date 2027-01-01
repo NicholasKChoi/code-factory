@@ -15,9 +15,8 @@ Slash commands /bug, /chore, /docs, /feature, /drive, and /status run scripts/co
 answer for such a project, and for each drive request control.py or drive-loop.py leaves. Every
 REQUEST_CHECK seconds it rewrites its bot.alive heartbeat, which control.py reads to tell whether a
 bot serves a project, and takes the served projects' drive requests; a request waits in place while
-an interactive manager holds the project's manager lock or waits for it, and one with a lean=yes line
-starts a --lean drive. A request is renamed to <request>.<pid>.<identity>.taken while it is read,
-identity encoding the bot process's start time (<request>.<pid>.taken when the bot cannot read it).
+an interactive manager holds the project's manager lock or waits for it. A request is
+renamed to <request>.<pid>.<identity>.taken while it is read, identity encoding the bot process's start time (<request>.<pid>.taken when the bot cannot read it).
 A later sweep takes such a file again once no process holds its pid, or once the process holding
 the pid has a different start time than the name records.
 After each project's request, the same sweep reads the project's drive logs (reports/drive-*.md)
@@ -179,12 +178,6 @@ def request_field(text, name):
 def request_source(text):
     """The source= value of a drive request, or unknown, for the log line."""
     return request_field(text, "source") or "unknown"
-
-
-def request_lean(text):
-    """Whether a drive request asks for a --lean drive (a lean=yes line, which drive-loop.py --lean
-    writes)."""
-    return request_field(text, "lean") == "yes"
 
 
 async def lock_sh(*args):
@@ -350,7 +343,7 @@ def recover(leftover, taken):
 async def take_request(project, covered):
     """Unless an interactive manager holds or waits for the project's lock, removes the project's
     drive request, if any, and each taken file of it whose taker is gone (leftovers), then starts one
-    drive for them unless covered: full when any of them lacks lean=yes, else lean."""
+    drive for them unless covered."""
     path = intake.drive_request_path(project)
     dead = leftovers(path)
     if not dead and not os.path.lexists(path):
@@ -375,13 +368,11 @@ async def take_request(project, covered):
     texts = [t for t in texts if t is not None]
     if not texts:
         return
-    text = next((t for t in texts if not request_lean(t)), texts[0])
-    source = request_source(text)
+    source = request_source(texts[0])
     if covered:
         log.info("drive request for %s (via %s) covered by boot drive", project, source)
         return
-    await start_drive(project, f"drive request via {source}", "--from-answer",
-                      *(["--lean"] if request_lean(text) else []))
+    await start_drive(project, f"drive request via {source}", "--from-answer")
 
 
 def load_drive_end():

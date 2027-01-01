@@ -14,17 +14,25 @@ MIGRATION = os.path.join(PLUGIN_ROOT, "migrations", "012-pass-driver.sh")
 TEMPLATE = os.path.join(PLUGIN_ROOT, "templates", "REPO.md")
 
 
-def template_lines():
+# The lines the frozen migration writes; the template's comment has changed since.
+FIELD = [
+    "passDriver: session               # session (default): every drive-loop pass is a `drive once` session;\n",
+    "                                  #   script: a drive loop without --lean runs scripts/run-pass.py for\n",
+    "                                  #   `run` passes, and a session when the driver hands off\n",
+]
+
+
+def template_without_field():
     with open(TEMPLATE) as f:
         lines = f.readlines()
     at = next(i for i, line in enumerate(lines) if line.startswith("passDriver:"))
     end = at + 1
     while lines[end].startswith("  ") and lines[end].lstrip().startswith("#"):
         end += 1
-    return lines[:at] + lines[end:], lines[at:end]
+    return lines[:at] + lines[end:]
 
 
-BEFORE, FIELD = template_lines()
+BEFORE = template_without_field()
 
 
 def block_end(lines, key):

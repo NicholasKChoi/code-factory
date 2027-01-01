@@ -173,8 +173,8 @@ def release_queues_rerun(root):
         f.write(RELEASE_LOCK)
     return {"REAL_LOCK_PY": real}
 
-# A checkpoint that gives a lean pass work (an open PR) without forcing the pick, which an answered board
-# item does.
+# A checkpoint that gives a pass work (an open PR) without forcing the pick, which an answered board item
+# does.
 OPEN_PR = '{"openPRs": {"12": {}}}'
 
 # Stands in for run-pass.py: records its call, applies its step's state changes, then prints the

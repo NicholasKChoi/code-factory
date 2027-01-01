@@ -160,7 +160,7 @@ conflicts with `baseBranch` (reconcile's Behind PRs), that one PR is rebased ont
 retarget, the base-behind checkout and own-commit check, the merge or fork form, its `rebase.py`
 call and head record, the `(rebase)` rework, the `behind:` log line, and the babysitting step). Each
 Rebases run (phase label `rebase #41-#43`) is one call, in the foreground with a Bash tool timeout of
-600000 ms, with `--lean` added in a lean pass:
+600000 ms:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/rebases.py" start "$PROJECT_DIR" <log> <host>/<repo> <caller> <args>...

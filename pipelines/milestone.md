@@ -186,10 +186,7 @@ section.
 
 `/code-factory:design` runs stages `0 criteria` through `3 tickets` with the owner in the session, for the milestone
 after the last one that has tickets. Up to the approved design, a manager or a drive can go on delivering that
-one. `manage design-ahead [<id>]` is the same
-session: read `${CLAUDE_PLUGIN_ROOT}/commands/design.md` and follow it, with no manager lock, no backlog
-intake, and nothing on the board. Under `claude -p` or `CODE_FACTORY_DRIVE_PASS=1`, end with
-`blocked: design-ahead needs an interactive session`. `next` never picks it.
+one. It needs the owner in the session, so no mode or drive starts it.
 
 It holds the design-lane lock (`lock.py --lane design`), which never waits on the manager lock, and writes only
 `MILESTONES.md` (the `<id>` section), `design/<id>.md`, `design/<id>-backlog.md`, `design/<id>-answers.md`, the plan, and
@@ -200,7 +197,7 @@ when every ticket is written and answered.
 **Adopting it**: when the manager starts a milestone with no `checkpoint.json` `milestone` record
 (Mode: `milestone <id>`), it first runs `design-ahead.py adopt $PROJECT_DIR <id>` under its own
 lock. `step: <step>`: start at that step (adopt moved the record into `checkpoint.json`; commit the
-state). `held ...` (exit 3): a design-ahead session is still working on it; stop the mode, with the
+state). `held ...` (exit 3): a design session is still working on it; stop the mode, with the
 `held` line under Needs you, as a `wait` pick stops (in a drive, the Drained end). A milestone adopted at `2 plan`
 was designed while the previous one was still merging: pass the planner that fact, so it reports
 each design name the code no longer matches as a design question (`2b design questions`).

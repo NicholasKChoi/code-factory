@@ -439,7 +439,7 @@ class RestartTest(unittest.TestCase):
 
     def test_restart(self):
         # loop flags, whether an answer is queued at the end
-        for flags, queued in [((), True), (("--lean",), True), ((), False)]:
+        for flags, queued in [((), True), ((), False)]:
             with self.subTest(flags=flags, queued=queued):
                 s = scratch(self)
                 with open(os.path.join(s.project, "checkpoint.json"), "w") as f:

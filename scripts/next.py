@@ -4,30 +4,27 @@ skip work it can see (tagged backlog items, a due scanner) by reasoning from an 
 only. Callers run it as `python3 scripts/next.py`.
 
 Usage: next.py <PROJECT_DIR>
-       next.py <PROJECT_DIR> lean
        next.py <PROJECT_DIR> candidates
        next.py <PROJECT_DIR> report <id> <agent> [count]
        next.py <PROJECT_DIR> gaps <id>
 The pick form prints three lines, or four with `merge`:
   pick: <mode>     milestone <id> | debug <id> | debug item | discover | run | merge | continue
-                   | drained (lean only) | wait
+                   | wait
   why: <reason>    names every answered board item, sorted by id number, as `answered Q<n>, ...`
-                   in the parenthesis after the reason whenever one exists (the lean pass-for
-                   reason already names them)
+                   in the parenthesis after the reason whenever one exists
   forced: yes|no   yes: a pass on this pick always changes state (it files, tags, records, or
                    starts the work, or routes an answered board item and deletes it), so a pass
                    that changes nothing has skipped it; always yes while an answered board item
                    exists
   then: <pick>     only with `merge`: the pick the same state gives with the merge rule off
-                   (continue, wait, milestone <id>, run, or drained)
+                   (continue, wait, milestone <id>, or run)
 `continue` means none of these rules matched: the pass goes on with step 2 from "No active
 milestone". A `milestone` record whose step is not a stage 0-4 name is stale and ignored; the
 reason says so.
 The rules are one ordered table (RULES); the first row whose condition holds gives the pick.
-`merge` (forced: no, yes with an answered board item; plain and lean) comes after the forced standalone (plain) or low-risk (lean)
+`merge` (forced: no, yes with an answered board item) comes after the forced standalone
 `run` picks (a tagged item, a re-specced row) and before every later pick (the unforced `run` for
-a row in a gate status, lean's pass-for `run`, `drained`, the blocked milestone's pick, `wait`,
-`continue`), which it names on `then:`. Its candidates are TASK-GRAPH.md rows of any
+a row in a gate status, the blocked milestone's pick, `wait`, `continue`), which it names on `then:`. Its candidates are TASK-GRAPH.md rows of any
 milestone with status `in_review` or `awaiting_merge` and a `pr` cell that is a positive integer,
 except a row whose `dependsOn` cell (ids split on commas and whitespace) names a graph row whose
 status is not `integrated`; an id with no graph row, or no `dependsOn` column, holds no row back.
@@ -47,7 +44,7 @@ number above 0; a missing QUESTIONS.md is no free slot). When any of those holds
 pick stands (another early pick, such as a tagged item, comes first). A firing merge candidate
 prints `merge` in place of either, with that pick on `then:`.
 The record is blocked when its step waits on board items that are all still open (`open` or
-`queued` on `board.py list`), or, in the plain form under CODE_FACTORY_DRIVE_PASS=1, when all of
+`queued` on `board.py list`), or, under CODE_FACTORY_DRIVE_PASS=1, when all of
 these hold: its step is `0 criteria`, `1 design`, `1b design approval`, `2 plan`, or
 `2b design questions`; PROJECT.md `designQuestions` is `chat`; and `board.py list` holds an `open`
 or `queued` item of kind `handoff` whose `blocks` cell's first token (split on whitespace and
@@ -58,17 +55,8 @@ PROJECT.md is read only when the env and step conditions hold: its frontmatter's
 frontmatter, no line, or `board` is board mode, `chat` is chat mode.
 A BACKLOG.md item is a line starting `- `; it is untagged when no known tag `(milestone)`,
 `(standalone bug)`, `(standalone chore)`, `(debug)`, or `(docs)` appears anywhere on it.
-`lean` (manage.md, Lean) picks only work a lean pass can do: a milestone record, an RCA, and a
-(debug) item are deferred (named in the reason) instead of picked; discovery and tagged backlog
-items pick as above; then rows of any milestone with risk `low` count (a re-specced one forces
-`run`, one in a gate status picks `run` unforced unless an answered board item exists), and every other row is ignored. With none of
-these it prints `pick: drained` (forced: no) in place of `continue`, but only when there is no
-answered board item, no `openPRs`, and no untagged item while the board has a free slot; when one
-of those holds it prints `pick: run`, `forced: no` (`yes` when an answered board item is among
-them), with `why: lean: no low-risk work; pass for <answered Q<n>, ...; open PRs; untagged backlog items>` naming each that holds. A firing merge
-candidate prints `pick: merge` in place of either, with that pick (`drained` or `run`) on `then:`.
 Env CODE_FACTORY_DRIVE_PASS=1 (a drive-loop.py session, which runs due scanners at loop start):
-the pick form, plain and lean, does not run `discovery.py due`, so it never picks `discover`. Any
+the pick form does not run `discovery.py due`, so it never picks `discover`. Any
 other value, or unset, keeps that rule. A failed `discovery.py due` is not due, and a failed
 `board.py list` or `board.py free` reads as empty output.
 Reports of one id share one counter: reports/<id>-<kind>-<n>.md, any kind, and a higher n is a
@@ -108,7 +96,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import plugin  # noqa: E402
-USAGE = "usage: next.py <PROJECT_DIR> [lean | candidates | report <id> <agent> [count] | gaps <id>]"
+USAGE = "usage: next.py <PROJECT_DIR> [candidates | report <id> <agent> [count] | gaps <id>]"
 DESIGN_STAGES = ("0 criteria", "1 design", "1b design approval", "2 plan", "2b design questions")
 STAGES = frozenset(DESIGN_STAGES + ("3 tickets", "4 questions"))
 ELIGIBLE = {"draft", "spec_ready", "ready", "rework", "needs_review", "reviewed", "tested"}
@@ -121,7 +109,6 @@ class Failure(Exception):
 
 @dataclass
 class State:
-    lean: bool = False
     drive_pass: bool = False
     milestone: object = None
     chat: bool = False
@@ -244,7 +231,7 @@ def read_milestone_mode(state, project):
     """Sets state.chat (or state.design_error) from PROJECT.md, read only when the chat rule's env
     and step conditions hold."""
     ms = state.milestone
-    if not (state.drive_pass and not state.lean and isinstance(ms, dict) and ms.get("id")
+    if not (state.drive_pass and isinstance(ms, dict) and ms.get("id")
             and ms.get("step") in DESIGN_STAGES):
         return
     value = frontmatter_value(read(os.path.join(project, "PROJECT.md")), "designQuestions")
@@ -287,11 +274,7 @@ def read_graph(state, project, factory, checkpoint):
         state.rows_live = any(r[st] in ELIGIBLE for r in rows)
     if "status" in cols and "milestone" in cols:
         st, mi = cols.index("status"), cols.index("milestone")
-        if state.lean:
-            rk = cols.index("risk") if "risk" in cols else None
-            standalone = [r for r in rows if rk is not None and r[rk] == "low"]
-        else:
-            standalone = [r for r in rows if r[mi] == "none"]
+        standalone = [r for r in rows if r[mi] == "none"]
         state.regate = [r[0] for r in standalone
                         if r[st] == "needs_spec" and awaits_gate(reports_dir, r[0])]
         state.ready = [r[0] for r in standalone if r[st] in ELIGIBLE]
@@ -309,8 +292,8 @@ def read_graph(state, project, factory, checkpoint):
             state.merge_error = str(e)
 
 
-def read_state(project, factory, lean):
-    state = State(lean=lean, drive_pass=os.environ.get("CODE_FACTORY_DRIVE_PASS") == "1")
+def read_state(project, factory):
+    state = State(drive_pass=os.environ.get("CODE_FACTORY_DRIVE_PASS") == "1")
     if not state.drive_pass:
         try:
             code, out = tool(*plugin.script_cmd("discovery", "due", factory))
@@ -374,7 +357,7 @@ def open_handoffs(s, mid):
 def blocked(s):
     """(pick why, wait why) when the live record cannot move, else None."""
     rec = record(s)
-    if not rec or s.lean:
+    if not rec:
         return None
     mid, step = rec
     waiting = s.milestone.get("waiting") or []
@@ -425,32 +408,25 @@ def movers(s):
     return found
 
 
-def notes(s, rule):
+def notes(s):
     ms = s.milestone
     found = []
-    if answered(s) and rule.name != "lean pass":
+    if answered(s):
         found.append(answered_note(s))
-    if isinstance(ms, dict) and ms.get("id"):
-        if ms.get("step") in STAGES and s.lean:
-            found.append("lean defers milestone %s at step %s" % (ms["id"], ms["step"]))
-        elif ms.get("step") not in STAGES:
-            found.append("stale checkpoint milestone record: %s step %r is not a stage 0-4; delete it"
-                         % (ms["id"], ms.get("step")))
-    if s.lean:
-        found += ["lean defers debug %s" % rid for rid, _ in rca_due(s)]
-        if "debug" in s.tags:
-            found.append("lean defers the (debug) item")
+    if isinstance(ms, dict) and ms.get("id") and ms.get("step") not in STAGES:
+        found.append("stale checkpoint milestone record: %s step %r is not a stage 0-4; delete it"
+                     % (ms["id"], ms.get("step")))
     return found
 
 
 RULES = [
     Rule("designQuestions unreadable", lambda s: s.design_error, FAIL, lambda s: s.design_error, False),
-    Rule("milestone record", lambda s: record(s) and not s.lean and not blocked(s),
+    Rule("milestone record", lambda s: record(s) and not blocked(s),
          lambda s: "milestone %s" % record(s)[0],
          lambda s: "checkpoint milestone at step %s" % record(s)[1], False),
-    Rule("rca", lambda s: not s.lean and rca_due(s), lambda s: "debug %s" % rca_due(s)[0][0],
+    Rule("rca", rca_due, lambda s: "debug %s" % rca_due(s)[0][0],
          lambda s: rca_due(s)[0][1], True),
-    Rule("debug item", lambda s: not s.lean and "debug" in s.tags, "debug item",
+    Rule("debug item", lambda s: "debug" in s.tags, "debug item",
          "a (debug) item in BACKLOG.md", True),
     Rule("discover", lambda s: s.due is not None, "discover",
          lambda s: "discovery due: %s" % " ".join(s.due.split()), True),
@@ -463,11 +439,7 @@ RULES = [
     Rule("merge", lambda s: s.retry, "merge",
          lambda s: "Auto-merge retry for open PR(s): %s" % ", ".join(s.retry), False),
     Rule("gate-status row", lambda s: s.ready, "run",
-         lambda s: "%s row(s) in a gate status: %s" % ("low-risk" if s.lean else "standalone",
-                                                       ", ".join(s.ready)), False),
-    Rule("lean pass", lambda s: s.lean and movers(s), "run",
-         lambda s: "lean: no low-risk work; pass for %s" % "; ".join(movers(s)), False),
-    Rule("lean drained", lambda s: s.lean, "drained", "lean: no low-risk work", False),
+         lambda s: "standalone row(s) in a gate status: %s" % ", ".join(s.ready), False),
     Rule("blocked milestone moves", lambda s: blocked(s) and (movers(s) or s.rows_live),
          lambda s: "milestone %s" % record(s)[0], lambda s: blocked(s)[0], False),
     Rule("wait", blocked, "wait", lambda s: blocked(s)[1] + "; nothing else can move", False),
@@ -490,7 +462,7 @@ def decide(s, rules=RULES):
         if pick == FAIL:
             raise Failure(why)
         then = decide(s, rules[i + 1:]).pick if rule.name == "merge" else None
-        extra = notes(s, rule)
+        extra = notes(s)
         if extra:
             why = "%s (%s)" % (why, "; ".join(extra))
         return Pick(pick, why, rule.forced or bool(answered(s)), then)
@@ -506,7 +478,7 @@ def check_args(argv):
         print("next.py: no project dir: %s" % argv[0], file=sys.stderr)
         sys.exit(2)
     sub = argv[1] if len(argv) > 1 else ""
-    counts = {"": (1,), "lean": (2,), "candidates": (2,), "report": (4, 5), "gaps": (3,)}
+    counts = {"": (1,), "candidates": (2,), "report": (4, 5), "gaps": (3,)}
     if sub not in counts or (sub == "" and len(argv) > 1):
         print("next.py: unknown subcommand: %s" % sub, file=sys.stderr)
         sys.exit(2)
@@ -549,7 +521,7 @@ def main(argv):
             print("#%s" % pr)
         return 0
     try:
-        got = decide(read_state(project, bash_dirname(bash_dirname(project)), sub == ["lean"]))
+        got = decide(read_state(project, bash_dirname(bash_dirname(project))))
     except Failure as e:
         print("next.py: %s" % e, file=sys.stderr)
         return 1

@@ -16,7 +16,7 @@ upgrade:
   auto: true                      # true: a manager pass applies pending migrations that can run unattended
                                   #   (manage.md Load state); false: the owner runs /code-factory:upgrade
 passDriver: session               # session (default): every drive-loop pass is a `drive once` session;
-                                  #   script: a drive loop without --lean runs scripts/run-pass.py for
+                                  #   script: a drive loop runs scripts/run-pass.py for
                                   #   `run` passes, and a session when the driver hands off
 
 commands:

@@ -76,14 +76,6 @@ class NextTest(ScratchCase):
                 self.backlog(text)
                 self.assertEqual(self.pick()["pick"], "continue")
 
-    def test_lean_reads_a_non_leading_tag(self):
-        self.backlog("- [follow-up ENG-12] (standalone bug) broken\n")
-        self.assertEqual(self.lean()["pick"], "run")
-        self.backlog("- see page (debug) blank\n")
-        got = self.lean()
-        self.assertEqual(got["pick"], "drained")
-        self.assertIn("lean defers the (debug) item", got["why"])
-
     def test_each_tagged_bullet_counts_once_and_skips_unknown_parentheses(self):
         self.backlog(
             "- [follow-up ENG-12] (docs) update (standalone bug) wording\n"
@@ -197,23 +189,18 @@ class NextTest(ScratchCase):
         def gate_row():
             self.s.add_row(id="ENG-001", title="t", milestone="none", status="spec_ready")
 
-        def low_risk_row():
-            self.s.add_row(id="ENG-001", title="t", milestone="M1", status="spec_ready", risk="low")
-
-        # name, setup, form, pick, text the why names before the answered ids
+        # name, setup, pick, text the why names before the answered ids
         rows = [
-            ("gate-status row", gate_row, "plain", "run", "standalone row(s) in a gate status: ENG-001"),
-            ("nothing else", lambda: None, "plain", "continue", "no early pick"),
-            ("lean low-risk row", low_risk_row, "lean", "run", "low-risk row(s) in a gate status: ENG-001"),
-            ("lean pass", lambda: None, "lean", "run", "lean: no low-risk work; pass for"),
+            ("gate-status row", gate_row, "run", "standalone row(s) in a gate status: ENG-001"),
+            ("nothing else", lambda: None, "continue", "no early pick"),
         ]
-        for name, setup, form, want, head in rows:
+        for name, setup, want, head in rows:
             with self.subTest(name):
                 shutil.copy(os.path.join(PLUGIN_ROOT, "templates", "TASK-GRAPH.md"),
                             os.path.join(self.s.project, "TASK-GRAPH.md"))
                 setup()
                 self.board(("Q1", True), ("Q2", False), ("Q10", True), ("Q3", True))
-                got = self.lean() if form == "lean" else self.pick()
+                got = self.pick()
                 self.assertEqual((got["pick"], got["forced"]), (want, "yes"), got)
                 self.assertIn(head, got["why"])
                 self.assertEqual(re.findall(r"answered (Q[\d, Q]+)", got["why"]), ["Q1, Q3, Q10"], got)
@@ -257,40 +244,6 @@ class NextTest(ScratchCase):
     def s_board_open(self):
         self.board(("Q1", False), ("Q2", False))
 
-    def lean(self, env=None):
-        done = self.s.run("scripts/next.py", self.s.project, "lean", env=env)
-        self.assertEqual(done.returncode, 0, done.stderr)
-        return dict(line.split(": ", 1) for line in done.stdout.splitlines())
-
-    def test_lean_with_nothing_drains(self):
-        got = self.lean()
-        self.assertEqual((got["pick"], got["forced"]), ("drained", "no"))
-
-    def test_lean_defers_milestone_record_and_debug(self):
-        self.checkpoint({"milestone": {"id": "M2", "step": "2 plan", "waiting": []}})
-        self.backlog("- (debug) page blank\n")
-        got = self.lean()
-        self.assertEqual(got["pick"], "drained")
-        self.assertIn("lean defers milestone M2", got["why"])
-        self.assertIn("lean defers the (debug) item", got["why"])
-
-    def test_lean_runs_tagged_backlog_items(self):
-        self.backlog("- (standalone chore) tidy\n")
-        self.assertEqual((self.lean()["pick"], self.lean()["forced"]), ("run", "yes"))
-
-    def test_lean_takes_low_rows_of_any_milestone_only(self):
-        self.s.add_row(id="ENG-001", title="t", milestone="none", risk="standard", status="ready")
-        self.assertEqual(self.lean()["pick"], "drained")
-        self.s.add_row(id="ENG-002", title="t", milestone="M1", risk="low", status="ready")
-        got = self.lean()
-        self.assertEqual((got["pick"], got["forced"]), ("run", "no"))
-        self.assertIn("ENG-002", got["why"])
-        self.assertNotIn("ENG-001", got["why"])
-
-    def test_lean_rejects_extra_args(self):
-        done = self.s.run("scripts/next.py", self.s.project, "lean", "x")
-        self.assertEqual(done.returncode, 2)
-
     def scanner_on(self, scanner, interval="24h"):
         path = os.path.join(self.s.factory, "REPO.md")
         with open(path) as f:
@@ -300,18 +253,16 @@ class NextTest(ScratchCase):
     def test_drive_pass_env_skips_only_under_1(self):
         self.scanner_on("standalone")
         self.backlog("- (standalone bug) x\n")
-        # env value (None: unset), form, expected pick and forced
-        for value, form, want in [
-            (None, "plain", ("discover", "yes")),
-            (None, "lean", ("discover", "yes")),
-            ("1", "plain", ("run", "yes")),
-            ("1", "lean", ("run", "yes")),
-            ("0", "plain", ("discover", "yes")),
-            ("true", "lean", ("discover", "yes")),
+        # env value (None: unset), expected pick and forced
+        for value, want in [
+            (None, ("discover", "yes")),
+            ("1", ("run", "yes")),
+            ("0", ("discover", "yes")),
+            ("true", ("discover", "yes")),
         ]:
-            with self.subTest(value=value, form=form):
+            with self.subTest(value=value):
                 env = {} if value is None else {"CODE_FACTORY_DRIVE_PASS": value}
-                got = (self.lean if form == "lean" else self.pick)(env=env)
+                got = self.pick(env=env)
                 self.assertEqual((got["pick"], got["forced"]), want, got)
 
     def test_drive_pass_env_runs_no_due_check(self):
@@ -366,59 +317,18 @@ class NextTest(ScratchCase):
     def board_cap(self, cap):
         self.write(os.path.join(self.s.project, "PROJECT.md"), "---\nmaxOpenQuestions: %s\n---\n" % cap)
 
-    def test_lean_drains_only_when_nothing_a_pass_can_act_on_remains(self):
-        # name, board items (None: no QUESTIONS.md), maxOpenQuestions (None: no PROJECT.md),
-        # checkpoint, backlog, expected pick, text the why must name
-        rows = [
-            ("nothing", None, None, {}, "", "drained", None),
-            ("answered board item", [("Q1", False), ("Q2", True)], None, {}, "", "run", "answered Q2"),
-            ("several answered items", [("Q10", True), ("Q2", True), ("Q3", False), ("Q1", True)], None, {}, "",
-             "run", "answered Q1, Q2, Q10"),
-            ("open PRs", None, None, {"openPRs": {"12": {}}}, "", "run", "open PRs"),
-            ("untagged item, free slot 1", [("Q1", False)], 2, {}, "- idea\n", "run", "untagged backlog items"),
-            ("untagged item, no cap", [("Q1", False)], None, {}, "- idea\n", "run", "untagged backlog items"),
-            ("untagged item, free slot 0", [("Q1", False)], 1, {}, "- idea\n", "drained", None),
-            ("untagged item, no QUESTIONS.md", None, None, {}, "- idea\n", "drained", None),
-            ("open PRs and an untagged item", [], None, {"openPRs": {"3": {}}}, "- idea\n", "run",
-             "open PRs; untagged backlog items"),
-        ]
-        for name, items, cap, checkpoint, backlog, want, why in rows:
-            with self.subTest(name):
-                for path in ("QUESTIONS.md", "PROJECT.md", "checkpoint.json"):
-                    if os.path.exists(os.path.join(self.s.project, path)):
-                        os.remove(os.path.join(self.s.project, path))
-                if items is not None:
-                    self.board(*items)
-                if cap is not None:
-                    self.board_cap(cap)
-                self.checkpoint(checkpoint)
-                self.backlog(backlog)
-                got = self.lean()
-                has_answered = any(done for _, done in items or [])
-                self.assertEqual((got["pick"], got["forced"]), (want, "yes" if has_answered else "no"), got)
-                if why:
-                    self.assertIn("lean: no low-risk work; pass for " + why, got["why"])
-                if has_answered:
-                    self.assertEqual(got["why"].count("answered"), 1, "the ids are named once")
-
     def test_untagged_means_no_known_tag_anywhere_on_the_bullet(self):
-        # form, backlog, expected pick: a non-leading known tag is tagged, an unknown leading
-        # parenthesis is not; each board has a free slot
-        for form, backlog, want in [
-            ("lean", "- see page (debug) blank\n", "drained"),
-            ("lean", "- (maybe) idea\n", "run"),
-            ("plain", "- later idea (milestone)\n", "wait"),
-            ("plain", "- (maybe) idea\n", "milestone M2"),
+        # backlog, expected pick: a non-leading known tag is tagged, an unknown leading parenthesis is
+        # not; the board has a free slot
+        for backlog, want in [
+            ("- later idea (milestone)\n", "wait"),
+            ("- (maybe) idea\n", "milestone M2"),
         ]:
-            with self.subTest(form=form, backlog=backlog):
-                if form == "lean":
-                    self.checkpoint({})
-                    self.board()
-                else:
-                    self.blocked_m2()
-                    self.s_board_open()
+            with self.subTest(backlog=backlog):
+                self.blocked_m2()
+                self.s_board_open()
                 self.backlog(backlog)
-                got = self.lean() if form == "lean" else self.pick()
+                got = self.pick()
                 self.assertEqual(got["pick"], want, got)
 
     def sub(self, *args):
@@ -565,7 +475,6 @@ class MergePickTest(ScratchCase):
         self.risk("high")
 
     pick = NextTest.pick
-    lean = NextTest.lean
     write = NextTest.write
     backlog = NextTest.backlog
     checkpoint = NextTest.checkpoint
@@ -805,28 +714,25 @@ class MergePickTest(ScratchCase):
         def answered():
             self.board(("Q1", True))
 
-        # name, form, setup, the pick with the rule off, forced (an answered item forces every pick)
+        # name, setup, the pick with the rule off, forced (an answered item forces every pick)
         rows = [
-            ("nothing else", "plain", lambda: None, "continue", "no"),
-            ("blocked milestone, nothing else moving", "plain", blocked(), "wait", "no"),
-            ("blocked milestone with open PRs", "plain", blocked({"openPRs": {"232": {"headSha": B}}}),
+            ("nothing else", lambda: None, "continue", "no"),
+            ("blocked milestone, nothing else moving", blocked(), "wait", "no"),
+            ("blocked milestone with open PRs", blocked({"openPRs": {"232": {"headSha": B}}}),
              "milestone M2", "no"),
-            ("blocked milestone with a live row", "plain", blocked_live_row, "milestone M2", "no"),
-            ("lean with an answered item", "lean", answered, "run", "yes"),
-            ("plain with an answered item", "plain", answered, "continue", "yes"),
-            ("lean with nothing else", "lean", lambda: None, "drained", "no"),
+            ("blocked milestone with a live row", blocked_live_row, "milestone M2", "no"),
+            ("an answered item", answered, "continue", "yes"),
         ]
-        for (name, form, setup, base, forced), milestone in itertools.product(rows, ("none", "M1")):
+        for (name, setup, base, forced), milestone in itertools.product(rows, ("none", "M1")):
             with self.subTest(name, milestone=milestone):
                 self.fresh()
                 self.risk("high")
                 self.candidate(self.declined("checks-pending x"), milestone=milestone)
                 setup()
-                run = self.lean if form == "lean" else self.pick
-                got = run()
+                got = self.pick()
                 self.assert_merge(got, "232", forced=forced)
                 self.risk("")
-                off = run()
+                off = self.pick()
                 self.assertNotIn("then", off)
                 self.assertEqual((off["pick"], off["forced"]), (base, forced), off)
                 self.assertEqual(got["then"], off["pick"])

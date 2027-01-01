@@ -9,6 +9,7 @@ Usage: drive-end.py classify <drive log> [<QUESTIONS.md>]
   class    stop | pause | wait | drained | nochange | cap | yield | none; yield is a stop for a
            waiting interactive session or a `plugin-updated:` line (a script the loop calls was gone,
            and its drive request restarts it on the updated plugin)
+           (`drained` is only in logs of older versions)
   reason   the stop or pause line's text after "HH:MM ", or the pick's reason for wait and drained;
            `-` for nochange, none, or an empty reason
   passes   count of `HH:MM pass <N>: ` lines (`not run` and `hit the usage limit` lines excluded)

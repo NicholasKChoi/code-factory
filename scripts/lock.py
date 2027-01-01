@@ -35,7 +35,7 @@ take, which also records the manager's current phase for the status display.
   lock.py end <owner>                  Drops every lock <owner> holds.
 
 Design lane: `lock.py acquire|phase|release|status --lane design <PROJECT_DIR> ...` works the same on
-a second lock per project, held by a `design-ahead` session (pipelines/milestone.md, Design ahead)
+a second lock per project, held by a design session (/code-factory:design; pipelines/milestone.md, Design ahead)
 beside the manager lock: the two never refuse each other, and two design-lane holders refuse each
 other as two managers do. Its file is manager-<hash>-design.json and its JSON has "lane": "design"
 (a manager lock has no "lane" key). Acquiring it is interactive-only: under a drive owner

@@ -38,7 +38,7 @@ LOCK = os.path.join(os.path.dirname(__file__), "..", "..", "scripts", "lock.py")
 INTERACTIVE = {"CLAUDE_CODE_SESSION_ID": "bob"}
 LOOP_HOLDER = {"CODE_FACTORY_LOCK_OWNER": "drive-x"}
 FULL_REQUEST = "at=2026-11-18T17:03:00-0800\nsource=Discord\n"
-LEAN_REQUEST = "at=2026-11-18T17:02:11-0800\nsource=drive-loop\nlean=yes\n"
+LOOP_REQUEST = "at=2026-11-18T17:02:11-0800\nsource=drive-loop\n"
 CHANNEL, OWNER, ME = 500, "42", 7
 
 
@@ -471,8 +471,8 @@ class PluginCmdTest(unittest.IsolatedAsyncioTestCase):
         await run.start_drive("/p", "why", "--from-answer")
         self.assertEqual(await self.records(1), ["sh yes --from-answer /p"])
         self.stub("drive-loop.py", PY_STUB)
-        await run.start_drive("/p", "why", "--lean")
-        self.assertEqual((await self.records(2))[1], " ".join(["py", "yes", sys.executable, "--lean", "/p"]))
+        await run.start_drive("/p", "why", "--later")
+        self.assertEqual((await self.records(2))[1], " ".join(["py", "yes", sys.executable, "--later", "/p"]))
         for _ in range(100):
             with open(os.path.join(self.dir, "drive-loop.log")) as f:
                 log = f.read()
@@ -919,36 +919,18 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual([s[:2] for s in self.starts],
                                  [(os.path.dirname(b), "drive request via unknown")])
 
-    async def test_a_lean_request_starts_a_lean_drive_and_any_other_a_full_one(self):
-        # request content, flags the drive starts with
-        for i, (content, flags) in enumerate([
-            ("at=2026-11-18T17:02:11-0800\nsource=drive-loop\nlean=yes\n", ("--from-answer", "--lean")),
-            ("at=2026-11-18T17:02:11-0800\nsource=drive-loop\n", ("--from-answer",)),
-            ("at=2026-11-18T17:02:11-0800\nsource=drive-loop\nlean=no\n", ("--from-answer",)),
-            ("garbage lean yes\n", ("--from-answer",)),
-            (b"\xff\xfelean=yes\x00", ("--from-answer",)),
-        ]):
-            with self.subTest(content=content):
-                b = self.board(f"lean{i}")
-                self.request(b, content)
-                self.starts.clear()
-                await self.run_loop([b])
-                self.assertEqual([s[:3] for s in self.starts],
-                                 [(os.path.dirname(b), "drive request via drive-loop" if i < 3 else
-                                   "drive request via unknown", flags)])
-
-    async def test_a_full_request_landing_during_the_take_of_a_lean_one_is_kept(self):
+    async def test_a_request_landing_during_the_take_of_another_is_kept(self):
         b = self.board("landing")
         project = os.path.dirname(b)
-        lean = "at=2026-11-18T17:02:11-0800\nsource=drive-loop\nlean=yes\n"
-        full = "at=2026-11-18T17:03:00-0800\nsource=Discord\n"
-        path = self.request(b, lean)
+        first = "at=2026-11-18T17:02:11-0800\nsource=drive-loop\n"
+        second = "at=2026-11-18T17:03:00-0800\nsource=Discord\n"
+        path = self.request(b, first)
         name = os.path.basename(path)
 
         def requests():
             return sorted(n for n in os.listdir(os.path.dirname(path)) if n.startswith(name))
         with open(path) as f:
-            self.assertEqual(f.read(), lean)
+            self.assertEqual(f.read(), first)
         self.assertEqual(requests(), [name])
         real_open = open
 
@@ -965,7 +947,7 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
             def read(self):
                 text = self.f.read()
                 with real_open(path + ".landing", "w") as g:
-                    g.write(full)
+                    g.write(second)
                 os.replace(path + ".landing", path)
                 return text
 
@@ -974,12 +956,12 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
             return LandAfterRead(f) if str(file).startswith(path) else f
         with mock.patch("builtins.open", open_landing):
             await run.take_request(project, covered=False)
-        self.assertEqual([s[2] for s in self.starts], [("--from-answer", "--lean")])
+        self.assertEqual([s[2] for s in self.starts], [("--from-answer",)])
         self.assertEqual(requests(), [name])
         with open(path) as f:
-            self.assertEqual(f.read(), full)
+            self.assertEqual(f.read(), second)
         await run.take_request(project, covered=False)
-        self.assertEqual([s[2] for s in self.starts], [("--from-answer", "--lean"), ("--from-answer",)])
+        self.assertEqual([s[2] for s in self.starts], [("--from-answer",), ("--from-answer",)])
         self.assertEqual(requests(), [])
 
     async def test_a_request_that_vanishes_before_the_remove_starts_nothing(self):
@@ -1191,16 +1173,12 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
             return f.read().splitlines()
 
     async def test_a_leftover_of_a_dead_bot_starts_its_drive_once(self):
-        for content, flags in [(FULL_REQUEST, ("--from-answer",)), (LEAN_REQUEST, ("--from-answer", "--lean"))]:
-            with self.subTest(flags=flags):
-                b = self.board(f"dead{len(flags)}")
-                self.leftover(b, self.dead_pid(), content)
-                self.starts.clear()
-                await self.run_loop([b], sweeps=3)
-                self.assertEqual([s[:3] for s in self.starts],
-                                 [(os.path.dirname(b), f"drive request via {run.request_source(content)}",
-                                   flags)])
-                self.assertEqual(self.request_files(b), [])
+        b = self.board("dead")
+        self.leftover(b, self.dead_pid(), LOOP_REQUEST)
+        await self.run_loop([b], sweeps=3)
+        self.assertEqual([s[:3] for s in self.starts],
+                         [(os.path.dirname(b), "drive request via drive-loop", ("--from-answer",))])
+        self.assertEqual(self.request_files(b), [])
 
     async def test_a_leftover_of_a_running_process_is_left_alone(self):
         real_kill = os.kill
@@ -1221,15 +1199,15 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(self.contents(path), FULL_REQUEST)
                 self.assertEqual(self.starts, [])
 
-    async def test_a_leftover_and_a_newer_request_start_one_full_drive(self):
-        for left, newer in [(LEAN_REQUEST, FULL_REQUEST), (FULL_REQUEST, LEAN_REQUEST)]:
-            with self.subTest(leftover_lean=left == LEAN_REQUEST):
-                b = self.board(f"both-{left == LEAN_REQUEST}")
+    async def test_a_leftover_and_a_newer_request_start_one_drive(self):
+        for left, newer in [(LOOP_REQUEST, FULL_REQUEST), (FULL_REQUEST, LOOP_REQUEST)]:
+            with self.subTest(newer=newer):
+                b = self.board(f"both-{newer == LOOP_REQUEST}")
                 self.leftover(b, self.dead_pid(), left)
                 self.request(b, newer)
                 self.starts.clear()
                 await self.run_loop([b], sweeps=3)
-                self.assertEqual([s[1:3] for s in self.starts], [("drive request via Discord", ("--from-answer",))])
+                self.assertEqual([s[1:3] for s in self.starts], [(f"drive request via {run.request_source(newer)}", ("--from-answer",))])
                 self.assertEqual(self.request_files(b), [])
 
     async def test_a_waiting_leftover_survives_until_the_hold_ends(self):
@@ -1290,13 +1268,13 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_a_request_that_cannot_be_read_stays_at_its_path_and_the_leftovers_are_still_taken(self):
         b = self.board("unreadable-request")
-        self.leftover(b, self.dead_pid(), LEAN_REQUEST)
+        self.leftover(b, self.dead_pid(), LOOP_REQUEST)
         path = self.request(b)
         os.chmod(path, 0)
         self.starts.clear()
         await self.run_loop([b], sweeps=2)
         await self.stop_loop()
-        self.assertEqual([s[2] for s in self.starts], [("--from-answer", "--lean")])
+        self.assertEqual([s[2] for s in self.starts], [("--from-answer",)])
         self.assertEqual(self.request_files(b), [os.path.basename(path)])
 
     async def test_concurrent_recoveries_of_one_leftover_start_one_drive(self):
@@ -1320,13 +1298,13 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
     async def test_a_bot_killed_mid_recovery_leaves_a_leftover_a_later_sweep_takes(self):
         b = self.board("killed")
         project = os.path.dirname(b)
-        first = self.leftover(b, self.dead_pid(), LEAN_REQUEST)
+        first = self.leftover(b, self.dead_pid(), LOOP_REQUEST)
         self.other_bot(project, "die")
         files = self.request_files(b)
         self.assertEqual(len(files), 1)
         self.assertNotEqual(files[0], os.path.basename(first))
         await self.run_loop([b], sweeps=2)
-        self.assertEqual([s[2] for s in self.starts], [("--from-answer", "--lean")])
+        self.assertEqual([s[2] for s in self.starts], [("--from-answer",)])
         self.assertEqual(self.request_files(b), [])
 
     async def test_a_leftover_of_a_reused_pid_is_recovered_and_one_of_the_same_process_is_left_alone(self):
@@ -1335,23 +1313,23 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
         same, other = run.start_identity(pid), run.start_identity(os.getpid())
         self.assertNotIn(None, (same, other))
         self.assertNotEqual(same, other)
-        self.leftover(b, pid, LEAN_REQUEST, identity=other)
-        kept = self.leftover(b, pid, LEAN_REQUEST, identity=same)
+        self.leftover(b, pid, LOOP_REQUEST, identity=other)
+        kept = self.leftover(b, pid, LOOP_REQUEST, identity=same)
         await self.run_loop([b], sweeps=3)
         await self.stop_loop()
-        self.assertEqual([s[1:3] for s in self.starts], [("drive request via drive-loop", ("--from-answer", "--lean"))])
+        self.assertEqual([s[1:3] for s in self.starts], [("drive request via drive-loop", ("--from-answer",))])
         self.assertEqual(self.request_files(b), [os.path.basename(kept)])
 
     async def test_an_unreadable_identity_or_a_pid_only_name_keeps_a_running_pids_leftover(self):
         b = self.board("unreadable-identity")
         unreadable, reused = self.running(), self.running()
-        kept = [self.leftover(b, unreadable, LEAN_REQUEST, identity="aaaa"),
-                self.leftover(b, unreadable, LEAN_REQUEST)]
-        self.leftover(b, reused, LEAN_REQUEST, identity="bbbb")
+        kept = [self.leftover(b, unreadable, LOOP_REQUEST, identity="aaaa"),
+                self.leftover(b, unreadable, LOOP_REQUEST)]
+        self.leftover(b, reused, LOOP_REQUEST, identity="bbbb")
         with self.identities({unreadable: None, reused: "cccc"}):
             await self.run_loop([b], sweeps=3)
             await self.stop_loop()
-        self.assertEqual([s[2] for s in self.starts], [("--from-answer", "--lean")])
+        self.assertEqual([s[2] for s in self.starts], [("--from-answer",)])
         self.assertEqual(self.request_files(b), sorted(os.path.basename(k) for k in kept))
 
     async def test_a_take_is_named_for_the_takers_identity_or_its_pid_alone_when_unreadable(self):
@@ -1385,7 +1363,7 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
             with self.subTest(identity=identity):
                 bad, good = self.board(f"bad-{len(identity)}"), self.board(f"good-{len(identity)}")
                 path = self.leftover(bad, self.dead_pid(), identity=identity)
-                self.leftover(good, self.dead_pid(), LEAN_REQUEST, identity="abc123")
+                self.leftover(good, self.dead_pid(), LOOP_REQUEST, identity="abc123")
                 self.starts.clear()
                 with self.assertLogs("code-factory-bot", "WARNING") as logs:
                     await self.run_loop([bad, good], sweeps=2)
@@ -1393,7 +1371,7 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(os.path.basename(path), "\n".join(logs.output))
                 self.assertEqual(self.contents(path), FULL_REQUEST)
                 self.assertEqual([s[:3] for s in self.starts],
-                                 [(os.path.dirname(good), "drive request via drive-loop", ("--from-answer", "--lean"))])
+                                 [(os.path.dirname(good), "drive request via drive-loop", ("--from-answer",))])
 
     async def test_a_recoverers_own_claim_is_recovered_once_its_pid_is_reused_and_left_alone_while_it_runs(self):
         real_kill = os.kill
@@ -1401,7 +1379,7 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
             with self.subTest(reused=reused):
                 b = self.board(f"claim-{reused}")
                 project = os.path.dirname(b)
-                self.leftover(b, self.dead_pid(), LEAN_REQUEST)
+                self.leftover(b, self.dead_pid(), LOOP_REQUEST)
                 self.other_bot(project, "die")
                 files = self.request_files(b)
                 self.assertEqual(len(files), 1)
@@ -1418,7 +1396,7 @@ class RequestLoopTest(unittest.IsolatedAsyncioTestCase):
                     await self.run_loop([b], sweeps=2)
                     await self.stop_loop()
                 if reused:
-                    self.assertEqual([s[2] for s in self.starts], [("--from-answer", "--lean")])
+                    self.assertEqual([s[2] for s in self.starts], [("--from-answer",)])
                     self.assertEqual(self.request_files(b), [])
                 else:
                     self.assertEqual(self.starts, [])

@@ -221,48 +221,17 @@ class ForcedPickTest(unittest.TestCase):
                          ["no", "yes", "no", "no"])
 
 
-class LeanLoopTest(unittest.TestCase):
-    """--lean takes forced picks from `next.py lean`, which defers a (debug) item."""
+class ForcedDebugPickTest(unittest.TestCase):
+    """A (debug) backlog item forces the pick."""
 
-    board = None
-
-    def run_loop(self, flags):
-        s = self.s = Scratch()
+    def test_an_unchanged_pass_is_rerun(self):
+        s = Scratch()
         self.addCleanup(s.cleanup)
         with open(os.path.join(s.factory, "BACKLOG.md"), "w") as f:
             f.write("# Backlog\n\n- (debug) page blank\n")
-        if self.board:
-            with open(os.path.join(s.project, self.board[0]), "w") as f:
-                f.write(self.board[1])
-        return DriveLoopTest.drive(self, s, [UNCHANGED, UNCHANGED, UNCHANGED], flags)
-
-    def test_plain_loop_reruns_the_forced_debug_pick(self):
-        code, lines, _ = self.run_loop(())
+        code, lines, _ = DriveLoopTest.drive(self, s, [UNCHANGED, UNCHANGED, UNCHANGED])
         self.assertEqual(code, 1)
         self.assertTrue(any("skipped next.py pick debug item" in line for line in lines), lines)
-
-    def test_lean_loop_on_a_drained_pick_runs_no_pass(self):
-        code, lines, _ = self.run_loop(("--lean",))
-        self.assertEqual(code, 0, lines)
-        self.assertTrue(any("pass 1 not run: next.py pick drained (lean: no low-risk work" in line
-                            for line in lines), lines)
-        self.assertEqual(re.findall(r" pass \d+: .* changed=(\w+) ", "\n".join(lines)), [])
-        self.assertFalse(os.path.exists(os.path.join(self.s.root, "counter")), "no claude session ran")
-
-    def test_lean_loop_with_an_open_pr_runs_a_pass(self):
-        self.board = ("checkpoint.json", OPEN_PR)
-        code, lines, _ = self.run_loop(("--lean",))
-        self.assertEqual(code, 0, lines)
-        self.assertFalse(any(" not run: " in line for line in lines), lines)
-        self.assertEqual(re.findall(r" pass \d+: .* changed=(\w+) ", "\n".join(lines)), ["no"])
-
-
-    def test_lean_loop_reruns_an_unchanged_pass_while_an_answered_item_forces_the_pick(self):
-        self.board = ("QUESTIONS.md", "\n\nnext: Q2\n\n## Q1: q\nkind: decision\n"
-                      "answered: 2026-11-18T00:00Z test\n\n### Answer\nyes\n")
-        code, lines, _ = self.run_loop(("--lean",))
-        self.assertEqual(code, 1, lines)
-        self.assertTrue(any("skipped next.py pick run" in line for line in lines), lines)
 
 
 class WaitPickTest(unittest.TestCase):
@@ -490,69 +459,57 @@ class DeferredDriveTest(unittest.TestCase):
             open(state_file(s, "yield"), "w").close()
         else:
             steps = [{**CHANGED, "yield_age": 0}, UNCHANGED]
-            # An open PR, so next.py lean has a pick and a lean loop runs pass 1.
             with open(os.path.join(s.project, "checkpoint.json"), "w") as f:
                 f.write(OPEN_PR)
         return DriveLoopTest.start(s, steps, flags, **self.env(s), **env)
 
     @staticmethod
-    def own_request(lean):
-        return (r"^at=\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d{4}\nsource=drive-loop\n"
-                + ("lean=yes\n" if lean else "") + "$")
+    def own_request():
+        return r"^at=\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d{4}\nsource=drive-loop\n$"
 
     def read_request(self, s):
         self.assertEqual(self.requests(s), [os.path.basename(request_path(s))])
         with open(request_path(s)) as f:
             return f.read()
 
-    def test_a_lean_loop_leaves_a_lean_request(self):
+    def test_the_loop_leaves_its_own_request(self):
         for exit in self.EXITS:
-            for flags in ((), ("--lean",)):
-                with self.subTest(exit=exit, flags=flags):
-                    s = self.scratch()
-                    done = self.end_at(s, exit, flags)
-                    self.assertEqual(done.returncode, 0, done.stderr)
-                    self.assertEqual(YieldTest.passes_run(s), 1 if exit == "yield before pass 2" else 0)
-                    self.assertRegex(self.read_request(s), self.own_request(bool(flags)))
+            with self.subTest(exit=exit):
+                s = self.scratch()
+                done = self.end_at(s, exit)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(YieldTest.passes_run(s), 1 if exit == "yield before pass 2" else 0)
+                self.assertRegex(self.read_request(s), self.own_request())
 
-    def test_a_full_request_is_never_downgraded(self):
+    def test_a_request_already_there_is_replaced(self):
         full = "at=2026-11-18T17:02:11-0800\nsource=Discord\n"
-        lean = "at=2026-11-18T17:02:11-0800\nsource=drive-loop\nlean=yes\n"
-        # exit, loop flags, request there before the loop, request landing just before the write,
-        # content after (None: the loop's own full request)
-        for exit, flags, before, lands, after in [
-            ("held interactive lock", ("--lean",), full, None, full),
-            ("yield before pass 1", ("--lean",), full, None, full),
-            ("yield before pass 2", ("--lean",), None, full, full),
-            ("held interactive lock", (), lean, None, None),
-            ("yield before pass 1", (), lean, None, None),
-            ("yield before pass 2", (), None, lean, None),
+        # exit, request there before the loop, request landing just before the write
+        for exit, before, lands in [
+            ("held interactive lock", full, None),
+            ("yield before pass 1", full, None),
+            ("yield before pass 2", None, full),
         ]:
-            with self.subTest(exit=exit, flags=flags, before=before, lands=lands):
+            with self.subTest(exit=exit, before=before, lands=lands):
                 s = self.scratch()
                 if before:
                     os.makedirs(os.path.dirname(request_path(s)), exist_ok=True)
                     with open(request_path(s), "w") as f:
                         f.write(before)
-                done = self.end_at(s, exit, flags, LAND_FIRST=lands)
+                done = self.end_at(s, exit, LAND_FIRST=lands)
                 self.assertEqual(done.returncode, 0, done.stderr)
                 self.assertEqual(len(self.watched(s)), 1, "the loop wrote its request")
-                if after:
-                    self.assertEqual(self.read_request(s), after)
-                else:
-                    self.assertRegex(self.read_request(s), self.own_request(False))
+                self.assertRegex(self.read_request(s), self.own_request())
 
     def test_a_failed_request_write_is_reported(self):
         for exit in self.EXITS:
-            for flags in ((), ("--lean",)):
-                with self.subTest(exit=exit, flags=flags):
-                    s = self.scratch()
-                    done = self.end_at(s, exit, flags, FAIL_REQUEST="1")
-                    self.assertEqual(len(self.watched(s)), 1, "the loop tried to write its request")
-                    self.assertEqual(done.returncode, 1, done.stdout)
-                    self.assertIn("drive-loop.py: could not write the drive request %s; the drive will not "
-                                  "resume from it" % request_path(s), done.stderr.splitlines())
-                    self.assertEqual(self.requests(s), [])
+            with self.subTest(exit=exit):
+                s = self.scratch()
+                done = self.end_at(s, exit, FAIL_REQUEST="1")
+                self.assertEqual(len(self.watched(s)), 1, "the loop tried to write its request")
+                self.assertEqual(done.returncode, 1, done.stdout)
+                self.assertIn("drive-loop.py: could not write the drive request %s; the drive will not "
+                              "resume from it" % request_path(s), done.stderr.splitlines())
+                self.assertEqual(self.requests(s), [])
 
 
 class LoopLockTest(unittest.TestCase):
@@ -1175,7 +1132,7 @@ class DiscoveryTest(unittest.TestCase):
         s = Scratch()
         self.addCleanup(s.cleanup)
         if row:
-            # A low-risk standalone row, so both a plain and a lean pass pick `run`.
+            # A standalone row, so a pass picks `run`.
             s.add_row(id="ENG-001", title="t", milestone="none", risk="low", status="ready")
         return s
 
@@ -1184,20 +1141,17 @@ class DiscoveryTest(unittest.TestCase):
             fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
     def test_due_scanners_run_in_one_discover_session_before_pass_1(self):
-        for flags, pass_prompt in (((), PASS), (("--lean",), PASS + " lean")):
-            with self.subTest(flags=flags):
-                s = self.scratch(row=True)
-                code, lines, _ = DriveLoopTest.drive(
-                    self, s, [{"cost": 0.25}, {"cost": 0.5}], flags, due=("docs", "standalone"))
-                self.assertEqual(code, 0, lines)
-                self.assertEqual(prompts(s), [DISCOVER, pass_prompt])
-                [found] = [i for i, line in enumerate(lines) if " discovery: " in line]
-                [first] = [i for i, line in enumerate(lines) if " pass 1: " in line]
-                self.assertLess(found, first)
-                self.assertRegex(lines[found], r" discovery: ok due=docs,standalone total=0\.25 session=s0 "
-                                               r"cost=0\.25 turns=1 context=- \| headline 0$")
-                self.assertEqual(DriveLoopTest.pass_totals(lines), ["0.75"])
-                self.assertEqual(DriveLoopTest.final_total(lines), "0.75")
+        s = self.scratch(row=True)
+        code, lines, _ = DriveLoopTest.drive(self, s, [{"cost": 0.25}, {"cost": 0.5}], due=("docs", "standalone"))
+        self.assertEqual(code, 0, lines)
+        self.assertEqual(prompts(s), [DISCOVER, PASS])
+        [found] = [i for i, line in enumerate(lines) if " discovery: " in line]
+        [first] = [i for i, line in enumerate(lines) if " pass 1: " in line]
+        self.assertLess(found, first)
+        self.assertRegex(lines[found], r" discovery: ok due=docs,standalone total=0\.25 session=s0 "
+                                       r"cost=0\.25 turns=1 context=- \| headline 0$")
+        self.assertEqual(DriveLoopTest.pass_totals(lines), ["0.75"])
+        self.assertEqual(DriveLoopTest.final_total(lines), "0.75")
 
     def test_not_due_runs_no_discover_session(self):
         s = self.scratch()
@@ -1391,13 +1345,12 @@ def pass_lines(lines):
 
 
 class PassDriverTest(unittest.TestCase):
-    """Under `passDriver: script`, a `run` pass of a loop without --lean runs run-pass.py."""
+    """Under `passDriver: script`, a `run` pass runs run-pass.py."""
 
     def scratch(self, value="script", row=True):
         s = Scratch()
         self.addCleanup(s.cleanup)
         if row:
-            # Low risk, so a --lean loop also picks `run`.
             s.add_row(id="ENG-001", title="t", milestone="none", risk="low", status="ready")
         if value != "missing":
             set_pass_driver(s, value)
@@ -1627,7 +1580,6 @@ class PassDriverTest(unittest.TestCase):
             ("no passDriver field", None, True, (), [PASS]),
             ("unrecognized value", "scripts", True, (), [PASS]),
             ("no REPO.md", "missing", True, (), [PASS]),
-            ("--lean loop", "script", True, ("--lean",), [PASS + " lean"]),
             ("pick other than run", "script", False, (), [PASS]),
         ]:
             with self.subTest(name):
@@ -1764,10 +1716,10 @@ class PluginUpdateTest(unittest.TestCase):
         self.assertRegex(tail[0] if tail else "", r"^total cost: ")
         self.assertEqual(tail[1:], ["ended"])
 
-    def assert_request(self, s, lean=False):
+    def assert_request(self, s):
         self.assertTrue(os.path.exists(request_path(s)), "no drive request")
         with open(request_path(s)) as f:
-            self.assertRegex(f.read(), DeferredDriveTest.own_request(lean))
+            self.assertRegex(f.read(), DeferredDriveTest.own_request())
 
     def lock_calls(self):
         if not os.path.exists(self.env["LOCK_CALLS"]):
@@ -1906,29 +1858,28 @@ class PluginUpdateTest(unittest.TestCase):
 
     def test_the_restart_resolves_drive_loop(self):
         for form in ("py", "neither"):
-            for flags in ((), ("--lean",)):
-                with self.subTest(form=form, flags=flags):
-                    s = self.scratch()
-                    with open(os.path.join(s.project, "checkpoint.json"), "w") as f:
-                        f.write(OPEN_PR)
-                    self.queue_rerun_at_release()
-                    step = dict(UNCHANGED)
-                    if form == "py":
-                        step["write"] = {self.script("drive-loop.py"): LOOP_PY}
-                    else:
-                        step["remove"] = [self.script("drive-loop.py")]
-                    done = DriveLoopTest.start(s, [step], flags, plugin=self.root, **self.env)
-                    self.assertIn("an answer arrived as the loop ended; starting again", done.stdout.splitlines())
-                    if form == "py":
-                        self.assertEqual(done.returncode, 0, done.stderr)
-                        with open(self.env["RESTART_CALLS"]) as f:
-                            self.assertEqual([json.loads(line) for line in f], [[*flags, s.project]])
-                    else:
-                        self.assertEqual(done.returncode, 1, done.stderr)
-                        self.assertEqual(done.stderr.splitlines(), [
-                            "drive-loop.py: cannot start again: no drive-loop script (.py or .sh) in "
-                            "%s/scripts; leaving a drive request" % self.root])
-                        self.assert_request(s, lean=bool(flags))
+            with self.subTest(form=form):
+                s = self.scratch()
+                with open(os.path.join(s.project, "checkpoint.json"), "w") as f:
+                    f.write(OPEN_PR)
+                self.queue_rerun_at_release()
+                step = dict(UNCHANGED)
+                if form == "py":
+                    step["write"] = {self.script("drive-loop.py"): LOOP_PY}
+                else:
+                    step["remove"] = [self.script("drive-loop.py")]
+                done = DriveLoopTest.start(s, [step], plugin=self.root, **self.env)
+                self.assertIn("an answer arrived as the loop ended; starting again", done.stdout.splitlines())
+                if form == "py":
+                    self.assertEqual(done.returncode, 0, done.stderr)
+                    with open(self.env["RESTART_CALLS"]) as f:
+                        self.assertEqual([json.loads(line) for line in f], [[s.project]])
+                else:
+                    self.assertEqual(done.returncode, 1, done.stderr)
+                    self.assertEqual(done.stderr.splitlines(), [
+                        "drive-loop.py: cannot start again: no drive-loop script (.py or .sh) in "
+                        "%s/scripts; leaving a drive request" % self.root])
+                    self.assert_request(s)
 
     def test_a_loop_started_by_a_relative_path_restarts(self):
         s = self.scratch()
@@ -1994,27 +1945,24 @@ class PluginUpdateRequestTest(unittest.TestCase):
 
     FULL = "at=2026-11-18T17:02:11-0800\nsource=Discord\n"
 
-    def end(self, flags, **env):
+    def end(self, **env):
         """A loop whose pass 1 removes discovery.py; returns the scratch and the finished process."""
         s = self.scratch()
-        # An open PR, so next.py lean has a pick and a lean loop runs pass 1.
         with open(os.path.join(s.project, "checkpoint.json"), "w") as f:
             f.write(OPEN_PR)
         steps = [{**CHANGED, "remove": [self.script("discovery.py")]}, CHANGED, UNCHANGED]
-        return s, DriveLoopTest.start(s, steps, flags, plugin=self.root, **self.env, **env)
+        return s, DriveLoopTest.start(s, steps, plugin=self.root, **self.env, **env)
 
-    def test_a_lean_loop_leaves_a_lean_request(self):
-        for flags in ((), ("--lean",)):
-            with self.subTest(flags=flags):
-                s, done = self.end(flags)
-                self.assertEqual(done.returncode, 0, done.stderr)
-                self.assertEqual(YieldTest.passes_run(s), 1)
-                [log] = glob.glob(os.path.join(s.project, "reports", "drive-*.md"))
-                with open(log) as f:
-                    self.assertIn(" plugin-updated: ", f.read())
-                self.assert_request(s, lean=bool(flags))
+    def test_the_loop_leaves_its_own_request(self):
+        s, done = self.end()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(YieldTest.passes_run(s), 1)
+        [log] = glob.glob(os.path.join(s.project, "reports", "drive-*.md"))
+        with open(log) as f:
+            self.assertIn(" plugin-updated: ", f.read())
+        self.assert_request(s)
 
-    def test_a_full_request_is_not_downgraded(self):
+    def test_a_request_already_there_is_replaced(self):
         s = self.scratch()
         with open(os.path.join(s.project, "checkpoint.json"), "w") as f:
             f.write(OPEN_PR)
@@ -2022,14 +1970,13 @@ class PluginUpdateRequestTest(unittest.TestCase):
         with open(request_path(s), "w") as f:
             f.write(self.FULL)
         steps = [{**CHANGED, "remove": [self.script("discovery.py")]}, CHANGED, UNCHANGED]
-        done = DriveLoopTest.start(s, steps, ("--lean",), plugin=self.root, **self.env)
+        done = DriveLoopTest.start(s, steps, plugin=self.root, **self.env)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(YieldTest.passes_run(s), 1)
-        with open(request_path(s)) as f:
-            self.assertEqual(f.read(), self.FULL)
+        self.assert_request(s)
 
     def test_a_failed_request_write_exits_1_naming_the_path(self):
-        s, done = self.end((), FAIL_REQUEST="1")
+        s, done = self.end(FAIL_REQUEST="1")
         self.assertEqual(YieldTest.passes_run(s), 1)
         self.assertEqual(done.returncode, 1, done.stdout)
         self.assertIn("drive-loop.py: could not write the drive request %s; the drive will not "
