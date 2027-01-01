@@ -24,6 +24,11 @@ Report grammar (any break is "unparsed"):
     [a-z][a-z-]*, one space after the colon, value stripped and non-empty); the first is
     `verdict: <WORD>` with WORD in WORDS[agent]. A key appears at most once, except the repeatable
     keys in REPEATABLE (`pr`, `fail`, `body`, `pushed`). Any key name is kept; values are checked only by RULES.
+  Headless block: with no `## Verdict` heading, the last run of non-blank lines (trailing blank lines
+    ignored) is taken as the block when none of its lines is fenced or inside a fence, its first line
+    is `verdict: <WORD>` and the report passes every other rule here with that run as the block;
+    otherwise the reason is `no ## Verdict heading`. "Before `## Verdict`" below then means before
+    the block.
   Required fixes: at most one `## Required fixes`; when present it is the last `##` heading before
     `## Verdict`. Its body holds blank lines, `### <task id>` headings, and items. An item starts at
     `- [ ] ` or `- [x] ` and takes each following line indented by two or more spaces (and blank
@@ -77,6 +82,8 @@ Gap(text, tag).
 CLI stdout on success (exit 0): `verdict=<WORD>`, each block key after it in order as `<key>=<value>`
 (a repeatable key once per value), then `section.fixes=<n>` and
 `section.gaps=<n> owner=<k> mechanical=<m>`.
+A headless block that parses also writes `verdict.py: warning: block has no ## Verdict heading` to
+stderr. parse and parse_text print nothing.
 Unparsed: exit 3, empty stdout, stderr `verdict.py: unparsed: <reason>`.
 Wrong argument count or unknown agent: exit 2, usage line on stderr.
 """
@@ -139,6 +146,7 @@ class Verdict:
     has_gaps_section: bool = False
     groups: dict = field(default_factory=dict)
     mutation_rows: list = field(default_factory=list)
+    headless: bool = False
 
 
 def fence_map(lines):
@@ -272,14 +280,32 @@ def parse_text(text, agent):
     heads = [(i, l.rstrip()) for i, l in enumerate(lines)
              if not fenced[i] and (l.startswith("## ") or l.startswith("# ") or l.rstrip() in ("#", "##"))]
     verdicts = [i for i, h in heads if h == "## Verdict"]
-    if not verdicts:
-        raise Unparsed("no ## Verdict heading")
     if len(verdicts) > 1:
         raise Unparsed("more than one ## Verdict heading")
-    vi = verdicts[0]
+    if verdicts:
+        return parse_block(lines, fenced, heads, verdicts[0], verdicts[0] + 1, agent)
 
+    end = len(lines)
+    while end and not lines[end - 1].strip():
+        end -= 1
+    start = end
+    while start and lines[start - 1].strip():
+        start -= 1
+    if not any(fenced[start:end]):
+        try:
+            v = parse_block(lines, fenced, heads, start, start, agent)
+            v.headless = True
+            return v
+        except Unparsed:
+            pass
+    # Callers route on this reason, so a broken headless block must not report its own.
+    raise Unparsed("no ## Verdict heading")
+
+
+def parse_block(lines, fenced, heads, vi, first, agent):
+    """Parses the block from line `first`; the sections before it end at line `vi`."""
     keys, lists, pairs, word = {}, {k: [] for k in REPEATABLE}, [], None
-    for line in lines[vi + 1:]:
+    for line in lines[first:]:
         if not line.strip():
             continue
         m = KEY_LINE.match(line)
@@ -515,6 +541,8 @@ def main(argv):
     except Unparsed as e:
         print(f"verdict.py: unparsed: {e}", file=sys.stderr)
         return 3
+    if v.headless:
+        print("verdict.py: warning: block has no ## Verdict heading", file=sys.stderr)
     out = [f"verdict={v.word}"] + [f"{k}={val}" for k, val in v.pairs]
     out += [f"section.fixes={len(v.fixes)}", f"section.gaps={gaps_summary(v.gaps)}"]
     print("\n".join(out))

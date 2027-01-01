@@ -290,7 +290,8 @@ Spec-gate, ticket, implementer, docs, review, acceptance-test, suite, tech-lead,
 words and keys and when each key is written.
 
 - The block is the report's last lines: `## Verdict`, then `verdict: <WORD>`, then one
-  `<key>: <value>` line per key.
+  `<key>: <value>` line per key. Always write the heading; the parser also accepts, with a warning, a
+  report that omits it when its last contiguous non-blank lines are the block.
 - Each key appears at most once, except the repeatable `pr:` and `fail:`. No value holds a newline.
 - A report with no block, two blocks, or a word outside its agent's set, or one that fails its
   agent's cross-field rules (the keys and section a word requires; the header of
