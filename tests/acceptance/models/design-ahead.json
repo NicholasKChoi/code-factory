@@ -23,7 +23,7 @@
     "record": "record <project> M2 '1 design'",
     "adopt": "adopt <project> M2",
     "commit": "commit <project> <message>",
-    "bad-step": "record <project> M2 '3 tickets'",
+    "bad-step": "record <project> M2 '4 questions'",
     "no-args": "no arguments",
     "unknown-subcommand": "bogus <project>",
     "wrong-count": "start",
@@ -85,10 +85,10 @@
     {"id": "bad-checkpoint-record", "from": "bad-checkpoint", "input": "record", "to": "=", "exit": 0, "stdout": [], "stderr": []},
     {"id": "bad-checkpoint-adopt", "from": "bad-checkpoint", "input": "adopt", "to": "=", "exit": 0, "stdout": ["^step: 0 criteria$"], "stderr": []},
     {"id": "bad-checkpoint-commit", "from": "bad-checkpoint", "input": "commit", "to": "=", "exit": 1, "stdout": [], "stderr": ["^{script}: no design-ahead\\.json: nothing of the design lane to commit$"]},
-    {"id": "bad-step", "from": "*", "input": "bad-step", "to": "=", "exit": 2, "stdout": [], "stderr": ["^{script}: unknown step '3 tickets' \\(one of: 0 criteria, 1 design, 1b design approval, 2 plan\\)$"]},
-    {"id": "no-args", "from": "*", "input": "no-args", "to": "=", "exit": 2, "stdout": [], "stderr": ["^usage: {script} start <PROJECT_DIR> \\[<id>\\] \\| record <PROJECT_DIR> <id> <step> \\| adopt <PROJECT_DIR> <id> \\| commit <PROJECT_DIR> <message>$"]},
-    {"id": "unknown-subcommand", "from": "*", "input": "unknown-subcommand", "to": "=", "exit": 2, "stdout": [], "stderr": ["^usage: {script} start <PROJECT_DIR> \\[<id>\\] \\| record <PROJECT_DIR> <id> <step> \\| adopt <PROJECT_DIR> <id> \\| commit <PROJECT_DIR> <message>$"]},
-    {"id": "wrong-count", "from": "*", "input": "wrong-count", "to": "=", "exit": 2, "stdout": [], "stderr": ["^usage: {script} start <PROJECT_DIR> \\[<id>\\] \\| record <PROJECT_DIR> <id> <step> \\| adopt <PROJECT_DIR> <id> \\| commit <PROJECT_DIR> <message>$"]},
+    {"id": "bad-step", "from": "*", "input": "bad-step", "to": "=", "exit": 2, "stdout": [], "stderr": ["^{script}: unknown step '4 questions' \\(one of: 0 criteria, 1 design, 1b design approval, 2 plan, 3 tickets\\)$"], "impls": ["py"]},
+    {"id": "no-args", "from": "*", "input": "no-args", "to": "=", "exit": 2, "stdout": [], "stderr": ["^usage: {script} start <PROJECT_DIR> \\[<id>\\] \\| record <PROJECT_DIR> <id> <step> \\| adopt <PROJECT_DIR> <id> \\| finish <PROJECT_DIR> <id> \\| commit <PROJECT_DIR> <message>$"], "impls": ["py"]},
+    {"id": "unknown-subcommand", "from": "*", "input": "unknown-subcommand", "to": "=", "exit": 2, "stdout": [], "stderr": ["^usage: {script} start <PROJECT_DIR> \\[<id>\\] \\| record <PROJECT_DIR> <id> <step> \\| adopt <PROJECT_DIR> <id> \\| finish <PROJECT_DIR> <id> \\| commit <PROJECT_DIR> <message>$"], "impls": ["py"]},
+    {"id": "wrong-count", "from": "*", "input": "wrong-count", "to": "=", "exit": 2, "stdout": [], "stderr": ["^usage: {script} start <PROJECT_DIR> \\[<id>\\] \\| record <PROJECT_DIR> <id> <step> \\| adopt <PROJECT_DIR> <id> \\| finish <PROJECT_DIR> <id> \\| commit <PROJECT_DIR> <message>$"], "impls": ["py"]},
     {"id": "missing-project", "from": "*", "input": "missing-project", "to": "=", "exit": 2, "stdout": [], "stderr": ["^{script}: no project dir: \\S+-gone$"]}
   ]
 }

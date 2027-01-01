@@ -100,7 +100,7 @@ class StartTest(DesignAheadCase):
         done = self.da("start")
         self.assertEqual(done.returncode, 1)
         self.assertIn("checkpoint.json is not a JSON object", done.stderr)
-        self.assertEqual(self.da("record", "M2", "3 tickets").returncode, 2)
+        self.assertEqual(self.da("record", "M2", "4 questions").returncode, 2)
         self.assertEqual(self.s.run("scripts/design-ahead.py", "start").returncode, 2)
         self.assertEqual(self.s.run("scripts/design-ahead.py", "start", "/nonexistent").returncode, 2)
 

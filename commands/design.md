@@ -1,5 +1,5 @@
 ---
-description: Set a milestone's goals and design with you, with no manager session. Starts from a short brief that holds the whole backlog.
+description: Set a milestone's goals and design with you and turn them into checked tickets, with no manager session. Starts from a short brief that holds the whole backlog.
 argument-hint: "[<slug>] [<milestone>]"
 ---
 
@@ -68,5 +68,32 @@ any open decision. Change it until they approve, then save step `2 plan`.
 
 ## 2 plan
 
-The design is approved and saved. Tell the owner that `/code-factory:manage <slug> milestone <id>` turns it into
-tickets, once the milestone in delivery is finished.
+The design is approved and saved. Run this in the background and wait without polling; it takes a while, and its agents
+run as their own sessions. While it runs, change nothing in the state dir.
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/start-pass.py" <slug> --milestone <id>
+```
+
+`stopped:` (exit 3) says why it is not time; when the plan waits for approval, go on with it. Otherwise it wrote the
+plan that `plan:` names: one outline per ticket.
+
+1. Show the owner the outlines in plain words, in order: what each builds, its risk, and what it waits for. Show the
+   plan's human actions too.
+2. Ask each `question:`. Write the answer into the design, then remove that entry from the plan. Edit the outlines as
+   the owner asks. To plan again from scratch, delete the plan file, save step `2 plan`, and run the command again.
+3. Once they approve, save step `3 tickets`. `plan:` lines name what is still open.
+
+## 3 tickets
+
+Run the same command again. It writes a ticket per outline and checks each one. Then tell the owner each `ticket:`
+with its status, the cost (`cost:`, in dollars), and each `finding:` (a problem left out of a ticket; `/code-factory:file` files one).
+
+- `question:` lines: ask the owner, write the answers to `$PROJECT_DIR/design/<id>-answers.md`, one `## <ticket id>` section per
+  ticket, save step `3 tickets`, and run it again.
+- `unwritten:`: `reason:` says why. When it names a report, a decision is missing: settle it with the owner, correct the design
+  and the plan, save, and run it again. After a failure or a usage limit, only run it again.
+- `reason:` with `handoff`: `/code-factory:manage <slug> run` takes those.
+
+A ticket that is `ready` is built by `/code-factory:pass <slug>`, `spec_ready` waits for another ticket, and
+`needs_spec` is checked again by the next pass.

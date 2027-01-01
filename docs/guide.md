@@ -454,7 +454,9 @@ its cloud environment once:
 1. **Setup script**, which installs the plugin:
 
    ```bash
-   claude plugin marketplace add NicholasKChoi/code-factory
+   # with-network-secrets keeps this result from being saved, so each session gets the newest plugin
+   fresh=""; if command -v with-network-secrets >/dev/null; then fresh="with-network-secrets"; fi
+   $fresh claude plugin marketplace add NicholasKChoi/code-factory
    claude plugin install code-factory@code-factory
    ```
 
@@ -473,8 +475,8 @@ its cloud environment once:
 4. **Keys** your tests need: save each as a network secret for its host. Environment variables and the
    setup script are stored as plain text, so keep keys out of them.
 
-Then start a session on the repo with that environment and pick the Auto permission mode. Both commands
-below get the saved state from GitHub when `pushState` is on.
+Then start a session on the repo, choose that environment by its name (another one has no plugin), and
+pick the Auto permission mode. The commands below get the saved state from GitHub when `pushState` is on.
 
 - **To add a bug, chore, or doc fix, `/code-factory:plan <slug> #<issue>`**, or a description in place of the
   issue. It writes a ticket and checks it, and builds nothing.
@@ -484,9 +486,11 @@ below get the saved state from GitHub when `pushState` is on.
 - **To start a milestone, `/code-factory:design <slug>`.** You set its goals and design together. It starts from a
   short brief instead of the state files: the whole backlog, open issues, unfinished tickets, and past decisions. Every
   backlog item gets take, later, or drop, and the step cannot be finished while one has none. Each step is saved to
-  GitHub, so you can stop and go on in a new session.
-- **For the rest, `/code-factory:manage <slug> run`.** The manager turns an approved design into tickets and handles your
-  answers, stacked PRs, and anything the script stopped on. `/code-factory:pass` tells you when it is needed.
+  GitHub, so you can stop and go on in a new session. Once you approve the design, the same command plans the
+  tickets, shows you the plan, then writes and checks a ticket for each part. Planning waits until the
+  tickets of the milestone before it are finished.
+- **For the rest, `/code-factory:manage <slug> run`.** The manager handles your answers on the board, stacked
+  PRs, and anything the script stopped on. `/code-factory:pass` tells you when it is needed.
 
 What to expect there:
 

@@ -204,7 +204,7 @@ class DesignAheadModel(ModelCase):
         return ["commit", self.s.project, "code-factory: design ahead M2"], {}
 
     def input_bad_step(self):
-        return ["record", self.s.project, "M2", "3 tickets"], {}
+        return ["record", self.s.project, "M2", "4 questions"], {}
 
     def input_no_args(self):
         return [], {}

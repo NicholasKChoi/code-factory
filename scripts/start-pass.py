@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Gets a project's state ready, then runs one run-pass.py pass on it: the whole of /code-factory:pass,
-and with a new item the whole of /code-factory:plan. Stdlib only.
+with a new item the whole of /code-factory:plan, and with a milestone the planning steps of
+/code-factory:design. Stdlib only.
 
 Usage: start-pass.py [<slug>] [--dry-run]     run inside the code repo; <slug> optional with one project
        start-pass.py [<slug>] --new <bug|chore|docs> (--issue <n> | --item <text>)
+       start-pass.py [<slug>] --milestone <id>
 
 In order, stopping at the first that fails:
   1. FACTORY_DIR is what locate.py prints. With no REPO.md there, `statesync.py clone` fetches it.
@@ -19,9 +21,14 @@ In order, stopping at the first that fails:
      again. An issue stops when it is closed or a pull request, when an open ticket, a board question, or
      any other backlog item covers it (backlog.py match), or when its author has no write access to the
      repo: its text would reach an agent that runs commands.
+     --milestone: planfile.step says whether the plan or the tickets are next, or why neither; that
+     step is all that runs (run-pass.py --milestone).
   7. run-pass.py <PROJECT_DIR>, with this script's stdout and stderr. In a Claude Code cloud session
      (CLAUDE_CODE_REMOTE=true) it gets `--permission-mode auto`: nobody can approve an agent's calls
      there, and no allow rules are set up. Anywhere else the owner's allow rules decide (allow.py).
+  8. --milestone: prints `plan: <file>`, then a `question: <text>` line for each open question of the plan, or,
+     once it is approved, `ticket: <outline> <id> <status> <title>` or `unwritten: <outline> <title>` for each outline and
+     `question: <id> <text>` for each open question of its tickets.
 
 Exits: run-pass.py's own (0 ok, 10 needs-manager, 1 error); 2 usage; 3 stopped in steps 1 to 6, with
 one `stopped: <why>` line on stdout and no pass run.
@@ -41,7 +48,9 @@ import ghapi  # noqa: E402
 import intake  # noqa: E402
 import link  # noqa: E402
 import newticket  # noqa: E402
+import planfile  # noqa: E402
 import plugin  # noqa: E402
+import state  # noqa: E402
 import statesync  # noqa: E402
 
 WRITERS = ("OWNER", "MEMBER", "COLLABORATOR")
@@ -118,11 +127,30 @@ def add_item(factory, project, args):
     print("item: %s" % (line.rstrip("\n") if line else "already in the backlog"))
 
 
+def report_plan(project, mid, step):
+    print("plan: %s" % (planfile.find(project, mid) or "none"))
+    if step == planfile.PLAN:
+        for q in planfile.questions(project, mid):
+            print("question: %s" % q)
+        return
+    rows, ids, asked = {r["id"]: r for r in state.graph(project)[1]}, planfile.tickets(project, mid), []
+    for o in planfile.outlines(project, mid):
+        row = rows.get(ids.get(o["key"]))
+        if not row:
+            print("unwritten: %s %s" % (o["key"], o["title"]))
+            continue
+        print("ticket: %s %s %s %s" % (o["key"], row["id"], row["status"], row["title"]))
+        with open(os.path.join(project, row["ticket"]), encoding="utf-8") as f:
+            asked += ["question: %s %s" % (row["id"], q) for q in newticket.questions(f.read())]
+    print("\n".join(asked), end="\n" if asked else "")
+
+
 def parse(argv):
     p = argparse.ArgumentParser(prog="start-pass.py", allow_abbrev=False)
     p.add_argument("slug", nargs="?")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--new", choices=("bug", "chore", "docs"))
+    p.add_argument("--milestone")
     source = p.add_mutually_exclusive_group()
     source.add_argument("--issue", type=int)
     source.add_argument("--item")
@@ -131,6 +159,8 @@ def parse(argv):
         p.error("--new goes with --issue or --item")
     if args.new and args.dry_run:
         p.error("--dry-run adds no item")
+    if args.milestone and (args.new or args.dry_run):
+        p.error("--milestone goes alone")
     return args
 
 
@@ -146,13 +176,18 @@ def main(argv):
             print("state: %s" % statesync.pull(factory))
         if args.new:
             add_item(factory, project, args)
+        step = planfile.step(project, args.milestone) if args.milestone else None
     except (Stopped, statesync.Stop, ghapi.GhError, link.Exit, ValueError, OSError) as e:
         print("stopped: %s" % e)
         return 3
     print("project: %s" % project, flush=True)
     auto = ["--permission-mode", "auto"] if os.environ.get("CLAUDE_CODE_REMOTE") == "true" else []
     flags = (["--dry-run"] if dry else []) + (["--tickets"] if args.new else [])
-    return subprocess.run(plugin.script_cmd("run-pass", project, *auto, *flags)).returncode
+    flags += ["--milestone", args.milestone] if args.milestone else []
+    code = subprocess.run(plugin.script_cmd("run-pass", project, *auto, *flags)).returncode
+    if args.milestone:
+        report_plan(project, args.milestone, step)
+    return code
 
 
 if __name__ == "__main__":

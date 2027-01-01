@@ -94,7 +94,15 @@ prerequisite with the exact command to install it. Prefer a command that runs wi
 installed under the user's home (nvm, pyenv), sudo loses its PATH, so use `sudo env "PATH=$PATH" ...`.>
 ```
 
-Use local keys (`A`, `B`, ...) for outlines; the manager assigns real ids when tickets are written.
+Use local keys (`A`, `B`, ...) for outlines; real ids are assigned when tickets are written. Scripts read the
+tables: `criteria` and `dependsOn` hold ids and keys only (`none` when empty), `risk` is `low`, `standard`, or
+`high`, a literal `|` in a cell is `\|`, and a section with nothing to say is `None`.
+
+Last, run this and fix each `problem:` line. A `question:` line is for the owner and may stand.
+
+```bash
+python3 ${CLAUDE_PLUGIN_ROOT}/scripts/planfile.py check "$PROJECT_DIR" <milestone>
+```
 
 ## Report back
 

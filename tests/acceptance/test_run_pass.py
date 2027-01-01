@@ -26,8 +26,9 @@ argv = sys.argv[1:]
 prompt = argv[argv.index("-p") + 1]
 agent = argv[argv.index("--agent") + 1].split(":", 1)[1]
 model = argv[argv.index("--model") + 1]
-rid = re.search(r"^Ticket (\S+):", prompt, re.M).group(1)
-report = re.search(r"Your report at (\S+) is", prompt).group(1)
+rid = re.search(r"^(?:Ticket|Milestone) (\w+(?:-\d+)?)", prompt, re.M).group(1)
+report = re.search(r"Your report at (\S+) is|Write the plan to (\S+),", prompt)
+report = report.group(1) or report.group(2)
 project = re.search(r"^PROJECT_DIR: (.*)$", prompt, re.M).group(1)
 d = os.environ["STUB_DIR"]
 key = agent + " " + rid
@@ -638,6 +639,163 @@ class TicketsTest(RunPassCase):
         self.assertEqual(re.findall(r"(?m)^plan: .*$", self.out),
                          ["plan: ticket ticket ENG-001 (sonnet)", "plan: ticket ticket ENG-002 (sonnet)"])
         self.assertEqual(self.calls(), [])
+
+
+class MilestoneTest(RunPassCase):
+    """--milestone: an approved design becomes a plan, and an approved plan becomes checked tickets."""
+    PLAN = ("## Outlines\n\n| key | title | criteria | dependsOn | risk | notes |\n|---|---|---|---|---|---|\n"
+            "| A | Base | M2.1 | none | standard |  |\n| B | Side | M2.1 | none | standard |  |\n"
+            "| C | Top | M2.2 | A, B | standard |  |\n")
+    KEEP = "- (milestone) keep"
+
+    def setUp(self):
+        super().setUp()
+        self.reply("spec-gate", READY)
+        self.put("MILESTONES.md", "# T\n\n## M2: Goal\n\n| id | criterion | kind | covered by | status |\n|---|---|---|---|---|\n"
+                                  "| M2.1 | a | code |  | open |\n| M2.2 | b | code |  | open |\n")
+        self.put("design/M2.md", "# Design\n")
+        self.write(os.path.join(self.s.factory, "BACKLOG.md"), f"# Backlog\n\n{self.KEEP}\n- (milestone) take me\n- untagged\n")
+        keys = self.s.run("scripts/brief.py", "check", self.s.project, "M2").stdout
+        row = {text: key for key, text in re.findall(r"(B-\w{6}) [^:]*: (.*)", keys)}
+        self.put("design/M2-backlog.md", "| item | decision | where or why | text |\n|---|---|---|---|\n"
+                 f"| {row[self.KEEP[2:]]} | later | no | x |\n| {row['(milestone) take me']} | take | M2.1 | x |\n"
+                 f"| {row['untagged']} | drop | no | x |\n")
+        self.at("3 tickets")
+        self.put("plans/M2-20270101.md", self.PLAN)
+
+    def put(self, name, text):
+        self.write(os.path.join(self.s.project, name), text)
+
+    def at(self, step):
+        self.put("design-ahead.json", json.dumps({"id": "M2", "step": step}))
+
+    def see(self, name):
+        return self.read(os.path.join(self.s.project, name))
+
+    def writes(self, rid, edit=("", ""), deps="none"):
+        src = os.path.join(self.stub_dir, f"{rid}.md")
+        text = ticket_text(rid, milestone="M2").replace("**Depends on**: none", f"**Depends on**: {deps}")
+        self.write(src, text.replace(*edit))
+        dst = os.path.join(self.s.project, "tickets", f"{rid}-it.md")
+        return {"run": f"cp {shlex.quote(src)} {shlex.quote(dst)}",
+                "report": "\n## Verdict\nverdict: WRITTEN\nticket: t\nrisk: standard\nquestions: 0\n"}
+
+    def go(self, code=0):
+        p = self.run_driver("--milestone", "M2")
+        self.assertEqual(p.returncode, code, self.out + self.err)
+        self.assertTrue(self.state_clean())
+        self.assertEqual(self.handoff(), [])
+
+    def write_all(self):
+        self.reply("ticket ENG-001", self.writes("ENG-001"))
+        self.reply("ticket ENG-002", self.writes("ENG-002"))
+        self.reply("ticket ENG-003", self.writes("ENG-003", deps="ENG-001, ENG-002"))
+
+    def test_the_planner_writes_the_plan_and_nothing_else_runs(self):
+        self.at("2 plan")
+        os.remove(os.path.join(self.s.project, "plans", "M2-20270101.md"))
+        src = os.path.join(self.stub_dir, "plan.md")
+        self.write(src, self.PLAN)
+        self.reply("planner", {"run": "true", "report": None},
+                   {"run": f"cp {shlex.quote(src)} {shlex.quote(self.s.project)}/plans/M2-$(date +%Y%m%d).md", "report": None})
+        self.go()
+        self.assertEqual(self.field("headline"), "M2 planned (3 tickets)")
+        calls = self.calls()
+        self.assertEqual([c["agent"] for c in calls], ["planner", "planner"], "the first wrote no plan")
+        self.assertIn("(milestone) take me", calls[0]["prompt"])
+        self.assertNotIn("(milestone) keep", calls[0]["prompt"])
+        self.go(10)
+        self.assertIn("the plan waits for the owner's approval", self.field("reason"))
+
+    def test_a_plan_becomes_tickets_in_order_and_the_record_goes(self):
+        self.write_all()
+        self.go()
+        calls = self.calls("ticket")
+        self.assertEqual((sorted(c["id"] for c in calls[:2]), calls[2]["id"]), (["ENG-001", "ENG-002"], "ENG-003"))
+        self.assertIn("The tickets it depends on: ENG-001, ENG-002\n", calls[2]["prompt"])
+        self.assertIn("tickets/ENG-002-it.md", calls[2]["prompt"])
+        row = self.get("ENG-003")
+        self.assertEqual([row[k] for k in ("milestone", "criteria", "dependsOn", "status")],
+                         ["M2", "M2.2", "ENG-001,ENG-002", "spec_ready"])
+        self.assertEqual(self.get("ENG-001")["status"], "ready")
+        self.assertIn("| M2.1 | a | code | ENG-001, ENG-002 | open |", self.see("MILESTONES.md"))
+        self.assertEqual(self.read(os.path.join(self.s.factory, "BACKLOG.md")), f"# Backlog\n\n{self.KEEP}\n")
+        self.assertFalse(os.path.exists(os.path.join(self.s.project, "design-ahead.json")))
+        self.assertEqual(self.calls("implementer"), [])
+
+    def test_an_outline_with_a_decision_to_make_is_tried_again_later(self):
+        self.write_all()
+        self.reply("ticket ENG-002", {"run": f"touch {shlex.quote(self.s.project)}/tickets/ENG-002-half.md",
+                                      "report": "\n## Verdict\nverdict: NEEDS_DESIGN\n"})
+        self.go(10)
+        self.assertEqual(self.field("reason"), "outline B has no ticket: its author found a decision to make: "
+                         "reports/ENG-002-ticket-1.md; outline C waits for the outlines it depends on")
+        self.assertEqual(os.listdir(os.path.join(self.s.project, "tickets")), ["ENG-001-it.md"])
+        self.assertIn("take me", self.read(os.path.join(self.s.factory, "BACKLOG.md")))
+        self.assertEqual(json.loads(self.see("design-ahead.json"))["step"], "3 tickets")
+        self.reply("ticket ENG-003", self.writes("ENG-003"))
+        self.reply("ticket ENG-004", self.writes("ENG-004", deps="ENG-001, ENG-003"))
+        self.go()
+        self.assertEqual([c["id"] for c in self.calls("ticket")], ["ENG-001", "ENG-002", "ENG-003", "ENG-004"])
+        self.assertEqual(self.get("ENG-004")["criteria"], "M2.2")
+
+    def test_an_outline_whose_author_fails_twice_leaves_nothing_behind(self):
+        self.write_all()
+        self.reply("ticket ENG-002", {"run": f"touch {shlex.quote(self.s.project)}/tickets/ENG-002-half.md", "report": None})
+        self.go(10)
+        self.assertIn("outline B has no ticket: no report", self.field("reason"))
+        self.assertEqual(os.listdir(os.path.join(self.s.project, "tickets")), ["ENG-001-it.md"])
+        self.write_all()
+        self.go()
+        self.assertEqual(self.get("ENG-003")["status"], "spec_ready")
+
+    def test_a_usage_limit_leaves_the_rest_for_the_next_run(self):
+        self.write_all()
+        self.reply("ticket ENG-002", {"result": LIMIT_TEXT, "is_error": True})
+        self.go(1)
+        self.assertEqual(self.field("reason"), "usage-limit")
+
+    def test_open_questions_wait_for_answers_and_are_then_written_in(self):
+        self.write_all()
+        ask = ("## Open questions\n\nnone", "## Open questions\n\n- owner: A or B?")
+        self.reply("ticket ENG-001", self.writes("ENG-001", edit=ask))
+        self.go(10)
+        self.assertEqual(self.field("reason"), "ENG-001 has open questions")
+        self.assertEqual((self.get("ENG-001")["status"], self.calls("spec-gate", "ENG-001")), ("draft", []))
+        self.put("design/M2-answers.md", "## ENG-001\n\nB.\n")
+        self.reply("ticket ENG-001", self.writes("ENG-001"), self.writes("ENG-001"))
+        self.go()
+        self.assertIn("section `## ENG-001` only", self.calls("ticket")[-1]["prompt"])
+        self.assertEqual(self.get("ENG-001")["status"], "ready")
+        self.assertIn("## ENG-001 (applied)", self.see("design/M2-answers.md"))
+        self.assertFalse(os.path.exists(os.path.join(self.s.project, "design-ahead.json")))
+
+    def test_an_owner_gap_becomes_an_open_question(self):
+        self.write_all()
+        self.table["spec-gate ENG-001"] = [{"report": needs_spec("pick one [owner]")}]
+        ask = ("## Open questions\n\nnone", "## Open questions\n\n- owner: A or B?")
+        first = self.writes("ENG-001")
+        self.write(os.path.join(self.stub_dir, "asks.md"), ticket_text("ENG-001", milestone="M2").replace(*ask))
+        again = {**first, "run": first["run"].replace("stub/ENG-001.md", "stub/asks.md")}
+        self.reply("ticket ENG-001", first, again)
+        self.go(10)
+        self.assertEqual(self.field("reason"), "ENG-001 has open questions")
+        self.assertEqual(self.get("ENG-001")["status"], "needs_spec")
+
+    def test_planning_waits_for_the_milestone_before(self):
+        self.at("2 plan")
+        os.remove(os.path.join(self.s.project, "plans", "M2-20270101.md"))
+        self.row("ENG-7", status="ready")
+        self.go(10)
+        self.assertIn("still open: ENG-7 (ready)", self.field("reason"))
+        self.at("1 design")
+        self.go(10)
+        self.assertIn("no approved design", self.field("reason"))
+        self.assertEqual(self.calls(), [])
+
+    def test_it_goes_alone(self):
+        for args in (("--tickets",), ("--dry-run",)):
+            self.assertEqual(self.run_driver("--milestone", "M2", *args).returncode, 2)
 
 
 class MergesTest(RunPassCase):
