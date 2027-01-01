@@ -87,7 +87,7 @@ plan that `plan:` names: one outline per ticket.
 ## 3 tickets
 
 Run the same command again. It writes a ticket per outline and checks each one. Then tell the owner each `ticket:`
-with its status, the cost (`cost:`, in dollars), and each `finding:` (a problem left out of a ticket; `/code-factory:file` files one).
+with its status, the cost (`cost:`, in dollars), and each `finding:` (a problem left out of a ticket; `/code-factory:plan` writes a ticket for one).
 
 - `question:` lines: ask the owner, write the answers to `$PROJECT_DIR/design/<id>-answers.md`, one `## <ticket id>` section per
   ticket, save step `3 tickets`, and run it again.

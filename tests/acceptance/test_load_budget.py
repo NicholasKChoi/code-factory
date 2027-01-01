@@ -17,7 +17,6 @@ REFERENCE_LIMITS = {
     "intake.md": 8500,
     "rework.md": 8500,
     "merge.md": 5000,
-    "lean.md": 4000,
 }
 # Moving text between the core and a reference file, or into a new one, must not grow the whole.
 TOTAL_LIMIT = 125000

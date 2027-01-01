@@ -37,7 +37,6 @@ FAILED = {"failed": True}
 WAITING = "\n\nnext: Q2\n\n## Q1: q\nkind: decision\n\n### Answer\n"
 TUNNEL = "API Error: Unable to connect (ERR_PROXY_TUNNEL: 403 Forbidden)"
 FULL_REQUEST = "at=2026-11-18T17:02:11-0800\nsource=Discord\n"
-LEAN_REQUEST = "at=2026-11-18T17:02:11-0800\nsource=drive-loop\nlean=yes\n"
 SLEEP_SHIM = """#!/usr/bin/env bash
 [[ $1 == 20 && -z ${SLOW_RENEW:-} ]] && exec "$REAL_SLEEP" 0.2
 exec "$REAL_SLEEP" "$@"
@@ -68,7 +67,7 @@ LOG = {
     "stop": r" stopped: ",
     "refused": r" stopped: pass failed \(\w+\): the sandbox proxy refused the model API connection; .* "
                r"python3 \S+/allow\.(sh|py) --with-network ",
-    "not_run": r" pass \d+ not run: next\.(sh|py) pick (wait|drained) ",
+    "not_run": r" pass \d+ not run: next\.(sh|py) pick wait ",
     "pass_cap": r" stopped at the \d+-pass cap$",
     "cap_wait": r" usage cap before pass \d+: .* paused until ",
     "limit_wait": r" pass \d+ hit the usage limit; paused until ",
@@ -280,8 +279,7 @@ class World:
         path = state_file(self.s, "request")
         if not os.path.exists(path):
             return None
-        with open(path) as f:
-            return "lean" if "lean=yes\n" in f.read() else "full"
+        return "full"
 
     def sessions(self):
         path = os.path.join(self.s.root, "counter")
@@ -393,12 +391,11 @@ def end_kind(w):
             return None
         if has("updated"):
             return "updated" if request == "full" and names_removed(f, text) else None
-        return {"full": "yielded", "lean": "yielded-lean", None: "yielded-failed"}[request]
+        return {"full": "yielded", None: "yielded-failed"}[request]
     if request:
         return None
     if f["logs"] > 1:
-        lean = f["prompts"] and all(p.endswith(" lean") for p in f["prompts"])
-        return "restarted-lean" if lean else "restarted"
+        return "restarted"
     if has("stop") and f["name"] in STOPS and not stopped_as(f, text):
         return None
     if has("refused"):
@@ -417,7 +414,7 @@ def end_kind(w):
 
 # Each start world is a function of the World: its name, the board and files, the stub program.
 def open_pr(w):
-    """Gives a lean pass work (so it runs) without forcing the pick (an answered item forces it)."""
+    """Gives a pass work without forcing the pick (an answered item forces it)."""
     with open(os.path.join(w.s.project, "checkpoint.json"), "w") as f:
         f.write(OPEN_PR)
 
@@ -497,8 +494,6 @@ START = {
     "yield-waiting": lambda w, c: (yield_file(w), program(w, "yield-waiting", [CHANGED])),
     "yield-waiting-full": lambda w, c: (yield_file(w), request_file(w, FULL_REQUEST),
                                         program(w, "yield-waiting-full", [CHANGED])),
-    "yield-waiting-lean": lambda w, c: (yield_file(w), request_file(w, LEAN_REQUEST),
-                                        program(w, "yield-waiting-lean", [CHANGED])),
     "yield-after-pass": lambda w, c: program(w, "yield-after-pass", [{**CHANGED, "yield_age": 0}, UNCHANGED]),
     "yield-write-fails": lambda w, c: (yield_file(w), program(w, "yield-write-fails", [CHANGED],
                                                               env={"FAIL_REQUEST": "1"})),
@@ -563,10 +558,10 @@ END_SPEC = {
     "ended-limit-wait": (("limit_wait",), None, False, 1, False),
     "ended-cap-wait": (("cap_wait",), None, False, 1, False),
     "ended-driven": (("driven",), None, False, 1, False), "ended-handoff": (("handoff",), None, False, 1, False),
-    "yielded": (("yield",), "full", False, 1, True), "yielded-lean": (("yield",), "lean", False, 1, True),
+    "yielded": (("yield",), "full", False, 1, True),
     "yielded-failed": (("yield",), None, False, 1, True), "updated": (("updated",), "full", False, 1, True),
     "install-incomplete": (("install",), None, False, 1, False),
-    "restarted": ((), None, False, 2, False), "restarted-lean": ((), None, False, 2, False),
+    "restarted": ((), None, False, 2, False),
     "discovered": (("discovered",), None, False, 1, False),
     "discovered-error": (("discovered_error",), None, False, 1, False),
     "discovery-skipped": (("discovery_skipped",), None, False, 1, False),
@@ -584,14 +579,14 @@ def synthesize(w, name):
         with open(os.path.join(w.log_dir, "drive-20261222-09000%d.md" % n), "w") as f:
             f.write("\n".join(body) + "\n")
     if request:
-        request_file(w, LEAN_REQUEST if request == "lean" else FULL_REQUEST)
+        request_file(w, FULL_REQUEST)
     if rerun:
         open(state_file(w.s, "rerun"), "w").close()
     if watched:
         with open(os.path.join(w.s.root, "watch.log"), "w") as f:
             f.write("flock=free manager=free\n")
     if logs > 1:
-        prompts = ["/code-factory:manage test drive once" + (" lean" if name == "restarted-lean" else "")] * 2
+        prompts = ["/code-factory:manage test drive once"] * 2
         with open(os.path.join(w.s.root, "calls.jsonl"), "w") as f:
             f.write("".join(json.dumps({"argv": ["-p", p]}) + "\n" for p in prompts))
 
@@ -681,13 +676,6 @@ class Methods:
     def is_manager_interactive_requested(self):
         return self.is_contention(False, "interactive", "full", False)
 
-    def state_manager_interactive_requested_lean(self):
-        self.state_manager_interactive()
-        request_file(self.world(), LEAN_REQUEST)
-
-    def is_manager_interactive_requested_lean(self):
-        return self.is_contention(False, "interactive", "lean", False)
-
     def state_manager_other(self):
         self.start_world("idle")
         self.hold_manager({"CODE_FACTORY_LOCK_OWNER": "drive-other"})
@@ -705,12 +693,6 @@ class Methods:
 
     def input_start_answer(self):
         return self.start_input(["--from-answer"])
-
-    def input_start_lean(self):
-        return self.start_input(["--lean"])
-
-    def input_start_answer_lean(self):
-        return self.start_input(["--from-answer", "--lean"])
 
     def input_start_damaged(self):
         self.world().edit_install(remove=[resolved("code-repo")])

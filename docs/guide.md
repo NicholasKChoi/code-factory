@@ -55,7 +55,6 @@ restart Claude Code.
 /code-factory:pass payments        # one low-cost pass with no manager: records merges, builds ready tasks
 /code-factory:design payments      # set the next milestone's goals and design with you, with no manager
 /code-factory:managers             # which managers run now, on any repo
-/code-factory:file payments bug login 500s   # file a tagged backlog item from this session
 /code-factory:drive payments       # ask for a drive; the question bot starts it
 ```
 
@@ -350,7 +349,7 @@ Only you can use the Discord commands. Add `project` when the bot serves more th
 
 | Discord | Terminal | What it does |
 | --- | --- | --- |
-| `/bug`, `/chore`, `/docs`, `/feature` | `/code-factory:file [<slug>] <type> <summary>` | adds a tagged backlog item; from Discord, it also starts a drive when `driveOnAnswer` is on |
+| `/bug`, `/chore`, `/docs`, `/feature` | `/code-factory:plan [<slug>] <#issue or description>`; for a feature, a GitHub issue | Discord adds a tagged backlog item, and starts a drive when `driveOnAnswer` is on; the terminal writes a bug's, chore's, or doc fix's ticket at once |
 | `/drive` | `/code-factory:drive [<slug>]` | asks the bot to start a drive, or gives a running drive one more pass; refused while an interactive manager holds the project |
 | `/status` | `/code-factory:manage <slug> status` | shows where the project stands |
 
@@ -369,8 +368,6 @@ A drive runs passes until nothing can move without you.
   interrupted, pauses for the usage limit, or ends with items waiting on you.
 - **Loads** only code-factory and Claude Code's built-in plugins: no MCP servers, claude.ai
   connectors, or other plugins.
-- **Lean mode:** add `--lean` to `drive-loop.py` for a cheaper drive. It leaves milestone, debug,
-  and standard- or high-risk work for later, and lists what it left under Needs you.
 - **Pass driver:** with `passDriver: script`, a script runs each pass in place of a model session.
   It records routine merges, runs every ready task, then leaves triage, answered questions, and
   anything it cannot settle to a model session.
@@ -483,6 +480,8 @@ pick the Auto permission mode. The commands below get the saved state from GitHu
 - **For routine work, `/code-factory:pass <slug>`.** A script records the PRs you merged and takes ready
   tasks to draft PRs. You pay for its agents and this short session, not for a manager. The agents run
   in auto mode, so they ask you for no approvals. Merge a PR on GitHub, then run it again.
+- **To save an idea for later, open a GitHub issue.** `/code-factory:design` lists the open ones, and
+  `/code-factory:plan` takes one by its number.
 - **To start a milestone, `/code-factory:design <slug>`.** You set its goals and design together. It starts from a
   short brief instead of the state files: the whole backlog, open issues, unfinished tickets, and past decisions. Every
   backlog item gets take, later, or drop, and the step cannot be finished while one has none. Each step is saved to

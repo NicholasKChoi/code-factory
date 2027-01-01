@@ -3,13 +3,11 @@
 terminal stages) until a pass changes nothing, one loop per project at a time. A pass is a fresh
 headless session, or the pass driver (below). Each pass reads its state from the files, so no
 conversation carries over.
-Usage: drive-loop.py [--from-answer] [--lean] <PROJECT_DIR>
+Usage: drive-loop.py [--from-answer] <PROJECT_DIR>
   --from-answer  started by the question bot: wait CODE_FACTORY_DRIVE_DEBOUNCE seconds (default
                  60) so answers sent together share a pass; if a loop is already running, ask it
                  for one more pass instead; if an interactive manager holds the manager lock,
                  leave a drive request (below) and exit 0.
-  --lean         run each pass as `drive once lean` (manage.md, Lean: only low-risk tickets, only
-                 steps on sonnet or haiku), and take its forced picks from `next.py lean`.
 Env: CODE_FACTORY_DRIVE_MODEL (default sonnet), CODE_FACTORY_DRIVE_MAX (default 20 passes),
      CODE_FACTORY_DRIVE_RETRY_WAIT (default 60 seconds before retrying a failed pass),
      CODE_FACTORY_DRIVE_LIMIT_WAIT (default 21600: longest wait for a usage-limit reset),
@@ -53,10 +51,10 @@ shows an agent launched in the background with no completion notification by its
 an `issue:` line in the log; when the pass succeeded it also counts as a pass that changed something,
 so the next pass runs at once (within the pass cap). An answer queued after the last pass
 (while the loop was ending) starts the loop again: the loop resolves drive-loop (.py or .sh, through
-plugin.py) by its absolute path and execs it with the same --lean flag and project; with neither form
+plugin.py) by its absolute path and execs it with the same project; with neither form
 present it prints a stderr line naming drive-loop, leaves a drive request, and exits 1. A
-`pick: wait` from next.py (nothing can move until the owner answers), or `pick: drained` from
-next.py lean, ends the loop before the pass with exit 0 and no claude session started, logged as `pass <n> not run: next.py pick <pick> (<why>)`.
+`pick: wait` from next.py (nothing can move until the owner answers) ends the loop before the pass
+with exit 0 and no claude session started, logged as `pass <n> not run: next.py pick wait (<why>)`.
 Loop-start discovery: after the locks, the debounce, and a yield check, and before pass 1, the
 loop takes a non-blocking flock on <state>/discovery-<fkey>.lock (fkey: the first 16 hex digits of
 the SHA-1 of the factory dir's real path, the project dir's grandparent), created when absent, and
@@ -64,9 +62,8 @@ holds it through `discovery.py due` and the session it starts; it is released be
 by another loop: `discovery: skipped (another loop of this repo holds the discovery lock)`. The
 path cannot be opened or locked: `issue: discovery lock unusable (<path>); discovery skipped`.
 `due` exit 1: `discovery: not due`; any exit but 0 or 1: `issue: discovery.py due exited <rc>;
-discovery skipped`. Exit 0: one `/code-factory:manage <slug> discover` session (also in a --lean
-loop) through run_claude, which inherits neither this flock's descriptor nor the loop's own lock
-descriptor, logged as
+discovery skipped`. Exit 0: one `/code-factory:manage <slug> discover` session through
+run_claude, which inherits neither this flock's descriptor nor the loop's own lock descriptor, logged as
 `discovery: <ok|error|noplugin> due=<scanner,...> total=<shown> session=... cost=... turns=...
 context=...[ error=...] | <headline>`, then the pass's extras and cap-peak `issue:` lines with
 `discovery` in place of `pass <n>`; its cap marker is not read. It is not a pass: it counts toward
@@ -92,19 +89,17 @@ the missing script is lock or plugin.py, the release fails. A plugin-updated end
 fails goes on: with its renewer stopped, it waits CODE_FACTORY_LOCK_LEASE seconds (a positive
 integer, else 60) before it writes the request, so the lease has lapsed by then; an end whose
 release succeeds writes it at once.
-Drive request: the file control.py leaves (<state>/drive-<key>.request, here with source=drive-loop,
-plus lean=yes from a --lean loop), from which the question bot starts the loop again, with --lean
-for lean=yes, once no interactive manager holds or waits for the lock. A request without lean=yes
-is a full drive and wins: a loop without --lean replaces any request atomically, and a --lean loop
-creates one only where none exists (a hard link), leaving one already there as it is. The loop
+Drive request: the file control.py leaves (<state>/drive-<key>.request, here with source=drive-loop),
+from which the question bot starts the loop again once no interactive manager holds or waits for the
+lock. It replaces any request already there atomically. The loop
 writes it only after it has released its flock and, at a yield or plugin-updated stop, the manager
 lock (a plugin-updated stop that cannot release it waits out the lease instead), so no start
 after the write finds this loop's flock or manager lock held. A write that fails prints a stderr
 line naming the request path and exits 1.
 Pass driver: the loop reads `passDriver` once, at start, from the front matter of the factory's
 REPO.md (a trailing `# comment` and surrounding whitespace dropped). With the value `script`, a pass
-of a loop without --lean whose next.py pick is `run` runs `python3 scripts/run-pass.py <PROJECT_DIR>`
-instead of a session; any other value, a missing field or file, every other pick, every --lean pass,
+whose next.py pick is `run` runs `python3 scripts/run-pass.py <PROJECT_DIR>`
+instead of a session; any other value, a missing field or file, every other pick,
 and loop-start discovery run sessions. The driver runs from the code repo without the loop's lock
 descriptor, its stdout and stderr in the stream file, with env CODE_FACTORY_DRIVE_PASS=1, the loop's
 CODE_FACTORY_LOCK_OWNER, ENABLE_CLAUDEAI_MCP_SERVERS=false, and CODE_FACTORY_DRIVE_CLAUDE_ARGS, a JSON
@@ -154,7 +149,7 @@ import traceback
 from decimal import Decimal
 
 NAME = "drive-loop.py"
-USAGE = "usage: drive-loop.py [--from-answer] [--lean] <PROJECT_DIR>"
+USAGE = "usage: drive-loop.py [--from-answer] <PROJECT_DIR>"
 
 # The scripts this loop calls by literal path, and those it reaches through plugin.py's script_cmd
 # (either form serves). A port that changes a call line edits these lists with it.
@@ -607,12 +602,9 @@ class Renewer:
 class Loop:
     def __init__(self, argv):
         self.from_answer = False
-        self.lean = ""
         while argv and argv[0].startswith("--"):
             if argv[0] == "--from-answer":
                 self.from_answer = True
-            elif argv[0] == "--lean":
-                self.lean = "lean"
             else:
                 print("%s: unknown option: %s" % (NAME, argv[0]), file=sys.stderr, flush=True)
                 raise Stop(2)
@@ -717,18 +709,8 @@ class Loop:
         try:
             fd, tmp = tempfile.mkstemp(prefix=".drive-request-", dir=self.state)
             with os.fdopen(fd, "w") as f:
-                f.write("at=%s\nsource=drive-loop\n%s" % (time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-                                                          "lean=yes\n" if self.lean else ""))
-            if not self.lean:
-                os.replace(tmp, request)
-                return True
-            # A lean request never replaces one already there: a hard link fails rather than overwrite.
-            try:
-                os.link(tmp, request)
-            except OSError:
-                if not os.path.lexists(request):
-                    raise
-            os.remove(tmp)
+                f.write("at=%s\nsource=drive-loop\n" % time.strftime("%Y-%m-%dT%H:%M:%S%z"))
+            os.replace(tmp, request)
             return True
         except OSError:
             if tmp is not None and os.path.lexists(tmp):
@@ -1074,7 +1056,7 @@ class Loop:
         return rc == 0
 
     def next_pick(self):
-        cmd = self.py("next.py", self.project, *([self.lean] if self.lean else []))
+        cmd = self.py("next.py", self.project)
         rc, pick = child(cmd, capture=True, stderr=subprocess.DEVNULL, env=self.child_env(CODE_FACTORY_DRIVE_PASS="1"))
         return pick if rc == 0 else ""
 
@@ -1084,7 +1066,7 @@ class Loop:
         pick = self.next_pick()
         forced = "forced: yes" in pick
         pick_line = sed_values(pick, "pick: ")
-        if pick_line in ("wait", "drained"):
+        if pick_line == "wait":
             self.note("pass %d not run: next.py pick %s (%s)" % (n, pick_line, sed_values(pick, "why: ")))
             return "break"
         gate = self.usage_gate(n)
@@ -1095,7 +1077,7 @@ class Loop:
         self.phase("drive-loop pass %d of %d starting" % (n, self.max))
         self.pass_phase = "drive-loop pass %d of %d" % (n, self.max)
         driven = False
-        if self.pass_driver == "script" and not self.lean and pick_line == "run":
+        if self.pass_driver == "script" and pick_line == "run":
             rc = self.run_driver()
             lines = summarize_driver(self.stream, rc).split("\n")[:-1]
             result, cost, reset, line = read_words(lines[0], 4)
@@ -1109,7 +1091,7 @@ class Loop:
             else:
                 driven, peak, extras, refused = True, "-", "", ""
         if not driven:
-            rc = self.run_claude("/code-factory:manage %s drive once%s" % (self.slug, " " + self.lean if self.lean else ""))
+            rc = self.run_claude("/code-factory:manage %s drive once" % self.slug)
             lines = summarize(self.stream, rc).split("\n")
             result, cost, peak, line = read_words(lines[0], 4)
             extras, refused = lines[1], lines[2]
@@ -1302,8 +1284,7 @@ class Loop:
             print("an answer arrived as the loop ended; starting again", flush=True)
             # Resolved before the exec, so a missing drive-loop takes this branch instead of a failed exec.
             try:
-                restart = load_plugin(self.scripts).script_cmd("drive-loop", *(["--lean"] if self.lean else []),
-                                                               self.project)
+                restart = load_plugin(self.scripts).script_cmd("drive-loop", self.project)
             except Exception:
                 restart = None
             if not restart:

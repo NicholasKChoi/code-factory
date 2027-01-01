@@ -6,7 +6,7 @@ line, and the babysitting step (`babysit-start.py`). The manager launches the re
 the babysitting start each call names; everything else runs here. Stdlib only.
 
 Usage:
-  rebases.py start <PROJECT_DIR> <log> <host/owner/repo> <caller> <args>... [--lean]
+  rebases.py start <PROJECT_DIR> <log> <host/owner/repo> <caller> <args>...
     update-push <branch> <old|none> [--pushed <branch>]... <child>...
                   a tech-lead update push (gate.py `rebases`): <branch> the pushed branch with open
                   PRs above it, <old> its head before this push. --pushed: each branch of the stack
@@ -21,7 +21,6 @@ Usage:
     direct      <parent> <old|none> [--in-flight <pr>]... <child>...   any other Rebases run
   rebases.py agent <PROJECT_DIR> <key> <report> [--retry]
   <log> the current run log; each line this script logs is appended as `HH:MM <line>`.
-  --lean: a lean pass; a one-PR rebase agent launch whose model resolves to opus is deferred.
 
 State: <FACTORY_DIR>/<worktreeRoot>/.rebases-<project slug>-<key>.json, written by every call that
 prints a `then:` line. <key> is printed in that line.
@@ -45,8 +44,6 @@ line, and routes its `action:` line:
   rebase-agent whole-stack   the rebase agent, case base-mismatch; for behind, base-behind-mismatch
   rebase-agent one-pr <b>    the rebase agent, case base-behind-conflict
   needs-you              a needs-you line quoting the script's output
-A one-PR launch (base-behind-*) in a --lean start whose model (model.py rebase <row risk>) is opus is
-not made: `lean: deferred <id> rebase (opus)` is logged and the run ends.
 
 agent (verdict.py rebase): each `pushed: <branch> <sha>` is recorded as that branch's PR headSha. An
 unparsed report gets one `continue rebase`, then a needs-you line. behind: DONE with a pushed line for
@@ -64,7 +61,7 @@ goes on.
 
 behind: every run that made a rebase.py call or used the merge form logs the line
 `reconcile.py behind <PROJECT_DIR> <pr> exit <code>|merge <result> <base tip>` prints, once its
-outcome is known; <result> is pushed, aborted, deferred, or failed.
+outcome is known; <result> is pushed, aborted, or failed.
 
 Babysitting step: update-push (the --pushed branches, then the children rebased), fixed (the branch,
 then the children rebased), direct and reconcile (the children rebased, as caller direct, only when
@@ -108,7 +105,7 @@ import rework  # noqa: E402
 import state  # noqa: E402
 import verdict as vd  # noqa: E402
 
-USAGE = ("usage: rebases.py start <PROJECT_DIR> <log> <host/owner/repo> <caller> <args>... [--lean]\n"
+USAGE = ("usage: rebases.py start <PROJECT_DIR> <log> <host/owner/repo> <caller> <args>...\n"
          "       rebases.py agent <PROJECT_DIR> <key> <report> [--retry]")
 SHA = re.compile(r"[0-9a-f]{7,40}")
 BRANCH = re.compile(r"[A-Za-z0-9._/-]+")
@@ -290,13 +287,11 @@ def parse_start(args):
     if not args or args[0] not in CALLERS:
         raise Fail(USAGE)
     caller, rest = args[0], args[1:]
-    flags = {"lean": False, "walk": False, "pushed": [], "in_flight": []}
+    flags = {"walk": False, "pushed": [], "in_flight": []}
     pos, i = [], 0
     while i < len(rest):
         a = rest[i]
-        if a == "--lean":
-            flags["lean"] = True
-        elif a == "--walk" and caller == "automerge":
+        if a == "--walk" and caller == "automerge":
             flags["walk"] = True
         elif a in ("--pushed", "--in-flight") and i + 1 < len(rest):
             ok = caller == "update-push" if a == "--pushed" else caller == "direct"
@@ -335,7 +330,7 @@ def start(project, log, repo, args):
         if not BRANCH.fullmatch(anchor) or not (old_ok(old) or caller == "automerge" and SHA.fullmatch(old)):
             raise Fail(USAGE)
         key = key_for(caller, anchor)
-    r = R(project, {"log": log, "repo": repo, "caller": caller, "key": key, "lean": flags["lean"],
+    r = R(project, {"log": log, "repo": repo, "caller": caller, "key": key,
                     "walk": flags["walk"], "in_flight": flags["in_flight"], "tips": {}, "prs": {},
                     "retried": False})
     if caller == "behind":
@@ -510,11 +505,6 @@ def launch(r, case, script_lines, start_at=None):
     risks = [(r.row_by_branch(c) or {}).get("risk", "") for c in r.d["children"]]
     risk = "high" if "high" in risks else "standard" if "standard" in risks or not risks else "low"
     model = r.model(risk)
-    if one_pr and r.d["lean"] and model == "opus":
-        rid = (r.row_by_branch(r.d["branch"]) or {}).get("id", "#" + r.d["pr"])
-        r.log("lean: deferred %s rebase (%s)" % (rid, model))
-        behind_line(r, "deferred")
-        return r.done()
     r.d["case"] = case
     children = r.d["children"]
     if start_at and start_at in children:

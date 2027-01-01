@@ -14,8 +14,8 @@ base-behind caller creates task checkouts, and never stops for a question (Quest
 the session's mode until the session ends: the `then:` mode of step 4 runs inside it, in the same run
 log and under the same lock (the acquire only updates the lock's mode name), and the session ends
 once, in the Final summary order (closing board check, `stale-body.py sweep`, the message from the
-run log, `ended <HH:MM> <terminal condition>` with the condition the `then:` mode or the `wait` or
-`drained` end gives, the state commit and push when `pushState` is true, `lock.py release`, the
+run log, `ended <HH:MM> <terminal condition>` with the condition the `then:` mode or the `wait`
+end gives, the state commit and push when `pushState` is true, `lock.py release`, the
 message). That order replaces the `then:` mode's own close; for `milestone <id>`, whose own close is
 the closing board check and the release, the Final summary order already holds both. Inside a drive
 pass, the drive's run log and lock hold: Mode `merge` opens no log, runs no `checkout.py clean` (the
@@ -36,12 +36,12 @@ Steps, under phases `reconcile` and `open-pr #<n>`:
    updates the mode name; in a drive the drive lock stays); `continue` goes on from "No active
    milestone". Reconcile and intake already ran this pass, so the mode reached does neither again: a
    `run` goes on from the ticket stage after step 0's intake, and a drive's terminal `retro` reached
-   through `continue` runs its open-PR pass as that pass's step 2 says. `wait` and `drained` end the pass as they do from
+   through `continue` runs its open-PR pass as that pass's step 2 says. `wait` ends the pass as it does from
    `next` (in a drive, the Drained end).
 
 **Accepted cost**: a retryable decline that never clears (a check that never finishes, an unmerged
 PR below, a `merge-failed` PR whose base-behind rebase keeps failing) logs no new line (repeat rule), so `merge` is
-picked again at every pass start while it stands. When `then:` is `wait` or `drained`, that is one
+picked again at every pass start while it stands. When `then:` is `wait`, that is one
 unchanged session per loop start, and the loop ends after it (`forced: no`, Fresh-session loop);
 when `then:` names other work, the pass goes on to it, and the retry adds one Auto-merge
 consideration per such PR per pass (up to the `checks-evidence.py` bound for `checks-pending`). A

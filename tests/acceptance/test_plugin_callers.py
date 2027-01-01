@@ -222,7 +222,7 @@ class CallerTest(PluginCopyCase):
             ("driver-handoff.py", "graph", 'result = m.row_status(P, "ENG-1")',
              {"graph": ("id=ENG-1\nstatus=ready\n", 0)}, [[G, "get", "ENG-1"]], "ready"),
             ("link.py", "code-repo", "result = m.code_repo(F)", {"code-repo": (C + "\n", 0)}, [[F]], C),
-            ("next.py", "discovery", "result = m.read_state(P, F, False).due", {"discovery": ("due docs\n", 0)},
+            ("next.py", "discovery", "result = m.read_state(P, F).due", {"discovery": ("due docs\n", 0)},
              [["due", F]], "due docs\n"),
             ("reconcile.py", "code-repo", 'result = m.fetch_tip(P, "main")', {"code-repo": (C + "\n", 0)},
              [[P]], self.s.git("rev-parse", "origin/main", cwd=C)),

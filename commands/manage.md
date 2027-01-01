@@ -1,6 +1,6 @@
 ---
 description: Run a code-factory project - plan milestones into tickets, drive tickets through the spec, implementation, review, and test gates to stacked draft PRs, babysit CI, and run retros that improve the factory.
-argument-hint: "[<slug>] [next [lean] | run [lean] | drive [once] [lean] | status | discover [<scanner>] | milestone <id> | design-ahead [<id>] | debug <bug> | babysit <PR> | retro]"
+argument-hint: "[<slug>] [next | run | drive [once] | status | discover [<scanner>] | milestone <id> | debug <bug> | babysit <PR> | retro]"
 ---
 
 # code-factory: manager
@@ -12,8 +12,7 @@ If you are a forked subagent running one delegated task, this document describes
 not you. Do only the task in your prompt and report what you actually did.
 
 Arguments: `$ARGUMENTS`. The first word is the project slug unless it is a mode; with exactly one
-project under `projects/`, the slug is optional. Default mode: `next`. A trailing `lean` on `next`,
-`run`, or `drive` makes the pass low-cost (Lean). A slug with no
+project under `projects/`, the slug is optional. Default mode: `next`. A slug with no
 `projects/<slug>` dir starts a new project (New project below).
 
 ## Reference files
@@ -31,7 +30,6 @@ found by this table.
 | `questions.md` | Owner questions, Question board, Owner answers | a decision needs the owner, or an answer or board item arrives |
 | `rework.md` | Rework in place, Re-spec route, Cap | a gate bounces a task, or a row is `rework` or `needs_spec` |
 | `merge.md` | Mode: `merge` | mode `merge` |
-| `lean.md` | Lean | a `lean` pass |
 
 ## Plugin script calls
 
@@ -124,8 +122,6 @@ auto-upgrade below first; otherwise, or when it leaves migrations pending, follo
    steps 2 to 4. Exit 0: go on with the mode in this pass. Exit 1: the
    fallback decides from the `required|optional` kinds this re-run prints, never from the plan's
    lines. A denied re-run counts as a `required` migration left.
-
-`design-ahead` never auto-upgrades (it takes no manager lock); it goes straight to the fallback.
 
 **Fallback** (migrations left after the auto-upgrade, or `upgrade.auto` false or missing), for what
 `state-version.py` last reported pending. With a `required` migration left, do nothing else: tell the
@@ -574,7 +570,6 @@ pipeline has any.
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/next.py" "$PROJECT_DIR"
    ```
 
-   In a lean pass, run it with a trailing `lean` (Lean); its `drained` pick ends the pass drained.
    Its `pick:` is the mode unless it is `continue`; then go on from "No active milestone". Never
    pick from a previous run log, and never override a `pick:` other than `continue`:
    a pass that drains past a `forced: yes` pick has skipped work, and `drive-loop.py` reruns it.
@@ -633,11 +628,6 @@ Run the milestone pipeline (`${CLAUDE_PLUGIN_ROOT}/pipelines/milestone.md`) for 
 `0 criteria`, or from the stage `checkpoint.json` `milestone` records. With no such record, first
 run `design-ahead.py adopt` (milestone.md, Design ahead, Adopting it), which may give a later stage.
 Stage `project` runs only for a new slug (New project).
-
-## Mode: `design-ahead [<id>]`
-
-The same session as `/code-factory:design`: read `${CLAUDE_PLUGIN_ROOT}/commands/design.md` and follow it.
-Interactive only.
 
 ## Mode: `run`
 

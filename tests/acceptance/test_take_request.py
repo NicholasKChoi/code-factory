@@ -16,10 +16,9 @@ import unittest
 from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase
 
 BOT = os.path.join(PLUGIN_ROOT, "bot")
-FULL = "at=2026-11-18T17:02:11-0800\nsource=Discord\n"
-LEAN = FULL + "lean=yes\n"
-FULL_FLAGS = ["--from-answer"]
-LEAN_FLAGS = ["--from-answer", "--lean"]
+ASKED = "at=2026-11-18T17:02:11-0800\nsource=Discord\n"
+LOOP = "at=2026-11-18T17:03:00-0800\nsource=drive-loop\n"
+FLAGS = ["--from-answer"]
 
 # argv: mode, sweeps, drive script, then the served boards. Modes: loop (sweeps full sweeps), die
 # (exit the process at the first open of a taken file), race (start a second bot at that open).
@@ -120,10 +119,10 @@ class TakeRequestCase(ScratchCase):
             f.write(text)
         return path
 
-    def request(self, board, text=FULL):
+    def request(self, board, text=ASKED):
         return self.write(self.request_path(board), text)
 
-    def leftover(self, board, pid, text=FULL, identity=None):
+    def leftover(self, board, pid, text=ASKED, identity=None):
         taker = pid if identity is None else f"{pid}.{identity}"
         return self.write(f"{self.request_path(board)}.{taker}.taken", text)
 
@@ -172,24 +171,21 @@ class TakeRequestCase(ScratchCase):
         return subprocess.run([sys.executable, os.path.join(PLUGIN_ROOT, "scripts", "lock.py"), *args], env=self.env,
                               capture_output=True, text=True, timeout=TIMEOUT, check=True).stdout
 
-    def test_a_leftover_of_a_dead_bot_starts_one_drive_with_the_flags_its_content_calls_for(self):
-        for name, text, flags in (("full", FULL, FULL_FLAGS), ("lean", LEAN, LEAN_FLAGS)):
-            with self.subTest(name):
-                b = self.board(name)
-                self.leftover(b, self.dead_pid(), text)
-                self.run_bot([b], sweeps=3)
-                self.assertEqual(self.starts(), [(flags, os.path.dirname(b))])
-                self.assertEqual(self.files(b), [])
-                os.remove(self.called)
+    def test_a_leftover_of_a_dead_bot_starts_one_drive(self):
+        b = self.board("dead")
+        self.leftover(b, self.dead_pid(), ASKED)
+        self.run_bot([b], sweeps=3)
+        self.assertEqual(self.starts(), [(FLAGS, os.path.dirname(b))])
+        self.assertEqual(self.files(b), [])
 
     def test_a_bot_killed_mid_take_loses_nothing(self):
         b = self.board("killed")
-        self.request(b, LEAN)
+        self.request(b, LOOP)
         self.assertEqual(self.run_bot([b], sweeps=1, mode="die")[0], 9)
         self.assertEqual(self.starts(), [])
         self.assertEqual(len(self.files(b)), 1)
         self.run_bot([b], sweeps=2)
-        self.assertEqual(self.starts(), [(LEAN_FLAGS, os.path.dirname(b))])
+        self.assertEqual(self.starts(), [(FLAGS, os.path.dirname(b))])
         self.assertEqual(self.files(b), [])
 
     def test_a_leftover_of_a_running_process_is_left_alone(self):
@@ -201,41 +197,36 @@ class TakeRequestCase(ScratchCase):
         for who, pid in (("a running process", sleeper.pid), ("a process the user cannot signal", 1)):
             with self.subTest(who):
                 b = self.board(f"live-{pid}")
-                path = self.leftover(b, pid, LEAN)
+                path = self.leftover(b, pid, LOOP)
                 self.run_bot([b])
                 self.assertEqual(self.starts(), [])
                 with open(path) as f:
-                    self.assertEqual(f.read(), LEAN)
+                    self.assertEqual(f.read(), LOOP)
 
     def test_a_taken_file_not_named_for_a_pid_is_skipped_and_the_sweep_goes_on(self):
         bad, good = self.board("bad"), self.board("good")
         name = f"{self.request_path(bad)}.abc.taken"
-        self.write(name, FULL)
+        self.write(name, ASKED)
         self.request(good)
         self.run_bot([bad, good])
-        self.assertEqual(self.starts(), [(FULL_FLAGS, os.path.dirname(good))])
+        self.assertEqual(self.starts(), [(FLAGS, os.path.dirname(good))])
         self.assertTrue(os.path.exists(name))
         self.assertEqual(self.files(good), [])
 
-    def test_a_leftover_and_a_newer_request_start_one_drive_and_the_full_one_wins(self):
-        for name, leftover, newer, flags in (("leftover full", FULL, LEAN, FULL_FLAGS),
-                                             ("leftover lean", LEAN, FULL, FULL_FLAGS),
-                                             ("both lean", LEAN, LEAN, LEAN_FLAGS)):
-            with self.subTest(name):
-                b = self.board(name.replace(" ", "-"))
-                self.leftover(b, self.dead_pid(), leftover)
-                self.request(b, newer)
-                self.run_bot([b], sweeps=3)
-                self.assertEqual(self.starts(), [(flags, os.path.dirname(b))])
-                self.assertEqual(self.files(b), [])
-                os.remove(self.called)
+    def test_a_leftover_and_a_newer_request_start_one_drive(self):
+        b = self.board("both")
+        self.leftover(b, self.dead_pid(), ASKED)
+        self.request(b, LOOP)
+        self.run_bot([b], sweeps=3)
+        self.assertEqual(self.starts(), [(FLAGS, os.path.dirname(b))])
+        self.assertEqual(self.files(b), [])
 
     def test_a_leftover_waits_while_the_request_must_wait_and_is_started_once_afterwards(self):
         for name in ("an interactive manager holds the lock", "a yield request is live"):
             with self.subTest(name):
                 b = self.board(name.replace(" ", "-"))
                 project = os.path.dirname(b)
-                path = self.leftover(b, self.dead_pid(), LEAN)
+                path = self.leftover(b, self.dead_pid(), LOOP)
                 yield_file = os.path.join(self.state, f"drive-{request_hash(project)}.yield")
                 if name.startswith("an interactive"):
                     self.assertIn("ACQUIRED", self.lock("acquire", project, "interactive"))
@@ -245,36 +236,36 @@ class TakeRequestCase(ScratchCase):
                 self.assertEqual(self.starts(), [])
                 self.assertEqual(self.files(b), [os.path.basename(path)])
                 with open(path) as f:
-                    self.assertEqual(f.read(), LEAN)
+                    self.assertEqual(f.read(), LOOP)
                 if name.startswith("an interactive"):
                     self.lock("release", project)
                 else:
                     os.remove(yield_file)
                 self.run_bot([b])
-                self.assertEqual(self.starts(), [(LEAN_FLAGS, project)])
+                self.assertEqual(self.starts(), [(FLAGS, project)])
                 self.assertEqual(self.files(b), [])
                 os.remove(self.called)
 
     def test_a_leftover_of_a_project_the_bot_does_not_serve_is_left_in_place(self):
         served, other = self.board("served"), self.board("other")
-        path = self.leftover(other, self.dead_pid(), LEAN)
+        path = self.leftover(other, self.dead_pid(), LOOP)
         self.request(served)
         self.run_bot([served])
-        self.assertEqual(self.starts(), [(FULL_FLAGS, os.path.dirname(served))])
+        self.assertEqual(self.starts(), [(FLAGS, os.path.dirname(served))])
         with open(path) as f:
-            self.assertEqual(f.read(), LEAN)
+            self.assertEqual(f.read(), LOOP)
 
     def test_two_bots_recovering_one_leftover_start_one_drive(self):
         b = self.board("race")
-        self.leftover(b, self.dead_pid(), LEAN)
+        self.leftover(b, self.dead_pid(), LOOP)
         code, err = self.run_bot([b], sweeps=1, mode="race")
         self.assertEqual(code, 0, err)
-        self.assertEqual(self.starts(), [(LEAN_FLAGS, os.path.dirname(b))])
+        self.assertEqual(self.starts(), [(FLAGS, os.path.dirname(b))])
         self.assertEqual(self.files(b), [])
 
     def test_a_leftover_that_cannot_be_read_is_logged_and_the_sweep_takes_another_request(self):
         bad, good = self.board("unreadable"), self.board("readable")
-        path = self.leftover(bad, self.dead_pid(), LEAN)
+        path = self.leftover(bad, self.dead_pid(), LOOP)
         self.request(good)
         os.chmod(path, 0)
         with self.assertRaises(PermissionError):
@@ -282,18 +273,18 @@ class TakeRequestCase(ScratchCase):
         code, err = self.run_bot([bad, good])
         self.assertEqual(code, 0)
         self.assertIn("ERROR drive request leftover not read", err)
-        self.assertEqual(self.starts(), [(FULL_FLAGS, os.path.dirname(good))])
+        self.assertEqual(self.starts(), [(FLAGS, os.path.dirname(good))])
         self.assertTrue(os.path.exists(path))
 
     def test_a_request_that_cannot_be_read_stays_at_its_path_and_the_leftovers_are_still_taken(self):
         b = self.board("unreadable-request")
-        self.leftover(b, self.dead_pid(), LEAN)
+        self.leftover(b, self.dead_pid(), LOOP)
         path = self.request(b)
         os.chmod(path, 0)
         with self.assertRaises(PermissionError):
             open(path).close()
         self.run_bot([b], sweeps=2)
-        self.assertEqual(self.starts(), [(LEAN_FLAGS, os.path.dirname(b))])
+        self.assertEqual(self.starts(), [(FLAGS, os.path.dirname(b))])
         self.assertEqual(self.files(b), [os.path.basename(path)])
         self.assertEqual(os.stat(path).st_mode & 0o777, 0)
 
@@ -321,7 +312,7 @@ class TakeRequestCase(ScratchCase):
 
     def test_a_bot_killed_mid_take_leaves_a_taken_file_named_with_its_pid_and_identity(self):
         b = self.board("named")
-        self.request(b, LEAN)
+        self.request(b, LOOP)
         self.assertEqual(self.run_bot([b], sweeps=1, mode="die")[0], 9)
         self.assertEqual(self.starts(), [])
         (name,) = self.files(b)
@@ -330,11 +321,11 @@ class TakeRequestCase(ScratchCase):
     def test_a_malformed_identity_part_is_skipped_while_another_projects_well_formed_one_is_recovered(self):
         bad, good = self.board("malformed"), self.board("wellformed")
         dead = self.dead_pid()
-        kept = [self.leftover(bad, dead, LEAN, identity=identity) for identity in ("ab.cd", "")]
-        self.leftover(good, dead, LEAN, identity="abc123")
+        kept = [self.leftover(bad, dead, LOOP, identity=identity) for identity in ("ab.cd", "")]
+        self.leftover(good, dead, LOOP, identity="abc123")
         code, err = self.run_bot([bad, good])
         self.assertEqual(code, 0, err)
-        self.assertEqual(self.starts(), [(LEAN_FLAGS, os.path.dirname(good))])
+        self.assertEqual(self.starts(), [(FLAGS, os.path.dirname(good))])
         self.assertEqual(self.files(good), [])
         self.assertEqual(self.files(bad), sorted(os.path.basename(p) for p in kept))
         self.assertIn("skipping", err)
@@ -345,10 +336,10 @@ class TakeRequestCase(ScratchCase):
         same, other = self.identities("default", holder, os.getpid())
         self.assertNotIn(None, (same, other))
         self.assertNotEqual(same, other)
-        self.leftover(b, holder, LEAN, identity=other)
-        kept = self.leftover(b, holder, LEAN, identity=same)
+        self.leftover(b, holder, LOOP, identity=other)
+        kept = self.leftover(b, holder, LOOP, identity=same)
         self.run_bot([b], sweeps=3)
-        self.assertEqual(self.starts(), [(LEAN_FLAGS, os.path.dirname(b))])
+        self.assertEqual(self.starts(), [(FLAGS, os.path.dirname(b))])
         self.assertEqual(self.files(b), [os.path.basename(kept)])
 
 

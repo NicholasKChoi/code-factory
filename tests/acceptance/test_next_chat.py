@@ -135,18 +135,16 @@ class ChatDesignStageTest(ScratchCase):
         done = self.next()
         self.assertEqual((done.returncode, done.stdout), (1, ""))
         self.assertIn("slack", done.stderr)
-        # name, env, step, extra arguments
-        for name, env, step, args in [
-            ("drive pass unset", {}, "1 design", ()),
-            ("step 3 tickets", DRIVE, "3 tickets", ()),
-            ("lean form", DRIVE, "1 design", ("lean",)),
+        # name, env, step
+        for name, env, step in [
+            ("drive pass unset", {}, "1 design"),
+            ("step 3 tickets", DRIVE, "3 tickets"),
         ]:
             with self.subTest(name):
                 self.record(step)
-                done = self.next(env, *args)
+                done = self.next(env)
                 self.assertEqual(done.returncode, 0, done.stderr)
-                self.assertEqual(done.stdout.splitlines()[0],
-                                 "pick: drained" if args else "pick: milestone M5")
+                self.assertEqual(done.stdout.splitlines()[0], "pick: milestone M5")
 
 
 class PropertyGuardTest(unittest.TestCase):

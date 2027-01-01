@@ -136,9 +136,6 @@ class NextModel(ModelCase):
     def input_pick(self):
         return [self.s.project], {}
 
-    def input_lean(self):
-        return [self.s.project, "lean"], {}
-
     def input_candidates(self):
         return [self.s.project, "candidates"], {}
 
@@ -173,7 +170,7 @@ class NextModel(ModelCase):
         return [self.s.project, "bogus"], {}
 
     def input_wrong_count(self):
-        return [self.s.project, "lean", "extra"], {}
+        return [self.s.project, "candidates", "extra"], {}
 
     def input_bad_id(self):
         return [self.s.project, "gaps", "a/b"], {}
