@@ -13,7 +13,6 @@ import unittest
 from unittest import mock
 
 from fixture import PLUGIN_ROOT, TIMEOUT, ScratchCase
-from test_state_clone_migration import FakePlugin
 
 SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "migrate-state.py")
 BRANCH = "code-factory-state"
@@ -263,31 +262,6 @@ class OutputTest(MigrateCase):
         self.make_worktree(self.s.factory)
         done = self.s.run("scripts/init-state.py", self.s.factory)
         self.assertEqual(done.stdout, f"worktree: {self.s.factory} (run migrate-state.py to convert it to a clone)\n")
-
-
-class MigrationTest(MigrateCase):
-    def setUp(self):
-        super().setUp()
-        self.p = FakePlugin(self, "001-state-clone.sh")
-        self.copy = os.path.join(self.p.scripts, "migrate-state.py")
-        shutil.copy(SCRIPT, self.copy)
-        self.p.stub("code-repo", "py", stdout=self.s.code + "\n")
-        self.p.stub("init-state", "py")
-        self.make_worktree()
-
-    def test_migration_001_converts_through_the_py_and_runs_its_later_calls(self):
-        done = self.p.run(self.dir, env=self.s.env)
-        self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertTrue(os.path.isdir(os.path.join(self.dir, ".git")))
-        self.assertEqual(self.p.calls(), [f"py code-repo {self.p.root} {self.dir}",
-                                          f"py init-state {self.s.code} {self.dir}"])
-
-    def test_migration_001_stops_with_exit_3_and_the_normal_shell_output(self):
-        done = self.p.run(self.dir, env={**self.s.env, **self.mount_table(self.dir + "/.git")})
-        self.assertEqual(done.returncode, 3, done.stderr)
-        self.assertEqual(done.stdout, normal_shell_lines(self.dir, self.copy))
-        self.assertEqual(self.p.calls(), [])
-        self.assert_unchanged()
 
 
 class ShippedFileTest(unittest.TestCase):

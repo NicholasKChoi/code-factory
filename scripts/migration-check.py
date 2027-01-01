@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Checks the plugin's migration numbering: unique, numbered from 001 (000 is rejected), contiguous, and the highest equal to the
+"""Checks the plugin's migration numbering: unique, numbered from FIRST (older ones were removed), contiguous, and the highest equal to the
 stateVersion in templates/REPO.md. Reads the plugin tree this script lives in; takes no arguments.
 A migration's number is the leading three digits (base 10) of a migrations/[0-9][0-9][0-9]-* file,
 whatever its extension, as scripts/state-version.py reads it.
-A migrations/NNN-*.sh with NNN above 019 is a violation: new migrations are .py or .md.
+A migrations/NNN-*.sh is a violation: migrations are .py or .md.
 Prints one line per violation naming the files or numbers. Exit 0 when all rules hold, 1 otherwise.
 """
 import os
@@ -12,7 +12,7 @@ import sys
 
 MIGRATION = re.compile(r"[0-9]{3}-", re.ASCII)
 VERSION = re.compile(r"stateVersion:[ \t\v\f\r]*([0-9]+)", re.ASCII)
-LAST_SH = 19
+FIRST = 20
 
 
 def stateversion(template):
@@ -33,17 +33,17 @@ def check(root):
         if not MIGRATION.match(name) or not os.path.exists(os.path.join(migrations, name)):
             continue
         n = int(name[:3])
-        if n == 0:
-            violations.append(f"migration {name} is numbered 000; numbering starts at 001")
-        if name.endswith(".sh") and n > LAST_SH:
-            violations.append(f"migration {name} is a .sh numbered above {LAST_SH:03d}; new migrations are .py or .md")
+        if n < FIRST:
+            violations.append(f"migration {name} is numbered below {FIRST:03d}, where numbering starts")
+        if name.endswith(".sh"):
+            violations.append(f"migration {name} is a .sh; migrations are .py or .md")
         files.setdefault(n, []).append(name)
 
     highest = max(files, default=0)
     for n in sorted(files):
         if len(files[n]) > 1:
             violations.append(f"duplicate migration number {n:03d}: {' '.join(files[n])}")
-    for n in range(1, highest + 1):
+    for n in range(FIRST, highest + 1):
         if n not in files:
             violations.append(f"missing migration number {n:03d}")
 

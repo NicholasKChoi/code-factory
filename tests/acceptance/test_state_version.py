@@ -82,6 +82,24 @@ class OutputTest(StateVersionCase):
         self.assertNotEqual(done.stderr.strip(), "")
 
 
+class TooOldTest(StateVersionCase):
+    def test_a_state_that_needs_a_removed_migration_exits_3_and_lists_none(self):
+        self.migration("020-a.md", "x\n")
+        self.migration("021-b.md", "required: yes\n")
+        for text, version in (("stateVersion: 18\n", 18), ("name: x\n", 0)):
+            with self.subTest(text=text):
+                self.repo_md(text)
+                lines = self.run_state(3)
+                self.assertEqual(lines[0], f"current {version} target 21")
+                self.assertEqual(len(lines), 2, lines)
+                self.assertRegex(lines[1], r"too old .* version 19: .* commit [0-9a-f]{40}$")
+
+    def test_the_version_just_below_the_lowest_migration_still_upgrades(self):
+        kept = self.migration("020-a.md", "x\n")
+        self.repo_md("stateVersion: 19\n")
+        self.assertEqual(self.run_state(1), ["current 19 target 20", f"{kept} optional"])
+
+
 class KindTest(StateVersionCase):
     def test_marker_in_the_first_five_lines_is_required_and_a_later_one_optional(self):
         top = self.migration("001-a.md", "required: yes\n\nDo it.\n")
@@ -153,8 +171,8 @@ class EntryTest(StateVersionCase):
         os.symlink(os.path.join(self.s.root, "nowhere"), os.path.join(self.migrations, "009-dangling.md"))
         for name in ("README.md", "10-short.md", "0001-long.md", "abc-x.md", "005x.md", "_005-a.md"):
             self.migration(name, "x\n")
-        kept = self.migration("002-ok.md", "x\n")
-        self.assertEqual(self.run_state(1), ["current 0 target 2", f"{kept} optional"])
+        kept = self.migration("001-ok.md", "x\n")
+        self.assertEqual(self.run_state(1), ["current 0 target 1", f"{kept} optional"])
 
 
 class OriginTest(unittest.TestCase):

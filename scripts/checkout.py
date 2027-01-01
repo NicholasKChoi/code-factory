@@ -346,7 +346,7 @@ def valid_scratch_name(name):
 
 
 def die_legacy(path):
-    die(5, f"legacy worktree at {path}; run /code-factory:upgrade, or rerun python3 '{SELF}' convert '{C.factory}'")
+    die(5, f"legacy worktree at {path}; run python3 '{SELF}' convert '{C.factory}'")
 
 
 # What is on disk.

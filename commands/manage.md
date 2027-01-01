@@ -505,12 +505,10 @@ the lock and before any agent launches, run
 stale-admin-dir line. You never remove a kept path by other means. `remove failed` is deferred cleanup; `legacy worktree` is the
 legacy handoff below. No step removes `.claude/worktrees` entries or runs `git worktree prune`.
 
-Legacy handoff: a `checkout.py` exit 5, a `clean` `legacy worktree` line, or a `normal-shell:` line
-from migration 005 means a task worktree from before checkouts were clones is still on disk. Put
-under Needs you (a `kind=handoff` item with the board) both fixes: `/code-factory:upgrade`, and,
-when `stateVersion` is already 5 (a worktree `convert` skipped), the migration's `cleanup:` step
-followed by a rerun of `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py convert "$FACTORY_DIR"` from a
-normal shell. An upgrade alone has nothing left to do in that case.
+Legacy handoff: a `checkout.py` exit 5 or a `clean` `legacy worktree` line means a task worktree from
+before checkouts were clones is still on disk. Put under Needs you (a `kind=handoff` item with the
+board) the fix: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkout.py convert "$FACTORY_DIR"` from a
+normal shell, then any `cleanup:` step it prints and a rerun.
 
 A task `blocked` on a missing prerequisite returns to `ready` once the user reports it fixed; the
 implementer resumes on the existing branch. A task `blocked` by a gate BLOCKER (the gate itself could

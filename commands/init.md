@@ -30,7 +30,7 @@ the code repo's `.git/worktrees/`, which a sandbox may mount read-only.
 If `init-state.py` printed `worktree:`, or `REPO.md` exists and
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/state-version.py" "$FACTORY_DIR"` exits 1, the state is from an
 older version: run `/code-factory:upgrade` instead of re-deriving anything, then go on here only if
-the user wants REPO.md re-derived.
+the user wants REPO.md re-derived. On exit 3 show its message, which says how to upgrade, and stop.
 
 If `locate.py` returned a legacy `<repo-parent>/<repo-name>-factory` dir, offer to move it in, with the
 user running it themselves (it writes outside the sandbox): `! git worktree move <legacy-dir>

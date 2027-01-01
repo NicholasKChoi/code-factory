@@ -6,8 +6,7 @@
   placeholders over dotfiles in the repo (`.bashrc`, `.gitconfig`, `.claude/settings.json`, ...), and
   `-A` fails on them.
 - Check a changed Python script (`scripts/`, `bot/`, `tests/`, `migrations/*.py`) with
-  `python3 -m py_compile`. A `migrations/*.sh` is frozen and not edited; if one must change, check it with
-  `bash -n` and `shellcheck -S warning`. CI runs these checks. Then run a changed script in a
+  `python3 -m py_compile`. CI runs this check. Then run a changed script in a
   scratch repo under `$TMPDIR` before committing. A script with cases in `tests/acceptance/` is also
   checked by `commands.acceptance` (`python3 -m unittest discover -s tests/acceptance`).
 - Run the whole acceptance suite locally with `python3 scripts/test-parallel.py` (one process per module, `-j`

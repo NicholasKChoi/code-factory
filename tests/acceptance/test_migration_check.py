@@ -1,4 +1,4 @@
-"""`migration-check.py` fails on duplicate or missing migration numbers, a stateVersion that is not the highest, and a new `.sh` migration."""
+"""`migration-check.py` fails on duplicate or missing migration numbers, a stateVersion that is not the highest, and a `.sh` migration."""
 import os
 import shutil
 import subprocess
@@ -42,32 +42,32 @@ class MigrationCheckCase(ScratchCase):
 
 class NumberingTest(MigrationCheckCase):
     def test_a_consistent_tree_mixing_extensions_passes(self):
-        self.tree(["001-a.sh", "002-b.md", "003-c.sh"])
+        self.tree(["020-a.py", "021-b.md", "022-c.py"])
         done = self.run_check()
         self.assertEqual((done.returncode, done.stdout), (0, ""), done.stderr)
 
     def test_two_files_with_one_number_fail_naming_both_whatever_their_extensions(self):
-        for names in (["001-a.sh", "002-x.sh", "002-y.sh"], ["001-a.sh", "002-x.sh", "002-y.md"]):
+        for names in (["020-a.py", "021-x.py", "021-y.py"], ["020-a.py", "021-x.py", "021-y.md"]):
             with self.subTest(names=names):
                 for old in os.listdir(self.migrations):
                     os.remove(os.path.join(self.migrations, old))
                 self.tree(names)
                 lines = self.fails()
                 self.assertEqual(len(lines), 1, lines)
-                self.assertIn("002", lines[0])
+                self.assertIn("021", lines[0])
                 self.assertIn(names[1], lines[0])
                 self.assertIn(names[2], lines[0])
 
     def test_a_gap_fails_naming_the_missing_number(self):
-        self.tree(["001-a.sh", "002-b.sh", "004-d.sh"])
-        self.assertEqual(self.fails(), ["missing migration number 003"])
+        self.tree(["020-a.py", "021-b.py", "023-d.py"])
+        self.assertEqual(self.fails(), ["missing migration number 022"])
 
-    def test_numbering_that_does_not_start_at_001_fails(self):
-        self.tree(["002-b.sh", "003-c.sh"])
-        self.assertEqual(self.fails(), ["missing migration number 001"])
+    def test_numbering_that_does_not_start_at_020_fails(self):
+        self.tree(["021-b.py", "022-c.py"])
+        self.assertEqual(self.fails(), ["missing migration number 020"])
 
     def test_a_000_migration_fails_naming_it_whatever_its_extension_or_company(self):
-        for names in (["000-z.sh", "001-a.sh"], ["000-z.md", "001-a.sh"], ["000-z.sh"]):
+        for names in (["000-z.py", "020-a.py"], ["000-z.md", "020-a.py"], ["000-z.py"]):
             with self.subTest(names=names):
                 for old in os.listdir(self.migrations):
                     os.remove(os.path.join(self.migrations, old))
@@ -77,23 +77,23 @@ class NumberingTest(MigrationCheckCase):
                 self.assertIn(names[0], lines[0])
 
     def test_a_stateversion_off_the_highest_number_fails_in_both_directions(self):
-        for version in ("stateVersion: 4", "stateVersion: 2"):
+        for version in ("stateVersion: 23", "stateVersion: 21"):
             with self.subTest(version=version):
-                self.tree(["001-a.sh", "002-b.sh", "003-c.sh"])
+                self.tree(["020-a.py", "021-b.py", "022-c.py"])
                 self.repo_md(f"{version}\n")
                 lines = self.fails()
                 self.assertEqual(len(lines), 1, lines)
                 self.assertIn("stateVersion", lines[0])
 
     def test_a_missing_template_or_stateversion_fails(self):
-        self.tree(["001-a.sh"])
+        self.tree(["020-a.py"])
         self.repo_md("host: x\n")
         self.assertIn("no stateVersion", self.fails()[0])
         os.remove(os.path.join(self.templates, "REPO.md"))
         self.assertIn("missing", self.fails()[0])
 
-    def test_numbers_with_leading_zeros_08_and_09_are_read_as_base_10(self):
-        self.tree([f"{n:03d}-m.sh" for n in range(1, 11)])
+    def test_numbers_with_a_leading_zero_are_read_as_base_10(self):
+        self.tree([f"{n:03d}-m.md" for n in range(20, 31)])
         done = self.run_check()
         self.assertEqual((done.returncode, done.stdout), (0, ""), done.stderr)
 
@@ -103,62 +103,32 @@ class NumberingTest(MigrationCheckCase):
         self.assertEqual((done.returncode, done.stdout), (0, ""), done.stderr)
 
 
-def numbered(last, extra):
-    return [f"{n:03d}-m.md" for n in range(1, last + 1)] + extra
-
-
 class NewShRuleTest(MigrationCheckCase):
-    def test_a_sh_above_019_fails_naming_it_but_020_py_and_md_pass(self):
-        self.tree(numbered(19, ["020-x.sh"]))
-        lines = self.fails()
-        self.assertEqual(len(lines), 1, lines)
-        self.assertIn("020-x.sh", lines[0])
-        self.assertIn(".py or .md", lines[0])
-        for ext in ("py", "md"):
+    def test_a_sh_fails_naming_it_but_py_and_md_pass(self):
+        for ext, code in (("sh", 1), ("py", 0), ("md", 0)):
             with self.subTest(ext=ext):
-                for old in os.listdir(self.migrations):
-                    if old.startswith("020-"):
-                        os.remove(os.path.join(self.migrations, old))
-                self.tree(numbered(19, [f"020-x.{ext}"]))
+                shutil.rmtree(self.migrations)
+                os.makedirs(self.migrations)
+                self.tree(["020-a.py", f"021-x.{ext}"])
                 done = self.run_check()
-                self.assertEqual((done.returncode, done.stdout), (0, ""), done.stderr)
-
-    def test_019_sh_passes_as_the_boundary_and_is_not_read_as_octal(self):
-        self.tree(numbered(18, ["019-x.sh"]))
-        done = self.run_check()
-        self.assertEqual((done.returncode, done.stdout), (0, ""), done.stderr)
-
-    def test_a_021_sh_fails_beside_a_passing_020_py(self):
-        self.tree(numbered(19, ["020-x.py", "021-y.sh"]))
-        lines = self.fails()
-        self.assertEqual(len(lines), 1, lines)
-        self.assertIn("021-y.sh", lines[0])
-
-    def test_a_number_far_above_fails(self):
-        self.tree(numbered(19, ["100-x.sh"]))
-        lines = self.fails()
-        self.assertTrue(any("100-x.sh" in line and ".py or .md" in line for line in lines), lines)
+                self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+                self.assertEqual(len(done.stdout.splitlines()), code, done.stdout)
+                if code:
+                    self.assertIn("021-x.sh", done.stdout)
+                    self.assertIn(".py or .md", done.stdout)
 
     def test_it_is_reported_with_a_gap(self):
-        self.tree(numbered(19, ["021-x.sh"]))
+        self.tree(["020-a.py", "022-x.sh"])
         lines = self.fails()
         self.assertEqual(len(lines), 2, lines)
-        self.assertIn("missing migration number 020", lines)
-        self.assertTrue(any("021-x.sh" in line and ".py or .md" in line for line in lines), lines)
+        self.assertIn("missing migration number 021", lines)
 
     def test_it_is_reported_beside_a_duplicate_that_names_the_same_file(self):
-        self.tree(numbered(19, ["020-x.sh", "020-y.md"]))
+        self.tree(["020-x.sh", "020-y.md"])
         lines = self.fails()
         self.assertEqual(len(lines), 2, lines)
         self.assertTrue(any(line.startswith("duplicate") and "020-x.sh" in line for line in lines), lines)
         self.assertTrue(any(line.startswith("migration 020-x.sh") for line in lines), lines)
-
-    def test_a_020_sh_fails_below_a_021_py_and_019_sh_is_not_named(self):
-        self.tree(numbered(18, ["019-a.sh", "020-x.sh", "021-y.py"]))
-        lines = self.fails()
-        self.assertEqual(len(lines), 1, lines)
-        self.assertIn("020-x.sh", lines[0])
-        self.assertIn(".py or .md", lines[0])
 
 
 class CallerTest(unittest.TestCase):

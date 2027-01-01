@@ -13,15 +13,15 @@ import unittest
 from fixture import PLUGIN_ROOT
 from modelcheck import ModelCase
 
-THREE = ["001-a.sh", "002-b.sh", "003-c.sh"]
+THREE = ["020-a.py", "021-b.py", "022-c.py"]
 STATES = {
-    "consistent": (["001-a.sh", "002-b.md", "003-c.sh"], "stateVersion: 3\n"),
-    "duplicate": (["001-a.sh", "002-x.sh", "002-y.md"], "stateVersion: 2\n"),
-    "gap": (["001-a.sh", "002-b.sh", "004-d.sh"], "stateVersion: 4\n"),
-    "not_from_001": (["002-b.sh", "003-c.sh"], "stateVersion: 3\n"),
-    "zero": (["000-z.sh", "001-a.sh"], "stateVersion: 1\n"),
-    "version_ahead": (THREE, "stateVersion: 4\n"),
-    "version_behind": (THREE, "stateVersion: 2\n"),
+    "consistent": (["020-a.py", "021-b.md", "022-c.py"], "stateVersion: 22\n"),
+    "duplicate": (["020-a.py", "021-x.py", "021-y.md"], "stateVersion: 21\n"),
+    "gap": (["020-a.py", "021-b.py", "023-d.py"], "stateVersion: 23\n"),
+    "not_from_020": (["021-b.py", "022-c.py"], "stateVersion: 22\n"),
+    "zero": (["000-z.py", "020-a.py"], "stateVersion: 20\n"),
+    "version_ahead": (THREE, "stateVersion: 23\n"),
+    "version_behind": (THREE, "stateVersion: 21\n"),
     "no_template": (THREE, None),
     "no_version_line": (THREE, "host: x\n"),
 }
@@ -70,8 +70,8 @@ class MigrationCheckModel(ModelCase):
     def state_gap(self):
         self.build("gap")
 
-    def state_not_from_001(self):
-        self.build("not_from_001")
+    def state_not_from_020(self):
+        self.build("not_from_020")
 
     def state_zero(self):
         self.build("zero")
@@ -97,8 +97,8 @@ class MigrationCheckModel(ModelCase):
     def is_gap(self):
         return self.holds("gap")
 
-    def is_not_from_001(self):
-        return self.holds("not_from_001")
+    def is_not_from_020(self):
+        return self.holds("not_from_020")
 
     def is_zero(self):
         return self.holds("zero")

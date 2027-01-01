@@ -52,16 +52,8 @@ def load():
 
 
 class ShellScriptsAreGone(unittest.TestCase):
-    def test_no_command_names_a_scripts_sh_path(self):
-        job = read_check_job()
-        self.assertIn("migrations/*.sh", "\n".join(job))
-        self.assertEqual([line for line in job if re.search(r"scripts/\S*\.sh", line)], [])
-
-    def test_bash_n_and_shellcheck_each_run_over_migrations_sh(self):
-        lint = load()
-        for command in ("bash -n", "shellcheck -S warning"):
-            with self.subTest(command=command):
-                self.assertTrue(lines_running(lint, command, "migrations/*.sh"), lint)
+    def test_no_command_names_a_scripts_or_migrations_sh_path(self):
+        self.assertEqual([line for line in read_check_job() if re.search(r"(scripts|migrations)/\S*\.sh", line)], [])
 
 
 class EveryCommandRuns(unittest.TestCase):
@@ -86,7 +78,6 @@ class EveryCommandRuns(unittest.TestCase):
 class GlobsMatchFiles(unittest.TestCase):
     def test_every_glob_in_the_job_matches_a_file(self):
         globs = path_globs(read_check_job())
-        self.assertIn("migrations/*.sh", globs)
         self.assertIn("migrations/*.py", globs)
         self.assertEqual(unmatched(globs), [])
 
