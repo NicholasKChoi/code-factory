@@ -136,10 +136,15 @@ gate-skip.py's decide on the task checkout, the row's branchTip, and origin/<bas
 gives the rules): skip logs `acceptance-test <id>: skipped (<reason>)` and sets tested; an error logs an
 `issue:` line and launches;
 REQUEST_CHANGES / IMPL_DEFECT -> driver-written Rework (below) then rework; NEEDS_SPEC / SPEC_GAP ->
-needs_spec and a re-spec on opus. 4 Batch gate, fast path only: exactly one live `tested` row, with an
-empty pr, every dependsOn integrated, and `batch-risk.py <branch> <risk>` exiting 0 with `simplify:
-none`; any other tested set is one `state` item per tested row naming the first failing condition.
+needs_spec and a re-spec on opus. 4 Batch gate, each live `tested` row as a batch of its own, one after
+another in graph order, so one row's failure holds up no other. It needs an empty pr, every dependsOn
+integrated, and `batch-risk.py <branch> <risk>` exiting 0; else the row is a `state` item naming the first
+failing condition.
 Batch id `<id>-<id>`; report paths from `next.py report batch-<id>-<id> <agent>` (manage.md Files).
+With batch-risk's `simplify: run`, the simplify agent first, on the task checkout (`checkout.py task` must
+print branchTip or a descendant, left by a simplify that was cut off, else a `state` item): a report
+simplify-proof.py does not pass counts as an unparsed one; a `simplify-stop:` line, or a new tip that does
+not descend from branchTip, is an `error` item, row stays tested; else the new tip is the row's branchTip.
 Suite on branchTip (its frontmatter model, then REPO.md models): a `sha:` other than branchTip is a
 `return`; PASS goes on (`environment: mismatch` logs an `issue:`); FAIL routes its fail: line:
 stale-test/impl-defect -> driver-written Rework (gate suite, `passed tips: none; bounced tip: <sha>`),
@@ -149,8 +154,9 @@ missing or unparsed report, or limit stop is one `error` item (`PR state unknown
 OPENED with one `pr: <id> <n> <sha> new` line: GitHub must show PR <n> OPEN, draft, head <sha> =
 branchTip; then (1) checkpoint.json openPRs.<n> = {"headSha": <sha>} (2-space JSON, atomic replace),
 (2) row in_review pr=<n> branchTip=<sha>, (3) `checkout.py task` must print <sha>. A failed check or
-step is an `error` item (plus `issue:` for a step) and stops the rest. Any other pr: line, or no line
-for the row, is a `return`; other words are a `return`. Then, with REPO.md babysit true, `ci-wait.py
+step is an `error` item (plus `issue:` for a step) and stops the rest of that row. Any other pr: line, or
+no line for the row, is a `return`; other words are a `return`. Once every row has had its turn, for each
+opened PR: with REPO.md babysit true, `ci-wait.py
 <host>/<repo> <n> --factory FACTORY_DIR` in its own process group, killed after
 CODE_FACTORY_DRIVER_CI_TIMEOUT seconds (default 3600; exit 124): 0 logs `ci <n>: green`; its config exit
 5 (autoMerge.requiredChecks unreadable) is an `error` item naming autoMerge.requiredChecks and launches
@@ -242,6 +248,7 @@ PORTED = ("graph", "code-repo", "lock")
 HELD = "held"  # rows() gives it to a task an answered board item names; never written to the graph
 NO_TASK = ("none", "backlog", "retro")
 LIMIT = re.compile(r"hit your [^\"]*limit", re.I)
+SIMPLIFY_STOP = re.compile(r"(?m)^\s*(?:- )?simplify-stop: \S+ (.+)$")
 LIMIT_RESET = re.compile(r"resets [^\"(\\]*", re.I)
 PRE_APPROVED = "Pre-approved. Do not plan or ask; do the work and report."
 DELIVERABLE = ("Your report at {path} is the deliverable your caller requested. Write it with the Write "
@@ -1371,51 +1378,105 @@ class Pass:
             first = e.output.split("\n")[0]
             self.add_handoff(rid, "error", gate, ln["report"], v.word, f"ticket-lint after Rework {e.n}: {first}")
 
-    # -- stage 4: Batch gate, fast path --
+    # -- stage 4: Batch gate --
 
-    def fast_path(self, rows):
-        """(row id, batch-risk output dict) for a fast-path batch, or (None, why) for any other tested set,
-        or (None, None) when no row is tested."""
-        tested = [rid for rid, r in rows.items() if r["status"] == "tested"]
-        if not tested:
-            return None, None
-        if len(tested) > 1:
-            return None, f"{len(tested)} tested rows"
-        rid = tested[0]
-        r = rows[rid]
+    def batch_risk(self, r, rows):
+        """batch-risk.py's output as a dict for a tested row this pass can take to its PR, else why not."""
         if r["pr"]:
-            return None, f"has PR #{r['pr']}"
+            return f"has PR #{r['pr']}"
         for d in r["deps"]:
             if rows.get(d, {}).get("status") != "integrated":
-                return None, f"dependency {d} not integrated"
+                return f"dependency {d} not integrated"
         p = self.script("batch-risk", r["branch"], r["risk"], check=False)
         if p.returncode != 0:
-            return None, f"batch-risk.py exit {p.returncode}"
+            return f"batch-risk.py exit {p.returncode}"
         risk = dict(line.split(": ", 1) for line in p.stdout.splitlines() if ": " in line)
-        if risk.get("simplify") != "none":
-            return None, f"simplify: {risk.get('simplify', 'missing')}"
+        if risk.get("simplify") not in ("run", "none"):
+            return f"batch-risk.py printed simplify: {risk.get('simplify', 'missing')}"
         if risk.get("tech-lead") not in ("sonnet", "opus"):
-            return None, "batch-risk.py printed no tech-lead model"
-        return rid, risk
+            return "batch-risk.py printed no tech-lead model"
+        return risk
 
     def stage4(self, rows):
-        self.phase("batch gate")
-        rid, risk = self.fast_path(rows)
-        if rid is None:
-            if risk:
-                for tid, r in rows.items():
-                    if r["status"] == "tested":
-                        self.add_handoff(tid, "state", why=f"Batch gate not fast path: {risk}")
-            return
-        r = rows[rid]
-        r["batch"] = f"{rid}-{rid}"
-        r["tl_model"] = risk["tech-lead"]
+        self.opened = []
+        for rid, r in rows.items():
+            if r["status"] != "tested":
+                continue
+            if self.limit_hit is not None:
+                break
+            self.phase("batch gate")
+            risk = self.batch_risk(r, rows)
+            if isinstance(risk, str):
+                self.add_handoff(rid, "state", why=f"Batch gate: {risk}")
+                continue
+            r["batch"] = f"{rid}-{rid}"
+            r["tl_model"] = risk["tech-lead"]
+            self.follow = []
+            self.run_group([self.simplify_launch(rid, r) if risk["simplify"] == "run" else self.suite_launch(rid, r)])
+            self.run_followups()
+        for rid, n in self.opened:
+            self.ci_wait(rid, n)
+            if self.cfg["maxMergeRisk"]:
+                self.add_handoff(rid, "auto-merge", why=f"#{n}")
+
+    def suite_launch(self, rid, r):
         model, over = choose_model("suite", r["risk"], self.cfg["models"])
-        self.follow = []
-        self.run_group([{"agent": "suite", "id": rid, "row": r, "model": model, "over": over,
-                         "report_id": f"batch-{r['batch']}", "extra": {"batch": r["batch"]},
-                         "on_result": self.on_suite}])
-        self.run_followups()
+        return {"agent": "suite", "id": rid, "row": r, "model": model, "over": over,
+                "report_id": f"batch-{r['batch']}", "extra": {"batch": r["batch"]}, "on_result": self.on_suite}
+
+    def simplify_launch(self, rid, r):
+        model, over = choose_model("simplify", r["risk"], self.cfg["models"])
+        checkout = self.checkout_dir(r["branch"])
+
+        def prepare(ln):
+            p = self.script("checkout", "task", self.project, r["branch"], check=False)
+            tip = (p.stdout.split() or ["none"])[-1]
+            if p.returncode != 0:
+                first = (p.stderr.strip() or p.stdout.strip()).split("\n")[0]
+                self.add_handoff(rid, "state", why=f"Batch gate: checkout.py task exit {p.returncode}: {first}")
+            elif not self.descends(r, tip):
+                self.add_handoff(rid, "state", why=f"Batch gate: checkout.py task printed tip {tip}, "
+                                                   "which does not descend from branchTip")
+            else:
+                return True
+            return False
+
+        def parse(report):
+            with open(report, encoding="utf-8") as f:
+                stop = SIMPLIFY_STOP.search(f.read())
+            if stop:
+                return types.SimpleNamespace(word="STOP", stop=stop.group(1).strip())
+            p = self.script("simplify-proof", "first", report, r["branch"], checkout, "trim", check=False)
+            if p.returncode != 0:
+                raise verdict.Unparsed(f"simplify-proof.py exit {p.returncode}")
+            return types.SimpleNamespace(word="DONE", stop=None)
+
+        return {"agent": "simplify", "id": rid, "row": r, "model": model, "over": over,
+                "report_id": f"batch-{r['batch']}", "extra": {"batch": r["batch"], "checkout": checkout},
+                "prepare": prepare, "parse": parse, "on_result": self.on_simplify}
+
+    def git_in(self, r, *args):
+        return subprocess.run(["git", "-C", self.checkout_dir(r["branch"]), *args], env=self.env,
+                              capture_output=True, text=True)
+
+    def descends(self, r, tip):
+        return bool(tip) and self.git_in(r, "merge-base", "--is-ancestor", r["branchTip"], tip).returncode == 0
+
+    def on_simplify(self, ln, v):
+        rid, r = ln["id"], ln["row"]
+        if v.stop:
+            self.add_handoff(rid, "error", "simplify", ln["report"], v.word, f"simplify-stop: {v.stop}")
+            return
+        tip = self.git_in(r, "rev-parse", "--verify", "-q", f"refs/heads/{r['branch']}").stdout.strip()
+        if not self.descends(r, tip):
+            self.add_handoff(rid, "error", "simplify", ln["report"], v.word,
+                             f"simplify tip {tip or 'none'} does not descend from branchTip")
+            return
+        if tip != r["branchTip"]:
+            self.set_row(rid, branchTip=tip)
+            self.log(f"simplify {rid}: branchTip={tip}")
+            r["branchTip"] = tip
+        self.follow.append(self.suite_launch(rid, r))
 
     def on_suite(self, ln, v):
         rid, r = ln["id"], ln["row"]
@@ -1464,10 +1525,7 @@ class Pass:
         if cases:
             self.add_handoff(rid, "return", "tech-lead", ln["report"], v.word, "; ".join(cases))
             return
-        n = mine[0][1]
-        self.ci_wait(rid, n)
-        if self.cfg["maxMergeRisk"]:
-            self.add_handoff(rid, "auto-merge", why=f"#{n}")
+        self.opened.append((rid, mine[0][1]))
 
     def record_pr(self, ln, r, n, sha):
         """Verifies the opened PR on GitHub, then records it: the openPRs entry, the row, and
@@ -1724,9 +1782,11 @@ class Pass:
         for stage, items in groups[:1] if self.tickets_only else groups:
             if items:
                 return [f"plan: {stage} {a} {rid} ({m})" for (a, m), rid in items]
-        rid, _ = (None, None) if self.tickets_only else self.fast_path(rows)
-        if rid:
-            return [f"plan: batch suite {rid} ({choose_model('suite', rows[rid]['risk'], self.cfg['models'])[0]})"]
+        for rid, r in [] if self.tickets_only else rows.items():
+            risk = self.batch_risk(r, rows) if r["status"] == "tested" else ""
+            if not isinstance(risk, str):
+                agent = "simplify" if risk["simplify"] == "run" else "suite"
+                return [f"plan: batch {agent} {rid} ({choose_model(agent, r['risk'], self.cfg['models'])[0]})"]
         return []
 
     def run(self):
@@ -1890,7 +1950,14 @@ def _tech_lead_inputs(row, x):
             f"{x['base']}, **new**, risk {row['risk']}"]
 
 
+def _simplify_inputs(row, x):
+    return [f"Batch: {x['batch']} (one task)",
+            "Batch members, bottom-up:",
+            f"{row['branch']} {x['checkout']} trim"]
+
+
 LAUNCH_INPUTS = {
+    "simplify": _simplify_inputs,
     "suite": _suite_inputs,
     "tech-lead": _tech_lead_inputs,
     "spec-gate": lambda row, x: [],

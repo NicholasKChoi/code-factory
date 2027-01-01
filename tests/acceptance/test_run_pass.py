@@ -324,6 +324,8 @@ class RunPassCase(ScratchCase):
             self.assertRegex(line, HANDOFF_LINE)
         keys = [line.split()[0] for line in lines]
         self.assertEqual(len(keys), len(set(keys)))
+        p = self.s.run("scripts/driver-handoff.py", "list", self.s.project)
+        self.assertEqual(p.returncode, 0, p.stdout)
         return lines
 
     def state_clean(self):
@@ -1865,7 +1867,7 @@ elif a[0] == "api":
 
 
 class BatchGateTest(FakePluginCase):
-    """Stage 4, the Batch gate fast path. Subtests each use their own row id, since a task branch
+    """Stage 4, the Batch gate. Subtests each use their own row id, since a task branch
     name follows from it."""
 
     def setUp(self):
@@ -1986,7 +1988,7 @@ class BatchGateTest(FakePluginCase):
         path = os.path.join(self.stub_dir, name)
         return self.read(path).splitlines() if os.path.exists(path) else []
 
-    # -- the fast path end to end --
+    # -- one row end to end --
 
     def test_opened(self):
         tip = self.make_tested()
@@ -2051,20 +2053,15 @@ class BatchGateTest(FakePluginCase):
                 self.assertEqual(self.calls("suite", rid)[0]["model"], suite_m)
                 self.assertEqual(self.calls("tech-lead", rid)[0]["model"], tl_m)
 
-    # -- not the fast path --
+    # -- rows the gate leaves to the manager --
 
-    def test_not_fast_path(self):
-        why = "state - - - Batch gate not fast path:"
+    def test_left_to_the_manager(self):
+        why = "state - - - Batch gate:"
         cases = {
-            "two rows": ((("ENG-1", {}), ("ENG-2", {})),
-                         [f"h1 ENG-1 {why} 2 tested rows", f"h2 ENG-2 {why} 2 tested rows"]),
             "pr value": ((("ENG-3", {"pr": "12"}),), [f"h1 ENG-3 {why} has PR #12"]),
-            "tested dependency": ((("ENG-8", {}), ("ENG-9", {"dependsOn": "ENG-8"})),
-                                  [f"h1 ENG-8 {why} 2 tested rows", f"h2 ENG-9 {why} 2 tested rows"]),
             "in_review dependency": ((("ENG-4", {"status": "in_review", "pr": "12"}),
                                       ("ENG-5", {"dependsOn": "ENG-4"})),
                                      [f"h1 ENG-5 {why} dependency ENG-4 not integrated"]),
-            "high row": ((("ENG-6", {"risk": "high"}),), [f"h1 ENG-6 {why} simplify: run"]),
         }
         for name, (rows, expected) in cases.items():
             ids = [rid for rid, _ in rows]
@@ -2087,14 +2084,132 @@ class BatchGateTest(FakePluginCase):
         self.make_tested()
         self.run_driver(script=script)
         self.assertEqual(self.calls(), [])
-        self.assertEqual(self.handoff(), ["h1 ENG-7 state - - - Batch gate not fast path: batch-risk.py exit 1"])
+        self.assertEqual(self.handoff(), ["h1 ENG-7 state - - - Batch gate: batch-risk.py exit 1"])
 
     def test_batch_risk_prints_no_tech_lead_model(self):
         script = self.fake_plugin("batch-risk.py", "print('simplify: none')\n")
         self.make_tested()
         self.run_driver(script=script)
         self.assertEqual(self.handoff(),
-                         ["h1 ENG-7 state - - - Batch gate not fast path: batch-risk.py printed no tech-lead model"])
+                         ["h1 ENG-7 state - - - Batch gate: batch-risk.py printed no tech-lead model"])
+
+    # -- several tested rows --
+
+    def test_each_tested_row_gets_its_own_pr(self):
+        tips = {}
+        for rid, n in (("ENG-1", "301"), ("ENG-2", "302")):
+            tips[n] = self.make_tested(rid, n)
+            self.reply(f"tech-lead {rid}", {"report": opened(f"{rid} {n} {{branchTip}} new"), "run": self.push_run(rid)})
+        self.pass_suite()
+        p = self.run_driver()
+        self.assertEqual(p.returncode, 0, self.out + self.err)
+        self.assertEqual([(c["agent"], c["id"]) for c in self.calls()],
+                         [("suite", "ENG-1"), ("tech-lead", "ENG-1"), ("suite", "ENG-2"), ("tech-lead", "ENG-2")])
+        self.assertEqual(self.field("headline"), "ENG-1 in_review #301; ENG-2 in_review #302")
+        self.assertEqual(self.open_prs(), {n: {"headSha": tip} for n, tip in tips.items()})
+        self.assertLess(self.err.index("return tech-lead ENG-2"), self.err.index("ci 301: green"),
+                        "no CI wait holds up the next row")
+        self.assertIn("ci 302: green", self.err)
+
+    def test_a_row_that_fails_holds_up_no_other(self):
+        self.make_tested("ENG-1", "301", pr="12")
+        self.make_tested("ENG-2", "302")
+        self.checkpoint2({"openPRs": {"12": {"headSha": "abc"}}})
+        tip = self.make_tested("ENG-3", "303")
+        self.pass_suite()
+        self.reply("suite ENG-2", suite_fail("impl-defect", "ENG-2", ["- [ ] t.py:1 - fix"]))
+        self.opened_reply("ENG-3", f"ENG-3 303 {tip} new")
+        self.run_driver()
+        self.assertEqual(self.handoff(), ["h1 ENG-1 state - - - Batch gate: has PR #12"])
+        self.assertEqual([self.get(r)["status"] for r in ("ENG-1", "ENG-2", "ENG-3")],
+                         ["tested", "rework", "in_review"])
+
+    def test_a_usage_limit_starts_no_other_row(self):
+        self.make_tested("ENG-1")
+        self.make_tested("ENG-2")
+        self.reply("suite", {"report": SUITE_PASS, "result": LIMIT_TEXT})
+        p = self.run_driver()
+        self.assertEqual(p.returncode, 1)
+        self.assertEqual([c["id"] for c in self.calls()], ["ENG-1"])
+
+    # -- simplify --
+
+    TRIM = "echo trim >> trim.txt && git add trim.txt && git commit -q -m trim"
+    NO_CHANGE = "# Simplify\n\nsimplify-proof: eng-7-add-widget no-change /simplify found nothing to trim\n"
+
+    def checkout_tip(self):
+        return self.s.git("rev-parse", "eng-7-add-widget",
+                          cwd=os.path.join(self.s.factory, "worktrees", "eng-7-add-widget"))
+
+    def test_high_risk_is_trimmed_first(self):
+        old = self.make_tested(risk="high")
+        self.reply("simplify", {"report": self.NO_CHANGE, "run": self.TRIM})
+        self.pass_suite()
+        self.reply("tech-lead", tech_lead("EMPTY"))
+        self.run_driver()
+        self.assertEqual([(c["agent"], c["model"]) for c in self.calls()],
+                         [("simplify", "sonnet"), ("suite", "haiku"), ("tech-lead", "opus")])
+        new = self.checkout_tip()
+        self.assertNotEqual(new, old)
+        self.assertEqual(self.get()["branchTip"], new)
+        self.assertIn(f"Top-of-stack SHA: {new}", self.calls("suite")[0]["prompt"])
+        call = self.calls("simplify")[0]
+        checkout = os.path.join(self.s.factory, "worktrees", "eng-7-add-widget")
+        self.assertIn(f"\neng-7-add-widget {checkout} trim\n", call["prompt"])
+        self.assertTrue(call["report"].endswith("reports/batch-ENG-7-ENG-7-simplify-1.md"))
+
+    def test_nothing_to_trim(self):
+        tip = self.make_tested(risk="high")
+        self.reply("simplify", self.NO_CHANGE)
+        self.run_driver()
+        self.assertEqual(self.get()["branchTip"], tip)
+        self.assertIn(f"Top-of-stack SHA: {tip}", self.calls("suite")[0]["prompt"])
+
+    def test_simplify_without_proof_reruns_once(self):
+        for rid, second, suites in (("ENG-7", self.NO_CHANGE, 1), ("ENG-8", "# Simplify\n", 0)):
+            with self.case([rid], rid):
+                self.make_tested(rid, risk="high")
+                self.reply("simplify", "# Simplify\n", second)
+                self.run_driver()
+                self.assertEqual((len(self.calls("simplify", rid)), len(self.calls("suite", rid))), (2, suites))
+                if not suites:
+                    self.assertRegex(self.handoff()[0], r"^h1 ENG-8 error simplify \S+-simplify-2\.md - "
+                                                        r"unparsed: simplify-proof\.py exit 3$")
+                    self.assertEqual(self.get(rid)["status"], "tested")
+
+    def test_simplify_stops(self):
+        tip = self.make_tested(risk="high")
+        for entry, why in (("simplify-stop: eng-7-add-widget the rebase failed\n",
+                            "STOP simplify-stop: the rebase failed"),
+                           ({"report": self.NO_CHANGE, "run": "git commit -q --amend -m other"},
+                            "DONE simplify tip {new} does not descend from branchTip")):
+            with self.subTest(why):
+                self.reply("simplify", entry)
+                self.run_driver()
+                self.assertEqual(self.calls("suite"), [])
+                self.assertRegex(self.handoff()[0], "^h1 ENG-7 error simplify \\S+ "
+                                 + why.format(new=self.checkout_tip()) + "$")
+                self.assertEqual((self.get()["status"], self.get()["branchTip"]), ("tested", tip))
+                self.clear_handoff()
+        self.run_driver()
+        self.assertRegex(self.handoff()[0], "^h1 ENG-7 state - - - Batch gate: checkout.py task printed tip "
+                                            f"{self.checkout_tip()}, which does not descend from branchTip$")
+
+    def test_simplify_usage_limit(self):
+        self.make_tested(risk="high")
+        self.reply("simplify", {"report": self.NO_CHANGE, "result": LIMIT_TEXT})
+        p = self.run_driver()
+        self.assertEqual((p.returncode, self.calls("suite")), (1, []))
+        self.assertRegex(self.handoff()[0], r"^h1 ENG-7 state simplify \S+ - usage-limit$")
+
+    def test_a_simplify_that_was_cut_off_goes_on(self):
+        self.make_tested(risk="high")
+        checkout = os.path.join(self.s.factory, "worktrees", "eng-7-add-widget")
+        self.s.git("commit", "-q", "--allow-empty", "-m", "trim", cwd=checkout)
+        self.reply("simplify", self.NO_CHANGE)
+        self.run_driver()
+        self.assertEqual(self.get()["branchTip"], self.checkout_tip())
+        self.assertEqual(len(self.calls("suite")), 1)
 
     # -- suite --
 

@@ -80,7 +80,7 @@ class ListTest(HandoffCase):
             ("a why of only spaces", "h9 ENG-9 error - - -  "),
             ("a key not h<digits>", "x9 ENG-9 error - - - why"),
             ("unknown kind", "h9 ENG-9 retry - - - why"),
-            ("unknown agent", "h9 ENG-9 error simplify - - why"),
+            ("unknown agent", "h9 ENG-9 error simplifier - - why"),
             ("key reused from an earlier line", "h1 ENG-9 error - - - why"),
             ("return with - agent", "h9 ENG-9 return - reports/r.md APPROVE why"),
             ("return with - report", "h9 ENG-9 return review - APPROVE why"),
