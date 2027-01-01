@@ -2415,6 +2415,54 @@ class BatchGateTest(FakePluginCase):
                 if code == 1:
                     self.assertEqual(self.field("reason"), "usage-limit")
 
+    # -- tested code saved on origin --
+
+    def on_origin(self, branch="eng-7-add-widget"):
+        return self.s.git("ls-remote", self.s.origin, f"refs/heads/{branch}").split()[:1]
+
+    def test_tested_code_is_saved_and_picked_up_by_another_machine(self):
+        self.repo_md(push="true")
+        old = self.make_tested(risk="high")
+        self.reply("simplify", {"report": self.NO_CHANGE, "run": self.TRIM})
+        self.reply("suite", suite_fail("environmental"))
+        self.run_driver()
+        tip = self.get()["branchTip"]
+        self.assertNotEqual(tip, old)
+        self.assertEqual(self.on_origin(), [tip])
+        self.assertIn("saved ENG-7 on origin/eng-7-add-widget", self.err)
+        self.clear_handoff()
+        shutil.rmtree(os.path.join(self.s.factory, "worktrees", "eng-7-add-widget"))
+        self.reply("suite", suite_fail("environmental"))
+        self.run_driver()
+        self.assertEqual(self.checkout_tip(), self.get()["branchTip"])
+        self.assertEqual(len(self.calls("suite")), 2)
+
+    def test_only_tested_code_without_a_pr_is_saved(self):
+        self.repo_md(push="true")
+        self.make_tested("ENG-1", pr="12")
+        self.checkpoint2({"openPRs": {"12": {"headSha": "abc"}}})
+        self.make_tested("ENG-2")
+        self.reply("suite", suite_fail("impl-defect", "ENG-2", ["- [ ] t.py:1 - fix"]))
+        self.run_driver()
+        self.assertEqual((self.get("ENG-1")["status"], self.get("ENG-2")["status"]), ("tested", "rework"))
+        self.assertEqual(self.on_origin("eng-1-add-widget") + self.on_origin("eng-2-add-widget"), [])
+
+    def test_not_saved_without_push_state(self):
+        self.make_tested()
+        self.run_driver()
+        self.assertEqual(self.on_origin(), [])
+
+    def test_a_failed_save_is_an_issue(self):
+        self.repo_md(push="true")
+        self.make_tested()
+        self.s.git("remote", "set-url", "--push", "origin", os.path.join(self.s.root, "missing.git"),
+                   cwd=os.path.join(self.s.factory, "worktrees", "eng-7-add-widget"))
+        self.reply("suite", suite_fail("environmental"))
+        p = self.run_driver()
+        self.assertEqual(p.returncode, 10)
+        self.assertRegex(self.err, r"issue: ENG-7 code push failed \(exit \d+\)")
+        self.assertEqual(self.get()["status"], "tested")
+
     # -- CI wait and auto-merge --
 
     def test_ci_fails(self):
