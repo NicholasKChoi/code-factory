@@ -494,8 +494,8 @@ pick the Auto permission mode. The commands below get the saved state from GitHu
 What to expect there:
 
 - **Let tasks reach a PR before you stop.** A cloud machine is discarded after it sits idle. State is
-  pushed after each wave, but a task's commits reach GitHub only with its PR. Commits lost before that
-  are built again.
+  pushed after each wave, but a task's commits reach GitHub only with its PR, or when `/code-factory:pass`
+  ends with the task tested. Commits lost before that are built again.
 - **Set `globalLock: true`** in `REPO.md` if another machine might run the same project.
 - **Use `run`, not a drive.** Drives and the Discord bot need a machine that stays on.
 - **Branches stay.** A cloud session may not delete a branch on GitHub, so a finished `debug/<id>`

@@ -178,7 +178,10 @@ the events buffered before the change and `HH:MM <line>` events, last `ended HH:
 <agent|-> <report|-> <word|-> <why>`, kind return|error|state|ci|auto-merge|merged. Lines already there
 stay first and new keys follow the highest; an auto-merge line whose PR left openPRs is dropped, and a
 file with no line left is deleted. A `merged` line needs no manager yet: it is not in `handoff: <n>
-items` and causes no exit 10. End: commit the changed
+items` and causes no exit 10. End: with pushState
+true, push.py pushes the branchTip of each `tested` row without a pr to origin/<branch> unless it is there
+already, so the code outlives this machine (`checkout.py task` takes it from there; a failure is an
+`issue:`). Then commit the changed
 paths `code-factory: driver pass: <headline>`, push when pushState is true (a failure is an `issue:`).
 Headline: `<id> <status>[ (<gate>)]` per moved row (`<id> in_review #<n>` for an opened PR), `; `-joined,
 or `drained`. An exception after the
@@ -1677,6 +1680,21 @@ class Pass:
             f.write("\n".join(lines) + "\n")
         self.touched.add(path)
 
+    def save_tested(self):
+        """Pushes the branch of each tested row that has no PR: until then its code is on this machine alone."""
+        if not self.cfg.get("pushState"):
+            return
+        for rid, r in self.rows().items():
+            tip, branch = r["branchTip"], r["branch"]
+            if r["status"] != "tested" or r["pr"] or not self.is_commit(branch, tip):
+                continue
+            if self.git_in(r, "rev-parse", "--verify", "-q", f"refs/remotes/origin/{branch}").stdout.strip() == tip:
+                continue
+            p = self.script("push", "--project", self.project, self.checkout_dir(branch),
+                            f"{tip}:refs/heads/{branch}", check=False)
+            self.log(f"saved {rid} on origin/{branch}" if p.returncode == 0 else
+                     f"issue: {rid} code push failed (exit {p.returncode})")
+
     def manager_items(self):
         return sum(1 for k in [item[1] for item in self.handoff] + [self.kind(line) for line in self.kept]
                    if k != "merged")
@@ -1841,6 +1859,7 @@ class Pass:
                 out.update(result="error", reason="usage-limit")
                 for rid in sorted(self.in_flight):
                     self.add_handoff(rid, "state", why="usage-limit")
+            self.save_tested()
             self.write_handoff()
             items = self.manager_items()
             left = ([f"handoff: {items} items"] if items else []) + self.waiting
@@ -1860,6 +1879,7 @@ class Pass:
                     for rid in sorted(self.in_flight):
                         self.add_handoff(rid, "error", why=f"driver error at {self.step}")
                     self.write_handoff()
+                    self.save_tested()
                     self.commit("error")
                 except Exception as e2:  # noqa: BLE001
                     print(f"run-pass.py: cleanup failed: {e2}", file=sys.stderr)
