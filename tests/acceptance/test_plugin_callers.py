@@ -208,9 +208,9 @@ class CallerTest(PluginCopyCase):
              [["ENG-1", "error", "-", "-", "5", "#5: autoMerge.requiredChecks unreadable (ci-wait.py)"]]),
             ("run-pass.py", "batch-risk",
              'rows = {"ENG-1": {"status": "tested", "pr": "", "deps": [], "branch": "br", "risk": "low"}}\n'
-             'result = m.Pass(P).fast_path(rows)',
+             'result = m.Pass(P).batch_risk(rows["ENG-1"], rows)',
              {"batch-risk": ("simplify: none\ntech-lead: sonnet\n", 0)}, [["br", "low"]],
-             ("ENG-1", {"simplify": "none", "tech-lead": "sonnet"})),
+             {"simplify": "none", "tech-lead": "sonnet"}),
             ("control.py", "lock", "result = m.lock_holder(P)", {"lock": ('{"owner": "x"}\n', 0)},
              [["status", P]], {"owner": "x"}),
             ("control.py", "graph", "result = m.graph_rows(P)", {"graph": ("ENG-1\tready\n", 0)},
