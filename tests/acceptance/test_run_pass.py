@@ -782,6 +782,22 @@ class MilestoneTest(RunPassCase):
         self.assertEqual(self.field("reason"), "ENG-001 has open questions")
         self.assertEqual(self.get("ENG-001")["status"], "needs_spec")
 
+    def test_the_milestone_stays_open_until_each_ticket_passes(self):
+        self.write_all()
+        self.table["spec-gate ENG-001"] = [{"report": needs_spec("x [mechanical]")}, {"report": needs_spec("A or B? [owner]")}]
+        self.reply("ticket ENG-001", self.writes("ENG-001"), self.writes("ENG-001"), self.writes("ENG-001"))
+        self.go(10)
+        self.assertIn("gap: ENG-001 A or B? [owner]\n", self.out)
+        self.assertEqual(json.loads(self.see("design-ahead.json"))["step"], "3 tickets")
+        self.put("design/M2-answers.md", "## ENG-001\n\nB.\n")
+        self.table["spec-gate ENG-001"] = [{"report": READY}]
+        before = len(self.calls())
+        self.go()
+        self.assertEqual([(c["agent"], c["id"]) for c in self.calls()[before:]], [("ticket", "ENG-001"), ("spec-gate", "ENG-001")])
+        self.assertIn("section `## ENG-001` only", self.calls("ticket")[-1]["prompt"])
+        self.assertEqual(self.get("ENG-001")["status"], "ready")
+        self.assertFalse(os.path.exists(os.path.join(self.s.project, "design-ahead.json")))
+
     def test_planning_waits_for_the_milestone_before(self):
         self.at("2 plan")
         os.remove(os.path.join(self.s.project, "plans", "M2-20270101.md"))
@@ -996,11 +1012,55 @@ class SpecStageTest(RunPassCase):
         self.row(status="draft")
         self.reply("spec-gate", needs_spec("name the flag [mechanical]"))
         self.reply("ticket", WRITTEN.format(risk="standard"))
-        p = self.run_driver()
-        self.assertEqual(p.returncode, 0, self.out + self.err)
+        self.run_driver("--tickets")
         self.assertEqual(self.calls("ticket")[0]["model"], "sonnet")
-        self.assertEqual(self.get()["status"], "needs_spec")
         self.assertIn(self.calls("spec-gate")[0]["report"], self.calls("ticket")[0]["prompt"])
+
+    def test_a_rewritten_ticket_is_checked_again_and_goes_on(self):
+        self.row(status="draft")
+        self.reply("spec-gate", needs_spec("name the flag [mechanical]"), READY)
+        self.reply("ticket", WRITTEN.format(risk="standard"))
+        self.reply("implementer", {"report": NEEDS_REVIEW, "commit": True})
+        self.reply("review", {"report": "# r\n\n## Verdict\nverdict: BLOCKER\n"})
+        self.run_driver()
+        self.assertEqual([c["agent"] for c in self.calls()][:4], ["spec-gate", "ticket", "spec-gate", "implementer"])
+        self.assertNotIn("gap: ", self.out)
+
+    def test_a_second_failed_check_stops_and_the_next_run_rewrites_first(self):
+        self.row(status="draft")
+        self.row("ENG-8", status="draft")
+        self.reply("spec-gate ENG-7", needs_spec("name the flag [mechanical]"), needs_spec("which\n  order?", "no test"))
+        self.reply("spec-gate ENG-8", READY)
+        self.reply("ticket", WRITTEN.format(risk="standard"))
+        p = self.run_driver("--tickets")
+        self.assertEqual(p.returncode, 10, self.out + self.err)
+        self.assertEqual([c["agent"] for c in self.calls() if c["id"] == "ENG-7"], ["spec-gate", "ticket", "spec-gate"])
+        self.assertEqual(re.findall("(?m)^gap: .*", self.out), ["gap: ENG-7 which order?", "gap: ENG-7 no test"])
+        self.assertEqual(self.field("reason"), "ENG-7 failed its check again after a rewrite: reports/ENG-7-spec-gate-3.md")
+        self.assertEqual((self.handoff(), self.get()["status"], self.get("ENG-8")["status"]), ([], "needs_spec", "ready"))
+
+        self.run_driver("--dry-run", "--tickets")
+        self.assertRegex(self.out, r"(?m)^plan: spec ticket ENG-7 \(sonnet\)$")
+        self.assertEqual(self.run_driver("--tickets", env={"CODE_FACTORY_DRIVE_PASS": "1"}).returncode, 10)
+        self.assertEqual(self.field("reason"), "row ENG-7 needs_spec not re-specced")
+        before = len(self.calls())
+        self.reply("spec-gate ENG-7", READY)
+        p = self.run_driver("--tickets")
+        self.assertEqual(p.returncode, 0, self.out + self.err)
+        again = self.calls()[before:]
+        self.assertEqual([c["agent"] for c in again], ["ticket", "spec-gate"])
+        self.assertIn("reports/ENG-7-spec-gate-3.md", again[0]["prompt"])
+        self.assertEqual(self.get()["status"], "ready")
+
+    def test_an_owner_gap_on_the_second_check_hands_off(self):
+        self.row(status="draft")
+        self.reply("spec-gate", needs_spec("x [mechanical]"), needs_spec("pick a default [owner]"))
+        self.reply("ticket", WRITTEN.format(risk="standard"))
+        self.assertEqual(self.run_driver("--tickets").returncode, 10)
+        self.assertRegex(self.handoff()[0], r"^h1 ENG-7 return spec-gate reports/ENG-7-spec-gate-3\.md NEEDS_SPEC owner gap$")
+        os.remove(os.path.join(self.s.project, "reports", "driver-handoff.md"))
+        self.assertEqual(self.run_driver("--tickets").returncode, 10)
+        self.assertEqual(self.field("reason"), "row ENG-7 needs_spec not re-specced")
 
     def test_unmarked_gap_respec_model(self):
         respecced = "\n## Re-spec 1 - 2026-11-20\n\n- gaps fixed\n"
@@ -1466,7 +1526,7 @@ class FakePluginCase(RunPassCase):
         self.row(status="draft")
         if ticket:
             self.ticket(risk=risk, **ticket)
-        self.reply("spec-gate", needs_spec("x [mechanical]"))
+        self.reply("spec-gate", needs_spec("x [mechanical]"), READY)
         self.reply("ticket", WRITTEN.format(risk=risk))
 
     def graph_lint(self, tail=""):
@@ -1480,9 +1540,9 @@ class FakePluginCase(RunPassCase):
     def test_lint_after_ticket_gets_graph(self):
         script = self.graph_lint()
         self.respec_written()
-        p = self.run_driver(script=script)
+        p = self.run_driver("--tickets", script=script)
         self.assertEqual(p.returncode, 0, self.out + self.err)
-        self.assertIn("re-specced; next pass gates it", self.err)
+        self.assertIn("re-specced; checking it again", self.err)
 
     def test_lint_after_rework_gets_graph(self):
         script = self.graph_lint()
@@ -1497,11 +1557,11 @@ class FakePluginCase(RunPassCase):
         script = self.graph_lint("print('t.md:9: warning: sibling-overlap: shares a.py with ENG-9')\n"
                                  "print('summary line without the marker')\n")
         self.respec_written()
-        p = self.run_driver(script=script)
+        p = self.run_driver("--tickets", script=script)
         self.assertEqual(p.returncode, 0, self.out + self.err)
         self.assertRegex(self.err, r"(?m) t\.md:9: warning: sibling-overlap: shares a\.py with ENG-9$")
         self.assertNotIn("summary line without the marker", self.err)
-        self.assertIn("re-specced; next pass gates it", self.err)
+        self.assertIn("re-specced; checking it again", self.err)
 
     def test_warning_after_rework_is_logged(self):
         script = self.graph_lint("print('t.md:9: warning: sibling-overlap: shares a.py with ENG-9')\n")

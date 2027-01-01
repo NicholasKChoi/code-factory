@@ -14,14 +14,15 @@ Usage: run-pass.py <PROJECT_DIR> [--max-parallel N] [--permission-mode auto] [--
                below), so nothing is built; not with --dry-run.
 
 Stdout, in order: one `agent: <agent> <id> session=<sid> cost=<usd> model=<m>` line per agent session
-(finish order; `session=None cost=-` when the session printed no parsable JSON), then `result:
+(finish order; `session=None cost=-` when the session printed no parsable JSON), one `gap: <id> <text>` line
+per gap of a ticket that failed its check again after the rewrite (stage 1), then `result:
 ok|needs-manager|error`, `changed: yes|no` (a row status or a ticket file changed), `cost: <usd>` (sum
 of the sessions' total_cost_usd), `headline: <text>`, and for needs-manager and error `reason: <text>`;
 a usage-limit stop adds `limit: <epoch|unknown>`. Every run-log line is also written to stderr.
 Exits: 0 ok; 10 needs-manager; 2 usage (stderr only); 1 error.
 --dry-run: runs the prescan (without checkout.py clean), prints `plan: <stage> <agent> <id> (<model>)`
 for the first stage group with work (a new ticket shows the id it would get; a `low` spec check shows
-as agent `ticket-lint`, model `-`), then
+as agent `ticket-lint`, model `-`; a ticket to rewrite first shows as agent `ticket`), then
 the stdout block with `changed: no`. Launches, writes, and locks nothing.
 
 Lock: with CODE_FACTORY_DRIVE_PASS=1 it runs under the caller's lock and takes none. Otherwise
@@ -47,7 +48,7 @@ Prescan (after `checkout.py clean`, before any change; the first that holds is e
 other than auto-merge and merged (`handoff file exists`); an `answered` QUESTIONS.md item
 (`board.py list`) whose `blocks` names no task or milestone id and is not `none`, `backlog`, or `retro`
 (any case); a live row `blocked`, `bounced`, `in_progress`, or `needs_spec` while `next.py gaps <id>`
-prints a path; a live row in a status outside draft needs_spec spec_ready ready rework needs_review
+prints a path, unless this pass may rewrite it (stage 1, Rewrite first); a live row in a status outside draft needs_spec spec_ready ready rework needs_review
 reviewed tested in_review awaiting_merge (`unknown status <id> <status>`); a `rework` row whose
 reworkCount is above reworkCap; checkpoint.json `milestone` set; `stale-body.py open` prints a line.
 A failing read is exit 10 naming it. Live = not integrated, superseded, or discarded.
@@ -113,12 +114,19 @@ the row in the plan, a `draft` row, and the milestone's `covered by`. Once all a
 the milestone took or dropped leave BACKLOG.md. An outline with no ticket after this (NEEDS_DESIGN, or two
 failures) is under Waiting and the next run tries it again; no handoff item. Then each ticket whose open questions have an
 answer (planfile.answers) is re-specced with it, and stage 1 follows. With every outline written and no
-open question, the design-ahead record goes (design-ahead.py finish).
+open question, and no ticket of the milestone still to pass its check (one in the handoff file aside), the
+design-ahead record goes (design-ahead.py finish).
 1 spec check on draft and needs_spec rows with no handoff item from this pass, except a ticket with open
 questions of the milestone that the design-ahead record names, which waits for its answers (low: ticket-lint
 --spec; else spec-gate, NEEDS_SPEC
 re-specs via the ticket agent unless a gap is [owner]; with --milestone also then, which turns the gap
-into an open question); pass -> rework (row has a branch) or
+into an open question). The rewritten ticket is checked once more in the same stage, unless it now has such
+an open question. A second NEEDS_SPEC starts no other rewrite: the row stays needs_spec, its gaps are `gap:`
+lines, and it is under Waiting (an [owner] gap without --milestone is a `return` item, as at the first).
+Rewrite first: a needs_spec row whose latest spec-gate report is a NEEDS_SPEC that nothing answered yet is
+rewritten from it and then checked, so each run by hand is one more try. Not under
+CODE_FACTORY_DRIVE_PASS=1, where a loop would repeat it unasked, and not with an [owner] gap, except one
+of the --milestone milestone. An answer for its id in the milestone's answers file is that rewrite. pass -> rework (row has a branch) or
 spec_ready, then ready when every dependsOn is integrated; the report's `## Out-of-scope findings`
 items are logged as `finding: <id> <text>`; other spec_ready rows are promoted the
 same way. 2 implementer on ready and rework rows (chore budget, derived branch, checkout.py task,
@@ -313,6 +321,9 @@ class Pass:
         self.held = set()           # task and milestone ids an answered board item names
         self.touched = set()
         self.follow = []
+        self.unanswered = set()     # tickets whose answers could not be written in
+        self.rewrite = {}           # needs_spec row id -> (spec-gate report, verdict) to rewrite it from
+        self.gap_lines = []
         self.limit_hit = None
         self.lock_taken = False
         self.renew_stop = threading.Event()
@@ -557,7 +568,7 @@ class Pass:
             need(st in ("blocked", "bounced", "in_progress"), f"row {rid} {st}")
             if st == "needs_spec":
                 gaps = read(lambda: self.script("next", self.project, "gaps", rid).stdout.strip(), "next")
-                need(bool(gaps), f"row {rid} needs_spec not re-specced")
+                need(bool(gaps) and not self.may_rewrite(rid, r, gaps), f"row {rid} needs_spec not re-specced")
             need(st not in KNOWN, f"unknown status {rid} {st}")
             if st == "rework":
                 cnt = int(r["reworkCount"]) if r["reworkCount"].isdigit() else 0
@@ -565,6 +576,19 @@ class Pass:
         need(bool(cp.get("milestone")), "checkpoint milestone set")
         out = read(lambda: self.script("stale-body", "open", self.project).stdout, "stale-body")
         need(bool(out.strip()), "stale-body item open")
+
+    def may_rewrite(self, rid, r, report):
+        if self.env.get("CODE_FACTORY_DRIVE_PASS") == "1":
+            return False
+        try:
+            v = verdict.parse(report, "spec-gate")
+        except (verdict.Unparsed, OSError, UnicodeDecodeError):
+            return False
+        mine = self.milestone and r["milestone"] == self.milestone
+        if v.word != "NEEDS_SPEC" or (any(g.tag == "owner" for g in v.gaps) and not mine):
+            return False
+        self.rewrite[rid] = (report, v)
+        return True
 
     # -- merges --
 
@@ -893,7 +917,10 @@ class Pass:
                  and r["status"] in ("draft", "needs_spec") and newticket.questions(self.read_ticket(r))]
         for rid in asked:
             self.wait(f"{rid} has open questions")
-        if not left and not asked and self.limit_hit is None:
+        handed = {h[0] for h in self.handoff}
+        unchecked = [rid for rid, r in self.rows().items() if r["milestone"] == self.milestone
+                     and r["status"] in ("draft", "needs_spec") and rid not in handed]
+        if not left and not unchecked and self.limit_hit is None:
             self.mark_dirty()
             self.script("design-ahead", "finish", self.project, self.milestone)
             self.touched.add(os.path.join(self.project, "design-ahead.json"))
@@ -1000,7 +1027,11 @@ class Pass:
                              "on_result": self.on_answered})
         if launches:
             self.phase("answers")
-            for rid, why in self.launch_planning(launches).items():
+            failed = self.launch_planning(launches)
+            for ln in launches:
+                self.rewrite.pop(ln["id"], None)
+            self.unanswered = set(failed)
+            for rid, why in failed.items():
                 if self.limit_hit is None:
                     self.wait(f"{rid} does not hold its answers yet: {why}")
 
@@ -1016,36 +1047,45 @@ class Pass:
     def stage1(self, rows):
         self.phase("spec check")
         checked = set()
-        planned = planfile.recorded(self.project)[0]
-        launches = []
+        self.spec_rows, self.follow, launches = rows, [], []
         for rid, r in rows.items():
             if r["status"] not in ("draft", "needs_spec") or any(h[0] == rid for h in self.handoff):
                 continue
             checked.add(rid)
-            if r["milestone"] == planned and newticket.questions(self.read_ticket(r)):
-                self.log(f"spec check {rid}: waits for answers to its open questions")
+            if rid in self.unanswered:
                 continue
-            if r["risk"] == "low":
-                self.mark_dirty()
-                p = self.sh(["python3", self.script_path("ticket-lint.py"), "--graph", self.graph_path, "--spec",
-                             self.code_repo, f"origin/{self.cfg['baseBranch']}", self.ticket_path(r)],
-                            check=False)
-                if p.returncode == 0:
-                    self.log(f"spec check {rid}: lint clean (low)")
-                    self.spec_pass(rid, r, rows)
-                else:
-                    first = (p.stdout.strip() or p.stderr.strip()).split("\n")[0]
-                    self.add_handoff(rid, "error", "-", "-", "-", f"ticket-lint: {first}")
+            if rid in self.rewrite:
+                report, v = self.rewrite[rid]
+                self.log(f"spec check {rid}: rewriting it from {os.path.relpath(report, self.project)} first")
+                self.respec({"id": rid, "row": r, "agent": "spec-gate", "report": report}, v, from_spec_gate=True)
                 continue
-            model, over = choose_model("spec-gate", r["risk"], self.cfg["models"])
-            launches.append({"agent": "spec-gate", "id": rid, "row": r, "model": model, "over": over,
-                             "on_result": lambda ln, v: self.on_spec_gate(ln, v, rows)})
-        self.follow = []
+            launches += self.spec_check(rid, r)
         self.run_group(launches)
         self.run_followups()
         for rid, r in self.rows().items():
             if r["status"] == "spec_ready" and rid not in checked and self.deps_integrated(r, rows):
                 self.set_row(rid, status="ready")
+
+    def spec_check(self, rid, r, again=False):
+        """The launch that checks the ticket, in a list; empty when lint checked it or it waits for answers."""
+        if r["milestone"] == planfile.recorded(self.project)[0] and newticket.questions(self.read_ticket(r)):
+            self.log(f"spec check {rid}: waits for answers to its open questions")
+            return []
+        if r["risk"] == "low":
+            self.mark_dirty()
+            p = self.sh(["python3", self.script_path("ticket-lint.py"), "--graph", self.graph_path, "--spec",
+                         self.code_repo, f"origin/{self.cfg['baseBranch']}", self.ticket_path(r)],
+                        check=False)
+            if p.returncode == 0:
+                self.log(f"spec check {rid}: lint clean (low)")
+                self.spec_pass(rid, r, self.spec_rows)
+            else:
+                first = (p.stdout.strip() or p.stderr.strip()).split("\n")[0]
+                self.add_handoff(rid, "error", "-", "-", "-", f"ticket-lint: {first}")
+            return []
+        model, over = choose_model("spec-gate", r["risk"], self.cfg["models"])
+        return [{"agent": "spec-gate", "id": rid, "row": r, "model": model, "over": over, "again": again,
+                 "on_result": lambda ln, v: self.on_spec_gate(ln, v, self.spec_rows)}]
 
     def spec_pass(self, rid, r, rows):
         if r["branch"]:
@@ -1064,6 +1104,13 @@ class Pass:
         if v.word == "READY":
             self.spec_pass(rid, r, rows)
             return
+        if ln["again"] and (self.milestone or not any(g.tag == "owner" for g in v.gaps)):
+            for g in v.gaps:
+                self.gap_lines.append(f"gap: {rid} {' '.join(g.text.split()).removeprefix('- ')}")
+                self.log(self.gap_lines[-1])
+            self.wait(f"{rid} failed its check again after a rewrite: {os.path.relpath(ln['report'], self.project)}")
+            self.in_flight.discard(rid)
+            return
         self.respec(ln, v, from_spec_gate=True)
 
     def respec(self, ln, v, from_spec_gate=False, gate=None):
@@ -1075,14 +1122,15 @@ class Pass:
         if r["status"] != "needs_spec":
             self.set_row(rid, gate=gate, status="needs_spec")
             r["status"] = "needs_spec"
-        kind = "other"
-        if from_spec_gate:
-            with open(self.ticket_path(r), encoding="utf-8") as f:
-                first = not re.search(r"(?m)^## Re-spec \d", f.read())
-            kind = "mechanical" if all(g.tag == "mechanical" for g in v.gaps) else "gaps" if first else "other"
+        kind = self.respec_kind(r, v) if from_spec_gate else "other"
         model, over = choose_model("ticket", r["risk"], self.cfg["models"], respec=kind)
         self.follow.append({"agent": "ticket", "id": rid, "row": r, "model": model, "over": over,
-                            "extra": {"findings": ln["report"]}, "on_result": self.on_ticket})
+                            "extra": {"findings": ln["report"]}, "on_result": self.on_ticket,
+                            "check": from_spec_gate})
+
+    def respec_kind(self, r, v):
+        first = not re.search(r"(?m)^## Re-spec \d", self.read_ticket(r))
+        return "mechanical" if all(g.tag == "mechanical" for g in v.gaps) else "gaps" if first else "other"
 
     def lint_ticket(self, r):
         p = self.sh(["python3", self.script_path("ticket-lint.py"), "--graph", self.graph_path, self.ticket_path(r)],
@@ -1106,8 +1154,12 @@ class Pass:
             first = (p.stdout.strip() or p.stderr.strip()).split("\n")[0]
             self.add_handoff(rid, "error", "ticket", ln["report"], v.word, f"ticket-lint: {first}")
             return
-        self.log(f"spec check {rid}: re-specced; next pass gates it")
         self.changed = True
+        if ln.get("check"):
+            self.log(f"spec check {rid}: re-specced; checking it again")
+            self.follow += self.spec_check(rid, r, again=True)
+        else:
+            self.log(f"spec check {rid}: re-specced")
 
     def run_followups(self):
         while self.follow and self.limit_hit is None:
@@ -1651,7 +1703,10 @@ class Pass:
             m = model.choose("ticket", "standard", self.cfg["models"])[0]
             return [f"plan: ticket ticket {prefix}-{int(first) + k:03d} ({m})" for k in range(len(found))]
         groups = [
-            ("spec", [(("ticket-lint", "-") if r["risk"] == "low" else
+            ("spec", [(("ticket", choose_model("ticket", r["risk"], self.cfg["models"],
+                                               respec=self.respec_kind(r, self.rewrite[rid][1]))[0])
+                       if rid in self.rewrite else
+                       ("ticket-lint", "-") if r["risk"] == "low" else
                        ("spec-gate", choose_model("spec-gate", r["risk"], self.cfg["models"])[0]), rid)
                       for rid, r in rows.items() if r["status"] in ("draft", "needs_spec")]),
             ("implementer", [((("docs" if ticket_type(self.read_ticket(r)) == "Docs" else "implementer"),
@@ -1877,7 +1932,7 @@ def main(argv):
         return 2
     p = Pass(project, max_parallel, dry, mode, tickets, mid)
     out = p.run()
-    for line in p.agent_lines:
+    for line in p.agent_lines + p.gap_lines:
         print(line)
     print(f"result: {out['result']}")
     print(f"changed: {'yes' if p.changed else 'no'}")

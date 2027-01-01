@@ -31,8 +31,9 @@ Then tell the user, in a few plain lines: the ticket's id, title, and what it wi
 once it is written), the cost (`cost:`, in dollars), and:
 
 - the ticket is `ready` in `headline:`: `/code-factory:pass <slug>` builds it.
-- it is `draft`, `spec_ready`, or `needs_spec`: what it waits for. After `needs_spec` with no handoff line, the ticket was
-  corrected and the next pass checks it again.
+- it is `draft`, `spec_ready`, or `needs_spec`: what it waits for. `needs_spec` with `gap:` lines
+  failed its check again after one rewrite: tell the user each gap in plain words, and that `/code-factory:pass <slug>`
+  rewrites and checks it once more.
 - a `finding:` line is a problem the ticket author or the spec check left out of a small ticket. List them, and say that
   this command writes a ticket for one.
 - exit 10: `reason:` names what waits for a manager, in plain words. For open questions, show each with the ticket's
