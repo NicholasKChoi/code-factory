@@ -86,14 +86,16 @@ plan that `plan:` names: one outline per ticket.
 
 ## 3 tickets
 
-Run the same command again. It writes a ticket per outline and checks each one. Then tell the owner each `ticket:`
+Run the same command again. It writes and checks a ticket per outline. Then tell the owner each `ticket:`
 with its status, the cost (`cost:`, in dollars), and each `finding:` (a problem left out of a ticket; `/code-factory:plan` writes a ticket for one).
 
 - `question:` lines: ask the owner, write the answers to `$PROJECT_DIR/design/<id>-answers.md`, one `## <ticket id>` section per
   ticket, save step `3 tickets`, and run it again.
 - `unwritten:`: `reason:` says why. When it names a report, a decision is missing: settle it with the owner, correct the design
   and the plan, save, and run it again. After a failure or a usage limit, only run it again.
+- `gap:` lines: a rewritten ticket failed its check again. Tell the owner each gap in plain words. An answer that
+  settles one goes in the same answers file. Save, and run it again for one more rewrite and check.
 - `reason:` with `handoff`: `/code-factory:manage <slug> run` takes those.
 
-A ticket that is `ready` is built by `/code-factory:pass <slug>`, `spec_ready` waits for another ticket, and
-`needs_spec` is checked again by the next pass.
+The design is done once each ticket is `ready`, which `/code-factory:pass <slug>` builds, or `spec_ready`, which
+waits for another ticket.

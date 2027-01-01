@@ -22,8 +22,9 @@ Then tell the user, in a few plain lines: what moved (`headline:`), a link to ea
 (`cost:`, in dollars), and by exit code:
 
 - 0: done. With `changed: no`, nothing was ready.
-- 10: `reason:` names what waits for a manager. Say it in plain words, and that
-  `/code-factory:manage <slug> run` handles it. Do not start that yourself. For an `auto-merge` line in
+- 10: `reason:` names what waits. For a ticket that `failed its check again after a rewrite`, tell the user each `gap:` line
+  in plain words, and that running this command again rewrites and checks it once more. The rest waits for a
+  manager: say it in plain words, and that `/code-factory:manage <slug> run` handles it. Do not start that yourself. For an `auto-merge` line in
   the output, say that the user can merge that PR on GitHub instead and run this command again.
 - 3: the `stopped:` line says why no pass ran.
 - 1: `reason:`, and `limit:` when a usage limit stopped it.
