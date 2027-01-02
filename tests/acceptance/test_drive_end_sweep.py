@@ -940,5 +940,22 @@ class DigestFileTest(SweepCase):
                 self.assertEqual(self.messages(result, served), [MENTION + text])
 
 
+class DigestUrgentTest(SweepCase):
+    def test_a_cap_or_interrupted_end_posts_in_its_own_sweep_and_drops_its_held_pause_entry(self):
+        rows = [("cap", ["10:30 stopped at the 20-pass cap", *ENDED], 0,
+                 "**cap: drive stopped**: stopped at the 20-pass cap"),
+                ("interrupted", [PASS, pause("12:30")], 200, "**interrupted: drive interrupted**")]
+        for name, lines, age, heading in rows:
+            with self.subTest(name):
+                b = self.board(name, name)
+                log = self.log(b, lines, age=age)
+                pending = dict(held(os.path.dirname(b), "paused until 12:30 (usage limit)"),
+                               end="running", cls="pause", pauses=1)
+                self.write_pending({"first": T0, "last": T0, "logs": {log: pending}})
+                result, _ = self.run_digest([b], [T0], sweeps=1, started=time.time() - 400)
+                self.assertEqual([m.split("\n")[0] for m in self.messages(result, b)], [MENTION + heading])
+                self.assertEqual(self.pending_file()["logs"], {})
+
+
 if __name__ == "__main__":
     unittest.main()
