@@ -213,3 +213,36 @@ running drive passes without a denied call.
 - `lock.sh`, `checkout.sh`, and `migrate-state.sh` are critical paths (REPO.md): their ports are high
   risk with full gates.
 - `drive-loop.sh` and the bot must still outlive a bot restart, and never depend on the login shell.
+
+## M8: The owner answers fewer, batched questions, and the factory acts only on trusted input
+
+**Outcome:** the factory turns only write-access users' issues and comments into work, logs every board
+answer against its recommendation, lets the owner opt low-risk question kinds into auto-accept, caps open
+triage questions with the rest in a digest, and posts drive-end notices as one digest, so a week of drives
+costs the owner fewer and shorter interruptions.
+
+### Exit criteria
+
+| id | criterion | kind | covered by | status |
+|----|-----------|------|------------|--------|
+| M8.1 | Discovery, intake, and retro act only on GitHub issues and comments whose author has write access to the repo; the rest are counted, never read by an agent or filed | code | | open |
+| M8.2 | Each board answer is appended to a durable answer log (question id, kind, option picked or free-form, whether it matched the recommendation) that the retro reads and reports as an acceptance rate per kind | code | | open |
+| M8.3 | A REPO.md setting opts question kinds into auto-accept, off by default: an opted-in question posts "Going with <option>" with an Override button and applies the recommendation after its window; every digest has an Accept all recommended button | code | | open |
+| M8.4 | Open triage questions are capped by a REPO.md `triage.maxOpen`; items past the cap wait in one digest, and auto-triage applies per class and confidence | code | | open |
+| M8.5 | The bot posts drive-end notices as one digest per quiet window instead of one message per drive; a stop, cap, or interrupted drive still posts at once, and Waiting on you items are not repeated across the batched drives | code | | open |
+| M8.6 | Repos set up before M8 get the new REPO.md fields through a migration and `stateVersion` bump, with defaults that keep today's behavior except the trust rule | code | | open |
+
+### Delivery sequence
+
+1. The trust rule (M8.1), first, since the repo is public.
+2. The answer log (M8.2), so acceptance data gathers while the rest is built.
+3. The REPO.md fields and migration (M8.6), then triage cap and digest (M8.4) and drive-notice digest (M8.5).
+4. Auto-accept (M8.3), on the answer log.
+
+### Safety and contracts
+
+- Auto-accept is off for every kind unless the owner opts it in; nothing the owner did not opt into is answered for them.
+- The trust rule fails closed: an author whose permission cannot be read counts as untrusted.
+- A stop, cap, or interrupted drive is never delayed by batching.
+- Board answer routing and existing question kinds keep their formats; the log is added beside them.
+- Bug follow-ups (B-41922e, B-4f8a76, B-1d6323) are not criteria; `/code-factory:plan` takes them.
