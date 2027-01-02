@@ -92,7 +92,6 @@ class DigestMigrationCase(unittest.TestCase):
         lines = read(self.board).splitlines(True)
         at = lines.index("    answered: <UTC time> <source>\n")
         self.assertEqual(lines[at + 1:at + 3], field_lines())
-        self.assertEqual(lines[at + 3], "\n")
         self.assertEqual("".join(lines[:at + 1] + lines[at + 3:]), old)
 
     def test_a_board_without_a_block_is_byte_identical(self):

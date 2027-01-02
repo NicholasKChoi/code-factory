@@ -229,7 +229,7 @@ class Edit(unittest.TestCase):
         before = b.render()
         bad = [" ".join(f"{d}=docs" for d in ds), f"{ds[0]}=feature", f"{ds[0]}=bug/urgent", f"{ds[0]}=BUG",
                f"{ds[0]}=docs/low", f"{ds[0]}=debug/low", f"{ds[0]}=milestone/high", f"{ds[0]}=drop/low",
-               ds[0], f"{ds[0]}:bug", ds[0][:11] + "=bug", ds[0] + "0=bug", ds[0].upper()[:11] + "G=bug",
+               ds[0], f"{ds[0]}:bug", ds[0][:11] + "=bug", ds[0] + "0=bug", "ABCDEF012345=bug",
                f"{ds[0]}=bug {ds[0]}=docs", f"{ds[0]}=bug {ds[0]}=bug", f"{ds[0]}=bug  {ds[1]}=bug",
                f"{ds[0]}=bug,{ds[1]}=bug", f"{ds[0]}=bug/"]
         for value in bad:
