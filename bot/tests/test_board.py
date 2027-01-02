@@ -215,6 +215,65 @@ class Edit(unittest.TestCase):
                     board.set_fields(b, "Q7", {"links": bad})
         self.assertEqual(b.render(), before)
 
+    def test_digest_takes_one_to_six_entries_with_a_priority_only_on_bug_and_chore(self):
+        ds = [f"{n:012x}" for n in range(1, 8)]
+        b = board.parse(SAMPLE)
+        good = [f"{ds[0]}=docs", f"{ds[0]}=bug", f"{ds[0]}=bug/blocker", f"{ds[0]}=chore/low",
+                f"{ds[0]}=debug {ds[1]}=milestone {ds[2]}=drop {ds[3]}=chore/high {ds[4]}=bug/medium {ds[5]}=docs"]
+        for value in good:
+            with self.subTest(value=value):
+                qid = board.add(b, "Triage?", {"digest": value})
+                self.assertEqual(b.get(qid).fields["digest"], value)
+                board.set_fields(b, "Q7", {"digest": value})
+                self.assertEqual(b.get("Q7").fields["digest"], value)
+        before = b.render()
+        bad = [" ".join(f"{d}=docs" for d in ds), f"{ds[0]}=feature", f"{ds[0]}=bug/urgent", f"{ds[0]}=BUG",
+               f"{ds[0]}=docs/low", f"{ds[0]}=debug/low", f"{ds[0]}=milestone/high", f"{ds[0]}=drop/low",
+               ds[0], f"{ds[0]}:bug", ds[0][:11] + "=bug", ds[0] + "0=bug", ds[0].upper()[:11] + "G=bug",
+               f"{ds[0]}=bug {ds[0]}=docs", f"{ds[0]}=bug {ds[0]}=bug", f"{ds[0]}=bug  {ds[1]}=bug",
+               f"{ds[0]}=bug,{ds[1]}=bug", f"{ds[0]}=bug/"]
+        for value in bad:
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError) as caught:
+                    board.add(b, "Again?", {"digest": value})
+                self.assertIn("digest", str(caught.exception))
+                with self.assertRaises(ValueError):
+                    board.set_fields(b, "Q7", {"digest": value})
+        self.assertEqual(b.render(), before)
+        board.set_fields(b, "Q7", {"digest": ""})
+        self.assertNotIn("digest", b.get("Q7").fields)
+
+    def test_auto_takes_off_or_a_real_utc_minute(self):
+        b = board.parse(SAMPLE)
+        for value in ("off", "2027-02-28T10:00Z", "2028-02-29T23:59Z", "2027-01-01T00:00Z"):
+            with self.subTest(value=value):
+                board.set_fields(b, "Q7", {"auto": value})
+                self.assertEqual(b.get("Q7").fields["auto"], value)
+                self.assertEqual(board.parse(b.render()).get("Q7").fields["auto"], value)
+        before = b.render()
+        for value in ("2027-02-28T10:00", "2027-02-28T10:00:00Z", "2027-02-30T10:00Z", "2027-02-29T10:00Z",
+                      "2027-02-28T24:00Z", "2027-02-28T10:60Z", "2027-13-01T10:00Z", "OFF", "never", "off ",
+                      "2027-02-28 10:00Z", "2027-2-28T10:00Z", "\u0662027-02-28T10:00Z"):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError) as caught:
+                    board.add(b, "Again?", {"auto": value})
+                self.assertIn("auto", str(caught.exception))
+                with self.assertRaises(ValueError):
+                    board.set_fields(b, "Q7", {"auto": value})
+        self.assertEqual(b.render(), before)
+
+    def test_digest_and_auto_sit_after_criterion_and_before_thread_whatever_the_insertion_order(self):
+        digest = "0123456789ab=bug/high"
+        b = board.parse(SAMPLE)
+        first = board.add(b, "One?", {"thread": "9", "auto": "off", "digest": digest, "criterion": "M1.2"})
+        second = board.add(b, "Two?", {"auto": "off"})
+        board.set_fields(b, second, {"thread": "4"})
+        board.set_fields(b, second, {"digest": digest})
+        board.set_fields(b, second, {"criterion": "M1.2"})
+        out = board.parse(b.render())
+        for qid in (first, second):
+            self.assertEqual(list(out.get(qid).fields), ["criterion", "digest", "auto", "thread"])
+
     def test_newline_in_field_is_refused(self):
         b = board.parse(SAMPLE)
         with self.assertRaises(ValueError):

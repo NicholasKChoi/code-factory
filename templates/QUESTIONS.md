@@ -69,6 +69,8 @@ Each item has this shape:
     retro: <milestone id>             (manager only, on the milestone-close retro handoff; not glossed)
     backlog: <digest>                 (triage of one backlog item; `add` takes its BACKLOG.md line)
     criterion: <M1.2>                 (an owner check; the option `Done` closes that exit criterion)
+    digest: <d>=<tag>[/<priority>] ...  (one digest item's backlog entries; `triage.py apply` sets it)
+    auto: <YYYY-MM-DDTHH:MMZ> | off   (the auto-accept deadline, or off after Override; the bot only)
     thread: <Discord thread id; bot only>
     answered: <UTC time> <source>
 
