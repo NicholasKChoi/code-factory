@@ -83,3 +83,9 @@ none
 - Underspecified: the doc search skipped `pipelines/`, so `pipelines/discovery.md` would stay stale.
 - Changed: Scope now lists the three statements in `pipelines/discovery.md` to update.
 - Branch work: none yet; all criteria unchanged.
+
+## Rework 1 - 2027-01-02 (review)
+Source: reports/ENG-330-review-6.md; passed tips: none; bounced tip: d66c60ecd57ab20dc42676e54c80f0e02228160f
+
+### Required fixes
+- [x] tests/acceptance/test_trust.py:109 - Add the missing claim row to the Mutation checks of the next implementer report: `| claim tests/acceptance/test_trust.py:109 a failing listing raises | T listing GhError swallowed (found = []) | tests/acceptance/test_trust.py:111 |`. The break must be recorded as failing on :111 at the tip under review. No code change.

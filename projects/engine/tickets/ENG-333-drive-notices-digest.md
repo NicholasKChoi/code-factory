@@ -82,6 +82,10 @@ All in `bot/run.py` unless noted.
   optional digest it passes to `request_loop`, reports the pending file, and can stop the bot at a chosen
   file write the way `die_on_record_replace` does (the driver exits with `os._exit` at the `os.replace` onto
   the per-user pending file or notice record, both state files outside the repo), so a restart is a second driver run over the same state dir.
+  (respec 3) It also gains table cases through the driver's digest run with a clock that never reaches
+  `DIGEST_QUIET` or `DIGEST_HOLD`: one log whose drive ended at the pass cap (`ended`, class `cap`), and one
+  old log with no `ended` line and no drive lock (`interrupted`). Each case first holds a pause entry for
+  the same log, then sweeps.
 - **Docs**, each statement the change makes untrue (the implementer writes the text against the code):
   - `docs/guide.md`, the drive bullet "Messages you when it stops ... or ends with items waiting on you":
     every such event no longer messages at once. Say which cases message at once and that the rest join one
@@ -127,6 +131,7 @@ flowchart TD
   - Stopped after the urgent post and before the notice record write: the pending file holds no entry for the log and no digest posts it.
 
   The first test fails if the post comes before the drop is saved. (A restart re-posting the urgent notice itself after the second stop is the accepted window in Scope.)
+- [ ] (respec 3) In a run whose clock never reaches `DIGEST_QUIET` or `DIGEST_HOLD`, a pass-cap drive and an interrupted drive, each with a held pause entry for the same log, post one message in their own sweep (stop-class and interrupted headings as the base gives them) and the pending file no longer holds that log. A test fails if either the `interrupted` or the `cap` class is dropped from the urgent set, so the notice would wait in the digest.
 - [ ] (respec 1) When the urgent post fails, the held entry is still gone from the pending file, the record entry is unchanged, the next sweep posts the urgent notice once, and no digest flush ever posts that log.
 - [ ] (respec 1) Any other End with news posts nothing in its sweep, and the pending file holds its entry. A test stops the bot at the notice record's write in that sweep and restarts it: the entry is still pending and the log posts exactly once after the restart, not never and not twice.
 - [ ] A later End for an already-pending log replaces its entry (one entry per log path); `last` moves to the current time and `first` stays until the digest empties. A test fails if a second entry is appended.
@@ -160,3 +165,15 @@ none
 - Underspecified: the first criterion said "posted exactly once across both runs" without saying what each stop point leaves behind.
 - Changed: the criterion is now a rule per stop point (at the drop write the entry stays pending and the restart's digest posts it once; after the urgent post and before the record write no entry is pending and no digest posts it), with the never-both-urgent-and-digest rule; Scope is unchanged.
 - No branch exists yet; no work to keep.
+
+## Rework 1 - 2027-01-02 (review, text)
+Source: reports/ENG-333-review-8.md; passed tips: none; bounced tip: 15580f8a4486f86b0a59674b439a918f5d490aab
+
+### Required fixes
+- [x] docs/guide.md:374 - (text) Replace `  | Window | Default | What it does |` with `  | Window | Length | What it does |`. Keep the `quiet` 15 minutes and `hold` 60 minutes rows and their "What it does" text unchanged.
+
+## Re-spec 3 - 2027-01-02
+
+- Underspecified: no test pinned the `interrupted` and `cap` urgent classes; dropping either left every test green.
+- Changed: Scope's Tests line and a new criterion add the pass-cap and interrupted cases, each with a held pause entry, on a clock that never flushes.
+- Branch work stands; only these test rows are added.

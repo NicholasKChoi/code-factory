@@ -55,3 +55,13 @@ Single-component change outside the core control loop; no diagram required.
 ## Open questions
 
 none
+
+## Rework 1 - 2027-01-02 (review)
+Source: reports/ENG-332-review-4.md; passed tips: none; bounced tip: 7e4086c0fd9dca91771c8fc6909641e8d6c7895a
+
+### Required fixes
+- [ ] bot/board.py:43 - (text) Replace the three docstring lines starting "Two fields belong to the triage digest item:" with exactly:
+  "One field belongs to the triage digest item: `digest=<d>=<tag>[/<priority>] ...`, 1 to DIGEST_MAX backlog
+  entries (`d` a digest, tag bug, chore, debug, docs, milestone, or drop, priority blocker, high, medium, or
+  low and only on bug or chore). `auto=<YYYY-MM-DDTHH:MMZ>` or `auto=off` is an item's auto-accept deadline."
+- [ ] tests/acceptance/test_board_digest_migration.py:6 - Delete the unused `import shutil` line.
