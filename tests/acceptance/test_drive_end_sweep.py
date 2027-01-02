@@ -20,9 +20,12 @@ TEXT_MAX = 1900
 MENTION = "<@owner> "
 
 # argv: a config JSON path. Runs request_loop for config["sweeps"] sweeps and writes the messages each
-# project's transport sent, the record at the start of each sweep, and the post attempts to config["out"].
+# project's transport sent, the record and the pending digest file at the start of each sweep, and the
+# post attempts to config["out"]. With config["digest"] the loop gets a DriveDigest whose clock reads
+# config["times"][<sweep> - 1] (the last entry past the list's end); config["journal"] names a file
+# each post is appended to as it happens, so posts outlive an os._exit.
 DRIVER = r"""
-import asyncio, json, logging, os, sys, threading
+import asyncio, json, logging, os, sys, threading, time
 from unittest import mock
 stub = mock.MagicMock()
 sys.modules["discord"] = stub
@@ -34,7 +37,8 @@ with open(sys.argv[1]) as f:
     cfg = json.load(f)
 run.SCRIPTS_DIR = os.path.dirname(cfg["drive"])
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-out = {"messages": {}, "records": {}, "attempts": 0, "summarized": 0, "lock_reads": []}
+out = {"messages": {}, "records": {}, "pending": {}, "posts": [], "flushes": [], "attempts": 0,
+       "summarized": 0, "lock_reads": []}
 count = 0
 
 
@@ -49,6 +53,11 @@ def act(action):
         os.chmod(path, action[2])
     elif kind == "lock":
         lock(path, action[2])
+    elif kind == "sub":
+        with open(path) as f:
+            text = f.read()
+        with open(path, "w") as f:
+            f.write(text.replace(action[2], action[3]))
 
 
 def lock(project, verb):
@@ -63,9 +72,16 @@ def lock(project, verb):
 class Transport(FakeTransport):
     async def post_message(self, text):
         out["attempts"] += 1
+        during = cfg.get("add_during_post")
+        if during and count == during["sweep"]:
+            digest.add(during["log"], during["project"], run.drive_end.End(**during["end"]))
         if count in cfg.get("fail_post", []):
             raise RuntimeError("injected post failure")
         await super().post_message(text)
+        out["posts"].append([count, self.mention + text])
+        if cfg.get("journal"):
+            with open(cfg["journal"], "a") as f:
+                f.write(json.dumps(self.mention + text) + "\n")
 
 
 transports = {}
@@ -74,6 +90,14 @@ for b in cfg["boards"]:
     if project not in cfg.get("no_transport", []):
         transports.setdefault(project, Transport())
 record = run.NoticeRecord(run.notices_path())
+
+
+def clock():
+    times = cfg["times"]
+    return times[min(count, len(times)) - 1]
+
+
+digest = run.DriveDigest(run.digest_path(), clock=clock) if cfg.get("digest") else None
 real_summarize = run.drive_end.summarize
 gate = threading.Event()
 ticks = [0, None]
@@ -117,11 +141,29 @@ async def sweep(project, *args):
 
 
 run.drive_end_sweep = sweep
+real_flush = run.flush_digest
+
+
+async def flush(*args):
+    out["flushes"].append(count)
+    await real_flush(*args)
+
+
+run.flush_digest = flush
 if cfg.get("die_on_record_replace"):
     real_replace = os.replace
 
     def replace(src, dst):
         if str(dst).endswith("drive-notices.json"):
+            os._exit(9)
+        real_replace(src, dst)
+    os.replace = replace
+if cfg.get("die_on"):
+    real_replace = os.replace
+    name, at = cfg["die_on"]
+
+    def replace(src, dst):
+        if count >= at and os.path.basename(str(dst)) == name:
             os._exit(9)
         real_replace(src, dst)
     os.replace = replace
@@ -132,6 +174,11 @@ def alive(b):
     global count
     count += 1
     out["records"][str(count)] = json.loads(json.dumps(record.entries))
+    try:
+        with open(run.digest_path()) as f:
+            out["pending"][str(count)] = json.load(f)
+    except FileNotFoundError:
+        out["pending"][str(count)] = None
     if count > cfg["sweeps"]:
         raise asyncio.CancelledError
     for action in cfg.get("actions", {}).get(str(count), []):
@@ -157,7 +204,8 @@ async def main():
             await run.request_loop(cfg["boards"], set(), interval=0.01)
         else:
             await run.request_loop(cfg["boards"], set(), interval=0.01, transports=transports,
-                                   started=cfg["started"], record=record)
+                                   started=cfg["started"], record=None if cfg.get("no_record") else record,
+                                   digest=digest)
     except asyncio.CancelledError:
         pass
     except Exception as e:
@@ -261,6 +309,25 @@ class SweepCase(ScratchCase):
             return {}
         with open(path) as f:
             return json.load(f)
+
+    def pending_file(self):
+        with open(os.path.join(self.state, "drive-digest.json")) as f:
+            return json.load(f)
+
+    def write_pending(self, data):
+        self.write(os.path.join(self.state, "drive-digest.json"), json.dumps(data))
+
+    def journal(self):
+        path = os.path.join(self.s.root, "journal.jsonl")
+        if not os.path.exists(path):
+            return []
+        with open(path) as f:
+            return [json.loads(line) for line in f]
+
+    def run_digest(self, boards, times, **cfg):
+        """run_bot with a digest, its clock reading times, and the journal of posts."""
+        return self.run_bot(boards, digest=True, times=times,
+                            journal=os.path.join(self.s.root, "journal.jsonl"), **cfg)
 
 
 class FirstSweepTest(SweepCase):
@@ -595,6 +662,299 @@ class RecordFileTest(SweepCase):
         self.run_bot([b], sweeps=1, die_on_record_replace=True, expect=9)
         with open(path) as f:
             self.assertEqual(f.read(), old)
+
+
+T0 = 1_800_000_000
+QUIET, HOLD = 900, 3600
+URL = "https://discord.test/channels/fake/"
+OPEN5 = (5, "Open new", {"kind": "decision", "thread": "305"}, "")
+
+
+def held(project, reason, new=(), passes=1, cost="-"):
+    """A pending-file entry for an ended drive with the given news."""
+    return {"project": project, "end": "ended", "cls": "drained", "reason": reason, "passes": passes,
+            "cost": cost, "new": list(new), "pauses": 0}
+
+
+class DigestRestartTest(SweepCase):
+    def test_an_urgent_end_stopped_at_its_drop_write_leaves_the_held_entry_for_one_digest_post(self):
+        b = self.board("drop", "Drop")
+        log = self.log(b, [PASS, pause("12:30")])
+        self.run_digest([b], [T0], sweeps=1, die_on=["drive-notices.json", 1], expect=9)
+        self.assertEqual(list(self.pending_file()["logs"]), [log])
+        with open(log, "a") as f:
+            f.write("".join(line + "\n" for line in [stopped("x"), *ENDED]))
+        self.run_digest([b], [T0 + 10], sweeps=1, started=time.time() - 60,
+                        die_on=["drive-digest.json", 1], expect=9)
+        self.assertEqual(self.journal(), [])
+        self.run_digest([b], [T0 + 10 + QUIET], sweeps=2, started=time.time() + 1)
+        self.assertEqual([p.split("\n")[0] for p in self.journal()],
+                         [MENTION + "**Drop: drive paused**: paused until 12:30 (usage limit)"])
+        self.assertEqual(self.pending_file()["logs"], {})
+
+    def test_an_urgent_end_stopped_after_its_post_leaves_no_entry_for_a_digest(self):
+        b = self.board("posted", "Posted")
+        log = self.log(b, [PASS, pause("12:30")])
+        actions = {"2": [["append", log, [stopped("x"), *ENDED]]]}
+        self.run_digest([b], [T0], sweeps=2, actions=actions, die_on=["drive-notices.json", 2], expect=9)
+        self.assertEqual(self.pending_file()["logs"], {})
+        stop = MENTION + "**Posted: drive stopped**: stopped: x"
+        self.assertEqual([p.split("\n")[0] for p in self.journal()], [stop])
+        self.run_digest([b], [T0 + HOLD], sweeps=2, started=time.time() + 1)
+        self.assertEqual({p.split("\n")[0] for p in self.journal()}, {stop})
+
+    def test_a_held_end_stopped_at_its_record_write_posts_once_after_the_restart(self):
+        b = self.board("held", "Held", [OPEN5], mark=5)
+        log = self.log(b, [PASS, drained("beta"), *ENDED], mark=5)
+        self.run_digest([b], [T0], sweeps=1, die_on=["drive-notices.json", 1], expect=9)
+        self.assertEqual(self.journal(), [])
+        self.assertEqual(list(self.pending_file()["logs"]), [log])
+        # The log is newer than the restart's start, so the restart holds it again, from T0 + QUIET.
+        self.run_digest([b], [T0 + QUIET, T0 + 2 * QUIET], sweeps=3, started=time.time() - 60)
+        self.assertEqual([p.split("\n")[0] for p in self.journal()], [MENTION + "**Held: drive ended**: beta"])
+
+    def test_a_restart_flushes_the_stored_digest_by_its_stored_first_and_last(self):
+        b = self.board("stored", "Stored")
+        gone = os.path.join(os.path.dirname(b), "reports", "drive-20261130-100000.md")
+        rows = [("quiet not yet", T0, T0 + 100, T0 + 100 + QUIET - 1, 0),
+                ("quiet", T0, T0 + 100, T0 + 100 + QUIET, 1),
+                ("hold not yet", T0, T0 + 3000, T0 + HOLD - 1, 0),
+                ("hold", T0, T0 + 3000, T0 + HOLD, 1)]
+        for name, first, last, now, posts in rows:
+            with self.subTest(name):
+                self.write_pending({"first": first, "last": last,
+                                    "logs": {gone: held(os.path.dirname(b), "held", passes=2, cost="0.50")}})
+                result, _ = self.run_digest([b], [now], sweeps=1)
+                self.assertEqual(self.messages(result, b),
+                                 [MENTION + "**Stored: drive ended**: held\n2 passes, $0.50"][:posts])
+
+
+class DigestPathTest(SweepCase):
+    def test_a_failed_urgent_post_drops_the_entry_keeps_the_record_and_posts_once_next_sweep(self):
+        b = self.board("urgent", "Urgent")
+        log = self.log(b, [PASS, pause("12:30")])
+        actions = {"2": [["append", log, [stopped("x"), *ENDED]]]}
+        result, err = self.run_digest([b], [T0, T0 + 10, T0 + HOLD], sweeps=4, fail_post=[2], actions=actions)
+        self.assertIn("not posted", err)
+        self.assertIn(log, result["pending"]["2"]["logs"])
+        self.assertEqual(result["pending"]["3"]["logs"], {})
+        self.assertEqual(result["records"]["3"][log], result["records"]["2"][log])
+        self.assertEqual([(c, p.split("\n")[0]) for c, p in result["posts"]],
+                         [(3, MENTION + "**Urgent: drive stopped**: stopped: x")])
+
+    def test_a_later_end_replaces_its_entry_and_first_stays_until_the_digest_empties(self):
+        b = self.board("again", "Again")
+        log = self.log(b, [PASS, pause("12:30")])
+        actions = {"2": [["append", log, [PASS2, pause("13:30", 2)]]],
+                   "4": [["append", log, [PASS2, pause("15:00", 3)]]]}
+        times = [T0, T0 + 100, T0 + 100 + QUIET, T0 + 5000]
+        result, _ = self.run_digest([b], times, sweeps=4, actions=actions)
+        replaced = result["pending"]["3"]
+        self.assertEqual(list(replaced["logs"]), [log])
+        self.assertEqual(replaced["logs"][log]["pauses"], 2)
+        self.assertEqual((replaced["first"], replaced["last"]), (T0, T0 + 100))
+        self.assertEqual(result["pending"]["4"]["logs"], {})
+        again = result["pending"]["5"]
+        self.assertEqual((again["first"], again["last"], [(p, e["pauses"]) for p, e in again["logs"].items()]),
+                         (T0 + 5000, T0 + 5000, [(log, 3)]))
+
+    def test_the_digest_posts_after_the_quiet_window_since_the_last_add_or_the_hold_since_the_first(self):
+        rows = [("quiet", [T0, T0 + QUIET - 1, T0 + QUIET, T0 + QUIET + 5000], 0, [3]),
+                ("hold", [T0, T0 + 800, T0 + 1600, T0 + 2400, T0 + 3200, T0 + HOLD - 1, T0 + HOLD], 5, [7])]
+        for name, times, appends, posted in rows:
+            with self.subTest(name):
+                b = self.board(name, name)
+                log = self.log(b, [PASS, pause("12:00")])
+                actions = {str(n): [["append", log, [PASS2, pause(f"13:{n:02}", n)]]]
+                           for n in range(2, 2 + appends)}
+                result, _ = self.run_digest([b], times, sweeps=len(times), actions=actions)
+                self.assertEqual([c for c, _ in result["posts"]], posted)
+
+    def test_the_flush_runs_once_per_sweep_of_all_projects_and_only_with_a_record_and_a_digest(self):
+        boards = [self.board(n, n) for n in ("one", "two", "three")]
+        rows = [("digest", dict(digest=True, times=[T0 + HOLD]), [1, 2, 3]),
+                ("no digest", {}, []),
+                ("no record", dict(digest=True, times=[T0 + HOLD], no_record=True), [])]
+        for name, cfg, flushes in rows:
+            with self.subTest(name):
+                result, _ = self.run_bot(boards, sweeps=3, **cfg)
+                self.assertEqual(result["flushes"], flushes)
+                self.assertEqual(result["posts"], [])
+
+    def test_a_failed_digest_post_keeps_the_file_and_the_next_sweep_posts_it_once(self):
+        b = self.board("retry", "Retry", [OPEN5], mark=5)
+        log = self.log(b, [PASS, drained("beta"), *ENDED], mark=5)
+        result, err = self.run_digest([b], [T0, T0 + QUIET], sweeps=4, fail_post=[2])
+        self.assertIn("drive digest of 1 notices not posted", err)
+        self.assertIn(log, result["pending"]["2"]["logs"])
+        self.assertEqual(result["pending"]["3"], result["pending"]["2"])
+        self.assertEqual([c for c, _ in result["posts"]], [3])
+        self.assertEqual(result["pending"]["4"]["logs"], {})
+
+    def test_an_entry_held_or_replaced_while_the_digest_posts_stays_pending(self):
+        for name in ("new log", "posted log"):
+            with self.subTest(name):
+                self.write_pending({"first": 0, "last": 0, "logs": {}})
+                b = self.board(name.replace(" ", "-"), name)
+                log = self.log(b, [PASS, pause("12:00")])
+                other = os.path.join(os.path.dirname(b), "reports", "drive-late.md")
+                late = log if name == "posted log" else other
+                end = dict(held(os.path.dirname(b), "late"), notify=True)
+                del end["project"]
+                during = {"sweep": 2, "log": late, "project": os.path.dirname(b), "end": end}
+                result, _ = self.run_digest([b], [T0, T0 + QUIET], sweeps=3, add_during_post=during)
+                self.assertEqual([c for c, _ in result["posts"]], [2])
+                self.assertEqual([(p, e["reason"]) for p, e in result["pending"]["3"]["logs"].items()],
+                                 [(late, "late")])
+
+
+class DigestRepostTest(SweepCase):
+    def test_a_posted_digest_is_not_posted_again_on_later_sweeps(self):
+        b = self.board("once", "Once", [OPEN5], mark=5)
+        self.log(b, [PASS, drained("beta"), *ENDED], mark=5)
+        result, _ = self.run_digest([b], [T0, T0 + QUIET, T0 + 2 * HOLD], sweeps=5)
+        self.assertEqual([c for c, _ in result["posts"]], [2])
+        self.assertEqual(self.pending_file()["logs"], {})
+
+
+class DigestTextTest(SweepCase):
+    def test_a_digest_of_one_entry_posts_the_text_of_its_notice_without_a_digest(self):
+        items = [OPEN5, (6, "Answered new", {"kind": "decision", "thread": "306"}, "yes"),
+                 (3, "Run the retro", {"kind": "handoff", "thread": "303"}, "")]
+        base, digested = (self.board(name, "Same", items, mark=5) for name in ("base", "digested"))
+        for b in (base, digested):
+            self.log(b, [PASS, drained("beta"), *ENDED], mark=5)
+        plain, _ = self.run_bot([base], sweeps=1)
+        (expected,) = self.messages(plain, base)
+        self.assertIn("\nWaiting on you:\n", expected)
+        result, _ = self.run_digest([digested], [T0, T0 + QUIET], sweeps=2)
+        self.assertEqual(self.messages(result, digested), [expected])
+
+    def test_several_entries_post_one_message_with_one_list_deduped_per_project(self):
+        retro = (3, "Run the retro", {"kind": "handoff", "thread": "303"}, "")
+        rows = [("two projects", True), ("one project", False)]
+        for name, with_beta in rows:
+            with self.subTest(name):
+                tag = name.replace(" ", "-")
+                alpha = self.board(f"alpha-{tag}", "Alpha", [OPEN5, retro], mark=5)
+                beta_q = (5, "Beta open", {"kind": "decision", "thread": "405"}, "")
+                beta = self.board(f"beta-{tag}", "Beta", [beta_q], mark=5)
+                boards = [beta, alpha] if with_beta else [alpha]
+                if with_beta:
+                    self.log(beta, [PASS, drained("three"), *ENDED], mark=5)
+                for why in ("one", "two"):
+                    self.log(alpha, [PASS, drained(why), *ENDED], mark=5)
+                result, _ = self.run_digest(boards, [T0, T0 + QUIET], sweeps=2)
+                pre = "Alpha: " if with_beta else ""
+                drives = ([f"**Beta: drive ended**: three, 1 pass, $1.92"] if with_beta else []) + [
+                    f"**Alpha: drive ended**: {why}, 1 pass, $1.92" for why in ("one", "two")]
+                waits = ([f"- Beta: Q5 Beta open {URL}405"] if with_beta else []) + [
+                    f"- {pre}Q5 Open new {URL}305", f"- {pre}Q3 Run the retro {URL}303"]
+                self.assertEqual(self.messages(result, boards[0]),
+                                 [MENTION + "\n".join([*drives, "Waiting on you:", *waits])])
+
+    def test_waiting_lines_are_read_from_the_board_at_flush_time(self):
+        b = self.board("answered", "Answered", [OPEN5], mark=5)
+        log = self.log(b, [PASS, drained("beta"), *ENDED], mark=5)
+        answer ="## Q5: Open new\nkind: decision\nthread: 305\n\n### Answer\n"
+        actions = {"2": [["sub", b, answer + "\n", answer + "yes\n\n"]]}
+        result, _ = self.run_digest([b], [T0, T0 + QUIET], sweeps=2, actions=actions)
+        self.assertEqual(result["pending"]["2"]["logs"][log]["new"], ["Q5"])
+        self.assertEqual([m.split("\n")[2:] for m in self.messages(result, b)],
+                         [["Waiting on you:", f"- Q5 Open new (answered) {URL}305"]])
+
+    def test_an_overlong_digest_cuts_waiting_lines_first_then_drive_lines(self):
+        many = [(n, f"Question number {n} " + "x" * 43, {"kind": "decision", "thread": str(n)}, "")
+                for n in range(10, 70)]
+        rows = [("waiting lines", 1, 0), ("drive lines", 40, 80)]
+        for name, logs, width in rows:
+            with self.subTest(name):
+                tag = name.replace(" ", "-")
+                crowd = self.board(f"crowd-{tag}", "Crowd", many, mark=10)
+                other = self.board(f"other-{tag}", "Other")
+                for n in range(logs):
+                    self.log(crowd, [PASS, drained(f"{n:02}" + "r" * width), *ENDED], mark=10)
+                self.log(other, [PASS, pause("12:00")])
+                result, _ = self.run_digest([crowd, other], [T0, T0 + QUIET], sweeps=2)
+                (text,) = [t for _, t in result["posts"]]
+                lines = text[len(MENTION):].split("\n")
+                self.assertTrue(text.startswith(MENTION) and len(text) <= TEXT_MAX, len(text))
+                drives = [line for line in lines if line.startswith("**")]
+                more_drives = re.fullmatch(r"…and (\d+) more drives", lines[len(drives)])
+                listed = [line for line in lines if line.startswith("- ")]
+                more = re.fullmatch(r"…and (\d+) more", lines[-1])
+                self.assertEqual(len(listed) + int(more.group(1)), len(many))
+                if logs == 1:
+                    self.assertEqual((len(drives), more_drives), (2, None))
+                    self.assertGreater(len(listed), 0)
+                else:
+                    self.assertEqual((len(listed), len(drives) + int(more_drives.group(1))), (0, logs + 1))
+                    self.assertGreater(len(drives), 1)
+
+
+class DigestFileTest(SweepCase):
+    def test_a_missing_or_unusable_pending_file_starts_empty_and_the_next_add_replaces_it(self):
+        wrong = {"/x/r/drive-1.md": dict(held("/x", "old"), passes="1")}
+        rows = [("missing", None, None),
+                ("not json", "{not json", "unreadable"),
+                ("wrong entry", json.dumps({"first": 1, "last": 2, "logs": wrong}), "is not in the digest layout"),
+                ("extra key", json.dumps({"first": 1, "last": 2, "logs": {}, "more": 1}),
+                 "is not in the digest layout")]
+        for name, text, warning in rows:
+            with self.subTest(name):
+                path = os.path.join(self.state, "drive-digest.json")
+                if text is None and os.path.exists(path):
+                    os.remove(path)
+                elif text is not None:
+                    self.write(path, text)
+                b = self.board(name.replace(" ", "-"), name)
+                log = self.log(b, [PASS, pause("12:00")])
+                _, err = self.run_digest([b], [T0], sweeps=1)
+                self.assertEqual(err.count("WARNING drive digest"), 0 if warning is None else 1, err)
+                if warning:
+                    self.assertIn(warning, err)
+                pending = self.pending_file()
+                self.assertEqual((pending["first"], list(pending["logs"])), (T0, [log]))
+
+    def test_a_deleted_log_and_an_unserved_project_still_post(self):
+        served = self.board("served", "Served", [OPEN5], mark=5)
+        log = self.log(served, [PASS, drained("beta"), *ENDED], mark=5)
+        result, _ = self.run_digest([served], [T0, T0 + QUIET], sweeps=2, actions={"2": [["delete", log]]})
+        self.assertEqual(result["pending"]["2"]["logs"][log]["new"], ["Q5"])
+        self.assertEqual(self.messages(result, served), [MENTION + "**Served: drive ended**: beta\n1 pass, $1.92\n"
+                                                         f"Waiting on you:\n- Q5 Open new {URL}305"])
+        other_q = (5, "Other open", {"kind": "decision", "thread": "505"}, "")
+        other = os.path.dirname(self.board("other", "Other", [other_q]))
+        gone = os.path.join(self.s.root, "projects", "gone")
+        bare = self.board("bare", "Bare")
+        rows = [("two unserved", {other: held(other, "one", ["Q5"]), gone: held(gone, "two")},
+                 "**Other: drive ended**: one, 1 pass\n**gone: drive ended**: two, 1 pass\n"
+                 f"Waiting on you:\n- Other: Q5 Other open {URL}505"),
+                ("one without a board", {gone: held(gone, "two")}, "**gone: drive ended**: two\n1 pass")]
+        for name, projects, text in rows:
+            with self.subTest(name):
+                logs = {os.path.join(p, "reports", "drive-20261130-100000.md"): e for p, e in projects.items()}
+                self.write_pending({"first": T0, "last": T0, "logs": logs})
+                result, _ = self.run_digest([bare, served], [T0 + QUIET], sweeps=1,
+                                            no_transport=[os.path.dirname(bare)])
+                self.assertEqual(self.messages(result, served), [MENTION + text])
+
+
+class DigestUrgentTest(SweepCase):
+    def test_a_cap_or_interrupted_end_posts_in_its_own_sweep_and_drops_its_held_pause_entry(self):
+        rows = [("cap", ["10:30 stopped at the 20-pass cap", *ENDED], 0,
+                 "**cap: drive stopped**: stopped at the 20-pass cap"),
+                ("interrupted", [PASS, pause("12:30")], 200, "**interrupted: drive interrupted**")]
+        for name, lines, age, heading in rows:
+            with self.subTest(name):
+                b = self.board(name, name)
+                log = self.log(b, lines, age=age)
+                pending = dict(held(os.path.dirname(b), "paused until 12:30 (usage limit)"),
+                               end="running", cls="pause", pauses=1)
+                self.write_pending({"first": T0, "last": T0, "logs": {log: pending}})
+                result, _ = self.run_digest([b], [T0], sweeps=1, started=time.time() - 400)
+                self.assertEqual([m.split("\n")[0] for m in self.messages(result, b)], [MENTION + heading])
+                self.assertEqual(self.pending_file()["logs"], {})
 
 
 if __name__ == "__main__":

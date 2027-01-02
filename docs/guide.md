@@ -366,7 +366,15 @@ A drive runs passes until nothing can move without you.
   updated scripts; if
   the script is still missing at that start, the drive stops for good and messages you.
 - **Messages you** when it stops for anything but an interactive session or a plugin update, is
-  interrupted, pauses for the usage limit, or ends with items waiting on you.
+  interrupted, pauses for the usage limit, or ends with items waiting on you. A stop, the pass cap,
+  or an interruption messages you at once. A usage-limit pause and an end with items waiting on you
+  are held and join one message, for every project the bot serves, with a single `Waiting on you:`
+  list:
+
+  | Window | Length | What it does |
+  | --- | --- | --- |
+  | quiet | 15 minutes | the message goes out once no notice has joined it for this long |
+  | hold | 60 minutes | the message goes out this long after its first notice, even while more keep coming |
 - **Loads** only code-factory and Claude Code's built-in plugins: no MCP servers, claude.ai
   connectors, or other plugins.
 - **Pass driver:** with `passDriver: script`, a script runs each pass in place of a model session.
