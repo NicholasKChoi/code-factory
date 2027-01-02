@@ -156,7 +156,7 @@ class StartPassTest(test_run_pass.RunPassCase):
         self.assertRegex(self.out, r"(?m)^item: - \(standalone bug\) GitHub issue #5: It breaks \(owner via session")
         self.assertEqual([c["agent"] for c in self.calls()], ["ticket"])
 
-    def test_an_issue_by_a_member_who_can_write_is_filed(self):
+    def test_an_issue_by_a_member_who_can_write_is_not_stopped(self):
         self.gh_issue(login="m", association="MEMBER", permission="write")
         self.reply("ticket", {"report": None})
         self.start("--new", "bug", "--issue", "5", code=10)

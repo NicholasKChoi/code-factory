@@ -161,9 +161,9 @@ class PagesTest(ScratchCase):
 
     def test_an_answer_that_is_not_a_list_of_objects_is_an_error(self):
         for answer in ({"comments": []}, [{"id": 1}, "two"], "x"):
-            with self.subTest(answer), mock.patch.object(ghapi, "get", return_value=answer), \
-                    self.assertRaisesRegex(ghapi.GhError, "has no object list"):
-                ghapi.pages(REPO, "issues/5/comments")
+            with self.subTest(answer), mock.patch.object(ghapi, "get", return_value=answer):
+                with self.assertRaisesRegex(ghapi.GhError, "has no object list"):
+                    ghapi.pages(REPO, "issues/5/comments")
 
 
 class ListChecksTest(unittest.TestCase):
