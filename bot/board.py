@@ -34,6 +34,11 @@ whatever TMPDIR is) and replaces the file atomically, so the bot and the manager
 interleave. When the lock cannot be taken the write fails; it never runs unlocked. Field values may
 not contain newlines. A `links` value is up to 5 distinct space-separated https:// URLs; add and set
 refuse any other form, and keep a repeated URL once, in first-seen order.
+
+Two fields let scripts/answers.py apply a tapped answer with no manager session (its header says how):
+`backlog=<line>`, the 1-based line of the one untagged BACKLOG.md item a triage question is about, stored as a
+digest of the item's text so the item is still found once lines move; any other line is refused.
+`criterion=<M1.2>`, the exit criterion that the option `Done` closes.
 """
 import hashlib
 import os
@@ -53,9 +58,10 @@ ANSWER = re.compile(r"^### Answer[ \t]*\n?", re.M)
 NEXT = re.compile(r"^next: Q(\d+)[ \t]*$", re.M)
 GLOSS_MAX = 60
 FIELD_ORDER = ["kind", "blocks", "options", "recommendation", "research", "links", "priority",
-               "queued", "followup", "thread", "answered"]
+               "queued", "followup", "backlog", "criterion", "thread", "answered"]
 LINKS_MAX = 5
 QID = re.compile(r"Q\d+")
+CRITERION = re.compile(r"M\d+\.\w+")
 BLOCKERS = ("handoff", "repro")
 PRIORITY = {"high": 0, "standard": 1, "low": 2}
 
@@ -130,6 +136,8 @@ def check_fields(fields):
         check_value(v)
     if fields.get("followup") and not QID.fullmatch(fields["followup"]):
         raise ValueError(f"followup must be one question id like Q12: {fields['followup']}")
+    if fields.get("criterion") and not CRITERION.fullmatch(fields["criterion"]):
+        raise ValueError(f"criterion must be one exit criterion id like M1.2: {fields['criterion']}")
     if not fields.get("links"):
         return fields
     urls = list(dict.fromkeys(fields["links"].split()))
@@ -138,6 +146,21 @@ def check_fields(fields):
     if len(urls) > LINKS_MAX:
         raise ValueError(f"links takes at most {LINKS_MAX} distinct URLs, got {len(urls)}")
     return dict(fields, links=" ".join(urls))
+
+
+def digest(text):
+    """Names a BACKLOG.md item by its text, whitespace aside."""
+    return hashlib.sha1(" ".join(text.split()).encode()).hexdigest()[:12]
+
+
+def backlog_digest(project_dir, line):
+    """The digest of the untagged BACKLOG.md item that starts on the line."""
+    import backlog
+    factory = os.path.dirname(os.path.dirname(project_dir))
+    text = next((t for n, t in backlog.blocks(factory) if str(n) == line), None)
+    if text is None or backlog.tag(text) != "none":
+        raise ValueError(f"backlog must be the line of an untagged BACKLOG.md item: {line}")
+    return digest(text)
 
 
 def ordered(fields):
@@ -381,6 +404,8 @@ def main(argv):
             body = "" if sys.stdin.isatty() else sys.stdin.read()
             project = os.path.dirname(os.path.abspath(path))
             names, cap = load_names(project), load_cap(project)
+            if kv.get("backlog"):
+                kv["backlog"] = backlog_digest(project, kv["backlog"])
             qid = update(path, lambda b: add(b, question, kv, body, names, cap))
             with open(path) as f:
                 item = parse(f.read()).get(qid)

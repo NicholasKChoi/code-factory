@@ -1,6 +1,6 @@
 ---
 description: Run a code-factory project - plan milestones into tickets, drive tickets through the spec, implementation, review, and test gates to stacked draft PRs, babysit CI, and run retros that improve the factory.
-argument-hint: "[<slug>] [next | run | drive [once] | status | discover [<scanner>] | milestone <id> | debug <bug> | babysit <PR> | retro]"
+argument-hint: "[<slug>] [next | run | answers | drive [once] | status | discover [<scanner>] | milestone <id> | debug <bug> | babysit <PR> | retro]"
 ---
 
 # code-factory: manager
@@ -693,6 +693,18 @@ eligible tasks in parallel:
    for other gates of the pass to return (in a drive pass, with the next foreground group, per the drive pass launch rule in Files); tasks that reach `tested` later form the next batch.
 
 Route every return per the gate table. Then report and return to the user.
+
+## Mode: `answers`
+
+Applies the owner's answers and ends, so the work they free goes to the pass driver, not to this session.
+`drive-loop.py` starts it when answers are all that needs a manager. Lock name `answers`; in a drive pass, `drive`.
+Run log and Final summary as in `run`.
+
+1. Question board's start-of-mode steps: route every `answered` item per Owner answers, then delete it.
+   Launch only what the routing itself needs: a re-spec, a designer, research for a follow-up question.
+2. An answer that asks for other work (a cause to find, a CI run to repeat): do that work and nothing beyond it.
+3. Stop there. No driver handoff routing, `next` pick, reconcile, backlog intake, gate, PR, or merge. A rewritten
+   ticket stays `needs_spec` for the driver's spec check, and a row an answer unblocks gets the status it waits in.
 
 ## Mode: `merge`
 

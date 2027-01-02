@@ -100,7 +100,13 @@ Pass driver: the loop reads `passDriver` once, at start, from the front matter o
 REPO.md (a trailing `# comment` and surrounding whitespace dropped). With the value `script`, a pass
 whose next.py pick is `run` runs `python3 scripts/run-pass.py <PROJECT_DIR>`
 instead of a session; any other value, a missing field or file, every other pick,
-and loop-start discovery run sessions. The driver runs from the code repo without the loop's lock
+and loop-start discovery run sessions. Before each pick the loop then also runs answers.py, which applies the answered
+board items whose effect is fixed (its header is the contract), and logs each line it prints; what it applied is
+not a pass and not that pass's change. A pick of `continue` or `run` that answered items are all that needs a
+manager for runs as an answers session instead of `drive once`: `/code-factory:manage <slug> answers`, which applies
+the answers and ends, so the next pick gives the work they freed to the driver. That is a `continue` pick whose `why:` names
+an answered item, and a driver exit 10 whose reason is only answered items. After a pass that changed nothing
+despite a forced pick, it is `drive once` again. The driver runs from the code repo without the loop's lock
 descriptor, its stdout and stderr in the stream file, with env CODE_FACTORY_DRIVE_PASS=1, the loop's
 CODE_FACTORY_LOCK_OWNER, ENABLE_CLAUDEAI_MCP_SERVERS=false, and CODE_FACTORY_DRIVE_CLAUDE_ARGS, a JSON
 array of the plugin and MCP flags run_claude gives a session, plus its --settings flag when another
@@ -153,9 +159,14 @@ USAGE = "usage: drive-loop.py [--from-answer] <PROJECT_DIR>"
 
 # The scripts this loop calls by literal path, and those it reaches through plugin.py's script_cmd
 # (either form serves). A port that changes a call line edits these lists with it.
-plugin_files = ["drive-loop.py", "code-repo.py", "next.py", "discovery.py", "usage-cap.py", "run-pass.py", "plugin.py"]
+plugin_files = ["drive-loop.py", "code-repo.py", "next.py", "discovery.py", "usage-cap.py", "run-pass.py", "answers.py",
+                "plugin.py"]
 guards = ["agent-cap-guard", "agent-foreground-guard", "agent-phase"]   # in hook order
 plugin_resolved = ["lock", *guards]
+
+# A driver `reason:` that names only answered board items, and a next.py `why:` that names one.
+ONLY_ANSWERS = re.compile(r"answered board item Q\d+( names no task)?(; answered board item Q\d+( names no task)?)*")
+ANSWERED = re.compile(r"\banswered Q\d+")
 
 RENEW_EVERY = 20  # seconds between lease renewals
 
@@ -1060,8 +1071,17 @@ class Loop:
         rc, pick = child(cmd, capture=True, stderr=subprocess.DEVNULL, env=self.child_env(CODE_FACTORY_DRIVE_PASS="1"))
         return pick if rc == 0 else ""
 
+    def apply_answers(self):
+        rc, out = child(self.py("answers.py", self.project), capture=True)
+        for line in out.split("\n") if out else []:
+            self.note(line)
+        if rc and not out:
+            self.note("issue: answers.py exited %s" % rc)
+
     def one_pass(self, n):
         """Runs pass n and returns "break", "continue", or "redo" (the pass is not counted)."""
+        if self.pass_driver == "script":
+            self.apply_answers()
         before = self.fingerprint()
         pick = self.next_pick()
         forced = "forced: yes" in pick
@@ -1077,6 +1097,8 @@ class Loop:
         self.phase("drive-loop pass %d of %d starting" % (n, self.max))
         self.pass_phase = "drive-loop pass %d of %d" % (n, self.max)
         driven = False
+        only_answers = self.pass_driver == "script" and pick_line == "continue" and bool(
+            ANSWERED.search(sed_values(pick, "why: ")))
         if self.pass_driver == "script" and pick_line == "run":
             rc = self.run_driver()
             lines = summarize_driver(self.stream, rc).split("\n")[:-1]
@@ -1086,12 +1108,15 @@ class Loop:
                 self.note(agent_line)
             self.total, self.shown = add_cost(self.total, cost)
             if result == "handoff":
-                self.note("driver: needs-manager (%s), cost %s; pass %d runs as a drive once session"
-                          % (driver_reason or "no reason", cost, n))
+                only_answers = bool(ONLY_ANSWERS.fullmatch(driver_reason))
+                self.note("driver: needs-manager (%s), cost %s; pass %d runs as %s session" % (
+                    driver_reason or "no reason", cost, n,
+                    "an answers" if only_answers and not self.skipped else "a drive once"))
             else:
                 driven, peak, extras, refused = True, "-", "", ""
         if not driven:
-            rc = self.run_claude("/code-factory:manage %s drive once" % self.slug)
+            mode = "answers" if only_answers and not self.skipped else "drive once"
+            rc = self.run_claude("/code-factory:manage %s %s" % (self.slug, mode))
             lines = summarize(self.stream, rc).split("\n")
             result, cost, peak, line = read_words(lines[0], 4)
             extras, refused = lines[1], lines[2]

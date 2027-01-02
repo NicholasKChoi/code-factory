@@ -332,8 +332,9 @@ applies to every sandboxed command, and GitHub and Datadog are both routes data 
 
 ### How questions work
 
-- **Answering:** tap an option, reply in the thread, or type in the terminal. The next manager pass
-  applies the answer.
+- **Answering:** tap an option, reply in the thread, or type in the terminal. With `passDriver: script`, a script applies a tap
+  on a triage question, a "Done" on an owner check, or a "Done" on a plain task at no cost. The next manager pass
+  applies any other answer; write a reply only when no option fits.
 - **Context:** a question can show what you already decided on the same ticket or milestone, and
   links to the PR, preview, or code.
 - **Attachments:** files you attach to a reply are saved with the project and cited in the answer.
@@ -370,7 +371,7 @@ A drive runs passes until nothing can move without you.
   connectors, or other plugins.
 - **Pass driver:** with `passDriver: script`, a script runs each pass in place of a model session.
   It records merges, runs every ready task, merges each PR that `REPO.md` `autoMerge` allows, then
-  leaves triage, answered questions, and anything it cannot settle to a model session. A `merge hold`
+  leaves triage, answers no script can apply, and anything it cannot settle to a model session. A `merge hold`
   decision in `PROJECT.md` keeps a PR from merging (the line's form is under "For routine work", below).
   Agents still run as their own sessions, and a pass the script cannot handle falls back to a model
   session.

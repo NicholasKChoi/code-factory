@@ -18,13 +18,14 @@ polling. While it runs, change, commit, and push nothing in the state dir; the s
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/start-pass.py" <slug>
 ```
 
-Then tell the user, in a few plain lines: what moved (`headline:`), a link to each PR opened or merged, the cost
+Then tell the user, in a few plain lines: what moved (`headline:`), each answer applied (`answer:`), a link to each PR opened or merged, the cost
 (`cost:`, in dollars), and by exit code:
 
 - 0: done. With `changed: no`, nothing was ready.
 - 10: `reason:` names what waits. For a ticket that `failed its check again after a rewrite`, tell the user each `gap:` line
   in plain words, and that running this command again rewrites and checks it once more. The rest waits for a
-  manager: say it in plain words, and that `/code-factory:manage <slug> run` handles it. Do not start that yourself. For a `not merged #<n>:`
+  manager: say it in plain words, and that `/code-factory:manage <slug> run` handles it. When answered board
+  items are all it names, give `/code-factory:manage <slug> answers` instead, then this command again. Do not start either yourself. For a `not merged #<n>:`
   line in the output, give the reason in plain words, and say that the user can merge that PR on GitHub, or fix the
   cause, and run this command again, which tries it again.
 - 3: the `stopped:` line says why no pass ran.

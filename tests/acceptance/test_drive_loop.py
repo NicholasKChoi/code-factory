@@ -1431,6 +1431,54 @@ class PassDriverTest(unittest.TestCase):
         self.assertEqual(DriveLoopTest.final_total(lines), "0.55")
         self.assertEqual(code, 0, lines)
 
+    ANSWERS = "/code-factory:manage test answers"
+
+    @staticmethod
+    def answer(s, answer):
+        with open(os.path.join(s.project, "QUESTIONS.md"), "w") as f:
+            f.write("\n\nnext: Q2\n\n## Q1: q\nkind: handoff\nblocks: none\noptions: A) Done | B) Not now\n"
+                    "answered: 2026-11-18T00:00Z test\n\n### Answer\n%s\n" % answer)
+
+    def test_a_driver_that_left_only_answers_gets_an_answers_session(self):
+        # name, the driver's reason, the prompt of the session it hands to
+        for name, reason, prompt in [
+            ("one", "answered board item Q1", self.ANSWERS),
+            ("two", "answered board item Q1; answered board item Q12 names no task", self.ANSWERS),
+            ("an answer and triage", "answered board item Q1; backlog item to triage or debug", PASS),
+            ("a handoff and an answer", "handoff: 1 items; answered board item Q1", PASS),
+        ]:
+            with self.subTest(name):
+                s = self.scratch()
+                _, lines, _ = self.drive(s, [{"stdout": driver_out("needs-manager", reason=reason), "exit": 10}],
+                                         [UNCHANGED])
+                self.assertEqual(prompts(s), [prompt], lines)
+
+    def test_an_answers_session_that_changed_nothing_is_followed_by_a_whole_pass(self):
+        s = self.scratch()
+        self.answer(s, "please look at the logs")
+        handoff = {"stdout": driver_out("needs-manager", reason="answered board item Q1"), "exit": 10}
+        code, lines, _ = self.drive(s, [handoff, handoff], [UNCHANGED, UNCHANGED])
+        self.assertEqual(prompts(s), [self.ANSWERS, PASS])
+        self.assertEqual(code, 1, lines)
+
+    def test_answers_with_no_early_pick_get_an_answers_session(self):
+        for value, prompt in (("script", self.ANSWERS), ("session", PASS)):
+            with self.subTest(value):
+                s = self.scratch(value, row=False)
+                self.answer(s, "please look at the logs")
+                _, lines, _ = self.drive(s, [], [UNCHANGED, UNCHANGED])
+                self.assertEqual(prompts(s)[0], prompt, lines)
+
+    def test_an_answer_with_a_fixed_effect_is_applied_before_the_pick(self):
+        s = self.scratch()
+        self.answer(s, "A) Done")
+        s.git("add", "projects/test/QUESTIONS.md", cwd=s.factory)
+        code, lines, _ = self.drive(s, [DRIVER_OK])
+        self.assertEqual(lines_with(lines, "answer: "), ["answer: Q1 -> done, deleted"])
+        self.assertEqual(prompts(s), [], "no session ran")
+        self.assertEqual(changed_values(lines), ["no"], "the answer is not the pass's change")
+        self.assertEqual(code, 0, lines)
+
     def test_needs_manager_changed_is_judged_against_the_state_before_the_driver(self):
         handoff = {"stdout": driver_out("needs-manager", reason="r"), "exit": 10}
         # name, what the handing-off driver changes, changed= values
@@ -1620,7 +1668,8 @@ with open(os.environ["RESTART_CALLS"], "a") as f:
 DEBOUNCE = "0.05"
 
 # The scripts the loop calls by literal path, and those it resolves (either form serves).
-LITERAL = ["drive-loop.py", "code-repo.py", "next.py", "discovery.py", "usage-cap.py", "run-pass.py", "plugin.py"]
+LITERAL = ["drive-loop.py", "code-repo.py", "next.py", "discovery.py", "usage-cap.py", "run-pass.py", "answers.py",
+           "plugin.py"]
 GUARDS = ["agent-cap-guard", "agent-foreground-guard", "agent-phase"]
 RESOLVED = ["lock", *GUARDS]
 

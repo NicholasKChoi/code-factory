@@ -63,7 +63,8 @@ below gives for its mode, over every untagged item in the backlog, not only item
 mode the list does not place it in (`babysit`, a named `debug` or `retro`) does none. With `triage.auto`, tag each item it may tag; otherwise,
 with `questionBoard` true, file one triage question per item not already on the board, at most
 `$B free` of them (all when it prints `none`), bugs first, then by recommended Priority, then
-oldest first (research `frame` drafts them together, one launch for the batch). The rest stay
+oldest first (research `frame` drafts them together, one launch for the batch), each with
+`backlog=<its line>` and the option labels above word for word, so a script applies a tap (Question board, Filing). The rest stay
 untagged in BACKLOG.md and are counted as queued; a later pass files them as answers free slots.
 With neither, an interactive session asks
 them in chat and a drive pass leaves them. Intake never waits on an answer. Where it runs:
