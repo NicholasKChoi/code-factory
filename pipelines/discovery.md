@@ -7,12 +7,13 @@ it files goes through Backlog intake (manage.md) like any other item.
 | scanner | pipeline | looks at | files | default interval |
 |---------|----------|----------|-------|------------------|
 | `docs` | docs | merges since its last run, against CONTEXT.md Design docs and the docs that cover the changed paths | `(docs)` items | `24h` |
-| `standalone` | standalone, debug | base-branch CI, open GitHub issues, dependency alerts, new TODO/FIXME/HACK in merged diffs, lint or type warnings | untagged items with a recommendation | `24h` |
+| `standalone` | standalone, debug | base-branch CI, open GitHub issues by authors with write access, dependency alerts, new TODO/FIXME/HACK in merged diffs, lint or type warnings | untagged items with a recommendation | `24h` |
 | `milestone` | milestone | the product (every PROJECT.md purpose, MILESTONES.md, CONTEXT.md, the code repo's README) against its field: comparable products, standards, user expectations, trends | untagged items | `7d` |
 
 Each scanner runs at most once per its interval (`REPO.md` `discovery.<scanner>`; `""` turns it off),
 and `docs` only when the base branch moved since its last run. `standalone` is also due as soon as an
-open GitHub issue is numbered above its `issue` watermark, so the next drive-loop start picks up a new
+open GitHub issue by an author with write access is numbered above its `issue` watermark (an issue by
+anyone else never makes it due), so the next drive-loop start picks up a new
 issue. The scanner keeps the watermark below the first issue it did not report, so
 issues `maxItems` held back make it due again and the backlog of issues drains a few per run. Scanners share one schedule per repo,
 whichever project runs them, recorded in `$FACTORY_DIR/discovery.json`:
@@ -23,7 +24,7 @@ Each is its own call, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/discovery.py" <sub
 due $FACTORY_DIR                         # prints each due scanner; exit 0 when any is due, 1 when none
 base $FACTORY_DIR                        # prints the local origin/<baseBranch> SHA, no fetch; exit 1 when none resolves
 record $FACTORY_DIR <scanner> [--sha <rev>] [key=value ...]   # stamps the run time and <rev>'s full SHA (default: the current base), plus watermarks
-uncovered $FACTORY_DIR [<above>]           # open issues above <above> no backlog line, ticket, or board item names
+uncovered $FACTORY_DIR [<above>]           # open issues above <above> by authors with write access that no backlog line, ticket, or board item names; stderr counts the others
 ```
 
 ## Mode: `discover [<scanner>]`

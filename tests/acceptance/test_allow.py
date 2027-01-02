@@ -222,7 +222,7 @@ SCRIPT_RULE = re.compile(r"^Bash\((bash|python3) (\S+)/scripts/([\w.-]+)\.(sh|py
 
 
 class AllowBothFormsTest(ScratchCase):
-    ADDED = ("planfile.py",)  # scripts written after the archived allow.sh
+    ADDED = ("planfile.py", "trust.py")  # scripts written after the archived allow.sh
 
     def printed(self, path, *flags, impl=None):
         return self.s.run(path, "--print", *flags, self.s.code, impl=impl, check=True).stdout.splitlines()

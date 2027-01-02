@@ -52,8 +52,7 @@ import planfile  # noqa: E402
 import plugin  # noqa: E402
 import state  # noqa: E402
 import statesync  # noqa: E402
-
-WRITERS = ("OWNER", "MEMBER", "COLLABORATOR")
+import trust  # noqa: E402
 
 
 class Stopped(Exception):
@@ -113,10 +112,11 @@ def issue_text(factory, project, n):
     if found != ["file"]:
         raise Stopped("#%d is already covered by %s" % (n, " ".join(found[1:])))
     repo = link.read_repo_md(factory, ("host", "repo"))
-    issue = ghapi.get("%s/%s" % (repo.get("host"), repo.get("repo")), "issues/%d" % n)
+    slug = "%s/%s" % (repo.get("host"), repo.get("repo"))
+    issue = ghapi.get(slug, "issues/%d" % n)
     if "pull_request" in issue or issue.get("state") != "open":
         raise Stopped("#%d is not an open issue" % n)
-    if issue.get("author_association") not in WRITERS:
+    if not trust.Trust(slug).trusted(issue):
         raise Stopped("#%d was opened by someone without write access; read it and describe the work yourself" % n)
     return "GitHub issue #%d: %s" % (n, issue["title"])
 

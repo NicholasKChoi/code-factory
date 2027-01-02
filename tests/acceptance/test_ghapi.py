@@ -149,6 +149,23 @@ class ListFilesTest(unittest.TestCase):
                 self.files(answer)
 
 
+class PagesTest(ScratchCase):
+    def test_every_object_on_every_page_is_read(self):
+        bin_dir = os.path.join(self.s.root, "bin")
+        comments = [ghstub.rest_comment(i) for i in range(150)]
+        ghstub.stub_trust(bin_dir, comments={5: comments})
+        with mock.patch.dict(os.environ, {"PATH": bin_dir + os.pathsep + os.environ["PATH"]}):
+            self.assertEqual(ghapi.pages(REPO, "issues/5/comments"), comments)
+        self.assertEqual([c[-1] for c in ghstub.calls(bin_dir)],
+                         ["repos/owner/repo/issues/5/comments?per_page=100&page=%d" % n for n in (1, 2)])
+
+    def test_an_answer_that_is_not_a_list_of_objects_is_an_error(self):
+        for answer in ({"comments": []}, [{"id": 1}, "two"], "x"):
+            with self.subTest(answer), mock.patch.object(ghapi, "get", return_value=answer):
+                with self.assertRaisesRegex(ghapi.GhError, "has no object list"):
+                    ghapi.pages(REPO, "issues/5/comments")
+
+
 class ListChecksTest(unittest.TestCase):
     """The answers are GitHub's own shapes; `get` is replaced, so the paths and the paging are seen."""
     SHA = "a" * 40

@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 
+import ghstub
 import test_run_pass
 from fixture import PLUGIN_ROOT
 
@@ -137,9 +138,10 @@ class StartPassTest(test_run_pass.RunPassCase):
                                           "question: ENG-001 owner: A or B?\n"), self.out)
         self.start("--milestone", "M2", "--dry-run", code=2)
 
-    def gh_issue(self, **kw):
-        issue = {"number": 5, "title": "It breaks", "state": "open", "author_association": "OWNER", **kw}
-        self.s.stub_gh(stdout=json.dumps({k: v for k, v in issue.items() if v is not None}))
+    def gh_issue(self, login="owner", permission=None, **kw):
+        issue = {k: v for k, v in ghstub.rest_issue(5, login, title="It breaks", **kw).items() if v is not None}
+        ghstub.stub_trust(os.path.join(self.s.root, "bin"), views={5: issue},
+                          permissions={login: permission} if permission else None)
 
     def backlog(self):
         path = os.path.join(self.s.factory, "BACKLOG.md")
@@ -154,6 +156,11 @@ class StartPassTest(test_run_pass.RunPassCase):
         self.assertRegex(self.out, r"(?m)^item: - \(standalone bug\) GitHub issue #5: It breaks \(owner via session")
         self.assertEqual([c["agent"] for c in self.calls()], ["ticket"])
 
+    def test_an_issue_by_a_member_who_can_write_is_not_stopped(self):
+        self.gh_issue(login="m", association="MEMBER", permission="write")
+        self.reply("ticket", {"report": None})
+        self.start("--new", "bug", "--issue", "5", code=10)
+
     def test_a_waiting_item_is_not_added_twice(self):
         path = os.path.join(self.s.factory, "BACKLOG.md")
         self.write(path, "# Backlog\n- (docs) GitHub issue #5: It breaks\n")
@@ -165,7 +172,9 @@ class StartPassTest(test_run_pass.RunPassCase):
         self.assertEqual(self.backlog(), ["- (docs) GitHub issue #5: It breaks"])
 
     def test_issues_that_stop(self):
-        for why, kw in (("write access", {"author_association": "NONE"}), ("write access", {"author_association": None}),
+        for why, kw in (("write access", {"association": "NONE"}), ("write access", {"author_association": None}),
+                        ("write access", {"association": "MEMBER", "permission": "read"}),
+                        ("write access", {"association": "MEMBER"}),
                         ("not an open issue", {"state": "closed"}), ("not an open issue", {"pull_request": {}})):
             with self.subTest(kw):
                 self.gh_issue(**kw)
