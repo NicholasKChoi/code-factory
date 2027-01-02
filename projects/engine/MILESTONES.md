@@ -225,12 +225,12 @@ costs the owner fewer and shorter interruptions.
 
 | id | criterion | kind | covered by | status |
 |----|-----------|------|------------|--------|
-| M8.1 | Discovery, intake, and retro act only on GitHub issues and comments whose author has write access to the repo; the rest are counted, never read by an agent or filed | code | | open |
-| M8.2 | Each board answer is appended to a durable answer log (question id, kind, option picked or free-form, whether it matched the recommendation) that the retro reads and reports as an acceptance rate per kind | code | | open |
-| M8.3 | A REPO.md setting opts question kinds into auto-accept, off by default: an opted-in question posts "Going with <option>" with an Override button and applies the recommendation after its window; every digest has an Accept all recommended button | code | | open |
-| M8.4 | Open triage questions are capped by a REPO.md `triage.maxOpen`; items past the cap wait in one digest, and auto-triage applies per class and confidence | code | | open |
-| M8.5 | The bot posts drive-end notices as one digest per quiet window instead of one message per drive; a stop, cap, or interrupted drive still posts at once, and Waiting on you items are not repeated across the batched drives | code | | open |
-| M8.6 | Repos set up before M8 get the new REPO.md fields through a migration and `stateVersion` bump, with defaults that keep today's behavior except the trust rule and a triage cap of 5 | code | | open |
+| M8.1 | Discovery, intake, and retro act only on GitHub issues and comments whose author has write access to the repo; the rest are counted, never read by an agent or filed | code | ENG-330, ENG-334 | open |
+| M8.2 | Each board answer is appended to a durable answer log (question id, kind, option picked or free-form, whether it matched the recommendation) that the retro reads and reports as an acceptance rate per kind | code | ENG-331 | open |
+| M8.3 | A REPO.md setting opts question kinds into auto-accept, off by default: an opted-in question posts "Going with <option>" with an Override button and applies the recommendation after its window; every digest has an Accept all recommended button | code | ENG-335, ENG-336 | open |
+| M8.4 | Open triage questions are capped by a REPO.md `triage.maxOpen`; items past the cap wait in one digest, and auto-triage applies per class and confidence | code | ENG-335 | open |
+| M8.5 | The bot posts drive-end notices as one digest per quiet window instead of one message per drive; a stop, cap, or interrupted drive still posts at once, and Waiting on you items are not repeated across the batched drives | code | ENG-333 | open |
+| M8.6 | Repos set up before M8 get the new REPO.md fields through a migration and `stateVersion` bump, with defaults that keep today's behavior except the trust rule and a triage cap of 5 | code | ENG-332, ENG-335 | open |
 
 ### Delivery sequence
 
