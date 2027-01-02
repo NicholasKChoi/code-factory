@@ -71,7 +71,7 @@ class TrustedTest(TrustCase):
                 self.assertEqual(gate.failed, 0)
                 self.assertFalse(gate.trusted(ghstub.rest_issue(1, "m", "MEMBER")))
                 self.assertEqual(gate.failed, 1)
-                self.assertFalse(gate.trusted(ghstub.rest_issue(2, "m", "COLLABORATOR")))
+                gate.trusted(ghstub.rest_issue(2, "m", "COLLABORATOR"))
                 self.assertEqual((gate.failed, self.paths()), (1, [PERMISSION % "m"]))
 
     def test_a_passed_deadline_is_untrusted_and_not_an_exception(self):

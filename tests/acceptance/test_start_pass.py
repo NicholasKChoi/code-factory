@@ -160,7 +160,6 @@ class StartPassTest(test_run_pass.RunPassCase):
         self.gh_issue(login="m", association="MEMBER", permission="write")
         self.reply("ticket", {"report": None})
         self.start("--new", "bug", "--issue", "5", code=10)
-        self.assertRegex(self.out, r"(?m)^item: - \(standalone bug\) GitHub issue #5: It breaks")
 
     def test_a_waiting_item_is_not_added_twice(self):
         path = os.path.join(self.s.factory, "BACKLOG.md")

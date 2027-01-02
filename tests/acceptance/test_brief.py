@@ -107,10 +107,10 @@ class ShowTest(BriefCase):
                     (7, "By nobody", "NONE", {}), (8, "By the owner", "OWNER", {}),
                     permissions={"member": "write", "collaborator": "read"})
         out = self.brief("show", "M2", "0 criteria")
-        for text in ("- #5 By a writer", "- #8 By the owner", "2 opened by people without write access"):
-            self.assertIn(text, out)
         for text in ("By a reader", "By nobody"):
             self.assertNotIn(text, out)
+        for text in ("- #5 By a writer", "- #8 By the owner", "2 opened by people without write access"):
+            self.assertIn(text, out)
 
     def test_an_unreadable_issue_list_is_said_not_hidden(self):
         self.s.stub_gh(code=1)
