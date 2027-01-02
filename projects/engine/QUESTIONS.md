@@ -68,7 +68,7 @@ An example, one of three items split from a backlog triage:
     - The timeline's last row hides behind the footer at 1280x800. Medium.
     - A deleted build's link shows a blank page instead of "not found". Low.
 
-next: Q250
+next: Q252
 
 ## Q248: Restart the question bot after the drive-loop port merge
 kind: handoff
@@ -89,5 +89,33 @@ recommendation: A: harmless cleanup
 thread: 1585545514227736626
 
 checkout.py clean found 5 stale worktree admin dirs in .git/worktrees. In a normal shell run: git -C /home/choin/git/code-factory worktree prune. Nothing waits on it.
+
+### Answer
+
+## Q250: Triage: GitHub issue #410, run the manager in a cloud session
+kind: decision
+blocks: none
+options: A) standalone bug | B) standalone chore | C) debug | D) milestone | E) docs | F) drop
+recommendation: D: adds visible behavior and needs design
+research: ../../discovery/standalone-2027-01-01-1.md
+thread: 1588769677272817785
+
+Discovery (standalone scan, 2027-01-01) found GitHub issue #410, filed untagged.
+- Run the manager in a Claude Code cloud session; it adds visible behavior and needs a design.
+
+### Answer
+
+## Q251: Triage: unattended cloud-triggered passes
+kind: decision
+blocks: none
+options: A) standalone bug | B) standalone chore | C) debug | D) milestone | E) docs | F) drop
+recommendation: D: new scope, overlaps #410; or F to fold into it
+research: ../../discovery/milestone-2027-01-01-1.md
+thread: 1588769680825262090
+
+Discovery (milestone scan, 2027-01-01, standard confidence) proposes unattended cloud runs.
+- A merged factory PR or an hourly schedule starts the next /code-factory:pass in a cloud session.
+- Open: spend with nobody present, where an unattended exit 10 or question goes, 2AM quiet hours; scheduled tasks are a research preview.
+- Overlaps issue #410; answer D for both to make one milestone.
 
 ### Answer
