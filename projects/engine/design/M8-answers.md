@@ -1,6 +1,6 @@
 # M8: owner answers for ticket checks
 
-## ENG-333
+## ENG-333 (applied)
 
 Acceptance 1 (urgent post over a pending entry, then a stop and a restart): state the observable as a
 rule. Across both runs the log's notice posts exactly once in total, and never both in the urgent path

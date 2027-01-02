@@ -122,7 +122,11 @@ flowchart TD
 
 ## Acceptance criteria
 
-- [ ] (respec 1) An End that is `interrupted`, or `ended` with class `stop` or `cap`, posts one message in its own sweep, and an entry held earlier for the same log is gone from the pending file afterwards. A test stops the bot at the pending file's write for that drop and restarts it: the urgent notice is posted exactly once across both runs and no later digest posts the log; the test fails if the post comes before the drop is saved.
+- [ ] (respec 2) An End that is `interrupted`, or `ended` with class `stop` or `cap`, posts one message in its own sweep, and an entry held earlier for the same log is gone from the pending file afterwards. Across a stop and a restart the log's notice is never posted both by the urgent path and again by a digest. Two tests, each stopping the bot with the driver's file-write exit and restarting it over the same state dir:
+  - Stopped at the write that drops the pending entry, before the write takes effect: after the restart the entry is still pending, the urgent path does not post the log (its file is not newer than the restart's start), and the restart's digest flush posts it exactly once.
+  - Stopped after the urgent post and before the notice record write: the pending file holds no entry for the log and no digest posts it.
+
+  The first test fails if the post comes before the drop is saved. (A restart re-posting the urgent notice itself after the second stop is the accepted window in Scope.)
 - [ ] (respec 1) When the urgent post fails, the held entry is still gone from the pending file, the record entry is unchanged, the next sweep posts the urgent notice once, and no digest flush ever posts that log.
 - [ ] (respec 1) Any other End with news posts nothing in its sweep, and the pending file holds its entry. A test stops the bot at the notice record's write in that sweep and restarts it: the entry is still pending and the log posts exactly once after the restart, not never and not twice.
 - [ ] A later End for an already-pending log replaces its entry (one entry per log path); `last` moves to the current time and `first` stays until the digest empties. A test fails if a second entry is appended.
@@ -149,4 +153,10 @@ none
 
 - Underspecified: the order of the urgent post and the pending drop; the board of an entry whose project is not served (the layout has no board path); and what a sweep given no digest does, which left the rule for existing tests a guess.
 - Changed: the urgent path is fixed as drop-and-save, post, record, with stop-and-restart tests for it and for the held path (the driver exits at a chosen file write, as `die_on_record_replace` does); an unserved entry reads `<project>/QUESTIONS.md` with a stated fallback; `digest=None` keeps the base behavior and skips the flush, so pre-existing tests keep their assertions; the accepted duplicate windows and the module docstring are now in Scope.
+- No branch exists yet; no work to keep.
+
+## Re-spec 2 - 2027-01-02
+
+- Underspecified: the first criterion said "posted exactly once across both runs" without saying what each stop point leaves behind.
+- Changed: the criterion is now a rule per stop point (at the drop write the entry stays pending and the restart's digest posts it once; after the urgent post and before the record write no entry is pending and no digest posts it), with the never-both-urgent-and-digest rule; Scope is unchanged.
 - No branch exists yet; no work to keep.
