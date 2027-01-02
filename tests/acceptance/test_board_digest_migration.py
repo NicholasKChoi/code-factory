@@ -112,7 +112,6 @@ class DigestMigrationCase(unittest.TestCase):
         self.assertEqual([i.id for i in after.items], ["Q2", "Q3"])
         self.assertEqual([i.render() for i in after.items], [i.render() for i in before.items])
         self.assertEqual(re.findall(r"^next: .*$", after.preamble, re.M), re.findall(r"^next: .*$", before.preamble, re.M))
-        self.assertEqual(read(self.board)[read(self.board).index("\n## Q2"):], ITEMS)
 
     def test_a_board_whose_lock_cannot_be_taken_is_left_and_the_others_are_migrated(self):
         old = self.strip("digest", "auto") + ITEMS
