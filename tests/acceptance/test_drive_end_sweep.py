@@ -808,6 +808,15 @@ class DigestPathTest(SweepCase):
                                  [(late, "late")])
 
 
+class DigestRepostTest(SweepCase):
+    def test_a_posted_digest_is_not_posted_again_on_later_sweeps(self):
+        b = self.board("once", "Once", [OPEN5], mark=5)
+        self.log(b, [PASS, drained("beta"), *ENDED], mark=5)
+        result, _ = self.run_digest([b], [T0, T0 + QUIET, T0 + 2 * HOLD], sweeps=5)
+        self.assertEqual([c for c, _ in result["posts"]], [2])
+        self.assertEqual(self.pending_file()["logs"], {})
+
+
 class DigestTextTest(SweepCase):
     def test_a_digest_of_one_entry_posts_the_text_of_its_notice_without_a_digest(self):
         items = [OPEN5, (6, "Answered new", {"kind": "decision", "thread": "306"}, "yes"),
