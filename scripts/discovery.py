@@ -12,13 +12,19 @@ Usage: discovery.py due <state dir>      prints each due scanner; exit 0 when an
                                          fetch); exit 1, nothing printed, when none resolves
        discovery.py uncovered <state dir> [<above>]
                                          prints each open GitHub issue number (above <above>,
-                                         default 0), ascending, one per line, that no BACKLOG.md
-                                         line, projects/*/tickets/*.md, or projects/*/QUESTIONS.md
-                                         names as `#<n>`; exit 1 when gh fails
-Issues are read over REST (ghapi.py) from the repo REPO.md `host` and `repo` name.
+                                         default 0) by an author with write access, ascending,
+                                         one per line, that no BACKLOG.md line,
+                                         projects/*/tickets/*.md, or projects/*/QUESTIONS.md
+                                         names as `#<n>`; when any open issue's author lacks
+                                         write access, one stderr line `discovery.py uncovered:
+                                         <k> issues by authors without write access left out`;
+                                         exit 1 when gh fails
+Issues are read over REST from the repo REPO.md `host` and `repo` name, and only those whose author
+has write access (trust.py) count.
 A scanner is due when its interval (e.g. 24h, 7d; "" or a missing block: off) has passed since its
 last run. `docs` is due only when the base branch moved since its last run too. `standalone` is
-also due before its interval when an open issue is numbered above its `issue` watermark.
+also due before its interval when an open issue by an author with write access is numbered above
+its `issue` watermark.
 Exit 2: <state dir>/REPO.md cannot be read (its message is on stderr), or the `code-repo` script is
 missing. A failing `code-repo` ends the script with its own exit code.
 """
@@ -32,6 +38,7 @@ import time
 
 import ghapi
 import plugin
+import trust
 
 NAME = "discovery.py"
 USAGE = "usage: %s due|record|base|uncovered <state dir> ..." % NAME
@@ -58,7 +65,8 @@ def seconds(v):
 
 
 def open_issues(d, seconds):
-    """The open issue numbers of REPO.md's repo; GhError when they are not read within `seconds`."""
+    """(the open issue numbers of REPO.md's repo by authors with write access, how many others are open);
+    GhError when they are not read within `seconds`."""
     found = {}
     with open(os.path.join(d, "REPO.md"), errors="replace") as f:
         for line in f:
@@ -68,16 +76,19 @@ def open_issues(d, seconds):
     if len(found) != 2:
         raise ghapi.GhError("REPO.md has no host or repo")
     try:
-        return ghapi.list_open_issues("%s/%s" % (found["host"], found["repo"]), time.monotonic() + seconds)
+        kept, left_out = trust.open_trusted_issues("%s/%s" % (found["host"], found["repo"]),
+                                                   time.monotonic() + seconds)
     except ValueError as e:
         raise ghapi.GhError(str(e))
+    return [i["number"] for i in kept], left_out
 
 
 def new_issue(last, d):
-    """True when an open issue is numbered above the `issue` watermark; False when gh fails."""
+    """True when an open issue by an author with write access is numbered above the `issue` watermark;
+    False when gh fails."""
     try:
         mark = int(last.get("marks", {}).get("issue", 0))
-        return max(open_issues(d, 30), default=0) > mark
+        return max(open_issues(d, 30)[0], default=0) > mark
     except (OSError, ValueError, ghapi.GhError):
         return False
 
@@ -144,10 +155,12 @@ def uncovered(d, args):
     except ValueError:
         sys.exit("usage: %s uncovered <state dir> [<above>]" % NAME)
     try:
-        numbers = sorted(set(open_issues(d, 60)))
+        numbers, left_out = open_issues(d, 60)
     except (OSError, ghapi.GhError) as e:
         sys.stderr.write("%s uncovered: gh failed: %s\n" % (NAME, e))
         sys.exit(1)
+    if left_out:
+        sys.stderr.write("%s uncovered: %d issues by authors without write access left out\n" % (NAME, left_out))
     files = [os.path.join(d, "BACKLOG.md")]
     files += glob.glob(os.path.join(d, "projects", "*", "tickets", "*.md"))
     files += glob.glob(os.path.join(d, "projects", "*", "QUESTIONS.md"))
@@ -157,7 +170,7 @@ def uncovered(d, args):
             named.update(int(n) for n in re.findall(r"(?<![\w#])#(\d+)(?!\d)", open(f).read()))
         except (FileNotFoundError, IsADirectoryError):
             pass
-    for n in numbers:
+    for n in sorted(set(numbers)):
         if n > above and n not in named:
             print(n)
 

@@ -102,10 +102,82 @@ def pr_arms(path, hook):
             f"  *) [ ! -f {hook} ] || bash {hook} >&2; cat {path} ;;\n")
 
 
+def author(login="owner", association="OWNER", kind="User"):
+    """The author fields GitHub puts on an issue, comment, or review."""
+    return {"user": {"login": login, "type": kind}, "author_association": association}
+
+
+def rest_issue(number, login="owner", association="OWNER", kind="User", **more):
+    """GitHub's REST object for one issue, opened by the repo owner unless an author is named."""
+    return {"number": number, "title": "issue %s" % number, "state": "open", "body": "body %s" % number,
+            "labels": [], **author(login, association, kind), **more}
+
+
+def rest_comment(ident, login="owner", association="OWNER", kind="User", body="c"):
+    """GitHub's REST object for one issue comment."""
+    return {"id": ident, "body": body, **author(login, association, kind)}
+
+
+TRUST_STUB = '''#!/usr/bin/env python3
+import json, os, re, sys, urllib.parse
+here = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(here, "gh-calls"), "a") as f:
+    f.write(json.dumps(sys.argv[1:]) + "\\n")
+with open(os.path.join(here, "gh-answers")) as f:
+    answers = json.load(f)
+path, _, query = sys.argv[-1].partition("?")
+query = dict(urllib.parse.parse_qsl(query))
+
+
+def reply(code, out):
+    (sys.stderr if code else sys.stdout).write(out if isinstance(out, str) else json.dumps(out))
+    sys.exit(code)
+
+
+def page(code, rows):
+    size, n = int(query["per_page"]), int(query["page"])
+    reply(code, rows[size * (n - 1):size * n] if isinstance(rows, list) else rows)
+
+
+m = re.search(r"/collaborators/([^/]+)/permission$", path)
+if m:
+    reply(*answers["permissions"].get(urllib.parse.unquote(m.group(1)), [1, "HTTP 404: Not Found"]))
+m = re.search(r"/issues/(\\d+)/comments$", path)
+if m:
+    page(0, answers["comments"].get(m.group(1), []))
+m = re.search(r"/issues/(\\d+)$", path)
+if m:
+    reply(*answers["views"].get(m.group(1), [1, "HTTP 404: Not Found"]))
+if path.endswith("/issues") and query.get("state") == "open":
+    page(*answers["list"])
+reply(1, "no answer for " + sys.argv[-1])
+'''
+
+
+def stub_trust(bin_dir, issues=(), views=None, permissions=None, comments=None, code=0):
+    """Installs a gh in bin_dir that answers over REST: the open issue list `issues` (exit `code`), one issue
+    by number from `views` ({n: issue, or [exit code, output]}), `collaborators/<login>/permission` from
+    `permissions` ({login: permission, or [exit code, output]}; a login not named fails with HTTP 404), and
+    an issue's comments from `comments` ({n: [comment]}). Every call is logged for calls()."""
+    def pair(v, wrap):
+        return v if isinstance(v, list) else [0, wrap(v)]
+    answers = {"list": [code, list(issues)],
+               "views": {str(n): pair(v, lambda x: x) for n, v in (views or {}).items()},
+               "permissions": {k: pair(v, lambda x: {"permission": x}) for k, v in (permissions or {}).items()},
+               "comments": {str(n): v for n, v in (comments or {}).items()}}
+    with open(os.path.join(bin_dir, "gh-answers"), "w") as f:
+        json.dump(answers, f)
+    path = os.path.join(bin_dir, "gh")
+    with open(path, "w") as f:
+        f.write(TRUST_STUB)
+    os.chmod(path, 0o755)
+
+
 def stub_issues(scratch, *numbers, prs=(), code=0):
-    """Makes the scratch's gh list these open issues, and `prs` as GitHub lists open pull requests among them,
-    over REST and to `gh issue list` alike. A number that is not an int makes both answers unusable."""
-    rows = [{"number": n} for n in numbers] + [{"number": n, "pull_request": {}} for n in prs]
+    """Makes the scratch's gh list these open issues, each opened by the repo owner, and `prs` as GitHub lists
+    open pull requests among them, over REST and to `gh issue list` alike. A number that is not an int makes
+    both answers unusable."""
+    rows = [rest_issue(n) for n in numbers] + [{"number": n, "pull_request": {}} for n in prs]
     listed = json.dumps(rows) if all(isinstance(n, int) for n in numbers) else str(numbers[0])
     path = os.path.join(scratch.root, "bin", "gh")
     with open(path, "w") as f:

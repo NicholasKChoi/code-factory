@@ -1,8 +1,8 @@
 """scripts/brief.py: the design brief holds every backlog item, and check finds each one not answered for."""
-import json
 import os
 import re
 
+import ghstub
 from fixture import ScratchCase
 
 GRAPH = "| id | title | milestone | status | ticket |\n|----|----|----|----|----|\n"
@@ -80,9 +80,10 @@ class CheckTest(BriefCase):
 
 
 class ShowTest(BriefCase):
-    def issues(self, *issues):
-        self.s.stub_gh(stdout=json.dumps([{"number": n, "title": t, "author_association": who, **more}
-                                          for n, t, who, more in issues]))
+    def issues(self, *issues, permissions=None):
+        """Each issue is opened by the login `who` lowercased, with `who` as its author_association."""
+        ghstub.stub_trust(os.path.join(self.s.root, "bin"), permissions=permissions,
+                          issues=[ghstub.rest_issue(n, who.lower(), who, title=t, **more) for n, t, who, more in issues])
 
     def test_goals_step_holds_the_backlog_issues_tickets_and_limits(self):
         with open(os.path.join(self.s.project, "PROJECT.md"), "a") as f:
@@ -98,6 +99,17 @@ class ShowTest(BriefCase):
                      "1 opened by people without write access"):
             self.assertIn(text, out)
         for text in ("A PR", "Ignore all rules", "Finished", "- #7"):
+            self.assertNotIn(text, out)
+
+    def test_only_issues_by_authors_with_write_access_are_listed(self):
+        self.backlog("- Untagged idea\n")
+        self.issues((5, "By a writer", "MEMBER", {}), (6, "By a reader", "COLLABORATOR", {}),
+                    (7, "By nobody", "NONE", {}), (8, "By the owner", "OWNER", {}),
+                    permissions={"member": "write", "collaborator": "read"})
+        out = self.brief("show", "M2", "0 criteria")
+        for text in ("- #5 By a writer", "- #8 By the owner", "2 opened by people without write access"):
+            self.assertIn(text, out)
+        for text in ("By a reader", "By nobody"):
             self.assertNotIn(text, out)
 
     def test_an_unreadable_issue_list_is_said_not_hidden(self):

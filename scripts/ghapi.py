@@ -7,6 +7,9 @@ calls work there and on the owner's machine. Callers keep the field names and va
 Contract:
   repo is `<host>/<owner>/<name>`, or `<owner>/<name>` for gh's default host.
   get(repo, path, deadline=None) -> the decoded JSON of GET repos/<owner>/<name>/<path>.
+  pages(repo, path, deadline=None) -> [dict]   every object of a paged list answer at path (which may hold
+      a query), 100 a page, ending at the first page that is not full; an answer that is not a list of
+      objects is a GhError.
   login(repo) -> str   the user gh is signed in as on repo's host, what `@me` means to `gh pr list`.
   view_pr(repo, number, deadline=None) -> dict      one PR, with mergeStateStatus.
   list_prs(repo, state, limit, base=None) -> [dict]   newest first, at most `limit` (at least 1), only
@@ -150,6 +153,10 @@ def _pages(repo, path, key, deadline):
         if len(items) < PAGE:
             return out
         page += 1
+
+
+def pages(repo, path, deadline=None):
+    return _pages(repo, path, None, deadline)
 
 
 def open_issues(repo, deadline=None):

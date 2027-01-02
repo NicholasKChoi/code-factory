@@ -578,6 +578,17 @@ class TicketsTest(RunPassCase):
         self.assertIn("Type: Bug. Milestone: none.", prompt)
         self.assertTrue(self.state_clean())
 
+    def test_the_ticket_agent_reads_an_issue_only_through_the_trust_gate(self):
+        self.backlog(self.BUG)
+        self.writes("ENG-001")
+        self.run_driver("--tickets")
+        lines = self.calls("ticket")[0]["prompt"].splitlines()
+        gate = f"`python3 {PLUGIN_ROOT}/scripts/trust.py issue {self.s.factory} <n>`"
+        named = [line for line in lines if gate in line]
+        self.assertEqual(len(named), 1, lines)
+        self.assertIn("exits 3", named[0])
+        self.assertFalse([line for line in lines if "gh api" in line or "gh issue" in line])
+
     def test_without_the_flag_the_same_pass_builds_it(self):
         self.backlog(self.BUG)
         self.writes("ENG-001")

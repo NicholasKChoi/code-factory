@@ -156,6 +156,35 @@ class DiscoveryTest(ScratchCase):
                 ghstub.stub_issues(self.s, *stub.pop("numbers"), **stub)
                 self.assertEqual(self.due(), (1, []))
 
+    def stub_authors(self, **numbers):
+        """Lists open issue n as opened by `numbers[n]`: the owner, a member who can `write` or `read`, or
+        `NONE`."""
+        rows = [ghstub.rest_issue(int(n[1:]), who, "NONE" if who == "NONE" else "MEMBER" if who in ("write", "read")
+                                  else "OWNER") for n, who in numbers.items()]
+        ghstub.stub_trust(os.path.join(self.s.root, "bin"), issues=rows, permissions={"write": "write", "read": "read"})
+
+    def test_standalone_is_due_early_only_for_a_trusted_newer_issue(self):
+        self.only("standalone")
+        self.assertEqual(self.record("standalone", "issue=5").returncode, 0)
+        for name, numbers, early in (("no write access", {"n7": "NONE", "n3": "owner"}, False),
+                                     ("a member who can read", {"n8": "read"}, False),
+                                     ("a member who can write", {"n8": "write", "n9": "NONE"}, True),
+                                     ("the owner", {"n6": "owner"}, True)):
+            with self.subTest(name):
+                self.stub_authors(**numbers)
+                self.assertEqual(self.due(), (0, ["standalone"]) if early else (1, []))
+
+    def test_uncovered_lists_only_trusted_issues_and_counts_the_others_on_stderr(self):
+        line = "discovery.py uncovered: 3 issues by authors without write access left out"
+        self.stub_authors(n12="owner", n13="NONE", n14="read", n15="write", n2="NONE")
+        self.write_state_file("BACKLOG.md", "- see #13\n")
+        done = self.uncovered("3")
+        self.assertEqual((done.returncode, done.stdout.split()), (0, ["12", "15"]))
+        self.assertEqual(done.stderr.splitlines(), [line])
+        self.stub_authors(n12="owner", n15="write")
+        done = self.uncovered("3")
+        self.assertEqual((done.returncode, done.stdout.split(), done.stderr), (0, ["12", "15"], ""))
+
     def uncovered(self, *args):
         return self.s.run("scripts/discovery.py", "uncovered", self.s.factory, *args)
 
@@ -289,13 +318,13 @@ class DiscoveryTest(ScratchCase):
         return os.path.join(scripts, "discovery.py")
 
     def test_it_runs_without_the_exec_bit_from_a_plugin_dir_holding_code_repo_through_the_resolver(self):
-        script = self.plugin_dir("discovery.py", "ghapi.py", "plugin.py", "code-repo.py")
+        script = self.plugin_dir("discovery.py", "ghapi.py", "plugin.py", "code-repo.py", "trust.py", "link.py")
         self.assertFalse(os.access(script, os.X_OK))
         done = self.s.run(script, "due", self.s.factory)
         self.assertEqual((done.returncode, done.stdout.split()), (0, list(SCANNERS)))
 
     def test_it_exits_2_naming_code_repo_when_the_plugin_dir_lacks_it(self):
-        script = self.plugin_dir("discovery.py", "ghapi.py", "plugin.py")
+        script = self.plugin_dir("discovery.py", "ghapi.py", "plugin.py", "trust.py", "link.py")
         done = self.s.run(script, "due", self.s.factory)
         self.assertEqual((done.returncode, done.stdout), (2, ""))
         self.assertIn("code-repo", done.stderr)
