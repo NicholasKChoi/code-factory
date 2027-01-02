@@ -371,7 +371,7 @@ A drive runs passes until nothing can move without you.
   are held and join one message, for every project the bot serves, with a single `Waiting on you:`
   list:
 
-  | Window | Default | What it does |
+  | Window | Length | What it does |
   | --- | --- | --- |
   | quiet | 15 minutes | the message goes out once no notice has joined it for this long |
   | hold | 60 minutes | the message goes out this long after its first notice, even while more keep coming |
