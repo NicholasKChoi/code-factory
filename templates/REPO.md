@@ -6,7 +6,7 @@ host: github.com                  # gh host: github.com or a GitHub Enterprise S
 repo: owner/name                  # gh repo slug
 baseBranch: main
 stateBranch: code-factory-state   # orphan branch holding factory state (this file's branch)
-stateVersion: 23                  # last migration applied; set by init, /code-factory:upgrade, and auto-upgrade
+stateVersion: 24                  # last migration applied; set by init, /code-factory:upgrade, and auto-upgrade
 pushState: true                   # push the state branch after each commit so teammates share it
 globalLock: false                 # true: a manager also takes a lock on the code repo's origin (branch
                                   #   code-factory-lock), so managers on two machines never run one

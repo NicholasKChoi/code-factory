@@ -132,7 +132,8 @@ required `/code-factory:upgrade` (naming what stopped the auto-upgrade, Load sta
 failed first `state-version.py` call (the denied call, Plugin script calls, or the script's message).
 
 The item names the exact command and where to run it (a terminal in the code repo, or a shell
-outside Claude Code), what waits on it, and what proceeds without it; options `A) Done | B) Not now`.
+outside Claude Code), what waits on it, and what proceeds without it; options `A) Done | B) Not now`. Give an
+item with `blocks=none` only when `Done` leaves nothing for a manager to do: a script then deletes it.
 It carries `links=` (the Links rule): the PR it names (`link.py pr`) and the ticket or report it asks
 about (`link.py state`), when they exist; a pure command handoff has none. For terminal phase
 **design**, the command is `/code-factory:manage <slug> milestone <id>`, run in an interactive session
@@ -211,7 +212,8 @@ ending the loop; with `driveOnAnswer: true` too, the question bot starts it when
 
 **Pass driver** (`REPO.md` `passDriver: script`): a pass whose `next.py` pick is `run` runs
 `${CLAUDE_PLUGIN_ROOT}/scripts/run-pass.py` with no manager session (its header is the contract). A driver exit 10 (needs-manager)
-starts a `drive once` session in the same pass, which routes the handoff at load (Driver handoff).
+starts a `drive once` session in the same pass, which routes the handoff at load (Driver handoff), or an
+`answers` session when answered board items are all it left.
 
 Keep every stage a pipeline marks `interactive` (a new project, retro), and, without the
 board, starting a milestone in an interactive session; they need judgment the routing table does

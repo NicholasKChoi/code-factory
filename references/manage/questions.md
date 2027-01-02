@@ -85,7 +85,9 @@ printf '%s\n' "<why it is asked>" "- <finding, with numbers>" |
   questions at once size them to the free slots, `$B free` (a number, or `none`): backlog intake,
   discovery, and each milestone stage (their sections say how). Pass `priority=high` on an item that
   blocks a task already in the gates, `low` on one nothing waits on.
-- **Filing**: file each owner question with `$B add` after its research. File the research agent's
+- **Filing**: file each owner question with `$B add` after its research. On a triage question for one backlog
+  item add `backlog=<its line in BACKLOG.md>`, and on an owner check of one exit criterion
+  `criterion=<id>` with the option `A) Done: <what was checked>`: a tap then needs no session (`scripts/answers.py`). File the research agent's
   drafted items as written. A `repro` item's body is the debugger's numbered steps (the debug pipeline). Each item stands alone on
   a phone (the template's rules). Add the report's link: call
   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/link.py" state "$FACTORY_DIR" $PROJECT_DIR/reports/<file>.md`

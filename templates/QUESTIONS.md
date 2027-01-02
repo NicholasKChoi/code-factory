@@ -67,6 +67,8 @@ Each item has this shape:
     followup: Q<m>                    (optional; the item this one continues: the bot posts this item
                                       in Q<m>'s thread and keeps the thread open until this item closes)
     retro: <milestone id>             (manager only, on the milestone-close retro handoff; not glossed)
+    backlog: <digest>                 (triage of one backlog item; `add` takes its BACKLOG.md line)
+    criterion: <M1.2>                 (an owner check; the option `Done` closes that exit criterion)
     thread: <Discord thread id; bot only>
     answered: <UTC time> <source>
 

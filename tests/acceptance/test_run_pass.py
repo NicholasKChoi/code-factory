@@ -505,6 +505,17 @@ class WaitingTest(RunPassCase):
                 self.answered(blocks)
                 self.assert_plans("answered board item Q1")
 
+    def test_an_answer_with_a_fixed_effect_needs_no_manager(self):
+        self.write(os.path.join(self.s.factory, "BACKLOG.md"), "")
+        self.write(os.path.join(self.s.project, "QUESTIONS.md"),
+                   "\n\nnext: Q2\n\n## Q1: q\nkind: handoff\nblocks: none\noptions: A) Done | B) Not now\n"
+                   "answered: 2026-11-18T00:00Z test\n\n### Answer\nA) Done\n")
+        p = self.run_driver()
+        self.assertEqual((p.returncode, self.field("reason")), (10, "handoff: 1 items"), "only the fixture's row")
+        self.assertEqual((self.field("answer"), self.field("changed")), ("Q1 -> done, deleted", "yes"))
+        self.assertNotIn("## Q1", self.read(os.path.join(self.s.project, "QUESTIONS.md")))
+        self.assertTrue(self.state_clean())
+
     def test_nothing_else_to_do_writes_nothing(self):
         self.answered("ENG-7")
         self.commit_state()

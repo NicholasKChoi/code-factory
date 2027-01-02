@@ -15,8 +15,9 @@ Usage: run-pass.py <PROJECT_DIR> [--max-parallel N] [--permission-mode auto] [--
 
 Stdout, in order: one `agent: <agent> <id> session=<sid> cost=<usd> model=<m>` line per agent session
 (finish order; `session=None cost=-` when the session printed no parsable JSON), one `gap: <id> <text>` line
-per gap of a ticket that failed its check again after the rewrite (stage 1), then `result:
-ok|needs-manager|error`, `changed: yes|no` (a row status or a ticket file changed), `cost: <usd>` (sum
+per gap of a ticket that failed its check again after the rewrite (stage 1), one `answer: <Q> -> <what it did>`
+line per board answer applied (Answers), then `result:
+ok|needs-manager|error`, `changed: yes|no` (a row status or a ticket file changed, or an answer was applied), `cost: <usd>` (sum
 of the sessions' total_cost_usd), `headline: <text>`, and for needs-manager and error `reason: <text>`;
 a usage-limit stop adds `limit: <epoch|unknown>`. Every run-log line is also written to stderr.
 Exits: 0 ok; 10 needs-manager; 2 usage (stderr only); 1 error.
@@ -43,6 +44,10 @@ forms); any other form: exit 10 `reason: config models`. A missing or malformed 
 driver needs: exit 10 `reason: config <field>` (host and repo are needed only for a gh call;
 branchPrefix only to name a branch, and a missing one is an `error` handoff item for that row). PRs
 of <host>/<repo> are read over REST (ghapi.py).
+
+Answers, right after the lock (not with --dry-run): answers.py (its header is the contract) applies each answered
+board item whose effect is fixed, such as a triage tag or a finished owner check, and commits that itself. A failure
+is an `issue:` line; what it left is Waiting, below.
 
 Prescan (after `checkout.py clean`, before any change; the first that holds is exit 10, `reason:
 <condition>`, nothing written): reports/driver-handoff.md holds a line that is malformed or of a kind
@@ -222,6 +227,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN_ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import answers  # noqa: E402
 import backlog  # noqa: E402
 import brief  # noqa: E402
 
@@ -343,6 +349,7 @@ class Pass:
         self.merged = []            # (pr, row id) this pass records as integrated
         self.record_base = False    # this pass records the moved base
         self.agent_lines = []
+        self.answer_lines = []
         self.cost = 0.0
         self.moves = {}
         self.move_order = []
@@ -531,6 +538,14 @@ class Pass:
         if not self.cfg.get("host") or not self.cfg.get("repo"):
             raise NeedsManager("config host/repo")
         return f"{self.cfg['host']}/{self.cfg['repo']}"
+
+    def apply_answers(self):
+        self.step = "answers"
+        for line in answers.run(self.project)[0]:
+            self.log(line)
+            if line.startswith("answer: "):
+                self.answer_lines.append(line)
+                self.changed = True
 
     # -- prescan --
 
@@ -1942,6 +1957,7 @@ class Pass:
             self.step = "lock"
             self.take_lock()
             if not self.dry_run:
+                self.apply_answers()
                 self.step = "checkout clean"
                 p = self.script("checkout", "clean", self.project, check=False)
                 if p.returncode != 0:
@@ -2148,7 +2164,7 @@ def main(argv):
         return 2
     p = Pass(project, max_parallel, dry, mode, tickets, mid)
     out = p.run()
-    for line in p.agent_lines + p.gap_lines:
+    for line in p.agent_lines + p.gap_lines + p.answer_lines:
         print(line)
     print(f"result: {out['result']}")
     print(f"changed: {'yes' if p.changed else 'no'}")
