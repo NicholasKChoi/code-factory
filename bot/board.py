@@ -40,9 +40,9 @@ Two fields let scripts/answers.py apply a tapped answer with no manager session 
 digest of the item's text so the item is still found once lines move; any other line is refused.
 `criterion=<M1.2>`, the exit criterion that the option `Done` closes.
 
-Two fields belong to the triage digest item: `digest=<d>=<tag>[/<priority>] ...`, 1 to DIGEST_MAX backlog
+One field belongs to the triage digest item: `digest=<d>=<tag>[/<priority>] ...`, 1 to DIGEST_MAX backlog
 entries (`d` a digest, tag bug, chore, debug, docs, milestone, or drop, priority blocker, high, medium, or
-low and only on bug or chore), and `auto=<YYYY-MM-DDTHH:MMZ>` or `auto=off`, the auto-accept deadline.
+low and only on bug or chore). `auto=<YYYY-MM-DDTHH:MMZ>` or `auto=off` is an item's auto-accept deadline.
 """
 import hashlib
 import os
