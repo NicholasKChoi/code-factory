@@ -371,7 +371,7 @@ A drive runs passes until nothing can move without you.
   connectors, or other plugins.
 - **Pass driver:** with `passDriver: script`, a script runs each pass in place of a model session.
   It records merges, runs every ready task, merges each PR that `REPO.md` `autoMerge` allows, then
-  leaves triage, answered questions, and anything it cannot settle to a model session. A `merge hold`
+  leaves triage, answers no script can apply, and anything it cannot settle to a model session. A `merge hold`
   decision in `PROJECT.md` keeps a PR from merging (the line's form is under "For routine work", below).
   Agents still run as their own sessions, and a pass the script cannot handle falls back to a model
   session.
