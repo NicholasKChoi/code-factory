@@ -180,7 +180,8 @@ class MigrationTest(AnswersCase):
         return done.stdout
 
     def test_it_gives_an_older_board_the_templates_lines_once(self):
-        current = self.read(self.board_path)
+        current = "".join(line for line in self.read(self.board_path).splitlines(True)
+                          if not line.startswith(("    digest:", "    auto:")))
         old = "".join(line for line in current.splitlines(True) if not line.startswith(("    backlog:", "    criterion:")))
         self.assertNotEqual(old, current)
         self.write(self.board_path, old)

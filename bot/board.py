@@ -39,6 +39,10 @@ Two fields let scripts/answers.py apply a tapped answer with no manager session 
 `backlog=<line>`, the 1-based line of the one untagged BACKLOG.md item a triage question is about, stored as a
 digest of the item's text so the item is still found once lines move; any other line is refused.
 `criterion=<M1.2>`, the exit criterion that the option `Done` closes.
+
+One field belongs to the triage digest item: `digest=<d>=<tag>[/<priority>] ...`, 1 to DIGEST_MAX backlog
+entries (`d` a digest, tag bug, chore, debug, docs, milestone, or drop, priority blocker, high, medium, or
+low and only on bug or chore). `auto=<YYYY-MM-DDTHH:MMZ>` or `auto=off` is an item's auto-accept deadline.
 """
 import hashlib
 import os
@@ -58,10 +62,13 @@ ANSWER = re.compile(r"^### Answer[ \t]*\n?", re.M)
 NEXT = re.compile(r"^next: Q(\d+)[ \t]*$", re.M)
 GLOSS_MAX = 60
 FIELD_ORDER = ["kind", "blocks", "options", "recommendation", "research", "links", "priority",
-               "queued", "followup", "backlog", "criterion", "thread", "answered"]
+               "queued", "followup", "backlog", "criterion", "digest", "auto", "thread", "answered"]
 LINKS_MAX = 5
 QID = re.compile(r"Q\d+")
 CRITERION = re.compile(r"M\d+\.\w+")
+DIGEST_MAX = 6
+DIGEST_ENTRY = re.compile(r"([0-9a-f]{12})=(bug|chore|debug|docs|milestone|drop)(?:/(blocker|high|medium|low))?")
+AUTO = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\dZ", re.ASCII)
 BLOCKERS = ("handoff", "repro")
 PRIORITY = {"high": 0, "standard": 1, "low": 2}
 
@@ -130,6 +137,31 @@ def check_value(v):
         raise ValueError(f"value may not contain a newline: {v!r}")
 
 
+def check_digest(value):
+    entries = value.split(" ")
+    if len(entries) > DIGEST_MAX:
+        raise ValueError(f"digest takes at most {DIGEST_MAX} entries: {value}")
+    seen = set()
+    for entry in entries:
+        m = DIGEST_ENTRY.fullmatch(entry)
+        if not m:
+            raise ValueError(f"digest entries are <d>=<tag> or <d>=<tag>/<priority>: {entry!r}")
+        if m.group(3) and m.group(2) not in ("bug", "chore"):
+            raise ValueError(f"digest priority only goes with tag bug or chore: {entry}")
+        if m.group(1) in seen:
+            raise ValueError(f"digest repeats an entry: {m.group(1)}")
+        seen.add(m.group(1))
+
+
+def valid_auto(value):
+    if value == "off":
+        return True
+    try:
+        return bool(AUTO.fullmatch(value)) and bool(datetime.strptime(value, "%Y-%m-%dT%H:%MZ"))
+    except ValueError:
+        return False
+
+
 def check_fields(fields):
     """Validates field values; returns the fields with `links` deduplicated in first-seen order."""
     for v in fields.values():
@@ -138,6 +170,10 @@ def check_fields(fields):
         raise ValueError(f"followup must be one question id like Q12: {fields['followup']}")
     if fields.get("criterion") and not CRITERION.fullmatch(fields["criterion"]):
         raise ValueError(f"criterion must be one exit criterion id like M1.2: {fields['criterion']}")
+    if fields.get("digest"):
+        check_digest(fields["digest"])
+    if fields.get("auto") and not valid_auto(fields["auto"]):
+        raise ValueError(f"auto must be off or a UTC time like 2027-01-31T09:30Z: {fields['auto']}")
     if not fields.get("links"):
         return fields
     urls = list(dict.fromkeys(fields["links"].split()))
