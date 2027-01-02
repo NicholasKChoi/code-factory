@@ -707,6 +707,8 @@ class StartupTest(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(before <= passed["started"] <= time.time())
                 self.assertIsInstance(passed["record"], run.NoticeRecord)
                 self.assertEqual(passed["record"].path, run.notices_path())
+                self.assertIsInstance(passed["digest"], run.DriveDigest)
+                self.assertEqual(passed["digest"].path, run.digest_path())
 
     async def test_a_project_dir_served_by_two_boards_gets_its_first_boards_transport(self):
         boards = ["/p/a/QUESTIONS.md", "/p/b/QUESTIONS.md", "/p/a/../a/QUESTIONS.md", "/p/a/QUESTIONS.md"]
