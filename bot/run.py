@@ -400,6 +400,22 @@ def valid_entry(entry):
             and type(entry["pauses"]) is int and entry["pauses"] >= 0)
 
 
+def write_json(path, data, prefix, what, sort_keys=False):
+    """Replaces path with data atomically; a failed write is logged and the caller keeps its memory copy."""
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=prefix)
+        try:
+            with os.fdopen(fd, "w") as f:
+                json.dump(data, f, indent=1, sort_keys=sort_keys)
+            os.replace(tmp, path)
+        except BaseException:
+            os.unlink(tmp)
+            raise
+    except OSError:
+        log.exception("%s not written to %s", what, path)
+
+
 class NoticeRecord:
     """What the owner was last told of each drive log, by absolute log path, kept in path. The file
     is read once; a missing or unreadable one is an empty record. A change is kept in memory even
@@ -439,18 +455,7 @@ class NoticeRecord:
             self.save()
 
     def save(self):
-        try:
-            os.makedirs(os.path.dirname(self.path), exist_ok=True)
-            fd, tmp = tempfile.mkstemp(dir=os.path.dirname(self.path), prefix=".drive-notices-")
-            try:
-                with os.fdopen(fd, "w") as f:
-                    json.dump(self.entries, f, indent=1, sort_keys=True)
-                os.replace(tmp, self.path)
-            except BaseException:
-                os.unlink(tmp)
-                raise
-        except OSError:
-            log.exception("drive notice record not written to %s", self.path)
+        write_json(self.path, self.entries, ".drive-notices-", "drive notice record", sort_keys=True)
 
 
 DIGEST_QUIET = 900  # seconds since the last held notice before the digest posts
@@ -532,19 +537,9 @@ class DriveDigest:
         return bool(self.logs) and (now - self.last >= DIGEST_QUIET or now - self.first >= DIGEST_HOLD)
 
     def save(self):
-        try:
-            os.makedirs(os.path.dirname(self.path), exist_ok=True)
-            fd, tmp = tempfile.mkstemp(dir=os.path.dirname(self.path), prefix=".drive-digest-")
-            try:
-                with os.fdopen(fd, "w") as f:
-                    # Not sort_keys: the order of logs is the order the message lists the drives in.
-                    json.dump({"first": self.first, "last": self.last, "logs": self.logs}, f, indent=1)
-                os.replace(tmp, self.path)
-            except BaseException:
-                os.unlink(tmp)
-                raise
-        except OSError:
-            log.exception("drive digest not written to %s", self.path)
+        # Not sort_keys: the order of logs is the order the message lists the drives in.
+        write_json(self.path, {"first": self.first, "last": self.last, "logs": self.logs}, ".drive-digest-",
+                   "drive digest")
 
 
 def urgent(end):
