@@ -33,8 +33,9 @@ session's own lock is refused, not shared and released. Phases
 are recorded with `lock.py phase` (failures ignored).
 
 Config: REPO.md (FACTORY_DIR) host, repo, baseBranch, pushState, worktreeRoot, models, choreBudget
-(default 2), babysit, and autoMerge's two-space-indented maxMergeRisk (empty or absent is unset;
-autoMerge.requiredChecks is read by ci-wait.py through required-checks.py, not here); PROJECT.md
+(default 2), babysit, and autoMerge's two-space-indented maxMergeRisk (empty or absent is unset), requireChecks
+(default true), method (default squash), and admin (default false); autoMerge.requiredChecks is read by
+ci-wait.py through required-checks.py, not here; PROJECT.md
 reworkCap, respecThreshold, idPrefix (needed only for a new ticket), branchPrefix, questionBoard. Each is a column-0
 `key: value` line of the frontmatter (the whole file when it has none); text from ` #` on is dropped;
 one pair of surrounding quotes is stripped. `models` is parsed by model.py (its header gives the
@@ -78,6 +79,22 @@ gets its old value back and the moved base stays under Waiting, so the manager's
 prints that PR's `behind` and `refresh` lines. A non-zero exit is an `issue:` and what it did not
 record is under Waiting. --dry-run prints `plan: record merge #<n> <id>` or `plan: record moved base`
 instead.
+
+Auto-merge, with autoMerge.maxMergeRisk set (not with --tickets, --milestone, or --dry-run): right after
+Merges for each PR an auto-merge handoff line of an earlier pass names, and after stage 4 for each PR this
+pass opened whose CI wait, if any, was green. One at a time; the driver took the PR through every gate, so
+it passes merge.py `pass` as the gate judgment. In order, the first that fails leaves the PR unmerged:
+  the row has the PR, it is routine (Merges, above), and no live row's pr is missing from openPRs;
+  no owner hold: a QUESTIONS.md item, answered or not, whose `blocks` names the task or its milestone; or a
+    PROJECT.md `## Decisions` item that is `- merge hold <ids>: <why>` naming either (or no id), or any
+    other one that mentions merging, since a script cannot tell which PRs its prose means;
+  with requireChecks, checks-evidence.py at the recorded head, for up to CODE_FACTORY_DRIVER_CI_TIMEOUT
+    seconds; its exit 1 is asked once more after CODE_FACTORY_DRIVER_RECHECK seconds (default 60), since a
+    PR just opened may have no check yet;
+  `merge.py qualify` (caller batch), then `merge.py run` at the head it pins (their headers are the contract).
+A PR not merged logs `not merged #<n>: <why>` and keeps or gets its `auto-merge` line; no decline line is
+logged, so the manager's own qualify still prints it. A lost manager lock (merge.py run exit 5) ends the
+merging. After the last merge of a round, one reconcile records them all as Merges does.
 
 Launches: report path from `next.py report <id> <agent>` right before each launch (a rerun takes the
 next path). Prompt from LAUNCH_INPUTS only. Command: ${CLAUDE_BIN:-claude} -p <prompt> --agent
@@ -161,7 +178,7 @@ opened PR: with REPO.md babysit true, `ci-wait.py
 CODE_FACTORY_DRIVER_CI_TIMEOUT seconds (default 3600; exit 124): 0 logs `ci <n>: green`; its config exit
 5 (autoMerge.requiredChecks unreadable) is an `error` item naming autoMerge.requiredChecks and launches
 no babysitter; any other exit is a `ci` item (agent babysitter, word the exit).
-With autoMerge.maxMergeRisk set, an `auto-merge` item. The driver never un-drafts or merges.
+With autoMerge.maxMergeRisk set, Auto-merge (above). Only merge.py run un-drafts or merges.
 Rows with a dependsOn not integrated in stages 2 and 3, and a rework row with a pr, are `state` items.
 
 Driver-written Rework: scripts/rework.py `append` writes the section (its header states the format
@@ -250,6 +267,9 @@ CI_WAIT_CONFIG = 5  # ci-wait.py: autoMerge.requiredChecks unreadable
 PORTED = ("graph", "code-repo", "lock")
 HELD = "held"  # rows() gives it to a task an answered board item names; never written to the graph
 NO_TASK = ("none", "backlog", "retro")
+TASK_ID = re.compile(r"\b(?:[A-Za-z]+-\d+|M\d+)\b")
+MERGE_HOLD = re.compile(r"\W*merge hold\b([^:]*):", re.I)
+LOCK_LOST = 5  # merge.py run
 LIMIT = re.compile(r"hit your [^\"]*limit", re.I)
 SIMPLIFY_STOP = re.compile(r"(?m)^\s*(?:- )?simplify-stop: \S+ (.+)$")
 LIMIT_RESET = re.compile(r"resets [^\"(\\]*", re.I)
@@ -329,6 +349,7 @@ class Pass:
         self.in_flight = set()
         self.waiting = []           # what a manager must still do; it stops no other task
         self.held = set()           # task and milestone ids an answered board item names
+        self.asked = set()          # those an unanswered one names
         self.touched = set()
         self.follow = []
         self.unanswered = set()     # tickets whose answers could not be written in
@@ -478,15 +499,15 @@ class Pass:
             if k in repo:
                 cfg[k] = repo[k][0]
         cfg["babysit"] = cfg.get("babysit", "false") == "true"
-        cfg["maxMergeRisk"] = ""
+        auto = {"maxMergeRisk": "", "requireChecks": "true", "method": "squash", "admin": "false"}
         if "autoMerge" in repo and not repo["autoMerge"][0]:
             for line in repo_lines[repo["autoMerge"][1] + 1:]:
                 if line.strip() and not line.startswith(" "):
                     break
-                m = re.match(r"^  maxMergeRisk:(?:\s(.*))?$", line)
-                if m:
-                    cfg["maxMergeRisk"] = unquote(strip_comment(m.group(1) or ""))
-                    break
+                m = re.match(r"^  (\w+):(?:\s(.*))?$", line)
+                if m and m.group(1) in auto:
+                    auto[m.group(1)] = unquote(strip_comment(m.group(2) or "")) or auto[m.group(1)]
+        cfg.update(auto)
         for k in ("reworkCap", "respecThreshold", "idPrefix", "branchPrefix", "questionBoard", "maxOpenQuestions"):
             if k in proj:
                 cfg[k] = proj[k][0]
@@ -514,7 +535,7 @@ class Pass:
     # -- prescan --
 
     def hold(self, qid, blocks):
-        ids = re.findall(r"\b(?:[A-Za-z]+-\d+|M\d+)\b", blocks)
+        ids = TASK_ID.findall(blocks)
         if not ids and blocks.lower() not in NO_TASK:
             raise NeedsManager(f"answered board item {qid} names no task")
         self.held.update(ids)
@@ -544,6 +565,8 @@ class Pass:
                 parts = line.split("\t")
                 if len(parts) > 2 and parts[2].strip() == "answered":
                     self.hold(parts[0].strip(), parts[3].strip() if len(parts) > 3 else "")
+                elif len(parts) > 3:
+                    self.asked.update(TASK_ID.findall(parts[3]))
         bpath = os.path.join(self.factory, "BACKLOG.md")
         if os.path.exists(bpath):
             with open(bpath, encoding="utf-8") as f:
@@ -642,7 +665,8 @@ class Pass:
             f = line.split()
             if f[0] == "integrated":
                 self.changed = True
-                self.move_order.append(f[1])
+                if f[1] not in self.moves:
+                    self.move_order.append(f[1])
                 self.moves[f[1]] = ("integrated", None)
                 self.add_handoff(f[1], "merged", why=f[2])
         if p.returncode != 0:
@@ -654,6 +678,105 @@ class Pass:
         if self.record_base and self.read_checkpoint()[0].get("lastBaseSha") == old:
             self.waiting.append(self.base_moved())
         self.waiting += [self.not_draft(n) for n, _ in self.merged if n in left]
+
+    # -- auto-merge --
+
+    def merge_kept(self):
+        self.merge_prs([(line.split(" ", 2)[1], line.split(" ", 6)[6].strip("# ")) for line in self.kept
+                        if self.kind(line) == "auto-merge"])
+
+    def merge_prs(self, prs):
+        """Tries each (row id, PR) in turn, then records what merged. Returns the ones left unmerged."""
+        if not self.cfg["maxMergeRisk"] or not prs:
+            return prs
+        done, left, stop = [], [], None
+        for rid, n in prs:
+            self.phase(f"merge #{n}")
+            self.mark_dirty()
+            if stop is None:
+                try:
+                    why, stop = self.merge_pr(rid, n)
+                except (NeedsManager, DriverError, ghapi.GhError, OSError, ValueError) as e:
+                    why = str(e)
+            else:
+                why = stop
+            if why:
+                self.log(f"not merged #{n}: {why}")
+                left.append((rid, n))
+            else:
+                done.append((n, rid))
+        if done:
+            self.record_own_merges(done)
+        return left
+
+    def merge_pr(self, rid, n):
+        """(why PR n stays unmerged or None, why no other PR may be tried or None)"""
+        rows = self.rows()
+        open_prs = self.read_checkpoint()[0].get("openPRs") or {}
+        r = rows.get(rid)
+        if not r or r["pr"] != n or n not in open_prs:
+            return "its row or openPRs entry does not name it", None
+        if any(x["pr"] and x["pr"] not in open_prs and x["status"] not in RETIRED for x in rows.values()):
+            return "a live row's PR has no openPRs entry", None
+        if not self.routine(ghapi.view_pr(self.gh_repo(), n), rid, rows):
+            return "it needs a manager once merged (its base, its On merge field, or a PR stacked on it)", None
+        why = self.owner_hold(rid, r["milestone"])
+        if why:
+            return why, None
+        checks = "none" if self.cfg["requireChecks"] == "false" else self.checks(n, open_prs[n].get("headSha") or "")
+        p = self.script("merge", "qualify", self.gh_repo(), n, self.project, "batch", self.log_path, "pass", checks,
+                        check=False)
+        first = ((p.stdout.strip() or p.stderr.strip()).splitlines() or [f"merge.py qualify exit {p.returncode}"])[0]
+        if p.returncode != 0:
+            return first.replace(f"needs-you: #{n} not auto-merged: ", ""), None
+        p = self.script("merge", "run", self.gh_repo(), n, self.project, self.cfg["method"], first.split()[-1],
+                        self.cfg["admin"], check=False)
+        lines = (p.stdout.strip() or p.stderr.strip()).splitlines() or [f"merge.py run exit {p.returncode}"]
+        for line in lines:
+            if p.returncode == 0 or line.startswith("issue: "):
+                self.log(line)
+        why = None if p.returncode == 0 else lines[0]
+        return why, why if p.returncode == LOCK_LOST else None
+
+    def checks(self, n, head):
+        """qualify's <checks>: checks-evidence.py's exit and last line."""
+        bound = self.env.get("CODE_FACTORY_DRIVER_CI_TIMEOUT") or "3600"
+        for last in (False, True):
+            p = self.script("checks-evidence", self.gh_repo(), n, head, self.project, bound, check=False)
+            if p.returncode != 1 or last:
+                break
+            time.sleep(int(self.env.get("CODE_FACTORY_DRIVER_RECHECK") or 60))
+        out = (p.stdout.strip() or p.stderr.strip()).splitlines()
+        return f"{p.returncode}:{out[-1] if out else ''}"
+
+    def owner_hold(self, rid, milestone):
+        """Why the owner may want to decide this merge, or None."""
+        mine = {rid, milestone}
+        if mine & (self.held | self.asked):
+            return "a question on the board names its task or milestone"
+        with open(os.path.join(self.project, "PROJECT.md"), encoding="utf-8") as f:
+            text = re.sub(r"(?s)<!--.*?-->", "", f.read())
+        m = re.search(r"(?ms)^## Decisions *\n(.*?)(?=^## |\Z)", text)
+        for item in re.split(r"(?m)^[-*] ", m.group(1)) if m else []:
+            item = " ".join(item.split())
+            hold = MERGE_HOLD.match(item)
+            named = set(TASK_ID.findall(hold.group(1))) if hold else set()
+            if re.search(r"\bmerg|\bauto-?merg", item, re.I) and (not named or named & mine):
+                return f"PROJECT.md Decisions: {item[:160]}"
+        return None
+
+    def record_own_merges(self, done):
+        ns = {n for n, _ in done}
+        gone = {self.base_moved(), *map(self.not_draft, ns)}
+        self.waiting = [w for w in self.waiting if w not in gone]
+        self.merged = done
+        self.record_base = not set(self.read_checkpoint()[0].get("openPRs") or {}) - ns
+        before = len(self.waiting)
+        if not self.record_base:
+            self.waiting.append(self.base_moved())
+        self.record_merges()
+        for text in self.waiting[before:]:
+            self.log(f"waits for a manager: {text}")
 
     # -- launches --
 
@@ -1417,10 +1540,12 @@ class Pass:
             self.follow = []
             self.run_group([self.simplify_launch(rid, r) if risk["simplify"] == "run" else self.suite_launch(rid, r)])
             self.run_followups()
-        for rid, n in self.opened:
-            self.ci_wait(rid, n)
-            if self.cfg["maxMergeRisk"]:
-                self.add_handoff(rid, "auto-merge", why=f"#{n}")
+        green = [(rid, n) for rid, n in self.opened if self.ci_wait(rid, n)]
+        left = self.merge_prs(green)
+        if self.cfg["maxMergeRisk"]:
+            for rid, n in self.opened:
+                if (rid, n) in left or (rid, n) not in green:
+                    self.add_handoff(rid, "auto-merge", why=f"#{n}")
 
     def suite_launch(self, rid, r):
         model, over = choose_model("suite", r["risk"], self.cfg["models"])
@@ -1605,8 +1730,9 @@ class Pass:
         self.touched.add(path)
 
     def ci_wait(self, rid, n):
+        """False when the wait ran and was not green."""
         if not self.cfg["babysit"]:
-            return
+            return True
         timeout = int(self.env.get("CODE_FACTORY_DRIVER_CI_TIMEOUT") or 3600)
         self.phase(f"ci wait #{n}")
         p = subprocess.Popen(plugin.script_cmd("ci-wait", self.gh_repo(), n, "--factory", self.factory),
@@ -1628,6 +1754,7 @@ class Pass:
             self.add_handoff(rid, "error", "-", "-", str(rc), f"#{n}: autoMerge.requiredChecks unreadable (ci-wait.py)")
         else:
             self.add_handoff(rid, "ci", "babysitter", "-", str(rc), f"#{n}")
+        return rc == 0
 
     # -- end --
 
@@ -1850,6 +1977,8 @@ class Pass:
             self.record_merges()
             for text in self.waiting:
                 self.log(f"waits for a manager: {text}")
+            if not self.milestone and not self.tickets_only:
+                self.merge_kept()
             stages = (self.stage0, self.stage1, self.stage2, self.stage3, self.stage4)
             for stage in (self.stage_milestone,) if self.milestone else stages[:2] if self.tickets_only else stages:
                 if self.limit_hit is not None:

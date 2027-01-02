@@ -52,7 +52,7 @@ restart Claude Code.
 /code-factory:manage payments     # new slug: interview, scaffold, then start milestone 1
 /code-factory:manage payments drive
 /code-factory:plan payments #42    # a checked ticket from an issue or a description, with no manager
-/code-factory:pass payments        # one low-cost pass with no manager: records merges, builds ready tasks
+/code-factory:pass payments        # one low-cost pass with no manager: builds ready tasks, merges if autoMerge allows
 /code-factory:design payments      # set the next milestone's goals and design with you, with no manager
 /code-factory:managers             # which managers run now, on any repo
 /code-factory:drive payments       # ask for a drive; the question bot starts it
@@ -477,9 +477,11 @@ pick the Auto permission mode. The commands below get the saved state from GitHu
 
 - **To add a bug, chore, or doc fix, `/code-factory:plan <slug> #<issue>`**, or a description in place of the
   issue. It writes a ticket and checks it, and builds nothing.
-- **For routine work, `/code-factory:pass <slug>`.** A script records the PRs you merged and takes ready
-  tasks to draft PRs. You pay for its agents and this short session, not for a manager. The agents run
-  in auto mode, so they ask you for no approvals. Merge a PR on GitHub, then run it again.
+- **For routine work, `/code-factory:pass <slug>`.** A script records the PRs you merged, takes ready
+  tasks to PRs, and merges each one that `REPO.md` `autoMerge` allows. To keep a merge for yourself, put
+  `- merge hold <ticket or milestone ids>: <why>` under `## Decisions` in `PROJECT.md`. You pay for its agents
+  and this short session, not for a manager. The agents run in auto mode, so they ask you for no approvals.
+  Merge any PR it left on GitHub, then run it again.
 - **To save an idea for later, open a GitHub issue.** `/code-factory:design` lists the open ones, and
   `/code-factory:plan` takes one by its number.
 - **To start a milestone, `/code-factory:design <slug>`.** You set its goals and design together. It starts from a

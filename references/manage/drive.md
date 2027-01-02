@@ -32,7 +32,8 @@ script calls, Denied call): an `issue:` with the script's message, under Needs y
   Gate order.
 - `babysit <key> <id> <n>`: Mode `babysit` for PR `#<n>` from its `start` call, so the wait runs again,
   since the head may have moved.
-- `auto-merge <key> <id> <n>`: Auto-merge for PR `#<n>`, caller `batch` (with `requireChecks` true,
+- `auto-merge <key> <id> <n>` (the driver tried to merge it; the run log's `not merged #<n>:` line says
+  why not): Auto-merge for PR `#<n>`, caller `batch` (with `requireChecks` true,
   first the `checks-evidence.py` call `open-pr.py` would print, Open-PR pass).
 - `merged <key> <id> <n>` (the driver ran `reconcile.py`, so the row is already `integrated` or archived):
   do what Mode `run` step 0 has you do for an `integrated` line whose base is `baseBranch`, and your part

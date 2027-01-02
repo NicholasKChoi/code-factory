@@ -90,7 +90,7 @@ retro:
     project: []                   #   -> always asked; [] for a layer asks about all of it
 humanReviewSignal: undraft        # how a human marks a PR reviewed: undraft | approve | label:<name>
 autoMerge:
-  maxMergeRisk: ""                # low | medium | high: the manager merges PRs whose tech-lead merge
+  maxMergeRisk: ""                # low | medium | high: the manager and the pass driver merge PRs whose tech-lead merge
                                   #   risk is at or below this; empty: the factory never merges
   requireChecks: true             # wait for the checks that exist on the PR head to pass before merging
   requiredChecks: []              # names of checks or workflows that must be present and passing on

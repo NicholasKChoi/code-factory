@@ -147,6 +147,9 @@ Every answer lives in exactly one place, so files stay small and agents never re
 - **Affects the whole project**: one line in PROJECT.md `## Decisions`, then re-spec the tickets it
   changes. Only a rule that spans components and that no design doc states goes there; never a ticket
   key, PR number, contract field, or record of what happened. `run` step 0 (Retire) prunes the section.
+- **Holds a merge**: `- merge hold <ticket or milestone ids>: <why> (owner, <date>)` in the same section, in that form:
+  the pass driver reads it, and any other line there about merging stops every merge it would make. Delete
+  the line when the owner lifts the hold.
 
 When the answers touch several tickets, collect them all first, then launch the re-specs together,
 then the spec check (Gate order).

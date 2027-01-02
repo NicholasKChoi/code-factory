@@ -2509,18 +2509,6 @@ class BatchGateTest(FakePluginCase):
                     self.assertEqual(len(self.handoff()), 1, self.handoff())
                     self.assertRegex(self.handoff()[0], item)
 
-    def test_no_babysit_and_auto_merge(self):
-        path = os.path.join(self.s.factory, "REPO.md")
-        text = re.sub(r"(?m)^babysit:.*$", "babysit: false", self.read(path))
-        self.write(path, re.sub(r"(?m)^  maxMergeRisk:.*$", "  maxMergeRisk: low", text))
-        self.make_tested()
-        self.pass_suite()
-        self.opened_reply()
-        p = self.run_driver()
-        self.assertEqual(p.returncode, 10)
-        self.assertEqual(self.checks_reads(), 0)
-        self.assertEqual(self.handoff(), ["h1 ENG-7 auto-merge - - - #301"])
-
     def test_dry_run(self):
         self.make_tested()
         self.commit_state()
@@ -2534,6 +2522,256 @@ class BatchGateTest(FakePluginCase):
         self.assertTrue(self.state_clean())
         self.assertEqual((self.run_logs(), self.cp_text(), self.s.git("rev-parse", "HEAD", cwd=self.s.factory)),
                          ([], before, head))
+
+
+MERGE_GH = r'''#!/usr/bin/env python3
+import json, os, subprocess, sys
+sys.path.insert(0, TESTS_DIR)
+import ghstub
+d = os.environ["STUB_DIR"]
+a = sys.argv[1:]
+with open(os.path.join(d, "gh.log"), "a") as f:
+    f.write(" ".join(a) + "\\n")
+path = os.path.join(d, "prs.json")
+prs = json.load(open(path))
+url = next((x for x in a if x.startswith("repos/")), "")
+parts = url.split("?")[0].split("/")
+n = parts[4] if len(parts) > 4 and parts[3] == "pulls" else None
+if url.endswith("/ccr/ready_for_review"):
+    prs[n]["draft"] = False
+elif url.endswith("/merge"):
+    if prs[n].get("refuse"):
+        sys.exit("gh: Pull Request is not mergeable (HTTP 405)")
+    prs[n].update(state="closed", merged=True, merged_at="2027-01-01T00:00:00Z")
+    code = open(os.path.join(d, "code-dir")).read()
+    for args in (["commit", "-q", "--allow-empty", "-m", "merge " + n], ["push", "-q", "origin", "HEAD:main"]):
+        subprocess.run(["git", "-C", code, *args], check=True)
+elif n:
+    print(json.dumps(prs[n]))
+elif "/pulls?" in url:
+    print(json.dumps(list(prs.values())))
+else:
+    counts = os.path.join(d, "check-reads")
+    if "/check-runs" in url:
+        open(counts, "a").write("x")
+    bucket = "pass"
+    for k, pr in prs.items():
+        if pr["head"]["sha"] in url:
+            bucket = pr.get("checks", "pass")
+    checks = ghstub.rest_checks([{"name": "ci", "workflow": "", "bucket": bucket}])
+    print(json.dumps(next(body for part, body in checks.items() if part in url)))
+with open(path, "w") as f:
+    json.dump(prs, f)
+'''.replace("TESTS_DIR", repr(os.path.dirname(os.path.abspath(__file__))))
+
+
+class AutoMergeTest(FakePluginCase):
+    """autoMerge.maxMergeRisk is set: the driver merges what qualifies, with the real merge and reconcile scripts."""
+
+    def setUp(self):
+        super().setUp()
+        self.prs = {}
+        stub = os.path.join(self.s.root, "bin", "gh")
+        self.write(stub, MERGE_GH)
+        self.write(os.path.join(self.stub_dir, "code-dir"), self.s.code)
+        os.chmod(stub, 0o755)
+        self.auto("medium")
+        self.reply("suite", SUITE_PASS)
+
+    def auto(self, risk, **fields):
+        path = os.path.join(self.s.factory, "REPO.md")
+        text = re.sub(r"(?m)^babysit:.*$", "babysit: false", self.read(path))
+        for k, v in dict(fields, maxMergeRisk=risk).items():
+            text, n = re.subn(rf"(?m)^  {k}:.*$", f"  {k}: {v}", text)
+            self.assertEqual(n, 1, k)
+        self.write(path, text)
+
+    def pr(self, n, tip, risk="low", **kw):
+        body = f"## Summary\nA widget.\n\n## Merge risk\n**{risk}** - small\n"
+        self.prs[str(n)] = dict(ghstub.rest_pr(number=n, sha=tip, title="feat: widget", body=body), **kw)
+
+    def tested(self, rid="ENG-7", n=301, risk="low", view=None, **kw):
+        """A tested row whose tech-lead opens PR n."""
+        tip = self.built_row(rid, status="tested", **kw)
+        self.pr(n, tip, risk, **(view or {}))
+        push = f"git push -q \"$(git remote get-url origin)\" HEAD:refs/heads/eng-{rid.split('-')[1]}-add-widget"
+        self.reply(f"tech-lead {rid}", {"report": opened(f"{rid} {n} {{branchTip}} new"), "run": push})
+        return tip
+
+    def waiting_pr(self, rid="ENG-7", n=301, **kw):
+        """A PR an earlier pass opened and left with an auto-merge line."""
+        tip = self.built_row(rid, status="in_review", pr=str(n), **kw)
+        self.pr(n, tip)
+        self.checkpoint({"openPRs": {str(n): {"headSha": tip}}})
+        self.write(os.path.join(self.s.project, "reports", "driver-handoff.md"), f"h1 {rid} auto-merge - - - #{n}\n")
+        return tip
+
+    def decide(self, *lines):
+        path = os.path.join(self.s.project, "PROJECT.md")
+        self.write(path, self.read(path).split("## Decisions\n")[0] + "## Decisions\n\n" + "".join(f"{x}\n" for x in lines))
+
+    def run_driver(self, *args, env=None, **kw):
+        self.write(os.path.join(self.stub_dir, "prs.json"), json.dumps(self.prs))
+        env = {"CLAUDE_CODE_REMOTE": "true", "CODE_FACTORY_DRIVER_RECHECK": "0", **(env or {})}
+        return super().run_driver(*args, env=env, **kw)
+
+    def merges(self):
+        log = os.path.join(self.stub_dir, "gh.log")
+        return re.findall(r"pulls/(\d+)/merge\b", self.read(log)) if os.path.exists(log) else []
+
+    def merge_calls(self):
+        return [x for x in self.read(os.path.join(self.stub_dir, "gh.log")).splitlines() if "/merge " in x + " "]
+
+    def open_prs(self):
+        return json.loads(self.read(os.path.join(self.s.project, "checkpoint.json")))["openPRs"]
+
+    def assert_left(self, why, rid="ENG-7", n=301):
+        p = self.run_driver()
+        self.assertEqual(p.returncode, 10, self.out + self.err)
+        self.assertEqual(self.merges(), [])
+        self.assertRegex(self.err, rf"not merged #{n}: {why}")
+        self.assertNotIn("needs-you:", self.err)
+        self.assertEqual(self.get(rid)["status"], "in_review")
+        self.assertEqual(self.handoff(), [f"h1 {rid} auto-merge - - - #{n}"])
+        self.assertTrue(self.state_clean())
+
+    def test_a_tested_ticket_is_merged_and_recorded_with_no_manager(self):
+        tip = self.tested()
+        p = self.run_driver()
+        self.assertEqual(p.returncode, 0, self.out + self.err)
+        self.assertEqual(self.field("headline"), "ENG-7 integrated")
+        self.assertEqual(self.merges(), ["301"])
+        self.assertIn(f"sha={tip}", self.merge_calls()[0])
+        self.assertIn("merge_method=squash", self.merge_calls()[0])
+        self.assertIn(f"merged #301 at {tip}", self.err)
+        self.assertEqual(self.open_prs(), {})
+        self.assertEqual(self.handoff(), ["h1 ENG-7 merged - - - #301"])
+        self.assertTrue(self.state_clean())
+        self.assertEqual(self.run_driver().returncode, 0, self.out + self.err)
+        self.assertEqual(self.merges(), ["301"])
+
+    def test_every_pr_of_the_pass_is_merged_and_recorded_once(self):
+        self.tested("ENG-7", 301)
+        self.tested("ENG-8", 302)
+        p = self.run_driver()
+        self.assertEqual(p.returncode, 0, self.out + self.err)
+        self.assertEqual(self.merges(), ["301", "302"])
+        self.assertEqual(self.field("headline"), "ENG-7 integrated; ENG-8 integrated")
+        self.assertEqual(self.open_prs(), {})
+
+    def test_one_declined_pr_does_not_stop_the_next(self):
+        self.tested("ENG-7", 301, risk="high")
+        self.tested("ENG-8", 302)
+        p = self.run_driver()
+        self.assertEqual(p.returncode, 10, self.out + self.err)
+        self.assertEqual(self.merges(), ["302"])
+        self.assertEqual(list(self.open_prs()), ["301"])
+        self.assertEqual(self.get("ENG-7")["status"], "in_review")
+        self.assertEqual(sorted(x.split(" ", 1)[1] for x in self.handoff()),
+                         ["ENG-7 auto-merge - - - #301", "ENG-8 merged - - - #302"])
+        self.assertIn(BASE_MOVED, self.field("reason"))
+
+    def test_unset_max_merge_risk_merges_nothing(self):
+        self.auto('""')
+        self.tested()
+        self.assertEqual(self.run_driver().returncode, 0, self.out + self.err)
+        self.assertEqual((self.merges(), self.handoff()), ([], []))
+
+    def test_risk_above_the_maximum(self):
+        self.tested(risk="high")
+        self.assert_left("risk ")
+
+    def test_failed_checks_are_asked_twice(self):
+        self.tested(view={"checks": "fail"})
+        self.assert_left("checks-failed ")
+        self.assertEqual(len(self.read(os.path.join(self.stub_dir, "check-reads"))), 2)
+
+    def test_checks_are_not_read_when_not_required(self):
+        self.auto("medium", requireChecks="false")
+        self.tested(view={"checks": "fail"})
+        self.assertEqual(self.run_driver().returncode, 0, self.out + self.err)
+        self.assertEqual(self.merges(), ["301"])
+        self.assertFalse(os.path.exists(os.path.join(self.stub_dir, "check-reads")))
+
+    def test_pending_checks_end_at_the_bound(self):
+        self.tested(view={"checks": "pending"})
+        p = self.run_driver(env={"CODE_FACTORY_DRIVER_CI_TIMEOUT": "1"})
+        self.assertEqual(p.returncode, 10, self.out + self.err)
+        self.assertIn("not merged #301: checks-pending", self.err)
+        self.assertEqual(self.merges(), [])
+
+    def test_github_refuses_the_merge(self):
+        self.tested(view={"refuse": True})
+        p = self.run_driver()
+        self.assertEqual(p.returncode, 10, self.out + self.err)
+        self.assertIn("not merged #301: declined #301 merge-failed: merge: gh: Pull Request is not mergeable", self.err)
+        self.assertEqual(self.merges(), ["301"])
+        self.assertEqual(self.handoff(), ["h1 ENG-7 auto-merge - - - #301"])
+        self.assertEqual(self.get()["status"], "in_review")
+
+    def test_a_lost_lock_ends_the_merging(self):
+        script = self.fake_plugin("merge.py", "import sys\n"
+                                  "if sys.argv[1] == 'qualify': print('qualified #%s abcdef1' % sys.argv[3])\n"
+                                  "else: print('stopped #%s: lock lost' % sys.argv[3]); sys.exit(5)\n")
+        self.tested("ENG-7", 301)
+        self.tested("ENG-8", 302)
+        self.assertEqual(self.run_driver(script=script).returncode, 10)
+        for n in (301, 302):
+            self.assertIn(f"not merged #{n}: stopped #301: lock lost", self.err)
+
+    def test_on_merge_work_is_left_to_the_manager(self):
+        self.tested()
+        path = os.path.join(self.s.project, self.get()["ticket"])
+        self.write(path, self.read(path).replace("- **On merge**: none", "- **On merge**: none. Owner sets a key first"))
+        self.assert_left("it needs a manager once merged")
+
+    def test_owner_holds(self):
+        """Each item leaves the PR; a hold on another task or milestone does not."""
+        mod = load_module()
+        ps = mod.Pass(self.s.project)
+        for item, held in (("- merge hold ENG-7: check the preview first", True),
+                           ("- **merge hold M1**: until the owner looks", True),
+                           ("- merge hold: nothing until Monday", True),
+                           ("- The PR for the number corrections\n  is never auto-merged (owner)", True),
+                           ("- Other things are never merged, ENG-9 included", True),
+                           ("- merge hold ENG-8, M2: later", False),
+                           ("- Widgets are blue; emergency colors are red", False),
+                           ("<!-- merge nothing -->", False)):
+            with self.subTest(item):
+                self.decide(item)
+                self.assertEqual(bool(ps.owner_hold("ENG-7", "M1")), held)
+        self.decide()
+        ps.asked = {"M1"}
+        self.assertTrue(ps.owner_hold("ENG-7", "M1"))
+        self.assertIsNone(ps.owner_hold("ENG-7", "M2"))
+
+    def test_a_held_pr_merges_once_the_hold_is_gone(self):
+        self.tested()
+        self.decide("- merge hold ENG-7: check the preview first")
+        self.assert_left("PROJECT.md Decisions: merge hold ENG-7: check the preview first")
+        self.decide()
+        self.assertEqual(self.run_driver().returncode, 0, self.out + self.err)
+        self.assertEqual(self.merges(), ["301"])
+
+    def test_an_open_board_question_holds(self):
+        self.tested()
+        self.write(os.path.join(self.s.project, "QUESTIONS.md"), "\n\nnext: Q2\n\n## Q1: q\nkind: decision\nblocks: M1\n")
+        self.assert_left("a question on the board")
+
+    def test_a_pr_left_by_an_earlier_pass_merges_before_the_work_that_waits_on_it(self):
+        self.waiting_pr()
+        self.row("ENG-8", status="spec_ready", dependsOn="ENG-7")
+        self.run_driver()
+        self.assertEqual(self.merges(), ["301"])
+        self.assertEqual(len(self.calls("implementer", "ENG-8")), 1, self.err)
+        self.assertEqual([x.split()[2] for x in self.handoff()], ["merged", "return"])
+
+    def test_the_ticket_steps_alone_merge_nothing(self):
+        self.waiting_pr()
+        self.run_driver("--tickets")
+        self.run_driver("--dry-run")
+        self.assertEqual(self.merges(), [])
+        self.assertEqual(self.handoff(), ["h1 ENG-7 auto-merge - - - #301"])
 
 
 def load_module():

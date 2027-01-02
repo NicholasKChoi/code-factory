@@ -39,7 +39,8 @@ strongModelTriggers:              # any hit => ticket risk is high (strong model
 
 <!-- Owner answers that span components and that no design doc states, one line each with the date.
      Answers about one ticket go into that ticket; answers about contracts go into the milestone
-     design. No ticket keys, PR numbers, or history. `run` deletes a line once a design doc states it. -->
+     design. No ticket keys, PR numbers, or history. `run` deletes a line once a design doc states it.
+     The one exception is an owner's hold on merging: `- merge hold <ticket or milestone ids>: <why> (owner, date)`. -->
 
 ## Open questions
 

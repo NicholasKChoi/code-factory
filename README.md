@@ -67,7 +67,7 @@ Requires Claude Code, git 2.42+, and `gh` authenticated to a GitHub repo.
 /code-factory:manage payments      # new slug: interview, then milestone 1
 /code-factory:manage payments drive
 /code-factory:plan payments #42    # a checked ticket from an issue or a description, with no manager
-/code-factory:pass payments        # one low-cost pass with no manager: records merges, builds ready tasks
+/code-factory:pass payments        # one low-cost pass with no manager: builds ready tasks, merges if autoMerge allows
 /code-factory:design payments      # set the next milestone's goals and design with you, with no manager
 /code-factory:managers             # which managers run now, on any repo
 /code-factory:drive payments       # ask for a drive; the question bot starts it
